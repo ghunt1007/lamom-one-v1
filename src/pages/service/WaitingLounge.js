@@ -101,7 +101,7 @@ export default async function WaitingLoungePage(container) {
 
               <div style="display:flex;gap:6px">
                 ${next ? `<button class="btn btn-xs btn-primary next-btn" data-id="${q.id}">${JOB_STAGES[next].icon} → ${JOB_STAGES[next].label}</button>` : ''}
-                ${q.stage === 'ready' && !q.notified ? `<button class="btn btn-xs btn-success notify-btn" data-id="${q.id}">📱 แจ้งลูกค้า + ประกาศจอ</button>` : ''}
+                ${q.stage === 'ready' && !q.notified ? `<button class="btn btn-xs btn-success notify-btn" data-id="${q.id}">📺 ขึ้นจอว่าพร้อมรับรถ</button>` : ''}
                 ${q.stage === 'ready' && q.notified ? `<button class="btn btn-xs btn-secondary done-btn" data-id="${q.id}">🏁 รับรถแล้ว (ปิดคิว)</button>` : ''}
                 <button class="btn btn-xs btn-secondary drink-btn" data-id="${q.id}">☕ +เครื่องดื่ม</button>
               </div>
@@ -126,7 +126,7 @@ export default async function WaitingLoungePage(container) {
       if (!q) return
       try {
         await updateDocData('waiting_lounge_queue', q.id, { notified: true })
-        showToast(`📱 แจ้ง ${q.customer} + ขึ้นจอ "${q.plate} พร้อมรับรถ"`, 'success')
+        showToast(`📺 ขึ้นจอ "${q.plate} พร้อมรับรถ" แล้ว — เรียก ${q.customer} ที่ห้องรับรองด้วย`, 'success')
         // ไม่ต้องเรียก reload เอง — watchDocs ด้านบนจะ push ข้อมูลใหม่ + renderPage() ให้อัตโนมัติทันทีที่ Firestore อัปเดต
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))

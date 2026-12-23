@@ -1,6 +1,6 @@
 // (v1.0.2902) 🔗 เอกสารงานอื่นๆ → หน้าที่ใช้จริง
 import { describe, it, expect } from 'vitest'
-import { DOC_LINKS, LINK_CATEGORIES, linkPlan, linkLines, linkDoneLines, linkAllowed, linkHistorySafe, linkCopy, linkPage, linkSaveLabel, findStaff, cleanLinks } from './docLinks.js'
+import { DOC_LINKS, LINK_CATEGORIES, linkPlan, linkLines, linkDoneLines, linkAllowed, linkHistorySafe, linkCopy, linkPage, linkSaveLabel, findStaff, cleanLinks, linkNext, linkMore, linkSellerNotices } from './docLinks.js'
 import { parseDocReply, defaultSavePlan, docReaderPrompt, docPending, resultFromHistory, DOC_CATEGORIES, NO_KB_CATEGORIES, catFromWords } from './docReader.js'
 import { LINK_SAMPLES as SAMPLES } from './docLinks.samples.js'
 import { historySafe } from './commissionDoc.js'
@@ -105,5 +105,30 @@ describe('docLinks', () => {
     expect(findStaff('พี่บี', staff).id).toBe('s1'); expect(findStaff('สมชาย (บี)', staff).id).toBe('s1')
     expect(findStaff('สมชาย รักไทย', staff)).toBeNull() // คนละนามสกุล = ไม่ใช่คนนี้
     expect(findStaff('น.ส.วิภา สุขใจ', staff).id).toBe('s2'); expect(findStaff('พี่', staff)).toBeNull()
+  })
+  it('next step (v1.0.2903): corporate quote / post draft / customer messages', () => {
+    const c = { today: T }
+    expect(linkNext(read('fleet_request', SAMPLES.fleet_request))).toMatchObject({ corp: true, go: '/b2b/quotes?new=1' })
+    expect(linkNext(read('fleet_request', { ...SAMPLES.fleet_request, kind: 'gov' }))).toBeNull()
+    expect(linkNext(read('event_plan', SAMPLES.event_plan)).social).toContain('05/01/2570 – 11/01/2570')
+    expect(linkNext(read('event_plan', null))).toBeNull(); expect(linkNext(read('license_doc', SAMPLES.license_doc))).toBeNull()
+    expect(linkCopy(read('service_doc', SAMPLES.service_doc), c).text).toContain('28/12/2569 เวลา 10:00 น.')
+    expect(linkCopy(read('service_doc', { ...SAMPLES.service_doc, date: '2026-01-01' }), c)).toBeNull()
+    expect(linkCopy(read('holiday_notice', [...SAMPLES.holiday_notice, { name: 'เปิดปกติ', date: '2027-01-03', open: true }, { name: 'ผ่านแล้ว', date: '2026-01-01' }]), c).text).not.toMatch(/เปิดปกติ|ผ่านแล้ว/)
+    for (const k of LINK_CATEGORIES) { const x = linkCopy(read(k, SAMPLES[k]), c); if (x) { expect(x.text, k).not.toMatch(/undefined|null|NaN|false/); expect(x.label, k).toBeTruthy() } }
+  })
+  it('cars on order → customers waiting (first booked first), sellers told', () => {
+    const bookings = [
+      { id: 'b2', custName: 'สอง', model: 'S05', brand: 'DEEPAL', colorOut: 'ขาว', status: 'รอรถ', bookingDate: '2026-12-02', salesName: 'บี' },
+      { id: 'b1', custName: 'หนึ่ง', model: 'S05', brand: 'DEEPAL', colorOut: 'ขาว', status: 'รอรถ', bookingDate: '2026-12-01', salesName: 'เอ' },
+      { id: 'b3', custName: 'มีถังแล้ว', model: 'S05', brand: 'DEEPAL', colorOut: 'ขาว', status: 'รอรถ', vin: 'X', salesName: 'เอ' },
+      { id: 'b4', custName: 'สีอื่น', model: 'S05', brand: 'DEEPAL', colorOut: 'ดำ', status: 'รอรถ', salesName: 'เอ' },
+    ]
+    const r = read('car_order', [{ orderNo: 'P1', brand: 'DEEPAL', model: 'S05', color: 'ขาว', qty: 1, expectedDate: '2027-01-15' }, { orderNo: 'P1', brand: 'DEEPAL', model: 'S05', qty: 1 }])
+    const lines = linkMore(r, { ...ctx, bookings }).join('\n')
+    expect(lines).toMatch(/2 คน[^]*หนึ่ง \(เอ\)[^]*15\/01\/2570[^]*สอง|2 คน[^]*หนึ่ง/); expect(lines).not.toContain('มีถังแล้ว')
+    const n = linkSellerNotices(r, linkPlan(r, { ...ctx, bookings }), { ...ctx, bookings })
+    expect(n[0]).toMatchObject({ names: ['เอ'], title: '📦 สั่งรถของ หนึ่ง แล้ว' }); expect(n).toHaveLength(2)
+    expect(linkMore(r, ctx)).toEqual([])
   })
 })

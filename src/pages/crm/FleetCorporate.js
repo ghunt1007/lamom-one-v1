@@ -8,6 +8,8 @@ import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
+import { navigate } from '../../core/router.js'
+import { CORP_PREFILL_KEY, corpPrefill } from '../../utils/corpQuote.js'
 import { callLink } from '../../utils/callLink.js'
 
 const ST = {
@@ -73,6 +75,7 @@ export default async function FleetCorporatePage(container) {
     `
 
     container.querySelectorAll('.move-btn').forEach(b => b.addEventListener('click', () => moveStage(b.dataset.id)))
+    container.querySelectorAll('.quote-btn').forEach(b => b.addEventListener('click', () => { const d = DEALS.find(x => x.id === b.dataset.id); if (d) quoteDeal(d) }))
     container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => viewDeal(b.dataset.id)))
     container.querySelectorAll('.lose-btn').forEach(b => b.addEventListener('click', () => loseDeal(b.dataset.id)))
     document.getElementById('add-btn')?.addEventListener('click', openAdd)
@@ -120,6 +123,7 @@ export default async function FleetCorporatePage(container) {
 
         <div style="display:flex;gap:8px;margin-top:10px">
           <button class="btn btn-xs btn-secondary view-btn" data-id="${d.id}">📋 รายละเอียด</button>
+          ${['won', 'lost'].includes(d.status) ? '' : `<button class="btn btn-xs btn-secondary quote-btn" data-id="${d.id}">📄 ออกใบเสนอราคา</button>`}
           ${nextStage ? `<button class="btn btn-xs btn-primary move-btn" data-id="${d.id}">➡ ${ST[nextStage].label}</button>` : ''}
           ${d.status === 'negotiation' ? `<button class="btn btn-xs btn-secondary lose-btn" style="color:var(--danger)" data-id="${d.id}">❌ เสียดีล</button>` : ''}
         </div>
@@ -151,15 +155,15 @@ export default async function FleetCorporatePage(container) {
         <div><span style="color:var(--text-muted)">Sales:</span> ${escHtml(d.sales)}</div>
         ${d.notes ? `<div style="background:var(--surface-2);padding:8px 10px;border-radius:var(--radius-sm);color:var(--text-muted)">💬 ${escHtml(d.notes)}</div>` : ''}
       </div>`,
-      confirmText: '📄 ส่ง Quotation',
-      async onConfirm() {
-        try {
-          if (d.status === 'prospect') await updateDocData('fleet_deals', d.id, { status: 'proposal' })
-          showToast(`📄 ส่ง Fleet Quotation ให้ ${d.company} แล้ว · สถานะ → ส่ง Proposal`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
+      confirmText: '📄 ออกใบเสนอราคา',
+      onConfirm() { quoteDeal(d) }
     })
+  }
+
+  // (v1.0.2903) เดิมปุ่มนี้แค่เปลี่ยนสถานะ ไม่มีใบจริง → เปิดฟอร์มใบเสนอราคาองค์กรที่เติมข้อมูลดีลให้แล้ว
+  function quoteDeal(d) {
+    try { sessionStorage.setItem(CORP_PREFILL_KEY, JSON.stringify(corpPrefill(d))) } catch { /* ฟอร์มเปล่า */ }
+    navigate('/b2b/quotes?new=1')
   }
 
   function openAdd() {

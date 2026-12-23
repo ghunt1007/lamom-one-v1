@@ -7,7 +7,7 @@ import { myName } from '../../utils/myName.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { isDenied } from '../../utils/docHandoff.js'
-import { DOC_LINKS, linkCols, linkNeeds, linkPlan, linkDoneLines, linkMore, linkPage, linkNotices, linkAllowed } from '../../utils/docLinks.js'
+import { DOC_LINKS, linkCols, linkNeeds, linkPlan, linkDoneLines, linkMore, linkPage, linkNotices, linkSellerNotices, linkAllowed } from '../../utils/docLinks.js'
 
 export const canSaveLink = category => { const u = getState('user') || {}; return linkAllowed(category, getState('role') || u.role || '', u.extraGrants) }
 
@@ -46,6 +46,9 @@ export async function saveLinks(r, saved, { bookings, histId = '', miss } = {}) 
     const ids = []
     for (const t of plan.tasks) { try { ids.push(await createDoc('tasks', { ...t, department: '', originDept: '', createdAt: ctx.now, companyId })) } catch (e) { miss?.(e, 'ลงปฏิทินงาน') } }
     if (ids.length) { saved.taskIds = [...(saved.taskIds || []), ...ids]; saved.lines.push(`📌 ลงปฏิทินงานให้แล้ว ${ids.length} งาน <a data-go="/calendar">เปิดปฏิทิน</a>`) }
+    const told = new Set()
+    for (const n of linkSellerNotices(r, plan, ctx)) { if (n.names[0] === ctx.by) continue; try { await notifyTeam({ type: 'stock', ...n }); told.add(n.names[0]) } catch { /* ข้าม */ } }
+    if (told.size) saved.lines.push(`🔔 บอกเซลส์แล้ว: ${esc([...told].join(', '))}`)
     for (const n of linkNotices(r, plan, ctx)) { try { await notifyTeam(n) } catch { /* แจ้งเตือนพลาดได้ ข้อมูลบันทึกแล้ว */ } }
   }
   return plan

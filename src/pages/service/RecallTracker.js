@@ -4,7 +4,10 @@ import { carOf } from '../../utils/carLabel.js'
  * Route: /service/recall-tracker
  */
 import { formatDate, todayBangkok } from '../../utils/format.js'
-import { openModal } from '../../utils/modal.js'
+import { openModal, confirmDialog } from '../../utils/modal.js'
+import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
+import { loadContactPrefs } from '../../utils/marketingOptOut.js'
+import { stripTitle } from '../../../workers/greetName.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -255,13 +258,7 @@ export default async function RecallTrackerPage(container) {
       })
     })
     document.getElementById('notify-pending-btn')?.addEventListener('click', async () => {
-      const pendingVehicles = VEHICLES.filter(v=>Object.values(v.status).some(s=>s==='pending'))
-      const rowIds = pendingVehicles.flatMap(v => v.recalls.filter(rid => v.status[rid] === 'pending').map(rid => v.rowIdByCampaign[rid]))
-      try {
-        await Promise.all(rowIds.map(rowId => updateDocData('recall_campaign_vehicles', rowId, { vStatus: STATUS_TO_SHARED.notified })))
-        showToast(`📢 แจ้ง ${pendingVehicles.length} เจ้าของรถแล้ว`, 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+      notifyOwners(VEHICLES.filter(v => Object.values(v.status).some(s => s === 'pending')))
     })
     document.getElementById('report-btn')?.addEventListener('click', () => {
       const rows = VEHICLES.flatMap(v => v.recalls.map(rid => {
@@ -285,12 +282,7 @@ export default async function RecallTrackerPage(container) {
     container.querySelectorAll('.notify-btn').forEach(b => b.addEventListener('click', async () => {
       const v = VEHICLES.find(x=>x.vin===b.dataset.vin)
       if (!v) return
-      const rowIds = v.recalls.filter(rid => v.status[rid] === 'pending').map(rid => v.rowIdByCampaign[rid])
-      try {
-        await Promise.all(rowIds.map(rowId => updateDocData('recall_campaign_vehicles', rowId, { vStatus: STATUS_TO_SHARED.notified })))
-        showToast(`📢 แจ้ง ${v.owner} แล้ว`, 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+      notifyOwners([v])
     }))
     container.querySelectorAll('.hist-btn').forEach(b => b.addEventListener('click', () => {
       const v = VEHICLES.find(x=>x.vin===b.dataset.vin)
@@ -342,6 +334,29 @@ export default async function RecallTrackerPage(container) {
       <div style="font-size:0.7rem;color:var(--text-muted)">${l}</div>
       <div style="font-size:1.2rem;font-weight:900;color:${c};margin-top:2px">${v}</div>
     </div>`
+  }
+
+  // (v1.0.2903) เดิมปุ่มนี้แค่เปลี่ยนสถานะเป็น "แจ้งแล้ว" ทั้งที่ไม่มีข้อความถึงเจ้าของรถเลย — เรื่องความปลอดภัย ต้องส่งถึงจริง
+  const pendingOf = v => v.recalls.filter(rid => v.status[rid] === 'pending')
+  const recallMsg = v => `เรียนคุณ${stripTitle(v.owner)} รถ ${v.model}${v.plate && v.plate !== '-' ? ` ${v.plate}` : ''} มีประกาศให้เข้าศูนย์แก้ไข: ${pendingOf(v).map(rid => (r => r?.issue || r?.campaign)(RECALLS.find(r => r.id === rid)) || '').filter(Boolean).join(', ') || 'ตามประกาศผู้ผลิต'} กรุณาติดต่อศูนย์เพื่อจองคิว`
+  async function notifyOwners(list) {
+    const send = list.filter(v => pendingOf(v).length && v.phone), noPhone = list.length - send.length
+    if (!list.length) { showToast('✅ ไม่มีรถที่ต้องแจ้งเพิ่ม', 'success'); return }
+    if (!send.length) { showToast('❗ ไม่มีเบอร์โทรเจ้าของรถ — เปิดใบจองเติมเบอร์ก่อน', 'error'); return }
+    const prefs = await loadContactPrefs()
+    const viaLine = send.filter(v => lineUidFor(v.phone, prefs)).length
+    const ok = await confirmDialog({ title: `📢 แจ้งเจ้าของรถ ${send.length} คน`, message: `ส่งทาง LINE ${viaLine} คน · SMS ${send.length - viaLine} คน (มีค่าส่ง)${noPhone ? ` · ไม่มีเบอร์ ${noPhone} คัน` : ''}\n\nตัวอย่าง: ${escHtml(recallMsg(send[0]))}`, confirmText: '📢 ส่งเลย' })
+    if (!ok) return
+    let done = 0
+    for (const v of send) {
+      try {
+        await sendToCustomer(v.phone, recallMsg(v), prefs)
+        done++
+        await Promise.all(pendingOf(v).map(rid => updateDocData('recall_campaign_vehicles', v.rowIdByCampaign[rid], { vStatus: STATUS_TO_SHARED.notified })))
+      } catch { /* คันที่ส่งไม่ถึงยังค้างเป็น "ยังไม่แจ้ง" */ }
+    }
+    showToast(done === send.length ? `📢 ส่งถึงเจ้าของรถแล้ว ${done} คน` : `⚠️ ส่งสำเร็จ ${done} จาก ${send.length} คน — ที่เหลือยังขึ้นว่ายังไม่แจ้ง`, done === send.length ? 'success' : 'warning')
+    await loadData()
   }
 
   await loadData()

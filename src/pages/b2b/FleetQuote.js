@@ -9,6 +9,8 @@ import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
+import { copyText } from '../../utils/copyText.js'
+import { corpQuoteText, printCorpQuote } from '../../utils/corpQuote.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
@@ -99,9 +101,11 @@ export default async function FleetQuotePage(container) {
               </div>
               ${q.note ? `<div style="font-size:0.73rem;color:var(--text-muted);font-style:italic;margin-bottom:8px">📌 ${esc(q.note)}</div>` : ''}
               <div style="display:flex;gap:6px;flex-wrap:wrap">
-                ${q.status === 'draft' ? `<button class="btn btn-xs btn-primary send-btn" data-id="${q.id}">📤 ส่ง</button>` : ''}
+                ${q.status === 'draft' ? `<button class="btn btn-xs btn-primary send-btn" data-id="${q.id}">✅ ส่งให้ลูกค้าแล้ว</button>` : ''}
                 ${q.status === 'sent' ? `<button class="btn btn-xs btn-warning negotiate-btn" data-id="${q.id}">🤝 เจรจา</button>` : ''}
                 ${q.status === 'negotiate' ? `<button class="btn btn-xs btn-success approve-btn" data-id="${q.id}">✅ อนุมัติ</button><button class="btn btn-xs btn-danger reject-btn" data-id="${q.id}">❌</button>` : ''}
+                <button class="btn btn-xs btn-secondary print-btn" data-id="${q.id}">🖨 พิมพ์ / PDF</button>
+                <button class="btn btn-xs btn-secondary copy-btn" data-id="${q.id}">📋 ข้อความ</button>
                 <button class="btn btn-xs btn-secondary edit-btn" data-id="${q.id}">✏️ แก้ไข</button>
               </div>
             </div>`
@@ -118,10 +122,14 @@ export default async function FleetQuotePage(container) {
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }
-    container.querySelectorAll('.send-btn').forEach(b => b.addEventListener('click', () => setStatus(b.dataset.id, 'sent', '📤 ส่ง Quote แล้ว', 'primary')))
+    container.querySelectorAll('.send-btn').forEach(b => b.addEventListener('click', () => setStatus(b.dataset.id, 'sent', '✅ บันทึกว่าส่งแล้ว', 'primary')))
     container.querySelectorAll('.negotiate-btn').forEach(b => b.addEventListener('click', () => setStatus(b.dataset.id, 'negotiate', '🤝 เปลี่ยนสถานะเป็นเจรจา', 'warning')))
     container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', () => setStatus(b.dataset.id, 'approved', '✅ อนุมัติ Fleet Quote!', 'success')))
     container.querySelectorAll('.reject-btn').forEach(b => b.addEventListener('click', () => setStatus(b.dataset.id, 'rejected')))
+    // (v1.0.2903) เดิมไม่มีตัวใบให้ส่งลูกค้า → พิมพ์ใบจริงแบบเดียวกับใบเสนอราคาองค์กร
+    const paper = id => { const q = quotes.find(x => x.id === id); return q && { quoteNo: q.quoteNo || '', company: q.company, contact: q.contact, model: q.model, qty: q.units, unitPrice: q.unitPrice, discount: q.discount, createDate: q.created, validUntil: q.expiry, note: q.note } }
+    container.querySelectorAll('.print-btn').forEach(b => b.addEventListener('click', () => { const q = paper(b.dataset.id); if (q) printCorpQuote(q) }))
+    container.querySelectorAll('.copy-btn').forEach(b => b.addEventListener('click', () => { const q = paper(b.dataset.id); if (q) copyText(corpQuoteText(q)) }))
     container.querySelectorAll('.edit-btn').forEach(b => b.addEventListener('click', () => { const q = quotes.find(x=>x.id===b.dataset.id); if(q) openEditModal(q) }))
     document.getElementById('create-quote-btn')?.addEventListener('click', () => openEditModal())
   }
