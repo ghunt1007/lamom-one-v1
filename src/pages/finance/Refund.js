@@ -22,7 +22,7 @@ import { notifyTeam } from '../../utils/teamNotify.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
 import { refundStatusOf, refundDocsSent, refundDue } from '../../utils/financeQueue.js'
 import { balanceFits } from '../../utils/saleDoc.js'
-import { waitingSlips, slipFits, confirmedSlips, slipSum, confirmSlipsPatch, rejectSlipsPatch, rejectText } from '../../utils/paySlips.js'
+import { waitingSlips, slipFits, confirmedSlips, slipSum, confirmSlipsPatch, rejectSlipsPatch, rejectText, slipPayeeWarn } from '../../utils/paySlips.js'
 
 // (v1.0.2840) ยอดที่ต้องตรวจ = สลิปที่รอทั้งหมด (ไม่มีสลิป = เงินจอง)
 const waitAmt = b => slipSum(waitingSlips(b)) || depositAmt(b)
@@ -113,7 +113,7 @@ export default async function RefundPage(container) {
               <div style="flex:1;min-width:190px">
                 <div style="font-weight:700;font-size:0.85rem">${escHtml(b.custName || '—')} <span style="font-size:0.7rem;color:var(--primary)">${escHtml(b.bookingNo || '')}</span></div>
                 <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml((b.brand || '') + ' ' + (b.model || ''))} · เซลส์ ${escHtml(b.salesName || '—')} · แจ้งเมื่อ ${formatDate(b.paymentVerifyRequestedAt) || '—'}</div>
-                ${waitingSlips(b).filter(p => p.amount).map(p => `<div style="font-size:0.7rem;color:var(--text-secondary);margin-top:2px">🧾 สลิป ${Number(p.amount).toLocaleString('en-US')} บาท${p.paidAt ? ' · ' + formatDate(p.paidAt.slice(0, 10)) + (p.paidAt.length > 10 ? ' ' + escHtml(p.paidAt.slice(11, 16)) : '') : ''}${p.bank ? ' · ' + escHtml(p.bank) : ''}${p.ref ? ' · อ้างอิง …' + escHtml(p.ref) : ''}${slipFits(b, p) || balanceFits(b, p.amount) ? '' : ' <b style="color:var(--warning)">(ยอดไม่ตรงเงินจอง/ดาวน์)</b>'}</div>`).join('')}
+                ${waitingSlips(b).filter(p => p.amount).map(p => `<div style="font-size:0.7rem;color:var(--text-secondary);margin-top:2px">🧾 สลิป ${Number(p.amount).toLocaleString('en-US')} บาท${p.paidAt ? ' · ' + formatDate(p.paidAt.slice(0, 10)) + (p.paidAt.length > 10 ? ' ' + escHtml(p.paidAt.slice(11, 16)) : '') : ''}${p.bank ? ' · ' + escHtml(p.bank) : ''}${p.ref ? ' · อ้างอิง …' + escHtml(p.ref) : ''}${slipFits(b, p) || balanceFits(b, p.amount) ? '' : ' <b style="color:var(--warning)">(ยอดไม่ตรงเงินจอง/ดาวน์)</b>'}${slipPayeeWarn(p, b.custName) ? `<div style="color:var(--danger);font-weight:700;overflow-wrap:anywhere">${escHtml(slipPayeeWarn(p, b.custName))}</div>` : ''}</div>`).join('')}
                 ${confirmedSlips(b).length ? `<div style="font-size:0.7rem;color:var(--success);margin-top:2px">✅ ก่อนหน้านี้ยืนยันแล้ว ${slipSum(confirmedSlips(b)).toLocaleString('en-US')} บาท</div>` : ''}
               </div>
               <div style="text-align:right;flex-shrink:0;margin-left:auto">

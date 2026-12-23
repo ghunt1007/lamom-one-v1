@@ -18,7 +18,7 @@ import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { reviveIfLost, openBookingOf, vinOwner, syncStockForBookings, releaseSwappedVin } from '../../utils/bookingSync.js'
 import { paperBookingPrefill, slipBookingPrefill, finBookingPrefill, PAPER_BOOKING_KEY } from '../../utils/paperBooking.js'
 import { listLive, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
-import { removeSlipPatch } from '../../utils/paySlips.js'
+import { removeSlipPatch, slipPayeeWarn } from '../../utils/paySlips.js'
 import { readFresh, undoPatch } from '../../utils/freshEdit.js'
 import { showToast, getState } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
@@ -926,7 +926,7 @@ export default async function DocReaderPage(container) {
                 await updateDocData('bookings', sp.booking.id, sp.data)
                 saved.slip = { id: sp.booking.id, before: sp.before, slip: sp.data.paymentSlip }
                 saved.lines.push(`${esc(slipDoneLine(sp, name))} <a data-go="/crm/bookings?id=${esc(sp.booking.id)}">เปิดใบจอง</a>`)
-                notifyTeam({ type: 'finance', title: '💸 เซลส์แจ้งตรวจสอบยอดโอน (เงินจอง/ดาวน์)', body: `${name} ใบจอง ${sp.booking.bookingNo || ''} · ${slipLine(r.slip)} — กรุณาตรวจสอบว่ามีเงินเข้าบัญชีจริงแล้วยืนยันให้เซลส์`, link: '/finance/refund', roles: ['finance'] }).catch(() => {})
+                notifyTeam({ type: 'finance', title: '💸 เซลส์แจ้งตรวจสอบยอดโอน (เงินจอง/ดาวน์)', body: `${name} ใบจอง ${sp.booking.bookingNo || ''} · ${slipLine(r.slip)}${sp.payee ? ` · ${sp.payee}` : ''} — กรุณาตรวจสอบว่ามีเงินเข้าบัญชีจริงแล้วยืนยันให้เซลส์`, link: '/finance/refund', roles: ['finance'] }).catch(() => {})
               } else if (sp?.verified) saved.lines.push(`ℹ️ การเงินยืนยันยอดโอนใบจองของ ${esc(name)} ไปแล้ว — เก็บสลิปไว้ในแฟ้ม`)
               else if (sp?.many) saved.lines.push(`ℹ️ ${esc(name)} มีหลายใบจองและยอดไม่ตรงใบไหน — เปิดใบจองแล้วกด 💸 แจ้งการเงินตรวจยอด เอง <a data-go="/crm/bookings">ใบจอง</a>`)
               else if (sp) saved.lines.push(`ℹ️ ยังไม่พบใบจองของ ${esc(name)} ในแอป — เก็บสลิปไว้แล้ว พอใบจองเข้าแอป (ซิงก์ Google Sheet หรือสร้างใบจอง) จะส่งให้การเงินตรวจให้เอง`), saved.waitBk = { slip: r.slip }, saved.bookPre = slipBookingPrefill(r.slip, c, bookOpts())
@@ -1359,7 +1359,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         ${r.car && !r.car.photo ? `<div class="dr-rival">🔄 ${esc(tradeInCarText(r.car))}${r.car.plate ? ` · ทะเบียน ${esc([r.car.plate, r.car.province].filter(Boolean).join(' '))}` : ''}${r.car.loan ? ` · ยังติดไฟแนนซ์${r.car.financeCo ? ` (${esc(r.car.financeCo)})` : ''}` : ''}</div>` : ''}
         ${r.chat ? `<div class="dr-rival">${chatLines(r.chat).map(esc).join('<br>')}${r.chat.reply ? `<div class="dr-reply">💬 ร่างข้อความตอบ:<br>${esc(r.chat.reply).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="chat-copy">📋 คัดลอกข้อความตอบ</button>${chatLineCust(it) ? '<button class="btn btn-primary btn-sm" data-act="chat-line">💚 ส่ง LINE ลูกค้า</button>' : ''}${chatQuotePrefill(r) ? '<button class="btn btn-secondary btn-sm" data-act="chat-quote">📄 ทำใบเสนอราคา</button>' : ''}${chatTdPrefill(r, null, today) ? `<button class="btn btn-secondary btn-sm" data-act="chat-td">🚗 นัดทดลองขับ ${esc(dmy(r.chat.tdDate))}</button>` : ''}</div>` : chatQuotePrefill(r) || chatTdPrefill(r, null, today) ? `<div class="dr-acts" style="margin-top:6px">${chatQuotePrefill(r) ? '<button class="btn btn-secondary btn-sm" data-act="chat-quote">📄 ทำใบเสนอราคา</button>' : ''}${chatTdPrefill(r, null, today) ? `<button class="btn btn-secondary btn-sm" data-act="chat-td">🚗 นัดทดลองขับ ${esc(dmy(r.chat.tdDate))}</button>` : ''}</div>` : ''}</div>` : ''}
         ${r.insurance ? `<div class="dr-rival">${esc(insuranceLine(r.insurance, today))}</div>` : ''}
-        ${r.slip ? `<div class="dr-rival">${esc(slipLine(r.slip))}</div>${it.slipDup && !it.saved ? `<div class="dr-warn">${esc(slipDupLine(it.slipDup))}</div>` : ''}` : ''}
+        ${r.slip ? `<div class="dr-rival">${esc(slipLine(r.slip))}</div>${!it.saved && slipPayeeWarn(r.slip, r.customer?.name) ? `<div class="dr-warn">${esc(slipPayeeWarn(r.slip, r.customer?.name))}</div>` : ''}${it.slipDup && !it.saved ? `<div class="dr-warn">${esc(slipDupLine(it.slipDup))}</div>` : ''}` : ''}
         ${it.stockPlan ? `<div class="dr-rival">${stockListLines(it.stockPlan, r.cars).map(esc).join('<br>')}</div>` : ''}
         ${r.quote ? `<div class="dr-rival">${esc(ownQuoteLine(r.quote))}</div>` : ''}
         ${r.target ? `<div class="dr-rival">${targetLines(r.target, it.tgtPlan).map(esc).join('<br>')}</div>` : ''}

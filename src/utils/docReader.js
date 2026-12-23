@@ -68,7 +68,7 @@ import { bookingOfFinApp } from './finBooking.js'
 import { isCashBooking } from './finance.js'
 import { balanceFits, collectText } from './saleDoc.js'
 import { refundStatusOf, refundDue } from './financeQueue.js'
-import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText } from './paySlips.js'
+import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText, slipPayeeWarn } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'aiff', 'aif', 'amr', '3gp', 'weba']
@@ -1359,7 +1359,8 @@ export function slipBookingPlan(slip, c, bookings = [], { today = '' } = {}) {
   const before = Object.fromEntries(Object.keys(data).map(k => [k, pick[k] ?? null]))
   const dep = Number(pick.bookingDeposit) || 0, down = Number(pick.down) || 0
   const match = !amt ? '' : Math.abs(dep - amt) < 1 ? 'ตรงกับเงินจอง' : Math.abs(down - amt) < 1 ? 'ตรงกับเงินดาวน์' : balanceFits(pick, amt) === 'down' ? 'ตรงกับเงินดาวน์ที่หักเงินจองแล้ว' : balanceFits(pick, amt) ? 'ตรงกับยอดคงเหลือวันรับรถ' : `⚠️ ไม่ตรงกับเงินจอง ${dep.toLocaleString('en-US')}${down ? ` / ดาวน์ ${down.toLocaleString('en-US')}` : ''} — ให้การเงินเช็กด้วย`
-  return { booking: pick, data, before, match }
+  const payee = slipPayeeWarn(slip, full || pick.custName)
+  return { booking: pick, data, before, match: [match, payee].filter(Boolean).join(' · '), ...(payee ? { payee } : {}) }
 }
 // (v1.0.2843) สลิปที่ร้านโอนคืนให้ลูกค้า (ชื่อผู้รับ = ลูกค้า) ไม่ใช่เงินเข้า → ใบจองที่ถอนและรอคืนเงินยอดนั้น
 // คืน null = ไม่ใช่สลิปคืนเงิน · { booking, patch, before } · booking null = โอนให้ลูกค้าแต่ไม่พบใบที่รอคืน

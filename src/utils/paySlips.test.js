@@ -85,3 +85,10 @@ it('(2857) ใบที่ถอนแล้วเปิดกลับ: เง�
   const s = sheetStatusExtra({ ...w, depositRefunded: 'Y' }, { status: to, depositRefunded: 'N' })
   expect(s.paidSlips).toEqual([]); expect('depositRefunded' in s).toBe(false)
 })
+it('(2858) สลิปโอนเข้าบัญชีบุคคล → เตือน', async () => {
+  const { slipPayeeWarn } = await import('./paySlips.js')
+  for (const t of ['นาย สมมติ ทดลอง', 'น.ส. สมมติ ท', 'MR. SOMMUT T', 'นางสาวสมมติ']) expect(slipPayeeWarn({ toName: t }, 'ทดสอบ ใจดี')).toContain('บัญชีบุคคล')
+  for (const t of ['', 'บริษัท ทดลอง จำกัด', 'บจก. ทดลอง', 'TEST CO., LTD', 'นางสาว ทดสอบ ใ***']) expect(slipPayeeWarn({ toName: t }, 'น.ส.ทดสอบ ใจดี')).toBe('')
+  expect(add(B, { ...S1, toName: 'นาย สมมติ ทดลอง' }).p.match).toMatch(/^ตรงกับเงินจอง · ⚠️/)
+  expect(add(B, { ...S1, toName: 'บจก. ทดลอง' }).p.match).toBe('ตรงกับเงินจอง')
+})
