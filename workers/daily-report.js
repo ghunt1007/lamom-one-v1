@@ -137,6 +137,7 @@ import { salesBoard } from '../src/utils/dashStats.js'
 import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } from '../src/utils/bookingJourney.js'
 import { DEPTS as CC_DEPTS, parseAnnounceCommand, announceMessage, ccDayText, ccUrgentText, mySentText, ccGuideText, agendaText, todayAgenda, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, sellerProgressMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { collectText } from '../src/utils/saleDoc.js'
+import { payAskName } from '../src/utils/payAsk.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -939,7 +940,7 @@ async function handleLineWebhook(request, env, cors) {
                 let tiTip1 = ''
                 try { const tiRows = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'outstandingLoan', 'status', 'date', 'deleted']); tiTip1 = tradeInTip(tiRows, c1); const tl = tradeInLine(tiRows, c1); if (tl) reply = clipLine(reply + '\n' + tl) } catch {}
                 // (v1.0.2538) 💸 เงินจองของใบจองล่าสุด: การเงินยืนยันยัง
-                try { const bk1 = (bookings || []).filter(b => b && !b.deleted && ((c1.bookingId && b.id === c1.bookingId) || (b.customerId && b.customerId === c1.id) || (!b.customerId && String(b.custName || '').replace(/\s+/g, '') === custFullName(c1).replace(/\s+/g, '')))).sort((a, b) => String(b.bookingDate || b.createdAt || '').localeCompare(String(a.bookingDate || a.createdAt || '')))[0]; const dl = depositLine(bk1); if (dl) reply = clipLine(reply + '\n' + dl) } catch {}
+                try { const bk1 = (bookings || []).filter(b => b && !b.deleted && ((c1.bookingId && b.id === c1.bookingId) || (b.customerId && b.customerId === c1.id) || (!b.customerId && String(b.custName || '').replace(/\s+/g, '') === custFullName(c1).replace(/\s+/g, '')))).sort((a, b) => String(b.bookingDate || b.createdAt || '').localeCompare(String(a.bookingDate || a.createdAt || '')))[0]; const dl = depositLine(bk1); if (dl) reply = clipLine(cmd.pay ? dl + '\n' + reply : reply + '\n' + dl) } catch {}
                 // (v1.0.2514) 🥊 ลูกค้าเคยเอาใบเสนอราคาร้านอื่นมา (AI อ่านเก็บในแฟ้ม) → เห็นตัวเลขคู่แข่งก่อนโทร
                 try {
                   const aiDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'status', 'rival', 'savedTo', 'customerName', 'createdAt', 'deleted', 'title'])
@@ -2360,6 +2361,7 @@ export function parseLineCommand(text) {
   if (!/\n/.test(t)) { const tr = parseTradeInResult(t); if (tr) return { type: 'tradeinresult', ...tr } }
   if (!/\n/.test(t)) { const ti = parseTradeInCmd(t); if (ti) return { type: 'tradeinadd', ...ti } }
   // (v1.0.2089) "วิภาจะมาดูรถ" (ไม่บอกวัน) → จดโน้ตลูกค้า
+  if (/^วัน(?:รับ|ออก|ส่งมอบ)รถ/.test(t) && payAskName(t)) return { type: 'find', q: payAskName(t), pay: true } // (v1.0.2862)
   if (!/\n/.test(t) && nameFirstVisitNoDay(t)) return { type: 'none' }
   if (!/\n/.test(t) && nameFirstDeliveryStory(t)) return { type: 'none' }
   // (v1.0.2090) "ส่งโปรให้วิภา" → โปรรุ่นที่ลูกค้าสนใจ + ข้อความทักลูกค้า
@@ -2862,6 +2864,8 @@ export function parseLineCommand(text) {
     if (qs && qs.focus === 'all') { const nm = parseQuoteNameOnly(t); if (nm) return { type: 'quoteresult', ...nm } }
     if (qs) return { type: 'quote', spec: qs, q: t }
   }
+  // (v1.0.2862) "วิภาต้องจ่ายอีกเท่าไหร่" → หา วิภา (มีบรรทัดเงินที่รับแล้ว + ยอดเก็บวันรับรถ)
+  { const who = /\n/.test(t) ? '' : payAskName(t); if (who) return { type: 'find', q: who, pay: true } }
   return { type: 'none' }
 }
 

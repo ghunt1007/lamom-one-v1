@@ -238,13 +238,15 @@ export async function loadCustomerBrief(q, customersPromise) {
     } catch { careText = '' }
   }
   // (v1.0.2543) 📂 เอกสารที่ลูกค้าคนนี้ส่งมาแล้ว (AI อ่านเก็บในแฟ้ม) + 🥊 ใบเสนอร้านอื่น + 💸 เงินจอง
-  let docText = ''
+  let docText = '', payTop = '' // (v1.0.2862) ถามเรื่องเงิน → เงินขึ้นบรรทัดแรก
   try {
     const dr = await import('./docReader.js')
     const aiDocs = await listDocs('ai_documents', [...companyScopeFilters(), ['savedTo.customerId', '==', c.id]], 'createdAt', 'desc', 50).catch(() => [])
     const had = dr.customerDocsHad(aiDocs, c.id, 5)
     const rv = dr.rivalForCustomer(aiDocs, { customerId: c.id, name: [c.firstName, c.lastName].filter(Boolean).join(' '), today })
-    docText = [rv && dr.rivalLine(rv.rival), dr.depositLine(bk, { hint: 'โยนรูปสลิปให้ AI (📎) แล้วกดบันทึก ระบบแจ้งการเงินให้' }), had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
+    const payLine = dr.depositLine(bk, { hint: 'โยนรูปสลิปให้ AI (📎) แล้วกดบันทึก ระบบแจ้งการเงินให้' })
+    if ((await import('./payAsk.js')).payAskName(q)) payTop = payLine || 'ℹ️ ยังไม่มีใบจองที่เปิดอยู่ หรือใบจองยังไม่มีราคารถ จึงบอกยอดที่ต้องเก็บไม่ได้'
+    docText = [rv && dr.rivalLine(rv.rival), !payTop && payLine, had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
   } catch { docText = '' }
   // (v1.0.2746) ⭐ ความพึงพอใจล่าสุด (คะแนนต่ำ = ดูแลเป็นพิเศษ)
   try {
@@ -252,7 +254,7 @@ export async function loadCustomerBrief(q, customersPromise) {
     const line = cs.csatCustomerLine(cs.csatOfCustomer(await listDocs('csat', [], 'date', 'desc', 500).catch(() => []), c), formatDate)
     if (line) docText = [docText, line].filter(Boolean).join('\n')
   } catch { /* ไม่มีผลประเมิน */ }
-  return { text: [cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes, negs, finApp, tradeInRows }), docText, careText].filter(Boolean).join('\n'), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
+  return { text: [payTop, cb.customerBrief({ customer: c, followups, booking: bk, today, drives, callHint, riskAge, prepLine, journeyLine, quotes, negs, finApp, tradeInRows }), docText, careText].filter(Boolean).join('\n'), cmds: cb.briefCommands(c), customer: c, chips: quickChips(c).filter(x => !/\s$/.test(x)) }
 }
 
 // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → null ถ้าไม่ใช่ · คืน { text, next: [ประโยคถามต่อ] }
