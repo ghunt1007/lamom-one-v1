@@ -462,7 +462,7 @@ export default async function BookingsPage(container) {
           if (want === 'ส่งมอบแล้ว' && dp?.id === target.id && want !== target.status) {
             // (v1.0.2780) มาจากใบส่งมอบที่ลูกค้าเซ็น → ยืนยันครั้งเดียว ลงวันรับรถจริง + เลขตัวถังที่ยังว่าง
             const owner = dp.vin ? vinOwner(dp.vin, bookings, target.id) : null
-            const extra = deliveryExtra(dp, target, owner)
+            const extra = deliveryExtra(dp, target, owner, bookings.map(b => b.vin))
             confirmDialog({ title: '📦 ปิดส่งมอบใบจองนี้?', message: deliveryDocConfirm(target, extra, dp, owner).map(escHtml).join('<br>'), confirmText: '✅ ส่งมอบแล้ว' })
               .then(ok => ok ? applyStatusChange(target, want, { extra }) : openDetail(target))
           }

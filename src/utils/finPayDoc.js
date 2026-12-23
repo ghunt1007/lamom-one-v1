@@ -1,6 +1,7 @@
 // (v1.0.2908) 💸 ใบแจ้งโอน/รายงานจ่ายเงินค่ารถจากไฟแนนซ์เข้าร้าน (คันเดียวหรือหลายคัน)
 // → จับคู่ใบจองทีละคัน ลงว่า "ไฟแนนซ์โอนค่ารถแล้ว" และบอกคันที่ส่งมอบแล้วแต่เงินยังไม่เข้า
 // ช่องในใบจอง: finPaidAmount · finPaidDate · finPaidRef — ฟังก์ชันล้วน ใช้ทั้งเว็บและ LINE
+import { vinK } from './vin.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
 import { isCashBooking } from './finance.js'
 import { looseNum, looseDate } from './looseRead.js'
@@ -10,7 +11,6 @@ export const FIN_PAY_FIELDS = ['bookingNo', 'dealerPortalNo', 'custName', 'custo
 export const FIN_PAY_SINCE = '2026-12-24'
 
 const s = (v, n) => String(v ?? '').trim().slice(0, n)
-const vinK = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const bkK = v => String(v || '').toUpperCase().replace(/[\s-]/g, '')
 const nameK = v => String(v || '').trim().replace(/^(นางสาว|นาง|นาย|น\.ส\.|นส\.|คุณ|mr\.?|mrs\.?|ms\.?)\s*/i, '').replace(/\s+/g, '').toLowerCase()
 const baht = v => Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })

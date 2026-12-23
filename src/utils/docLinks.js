@@ -3,6 +3,7 @@
 // ประกาศเรียกคืน ใบลา ใบสมัครงาน ประกาศวันหยุด ตารางเวร รายการเดินบัญชีร้าน
 // 1 ชนิด = 1 ก้อนใน DOC_LINKS (คำสั่ง AI + ทำความสะอาด + แปลงเป็นข้อมูลของหน้านั้น + กันซ้ำ) — เพิ่มชนิดใหม่ = เพิ่มก้อนเดียว
 // ฟังก์ชันล้วน ใช้ทั้งเว็บ (DocReader.js) และ LINE (workers/lineDoc.js)
+import { vinK } from './vin.js'
 import { looseText, looseNum, looseDate, looseTime, looseYes, loosePhones } from './looseRead.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
@@ -19,7 +20,7 @@ const list = (v, n = 20) => (Array.isArray(v) ? v : looseText(v) ? looseText(v).
 const rowsOf = (raw, n) => (Array.isArray(raw) ? raw : raw ? [raw] : []).filter(x => x && typeof x === 'object').slice(0, n)
 const oneOf = (v, keys, d) => keys.includes(looseText(v).toLowerCase()) ? looseText(v).toLowerCase() : d
 const addDays = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10)
-const vin = v => looseText(v).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17)
+const vin = v => vinK(looseText(v)).slice(0, 17)
 const plateOf = v => key(v)
 const join = (...a) => a.filter(Boolean).join(' · ')
 
