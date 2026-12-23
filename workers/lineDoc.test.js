@@ -47,7 +47,10 @@ describe('lineDoc pure helpers', () => {
     const none = docReadReply(res, { code: 'ab3cd', match: { best: null, candidates: [], sure: false } })
     expect(none.text).toContain('ลีดใหม่ สมชาย ใจดี')
     const withPhone = docReadReply({ ...res, customer: { ...res.customer, phone: '0812345678' } }, { code: 'ab3cd', match: { best: null, candidates: [], sure: false } })
-    expect(withPhone.quick.find(q => q.label === '➕ เพิ่มเป็นลีดใหม่').text).toBe('ลีดใหม่ สมชาย ใจดี 0812345678')
+    // (v1.0.2905) ชื่อ+เบอร์ครบ → ✅ บันทึก ครั้งเดียว เพิ่มลูกค้าใหม่ให้ด้วย
+    expect(withPhone.quick[0]).toEqual({ label: '✅ บันทึก', text: 'บันทึกเอกสาร ab3cd' })
+    expect(withPhone.text).toContain('เพิ่มเป็นลูกค้าใหม่')
+    expect(withPhone.quick.some(q => q.label === '➕ เพิ่มเป็นลีดใหม่')).toBe(false)
   })
   it('matchDocCustomer: seller own customers first, others only when sure', () => {
     const cs = [{ id: '1', firstName: 'สมชาย', lastName: 'ใจดี', phone: '0811111111', assignedTo: 'บี' }, { id: '2', firstName: 'สมชาย', lastName: 'มีสุข', phone: '0822222222', assignedTo: 'ซี' }]

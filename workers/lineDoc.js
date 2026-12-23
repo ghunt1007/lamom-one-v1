@@ -17,7 +17,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply, UNREAD_TEXT,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, payoffText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
+  programsToClose, docNewCustomer, tdFormDrive, planVinFills, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, payoffText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
 import { realKind } from '../src/utils/fileSniff.js'
 import { isEncryptedPdf } from '../src/utils/pdfEncrypted.js'
@@ -324,8 +324,9 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
       match.candidates.slice(0, 4).forEach((x, i) => quick.push({ label: `✅ ${i + 1}. ${custName(x)}`.slice(0, 20), text: `บันทึกเอกสาร ${code} ${i + 1}` }))
       if (code) lines.push(`ไม่มีในนี้? พิมพ์ "บันทึกเอกสาร ${code} ของ <ชื่อเล่น/เบอร์>"`)
     } else {
-      lines.push(`❓ ยังไม่พบลูกค้าชื่อนี้ในระบบ — ${c.name && c.phone ? 'แตะ ➕ เพิ่มเป็นลีดใหม่' : `เพิ่มก่อนได้: "ลีดใหม่ ${c.name || 'ชื่อ'}${c.phone ? ' ' + c.phone : ' เบอร์'}"`} แล้วแตะ ✅ บันทึก อีกครั้ง`)
-      if (c.name && c.phone) quick.push({ label: '➕ เพิ่มเป็นลีดใหม่', text: `ลีดใหม่ ${c.name} ${c.phone}` })
+      if (docNewCustomer(res, match)) lines.push(`➕ ยังไม่มี ${c.name} ในระบบ — แตะ ✅ บันทึก แล้วเพิ่มเป็นลูกค้าใหม่ + เก็บเอกสารให้ในครั้งเดียว`)
+      else lines.push(`❓ ยังไม่พบลูกค้าชื่อนี้ในระบบ — ${c.name && c.phone ? 'แตะ ➕ เพิ่มเป็นลีดใหม่' : `เพิ่มก่อนได้: "ลีดใหม่ ${c.name || 'ชื่อ'}${c.phone ? ' ' + c.phone : ' เบอร์'}"`} แล้วแตะ ✅ บันทึก อีกครั้ง`)
+      if (c.name && c.phone && !docNewCustomer(res, match)) quick.push({ label: '➕ เพิ่มเป็นลีดใหม่', text: `ลีดใหม่ ${c.name} ${c.phone}` })
       if (code) lines.push(`ชื่ออ่านผิด/เป็นลูกค้าเดิม? พิมพ์ "บันทึกเอกสาร ${code} ของ <ชื่อเล่น/เบอร์>"`)
     }
   }
@@ -334,7 +335,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
     lines.push('', `👉 แตะ "✅ บันทึก" เพื่อเก็บเข้า: ${where.join(' · ')}`)
     quick.unshift({ label: '✅ บันทึก', text: `บันทึกเอกสาร ${code}` })
   } else if (plan.customer && !needPick && !match?.best) {
-    quick.unshift({ label: '✅ บันทึก (ลองใหม่)', text: `บันทึกเอกสาร ${code}` })
+    quick.unshift({ label: docNewCustomer(res, match) ? '✅ บันทึก' : '✅ บันทึก (ลองใหม่)', text: `บันทึกเอกสาร ${code}` })
   } else if (!where.length && !needPick && !SECRET_LINKS.includes(res.category)) lines.push('', '📚 เก็บสรุปไว้ในประวัติเอกสาร (หน้า 📥 โยนเอกสารให้ AI) แล้วครับ')
   // (v1.0.2751) คำถามที่ถามบ่อยของประเภทนี้ → ปุ่มแตะถามได้เลย (2 ข้อแรก)
   if (code) {
@@ -867,13 +868,19 @@ export async function lineDocCommand(env, token, cmd, deps) {
     if (!rows.length) return { text: `ℹ️ เอกสาร ${cmd.code} ไม่ใช่ตารางนัดส่งมอบ (หรือหมดอายุแล้ว)`, quick: [] }
     const dp = deliveryPlanCheck(rows, await runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'vin', 'model', 'status', 'deliveryDate', 'bookingDate', 'salesName', 'rightsOnly', 'deleted']).catch(() => []))
     const told = [], miss = []
+    // (v1.0.2905) วันนัด/เลขตัวถังในตาราง → เติมใบจองที่ยังว่าง (เหมือนหน้าเว็บ)
+    let filled = 0
+    { const all = dp.rows.map(x => x.b).filter(Boolean), byId = {}
+      for (const x of dp.rows) if (x.state === 'nodate' && x.b?.id && x.row.date) byId[x.b.id] = { deliveryDate: x.row.date }
+      for (const f of planVinFills(dp, await runQuery(env, token, 'bookings', null, null, 5000, ['vin', 'status', 'deleted']).catch(() => all))) byId[f.b.id] = { ...byId[f.b.id], ...f.fill }
+      for (const [id, patch] of Object.entries(byId)) if (await fsPatch(env, token, 'bookings', id, patch, now).catch(() => false)) filled++ }
     for (const [seller, list] of Object.entries(dp.bySeller)) {
       const n = deliveryPlanNotice(seller, list)
       const ok = deps.tellSeller ? await deps.tellSeller(seller, `${n.title}\n${list.map(x => `• ${x.row.custName || x.b?.custName || '-'} ${dmy(x.row.date)}${x.row.time ? ' ' + x.row.time : ''}${x.state === 'diff' ? ` (เดิมในแอป ${dmy(x.app)})` : ''}`).join('\n')}\n(ส่งโดย ${who.name})`).catch(() => false) : false
       ;(ok ? told : miss).push(seller)
     }
     if (told.length) await fsPatch(env, token, 'ai_documents', d.id, { dplanToldAt: now }, now)
-    return { text: [told.length ? `🔔 แจ้งเซลส์แล้ว ${told.length} คน: ${told.join(', ')}` : '', miss.length ? `⚠️ ส่งไม่ถึง (ยังไม่ผูก LINE หรือเป็นตัวคุณเอง): ${miss.join(', ')} — บอกเองนะครับ` : '', !told.length && !miss.length ? 'ℹ️ ไม่มีเซลส์ที่ต้องแจ้ง (ไม่พบใบจองที่มีชื่อเซลส์)' : ''].filter(Boolean).join('\n'), quick: [] }
+    return { text: [filled ? `🗓️ ใส่วันนัด/เลขตัวถังในใบจองที่ยังว่าง ${filled} ใบ` : '', told.length ? `🔔 แจ้งเซลส์แล้ว ${told.length} คน: ${told.join(', ')}` : '', miss.length ? `⚠️ ส่งไม่ถึง (ยังไม่ผูก LINE หรือเป็นตัวคุณเอง): ${miss.join(', ')} — บอกเองนะครับ` : '', !told.length && !miss.length ? 'ℹ️ ไม่มีเซลส์ที่ต้องแจ้ง (ไม่พบใบจองที่มีชื่อเซลส์)' : ''].filter(Boolean).join('\n'), quick: [] }
   }
   // (v1.0.2779) 🪪 ป้ายทะเบียนมาแล้ว → เติมช่องป้ายขาวที่ยังว่างในใบจอง + บอกเซลส์
   if (cmd.act === 'plates') {
@@ -966,6 +973,13 @@ export async function lineDocCommand(env, token, cmd, deps) {
     } else if (d.pending?.boundId && !cmd.pick) cust = (await fsGet(env, token, 'customers', d.pending.boundId, decode).catch(() => null)) || custs.find(x => x.id === d.pending.boundId) || null
     if (cust) { /* ผูกไว้ก่อนส่งรูป */ } else if (cmd.pick) cust = m.candidates[cmd.pick - 1] || null
     else if (m.sure) cust = m.best
+    // (v1.0.2905) ยังไม่มีคนนี้ในระบบ + ชื่อ/เบอร์ครบ → เพิ่มลูกค้าใหม่ให้เลย ไม่ต้องสั่ง "ลีดใหม่" ก่อน
+    const nw = !cust && !cmd.pick && deps.addLead ? docNewCustomer(res, m) : null
+    if (nw) {
+      const out = await deps.addLead(env, token, leadLineCommand({ name: nw.name, phone: nw.phone, model: nw.model }), who.isOwner ? '' : who.name, {}).catch(() => '')
+      const again = matchDocCustomer(await runQuery(env, token, 'customers', null, null, 5000, CUST_FIELDS).catch(() => []), { ...res.customer, name: nw.name, phone: nw.phone }, who.isOwner ? '' : who.name)
+      if (again.sure) { cust = again.best; if (out && !/มีอยู่แล้ว|^⚠️|✍️/.test(out)) lines.push(`➕ เพิ่มลูกค้าใหม่ ${nw.name} · ${nw.phone} แล้ว`) }
+    }
     if (!cust) {
       const r = docReadReply(res, { code: cmd.code, match: m })
       return { text: m.candidates.length ? `🤔 เลือกก่อนว่าเป็นลูกค้าคนไหน\n${r.text.split('\n').filter(l => /^\d+\. /.test(l)).join('\n')}` : `❓ ยังไม่พบลูกค้า ${res.customer.name || ''} ในระบบ — เพิ่มก่อน: "ลีดใหม่ ${res.customer.name || 'ชื่อ'}${res.customer.phone ? ' ' + res.customer.phone : ' เบอร์'}" แล้วแตะ ✅ บันทึก อีกครั้ง`, quick: r.quick.filter(q => / \d+$/.test(q.text) || /^ลีดใหม่ /.test(q.text)).concat(m.candidates.length ? [] : [{ label: '✅ บันทึก (ลองใหม่)', text: `บันทึกเอกสาร ${cmd.code}` }]) }
@@ -1051,8 +1065,12 @@ export async function lineDocCommand(env, token, cmd, deps) {
     }
     // (v1.0.2696) 🚗 ใบขอทดลองขับ → ติ๊กในนัดวันนั้น · ยังไม่มีนัด = ปุ่มลงนัด
     if (res.category === 'testdrive_form' && res.td) {
-      const m = tdFormMatch(res.td, c, await runQuery(env, token, 'test_drives', 'date', 'DESCENDING', 300, ['customerId', 'phone', 'customerName', 'date', 'time', 'status', 'deleted']).catch(() => []), today)
+      const tds = await runQuery(env, token, 'test_drives', 'date', 'DESCENDING', 300, ['customerId', 'phone', 'customerName', 'date', 'time', 'status', 'deleted']).catch(() => null)
+      const m = tdFormMatch(res.td, c, tds || [], today)
+      const nd = m?.drive || !tds ? null : tdFormDrive(res.td, c, tds, { today, staff: who.name }) // (v1.0.2905) ข้อมูลครบ → ลงนัดให้เลย
+      const ndId = nd ? await wCreate(env, token, 'test_drives', { ...nd, companyId: c.companyId ?? null }, now) : null
       if (m?.drive) { if (await wPatch(env, token, 'test_drives', m.drive.id, m.patch, now).catch(() => false)) lines.push(`🚗 แนบใบขอทดลองขับในนัด ${dmy(m.drive.date)}${m.drive.time ? ` ${m.drive.time}` : ''}${res.td.signed ? ' — ลูกค้าเซ็นแล้ว ✓' : ' — ⚠️ ยังไม่เห็นลายเซ็น'}`) }
+      else if (ndId) { savedTo.tdNewId = ndId; lines.push(`🚗 ลงนัดทดลองขับ ${nd.model} ${dmy(nd.date)} ${nd.time} แล้ว${nd.formSigned ? ' — ใบขอทดลองขับเซ็นแล้ว ✓' : ''}`) }
       else if (m) { const dd = m.day || today; tdQuick = { label: '🚗 ลงทดลองขับ', text: `นัดทดลองขับ ${String(name).split(/\s+/)[0]} ${dd.slice(8, 10)}/${dd.slice(5, 7)} ${res.td.time || ''}`.trim() }; lines.push(`🚗 ยังไม่มีนัดทดลองขับของ ${name} วันที่ ${dmy(dd)} — แตะ "🚗 ลงทดลองขับ"`) }
     }
     // (v1.0.2874) 📢 ลูกค้าร้องเรียน → หน้าเรื่องร้องเรียน + นัดโทรแก้ไขวันนี้ + บอกเจ้าของ

@@ -42,11 +42,20 @@ export function buildAfterSalesFollowups(booking, today = todayBangkok()) {
   }))
 }
 
+// (v1.0.2905) ลูกค้ารับรถแล้ว → นัด "โทรแจ้งผลไฟแนนซ์/นัดเซ็นสัญญา" ที่ค้างอยู่ไม่ต้องทำอีก (เดิมยังขึ้นในงานวันนี้)
+export const financeCallsToClose = (followups, customerId) => (followups || []).filter(f => f && !f.deleted && f.status === 'pending' && customerId && f.customerId === customerId && f.finResult)
+async function closeFinanceCalls(booking) {
+  if (!booking.customerId) return
+  const fus = await listDocs('followups', [...companyScopeFilters(), ['customerId', '==', booking.customerId]], 'dueDate', 'desc', 50).catch(() => [])
+  for (const f of financeCallsToClose(fus, booking.customerId)) await updateDocData('followups', f.id, { status: 'skipped', result: 'ปิดอัตโนมัติ: ลูกค้ารับรถแล้ว' }).catch(() => {})
+}
+
 // ไม่ throw — สร้างนัดไม่สำเร็จต้องไม่ทำให้การส่งมอบล้ม คืนจำนวนนัดที่สร้างได้
 export async function scheduleAfterSales(booking) {
   const list = buildAfterSalesFollowups(booking)
   if (!list.length) return 0
   let n = 0
+  await closeFinanceCalls(booking)
   for (const f of list) {
     try { await createDoc('followups', { ...f, companyId: booking.companyId ?? myEffectiveCompanyId() }); n++ } catch { /* ข้าม */ }
   }

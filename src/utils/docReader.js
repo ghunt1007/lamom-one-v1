@@ -1,3 +1,4 @@
+import { stripTitle } from '../../workers/greetName.js'
 import { knownRate, quoteRate } from './installment.js'
 import { shortLoan, shortLoanLine } from './shortLoan.js'
 import { withdrawNoteLine } from './withdrawDoc.js'
@@ -349,7 +350,7 @@ ${FOLLOW_LOG_PROMPT}
 ถ้าเป็นใบเสนอราคา/เปรียบเทียบเบี้ยประกัน (ยังไม่ซื้อ): insurance.isQuote = true และ insurance.offers = [{"insurer":"บริษัท","type":"class1 ฯลฯ","premium":เบี้ยรวมที่ลูกค้าจ่าย,"coverAmount":ทุนประกัน,"repair":"อู่|ศูนย์"}] ทุกบริษัทในใบ (สูงสุด 8) · policyNo/expiryDate เว้นว่าง
 และ customer = {"name":"ชื่อผู้เอาประกัน","phone":"เบอร์ถ้ามี","docTypes":["กรมธรรม์ประกันรถ"]}
 12) ถ้า category เป็น chat_capture ให้ใส่ chat:
-{"model":"รุ่นที่ลูกค้าสนใจ","color":"สี","budget":งบซื้อรถบาท,"downPct":ดาวน์%,"months":งวดที่อยากผ่อน,"when":"จะซื้อเมื่อไหร่ ตามที่ลูกค้าพูด","interest":"hot" (พร้อมซื้อ/ถามโปร-ดาวน์-จอง) | "warm" | "cold","questions":["คำถามของลูกค้าที่ยังไม่ได้ตอบ"],"objections":["ข้อกังวล เช่น แพง รอโปร ผ่อนไม่ไหว"],"nextStep":"สิ่งที่เซลส์ควรทำต่อ 1 ประโยค","tdDate":"YYYY-MM-DD ถ้าลูกค้านัด/อยากมาทดลองขับวันไหน (ไม่มี = ว่าง)","tdTime":"HH:MM ถ้าบอกเวลา","reply":"ร่างข้อความตอบลูกค้าสุภาพ เป็นกันเอง 2-4 บรรทัด ลงท้ายด้วยครับ ห้ามสัญญาราคา/ส่วนลด/ของแถมที่ไม่มีในแชต"}
+{"model":"รุ่นที่ลูกค้าสนใจ","color":"สี","budget":งบซื้อรถทั้งคันบาท (ไม่ใช่ค่างวด),"monthly":ค่างวดที่ผ่อนไหวต่อเดือนบาท,"downPct":ดาวน์%,"months":งวดที่อยากผ่อน,"when":"จะซื้อเมื่อไหร่ ตามที่ลูกค้าพูด","interest":"hot" (พร้อมซื้อ/ถามโปร-ดาวน์-จอง) | "warm" | "cold","questions":["คำถามของลูกค้าที่ยังไม่ได้ตอบ"],"objections":["ข้อกังวล เช่น แพง รอโปร ผ่อนไม่ไหว"],"nextStep":"สิ่งที่เซลส์ควรทำต่อ 1 ประโยค","tdDate":"YYYY-MM-DD ถ้าลูกค้านัด/อยากมาทดลองขับวันไหน (ไม่มี = ว่าง)","tdTime":"HH:MM ถ้าบอกเวลา","reply":"ร่างข้อความตอบลูกค้าสุภาพ เป็นกันเอง 2-4 บรรทัด ลงท้ายด้วยครับ ห้ามสัญญาราคา/ส่วนลด/ของแถมที่ไม่มีในแชต"}
 และ customer = {"name":"ชื่อลูกค้าที่เห็นในแชต (ชื่อ LINE)","phone":"เบอร์ถ้ามีในแชต","docTypes":["แคปแชต"]}
 ${COMPLAINT_PROMPT}
 13) ถ้า category เป็น receipt ให้ใส่ receipt:
@@ -537,7 +538,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (category === 'chat_capture') {
     const v = raw.chat && typeof raw.chat === 'object' ? raw.chat : {}
     const arr = x => (Array.isArray(x) ? x : str(x) ? [x] : []).map(str).filter(Boolean).slice(0, 5).map(t => t.slice(0, 120))
-    chat = { model: str(v.model).slice(0, 60), color: str(v.color).slice(0, 30), budget: Math.round(num(v.budget)), downPct: num(v.downPct), months: Math.round(num(v.months)), when: str(v.when).slice(0, 60),
+    chat = { model: str(v.model).slice(0, 60), color: str(v.color).slice(0, 30), ...chatMoney(num(v.budget), num(v.monthly)), downPct: num(v.downPct), months: Math.round(num(v.months)), when: str(v.when).slice(0, 60),
       interest: looseInterest(v.interest), questions: arr(v.questions), objections: arr(v.objections), nextStep: str(v.nextStep).slice(0, 160), reply: str(v.reply).slice(0, 600),
       ...(ymd(v.tdDate) ? { tdDate: ymd(v.tdDate), ...(looseTime(v.tdTime) ? { tdTime: looseTime(v.tdTime) } : {}) } : {}) }
     const cp = cleanComplaint(v.complaint); if (cp) chat.complaint = cp
@@ -900,6 +901,20 @@ export function newCustomerFromDoc(c = {}) {
   if (c.income > 0) extra.monthlyIncome = Math.round(c.income)
   if (c.province) extra.province = c.province
   return { name: String(c.name || '').trim(), contact: String(c.phone || '').trim(), extra }
+}
+
+// (v1.0.2905) ลูกค้าในเอกสารยังไม่มีในระบบเลย + มีชื่อและเบอร์มือถือครบ → กดบันทึกครั้งเดียว เพิ่มลูกค้าใหม่ให้พร้อมผูกเอกสาร
+// (เดิมกด ✅ บันทึก แล้วเก็บแค่ประวัติ สลิป/นัดลองขับ/รถเทิร์นไม่เข้าหน้าไหนเลย) · มีคนชื่อคล้าย = ให้เลือกเองเหมือนเดิม
+const DOC_LEAD_SRC = { chat_capture: 'other' }
+const EARLY_DOCS = ['chat_capture', 'testdrive_form', 'trade_in', 'own_quote', 'rival_quote']
+export function docNewCustomer(res = {}, match = null) {
+  const c = res?.customer
+  if (!c || !PERSON_CATEGORIES.includes(res.category) || match?.candidates?.length) return null
+  const name = stripTitle(String(c.name || '')).replace(/\s+/g, ' ').trim(), d = String(c.phone || '').replace(/\D/g, '')
+  const phone = d.startsWith('66') && d.length === 11 ? '0' + d.slice(2) : d
+  if (!/^0[689]\d{8}$/.test(phone) || !/[\u0E01-\u0E2Ea-z]{2}/i.test(name) || /ไม่ระบุ|ไม่ทราบ|^ลูกค้า$|unknown/i.test(name)) return null
+  const model = [res.chat?.model, res.td?.model, res.quote?.model, res.booking?.model, ...(res.category === 'chat_capture' ? [] : (res.models || []).slice(0, 1))].find(Boolean) || ''
+  return { name, phone, model: String(['rival_quote', 'trade_in', 'insurance_policy'].includes(res.category) ? '' : model), hot: res.chat?.interest === 'hot', source: DOC_LEAD_SRC[res.category] || 'walk-in', extra: newCustomerFromDoc(c).extra, followups: EARLY_DOCS.includes(res.category) }
 }
 
 // (v1.0.2507) Excel (.xlsx) → ข้อความ โดยไม่ต้องใช้ exceljs (ใช้ใน worker ของ LINE ได้) — อ่าน sharedStrings + ทุกชีต
@@ -1532,10 +1547,15 @@ export function customerDocsHad(docs = [], customerId = '', max = 8) {
   return out
 }
 
+// (v1.0.2905) "ผ่อนไม่เกิน 12,000" ไม่ใช่งบซื้อรถทั้งคัน — เดิมลงช่องงบ 12,000 แล้วระบบหารถไม่เจอสักคัน
+export function chatMoney(budget = 0, monthly = 0) {
+  const b = Math.round(budget), m = Math.round(monthly) || (b > 0 && b < 60000 ? b : 0)
+  return { budget: b >= 60000 ? b : 0, ...(m > 0 ? { monthly: m } : {}) }
+}
 // ── (v1.0.2541) 💬 แคปแชตลูกค้า → สรุปความต้องการเข้าแฟ้ม + เติมรุ่น/สี/งบที่ยังว่าง + ร่างข้อความตอบ ──
 export const HEAT = { hot: '🔥 Hot', warm: '🌤️ Warm', cold: '❄️ Cold' }
 export function chatLines(v = {}) {
-  const want = [v.model && `🚗 ${v.model}`, v.color && `🎨 ${v.color}`, v.budget > 0 && `💰 งบ ${v.budget.toLocaleString('en-US')}`, v.downPct > 0 && `ดาวน์ ${v.downPct}%`, v.months > 0 && `${v.months} งวด`, v.when && `🗓️ ${v.when}`, HEAT[v.interest]].filter(Boolean).join(' · ')
+  const want = [v.model && `🚗 ${v.model}`, v.color && `🎨 ${v.color}`, v.budget > 0 && `💰 งบ ${v.budget.toLocaleString('en-US')}`, v.monthly > 0 && `ผ่อนไหว ${v.monthly.toLocaleString('en-US')}/เดือน`, v.downPct > 0 && `ดาวน์ ${v.downPct}%`, v.months > 0 && `${v.months} งวด`, v.when && `🗓️ ${v.when}`, HEAT[v.interest]].filter(Boolean).join(' · ')
   return [complaintLine(v.complaint), want && `💬 ลูกค้าอยากได้: ${want}`, v.questions?.length && `❓ ยังไม่ได้ตอบ: ${v.questions.join(' / ')}`, v.objections?.length && `⚠️ กังวล: ${v.objections.join(' / ')}`, v.nextStep && `👉 ${v.nextStep}`].filter(Boolean)
 }
 // เติมเฉพาะช่องที่ยังว่างในแฟ้ม (ไม่ทับของที่เซลส์กรอกเอง) · ความร้อนแรง: อัปได้อย่างเดียว (cold→warm→hot)
@@ -2212,6 +2232,18 @@ export function deliveryPlanNotice(seller, list = []) {
   return { title: `🗓️ นัดส่งมอบลูกค้าของคุณ ${list.length} คัน — แจ้งลูกค้าให้ทราบ`, body: list.map(x => `${x.row.custName || x.b?.custName || '-'} ${dpWhen(x.row)}${x.state === 'diff' ? ` (เดิมในแอป ${dmy(x.app)})` : ''}`).join(' · ') }
 }
 
+// (v1.0.2905) ใบขอทดลองขับที่ยังไม่มีนัดในแอป + มีวัน/เวลา/รุ่นครบ → ลงนัดให้เลย (เวลาชนกับคนอื่น/ข้อมูลขาด = ปุ่มเติมให้เหมือนเดิม)
+export function tdFormDrive(td, c, testDrives = [], { today = '', staff = '' } = {}) {
+  const date = td?.date || '', time = td?.time || '', model = td?.model || c?.interestedModel || ''
+  if (!c?.id || !date || !time || !model || (today && Math.abs(Date.parse(date) - Date.parse(today)) > 45 * 864e5)) return null
+  if ((testDrives || []).some(t => t && !t.deleted && t.date === date && t.time === time && !['cancelled', 'no_show'].includes(t.status))) return null
+  return { customerId: c.id, customerName: [c.firstName, c.lastName].filter(Boolean).join(' '), phone: c.phone || '', model, date, time, staff: c.assignedTo || staff, status: 'scheduled', result: null, notes: '', km: 0, duration: 30, formSigned: !!td.signed, formAt: today, via: 'ai-doc' }
+}
+// (v1.0.2905) ตารางส่งมอบมีเลขตัวถัง แต่ใบจองยังว่าง → เติมให้ (เลขที่ใบอื่นใช้อยู่แล้วไม่แตะ)
+export function planVinFills(dp, bookings = []) {
+  const used = new Set((bookings || []).filter(b => b && !b.deleted && !isCancelled(b)).map(b => vinK(b.vin)).filter(v => v.length >= 11))
+  return (dp?.rows || []).filter(x => x.b?.id && x.state !== 'done' && vinK(x.row.vin).length === 17 && !vinK(x.b.vin) && !used.has(vinK(x.row.vin))).map(x => ({ b: x.b, fill: { vin: vinK(x.row.vin) } }))
+}
 // (v1.0.2696) 🚗 ใบขอทดลองขับกระดาษ → นัดทดลองขับของลูกค้าคนนี้วันนั้น (ไม่มีวันในใบ = วันนี้)
 export function tdFormMatch(td, c, testDrives = [], today = '') {
   if (!td || !c) return null
