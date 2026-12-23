@@ -126,7 +126,7 @@ import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccup
 import { journeyText } from '../src/utils/salesBoost.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
-import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels } from '../src/utils/modelQuestions.js'
+import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels, worryLines } from '../src/utils/modelQuestions.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
 import { modelKey } from '../src/utils/orderNeeds.js'
 import { parseLinkCode, parseOptCommand, linkByCode, setOptOut, markFollow, runStatusLine, STATUS_BOOKING_FIELDS, STATUS_CUSTOMER_FIELDS, codeFresh } from './lineLink.js'
@@ -925,6 +925,8 @@ async function handleLineWebhook(request, env, cors) {
       const same = rows && pickQuoteForResult(rows, cmd.q).filter(r => String(r.customerName || '').trim().replace(/^คุณ\s*/, '').split(/\s+/)[0] === cmd.q || /\d{6}/.test(cmd.q))
       if (rows && !same.length) { const alt = parseLineCommand(`โทรแล้ว ${cmd.q} ขอคิดดูก่อน${cmd.note ? ' ' + cmd.note : ''}`); if (alt.type === 'touch') cmd = alt }
     }
+    // (v1.0.2914) เซลส์ถาม "ใครยังไม่ได้โทรวันนี้" = ลูกค้าของตัวเองที่ควรโทร (เจ้าของ = ดูทั้งทีมเหมือนเดิม)
+    if (!handled && cmd.type === 'ops' && cmd.kind === 'calls' && /ยังไม่(?:ได้)?โทร/.test(cmd.q || '') && (env.LINE_TARGET_ID || await readLineTarget(env, accessToken)) !== userId) cmd = { type: 'calllist' }
     // (v1.0.2913) "สรุปมานะ" / "มานะเงินเดือนเท่าไหร่" — มานะไม่ใช่ทีมงานแต่เป็นลูกค้า → การ์ดลูกค้า (เดิมไปหาเซลส์/เงินเดือนพนักงาน)
     { const pay = cmd.type === 'ops' && cmd.kind === 'payroll' ? String(cmd.q || '').match(/^(?:คุณ\s*)?([ก-๙]{2,20}?)\s*(?:ได้|มี)?\s*เงินเดือน\s*(?:เท่าไหร่|เท่าไร|กี่บาท)/)?.[1] : ''
       const who = pay || (cmd.type === 'sellerbrief' && cmd.what === 'stats' && !/กี่\s*คัน|ยอด/.test(cmd.q || '') ? cmd.who : '')
@@ -1087,7 +1089,7 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'deleted'])
+          const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'interestedModel', 'isLost', 'deleted'])
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const hit = pickNoteTarget(mine, cmd.words)
           if (!hit.customer) reply = hit.reply || `🔍 ไม่พบลูกค้า "${cmd.words[0]}" (ค้นเฉพาะลูกค้าที่คุณดูแล)`
@@ -1096,7 +1098,8 @@ async function handleLineWebhook(request, env, cors) {
             const rec = { customerId: c.id, customer: custFullName(c), type: 'internal', text: hit.text.slice(0, 1000), staff: me?.name || 'เจ้าของ', time: new Date().toISOString(), pinned: false, via: 'line', companyId: c.companyId || null }
             const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
             const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customer_notes`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
-            reply = res?.ok ? `📝 จดไว้ที่ ${rec.customer} แล้ว: "${rec.text.length > 80 ? rec.text.slice(0, 80) + '…' : rec.text}"\nดูในไทม์ไลน์ลูกค้า · ค้นทีหลังได้ เช่น ถาม LAMI "ลูกค้าที่จดไว้ว่า…"` : '⚠️ บันทึกโน้ตไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+            const tip = storyTip(hit.text, { first: String(c.firstName || '').trim().split(/\s+/)[0], model: c.interestedModel }) // (v1.0.2914)
+            reply = res?.ok ? `📝 จดไว้ที่ ${rec.customer} แล้ว: "${rec.text.length > 80 ? rec.text.slice(0, 80) + '…' : rec.text}"\n${tip || 'ดูในไทม์ไลน์ลูกค้า · ค้นทีหลังได้ เช่น ถาม LAMI "ลูกค้าที่จดไว้ว่า…"'}` : '⚠️ บันทึกโน้ตไม่สำเร็จ ลองใหม่อีกครั้งครับ'
           }
         } catch { reply = '⚠️ บันทึกโน้ตไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
@@ -5756,6 +5759,7 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
     }
   }
   if (/ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ|ฟ้อง|โพสต์/.test(rest)) lines.push('⚠️ โทรดูแลลูกค้าภายในวันนี้ แล้วแจ้งผู้จัดการด้วยครับ')
+  let worry = ''
   // (v1.0.2056) ลูกค้าบอกแพง/ต่อราคา/ขอลด → ชี้ไปคำสั่งขอส่วนลด (ส่งเจ้าของอนุมัติ) แทนคำแนะนำทั่วไป
   if (/แพง|ต่อราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม/.test(rest)) lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด ${(m => m ? m[1].replace(/,/g, '') : '10000 (ใส่ยอดจริง)')(rest.match(/(?:ลด|ส่วนลด)\S*?\s*(?:อีก\s*)?(\d[\d,]{3,})/))}`)
   // (v1.0.2073) เล่าผลไฟแนนซ์/สัญญา → ใบจองยังแก้ที่ Google Sheet (แหล่งข้อมูลหลัก)
@@ -5835,6 +5839,7 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
     lines.push(finSheetNote || `🏦 อย่าลืมอัปเดตสถานะไฟแนนซ์ในใบจอง (Google Sheet) ด้วยครับ`)
   }
   else if (facts) lines.push(`💡 ต่อเลย: "ออกใบเสนอ ${first}" · "${first}ผ่อนเท่าไหร่"`)
+  else if ((worry = worryLines(rest, c.interestedModel, /แบต|ชาร์จ|คอนโด|กิโล|กม|หอพัก|อพาร์|ไกล|ค่าไฟ|น้ำมัน/.test(rest) ? await lineCatalog(env, accessToken).catch(() => []) : []))) lines.push(worry) // (v1.0.2914)
   else if (storyTip(rest)) lines.push(storyTip(rest, { first, model: c.interestedModel }))
   else lines.push(`💡 คำสั่งอื่น: "โทรแล้ว ${first} …" · "${first}สนใจ S07" · "ออกใบเสนอ ${first}"`)
   // (v1.0.2104) ผลไฟแนนซ์ → ข้อความแจ้งลูกค้า (กล่องแยก กดค้างคัดลอก)

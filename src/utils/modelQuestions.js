@@ -50,6 +50,7 @@ export function findModels(q, vehicles = []) {
 
 // (v1.0.2892) ถามเจาะเรื่องเดียว ("S05 ชาร์จบ้านกี่ชั่วโมง") → ตอบเรื่องนั้นเป็นบรรทัดแรก แล้วค่อยตามด้วยสเปคทั้งหมด
 const FOCUS = [
+  ['batprice', /แบต.*(?:เปลี่ยน|ลูกละ|ก้อนละ|ราคา).*(?:เท่า|กี่บาท|ไหม)?|(?:เปลี่ยน|ราคา|ค่า)\s*แบต/], ['insfee', /(?:ค่า|เบี้ย)\s*ประกัน/], ['regfee', /ค่า(?:จด)?ทะเบียน|ค่าจด|ค่าโอน/], ['media', /รูป|ภาพ|วิดีโอ|คลิป|โบรชัวร์|แคตตาล็อก/], // (v1.0.2914)
   ['range', /วิ่ง(?:ได้|จริง)*\s*(?:กี่กิโล|กี่\s*กม|ไกล(?:แค่ไหน|เท่าไหร่|กี่))/], // (v1.0.2913) "วิ่งได้กี่กิโลต่อชาร์จ" ถามระยะทาง ไม่ใช่เวลาชาร์จ
   ['battery', /(?:ประกัน|รับประกัน|เสื่อม|วารันตี).*แบต|แบต.*(?:ประกัน|กี่ปี|เสื่อม)/i], ['warranty', /รับประกัน|วารันตี|warranty/i],
   ['elec', /ค่าไฟ|ประหยัด(?:ค่า)?น้ำมัน|ประหยัดกว่าน้ำมัน|ชาร์จ.*(?:กี่บาท|เท่าไหร่.*บาท)/], ['home', /ชาร์จ.*(?:บ้าน|ชั่วโมง|ชม)|(?:ที่)?บ้าน.*ชาร์จ/], ['fast', /ชาร์จ/], ['range', /วิ่งได้|วิ่งไกล|ระยะทาง|กี่กิโล/],
@@ -71,6 +72,10 @@ function focusLine(about, vs, q = '') {
   const v = vs[0], each = f => uniq(vs.map(f))
   const has = re => vs.filter(x => (x.tech || []).some(t => re.test(t))).map(x => x.variant || 'รุ่นมาตรฐาน')
   const which = (label, re) => { const l = has(re); return l.length ? `✅ ${label}: มีใน ${l.length === vs.length ? 'ทุกรุ่นย่อย' : `${l.join(', ')} (รุ่นย่อยอื่นไม่ได้ระบุไว้ เช็คใบสเปคก่อนตอบลูกค้า)`}` : `ℹ️ ${label}: ไม่มีระบุในข้อมูลรถของระบบ เช็คกับใบสเปคก่อนตอบลูกค้า` }
+  if (about === 'batprice') return `ℹ️ ยังไม่มีราคาเปลี่ยนแบตในระบบ${focusLine('battery', vs) ? `\n${focusLine('battery', vs)}` : ''}`
+  if (about === 'insfee') return 'ℹ️ เบี้ยประกันขึ้นกับบริษัทประกัน ผู้ขับ และทุน ยังไม่มีตัวเลขในระบบ — ใส่ในใบเสนอราคาได้'
+  if (about === 'regfee') return '📝 ค่าจดทะเบียนใส่แยกในใบเสนอราคา ดูยอดจริงได้ที่ใบเสนอของลูกค้า'
+  if (about === 'media') return 'ℹ️ แชตนี้ส่งรูป/โบรชัวร์ให้ไม่ได้ — ข้อความสเปคด้านล่างคัดลอกส่งลูกค้าได้เลย'
   if (about === 'battery') { const m = String(v.warranty || '').match(/\(([^)]*battery[^)]*)\)/i); return m ? `🔋 ประกันแบต: ${m[1].replace(/^(?:HV\s*)?battery\s*/i, '')}` : v.warranty ? `🛡️ รับประกัน ${v.warranty} (ไม่ได้แยกระบุแบต เช็คกับใบสเปคก่อนตอบลูกค้า)` : '' }
   if (about === 'warranty') return v.warranty ? `🛡️ รับประกัน ${v.warranty}` : ''
   if (about === 'home') {
@@ -131,6 +136,23 @@ const energyLine = vs => {
   return `⛽ ${v.fuel || ''}${v.engine ? ' · ' + v.engine : ''}${v.fuelEconomy ? ' · ' + v.fuelEconomy : ''}`
 }
 const name = vs => carLabel(vs[0].brand, vs[0].model.replace(/\s*\(\d{4}\)\s*$/, ''))
+
+/** (v1.0.2914) ลูกค้ากังวล/ถามเรื่องรถ → ประเด็นคุยจากสเปคจริงของรุ่นที่เขาสนใจ ('' = ไม่มีข้อมูล) */
+export function worryLines(text = '', model = '', vehicles = []) {
+  const s = String(text), m = findModels(String(model), vehicles)[0], vs = m ? variantsOf(m, vehicles) : []
+  if (!vs.length || !isEv(vs[0])) return ''
+  const f = (a, q = '') => focusLine(a, vs, q), daily = Number((s.match(/(?:ขับ|วิ่ง|ใช้รถ|ไปกลับ)\S{0,6}?\s*(?:วันละ|ต่อวัน)?\s*(?:ประมาณ|ราว)?\s*(\d{2,3})\s*(?:กม|กิโล)/) || [])[1])
+  let out = []
+  if (daily && !/เดือนละ|ปีละ/.test(s)) {
+    const lo = Math.min(...vs.map(v => Number(v.range) || Infinity)), d = Math.floor(lo * 0.8 / daily)
+    out = [d >= 1 ? `🔋 ขับวันละ ${daily} กม. ชาร์จเต็มครั้งหนึ่งใช้ได้ราว ${d} วัน (คิดที่ 80% ของ ${lo} กม.)` : `🔋 วิ่งได้ ${lo} กม./ชาร์จ ต้องชาร์จทุกวัน`, f('elec', `ขับวันละ ${daily} กม.`)]
+  } else if (/แบต/.test(s)) out = [f('battery'), f('range')]
+  else if (/ชาร์จ|คอนโด|หอพัก|อพาร์/.test(s)) out = [f('fast'), /คอนโด|ไม่มีที่|หอพัก|อพาร์/.test(s) ? '' : f('home'), f('range')]
+  else if (/ไปต่างจังหวัด|เดินทางไกล|วิ่งไกล|ไม่ถึง/.test(s)) out = [f('range'), f('fast')]
+  else if (/ค่าไฟ|น้ำมัน/.test(s)) out = [f('elec', s)]
+  out = out.filter(Boolean)
+  return out.length ? `💬 คุยกับลูกค้าได้เลย (${name(vs)})\n${out.join('\n')}` : ''
+}
 
 export function modelAnswer(spec, vehicles = []) {
   if (spec.mode === 'compare') return compareAnswer(spec, vehicles)

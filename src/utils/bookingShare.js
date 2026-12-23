@@ -180,7 +180,7 @@ export function parseDeliveryMsgCmd(t = '') {
 
 // (v1.0.2877) "รถวิภามาถึงแล้ว" / "แจ้งวิภาว่ารถมาแล้ว" / "วิภา รถมาแล้ว" → { q } (ข้อความแจ้งลูกค้าว่ารถถึงแล้ว)
 export function parseCarHereCmd(t = '') {
-  const s = String(t).trim().replace(/\s+/g, ' ').replace(/\s*(?:ครับ|ค่ะ|คะ|นะ)$/, '')
+  const s = String(t).trim().replace(/\s+/g, ' ').replace(/\s*(?:ครับ|ค่ะ|คะ|(?<!มา|ถา|[ชธฒต])นะ)$/, '')
   if (s.length > 60 || /[?？]|ไหม|มั้ย|ใคร|กี่|บ้าง|หรือยัง|รึยัง|ยังไม่/.test(s)) return null
   const N = '(?:คุณ\\s*)?([^\\s\\dA-Za-z]{2,20}?|0\\d{8,9})', HERE = '(?:มา|มาถึง|ถึง|เข้า)(?:ร้าน|โชว์รูม|สาขา)?\\s*แล้ว'
   const m = s.match(new RegExp(`^(?:แจ้ง|บอก|ส่งข้อความ(?:แจ้ง|บอก)?)\\s*(?:ลูกค้า)?\\s*${N}\\s*(?:ว่า)?\\s*รถ(?:ที่จอง)?\\s*${HERE}$`)) || s.match(new RegExp(`^${N}\\s*รถ\\s*${HERE}$`)) || s.match(new RegExp(`^รถ\\s*(?:ของ)?\\s*${N}\\s*${HERE}$`))
