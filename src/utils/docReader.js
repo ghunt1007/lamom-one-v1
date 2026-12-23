@@ -79,6 +79,7 @@ import { cleanBookingRows } from './bookingListDoc.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
+import { bareName, personKey, nearName } from './personKey.js'
 import { bestCar, trustNo, ownerDiff } from './bookingMatch.js'
 import { bookingOfFinApp } from './finBooking.js'
 import { isCashBooking } from './finance.js'
@@ -477,7 +478,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (PERSON_CATEGORIES.includes(category) && raw.customer && typeof raw.customer === 'object' && str(raw.customer.name)) {
     const c = raw.customer
     customer = {
-      name: str(c.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.|ด\.ช\.|ด\.ญ\.)\s*/, ''),
+      name: stripTitle(str(c.name)),
       phone: loosePhones(c.phone).phone, // (v1.0.2809)
       docTypes: (Array.isArray(c.docTypes) ? c.docTypes : str(c.docTypes).split(/[,、]/)).map(str).filter(Boolean).slice(0, 8),
       occupation: str(c.occupation),
@@ -496,7 +497,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
       down: num(v.down), downPct: num(v.downPct), months: num(v.months), rate: num(v.rate), monthly: num(v.monthly), validTo: ymd(v.validTo), ...(str(v.sales) ? { sales: str(v.sales).slice(0, 60) } : {}), ...(looseYes(v.signed) ? { signed: true } : {}) }
   }
   const leads = category === 'lead_list' && Array.isArray(raw.leads)
-    ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ x, tel: loosePhones(x.phone) })).map(({ x, tel }) => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: tel.phone, lineId: str(x.lineId), model: str(x.model), note: withSparePhone(str(x.note), tel.others).slice(0, 200), ...cleanFollowRow(x) }))
+    ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ x, tel: loosePhones(x.phone) })).map(({ x, tel }) => ({ name: stripTitle(str(x.name)), phone: tel.phone, lineId: str(x.lineId), model: str(x.model), note: withSparePhone(str(x.note), tel.others).slice(0, 200), ...cleanFollowRow(x) }))
         .filter(x => x.name && (hasContact(x) || x.next || x.note)).slice(0, raw.table === true ? 500 : 50)
     : []
   // (v1.0.2718) 🧩 ราคาของแต่ง
@@ -858,23 +859,23 @@ export function hintFromText(text = '') {
 
 // หาลูกค้าในระบบที่ตรงกับเอกสาร → { best, candidates, sure } · sure = มั่นใจพอให้บันทึกเองได้
 // (เบอร์ตรง 9 หลักท้ายคนเดียว หรือชื่อ-นามสกุลตรงกันคนเดียว) · ไม่มั่นใจ = ให้ผู้ใช้เลือกเอง
-const normName = x => String(x || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '').toLowerCase()
 export function pickCustomerForDoc(customers = [], c = null) {
   if (!c) return { best: null, candidates: [], sure: false }
-  const live = (customers || []).filter(x => x && !x.deleted && x.id)
+  const live = (customers || []).filter(x => x && !x.deleted && x.id), name = bareName(c.name), full = personKey(c.name)
+  const exact = full ? live.filter(x => personKey(customerFullName(x)) === full) : []
   const p9 = String(c.phone || '').replace(/\D/g, '').slice(-9)
   if (p9.length === 9) {
     const hit = live.filter(x => String(x.phone || '').replace(/\D/g, '').slice(-9) === p9)
-    if (hit.length === 1) return { best: hit[0], candidates: hit, sure: true }
+    // (v1.0.2920) เบอร์เป็นของคนหนึ่ง แต่ชื่อเต็มตรงกับอีกคน = ไม่แน่ใจ ให้เลือกเอง (เดิมเข้าแฟ้มเจ้าของเบอร์เลย)
+    const others = name.includes(' ') && hit.length && !hit.some(h => exact.includes(h)) ? exact : []
+    if (hit.length === 1 && !others.length) return { best: hit[0], candidates: hit, sure: true }
+    if (hit.length === 1) return { best: others[0], candidates: [...others, ...hit].slice(0, 6), sure: false }
   }
-  const full = normName(c.name)
-  if (full) {
-    const exact = live.filter(x => normName(customerFullName(x)) === full)
-    if (exact.length === 1) return { best: exact[0], candidates: exact, sure: true }
-    if (exact.length > 1) return { best: exact[0], candidates: exact.slice(0, 6), sure: false }
-  }
-  const first = String(c.name || '').trim().split(/\s+/)[0] || ''
-  const cand = [...new Map([...matchCustomers(live, c.phone || '', 4), ...matchCustomers(live, c.name || '', 6), ...(first.length >= 2 ? matchCustomers(live, first, 6) : [])].map(x => [x.id, x])).values()].slice(0, 6)
+  if (exact.length === 1) return { best: exact[0], candidates: exact, sure: true }
+  if (exact.length > 1) return { best: exact[0], candidates: exact.slice(0, 6), sure: false }
+  const first = name.split(/\s+/)[0] || ''
+  const near = full.length >= 6 ? live.filter(x => nearName(customerFullName(x), name, full.length >= 14 ? 2 : 1)) : [] // อ่านเพี้ยนตัวสองตัว = ให้เลือก ไม่ถือว่าเป็นคนใหม่
+  const cand = [...new Map([...near, ...matchCustomers(live, c.phone || '', 4), ...matchCustomers(live, name, 6), ...(first.length >= 2 ? matchCustomers(live, first, 6) : [])].map(x => [x.id, x])).values()].slice(0, 6)
   return { best: cand[0] || null, candidates: cand, sure: false }
 }
 
@@ -1438,7 +1439,7 @@ export function slipLine(v = {}) {
   return `💸 สลิปโอน ${v.amount > 0 ? Number(v.amount).toLocaleString('en-US') + ' บาท' : '(ไม่เห็นยอด)'}${at ? ` · ${at}` : ''}${v.bank ? ` · ${v.bank}` : ''}${v.toName ? ` → ${v.toName}` : ''}${v.ref ? ` · อ้างอิง …${v.ref}` : ''}${v.purpose ? ` (${v.purpose})` : ''}`
 }
 const p9 = v => String(v || '').replace(/\D/g, '').slice(-9)
-const nm = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '').toLowerCase()
+const nm = personKey
 // ใบจองที่สลิปนี้น่าจะจ่าย: ของลูกค้าคนนี้ ยังไม่ถอนจอง/ยกเลิก มีเงินจอง/ดาวน์ และการเงินยังไม่ยืนยัน · ยอดตรงเงินจองหรือดาวน์มาก่อน
 export function slipBookingPlan(slip, c, bookings = [], { today = '' } = {}) {
   if (!slip || !c) return null

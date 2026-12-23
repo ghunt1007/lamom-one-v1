@@ -2,6 +2,7 @@
 // เดิม AI เลือกได้ประเภทเดียว → เอกสารที่เหลือหายไปเงียบๆ
 // ตอนนี้ AI บอกฉบับที่เหลือใน "others" → ระบบอ่านไฟล์เดิมซ้ำทีละฉบับ แยกบันทึกคนละที่
 // ฟังก์ชันล้วน ใช้ทั้งเว็บ (DocReader.js) และ LINE (workers/lineDoc.js)
+import { nearName } from './personKey.js'
 import { looseText, looseCategory } from './looseRead.js'
 
 export const MULTI_MAX = 6 // อ่านต่อให้เองไม่เกินกี่ฉบับ (LINE ใช้ 3 — ต้องตอบทันเวลา)
@@ -24,7 +25,7 @@ export function cleanOthers(raw, category, cats = {}, { who = '' } = {}) {
     if (cat === category && LISTS.includes(cat)) continue
     const o = { category: cat, title: looseText(x.title).slice(0, 80), who: nm(x.who).slice(0, 80), pages: looseText(x.pages).replace(/[^\d,\-– ]/g, '').trim().slice(0, 20) }
     // เอกสารไฟแนนซ์ของคนเดียวกัน = ฉบับเดียว (docTypes รวมไว้แล้ว)
-    if (cat === 'customer_doc' && category === 'customer_doc' && (!o.who || !nm(who) || o.who === nm(who))) continue
+    if (cat === 'customer_doc' && category === 'customer_doc' && (!o.who || !nm(who) || nearName(o.who, nm(who)))) continue
     const key = cat === 'customer_doc' ? `${cat}|${o.who}` : `${cat}|${o.title}|${o.who}|${o.pages}`
     if (seen.has(key)) continue
     seen.add(key); out.push(o)

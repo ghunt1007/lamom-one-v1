@@ -3,11 +3,12 @@ import { paidTotal } from './paySlips.js'
 import { dmy } from './format.js'
 import { trustNo, ownerDiff } from './bookingMatch.js'
 import { classifyLostReason } from './lostReason.js'
+import { personKey } from './personKey.js'
 
 export const WITHDRAW_PREFILL_KEY = 'lamom_withdraw_prefill'
 const flat = s => String(s || '').toLowerCase().replace(/[\s\-_/.]/g, '')
 const p9 = v => String(v || '').replace(/\D/g, '').slice(-9)
-const nm = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '').toLowerCase()
+const nm = personKey
 const gone = b => ['ถอนจอง', 'ยกเลิก'].includes(b?.status)
 const baht = n => Number(n || 0).toLocaleString('en-US')
 const CATS = ['finance', 'model', 'competitor', 'price', 'changed_mind', 'moved', 'timing', 'no_contact']
