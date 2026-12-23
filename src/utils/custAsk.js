@@ -216,7 +216,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   }
   if (topic === 'fin') {
     const l = bookingFinanceLine(bk), ap = n(bk.approvedLoan) || n(bk.financeAmount)
-    return `${l || `🏦 ไฟแนนซ์: ${String(bk.finStatus || '').trim() || 'ยังไม่มีผล'}${bk.financeCo ? ` (${bk.financeCo})` : ''}`}${/ผ่าน|อนุมัติ/.test(String(bk.finStatus || '')) && !/ไม่/.test(String(bk.finStatus)) && ap ? ` · ยอดจัด ${baht(ap)}` : ''}`
+    return `${l || `🏦 ไฟแนนซ์: ${String(bk.finStatus || '').trim() || 'ยังไม่มีผล'}${bk.financeCo ? ` (${bk.financeCo})` : ''}`}${/ผ่าน|อนุมัติ/.test(String(bk.finStatus || '')) && !/ไม่/.test(String(bk.finStatus)) ? (ap ? ` · ยอดจัด ${baht(ap)}` : ' · ยังไม่ได้ใส่ยอดจัด') : ''}`
   }
   if (topic === 'loan') {
     const price = n(bk.price), down = n(bk.down)
