@@ -32,7 +32,7 @@ describe('LINE link documents', () => {
     expect(lv.quick.some(q => q.text === 'ขอลาป่วย 25/12-26/12')).toBe(true)
     expect(lv.text).not.toContain('ไข้หวัด')
   })
-  for (const k of LINK_CATEGORIES.filter(k => !SECRET_LINKS.includes(k))) it(`${k}: saved to its page`, async () => {
+  for (const k of LINK_CATEGORIES.filter(k => !SECRET_LINKS.includes(k) && k !== 'booking_change')) it(`${k}: saved to its page`, async () => {
     const { r, calls } = await save(k)
     expect(r.text).not.toMatch(/undefined|\[object|⚠️ บันทึกไม่/)
     const cols = calls.map(c => c[0])

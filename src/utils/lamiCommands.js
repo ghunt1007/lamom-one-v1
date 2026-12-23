@@ -18,6 +18,8 @@ import { custAsk } from './custAsk.js'
 import { parseClaimRequest, CLAIM_LABEL, requestNotice } from './leaveNotice.js'
 import { parseApptCmd, runApptCmd, openApptsOf } from './apptCmd.js'
 import { parseSelfRemind, remindTask, remindWhen } from './selfRemind.js'
+import { parseCarChange, carChangeText } from './carChange.js'
+import { openBookingsOf } from './bookingMatch.js'
 import { parseServiceSet, serviceSetPlan, serviceSetText } from './serviceSet.js'
 import { complaintFromStory, complaintRecord } from './docComplaint.js'
 import { isAskingAbout } from './salesPhrase.js'
@@ -201,6 +203,12 @@ function parseCustomerCommand(q, customers = [], today) {
     if (lead.length) hits = lead
   }
   // (v1.0.2934) ลงนัดเข้าศูนย์
+  // (v1.0.2943) "มาลีขอเปลี่ยนสีเป็นดำ" / "เปลี่ยนรุ่นมาลีเป็น S05 max" → มีใบจองเปิดอยู่แก้ใบจอง · ยังไม่จองแก้สี/รุ่นที่สนใจ
+  { const cc = parseCarChange(s)
+    if (cc) { const who = mentionedCustomers(cc.q, customers, 3); if (who.length) return who.map(c => c.bookingId && c.stage !== 'delivered'
+      ? { kind: 'bkcar', customer: c, set: cc, label: `🔁 แก้ใบจอง ${fullName(c)} เป็น${cc.color ? `สี${cc.color}` : ` ${cc.model}`}`, desc: 'แก้ในใบจองที่ยังไม่ส่งมอบ + เตือนเรื่องราคา/ไฟแนนซ์/เลขถังที่ต้องตามแก้' }
+      : cc.color ? { kind: 'pref', customer: c, data: { interestedColor: cc.color }, label: `🎨 ${fullName(c)}: สีที่อยากได้ ${cc.color}`, desc: 'บันทึกในข้อมูลลูกค้า' }
+        : { kind: 'model', customer: c, model: cc.model, label: `🚗 ${fullName(c)} สนใจ ${cc.model}`, desc: 'บันทึกรุ่นที่สนใจ' }) } }
   { const sv = parseServiceSet(s, today)
     if (sv) { const who = mentionedCustomers(sv.q, customers, 3); if (who.length) return who.map(c => ({ kind: 'svcset', set: sv, customer: c, label: `🔧 นัดเข้าศูนย์ ${fullName(c)} ${dmy(sv.date)} ${sv.time || '09:00'} น.`, desc: `${sv.type}${sv.note ? ' · ' + sv.note : ''} · ขึ้นหน้านัดหมายศูนย์บริการให้เลย (มีนัดเดิม = เลื่อนนัดเดิม)` })) } }
   // (v1.0.1032) ลูกค้าใหม่: ขึ้นต้นด้วย ลีดใหม่/เพิ่มลูกค้า… หรือ เบอร์ใหม่+ชื่อที่ยังไม่มีในระบบ → เปิดฟอร์ม Lead ที่กรอกให้แล้ว
@@ -584,6 +592,18 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
       if (a) { await db.updateDocData('appointments', a.id, { status: 'arrived', arrivedAt: new Date().toISOString(), arrivedVia: 'lami' }); came = ' · 🏬 ลงว่ามาตามนัดแล้ว' }
     }
     return `✅ บันทึกแล้ว: ${fullName(c)}${came}${due.length ? ` · ปิดนัด ${due.length} รายการ` : ''}${cmd.next ? ` · นัดต่อ ${dmy(cmd.next.dueDate)}${cmd.next.time ? ' ' + cmd.next.time + ' น.' : ''}` : ''}`
+  }
+  if (cmd.kind === 'bkcar') {
+    let cf = []
+    try { cf = (await import('../core/companyScope.js')).companyScopeFilters() } catch { cf = [] }
+    const all = await db.listDocs('bookings', cf, 'bookingDate', 'desc', 5000)
+    const own = openBookingsOf({ customerId: c.id, phone: c.phone }, all), linked = openBookingsOf({ customerId: c.id }, all.filter(b => b?.id === c.bookingId).map(b => ({ ...b, customerId: c.id })))
+    const rows = own.length ? own : linked
+    if (!rows.length) return `ℹ️ ${fullName(c)} ไม่มีใบจองที่ยังเปิดอยู่`
+    if (rows.length > 1) return `ℹ️ ${fullName(c)} มีใบจองที่ยังเปิดอยู่ ${rows.length} ใบ (${rows.map(b => b.bookingNo || b.model).filter(Boolean).join(', ')}) — เปิดหน้าใบจองแล้วแก้ใบที่ต้องการ`
+    const r = carChangeText(cmd.set, rows[0], { catalog: (await import('../data/vehicleDatabase.js')).getVehicles() })
+    if (Object.keys(r.patch).length) await db.updateDocData('bookings', rows[0].id, r.patch)
+    return r.text
   }
   if (cmd.kind === 'svcset') {
     let cf = []

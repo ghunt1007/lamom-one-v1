@@ -12,6 +12,7 @@ import { unlostPatch, REVIVED_LINE } from '../src/utils/reviveCustomer.js'
 import { finBookingPlan, finBookingLine, FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { withdrawFormCheck, withdrawCheckLines } from '../src/utils/withdrawDoc.js'
 import { partHint, partLabel, pagesHint, othersLine } from '../src/utils/multiDoc.js'
+import { apprCode } from '../src/utils/approvals.js'
 import { DOC_LINKS, SECRET_LINKS, LEAVE_LABEL, linkCols, linkNeeds, linkPlan, linkLines, linkDoneLines, linkMore, linkNotices, linkCopy, linkNext, linkPage, linkSellerNotices, unknownStaff } from '../src/utils/docLinks.js'
 import { slipPayeeWarn } from '../src/utils/paySlips.js'
 import { isBookingSheetText, BOOKING_SHEET_LINE } from '../src/utils/bookingSheetFile.js'
@@ -395,7 +396,9 @@ async function lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines
   await Promise.all(linkCols(res).map(async col => { existing[col] = await runQuery(env, token, col, null, null, 3000) }))
   const ctx = { today, now, by: who.name || '', existing,
     staff: need.staff ? await runQuery(env, token, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'name', 'deleted']).catch(() => []) : [],
-    bookings: need.bookings ? await runQuery(env, token, 'bookings', null, null, 5000, ['vin', 'custName', 'customerName', 'phone', 'whitePlate', 'redPlate', 'deleted', 'status', 'brand', 'model', 'variant', 'car', 'color', 'colorOut', 'salesName', 'bookingDate', 'createdAt', 'deliveryDate', 'cost', 'price']).catch(() => []) : [],
+    bookings: need.bookings ? await runQuery(env, token, 'bookings', null, null, 5000, ['vin', 'custName', 'customerName', 'phone', 'whitePlate', 'redPlate', 'deleted', 'status', 'brand', 'model', 'variant', 'car', 'color', 'colorOut', 'salesName', 'bookingDate', 'createdAt', 'deliveryDate', 'cost', 'price', 'customerId', 'bookingNo', 'colorIn', 'down', 'financeAmount', 'installments', 'interestRate', 'monthly', 'sale', 'finStatus', 'approveDate', 'financeCo', 'finRecheck']).catch(() => []) : [],
+    customers: need.customers ? await runQuery(env, token, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'bookingId', 'deleted']).catch(() => []) : [],
+    catalog: need.catalog && deps.catalog ? await deps.catalog(env, token).catch(() => []) : [],
     vehicles: need.vehicles ? await runQuery(env, token, 'vehicles', null, null, 3000, ['vin', 'brand', 'model', 'variant', 'color', 'status', 'location', 'deleted']).catch(() => []) : [] }
   const plan = linkPlan(res, ctx), companyId = d.companyId || null
   let bad = 0
@@ -403,7 +406,7 @@ async function lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines
   for (const x of plan.items) {
     const id = await wCreate(env, token, x.col, { ...x.data, companyId, aiDocId: d.id, createdByName: who.name || '' }, now)
     if (!id) { bad++; failed.add(DOC_LINKS[res.category].label); continue }
-    savedTo.links.push({ col: x.col, id })
+    savedTo.links.push({ col: x.col, id }); x.id = id
     for (const k of x.kids) { const kid = await wCreate(env, token, k.col, { ...k.data, [k.fk]: id, companyId }, now); if (kid) savedTo.links.push({ col: k.col, id: kid }) }
   }
   for (const u of plan.updates) { if (await fsPatch(env, token, u.col, u.id, u.patch, now)) savedTo.links.push({ col: u.col, id: u.id, before: u.before }); else failed.add(DOC_LINKS[res.category].label) }
@@ -418,7 +421,10 @@ async function lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines
   if (told.length) lines.push(`🔔 บอกเซลส์แล้ว: ${[...new Set(told)].join(', ')}`)
   const nx = linkNext(res)
   if (nx) lines.push(`${nx.label}: ${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}${nx.corp ? linkPage(res) : `/ai/doc-reader?open=${encodeURIComponent(d.id)}`}`)
-  if (!who.isOwner && deps.tellOwner) for (const n of linkNotices(res, plan, ctx)) await deps.tellOwner(`${n.title}\n${n.body}`).catch(() => false)
+  // (v1.0.2943) คำขอที่ต้องอนุมัติ: เจ้าของตอบใน LINE ได้เลย
+  const reply = n => n.apprRef ? (c => `\n↳ ตอบ: อนุมัติ ${c} / ไม่อนุมัติ ${c}`)(apprCode(n.apprRef.split('/')[1])) : '', notes = linkNotices(res, plan, ctx)
+  if (who.isOwner) lines.push(...notes.filter(n => n.apprRef).map(n => `${n.title}${reply(n)}`))
+  else if (deps.tellOwner) for (const n of notes) await deps.tellOwner(`${n.title}\n${n.body}${reply(n)}`).catch(() => false)
 }
 // (v1.0.2781) ผลไฟแนนซ์ → ช่องไฟแนนซ์ในใบจองของลูกค้าคนนั้น (LINE) · ไม่ throw
 export async function lineFinBooking(env, token, status, app, { c = {}, apps = [], runQuery, today, now }) {

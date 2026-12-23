@@ -164,8 +164,14 @@ describe('quote phrasing v1.0.2056', () => {
     expect(parseLineCommand('วิภาไม่โอเคราคา').act).not.toBe('accept')
     expect(parseLineCommand('ต่ออายุใบเสนอวิภา')).toMatchObject({ type: 'quoteresult', act: 'extend', q: 'วิภา' })
     expect(parseLineCommand('ออกใบเสนอใหม่ วิภา S05')).toMatchObject({ type: 'quotecreate', words: 'วิภา S05' })
-    expect(parseLineCommand('วิภาเปลี่ยนรุ่นเป็น S05')).toEqual({ type: 'interest', q: 'วิภา', model: 'S05' })
+    expect(parseLineCommand('วิภาเปลี่ยนรุ่นเป็น S05')).toEqual({ type: 'carchange', q: 'วิภา', model: 'S05' }) // (v1.0.2943) มีใบจอง = แก้ใบจอง
     expect(parseLineCommand('ใครได้ใบเสนอแล้วบ้าง').type).toBe('quote')
+  })
+  it('ยังไม่มีใบจอง: เปลี่ยนรุ่น/สี = รุ่น/สีที่สนใจตามเดิม (v1.0.2943)', async () => {
+    mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('เอ') }]] })
+    const a = await say('วิภาเปลี่ยนรุ่นเป็น S05', 'SELLER'), b = await say('วิภาขอเปลี่ยนสีเป็นดำ', 'SELLER')
+    expect(a).toContain('S05'); expect(a).not.toContain('ใบจอง')
+    expect(b).toContain('ดำ'); expect(b).not.toContain('แก้ใบจอง')
   })
   it('price objection note suggests discount request', async () => {
     mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('เอ') }]] })
