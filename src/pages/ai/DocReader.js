@@ -12,7 +12,7 @@ import { commissionCheck, mergeCommission, commissionLines, commissionAskText, h
 import { bookingListCheck, bookingListLines, missingBookingsText } from '../../utils/bookingListDoc.js'
 import { plateListCheck, plateListLines, plateSellerNotice, ownCarPlateRows } from '../../utils/plateDoc.js'
 import { DELIVERY_PREFILL_KEY, deliveryPrefill, deliveryExtra } from '../../utils/deliveryDoc.js'
-import { syncFinBooking, undoFinBooking } from '../../utils/finBookingSync.js'
+import { syncFinBooking, undoFinBooking, bookingNow } from '../../utils/finBookingSync.js'
 import { isCancelled } from '../../utils/bookingStatus.js'
 import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { reviveIfLost, openBookingOf, vinOwner, syncStockForBookings, releaseSwappedVin } from '../../utils/bookingSync.js'
@@ -179,8 +179,8 @@ async function finFromBooking(fin, c, saved, today) {
 // (v1.0.2840) ยกเลิกสลิป: เอาออกเฉพาะใบนี้ ไม่ย้อนสลิปอื่นที่ตามมาหรือที่การเงินยืนยันแล้ว
 async function undoSlip(u) {
   try {
-    const patch = removeSlipPatch(u.slip ? await readDoc('bookings', u.id) : null, u.slip, u.before)
-    if (patch) await updateDocData('bookings', u.id, patch)
+    const b = u.slip ? await bookingNow(u.id) : null, patch = removeSlipPatch(b, u.slip, u.before) // (v1.0.2851) ใบเดิมถูกลบ/ย้ายเงินแล้ว → ใบที่สลิปย้ายไป
+    if (patch) await updateDocData('bookings', b?.id || u.id, patch)
   } catch { /* ข้าม */ }
 }
 

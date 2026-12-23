@@ -3,6 +3,7 @@ import { listDocs, readDoc, updateDocData } from '../core/db.js'
 import { companyScopeFilters } from '../core/companyScope.js'
 import { todayBangkok } from './format.js'
 import { isCancelled } from './bookingStatus.js'
+import { twinBooking } from './dupBooking.js'
 import { finBookingPlan, finBookingLine, newBookingFinPlan } from './finBooking.js'
 
 /** คืน { line, undo } (undo เก็บไว้ยกเลิกทีหลัง) หรือ null · appOrId = รหัสใบยื่น หรือข้อมูลใบยื่นจำลองจากใบจอง (v1.0.2841) */
@@ -38,12 +39,20 @@ export async function linkFinToBooking(booking) {
   } catch { return null }
 }
 
+/** (v1.0.2851) ใบจองตามรหัส · ถูกลบเพราะคีย์ซ้ำ หรือถอนแล้วย้ายเงินไปใบใหม่ → ใบที่ข้อมูลย้ายไปอยู่ */
+export async function bookingNow(id) {
+  const b = await readDoc('bookings', id)
+  if (!b || !b.customerId || !(b.deleted || (b.status === 'ถอนจอง' && b.newBookingNo))) return b ? { ...b, id } : null
+  const rows = await listDocs('bookings', [...companyScopeFilters(), ['customerId', '==', b.customerId]], 'createdAt', 'desc', 20).catch(() => [])
+  return (b.deleted ? twinBooking({ ...b, id }, rows) : rows.find(x => x.id !== id && !x.deleted && x.bookingNo === b.newBookingNo)) || { ...b, id }
+}
+
 /** ย้อนเฉพาะช่องที่ยังเป็นค่าที่ระบบใส่ */
 export async function undoFinBooking(u) {
   if (!u?.id || !u.patch) return
   try {
-    const cur = await readDoc('bookings', u.id)
+    const cur = await bookingNow(u.id)
     const back = Object.fromEntries(Object.keys(u.patch).filter(k => cur && cur[k] === u.patch[k]).map(k => [k, u.before?.[k] ?? '']))
-    if (Object.keys(back).length) await updateDocData('bookings', u.id, { ...back, __fromSheet: true })
+    if (Object.keys(back).length) await updateDocData('bookings', cur.id, { ...back, __fromSheet: true })
   } catch { /* ข้าม */ }
 }

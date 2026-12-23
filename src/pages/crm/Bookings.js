@@ -1658,7 +1658,7 @@ export default async function BookingsPage(container) {
       body: `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px">แก้ใน Google Sheet แล้วกด 🔄 ซิงก์ Sheet ตามปกติ รายการนี้จะหายไปเอง</div>
         ${issues.map(g => `<div class="card" style="padding:10px 12px;margin-bottom:8px;--tone:${lvl[g.level]}">
           <div style="font-weight:700;font-size:0.88rem">${escHtml(g.title)} · ${g.rows.length} ใบ</div>
-          <div style="font-size:0.76rem;color:var(--text-muted);margin:2px 0 6px">ผลกระทบ: ${escHtml(g.why)} · แก้คอลัมน์ <b>${escHtml(g.col)}</b></div>
+          <div style="font-size:0.76rem;color:var(--text-muted);margin:2px 0 6px">ผลกระทบ: ${escHtml(g.why)}${g.col ? ` · แก้คอลัมน์ <b>${escHtml(g.col)}</b>` : ''}</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px">${g.rows.slice(0, 30).map(b => `<button class="btn btn-ghost btn-xs dq-row" data-id="${escHtml(b.id)}" style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(rowLabel(b))}</button>`).join('')}${g.rows.length > 30 ? `<span style="font-size:0.74rem;color:var(--text-muted);align-self:center">…และอีก ${g.rows.length - 30} ใบ</span>` : ''}</div>
         </div>`).join('')}`,
       footer: '<button class="btn btn-primary" id="dq-ok">ปิด</button>',

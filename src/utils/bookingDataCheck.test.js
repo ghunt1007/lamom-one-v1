@@ -47,3 +47,14 @@ describe('unknown salesperson names (v1.0.1166)', () => {
     expect(bookingDataIssues([{ ...base, salesName: 'ใครก็ได้' }], { today: '2026-11-16' })).toEqual([])
   })
 })
+
+describe('ใบจองที่น่าจะคีย์ซ้ำ (v1.0.2851)', () => {
+  const a = { ...ok, model: 'S05', colorOut: 'ขาว' }, k = (...rows) => keys(bookingDataIssues(rows, { today: T }))
+  it('คนเดียวกัน รุ่นเดียวกัน คนละเลข → เตือน', () => {
+    expect(k(a, { ...a, bookingNo: 'B2', colorOut: '', phone: '0812345678' })).toEqual(['twin'])
+  })
+  it('คนละสี คนละตัวถัง คนละรุ่น ส่งมอบแล้ว หรือจองห่างกันนาน → ไม่เตือน', () => {
+    for (const x of [{ colorOut: 'ดำ' }, { model: 'S07' }, { status: 'ส่งมอบแล้ว', actualDeliveryDate: '2026-11-10' }, { bookingDate: '2026-08-01' }, { phone: '0899999999' }]) expect(k(a, { ...a, bookingNo: 'B2', ...x })).toEqual([])
+    expect(k({ ...a, vin: 'V1' }, { ...a, bookingNo: 'B2', vin: 'V2' })).toEqual([])
+  })
+})
