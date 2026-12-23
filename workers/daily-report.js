@@ -32,7 +32,7 @@
  */
 
 import { oldCarAsk } from '../src/utils/oldCarAsk.js'
-import { bookingLinkTail } from '../src/utils/quickBooking.js'
+import { otherCar, bookingLinkTail } from '../src/utils/quickBooking.js'
 import { finPlanFromBooking, finResultPlan, finResultDone } from '../src/utils/docReader.js'
 import { FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { healStage } from '../src/utils/customerStage.js'
@@ -1728,7 +1728,7 @@ async function handleLineWebhook(request, env, cors) {
             const found = matchCustomers(cs.filter(own), cmd.q).map(c => ({ c, b: latestBookingOf(c, bk) }))
             const app = env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'
             if (cmd.open) { // (v1.0.2869) เปิด/ทำใบจองของลูกค้าคนนี้
-              reply = found.length ? ['📝 แตะลิงก์เพื่อเปิดใบจอง', ...found.slice(0, 5).map(x => { const b = x.b && !['ถอนจอง', 'ยกเลิก'].includes(x.b.status) ? x.b : null; return `\n• ${custFullName(x.c)}${b ? ` · ${[b.brand, b.model].filter(Boolean).join(' ')} · ${b.status}` : ' · ยังไม่มีใบจอง (เปิดฟอร์มจองให้ เติมจากใบเสนอราคาอัตโนมัติ)'}\n${app}${b ? `/crm/bookings?id=${encodeURIComponent(b.id)}` : `/crm/customers?id=${encodeURIComponent(x.c.id)}&book=1${cmd.tail || ''}`}` })].join('\n') : `🔍 ไม่พบลูกค้า "${cmd.q}"`
+              reply = found.length ? ['📝 แตะลิงก์เพื่อเปิดใบจอง', ...found.slice(0, 5).map(x => { const b = x.b && !['ถอนจอง', 'ยกเลิก'].includes(x.b.status) ? x.b : null; return `\n• ${custFullName(x.c)}${b ? ` · ${[b.brand, b.model].filter(Boolean).join(' ')} · ${b.status}` : ' · ยังไม่มีใบจอง (เปิดฟอร์มจองให้ เติมจากใบเสนอราคาอัตโนมัติ)'}\n${app}${b ? `/crm/bookings?id=${encodeURIComponent(b.id)}` : `/crm/customers?id=${encodeURIComponent(x.c.id)}&book=1${cmd.tail || ''}`}${b && otherCar(cmd.tail, b) ? `\n➕ จะจอง ${otherCar(cmd.tail, b)} อีกคัน:\n${app}/crm/customers?id=${encodeURIComponent(x.c.id)}&book=1${cmd.tail}` : ''}` })].join('\n') : `🔍 ไม่พบลูกค้า "${cmd.q}"`
             } else {
             const gone = found.filter(x => x.b && ['ถอนจอง', 'ยกเลิก'].includes(x.b.status))
             const hits = found.filter(x => x.b && !['ถอนจอง', 'ยกเลิก', 'ส่งมอบแล้ว'].includes(x.b.status)).slice(0, 5)
@@ -5437,7 +5437,7 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   if (!res?.ok) return '⚠️ เปิดใบยื่นไฟแนนซ์ไม่สำเร็จ ลองใหม่ หรือเปิดในแอปครับ'
   const fmt = x => Number(x).toLocaleString('en-US')
   const lines = [`🏦 เปิดใบยื่นไฟแนนซ์ ${name} แล้วครับ`, `🚗 ${fields.vehicle.stringValue} ${fmt(price)} · ดาวน์ ${downPct}% (${fmt(d.down)}) · ยอดจัด ${fmt(d.loan)}`, `💳 ${months} งวด ดอก ${rate}% → ${fmt(d.monthly)}/เดือน${fields.bank.stringValue ? ` · ${fields.bank.stringValue}` : ' · ยังไม่ระบุไฟแนนซ์ (แก้ในแอป)'}`]
-  const aff = affordLine({ ...spec0, rate, downPct, months }, c.monthlyIncome)
+  const aff = affordLine({ ...spec0, rate, downPct, months }, c.monthlyIncome, c.monthlyDebt)
   if (aff) lines.push(aff)
   const missing = docsFor(occ).filter(x => !had.includes(x))
   if (had.length) lines.push('', `✅ ติ๊กเอกสารที่ส่งให้ AI อ่านแล้ว: ${had.join(' · ')}`, missing.length ? `📌 ยังขาด: ${missing.join(' · ')}` : '🎉 เอกสารครบแล้ว ส่งไฟแนนซ์ได้เลย')
@@ -5654,7 +5654,7 @@ export async function lineApplyFacts(env, accessToken, c, facts, staff) {
   if (f.occupation || f.monthlyIncome) out.push(...keep(await lineSetOccupation(env, accessToken, c, f, staff, quiet)))
   const pf = Object.fromEntries(PROFILE.filter(k => f[k]).map(k => [k, f[k]])) // (v1.0.2913)
   if (Object.keys(pf).length) {
-    const ok = (await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customers/${encodeURIComponent(c.id)}?${Object.keys(pf).map(k => `updateMask.fieldPaths=${k}`).join('&')}&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(pf).map(([k, v]) => [k, { stringValue: String(v) }])) }) }).catch(() => null))?.ok
+    const ok = (await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customers/${encodeURIComponent(c.id)}?${Object.keys(pf).map(k => `updateMask.fieldPaths=${k}`).join('&')}&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(pf).map(([k, v]) => [k, typeof v === 'number' ? { integerValue: String(v) } : { stringValue: String(v) }])) }) }).catch(() => null))?.ok
     out.push(ok ? `👤 ลงข้อมูลลูกค้าแล้ว: ${factsLabel(pf)}` : '⚠️ ลงข้อมูลลูกค้าไม่สำเร็จ ลองใหม่อีกครั้งครับ')
   }
   if (f.trade) out.push(...keep(await lineTradeInAdd(env, accessToken, c, f.trade, staff, quiet)).filter(l => /^[🔄⚠]/u.test(l)))
@@ -6368,7 +6368,7 @@ export function pickUpcomingAppt(rows = [], q = '', today = '') {
 // (v1.0.2022) ค่างวดของลูกค้าคนนี้: รุ่นที่ลูกค้าสนใจ + ดาวน์/งวดที่พิมพ์ (ไม่พิมพ์ = ค่าเริ่มต้นของหน้าคำนวณ)
 export async function linePayForCustomer(env, accessToken, cmd, myName) {
   const [customers, banks, catalog] = await Promise.all([
-    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'monthlyIncome', 'deleted']),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'monthlyIncome', 'monthlyDebt', 'deleted']),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
     lineCatalog(env, accessToken),
   ])
@@ -6385,7 +6385,7 @@ export async function linePayForCustomer(env, accessToken, cmd, myName) {
   const spec = withRealRates(parsePaySpec(`ผ่อน ${models[0]} ${cmd.rest}`.trim(), catalog), banks)
   if (!spec) return `🤔 ไม่พบราคารุ่น "${models[0]}" ในแคตตาล็อก — ลองพิมพ์: ผ่อน <รุ่น> ${cmd.rest || 'ดาวน์ 20%'}`
   // (v1.0.2087) มีรายได้ที่บันทึกไว้ → บอกว่าผ่อนไหวไหม (คนเดียวเท่านั้น)
-  const aff = hits.length === 1 ? affordLine(spec, hits[0].monthlyIncome) : ''
+  const aff = hits.length === 1 ? affordLine(spec, hits[0].monthlyIncome, hits[0].monthlyDebt) : ''
   return clipLine((real ? `${real}\n\n` : '') + `👤 ${name} (สนใจ ${models[0]})\n` + payAnswer(spec) + (aff ? '\n' + aff : '') + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียดในแอป'))
 }
 

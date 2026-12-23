@@ -33,3 +33,5 @@ export const carSaid = t => (String(t || '').match(/[A-Za-z]{1,6}\s?\d{1,3}(?![\
 
 /** ท้ายลิงก์เปิดฟอร์มจอง: รุ่น + สีที่พิมพ์มา */
 export const bookingLinkTail = t => { const c = carSaid(t), k = colorSaid(t); return `${c ? '&car=' + encodeURIComponent(c) : ''}${k ? '&color=' + encodeURIComponent(k) : ''}` }
+/** (v1.0.2923) สั่งจองรุ่นที่ไม่ใช่รุ่นในใบจองเดิม → ชื่อรุ่นที่สั่ง ('' = รุ่นเดียวกัน/ไม่ได้บอกรุ่น) */
+export const otherCar = (tail, b) => { const c = new URLSearchParams(tail || '').get('car') || '', k = v => String(v || '').toLowerCase().replace(/\s+/g, ''); const have = k([b?.brand, b?.model, b?.variant].filter(Boolean).join('')); return c && have && !have.includes(k(c.split(/\s+/)[0])) ? c.toUpperCase() : '' }

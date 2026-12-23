@@ -15,6 +15,12 @@ const WHEN = '(?:วันไหน|เมื่อไหร่|เมื่อ�
 const YET = '(?:แล้ว)?\\s*(?:หรือ|รึ)?\\s*(?:ยัง|ไหม|มั้ย)'
 const R = (s, topic) => [new RegExp(`^${s}$`), topic]
 const RULES = [
+  // (v1.0.2923) ไฟแนนซ์โอนค่ารถหรือยัง · ของแต่งที่สั่งไว้ · ยื่นกี่ที่
+  R(`(?:ไฟแนนซ์|ธนาคาร|แบงก์)\\s*โอน(?:เงิน)?\\s*(?:ค่ารถ)?\\s*(?:ของ)?\\s*${LAZY}\\s*(?:มา|เข้า)?\\s*${YET}`, 'finpaid'),
+  R(`(?:เงิน)?ค่ารถ\\s*(?:ของ)?\\s*${LAZY}\\s*(?:ไฟแนนซ์)?\\s*(?:โอน|เข้า)(?:มา|เข้า)?\\s*${YET}`, 'finpaid'),
+  R(`(?:รถ)?${LAZY}\\s*(?:สั่ง|ซื้อ|ได้|เอา|ติด|แต่ง|มี)\\s*(?:ของแต่ง|ชุดแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)?)\\s*(?:อะไร)?\\s*(?:ไป|ไว้|บ้าง|${YET})*`, 'gift'),
+  R(`รถ(?:ของ)?\\s*${LAZY}\\s*(?:ได้)?\\s*(?:ติด|เคลือบ|ลง)\\s*(?:ฟิล์ม|แก้ว|เซรามิก|ของแต่ง|กล้อง)\\s*${YET}`, 'gift'),
+  R(`${LAZY}\\s*(?:ยื่น|ส่ง)\\s*(?:ไฟแนนซ์|เคส)?\\s*(?:ไป)?\\s*(?:กี่|ที่|ธนาคาร|แบงก์)\\s*(?:ที่|ไหน|ธนาคาร|แบงก์|ราย)?(?:บ้าง|แล้ว)*`, 'fin'),
   R(`${LAZY}\\s*(?:จอง|เอา|ซื้อ|สั่ง)\\s*(?:รถ)?\\s*(?:รุ่น|สี|คัน|ตัว)\\s*(?:อะไร|ไหน)(?:ไป|ไว้|บ้าง)?`, 'car'),
   R(`${LAZY}\\s*(?:จะ|นัด|ได้)*\\s*(?:รับรถ|ออกรถ|ส่งมอบ|รับมอบ)\\s*(?:รถ)?\\s*${WHEN}`, 'delivery'),
   R(`(?:นัด)?(?:ส่งมอบ|รับรถ)\\s*${LAZY}\\s*${WHEN}`, 'delivery'),
@@ -191,6 +197,11 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
     const bd = day(bk.bookingDate), age = bd && today ? Math.round((Date.parse(today) - Date.parse(bd)) / 864e5) : 0
     return `📅 ยังไม่ได้นัดวันรับรถ · ${age > 0 ? `จองมา ${age} วัน · ` : ''}${filled(bk.vin) || ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(bk.status) ? 'มีรถแล้ว' : 'ยังไม่ได้รถ'}${bk.status ? ` (${bk.status})` : ''}${w ? ` · ลูกค้าอยากรับ ${dmy(w)}` : ''}`
   }
+  if (topic === 'finpaid') {
+    if (gone) return `ℹ️ ใบจอง${bk.status}แล้ว`
+    if (day(bk.finPaidDate)) return `💰 ไฟแนนซ์โอนค่ารถแล้ว ${dmy(day(bk.finPaidDate))}${n(bk.finPaidAmount) ? ` · ${baht(bk.finPaidAmount)}` : ''}`
+    return bk.status === 'ส่งมอบแล้ว' ? '⏳ ส่งมอบแล้ว แต่ยังไม่มีบันทึกว่าไฟแนนซ์โอนค่ารถ — โยนใบแจ้งโอนให้ AI ระบบจับคู่ให้เอง' : `ℹ️ ยังไม่ส่งมอบ (ตอนนี้ ${bk.status || 'ไม่ระบุสถานะ'}) ปกติไฟแนนซ์โอนค่ารถหลังส่งมอบ`
+  }
   if (topic === 'fin') {
     const l = bookingFinanceLine(bk), ap = n(bk.approvedLoan) || n(bk.financeAmount)
     return `${l || `🏦 ไฟแนนซ์: ${String(bk.finStatus || '').trim() || 'ยังไม่มีผล'}${bk.financeCo ? ` (${bk.financeCo})` : ''}`}${/ผ่าน|อนุมัติ/.test(String(bk.finStatus || '')) && !/ไม่/.test(String(bk.finStatus)) && ap ? ` · ยอดจัด ${baht(ap)}` : ''}`
@@ -212,7 +223,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   if (topic === 'gift') {
     const it = (bk.sale?.items || []).filter(i => i && String(i.name || '').trim())
     const g = it.filter(i => !(n(i.salePrice) > 0)).map(i => String(i.name).trim()), sold = it.filter(i => n(i.salePrice) > 0).map(i => String(i.name).trim())
-    return g.length ? `🎁 ของแถม: ${g.join(' · ')}${sold.length ? `\n🛠 ของแต่งที่ซื้อเพิ่ม: ${sold.join(' · ')}` : ''}` : '🎁 ใบจองยังไม่ได้ใส่ของแถม — เพิ่มที่ใบจอง แท็บข้อมูลการขาย'
+    return g.length ? `🎁 ของแถม: ${g.join(' · ')}${sold.length ? `\n🛠 ของแต่งที่ซื้อเพิ่ม: ${sold.join(' · ')}` : ''}` : '🎁 ใบจองยังไม่ได้ใส่ของแถม/ของแต่ง — เพิ่มที่ใบจอง แท็บข้อมูลการขาย'
   }
   if (topic === 'discount') { const d = bookingDiscount(bk); return d ? `💰 ส่วนลด ${baht(d)}${gone}` : '💰 ใบจองไม่ได้ใส่ส่วนลด' }
   if (topic === 'plate') {
@@ -226,4 +237,4 @@ export const actualPayLine = b => b && !b.deleted && !GONE.includes(b.status) &&
 /** ลูกค้าคนนี้ในรายการทดลองขับ: รหัส → เบอร์ → ชื่อเต็ม */
 export const drivesOf = (rows, c) => { const p = v => String(v || '').replace(/\D/g, '').slice(-9), k = v => String(v || '').replace(/\s+/g, ''), nm = k([c?.firstName, c?.lastName].filter(Boolean).join('')); return (rows || []).filter(x => x && !x.deleted && (x.customerId ? x.customerId === c?.id : (p(x.phone).length === 9 && p(x.phone) === p(c?.phone)) || (nm && c?.lastName && k(x.customerName) === nm))) }
 /** ช่องใบจองที่คำตอบใช้ (LINE ดึงเฉพาะช่องที่ขอ) */
-export const CUST_ASK_FIELDS = ['colorOut', 'color', 'colorIn', 'variant', 'deliveryTime', 'deliveryWish', 'monthly', 'installments', 'interestRate', 'discount', 'whitePlate', 'redPlate', 'whitePlateReceived', 'registration', 'phone', 'address', 'source', 'signDate', 'finRecheck', 'payType']
+export const CUST_ASK_FIELDS = ['colorOut', 'color', 'colorIn', 'variant', 'deliveryTime', 'deliveryWish', 'monthly', 'installments', 'interestRate', 'discount', 'whitePlate', 'redPlate', 'whitePlateReceived', 'registration', 'phone', 'address', 'source', 'signDate', 'finRecheck', 'payType', 'finPaidDate', 'finPaidAmount']

@@ -661,6 +661,7 @@ export default async function CustomersPage(container) {
                 ${c.budget ? detail('💰 งบประมาณ', formatCurrency(c.budget)) : ''}
                 ${c.occupation ? detail('💼 อาชีพ', escHtml(c.occupation)) : ''}
                 ${c.monthlyIncome ? detail('💵 รายได้ต่อเดือน', formatCurrency(c.monthlyIncome)) : ''}
+                ${c.monthlyDebt ? detail('➖ ผ่อนอยู่เดิมต่อเดือน', formatCurrency(c.monthlyDebt)) : ''}
                 ${detail('📌 ที่มา', (SOURCE[c.source] || escHtml(c.source) || '-') + (c.sourceAccountName ? ` · ${escHtml(c.sourceAccountName)}` : '') + (c.eventName ? ` · ${escHtml(c.eventName)}` : '') + (c.referralCode ? ` · รหัสผู้แนะนำ ${escHtml(c.referralCode)}` : '') + (c.utmCampaign && !c.eventName ? ` · ${c.utmMedium === 'qr' ? 'QR' : 'แคมเปญ'} ${escHtml(c.utmCampaign)}` : ''))}
                 ${detail('👤 ผู้ดูแล', escHtml(c.assignedTo || '-'))}
                 ${detail('📅 เพิ่มเมื่อ', formatDate(c.createdAt))}
@@ -1673,12 +1674,13 @@ export default async function CustomersPage(container) {
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">รายได้ต่อเดือน (บาท)</label><input class="input" type="number" id="fic" value="${__escA(pre?.monthlyIncome || '')}" placeholder="30000"></div>
-            <div class="input-group"><label class="input-label">ที่มา</label><select class="input" id="fso">${keepOpt(pre?.source, Object.keys(SOURCE), pre || {})}${Object.entries(SOURCE).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+            <div class="input-group"><label class="input-label">ผ่อนอยู่เดิมต่อเดือน (บาท)</label><input class="input" type="number" id="fdebt" value="${__escA(pre?.monthlyDebt || '')}" placeholder="บ้าน รถ บัตร รวมกัน"></div>
           </div>
           <div class="grid-2">
+            <div class="input-group"><label class="input-label">ที่มา</label><select class="input" id="fso">${keepOpt(pre?.source, Object.keys(SOURCE), pre || {})}${Object.entries(SOURCE).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.source === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
             <div class="input-group"><label class="input-label">อุณหภูมิ</label><select class="input" id="ft"><option value="">-</option>${keepOpt(pre?.temperature, Object.keys(TEMP))}${Object.entries(TEMP).map(([k, v]) => `<option value="${__escA(k)}" ${pre?.temperature === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
-            <div class="input-group"><label class="input-label">ผู้ดูแล</label><select class="input" id="fa">${salesOptionsHtml(getSalesStaff(), existing ? { current: existing.assignedTo || '', blank: true } : { me: myDisplayName, isSales: getState('user')?.role === 'sales', blank: true })}</select></div>
           </div>
+          <div class="input-group"><label class="input-label">ผู้ดูแล</label><select class="input" id="fa">${salesOptionsHtml(getSalesStaff(), existing ? { current: existing.assignedTo || '', blank: true } : { me: myDisplayName, isSales: getState('user')?.role === 'sales', blank: true })}</select></div>
           <div>
             <label style="display:flex;align-items:center;gap:8px;font-size:0.85rem;cursor:pointer"><input type="checkbox" id="fvip" ${pre?.vip ? 'checked' : ''}> ⭐ ลูกค้า VIP</label>
           </div>
@@ -1700,6 +1702,7 @@ export default async function CustomersPage(container) {
         budget: Number(el.querySelector('#fb').value) || 0,
         occupation: el.querySelector('#fo').value || '',
         monthlyIncome: Number(el.querySelector('#fic').value) || 0,
+        monthlyDebt: Number(el.querySelector('#fdebt').value) || 0,
         source: el.querySelector('#fso').value,
         temperature: el.querySelector('#ft').value || null,
         assignedTo: el.querySelector('#fa').value || '',

@@ -294,7 +294,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 1) category เลือก 1 อย่าง:
 - "campaign" ประกาศ/บูโรติน/โปสเตอร์แคมเปญ โปรโมชั่น ส่วนลด ของแถม เงินรางวัล มาร์จิ้น ค่าบริหาร
 - "finance_rate" ตารางดอกเบี้ย/เงื่อนไขไฟแนนซ์ (ดาวน์ งวด ดอกเบี้ย ซับซิดี้ คอมไฟแนนซ์)
-- "customer_doc" เอกสารของลูกค้าคนหนึ่ง (บัตรประชาชน ทะเบียนบ้าน สลิปเงินเดือน หนังสือรับรองเงินเดือน Statement หนังสือรับรองบริษัท ใบขับขี่ ทะเบียนสมรส ใบจอง/สัญญา)
+- "customer_doc" เอกสารของลูกค้าคนหนึ่ง (บัตรประชาชน ทะเบียนบ้าน สลิปเงินเดือน หนังสือรับรองเงินเดือน Statement หนังสือรับรองบริษัท ใบขับขี่ ทะเบียนสมรส รายงานเครดิตบูโร ใบจอง/สัญญา)
 - "price_list" ราคารถ สเปครถ ตารางรุ่น/สี
 - "accessory_list" ราคาของแต่ง/อุปกรณ์เสริม/แพ็กเกจของแต่ง (ฟิล์ม เคลือบแก้ว ที่ชาร์จ พรม ฯลฯ) — ไม่ใช่ราคารถ
 - "knowledge" ประกาศภายใน นโยบาย คู่มือ ขั้นตอนทำงาน ความรู้ทั่วไป
@@ -339,7 +339,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 ดอกเบี้ยหลายแบบของไฟแนนซ์เดียวกันในแคมเปญเดียวกัน = 1 รายการที่มีหลายแถวใน rates
 
 4) ถ้า category เป็น customer_doc ให้ใส่ customer:
-{"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด","birthDate":"วันเกิด YYYY-MM-DD (ค.ศ.) ถ้ามีในบัตรประชาชน/ใบขับขี่","licenseExpiry":"วันหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะเมื่อเป็นใบขับขี่","idExpiry":"วันบัตรหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะบัตรประชาชน (บัตรตลอดชีพ ใส่ \"lifetime\")"}
+{"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท, รายงานเครดิตบูโร"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข,"debt":ยอดผ่อนหนี้เดิมรวมต่อเดือนตัวเลข (เงินกู้/สหกรณ์/กยศ. ที่หักในสลิป รายการผ่อนประจำใน Statement หรือค่างวดในรายงานเครดิตบูโร ไม่รวมภาษี ประกันสังคม และกองทุนสำรองเลี้ยงชีพ) ไม่เห็นให้ 0,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด","birthDate":"วันเกิด YYYY-MM-DD (ค.ศ.) ถ้ามีในบัตรประชาชน/ใบขับขี่","licenseExpiry":"วันหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะเมื่อเป็นใบขับขี่","idExpiry":"วันบัตรหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะบัตรประชาชน (บัตรตลอดชีพ ใส่ \"lifetime\")"}
 5) ถ้า category เป็น rival_quote ให้ใส่ rival:
 {"dealer":"ชื่อโชว์รูม/ดีลเลอร์","brand":"ยี่ห้อ","model":"รุ่น+รุ่นย่อย","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"gifts":["ของแถม"],"down":เงินดาวน์บาท,"downPct":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"validTo":"YYYY-MM-DD"}
 และ customer = {"name":"ชื่อลูกค้าที่ระบุในใบ","phone":"เบอร์ถ้ามี","docTypes":["ใบเสนอราคาร้านอื่น"]} ถ้ามีชื่อลูกค้า (ไม่มีให้ null)
@@ -484,6 +484,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
       docTypes: (Array.isArray(c.docTypes) ? c.docTypes : str(c.docTypes).split(/[,、]/)).map(str).filter(Boolean).slice(0, 8),
       occupation: str(c.occupation),
       income: num(c.income),
+      ...(num(c.debt) >= 500 && num(c.debt) < 500000 ? { debt: Math.round(num(c.debt)) } : {}),
       employer: str(c.employer),
       province: str(c.province),
       birthDate: okBirth(ymd(c.birthDate)),
@@ -924,6 +925,7 @@ export function newCustomerFromDoc(c = {}) {
   const occ = occupationFromText(c.occupation || '')
   if (occ) extra.occupation = occ
   if (c.income > 0) extra.monthlyIncome = Math.round(c.income)
+  if (c.debt > 0) extra.monthlyDebt = c.debt
   if (c.province) extra.province = c.province
   return { name: String(c.name || '').trim(), contact: String(c.phone || '').trim(), extra }
 }
@@ -1824,7 +1826,8 @@ export function ownQuoteLine(v = {}) {
 // ใบเสนอล่าสุดของลูกค้า (90 วัน) ใช้ราคาสุทธิ/ดาวน์/งวด/ดอกเบี้ยตามใบ · ไม่มี = ราคารุ่นที่สนใจ ดาวน์ 20% 84 งวด
 export function affordForDoc(r = {}, c = {}, quotes = [], { today = '' } = {}) {
   const inc = Number(r.customer?.income) || Number(c?.monthlyIncome) || 0
-  if (r.category !== 'customer_doc' || !(Number(r.customer?.income) > 0) || inc <= 0) return ''
+  const debt = Number(r.customer?.debt) || Number(c?.monthlyDebt) || 0
+  if (r.category !== 'customer_doc' || !(Number(r.customer?.income) > 0 || Number(r.customer?.debt) > 0) || inc <= 0) return ''
   const ph = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
   const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - 90 * 864e5).toISOString().slice(0, 10) : ''
   const q = (quotes || []).filter(x => x && !x.deleted && !['cancelled', 'rejected', 'lost'].includes(x.status) && Number(x.finalPrice) > 0
@@ -1840,8 +1843,8 @@ export function affordForDoc(r = {}, c = {}, quotes = [], { today = '' } = {}) {
     const v = modelMatches(carWanted(c), VEHICLES, 1)[0]
     if (v?.price > 0) { spec = { price: Number(v.price) }; label = c.interestedVariant && carWanted(c) !== c.interestedModel ? `รุ่นที่สนใจ ${carWanted(c)}` : `รุ่นที่สนใจ ${c.interestedModel} (ราคาเริ่มต้น)` }
   }
-  if (!spec) return `💵 รายได้ ${Math.round(inc).toLocaleString('en-US')} บาท/เดือน · ผ่อนไหวราว ${Math.round(inc * AFFORD_PCT / 100).toLocaleString('en-US')} บาท (${AFFORD_PCT}%)`
-  return `🧮 ${label}\n${affordLine(spec, inc)}`
+  if (!spec) return `💵 รายได้ ${Math.round(inc).toLocaleString('en-US')} บาท/เดือน · ผ่อนไหวราว ${Math.max(0, Math.round(inc * AFFORD_PCT / 100) - debt).toLocaleString('en-US')} บาท (${AFFORD_PCT}%${debt ? ` หักที่ผ่อนอยู่เดิม ${debt.toLocaleString('en-US')}` : ''})`
+  return `🧮 ${label}\n${affordLine(spec, inc, debt)}`
 }
 
 // ── (v1.0.2650) แคมเปญใหม่ → ข้อความสั้นส่งลูกค้า (กดคัดลอกส่ง LINE ลูกค้าที่โปรนี้ช่วยได้) ──
