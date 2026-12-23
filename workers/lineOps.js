@@ -3,6 +3,8 @@
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
 import { dutyAnswer } from '../src/utils/dutyAsk.js'
 import { festivalAnswer } from '../src/utils/festivalTemplates.js'
+import { waitFins, waitSlipList } from '../src/utils/docWait.js'
+import { signDayAnswer } from '../src/utils/signDay.js'
 import { finDayAnswer } from '../src/utils/finDay.js'
 import { insOfferAnswer } from '../src/utils/insOffer.js'
 import { carQueueAnswer } from '../src/utils/carQueue.js'
@@ -76,7 +78,7 @@ export const LINE_OPS = {
   oldcar: { cols: { trade_ins: null }, run: (d, o) => oldCarAnswer(d.trade_ins, o) }, // (v1.0.2918) ราคาอ้างอิง ไม่มีชื่อลูกค้า
   calledwho: { cols: { comm_logs: 'createdBy', ...C }, limit: { comm_logs: 1500 }, run: (d, o, today) => calledWhoAnswer(d.comm_logs, d.customers, { today, ...o }) },
   idexp: { cols: { ...B, ...C }, run: (d, o, today) => idExpAnswer(d.customers, { today, done: c => (d.bookings || []).some(b => b && !b.deleted && b.customerId === c.id && b.status === 'ส่งมอบแล้ว') }) }, // (v1.0.2917)
-  slipwait: { cols: B, run: (d, o, today) => oq.slipWaitAnswer(d.bookings, { today }) }, // (v1.0.2874)
+  slipwait: { cols: { ...B, ...C, ai_documents: null }, limit: { ai_documents: 300 }, run: (d, o, today) => { const r = oq.slipWaitAnswer(d.bookings, { today }), w = waitSlipList(d.ai_documents, d.customers); return w ? { n: r.n + 1, text: `${r.text}\n\n${w}` } : r } }, // (v1.0.2874)
   // เอกสารที่โยนให้ AI: เซลส์เห็นของตัวเอง + ประกาศ/แคมเปญ (เอกสารลูกค้าของคนอื่นไม่โชว์)
   docask: { cols: { ai_documents: null, tasks: null }, limit: { ai_documents: 200, tasks: 1000 }, run: (d, o, today, { mine }) => docAskAnswer({ docs: d.ai_documents, tasks: d.tasks, cats: DOC_CATEGORIES }, o, { today, mine: x => mine(x, 'byName'), see: x => mine(x, 'byName') || !NO_KB_CATEGORIES.includes(x.category) }) },
   // (v1.0.2875) รายการใบจองตามเงื่อนไข (ยังไม่มัดจำ/ไม่มีสี/ค้างนาน …) — กรองตามเซลส์ในใบจองแล้ว จึงผูกลูกค้าจำลองจากใบจองเอง
@@ -93,7 +95,8 @@ export const LINE_OPS = {
   duty: { cols: { shift_schedules: null, staff: null, leave_requests: null, content_calendar: null, sales_budgets: null, sales_targets: null, tasks: null }, run: (d, o, today) => dutyAnswer(o, d, today) }, // (v1.0.2941)
   bankin: { cols: { bank_transactions: null }, ownerOnly: true, run: (d, o, today) => dutyAnswer({ m: 'bankin' }, d, today) },
   greeting: { cols: { company_profile: null }, run: (d, o, today) => festivalAnswer(o, d.company_profile, today) }, // (v1.0.2939)
-  finday: { cols: { ...B, finance_applications: 'salesperson' }, run: (d, o, today) => finDayAnswer(o, { bookings: d.bookings, apps: d.finance_applications }, today) }, // (v1.0.2938)
+  signday: { cols: B, run: (d, o, today) => signDayAnswer(o, d.bookings, today) }, // (v1.0.2942)
+  finday: { cols: { ...B, ...C, finance_applications: 'salesperson', ai_documents: null }, limit: { ai_documents: 300 }, run: (d, o, today) => finDayAnswer(o, { bookings: d.bookings, apps: d.finance_applications, waits: waitFins(d.ai_documents, d.customers) }, today) }, // (v1.0.2938)
   insoffer: { cols: { insurance_proposals: null }, run: (d, o, today) => insOfferAnswer(o, d.insurance_proposals, today) }, // (v1.0.2938)
   carqueue: { cols: { ...C, bookings: null, vehicles: null, vehicle_orders: null }, run: (d, o, today, ctx) => carQueueAnswer(o, { customers: d.customers, bookings: d.bookings, vehicles: d.vehicles, orders: d.vehicle_orders }, { today, mine: b => ctx.mine(b, 'salesName') }) }, // (v1.0.2937)
   reviewask: { cols: { ...C, ...B, complaints: null, company_profile: null }, run: (d, o) => reviewAskAnswer(o, d) }, // (v1.0.2936)

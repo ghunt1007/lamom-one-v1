@@ -17,6 +17,9 @@ const WHEN = '(?:วันไหน|เมื่อไหร่|เมื่อ�
 const YET = '(?:แล้ว)?\\s*(?:หรือ|รึ)?\\s*(?:ยัง|ไหม|มั้ย)'
 const R = (s, topic) => [new RegExp(`^${s}$`), topic]
 const RULES = [
+  // (v1.0.2942) เทียบกับร้านไหน / ร้านอื่นเสนอเท่าไหร่
+  R(`${LAZY}\\s*(?:กำลัง)?\\s*(?:เอา|เทียบ|เปรียบเทียบ|ดู|ไปดู|ได้)\\s*(?:ราคา|ใบเสนอ(?:ราคา)?)?\\s*(?:กับ|ของ|จาก|อยู่)*\\s*(?:ร้าน|ยี่ห้อ|เจ้า|ที่|ศูนย์|โชว์รูม|คู่แข่ง)\\s*(?:ไหน|อะไร|อื่น(?:มา)?\\s*${MUCH})(?:มา|อยู่|บ้าง)*`, 'rival'),
+  R(`(?:ร้านอื่น|คู่แข่ง)\\s*(?:เสนอ|ให้|ลด(?:ให้)?)\\s*(?:ราคา)?\\s*${LAZY}\\s*(?:มา)?\\s*${MUCH}`, 'rival'),
   // (v1.0.2935)
   R(`${LAZY}\\s*(?:จะ)?\\s*(?<!อยาก)ได้\\s*(?:รถ)?\\s*(?:สี|คัน|รุ่น)\\s*(?:อะไร|ไหน)`, 'car'),
   R(`${LAZY}\\s*(?:ได้|ใช้|เข้า)\\s*(?:โปร(?:โมชั่น)?|แคมเปญ)\\s*(?:อะไร|ไหน|ตัวไหน)(?:ไป|ไว้|บ้าง)*`, 'gift'),
@@ -157,7 +160,7 @@ function fromQuote(topic, quotes) {
 }
 
 /** บรรทัดคำตอบตรงคำถาม · c = ลูกค้า · b = ใบจองล่าสุด · quotes = ใบเสนอราคาของลูกค้า · policies = ประกันของลูกค้า ('' = ไม่มีอะไรจะตอบเพิ่ม) */
-export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, drives = null, tradeLine = '', reminders = null, neg = null, today = '' } = {}) {
+export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, drives = null, tradeLine = '', reminders = null, appts = null, rivalText = '', neg = null, today = '' } = {}) {
   const none = 'ℹ️ ยังไม่มีใบจอง'
   const bk = b && !b.deleted ? b : null
   const gone = bk && GONE.includes(bk.status) ? ` (ใบนี้${bk.status}แล้ว)` : ''
@@ -191,6 +194,12 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   if (topic === 'old') return tradeLine || '🔄 ยังไม่มีรถเก่าของลูกค้าคนนี้ในระบบ — โยนรูปเล่มทะเบียนหรือรูปรถให้ AI ได้เลย'
   if (topic === 'quote') return quotes == null ? '' : quoteStatusLine(quotes) || '🧾 ยังไม่เคยทำใบเสนอราคา'
   if (topic === 'discreq') return negLine(neg) || `💰 ยังไม่มีคำขอส่วนลดของลูกค้าคนนี้ — ขอได้ พิมพ์ "ขอส่วนลด ${String(c.firstName || 'ชื่อ').trim()} 10000"`
+  if (topic === 'rival') return rivalText ? `🥊 ${rivalText.replace(/^🥊\s*/, '')}` : '🥊 ยังไม่มีใบเสนอร้านอื่นของลูกค้าคนนี้ — ถ่ายรูปใบเสนอที่ลูกค้าได้มา โยนให้ AI อ่าน ระบบเทียบราคาให้'
+  if (topic === 'service') { // (v1.0.2942) นัดศูนย์ที่จะถึง (จากใบนัดที่โยนให้ AI หรือจองในแอป) มาก่อนรอบเช็คระยะ
+    const tel = v => String(v || '').replace(/\D/g, '').slice(-9), nm = [c.firstName, c.lastName].filter(Boolean).join(' ').trim(), me = tel(c.phone || bk?.phone)
+    const a = (appts || []).filter(x => x && !x.deleted && !['cancelled', 'noshow', 'no_show', 'done'].includes(x.status) && day(x.date) >= today && (x.customerId ? x.customerId === c.id : (me.length === 9 && tel(x.phone) === me) || (!tel(x.phone) && nm && String(x.custName || '').trim() === nm))).sort((x, y) => day(x.date).localeCompare(day(y.date)))[0]
+    if (a) return `📅 นัดเข้าศูนย์ ${dmy(day(a.date))}${a.time ? ` ${String(a.time).slice(0, 5)} น.` : ''}${a.type ? ` · ${a.type}` : ''}${a.plate ? ` · ${a.plate}` : ''}`
+  }
   if (topic === 'service') return careDueItems({ reminders: reminders || [] }, c.phone || bk?.phone, today, dmy)[0]?.text || '🔧 ยังไม่มีกำหนดเช็คระยะในระบบ — ตั้งได้ที่หน้าเตือนเข้าศูนย์'
   if (topic === 'insurance') {
     const p = (policies || []).filter(x => x && !x.deleted && x.status !== 'cancelled' && day(x.expiryDate)).sort((x, y) => day(y.expiryDate).localeCompare(day(x.expiryDate)))[0]

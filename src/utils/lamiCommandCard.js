@@ -259,13 +259,15 @@ export async function loadCustomerBrief(q, customersPromise) {
     const payLine = dr.depositLine(bk, { hint: 'โยนรูปสลิปให้ AI (📎) แล้วกดบันทึก ระบบแจ้งการเงินให้' })
     const ca = await import('./custAsk.js'), ask = ca.custAsk(q)?.topic
     const payAns = ask === 'pay' ? dr.depositLine(bk, { asked: true, hint: 'โยนรูปสลิปให้ AI (📎) แล้วกดบันทึก ระบบแจ้งการเงินให้' }) : ''
-    if (ask === 'pay') payTop = payAns || 'ℹ️ ยังไม่มีใบจองที่เปิดอยู่ หรือใบจองยังไม่มีราคารถ จึงบอกยอดที่ต้องเก็บไม่ได้'
+    const waitSlip = ask === 'pay' ? (await import('./docWait.js')).waitSlipLine(aiDocs, c) : ''
+    if (ask === 'pay') payTop = [waitSlip, payAns].filter(Boolean).join('\n') || 'ℹ️ ยังไม่มีใบจองที่เปิดอยู่ หรือใบจองยังไม่มีราคารถ จึงบอกยอดที่ต้องเก็บไม่ได้'
     else if (ask) { // (v1.0.2867) ถามเจาะเรื่องเดียว → คำตอบขึ้นบรรทัดแรก
       const tel = v => String(v || '').replace(/\D/g, '').slice(-9)
       const policies = ask === 'insurance' ? (await listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c.id) || (tel(p.phone).length === 9 && tel(p.phone) === tel(c.phone)))) : null
       const notes = ask === 'notes' ? await listDocs('customer_notes', [['customerId', '==', c.id]], 'time', 'desc', 30).catch(() => []) : null
       const drives = ask === 'td' ? ca.drivesOf(await listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 1500).catch(() => []), c) : null
-      payTop = ca.custAskLine(ask, { drives, neg: ask === 'discreq' ? (await import('./customerSalesLines.js')).latestNegFor(negs || await listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []), c, today) : null, reminders: ask === 'service' ? await listDocs('service_reminders', [], 'dueDate', 'asc', 2000).catch(() => []) : null, c, b: bk, quotes, policies, notes, docs: ask === 'docs' ? dr.customerDocsHad(aiDocs, c.id, 10) : null, tradeLine: ask === 'old' && tradeInRows ? (await import('./tradeInQuote.js')).tradeInLine(tradeInRows, c) : '', today })
+      const appts = ask === 'service' ? await listDocs('service_appointments', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []) : null
+      payTop = ca.custAskLine(ask, { drives, appts, rivalText: rv ? dr.rivalLine(rv.rival) : '', neg: ask === 'discreq' ? (await import('./customerSalesLines.js')).latestNegFor(negs || await listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []), c, today) : null, reminders: ask === 'service' ? await listDocs('service_reminders', [], 'dueDate', 'asc', 2000).catch(() => []) : null, c, b: bk, quotes, policies, notes, docs: ask === 'docs' ? dr.customerDocsHad(aiDocs, c.id, 10) : null, tradeLine: ask === 'old' && tradeInRows ? (await import('./tradeInQuote.js')).tradeInLine(tradeInRows, c) : '', today })
     }
     docText = [rv && dr.rivalLine(rv.rival), ask !== 'pay' && payLine, had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
   } catch { docText = '' }
@@ -496,9 +498,12 @@ export async function loadPayAnswer(q, custPromise) {
   const { banks, programs, today } = await rateSources()
   const spec = pq.withRealRates(parsed, banks, programs, today)
   const aff = who?.c ? pq.affordLine(spec, who.c.monthlyIncome, who.c.monthlyDebt) : '' // (v1.0.2087) ผ่อนไหวไหมเทียบรายได้
+  // (v1.0.2942) แคมเปญที่ใช้ได้วันนี้ของรุ่นนี้ + ปุ่มคิดค่างวดหลังหักส่วนลด
+  const pm = spec.car ? (await import('./promoQuestions.js')).carPromo(programs, { car: spec.car, price: spec.discount ? 0 : spec.price, today }) : { text: '', cash: 0 }
+  const cut = pm.cash >= 500 && !spec.discount && !spec.downs && !spec.wantMonthly ? `ผ่อน ${spec.car.replace(/ \((?:\d{4}|รุ่นเริ่มต้น)\)/g, '')} ลด ${pm.cash} ดาวน์ ${Math.round(spec.downPct ?? 25)}% ${spec.months ?? 72} งวด` : ''
   const { modelShowCard } = await import('./showCustomer.js')
   const show = modelShowCard({ ...pq.payShowArgs(spec), customerName: who?.c ? [who.c.firstName, who.c.lastName].filter(Boolean).join(' ') : '' }) // (v1.0.2157) 📺
-  return { text: (real ? real + '\n\n' : '') + (who ? `👤 ${who.c ? [who.c.firstName, who.c.lastName].filter(Boolean).join(' ') : who.name} (สนใจ ${who.model})\n` : '') + pq.payAnswer(spec) + (aff ? '\n' + aff : ''), copy: pq.payCustomerText(spec), show, next: pq.payFollowUps(spec), go: { path: '/finance/loan-calc?' + pq.loanCalcQuery(spec), label: '🧮 เทียบไฟแนนซ์ด้วยเงื่อนไขนี้' } }
+  return { text: (real ? real + '\n\n' : '') + (who ? `👤 ${who.c ? [who.c.firstName, who.c.lastName].filter(Boolean).join(' ') : who.name} (สนใจ ${who.model})\n` : '') + pq.payAnswer(spec) + (pm.text ? '\n' + pm.text : '') + (aff ? '\n' + aff : ''), copy: pq.payCustomerText(spec), show, next: [...(cut ? [cut] : []), ...pq.payFollowUps(spec)], go: { path: '/finance/loan-calc?' + pq.loanCalcQuery(spec), label: '🧮 เทียบไฟแนนซ์ด้วยเงื่อนไขนี้' } }
 }
 
 // (v1.0.1073) "ใบเสนอราคาค้างอยู่กี่ใบ / ใบไหนใกล้หมดอายุ" → null ถ้าไม่ใช่ · คืน { text, next, go } · ขอบเขตเดียวกับหน้าใบเสนอราคา
@@ -632,9 +637,13 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (res && go) res.go = { path: go[0], label: go[1] }
   } else if (spec.kind === 'greeting') {
     res = (await import('./festivalTemplates.js')).festivalAnswer(spec, await listDocs('company_profile', [], 'createdAt', 'asc', 10).catch(() => []), today)
+  } else if (spec.kind === 'signday') { // (v1.0.2942)
+    res = (await import('./signDay.js')).signDayAnswer(spec, (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), today)
   } else if (spec.kind === 'finday') {
     const [{ finDayAnswer }, bks, apps] = await Promise.all([import('./finDay.js'), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('finance_applications', f, 'createdAt', 'desc', 1500).catch(() => [])])
-    res = finDayAnswer(spec, { bookings: bks.filter(b => mine(b.salesName, b)), apps: apps.filter(a => mine(a.salesperson, a)) }, today)
+    const [cs, docs] = await Promise.all([customersPromise || visibleCustomersForCommands(), listDocs('ai_documents', f, 'createdAt', 'desc', 300).catch(() => [])])
+    const waits = (await import('./docWait.js')).waitFins(docs, (cs || []).filter(c => mine(c.assignedTo, c)))
+    res = finDayAnswer(spec, { bookings: bks.filter(b => mine(b.salesName, b)), apps: apps.filter(a => mine(a.salesperson, a)), waits }, today)
   } else if (spec.kind === 'insoffer') {
     res = (await import('./insOffer.js')).insOfferAnswer(spec, await listDocs('insurance_proposals', [], 'createdAt', 'desc', 1000).catch(() => []), today)
   } else if (spec.kind === 'carqueue') {
@@ -1032,7 +1041,10 @@ export async function loadOpsAnswer(q, customersPromise) {
     const gone = new Set(bks.filter(b => b && !b.deleted && b.status === 'ส่งมอบแล้ว' && b.customerId).map(b => b.customerId))
     res = (await import('./docAsk.js')).idExpAnswer((cs || []).filter(c => mine(c.assignedTo, c)), { today, done: c => gone.has(c.id) })
   } else if (spec.kind === 'slipwait') { // (v1.0.2874)
+    const [cs, docs] = await Promise.all([customersPromise || visibleCustomersForCommands(), listDocs('ai_documents', f, 'createdAt', 'desc', 300).catch(() => [])])
     res = oq.slipWaitAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today })
+    const w = (await import('./docWait.js')).waitSlipList(docs, (cs || []).filter(c => mine(c.assignedTo, c)))
+    if (w) res = { n: res.n + 1, text: `${res.text}\n\n${w}` }
   } else if (spec.kind === 'leadtime') {
     const [{ leadTimeText }, bks, stock] = await Promise.all([import('./salesPhrase.js'), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('vehicles', f, 'createdAt', 'desc', 2000).catch(() => [])])
     res = { n: 1, text: leadTimeText(bks, { model: spec.model, today, stock }) }
@@ -1357,7 +1369,15 @@ export async function loadModelAnswer(q) {
       show = modelShowCard({ title: carLabel(v.brand, v.model, v.variant), price: v.price, downPct: 20, term: 72, rate: await showRate72(DEFAULT_RATE, carLabel(v.brand, v.model, v.variant)) })
     }
   }
-  return { text: res.text, next: res.next, copy: res.copy || undefined, go, go2, show }
+  // (v1.0.2942) ถามราคา → เห็นแคมเปญที่ใช้ได้วันนี้ด้วย
+  let promo = ''
+  if (spec.mode === 'info' && res.vehicleId) {
+    try {
+      const [{ carPromo }, { carLabel }, { programs, today }] = await Promise.all([import('./promoQuestions.js'), import('./carLabel.js'), rateSources()]), v = vehicles.find(x => x.id === res.vehicleId)
+      promo = carPromo(programs, { car: carLabel(v.brand, v.model), today }).text
+    } catch { promo = '' }
+  }
+  return { text: res.text + (promo ? '\n' + promo : ''), next: res.next, copy: res.copy || undefined, go, go2, show }
 }
 
 // (v1.0.1056) "ทีมวันนี้เป็นไง / ใครมีนัดค้างเยอะสุด" → null ถ้าไม่ใช่ · คืน { text, next, go }
@@ -1379,8 +1399,18 @@ export async function loadTeamBrief(q, customersPromise) {
 // ก่อนคำตอบสรุป (เดิมไปตอบรายการเสียดีล / รายชื่อ hot ทั้งร้าน) · คืน [] ถ้าไม่ใช่
 // (v1.0.1528) + log: "มานะมาโชว์รูมแล้ว" / "มานะทดลองขับแล้ว" / "โทรหามานะแล้ว" (เดิมไปตอบรายการนัดโชว์รูม/ลองขับวันนี้)
 const PRIORITY_CMDS = new Set(['claimreq', 'handoff', 'svcset', 'remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive'])
+// (v1.0.2942) ถามเรื่องเดียวของลูกค้าที่มีจริง ("มาลีรายได้เท่าไหร่" / "ประกันมาลีหมดเมื่อไหร่") → ตอบเรื่องลูกค้าก่อนคำตอบภาพรวมร้าน
+const CUST_FIRST = new Set(['job', 'insurance', 'td', 'service', 'budget', 'address', 'email', 'birthday', 'line', 'source', 'rival'])
+export async function askedOfCustomer(q, customersPromise) {
+  const ask = (await import('./custAsk.js')).custAsk(q)
+  if (!ask || !CUST_FIRST.has(ask.topic)) return false
+  const { matchCustomers } = await import('./customerPick.js')
+  return matchCustomers((await Promise.resolve(customersPromise).catch(() => [])) || [], ask.who, 1).length > 0
+}
+
 export async function priorityCommands(q, customersPromise) {
   if (/ไหม|มั้ย|มั๊ย|หรือเปล่า|หรือยัง|รึยัง|ใคร|บ้าง|กี่|[?？]/.test(String(q || ''))) return []
+  if (await askedOfCustomer(q, customersPromise)) return [] // (v1.0.2942) "นิดทดลองขับเมื่อไหร่" = ถาม ไม่ใช่สั่งนัด
   const [{ parseLamiCommand }, { todayBangkok }] = await Promise.all([import('./lamiCommands.js'), import('./format.js')])
   const cmds = parseLamiCommand(q, (await customersPromise) || [], todayBangkok())
   // (v1.0.2872) "วิภาไม่พอใจ" / "วิภายังไม่ตัดสินใจ" = เล่าเรื่องลูกค้าคนนี้ → จดโน้ต ก่อนตอบภาพรวมทั้งร้าน

@@ -5,6 +5,7 @@
 import { dutyAsk } from './dutyAsk.js'
 import { reviewAskName } from './reviewAsk.js'
 import { festivalAsk } from './festivalTemplates.js'
+import { signDayAsk } from './signDay.js'
 import { finDayAsk } from './finDay.js'
 import { insOfferAsk } from './insOffer.js'
 import { carQueueAsk } from './carQueue.js'
@@ -132,6 +133,7 @@ export function parseOpsSpec(q) {
   if (/^รถทดลองขับในสต็อก$/.test(String(q).trim())) return { kind: 'democar' }
   { const o = dutyAsk(q); if (o) return { kind: o.m === 'bankin' ? 'bankin' : 'duty', ...o } } // (v1.0.2941)
   { const o = festivalAsk(q); if (o) return { kind: 'greeting', ...o } } // (v1.0.2939)
+  { const o = signDayAsk(q); if (o) return { kind: 'signday', ...o } } // (v1.0.2942)
   { const o = finDayAsk(q); if (o) return { kind: 'finday', ...o } } // (v1.0.2938)
   { const o = insOfferAsk(q); if (o) return { kind: 'insoffer', ...o } } // (v1.0.2938)
   { const c = carQueueAsk(q); if (c) return { kind: 'carqueue', ...c } } // (v1.0.2937)
@@ -1371,11 +1373,14 @@ export function accAnswer(list = [], spec = {}, { car = '' } = {}) {
   if (!items.length) return { n: 0, text: 'ℹ️ ยังไม่มีรายการของแต่งในแอป — ตั้งได้ที่ Master Data (อุปกรณ์เสริม) หรือโยนใบราคาของแต่งให้ AI ที่ 📥 โยนเอกสารให้ AI' }
   const k = x => String(x || '').toLowerCase().replace(/\s+/g, '')
   const hit = spec.all || !(spec.words || []).length ? items : items.filter(a => spec.words.some(w => k(a.name).includes(k(w))))
-  const list2 = hit.length ? hit : items
+  // (v1.0.2942) ชื่อไม่ตรงคำต่อคำ ("พรมปูพื้น" ↔ "พรมรถยนต์ Premium") → ของชนิดเดียวกัน
+  const stem = hit.length ? '' : (spec.words || []).map(w => (String(w).match(/^(?:พรม|ฟิล์ม|กล้อง|ผ้ายาง|แผ่นยาง|เคลือบ|ที่ชาร์จ|ม่าน|คิ้ว)/) || [''])[0]).find(Boolean) || ''
+  const near = stem ? items.filter(a => k(a.name).includes(stem)) : []
+  const list2 = hit.length ? hit : near.length ? near : items
   const b = n => Number(n || 0).toLocaleString('en-US')
   const MAX = 15
   const line = a => { const pv = a.priceByVehicle && Object.keys(a.priceByVehicle).length; return `• ${a.name} — ${b(a.price)} บาท${pv ? ' (บางรุ่นราคาต่าง ดูในใบเสนอราคา)' : ''}` }
-  return { n: list2.length, text: [hit.length ? `🧩 ราคาของแต่ง${spec.all ? 'ทั้งหมด' : ''} ${list2.length} รายการ` : `🧩 ไม่เจอ "${(spec.words || []).join(' ')}" — รายการของแต่งที่มี ${items.length} รายการ`, ...list2.slice(0, MAX).map(line), list2.length > MAX ? `…อีก ${list2.length - MAX} รายการ` : '', '💡 ใส่ในใบเสนอราคาได้ที่ช่อง "อุปกรณ์เสริม"'].filter(Boolean).join('\n') }
+  return { n: list2.length, text: [hit.length ? `🧩 ราคาของแต่ง${spec.all ? 'ทั้งหมด' : ''} ${list2.length} รายการ` : near.length ? `🧩 ไม่มีชื่อ "${(spec.words || []).join(' ')}" ตรงตัว — ที่ใกล้เคียง ${near.length} รายการ` : `🧩 ไม่เจอ "${(spec.words || []).join(' ')}" — รายการของแต่งที่มี ${items.length} รายการ`, ...list2.slice(0, MAX).map(line), list2.length > MAX ? `…อีก ${list2.length - MAX} รายการ` : '', '💡 ใส่ในใบเสนอราคาได้ที่ช่อง "อุปกรณ์เสริม"'].filter(Boolean).join('\n') }
 }
 export function plateAnswer(bookings, { today, days = 180 }) {
   const list = plateRows(bookings, { today, days }).filter(r => !r.white)
@@ -2214,7 +2219,7 @@ export function overdueAnswer(items, { today, labels = {} }) {
 const daysTo = (today, d) => Math.round((Date.parse(d) - Date.parse(today)) / 86400000)
 // ประกันภัยรถที่ยังไม่ต่อ: หมดภายใน range วัน + หมดไปแล้วไม่เกิน 30 วัน (ยังตามต่อได้)
 export function insuranceAnswer(rows, { today, range = 30 }) {
-  const list = alive(rows).filter(p => !['renewed', 'cancelled'].includes(p.status) && ymd(p.expiryDate))
+  const list = alive(rows).filter(p => p.status !== 'cancelled' && ymd(p.expiryDate)) // (v1.0.2942) "ต่อแล้ว" ปีก่อน ใกล้หมดรอบใหม่ก็ต้องขึ้น — ดูวันหมดจริงเหมือนหน้าต่อประกัน
     .map(p => ({ p, d: daysTo(today, ymd(p.expiryDate)) })).filter(x => x.d <= range && x.d >= -30).sort((a, b) => a.d - b.d)
   if (!alive(rows).some(p => ymd(p.expiryDate))) return { n: 0, text: '🛡 ยังไม่มีข้อมูลกรมธรรม์ (วันหมดอายุ) ในระบบ จึงยังบอกไม่ได้ว่าใครต้องต่อประกัน\n💡 เพิ่มกรมธรรม์ได้ที่หน้าต่อประกัน' }
   if (!list.length) return { text: `🛡 ไม่มีประกันภัยที่จะหมดใน ${range} วันนี้ 👍`, n: 0 }
@@ -2514,6 +2519,7 @@ export const OPS_LINKS = {
   duty: { path: '/calendar', label: '📅 เปิดปฏิทินงาน' },
   bankin: { path: '/finance/bank-recon', label: '🏧 เปิดหน้ากระทบยอด' },
   greeting: { path: '/comms/broadcast', label: '📣 เปิดหน้าส่งข้อความกลุ่ม' },
+  signday: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   finday: { path: '/finance/application', label: '🏦 เปิดใบยื่นไฟแนนซ์' },
   insoffer: { path: '/insurance/compare', label: '🛡️ เปิดหน้าเทียบเบี้ย' },
   carqueue: { path: '/crm/bookings', label: '📋 เปิดหน้าใบจอง' },

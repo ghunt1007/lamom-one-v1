@@ -1067,7 +1067,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
   const failed = new Set(), { wCreate, wPatch } = trackWrites(failed)
   const plan = defaultSavePlan(res)
   if (d.category === 'finance_payout' && !who.isOwner) return { text: '🔒 ลงยอดเงินค่ารถเข้าร้านได้เฉพาะเจ้าของ/ผู้จัดการ — เอกสารยังอยู่ ให้การเงินเปิดในแอปหน้าโยนเอกสารแล้วกดบันทึกได้เลย', quick: [] }
-  const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '', tradeInId: '', ...(d.savedTo?.plates?.length ? { plates: d.savedTo.plates } : {}) }
+  const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '', tradeInId: '', ...(res.category === 'customer_doc' && res.customer?.docTypes?.length ? { docTypes: res.customer.docTypes } : {}), ...(d.savedTo?.plates?.length ? { plates: d.savedTo.plates } : {}) }
   let closeList = [], finCopy = '', promoBox = false, finRetryQuick = null
   // ลูกค้า: เลือกจากเลขที่แตะ หรือหาใหม่ (เผื่อเพิ่งเพิ่มลีด)
   let cust = null
@@ -1289,6 +1289,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
           const fu = finResultFollowup(bp, c, { today })
           if (fu) { const fid = await wCreate(env, token, 'followups', { ...fu, salesperson: fu.salesperson || (who.isOwner ? '' : who.name), companyId: c.companyId ?? null }, now); if (fid) { savedTo.finResult.followupId = fid; lines.push('📅 นัดโทรวันนี้แล้ว (ขึ้นในงานวันนี้)') } }
         } else {
+          savedTo.finAns = { bank: res.finance.bank || '', result: fp.result }
           if (fp.result === 'approved') savedTo.waitBk = { finance: res.finance } // ใบจองเข้าแอปทีหลัง → ลงผลให้เอง (waitingDocs.js)
           lines.push(`ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${res.finance.bank ? ` ${res.finance.bank}` : ''} ของ ${name} ในแอป — เก็บผลไว้ในแฟ้มแล้ว (เปิดใบยื่น: "ยื่นไฟแนนซ์ ${first}${res.finance.bank ? ` ${res.finance.bank}` : ''}")`)
         }

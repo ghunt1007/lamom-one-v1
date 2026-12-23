@@ -12,12 +12,13 @@ const shift = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(
 const tel = v => String(v || '').replace(/\D/g, '').slice(-9)
 const PASS = ['ผ่าน', 'รอเซ็นสัญญา', 'รอเซ็นต์', 'รอโยกหัว']
 /** bookings/apps กรองสิทธิ์มาแล้ว · ใบยื่น + ใบจองของคนเดียวกันนับครั้งเดียว */
-export function finDayAnswer({ back = 0 } = {}, { bookings = [], apps = [] } = {}, today = '') {
+export function finDayAnswer({ back = 0 } = {}, { bookings = [], apps = [], waits = [] } = {}, today = '') {
   const from = back === 7 ? shift(today, -6) : shift(today, -back), to = back === 7 ? today : from
   const hit = d => { const x = ymd(d); return x && x >= from && x <= to }, seen = new Set(), rows = []
   const add = (name, phone, bank, ok, more) => { const k = tel(phone) || String(name || '').trim(); if (!k || seen.has(k)) return; seen.add(k); rows.push({ name: String(name || 'ลูกค้า').trim(), bank, ok, more }) }
   for (const a of apps) if (a && !a.deleted && ['approved', 'rejected'].includes(a.status) && hit(a.status === 'approved' ? a.approvedDate || a.resultAt : a.resultAt || a.rejectedDate)) add(a.custName, a.phone, a.bank, a.status === 'approved', a.vehicle)
   for (const b of bookings) if (b && !b.deleted && hit(b.approveDate) && (PASS.includes(b.finStatus) || b.finStatus === 'ไม่ผ่าน')) add(b.custName, b.phone, b.financeCo, b.finStatus !== 'ไม่ผ่าน', b.model)
+  for (const w of waits) if (w && hit(w.day)) add(w.custName, w.phone, w.bank, w.ok, [w.vehicle, 'ยังไม่มีใบยื่น/ใบจองในแอป'].filter(Boolean).join(' · ')) // (v1.0.2942) โยนผลมาก่อนมีใบยื่น
   const span = back === 7 ? `7 วันนี้ (${dmy(from)}–${dmy(to)})` : back ? `เมื่อวาน (${dmy(from)})` : `วันนี้ (${dmy(from)})`
   if (!rows.length) return { n: 0, text: `🏦 ${span} ยังไม่มีผลไฟแนนซ์ออก\n📎 ได้ผลมาแล้วโยนรูปให้ AI ลงให้ได้เลย · ดูที่ค้าง: ใครรอผลไฟแนนซ์` }
   const ok = rows.filter(r => r.ok), no = rows.filter(r => !r.ok), line = r => `• ${r.name}${r.bank ? ` · ${r.bank}` : ''}${r.more ? ` · ${r.more}` : ''}`
