@@ -27,3 +27,17 @@ export function bestCar(rows, car, sameColor) {
   }
   return list.map((b, i) => [score(b), i, b]).sort((x, y) => y[0] - x[0] || x[1] - y[1])[0][2]
 }
+
+// (v1.0.2919) เลขใบจองที่อ่านจากกระดาษผิดหลักเดียว อาจไปตรงใบของลูกค้าคนอื่น (เดิมเสนอถอนจอง/ปิดส่งมอบผิดคน)
+const nameKey = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '').toLowerCase()
+/** ใบจองนี้เป็นของคนอื่นแน่ๆ (รหัส เบอร์ ชื่อ ไม่ตรงสักอย่าง) · ข้อมูลไม่พอเทียบ = false */
+export function bookingOfOther(b, c) {
+  if (!b || !c) return false
+  const t = telKey(c.phone), bt = telKey(b.phone || b.custPhone), full = nameKey([c.firstName, c.lastName].filter(Boolean).join(' ') || c.name), bn = nameKey(b.custName)
+  if ((c.id && b.customerId === c.id) || (t && t === bt)) return false
+  if (!full || !bn) return false
+  return !(bn.includes(full) || full.includes(bn) || (nameKey(c.firstName).length > 2 && bn.startsWith(nameKey(c.firstName)) && !(t && bt)))
+}
+/** เลขใบจองไปตรงของคนอื่น แต่ลูกค้าคนนี้มีใบจองของตัวเอง → ไม่ใช้เลขนั้น (ให้หาจากลูกค้าแทน) */
+export const trustNo = (hit, c, rows) => hit && bookingOfOther(hit, c) && openBookingsOf({ customerId: c.id, phone: c.phone }, rows).length ? null : hit
+export const ownerDiff = (b, c) => bookingOfOther(b, c) ? [{ label: 'ชื่อลูกค้า', paper: [c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || '-', app: String(b.custName || '-') }] : []

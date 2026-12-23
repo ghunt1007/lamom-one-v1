@@ -1,6 +1,7 @@
 // (v1.0.2777) 📤 ใบคำขอยกเลิก/ถอนจองที่ลูกค้าเซ็น → หาใบจองในแอป บอกว่าถอนแล้วหรือยัง + เติมฟอร์มถอนจองให้ (เหตุผล วันที่ ยอดหัก)
 import { paidTotal } from './paySlips.js'
 import { dmy } from './format.js'
+import { trustNo, ownerDiff } from './bookingMatch.js'
 import { classifyLostReason } from './lostReason.js'
 
 export const WITHDRAW_PREFILL_KEY = 'lamom_withdraw_prefill'
@@ -15,7 +16,7 @@ const CATS = ['finance', 'model', 'competitor', 'price', 'changed_mind', 'moved'
 export function withdrawFormCheck(w, c, bookings = []) {
   if (!w) return null
   const live = (bookings || []).filter(b => b && !b.deleted)
-  let b = w.bookingNo ? live.find(x => flat(x.bookingNo) && flat(x.bookingNo) === flat(w.bookingNo)) : null
+  let b = trustNo(w.bookingNo ? live.find(x => flat(x.bookingNo) && flat(x.bookingNo) === flat(w.bookingNo)) : null, c, live)
   let many = false
   if (!b && c) {
     const full = nm([c.firstName, c.lastName].filter(Boolean).join(' ') || c.name)
@@ -25,7 +26,9 @@ export function withdrawFormCheck(w, c, bookings = []) {
     b = mine[0] || null
   }
   if (!b) return { booking: null, withdrawn: false, diffs: [] }
-  return { booking: b, withdrawn: gone(b), many, diffs: [] }
+  const diffs = ownerDiff(b, c)
+  if (w.bookingNo && b.bookingNo && flat(w.bookingNo) !== flat(b.bookingNo)) diffs.push({ label: 'เลขที่ใบจอง', paper: w.bookingNo, app: b.bookingNo })
+  return { booking: b, withdrawn: gone(b), many, diffs }
 }
 
 export function withdrawCheckLines(chk, w = {}) {
@@ -39,6 +42,7 @@ export function withdrawCheckLines(chk, w = {}) {
   }
   return [`📤 ลูกค้าขอถอนจอง${w.date ? ` (${dmy(w.date)})` : ''} แต่ใบจอง ${no} ในแอปยังเป็น "${b.status || '-'}"${why}`,
     ...(chk.many ? ['⚠️ ลูกค้ามีหลายใบจอง — ตรวจเลขใบจองให้ตรงก่อนถอน'] : []),
+    ...(chk.diffs || []).map(d => `⚠️ ${d.label}ไม่ตรง: ในใบ ${d.paper} / ในแอป ${d.app} — ตรวจให้แน่ใจก่อนถอน`),
     ...(w.signed ? [] : ['✍️ ยังไม่เห็นลายเซ็นลูกค้าในใบนี้'])]
 }
 
