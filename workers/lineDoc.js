@@ -19,7 +19,7 @@ import {
   audioDirectMime, licensePlan, licenseLine,
   fileKind, unsupportedReason, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, DOC_CATEGORIES, docReaderPrompt, parseDocReply, UNREAD_TEXT,
   docxText, pptxText, officeImages, officeTextThin, xlsxText, legacyOfficeText, docHash, MERGE_MAX_IMAGES, defaultSavePlan, knowledgeContent, customerNoteText, pickCustomerForDoc, finDocSaid,
-  programsToClose, docNewCustomer, tdFormDrive, planVinFills, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, payoffText, PERSON_CATEGORIES, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
+  programsToClose, docNewCustomer, tdFormDrive, planVinFills, askSuggest, hintFromName, hintFromText, chatTail, catHintText, catFromWords, maskSensitive, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, payoffText, PERSON_CATEGORIES, canLinkDoc, linkNoteText, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText, leadLineCommand, priceListDiff, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultLine, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, receiptLine, stockCarText, docOwnerNotice, chatFollowup, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT, ourBrandsFrom, rivalPromoFix, rivalPromoList, rivalPromoText, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, tdFormMatch, docAskContext, docAskPrompt, parseAskReply, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accMasterNext,
 } from '../src/utils/docReader.js'
 import { realKind } from '../src/utils/fileSniff.js'
 import { isEncryptedPdf } from '../src/utils/pdfEncrypted.js'
@@ -641,6 +641,7 @@ export async function lineLastDoc(env, token, cmd, deps) {
     return lineDocCommand(env, token, { act: 'save', code: d.code, pick: 0, custQ: cmd.q }, deps)
   }
   // บันทึกไปแล้ว → ย้ายได้เฉพาะเอกสารที่ลงแค่บันทึกในแฟ้ม (ไม่มีเงิน/ใบจอง/ไฟแนนซ์ตามไปด้วย)
+  if (canLinkDoc(d) && (cmd.sure || pickByQuery(await custsOf(), cmd.q, who.isOwner ? '' : who.name).list.length)) return lineLinkDoc(env, token, d, cmd.q, deps) // (v1.0.2917)
   if (!to.customerId) return { text: `${head}\nℹ️ บันทึกไปแล้ว และไม่ได้อยู่ในแฟ้มลูกค้าคนไหน`, quick: [] }
   const r = pickByQuery(await custsOf(), cmd.q, who.isOwner ? '' : who.name)
   if (!cmd.sure && !r.list.length) return null
@@ -666,6 +667,17 @@ export async function lineLastDoc(env, token, cmd, deps) {
   }
   await fsPatch(env, token, 'ai_documents', d.id, { savedTo: { ...to, customerId: r.one.id, customerName: custName(r.one) }, customerName: custName(r.one) }, now)
   return { text: `✅ ย้าย ${head}\n📂 จากแฟ้ม ${to.customerName || '-'} ไปแฟ้ม ${custName(r.one)} แล้ว${lines.length ? `\n${lines.join('\n')}` : ''}`, quick: [] }
+}
+
+// (v1.0.2917) เอกสารบันทึกไปแล้วแต่ยังไม่มีเจ้าของ → ใส่แฟ้มลูกค้าทีหลัง
+async function lineLinkDoc(env, token, d, q, deps) {
+  const { runQuery, now, who } = deps
+  const r = pickByQuery(await runQuery(env, token, 'customers', null, null, 5000, CUST_FIELDS).catch(() => []), q, who.isOwner ? '' : who.name)
+  if (!r.one) return { text: r.list.length ? `🤔 "${q}" ตรงหลายคน พิมพ์เบอร์โทรแทนชื่อ: บันทึกเอกสาร ${d.code} ของ 0812345678` : `🔍 ไม่พบลูกค้า "${q}"`, quick: [] }
+  const name = custName(r.one)
+  const noteId = await fsCreate(env, token, 'customer_notes', { customerId: r.one.id, customer: name, type: 'internal', text: linkNoteText(d), staff: who.name || '', time: now, pinned: false, via: 'line-doc', companyId: r.one.companyId || d.companyId || null }, now)
+  if (!noteId || !(await fsPatch(env, token, 'ai_documents', d.id, { savedTo: { ...(d.savedTo || {}), customerId: r.one.id, customerName: name, noteId }, customerName: name }, now))) return { text: '⚠️ ผูกไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
+  return { text: `🔗 ใส่ "${d.title || 'เอกสาร'}" ในแฟ้ม ${name} แล้ว`, quick: [`หา ${String(r.one.firstName || name).split(/\s+/)[0]}`] }
 }
 
 export function isRecentDocsQuestion(text) {
@@ -1031,6 +1043,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
     }
     return { text: done.length ? `✅ อัปเดตราคารถในแอปแล้ว ${done.length} รุ่น — ใบเสนอราคาใหม่ใช้ราคานี้ (ใบที่ออกไปแล้วไม่เปลี่ยน)\n${done.map(x => `- ${x.name}: ${Number(x.newPrice).toLocaleString('en-US')}`).join('\n')}${hits ? `\n\n${hits}` : ''}\nคืนราคาเดิมได้ในแอป หน้า 📥 โยนเอกสารให้ AI → ประวัติ → ↩️` : '⚠️ อัปเดตไม่สำเร็จ ลองใหม่อีกครั้งครับ', quick: [] }
   }
+  if (d.status === 'saved' && cmd.custQ && canLinkDoc(d)) return lineLinkDoc(env, token, d, cmd.custQ, deps) // (v1.0.2917)
   if (d.status === 'saved') return { text: `ℹ️ เอกสาร "${d.title || cmd.code}" บันทึกไปแล้วครับ`, quick: [] }
   // (v1.0.2531) เจ้าของมอบลีดจากใบลงทะเบียนให้เซลส์: "บันทึกเอกสาร CODE ให้ บี" (ต้องเป็นเซลส์ที่ลงทะเบียน LINE)
   let leadTo = ''

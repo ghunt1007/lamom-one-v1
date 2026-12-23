@@ -1,4 +1,5 @@
 import { carWanted } from '../../utils/carWanted.js'
+import { bookingCar, quoteFitsCar } from '../../utils/quickBooking.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { linkFinToBooking } from '../../utils/finBookingSync.js'
 import { attachWaitingDocs } from '../../utils/waitingDocs.js'
@@ -1510,7 +1511,7 @@ export default async function CustomersPage(container) {
     })
   }
 
-  function openCreateBookingModal(c, onDone) {
+  function openCreateBookingModal(c, onDone, said = {}) { // said = รุ่น/สีที่พิมพ์สั่งมา
     const cbSales = c.assignedTo || (getState('user')?.role === 'sales' ? myDisplayName : '')
     const { el, close } = openModal({
       title: `📝 สร้างใบจอง — ${escHtml(fullName(c))}`, size: 'sm',
@@ -1518,9 +1519,11 @@ export default async function CustomersPage(container) {
         <div style="display:flex;flex-direction:column;gap:10px;font-size:0.8rem">
           <div id="cb-quote" style="display:none;background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:0.76rem;line-height:1.6"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">รุ่นรถ</label>
-            <input class="input" id="cb-model" value="${escHtml(c.interestedModel || '')}" placeholder="เช่น DEEPAL S07" style="width:100%;margin-top:4px"></div>
+            <input class="input" id="cb-model" value="${escHtml(said.car || carWanted(c))}" placeholder="เช่น DEEPAL S07" style="width:100%;margin-top:4px"><div id="cb-vars" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"></div></div>
+          <div><label style="font-size:0.72rem;color:var(--text-muted)">สีรถ</label>
+            <input class="input" id="cb-color" value="${escHtml(said.color || c.interestedColor || '')}" placeholder="เช่น ขาว" style="width:100%;margin-top:4px"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาขาย (บาท)</label>
-            <input class="input" id="cb-price" type="number" value="${__escA(c.budget || '')}" placeholder="0" style="width:100%;margin-top:4px"></div>
+            <input class="input" id="cb-price" type="number" placeholder="0" style="width:100%;margin-top:4px"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">เงินจอง (บาท) *</label>
             <input class="input" id="cb-deposit" type="number" placeholder="5000" style="width:100%;margin-top:4px"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">พนักงานขาย</label>
@@ -1533,22 +1536,36 @@ export default async function CustomersPage(container) {
     el.querySelector('#cb-c').addEventListener('click', close)
     // (v1.0.2773) มีใบเสนอราคาค้างอยู่ → เติมรุ่น/ราคา/ส่วนลด/ของแถม/ไฟแนนซ์ให้ (เดิมเอางบลูกค้ามาเป็นราคาขาย และใบเสนอยังค้างให้โทรตามต่อ)
     let fromQ = null
+    // (v1.0.2917) รู้รุ่นย่อย = เติมราคาตั้ง · ยังไม่รู้ = แตะเลือกรุ่นย่อย (เลิกเอางบลูกค้ามาเป็นราคาขาย)
+    let listPrice = ''
+    const fitCar = () => {
+      const mo = el.querySelector('#cb-model'), pr = el.querySelector('#cb-price'), car = bookingCar(mo.value, getVehicles())
+      if (pr.value === listPrice) pr.value = listPrice = car?.price ? String(car.price) : ''
+      el.querySelector('#cb-vars').innerHTML = (car?.options || []).map(o => `<button type="button" class="btn btn-secondary btn-xs" data-car="${__escA(o.label)}">${escHtml(o.variant)} · ${formatCurrency(o.price)}</button>`).join('')
+    }
+    el.querySelector('#cb-model').addEventListener('input', fitCar)
+    el.querySelector('#cb-vars').addEventListener('click', e => { const b = e.target.closest('[data-car]'); if (b) { el.querySelector('#cb-model').value = b.dataset.car; fitCar() } })
+    fitCar()
+    const priceAt = el.querySelector('#cb-price').value
     Promise.all([listDocs('quotations', companyScopeFilters(), 'createdAt', 'desc', 500), import('../../utils/quoteToBooking.js'), import('../../data/vehicleDatabase.js')]).then(([rows, m, vdb]) => {
       const q = m.openQuoteFor(rows, { customerId: c.id, phone: c.phone }, todayBangkok()), f = q && m.quoteToWizard(q, vdb.getVehicles())
       const mo = el.querySelector('#cb-model'), pr = el.querySelector('#cb-price'), box = el.querySelector('#cb-quote')
-      if (!f?.model || !box?.isConnected || mo.value !== mo.defaultValue || pr.value !== pr.defaultValue) return
+      if (!f?.model || !box?.isConnected || mo.value !== mo.defaultValue || pr.value !== priceAt) return
+      if (!quoteFitsCar([f.brand, f.model, f.variant].filter(Boolean).join(' '), said.car, vdb.getVehicles())) return // พิมพ์มาคนละรุ่นกับใบเสนอเดิม
       const old = [mo.value, pr.value]
-      mo.value = [f.brand, f.model, f.variant].filter(Boolean).join(' '); pr.value = f.price || ''
+      mo.value = [f.brand, f.model, f.variant].filter(Boolean).join(' '); pr.value = f.price || ''; el.querySelector('#cb-vars').innerHTML = ''
+      if (!said.color && f.colorOut) el.querySelector('#cb-color').value = f.colorOut
       fromQ = { f, label: mo.value, fields: m.quickBookingFields }
       const gifts = f.sale.items.filter(i => i.giftValue).length
       box.innerHTML = `📄 เติมจากใบเสนอราคาล่าสุด${q.createdDate ? ' ' + formatDate(q.createdDate) : ''}${f.discount ? ` · ส่วนลด ${formatCurrency(f.discount)}` : ''}${gifts ? ` · ของแถม ${gifts} ชิ้น` : ''}${f.down ? ` · ดาวน์ ${formatCurrency(f.down)}` : ''} <button type="button" class="btn btn-ghost btn-xs" id="cb-noquote">ไม่ใช้</button>`
       box.style.display = ''
-      box.querySelector('#cb-noquote').addEventListener('click', () => { fromQ = null; box.style.display = 'none'; mo.value = old[0]; pr.value = old[1] })
+      box.querySelector('#cb-noquote').addEventListener('click', () => { fromQ = null; box.style.display = 'none'; mo.value = old[0]; pr.value = old[1]; fitCar() })
     }).catch(() => {})
     el.querySelector('#cb-s').addEventListener('click', async () => {
       const model = el.querySelector('#cb-model').value.trim()
       const price = Number(el.querySelector('#cb-price').value) || 0
-      const deposit = Number(el.querySelector('#cb-deposit').value) || 0
+      const deposit = Number(el.querySelector('#cb-deposit').value) || 0, color = el.querySelector('#cb-color').value.trim()
+      const carFields = t => { const k = bookingCar(t, getVehicles()); return k ? { brand: k.brand, model: k.model, variant: k.variant } : {} } // แยกยี่ห้อ/รุ่น/รุ่นย่อย ให้จับคู่สต็อกได้
       const salesName = el.querySelector('#cb-sales').value
       if (!model) { el.querySelector('#cb-err').textContent = '⚠️ กรุณาระบุรุ่นรถ'; return }
       if (!deposit) { el.querySelector('#cb-err').textContent = '⚠️ กรุณาระบุเงินจอง'; return }
@@ -1569,7 +1586,8 @@ export default async function CustomersPage(container) {
           // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
           bookingDate: todayBangkok(), notes: `สร้างจาก Customer Workspace (${fullName(c)})`,
           companyId: myEffectiveCompanyId(),
-          ...(fromQ && fromQ.label === model ? fromQ.fields(fromQ.f, price) : {}),
+          ...(fromQ && fromQ.label === model ? fromQ.fields(fromQ.f, price) : carFields(model)),
+          ...(color ? { colorOut: color } : {}),
         }
         const bookingId = await createDoc('bookings', bookingData)
         if (bookingData.quotationId) {
@@ -1984,9 +2002,10 @@ export default async function CustomersPage(container) {
       // (v1.0.1034) ?book=1 (คำสั่ง LAMI "สมชาย จองแล้ว") = เปิดฟอร์มสร้างใบจองต่อทันที
       if (new URLSearchParams(window.location.search).get('book') === '1' && !c.isLost) {
         const car = new URLSearchParams(window.location.search).get('car') || '' // รุ่นที่พิมพ์กับ LAMI
+        const color = new URLSearchParams(window.location.search).get('color') || ''
         window.history.replaceState({}, '', window.location.pathname + '?id=' + encodeURIComponent(c.id)) // รีเฟรชแล้วไม่เปิดฟอร์มจองซ้ำ
         if (c.bookingId) showToast('ลูกค้ารายนี้มีใบจองแล้ว — ดูได้ในหน้านี้', 'info')
-        else setTimeout(() => openCreateBookingModal(car ? { ...c, interestedModel: car } : c, updated => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); loadData().then(() => openDetail(updated)) }), 350)
+        else setTimeout(() => openCreateBookingModal(c, updated => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); loadData().then(() => openDetail(updated)) }, { car, color }), 350)
       }
     }
     else if (others) showToast(`🔒 ลูกค้ารายนี้ ${c0.assignedTo} เป็นผู้ดูแล — สอบถามที่เซลส์คนนั้นหรือผู้จัดการ`, 'info')

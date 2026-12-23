@@ -3,7 +3,7 @@
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
 import { bookingTargets, bookingListIntro, bookingListCommands } from '../src/utils/bookingQuestions.js'
 import * as oq from '../src/utils/opsQuestions.js'
-import { docAskAnswer, finDocsWhoAnswer } from '../src/utils/docAsk.js'
+import { docAskAnswer, idExpAnswer, finDocsWhoAnswer } from '../src/utils/docAsk.js'
 import { DOC_CATEGORIES, NO_KB_CATEGORIES } from '../src/utils/docReader.js'
 import { cancelRisk, cancelRiskText } from '../src/utils/cancelRisk.js'
 import { heuristicScore } from '../src/utils/leadScore.js'
@@ -61,6 +61,7 @@ export const LINE_OPS = {
   noshow: { cols: { appointments: 'salesperson', test_drives: 'staff' }, run: (d, o, today) => oq.noShowAnswer(d.appointments, d.test_drives, { today, range: o.range, cancelled: o.cancelled }) },
   mycust: { cols: C, run: (d, o, today) => oq.myCustomersAnswer(d.customers, { today }) },
   custbudget: { cols: C, run: (d, o) => oq.custBudgetAnswer(d.customers, { min: o.min, max: o.max }) }, // (v1.0.2873)
+  idexp: { cols: { ...B, ...C }, run: (d, o, today) => idExpAnswer(d.customers, { today, done: c => (d.bookings || []).some(b => b && !b.deleted && b.customerId === c.id && b.status === 'ส่งมอบแล้ว') }) }, // (v1.0.2917)
   slipwait: { cols: B, run: (d, o, today) => oq.slipWaitAnswer(d.bookings, { today }) }, // (v1.0.2874)
   // เอกสารที่โยนให้ AI: เซลส์เห็นของตัวเอง + ประกาศ/แคมเปญ (เอกสารลูกค้าของคนอื่นไม่โชว์)
   docask: { cols: { ai_documents: null, tasks: null }, limit: { ai_documents: 200, tasks: 1000 }, run: (d, o, today, { mine }) => docAskAnswer({ docs: d.ai_documents, tasks: d.tasks, cats: DOC_CATEGORIES }, o, { today, mine: x => mine(x, 'byName'), see: x => mine(x, 'byName') || !NO_KB_CATEGORIES.includes(x.category) }) },

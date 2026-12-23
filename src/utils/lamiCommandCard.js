@@ -964,6 +964,10 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.custBySellerAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'custbudget') { // (v1.0.2873)
     res = oq.custBudgetAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { min: spec.min, max: spec.max })
+  } else if (spec.kind === 'idexp') { // (v1.0.2917)
+    const [cs, bks] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])])
+    const gone = new Set(bks.filter(b => b && !b.deleted && b.status === 'ส่งมอบแล้ว' && b.customerId).map(b => b.customerId))
+    res = (await import('./docAsk.js')).idExpAnswer((cs || []).filter(c => mine(c.assignedTo, c)), { today, done: c => gone.has(c.id) })
   } else if (spec.kind === 'slipwait') { // (v1.0.2874)
     res = oq.slipWaitAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today })
   } else if (spec.kind === 'leadtime') {

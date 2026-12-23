@@ -31,6 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
+import { bookingLinkTail } from '../src/utils/quickBooking.js'
 import { finPlanFromBooking, finResultPlan, finResultDone } from '../src/utils/docReader.js'
 import { FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { healStage } from '../src/utils/customerStage.js'
@@ -1726,7 +1727,7 @@ async function handleLineWebhook(request, env, cors) {
             const found = matchCustomers(cs.filter(own), cmd.q).map(c => ({ c, b: latestBookingOf(c, bk) }))
             const app = env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'
             if (cmd.open) { // (v1.0.2869) เปิด/ทำใบจองของลูกค้าคนนี้
-              reply = found.length ? ['📝 แตะลิงก์เพื่อเปิดใบจอง', ...found.slice(0, 5).map(x => { const b = x.b && !['ถอนจอง', 'ยกเลิก'].includes(x.b.status) ? x.b : null; return `\n• ${custFullName(x.c)}${b ? ` · ${[b.brand, b.model].filter(Boolean).join(' ')} · ${b.status}` : ' · ยังไม่มีใบจอง (เปิดฟอร์มจองให้ เติมจากใบเสนอราคาอัตโนมัติ)'}\n${app}${b ? `/crm/bookings?id=${encodeURIComponent(b.id)}` : `/crm/customers?id=${encodeURIComponent(x.c.id)}&book=1`}` })].join('\n') : `🔍 ไม่พบลูกค้า "${cmd.q}"`
+              reply = found.length ? ['📝 แตะลิงก์เพื่อเปิดใบจอง', ...found.slice(0, 5).map(x => { const b = x.b && !['ถอนจอง', 'ยกเลิก'].includes(x.b.status) ? x.b : null; return `\n• ${custFullName(x.c)}${b ? ` · ${[b.brand, b.model].filter(Boolean).join(' ')} · ${b.status}` : ' · ยังไม่มีใบจอง (เปิดฟอร์มจองให้ เติมจากใบเสนอราคาอัตโนมัติ)'}\n${app}${b ? `/crm/bookings?id=${encodeURIComponent(b.id)}` : `/crm/customers?id=${encodeURIComponent(x.c.id)}&book=1${cmd.tail || ''}`}` })].join('\n') : `🔍 ไม่พบลูกค้า "${cmd.q}"`
             } else {
             const gone = found.filter(x => x.b && ['ถอนจอง', 'ยกเลิก'].includes(x.b.status))
             const hits = found.filter(x => x.b && !['ถอนจอง', 'ยกเลิก', 'ส่งมอบแล้ว'].includes(x.b.status)).slice(0, 5)
@@ -2573,7 +2574,7 @@ export function parseLineCommand(text) {
       const cw = custWant(t); { const rk = parseRankPick(t); if (rk) return { type: 'budget', rank: rk } } // (v1.0.2893) "รถไฟฟ้ารุ่นไหนถูกสุด"
       if (maybeCarPick(cw)) { const sp = parseCarPick(cw); if (sp) return { type: 'budget', pick: sp } } }
     if (isUnhappyStory(t)) return { type: 'none' }
-    { const q = bookingOpenAsk(t); if (q) return { type: 'withdrawlink', q, open: true } }
+    { const q = bookingOpenAsk(t); if (q) return { type: 'withdrawlink', q, open: true, ...(bookingLinkTail(t) ? { tail: bookingLinkTail(t) } : {}) } }
     { const q = withdrawAsk(t); if (q) return { type: 'withdrawlink', q } }
     { const cf = parseCustFacts(thaiCarWords(t)); if (cf) return { type: 'custfacts', ...cf } } // (v1.0.2912) หลายเรื่องของลูกค้าในประโยคเดียว
     const sp = salesPhraseRewrite(t); if (sp && sp !== t) { const c = parseLineCommand(sp); if (c && c.type !== 'none') return c; if (/ขอเลื่อนวันรับรถเป็น|ไฟแนนซ์ออก PO แล้ว$/.test(sp) || /^จด\s*(?:ไว้)?ว่า/.test(t)) return { type: 'none' } }

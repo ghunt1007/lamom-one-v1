@@ -61,7 +61,7 @@ import { odfText, iworkPreview, vcfText } from '../../utils/otherFiles.js'
 import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, xlsxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
-  docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, defaultSavePlan, hasContact, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
+  docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, canLinkDoc, linkNoteText, defaultSavePlan, hasContact, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
   docHash, previousRead, programsToClose, newCustomerFromDoc, docNewCustomer, tdFormDrive, planVinFills, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, payoffText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
   mergeImageGroups, mergedName,
@@ -170,6 +170,7 @@ const CSS = `
   .dr-row:last-child { border-bottom:0; }
   .dr-row .ic { font-size:1.3rem; flex:0 0 auto; }
   .dr-row .tx { min-width:0; flex:1; }
+  .dr-link { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px; } .dr-link .input { flex:1 1 200px; min-width:0; min-height:42px; } .dr-link .btn { min-height:42px; }
   .dr-row .tx b { display:block; font-size:0.88rem; overflow-wrap:anywhere; }
   .dr-row .tx small { display:block; color:var(--text-muted); font-size:0.74rem; overflow-wrap:anywhere; }
   .dr-row .more { display:none; font-size:0.82rem; line-height:1.55; margin-top:6px; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -2117,17 +2118,47 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const more = [h.summary, ...(h.keyPoints || []).map(k => `• ${k}`)].filter(Boolean).join('\n')
       return `<div class="dr-row" data-hid="${esc(h.id)}" tabindex="0"><div class="ic">${cat.icon}</div><div class="tx"><b>${esc(h.title || h.fileName || '-')}</b>
         <small>${esc([formatDateTime(h.createdAt), h.byName, h.fileName].filter(Boolean).join(' · '))}</small><small>${esc(where)}</small>
-        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.logNotes?.length || to.logFus?.length || to.recvIds?.length || to.plates?.length || to.finPay?.length || to.finList?.length || to.bankOk?.length || to.bkFills?.length || to.planDates?.length || to.links?.length || to.taskIds?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
+        <div class="more">${esc(more || '-')}${to.customerId ? `\n<a data-go="/crm/customers?id=${esc(to.customerId)}">เปิดแฟ้มลูกค้า</a>` : ''}${canLinkDoc(h) && (isManager || (me && h.byName === me)) ? `<div class="dr-link"><input class="input" list="dr-link-list" data-linkq="${esc(h.id)}" placeholder="เป็นของลูกค้าคนไหน พิมพ์ชื่อหรือเบอร์"><button class="btn btn-primary btn-sm" data-link="${esc(h.id)}">🔗 ใส่แฟ้ม</button></div>` : ''}${(h.status === 'saved' && (waiting(h) || to.finResult?.id || to.tradeInId || to.programIds?.length || to.kbId || to.noteId || to.leadIds?.length || to.logNotes?.length || to.logFus?.length || to.recvIds?.length || to.plates?.length || to.finPay?.length || to.finList?.length || to.bankOk?.length || to.bkFills?.length || to.planDates?.length || to.links?.length || to.taskIds?.length)) || (isManager && (h.priceUpdates?.length || h.accUpdates?.length)) ? `\n<button class="btn btn-ghost btn-sm" data-undo="${esc(h.id)}">↩️ ยกเลิกการบันทึก</button>` : ''}${canReopenDoc(h) ? `\n<button class="btn btn-primary btn-sm" data-reopen="${esc(h.id)}">✅ เปิดมาบันทึก</button>` : ''}${isManager || (me && h.byName === me) ? `\n<button class="btn btn-ghost btn-sm" data-hdel="${esc(h.id)}">🗑 ลบออกจากประวัติ</button>` : ''}</div></div></div>`
     }).join('')
     box.querySelectorAll('.dr-row').forEach(r => {
       const tog = () => r.classList.toggle('open')
-      r.addEventListener('click', e => { if (e.target.closest('[data-go]')) return; tog() })
-      r.addEventListener('keydown', e => { if (e.key === 'Enter') tog() })
+      r.addEventListener('click', e => { if (e.target.closest('[data-go], .dr-link')) return; tog() })
+      r.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.target.closest('.dr-link')) tog() })
     })
     box.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
     box.querySelectorAll('[data-undo]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); undoHistory(history.find(h => h.id === b.dataset.undo)) }))
     box.querySelectorAll('[data-reopen]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); reopenHistory(history.find(h => h.id === b.dataset.reopen), b) }))
+    bindLinkRows(box)
     box.querySelectorAll('[data-hdel]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); deleteHistory(history.find(h => h.id === b.dataset.hdel)) }))
+  }
+
+  // (v1.0.2917) 🔗 บันทึกไปแล้วแต่ยังไม่รู้ว่าเป็นของใคร → เลือกลูกค้าทีหลัง
+  const custLine = c => [[c.firstName, c.lastName].filter(Boolean).join(' '), c.phone].filter(Boolean).join(' · ')
+  function bindLinkRows(box) {
+    box.querySelectorAll('[data-linkq]').forEach(inp => inp.addEventListener('focus', async () => {
+      if (document.getElementById('dr-link-list')) return
+      const dl = Object.assign(document.createElement('datalist'), { id: 'dr-link-list' })
+      box.parentElement.append(dl)
+      dl.innerHTML = (await loadCustomers()).slice(0, 1500).map(c => `<option value="${esc(custLine(c))}"></option>`).join('')
+    }))
+    box.querySelectorAll('[data-link]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); linkHistory(history.find(h => h.id === b.dataset.link), b.parentElement.querySelector('[data-linkq]')?.value || '', b) }))
+  }
+  async function linkHistory(h, q, btn) {
+    const k = String(q).replace(/\s+/g, '').toLowerCase(), dg = k.replace(/\D/g, '')
+    if (!h || k.length < 2) { showToast('❗ พิมพ์ชื่อหรือเบอร์ลูกค้าก่อน', 'error'); return }
+    const all = await loadCustomers(), flat = c => custLine(c).replace(/\s+/g, '').toLowerCase()
+    const hit = all.filter(c => flat(c) === k), some = hit.length ? hit : all.filter(c => (dg.length >= 6 ? String(c.phone || '').replace(/\D/g, '').includes(dg) : flat(c).includes(k)))
+    if (some.length !== 1) { showToast(some.length ? `มี ${some.length} คนที่ตรง เลือกจากรายการหรือพิมพ์เบอร์` : '🔍 ไม่พบลูกค้าคนนี้', 'error'); return }
+    const c = some[0], name = [c.firstName, c.lastName].filter(Boolean).join(' ')
+    if (btn) btn.disabled = true
+    try {
+      const noteId = await createDoc('customer_notes', { customerId: c.id, customer: name, type: 'internal', text: linkNoteText(h), staff: me || '', time: new Date().toISOString(), pinned: false, companyId: c.companyId || null })
+      const savedTo = { ...(h.savedTo || {}), customerId: c.id, customerName: name, noteId }
+      await updateDocData(COL, h.id, { savedTo, customerName: name })
+      Object.assign(h, { savedTo, customerName: name })
+      renderHistory()
+      showToast(`🔗 ใส่แฟ้ม ${name} แล้ว`, 'success')
+    } catch { showToast('❗ บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); if (btn) btn.disabled = false }
   }
 
   // (v1.0.2703) 🗑 ลบเอกสารออกจากประวัติ (เช่น ลูกค้าขอให้ลบข้อมูล / อ่านผิดไฟล์) — ล้างสรุป ผลอ่านที่รอบันทึก และรหัสไฟล์ใน LINE
