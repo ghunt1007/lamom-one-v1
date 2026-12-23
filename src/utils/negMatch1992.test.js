@@ -61,7 +61,7 @@ describe('LAMI log + interest (v1.0.2030)', async () => {
   const { parseLamiCommand } = await import('./lamiCommands.js')
   const cs = [{ id: 'C1', firstName: 'วิภา', lastName: 'ทดสอบ', phone: '0800000001', interestedModel: 'S05' }]
   it('adds model card', () => {
-    expect(parseLamiCommand('โทรแล้ว วิภา สนใจ S07 นัดพรุ่งนี้ บ่าย 2', cs, '2026-12-07').map(x => x.kind)).toEqual(['log', 'model'])
+    expect(parseLamiCommand('โทรแล้ว วิภา สนใจ S07 นัดพรุ่งนี้ บ่าย 2', cs, '2026-12-07')).toMatchObject([{ kind: 'log', facts: { model: 'S07' } }]) // (v1.0.2912) การ์ดเดียว กดครั้งเดียว
     expect(parseLamiCommand('โทรหาวิภาแล้ว สนใจมาก', cs, '2026-12-07').map(x => x.kind)).toEqual(['log'])
   })
 })
@@ -79,7 +79,7 @@ describe('LAMI inbound + เปลี่ยนใจ (v1.0.2044)', async () => {
   const { parseLamiCommand } = await import('./lamiCommands.js')
   const cs = [{ id: 'C1', firstName: 'วิภา', lastName: 'ทดสอบ', phone: '0800000001', interestedModel: 'S05' }]
   it('cards', () => {
-    expect(parseLamiCommand('วิภาโทรมาถามราคา S07', cs, '2026-12-07').map(x => x.kind)).toEqual(['log', 'model'])
+    expect(parseLamiCommand('วิภาโทรมาถามราคา S07', cs, '2026-12-07')).toMatchObject([{ kind: 'log', facts: { model: 'S07' } }])
     expect(parseLamiCommand('วิภาเปลี่ยนใจไป S07', cs, '2026-12-07').map(x => x.kind)).toEqual(['model'])
     expect(parseLamiCommand('วิภาจะมาดูรถพรุ่งนี้', cs, '2026-12-07').map(x => x.kind)).toEqual(['fu'])
   })
