@@ -1,5 +1,6 @@
 import { escHtml } from './escape.js'
 import { dmy } from './format.js'
+import { decodeText } from './textDecode.js'
 // Import/Export Engine — Excel (ExcelJS) / CSV
 // ExcelJS loaded dynamically — ไม่เพิ่ม bundle หน้าแรก
 
@@ -84,7 +85,7 @@ export function importFromCSV(file) {
     const reader = new FileReader()
     reader.onload = e => {
       try {
-        const text  = e.target.result.replace(/\r\n?/g, '\n')
+        const text  = decodeText(e.target.result).replace(/\r\n?/g, '\n')
         const table = parseCSV(text)
         if (table.length < 2) { reject(new Error('ไฟล์ว่างหรือไม่มีข้อมูล')); return }
         const headers = table[0]
@@ -97,7 +98,7 @@ export function importFromCSV(file) {
       } catch (err) { reject(err) }
     }
     reader.onerror = () => reject(new Error('อ่านไฟล์ไม่ได้'))
-    reader.readAsText(file, 'UTF-8')
+    reader.readAsArrayBuffer(file) // (v1.0.2890) ดูรหัสภาษาไทยเอง
   })
 }
 
@@ -297,7 +298,7 @@ function escapeCSV(val) {
 // เพื่อรองรับฟิลด์ที่มีขึ้นบรรทัดใหม่จริงอยู่ภายในเครื่องหมายคำพูด (มาตรฐาน CSV RFC 4180)
 // เช่น ที่อยู่/หมายเหตุหลายบรรทัดที่ export มาจาก Excel — เดิม split บรรทัดก่อน parse
 // ทำให้ฟิลด์แบบนี้ขาดกลางคันกลายเป็น 2 แถวที่ผิดทั้งคู่
-function parseCSV(text) {
+export function parseCSV(text) {
   const rows = []
   let row = [], cur = '', inQuote = false
   for (let i = 0; i < text.length; i++) {

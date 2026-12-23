@@ -50,6 +50,7 @@ import { staffChoices, findStaffCompany } from '../../utils/leadAssign.js'
 import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { customerFullName, matchCustomers } from '../../utils/customerPick.js'
 import { isEmlFile, parseEml } from '../../utils/emlReader.js'
+import { decodeText } from '../../utils/textDecode.js'
 import { odfText, iworkPreview, vcfText } from '../../utils/otherFiles.js'
 import { finDocsGotApply, occupationFromText, finRetryHint, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
@@ -525,7 +526,7 @@ export default async function DocReaderPage(container) {
     // (v1.0.2788) ไฟล์ LibreOffice / Pages-Numbers-Keynote / รายชื่อ .vcf
     if (it.kind === 'odf') { const t = needText(await odfText(await f.arrayBuffer(), MAX_TEXT_CHARS * 8)); return isBookingSheetText(t) ? { bookingSheet: true } : { text: splitLong(it, t) } }
     if (it.kind === 'iwork') { const p = await iworkPreview(await f.arrayBuffer()); it.cut = true; return { file: { mimeType: p.type, data: await toBase64(new Blob([p.bytes], { type: p.type })) }, onlyFirst: true } }
-    let raw = await f.text()
+    let raw = decodeText(await f.arrayBuffer()) // (v1.0.2890) CSV จาก Excel ไทย (Windows-874/UTF-16)
     if (/^\uFEFF?\s*BEGIN:VCARD/i.test(raw)) raw = vcfText(raw)
     if (isBookingSheetText(raw)) return { bookingSheet: true } // (v1.0.2793) ดาวน์โหลดเป็น .csv ก็ข้อมูลลูกค้าทั้งร้านเหมือนกัน
     if (hintFromText(raw)) return { text: needText(chatTail(raw)) } // (v1.0.2742) แชต LINE → ช่วงล่าสุด

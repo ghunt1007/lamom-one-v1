@@ -8,6 +8,9 @@ import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
+import { parseCSV } from '../../utils/importExport.js'
+import { decodeText } from '../../utils/textDecode.js'
+import { bankRows } from '../../utils/bankCsv.js'
 import { kpi } from '../../utils/kpiCard.js'
 
 // เดิม "บัญชีในระบบ" ผูกกับ DEMO_BOOK_ENTRIES ตายตัว 6 รายการ ไม่เคยเชื่อมกับ invoices/purchase_orders จริง
@@ -188,7 +191,7 @@ export default async function BankReconciliationPage(container) {
               <span style="color:var(--primary)">Format: Date, Description, Amount, Balance</span>
             </div>
             <div><label class="input-label">เลือกไฟล์ Statement</label>
-              <input type="file" id="stmt-file" class="input" accept=".csv,.xls,.xlsx" style="padding:6px"></div>
+              <input type="file" id="stmt-file" class="input" accept=".csv,.txt" style="padding:6px"></div>
             <div><label class="input-label">ธนาคาร</label>
               <select id="stmt-bank" class="input">
                 <option>K-Bank (กสิกร)</option><option>SCB (ไทยพาณิชย์)</option>
@@ -205,32 +208,9 @@ export default async function BankReconciliationPage(container) {
         async onConfirm() {
           const file = document.getElementById('stmt-file')?.files[0]
           if (!file) { showToast('กรุณาเลือกไฟล์ก่อน', 'error'); return false }
-          let text
-          try {
-            text = await file.text()
-          } catch (e) { showToast('อ่านไฟล์ไม่สำเร็จ', 'error'); return false }
-          const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean)
-          if (!lines.length) { showToast('ไฟล์ว่างเปล่า', 'error'); return false }
-          // แถวแรกถ้าเป็น header (คอลัมน์แรกไม่ใช่ตัวเลข/วันที่) ให้ข้าม
-          const firstCols = lines[0].split(',')
-          const startIdx = isNaN(Date.parse(firstCols[0])) ? 1 : 0
-          const rows = []
-          for (let i = startIdx; i < lines.length; i++) {
-            const cols = lines[i].split(',').map(c => c.trim())
-            if (cols.length < 3) continue
-            const [dateStr, desc, amountStr] = cols
-            const parsedDate = new Date(dateStr)
-            const amount = parseFloat((amountStr || '0').replace(/[^0-9.\-]/g, ''))
-            if (isNaN(parsedDate.getTime()) || isNaN(amount)) continue
-            rows.push({
-              date: parsedDate.toISOString().slice(0, 10),
-              desc: desc || `[Import] ${file.name}`,
-              amount,
-              matched: null,
-              type: amount >= 0 ? 'in' : 'out',
-              companyId: myEffectiveCompanyId(),
-            })
-          }
+          let table
+          try { table = parseCSV(decodeText(await file.arrayBuffer()).replace(/\r\n?/g, '\n')) } catch { showToast('อ่านไฟล์ไม่สำเร็จ', 'error'); return false }
+          const rows = bankRows(table).map(r => ({ ...r, desc: r.desc || `[Import] ${file.name}`, matched: null, type: r.amount >= 0 ? 'in' : 'out', companyId: myEffectiveCompanyId() }))
           if (!rows.length) { showToast('❗ ไม่พบแถวข้อมูลที่ถูกต้องในไฟล์ (ต้องเป็น CSV คอลัมน์ Date, Description, Amount)', 'error'); return false }
           try {
             for (const r of rows) await createDoc('bank_transactions', r)
