@@ -79,7 +79,7 @@ import { parseQuoteResult, parseQuoteNameOnly, pickQuoteForResult, rejectNextSte
 import { buildQuoteFollowup, buildRejectRecall } from '../src/utils/quoteFollowupPlan.js'
 import { typedLoanPatch, finAmountFromText, shortLoanLine } from '../src/utils/shortLoan.js'
 import { earlierQuote, inheritQuote } from '../src/utils/quoteCopy.js'
-import { splitInterest, carWanted } from '../src/utils/carWanted.js'
+import { splitInterest, carWanted, wantedPrice, variantChange } from '../src/utils/carWanted.js'
 import { variantIn, thaiCarWords, storeModel } from '../src/utils/variantPick.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
@@ -156,7 +156,7 @@ import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
 import { parseDraftAsk, draftFacts, lineDraft } from './lineDraft.js'
 import { mentionedCustomers } from '../src/utils/aiActions.js'
 import { complaintFromStory, complaintRecord, openComplaintLine } from '../src/utils/docComplaint.js'
-import { storyTip } from '../src/utils/storyTips.js'
+import { storyTip, bargainOff } from '../src/utils/storyTips.js'
 import { nameJoinFix, salesPhraseRewrite, isAskingAbout, newCustToday, newCustText, isBankAccountAsk, bankAccountText, isShopLocationAsk, shopLocationText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
 import { parseBookingListSpec } from '../src/utils/bookingQuestions.js'
 import { docAskSpec } from '../src/utils/docAsk.js'
@@ -5721,6 +5721,11 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
   // (v1.0.2894) เป็นคำถาม → ไม่จดเป็นโน้ต ตอบภาพรวมของลูกค้าคนนั้นแทน
   if (isAskingAbout(rest)) { const brief = await lineBareNameFind(env, accessToken, first, myName).catch(() => ''); return brief ? `ℹ️ ไม่มีข้อมูล "${rest.slice(0, 60)}" ในระบบ (ไม่ได้จดเป็นโน้ต) — ภาพรวมลูกค้า:\n${brief}` : '' }
   if (hit.many) return `🔍 ชื่อ "${first}" มี ${hit.many} คน — จดให้ถูกคนพิมพ์เบอร์: จด 0812345678 ${rest}`
+  // (v1.0.2915) "มานะเปลี่ยนเป็นตัวท็อป" → เปลี่ยนรุ่นย่อยที่สนใจ (ใบเสนอ/ค่างวดใช้ราคารุ่นนั้นต่อ)
+  if (/ตัว|รุ่น/.test(rest) && c.interestedModel) {
+    const vc = variantChange(rest, c, await lineCatalog(env, accessToken).catch(() => []))
+    if (vc) return lineSetInterest(env, accessToken, c, vc.interestedModel, staff, vc.interestedVariant)
+  }
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const H = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
   const now = new Date().toISOString(), today = todayBangkok()
@@ -5761,7 +5766,13 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
   if (/ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ|ฟ้อง|โพสต์/.test(rest)) lines.push('⚠️ โทรดูแลลูกค้าภายในวันนี้ แล้วแจ้งผู้จัดการด้วยครับ')
   let worry = ''
   // (v1.0.2056) ลูกค้าบอกแพง/ต่อราคา/ขอลด → ชี้ไปคำสั่งขอส่วนลด (ส่งเจ้าของอนุมัติ) แทนคำแนะนำทั่วไป
-  if (/แพง|ต่อราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม/.test(rest)) lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด ${(m => m ? m[1].replace(/,/g, '') : '10000 (ใส่ยอดจริง)')(rest.match(/(?:ลด|ส่วนลด)\S*?\s*(?:อีก\s*)?(\d[\d,]{3,})/))}`)
+  if (/แพง|ต่อราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม|ต่อเหลือ/.test(rest)) {
+    // (v1.0.2915) บอกราคาที่อยากได้ → คิดส่วนลดจากราคาตั้งให้
+    const wp = /เหลือ|ที่|เป็น/.test(rest) ? wantedPrice(c, await lineCatalog(env, accessToken).catch(() => [])) : null, off = bargainOff(rest, wp?.price)
+    if (off) lines.push(`🧮 ราคาตั้ง ${wp.car} ฿${wp.price.toLocaleString('en-US')} → ต้องลด ฿${off.toLocaleString('en-US')} (${Math.round(off / wp.price * 1000) / 10}%)`)
+    lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด ${(m => m && !/เหลือ/.test(m[0]) ? m[1].replace(/,/g, '') : off || '10000 (ใส่ยอดจริง)')(rest.match(/(?:ลด|ส่วนลด)\S*?\s*(?:อีก\s*)?(\d[\d,]{3,})/))}`)
+    if (/แถม/.test(rest)) lines.push(storyTip(rest, { first, model: c.interestedModel }))
+  }
   // (v1.0.2073) เล่าผลไฟแนนซ์/สัญญา → ใบจองยังแก้ที่ Google Sheet (แหล่งข้อมูลหลัก)
   // (v1.0.2093) รับรถ/ส่งมอบ → วันส่งมอบ/สถานะใบจองแก้ที่ Google Sheet
   else if (/รับรถ|ออกรถ|ส่งมอบ/.test(rest)) lines.push(`📌 อย่าลืมแก้วันส่งมอบ/สถานะในใบจอง (Google Sheet) ด้วยครับ`)

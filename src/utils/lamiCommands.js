@@ -8,7 +8,7 @@
 //   "สมชาย จองแล้ว" / "เปิดใบจอง มานี"               → 📝 เปิดหน้าลูกค้าพร้อมฟอร์มสร้างใบจอง (ยังต้องกรอกเงินจองเอง)
 //   "จด สมชาย ชอบสีขาว รอโบนัสสิ้นปี"                → 📝 บันทึกลงไทม์ไลน์ลูกค้า
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
-import { splitInterest, carWanted } from './carWanted.js'
+import { splitInterest, carWanted, variantWord, wantedPrice } from './carWanted.js'
 import { contactNote } from './contactSync.js'
 import { parseRenameCmd, renamedOf, RENAME_SHEET_NOTE } from './renameCmd.js'
 import { englishShorthand } from './englishShorthand.js'
@@ -146,6 +146,9 @@ export function commandHelpText(n = 'สมชาย') {
 function storyNote(s, hits) {
   const st = splitNameFirst(s, hits)
   if (!st || st.many || isAskingAbout(st.rest)) return [] // (v1.0.2894) คำถาม → ให้ตัวตอบ/AI ตอบ ไม่ใช่จด
+  // (v1.0.2915) "มาลีเปลี่ยนเป็นตัวท็อป" → เปลี่ยนรุ่นย่อยที่สนใจ
+  const vw = variantWord(st.rest), was = String(st.c.interestedModel || '').trim()
+  if (was && /ท็อป|ทอป|เริ่มต้น|ล่าง|ถูกสุด|แพงสุด|max|plus|lite|pro|long|premium|ultra|standard/i.test(vw)) return [{ kind: 'model', customer: st.c, model: `${was} ${vw}`, label: `🚗 ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')} สนใจ ${was} ${vw}`, desc: `เดิม ${carWanted(st.c)}` }]
   const slip = /(?:โอน|จ่าย|วาง|ชำระ)\S{0,12}แล้ว/.test(st.rest) && !/ไม่/.test(st.rest)
   const cpl = complaintFromStory(st.rest) // (v1.0.2874) เรื่องร้องเรียน → เปิดในหน้าเรื่องร้องเรียนด้วย
   return [{ kind: 'note', story: true, ...(cpl ? { complaint: cpl } : {}), customer: st.c, text: st.rest.slice(0, 300), type: 'internal', label: `📝 จดไว้ที่ ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')}`, desc: st.rest.slice(0, 60) + (cpl ? ' · 📢 เปิดเรื่องร้องเรียนให้ด้วย' : slip ? ' · 📸 มีรูปสลิป โยนให้ AI ระบบใส่ในใบจองให้' : /ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(st.rest) ? ' · ⚠️ โทรดูแลลูกค้าภายในวันนี้' : '') }]
@@ -539,6 +542,11 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
       if (rec && !rec.dup) { await db.createDoc('complaints', { ...rec, via: 'lami', companyId: c.companyId ?? companyId ?? null }); return `📝 จดไว้ที่ ${fullName(c)} และเปิดเรื่องร้องเรียน "${cmd.complaint.subject}" แล้ว · โทรดูแลลูกค้าวันนี้ด้วยครับ` }
     }
     const worry = cmd.story && /แบต|ชาร์จ|คอนโด|กิโล|กม|หอพัก|อพาร์|ไกล|ค่าไฟ|น้ำมัน/.test(cmd.text) ? (await import('./modelQuestions.js')).worryLines(cmd.text, c.interestedModel, (await import('../data/vehicleDatabase.js')).getVehicles()) : '' // (v1.0.2914)
+    // (v1.0.2915) ลูกค้าต่อราคา → คิดส่วนลดที่ต้องขอให้
+    if (cmd.story && /เหลือ|ต่อ|ขอ|ลด/.test(cmd.text)) {
+      const wp = wantedPrice(c, (await import('../data/vehicleDatabase.js')).getVehicles()), off = (await import('./storyTips.js')).bargainOff(cmd.text, wp?.price)
+      if (off) return `📝 จดไว้ที่ ${fullName(c)} แล้ว\n🧮 ราคาตั้ง ${wp.car} ฿${wp.price.toLocaleString('en-US')} → ต้องลด ฿${off.toLocaleString('en-US')}\n💰 ขออนุมัติ: ${String(c.firstName || '').trim().split(/\s+/)[0]}ขอส่วนลด ${off}`
+    }
     const tip = worry || (cmd.story ? (await import('./storyTips.js')).storyTip(cmd.text, { first: String(c.firstName || '').trim().split(/\s+/)[0], model: c.interestedModel }) : '') // (v1.0.2913)
     return `📝 จดไว้ที่ ${fullName(c)} แล้ว${tip ? '\n' + tip : ''}`
   }
@@ -653,7 +661,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
     await db.updateDocData('customers', c.id, { interestedModel: car.model, interestedVariant: car.variant, ...(cmd.color ? { interestedColor: cmd.color } : {}) })
     c.interestedModel = car.model; c.interestedVariant = car.variant
     if (cmd.color) c.interestedColor = cmd.color
-    return `🚗 บันทึกว่า ${fullName(c)} สนใจ ${cmd.model}${cmd.color ? ' สี' + cmd.color : ''} แล้ว`
+    return `🚗 บันทึกว่า ${fullName(c)} สนใจ ${car.variant || cmd.model}${cmd.color ? ' สี' + cmd.color : ''} แล้ว`
   }
   if (cmd.kind === 'assign') {
     await db.updateDocData('customers', c.id, { assignedTo: cmd.to })
