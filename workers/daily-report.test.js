@@ -2089,7 +2089,7 @@ describe('LINE finance per customer (v1.0.1650)', () => {
   it('name + finance word → find', async () => {
     const { parseLineCommand } = await import('./daily-report.js')
     expect(parseLineCommand('สมหญิง เซ็นสัญญายัง')).toEqual({ type: 'find', q: 'สมหญิง', ask: 'sign' }) // (v1.0.2932) ตอบวันเซ็นสัญญาบรรทัดแรก
-    expect(parseLineCommand('คุณสมหญิงอนุมัติยัง')).toEqual({ type: 'find', q: 'สมหญิง' })
+    expect(parseLineCommand('คุณสมหญิงอนุมัติยัง')).toEqual({ type: 'find', q: 'สมหญิง', ask: 'fin' })
     expect(parseLineCommand('ยังไม่เซ็นสัญญา')).toEqual({ type: 'finwait' })
     expect(parseLineCommand('สถานะไฟแนนซ์').type).not.toBe('find')
     expect(parseLineCommand('ไฟแนนซ์ไม่ผ่าน')).toEqual({ type: 'finfail' })

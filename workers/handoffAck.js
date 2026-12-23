@@ -72,6 +72,33 @@ export function parsePlainHandoffCommand(text) {
   return note ? { bookingNo: m[1], on: true, plain: true, note } : { bookingNo: m[1], on: true, plain: true }
 }
 
+// (v1.0.2938) แจ้งด้วยชื่อลูกค้า ไม่ต้องจำเลขใบจอง + ระบุฝ่ายเอง:
+// "แจ้งการเงิน มานะ โอนแล้ว" · "แจ้งฝ่าย มานะ เอกสารครบ" · "ด่วน มานะ ขอรับรถศุกร์" · "แจ้งผู้จัดการ มานะขอคุยด้วย"
+const DEPT_WORDS = [['finance', '(?:ฝ่าย)?(?:การเงิน|บัญชี|ไฟแนนซ์)'], ['stock', '(?:ฝ่าย)?(?:สต็อก|สต๊อก|คลังรถ)'], ['admin', '(?:ฝ่าย)?(?:ธุรการ|แอดมิน)'], ['prep', '(?:ฝ่าย)?(?:เตรียมส่งมอบ|เตรียมรถ|ช่าง)'], ['registration', '(?:ฝ่าย)?ทะเบียน'], ['', 'ฝ่าย']]
+const NAME = '(?:ของ\\s*)?(?:คุณ|ลูกค้า)?\\s*([ก-๙]{2,20})'
+const NOT_WHO = /^(?:ว่า|รถ|ลูกค้า|ทุก|ทั้ง|เรื่อง|ให้|งาน|ป้าย|ประกัน|ใคร|แล้ว|ยัง|อะไร|ที่|ค้าง|ทีม|ร้าน|เล่ม|มี|ไหม|กี่|ขอ|ช่วย)/
+export function parseNameHandoff(text) {
+  const t = String(text || '').trim().replace(/[ \t]+/g, ' ')
+  if (/[?？]$|(?:ไหม|หรือยัง|รึยัง|กี่\S*)$/.test(t)) return null
+  let m = t.match(/^แจ้ง\s*(?:ผู้จัดการ|ผจก\.?|หัวหน้า|เจ้าของ(?:ร้าน)?|บอส)\s*(?:ว่า)?\s*[:：]?\s*([\s\S]{3,300})$/)
+  if (m) return { boss: true, note: m[1].trim() }
+  for (const [dept, w] of DEPT_WORDS) {
+    m = t.match(new RegExp(`^แจ้ง\\s*${w}\\s+${NAME}\\s+([\\s\\S]{2,300})$`))
+    const no = dept && t.match(new RegExp(`^แจ้ง\\s*${w}\\s*([A-Za-z]{1,5}[-\\s]?\\d{3,})[\\s:：-]+([\\s\\S]{2,300})$`))
+    if (no) return { bookingNo: no[1], dept, on: true, plain: true, note: no[2].trim() }
+    if (m && !NOT_WHO.test(m[1])) return { who: m[1], ...(dept ? { dept } : {}), on: true, plain: true, note: m[2].trim() }
+  }
+  m = t.match(new RegExp(`^(?:🔥\\s*)?(?:งาน)?ด่วน\\s*[:：]?\\s*${NAME}\\s+([\\s\\S]{2,300})$`))
+  return m && !NOT_WHO.test(m[1]) ? { who: m[1], on: true, note: m[2].trim() } : null
+}
+/** ใบจองที่ยังเปิดอยู่ของชื่อนี้ (ชื่อตรงก่อน แล้วค่อยขึ้นต้นด้วย) */
+export function bookingsByName(list = [], who = '', isOpen = () => true) {
+  const k = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, ' ').trim()
+  const w = k(who), live = list.filter(b => b && !b.deleted && b.bookingNo && isOpen(b) && k(b.custName).startsWith(w))
+  const exact = live.filter(b => k(b.custName).split(' ')[0] === w)
+  return exact.length ? exact : live
+}
+
 // (v1.0.1752) 💬 คุยงานในใบจองจาก LINE: "ตอบ BK1000 เอกสารครบแล้ว" · "💬 BK1000 ลูกค้าขอเลื่อนเป็นเสาร์"
 export function parseBookingMsgCommand(text) {
   const t = String(text || '').trim()

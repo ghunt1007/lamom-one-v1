@@ -1015,6 +1015,7 @@ export const PAGE_COLLECTIONS = {
   "finance_applications",
   "finance_banks",
   "followups",
+  "insurance_proposals",
   "insurance_renewals",
   "kb_articles",
   "marketing_events",

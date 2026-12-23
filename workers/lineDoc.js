@@ -3,6 +3,7 @@
 // 📥 โยนเอกสารให้ AI ในแอป (src/pages/ai/DocReader.js): แคมเปญ → ศูนย์แคมเปญ · ความรู้ → LAMI จำ · เอกสารลูกค้า → แฟ้มลูกค้า
 // ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
+import { offersFromInsurance, offerDoc, sameOffer } from '../src/utils/insOffer.js'
 import { docQuoteNext, QUOTE_NEXT_CATS } from '../src/utils/docQuoteNext.js'
 import { openBookingsOf } from '../src/utils/bookingMatch.js'
 import { FIN_PAY_FIELDS, finPayPlan, finPayLines, finPayPatch } from '../src/utils/finPayDoc.js'
@@ -1303,6 +1304,11 @@ export async function lineDocCommand(env, token, cmd, deps) {
     }
     // (v1.0.2536) 🛡️ กรมธรรม์ → รายการต่อประกัน
     if (res.insurance) {
+      if (res.insurance.isQuote) { // (v1.0.2938)
+        const rows = offersFromInsurance(res.insurance), olds = rows.length ? await runQuery(env, token, 'insurance_proposals', null, null, 1000).catch(() => []) : []
+        for (const x of rows.filter(x => !olds.some(o => !o.deleted && sameOffer(x, o) && Number(o.premium) === x.premium))) { const id = await wCreate(env, token, 'insurance_proposals', { ...offerDoc(x, today), source: 'ai-doc' }, now); if (id) (savedTo.links = savedTo.links || []).push({ col: 'insurance_proposals', id }) }
+        if (rows.length) lines.push(`🛡️ ทีมถามเบี้ยรุ่นนี้ได้แล้ว: "เบี้ยประกัน ${res.insurance.model}"`)
+      }
       const ins = await runQuery(env, token, 'insurance_renewals', null, null, 3000, ['policyNo', 'vehiclePlate', 'type', 'expiryDate', 'startDate', 'customerId', 'premium', 'insurer', 'status', 'deleted']).catch(() => [])
       const ip = insurancePlan(res.insurance, c, ins, { by: who.isOwner ? '' : who.name })
       if (ip?.create) { const iid = await wCreate(env, token, 'insurance_renewals', { ...ip.create, companyId: c.companyId ?? null }, now); if (iid) { savedTo.insId = iid; lines.push(`🛡️ เพิ่มในรายการต่อประกันแล้ว (หมด ${dmy(ip.create.expiryDate)} — ระบบเตือนก่อนหมด)`) } }

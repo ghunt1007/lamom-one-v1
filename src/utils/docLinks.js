@@ -3,6 +3,7 @@
 // ประกาศเรียกคืน ใบลา ใบสมัครงาน ประกาศวันหยุด ตารางเวร รายการเดินบัญชีร้าน
 // 1 ชนิด = 1 ก้อนใน DOC_LINKS (คำสั่ง AI + ทำความสะอาด + แปลงเป็นข้อมูลของหน้านั้น + กันซ้ำ) — เพิ่มชนิดใหม่ = เพิ่มก้อนเดียว
 // ฟังก์ชันล้วน ใช้ทั้งเว็บ (DocReader.js) และ LINE (workers/lineDoc.js)
+import { insTypeOf, offerLine, offerDoc, sameOffer, offerCopy } from './insOffer.js'
 import { vinK } from './vin.js'
 import { looseText, looseNum, looseDate, looseTime, looseYes, loosePhones } from './looseRead.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
@@ -312,6 +313,20 @@ export const DOC_LINKS = {
     notify: (x, c) => { const r = stockCount(x, c.vehicles); return { type: 'stock', title: `🧮 นับสต็อกแล้ว พบ ${r.found.length}/${r.rows.length} คัน${r.missing.length ? ` · 🚨 หาไม่เจอ ${r.missing.length}` : ''}`, body: r.missing.slice(0, 8).map(v => `${carName(v)} …${vin(v.vin).slice(-6)}`).join(', ') || 'ไม่มีคันที่หาไม่เจอ', link: '/dms/stock-audit' } },
   },
   // (v1.0.2936) ใบกำกับภาษีค่ารถจากแบรนด์ → ใส่ต้นทุนจริงต่อคัน หน้ากำไรทุกหน้าเลิกใช้ตัวเลขประมาณ 82%
+  // (v1.0.2938) ใบเสนอเบี้ยประกันแยกรุ่น (ไม่ใช่ของลูกค้าคนหนึ่ง)
+  ins_offer: {
+    icon: '🛡️', label: 'ตารางเบี้ยประกันรถ (หลายรุ่น/หลายบริษัท)', to: 'เบี้ยประกันแยกรุ่น (ถาม LAMI/LINE ได้ทันที)',
+    ask: 'ตาราง/ใบเสนอเบี้ยประกันภัยรถยนต์ที่บริษัทประกันหรือนายหน้าส่งให้ร้านเรา บอกเบี้ยแยกรุ่นรถ/บริษัท/ชั้นประกัน และไม่ได้ออกให้ลูกค้าคนใดคนหนึ่ง — มีชื่อลูกค้าให้เป็น insurance_policy',
+    shape: '[{"model":"ยี่ห้อรุ่นรถ","year":ปีรถ ค.ศ. ถ้ามี,"insurer":"บริษัทประกัน","type":"class1|class2plus|class2|class3plus|class3|compulsory","premium":เบี้ยรวมที่ลูกค้าจ่ายต่อปี,"coverAmount":ทุนประกัน,"repair":"อู่|ศูนย์"}] ทุกแถวในตาราง',
+    clean: raw => rowsOf(raw, 80).map(x => ({ model: t(x.model, 50), year: looseNum(x.year) > 2400 ? looseNum(x.year) - 543 : looseNum(x.year) || 0, insurer: t(x.insurer, 60), type: insTypeOf(looseText(x.type)), premium: Math.round(looseNum(x.premium)), coverAmount: Math.round(looseNum(x.coverAmount)) || 0, repair: /ศูนย์|ห้าง/.test(looseText(x.repair)) ? 'ศูนย์' : /อู่/.test(looseText(x.repair)) ? 'อู่' : '' })).filter(x => x.model && x.insurer && x.premium >= 300 && x.premium <= 500000),
+    line: offerLine,
+    col: () => 'insurance_proposals', page: () => '/insurance/compare', doneText: n => `🛡️ อัปเดตเบี้ยเป็นใบล่าสุด ${n} รายการ`,
+    data: (x, c) => offerDoc(x, c.today),
+    same: sameOffer,
+    upd: (x, o, c) => Number(o.premium) === x.premium && o.offeredAt === c.today ? {} : { premium: x.premium, offeredAt: c.today },
+    copyLabel: '📋 คัดลอกเบี้ยส่งลูกค้า', copy: rows => new Set(rows.map(r => key(r.model))).size === 1 ? offerCopy(rows) : '',
+    more: (x, c, rows, i) => i ? '' : `💬 ถามได้เลย: เบี้ยประกัน ${x.model}`,
+  },
   car_invoice: {
     icon: '💰', label: 'ใบกำกับภาษี / ใบแจ้งหนี้ค่ารถจากแบรนด์', to: 'ต้นทุนรถในสต็อกและใบจอง', role: 'finance', secret: true,
     ask: 'ใบกำกับภาษีซื้อ/ใบแจ้งหนี้/ใบส่งสินค้าค่ารถยนต์ที่แบรนด์หรือผู้จำหน่ายออกให้โชว์รูมเรา มีเลขตัวถังและราคาทุนต่อคัน — ผู้ซื้อต้องเป็นโชว์รูมเรา ถ้าผู้ซื้อเป็นลูกค้าให้เป็น customer_doc ถ้าไม่มีราคาทุนให้เป็น stock_list',

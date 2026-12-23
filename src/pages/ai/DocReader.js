@@ -1118,6 +1118,13 @@ export default async function DocReaderPage(container) {
               if (ip?.create) { saved.insId = await createDoc('insurance_renewals', { ...ip.create, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`🛡️ เพิ่มในรายการต่อประกันแล้ว (หมด ${esc(formatDate(ip.create.expiryDate))} — เตือนก่อนหมด) <a data-go="/insurance/renewal">เปิดดู</a>`) }
               else if (ip?.patch) { await updateDocData('insurance_renewals', ip.id, ip.patch); saved.insPatch = { id: ip.id, before: ip.before }; saved.lines.push(`🛡️ อัปเดตรายการต่อประกันเดิมเป็นปีใหม่ (หมด ${esc(formatDate(ip.patch.expiryDate))}) <a data-go="/insurance/renewal">เปิดดู</a>`) }
               else if (ip?.same) saved.lines.push('🛡️ มีกรมธรรม์นี้ในรายการต่อประกันอยู่แล้ว')
+              else if (r.insurance.isQuote) { // (v1.0.2938) เบี้ยในใบเสนอของลูกค้า → ราคาแยกรุ่นที่ทั้งทีมถามได้ (ไม่มีชื่อลูกค้า)
+                const { offersFromInsurance, offerDoc, sameOffer } = await import('../../utils/insOffer.js'), rows = offersFromInsurance(r.insurance)
+                const olds = rows.length ? await listLive('insurance_proposals', [], 'createdAt', 'desc', 1000).catch(() => []) : []
+                const fresh = rows.filter(x => !olds.some(o => sameOffer(x, o) && Number(o.premium) === x.premium))
+                for (const x of fresh) (saved.links = saved.links || []).push({ col: 'insurance_proposals', id: await createDoc('insurance_proposals', { ...offerDoc(x, today), source: 'ai-doc' }) })
+                if (rows.length) saved.lines.push(`🛡️ ทีมถามเบี้ยรุ่นนี้ได้แล้ว: "เบี้ยประกัน ${esc(r.insurance.model)}"`)
+              }
               else if (!r.insurance.isQuote) saved.lines.push('ℹ️ ไม่เห็นวันหมดอายุในกรมธรรม์ — ยังไม่เพิ่มในรายการต่อประกัน')
             } catch (e) { miss(e, 'รายการต่อประกัน') }
           }

@@ -614,6 +614,11 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'tdnoquote') {
     const [drives, quotes, bks, customers] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.tdNoQuoteAnswer(drives.filter(t => mine(t.staff, t)), quotes, bks, { today, customers: customers || [] })
+  } else if (spec.kind === 'finday') {
+    const [{ finDayAnswer }, bks, apps] = await Promise.all([import('./finDay.js'), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('finance_applications', f, 'createdAt', 'desc', 1500).catch(() => [])])
+    res = finDayAnswer(spec, { bookings: bks.filter(b => mine(b.salesName, b)), apps: apps.filter(a => mine(a.salesperson, a)) }, today)
+  } else if (spec.kind === 'insoffer') {
+    res = (await import('./insOffer.js')).insOfferAnswer(spec, await listDocs('insurance_proposals', [], 'createdAt', 'desc', 1000).catch(() => []), today)
   } else if (spec.kind === 'carqueue') {
     const [{ carQueueAnswer }, cs, vehicles, bookings, orders] = await Promise.all([import('./carQueue.js'), customersPromise || visibleCustomersForCommands(), listDocs('vehicles', f, 'arrivedAt', 'desc', 3000).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 500).catch(() => [])])
     res = carQueueAnswer(spec, { customers: (cs || []).filter(c => c && mine(c.assignedTo, c)), bookings, vehicles, orders }, { today, mine: b => mine(b.salesName, b) })
