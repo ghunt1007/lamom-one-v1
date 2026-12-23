@@ -36,7 +36,7 @@ import { bookingYnColumn } from './bookingYn.js'
 import { thaiNumerals } from './thaiNumerals.js'
 import { collectText, saleTotals } from './saleDoc.js'
 import { docAskSpec } from './docAsk.js'
-import { leadTimeAsk } from './salesPhrase.js'
+import { leadTimeAsk, isBankAccountAsk, isShopLocationAsk } from './salesPhrase.js'
 import { waitingSlips, slipSum } from './paySlips.js'
 
 const has = (s, re) => re.test(s)
@@ -113,6 +113,8 @@ export function parseOpsSpec(q) {
   { const a = accQuestion(q); if (a) return { kind: 'acc', ...a } }
   if (isOwedQuestion(q)) return { kind: 'owed' } // (v1.0.2733)
   { const d = docAskSpec(q); if (d) return d } // (v1.0.2874) เอกสารที่โยนให้ AI / สลิปรอตรวจ
+  if (isBankAccountAsk(q)) return { kind: 'bankacct' } // (v1.0.2875) เหมือน LINE
+  if (isShopLocationAsk(q)) return { kind: 'shoploc' }
   { const m = modelEtaAsk(q); if (m) return { kind: 'incoming', ...m } }
   { const lt = leadTimeAsk(q); if (lt) return { kind: 'leadtime', ...lt } } // (v1.0.2874) "จองวันนี้ได้รถเมื่อไหร่" เหมือน LINE
   // (v1.0.1914) "ใครทดลองขับแล้วยังไม่ได้ออกใบเสนอ" → ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน)
@@ -2533,6 +2535,7 @@ export function noteSearchTerm(q) {
     || s.match(/^(?:ค้น|หา)\s*(?:ใน)?\s*(?:โน้ต|โน๊ต|note)\s*(?:ลูกค้า)?\s*(?:ว่า|คำว่า)?\s*(.+)$/i)
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:พูด|บอก)\s*(?:ไว้)?\s*ว่า\s*(.+)$/)
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*((?:ยัง)?รอ\s*(?:โปร(?:โมชั่น|โมชัน)?|โบนัส|เงินเดือน|ขายรถ(?:คัน)?เก่า|ปรึกษา(?:แฟน|ครอบครัว|ที่บ้าน|ภรรยา|สามี)))/)
+    || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:อยาก|จะ|ต้องการ)\s*(?:ได้|เอา|รับ|ออก)\s*รถ\s*(ก่อน\s*(?:ปีใหม่|สิ้นปี|สงกรานต์|สิ้นเดือน|ตรุษจีน))/) // (v1.0.2875)
   if (!m) return ''
   const t = m[1].replace(/\s*(?:มีใครบ้าง|มีใคร|ใครบ้าง|บ้าง|กี่คน|มีกี่คน|ไหม|มั้ย|อยู่|ครับ|ค่ะ|คะ)+\s*$/g, '').replace(/^ยัง/, '').trim()
   return t.length >= 2 && t.length <= 30 ? t : ''

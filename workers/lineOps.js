@@ -1,6 +1,7 @@
 // (v1.0.1661) LINE ตอบคำถามแบบ LAMI เองได้ (เดิมได้แค่ลิงก์ไปเปิด LAMI) — ใช้ฟังก์ชันคำตอบชุดเดียวกับ LAMI (utils/opsQuestions.js)
 // แต่ละ kind: cols = { collection: ช่องชื่อผู้ดูแล (กรองให้เซลส์เห็นของตัวเอง) | null (ไม่กรอง) } · run(data, spec, today, ctx)
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
+import { bookingTargets, bookingListIntro, bookingListCommands } from '../src/utils/bookingQuestions.js'
 import * as oq from '../src/utils/opsQuestions.js'
 import { docAskAnswer, finDocsWhoAnswer } from '../src/utils/docAsk.js'
 import { DOC_CATEGORIES, NO_KB_CATEGORIES } from '../src/utils/docReader.js'
@@ -62,6 +63,12 @@ export const LINE_OPS = {
   slipwait: { cols: B, run: (d, o, today) => oq.slipWaitAnswer(d.bookings, { today }) }, // (v1.0.2874)
   // เอกสารที่โยนให้ AI: เซลส์เห็นของตัวเอง + ประกาศ/แคมเปญ (เอกสารลูกค้าของคนอื่นไม่โชว์)
   docask: { cols: { ai_documents: null, tasks: null }, limit: { ai_documents: 200, tasks: 1000 }, run: (d, o, today, { mine }) => docAskAnswer({ docs: d.ai_documents, tasks: d.tasks, cats: DOC_CATEGORIES }, o, { today, mine: x => mine(x, 'byName'), see: x => mine(x, 'byName') || !NO_KB_CATEGORIES.includes(x.category) }) },
+  // (v1.0.2875) รายการใบจองตามเงื่อนไข (ยังไม่มัดจำ/ไม่มีสี/ค้างนาน …) — กรองตามเซลส์ในใบจองแล้ว จึงผูกลูกค้าจำลองจากใบจองเอง
+  booklist: { cols: B, run: (d, spec, today) => {
+    const o = spec?.statuses !== undefined || spec?.allOpen ? spec : { allOpen: true, statuses: null }
+    const res = bookingTargets({ bookings: d.bookings, customers: d.bookings.map(b => ({ id: b.customerId || b.id, bookingId: b.id })), today, spec: o })
+    return { n: res.total, text: [bookingListIntro(o, res).replace(' · กดเปิดใบจองได้เลย', '').replace(' ในใบจองที่คุณดูแลตอนนี้', 'ตอนนี้'), ...bookingListCommands(res.list).map(c => `• ${c.label.replace(/^📝\s*/u, '')} · ${c.desc}`)].join('\n') }
+  } },
   findocswho: { cols: { finance_applications: 'salesperson' }, run: d => finDocsWhoAnswer(d.finance_applications) },
   collect: { cols: B, run: (d, o, today) => oq.collectAnswer(d.bookings, { today, day: o.day }) },
   leadmodel: { cols: C, run: (d, o) => oq.leadModelAnswer(d.customers, { model: o.model, color: o.color }) },

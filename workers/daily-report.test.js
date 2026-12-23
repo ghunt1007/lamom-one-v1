@@ -1944,7 +1944,7 @@ describe('LINE natural questions (v1.0.1592)', () => {
     expect(parseLineCommand('หลังส่งมอบ')).toEqual({ type: 'prep', after: true })
     expect(parseLineCommand('ลงDMSครบยัง')).toMatchObject({ type: 'prep', after: true, focus: 'ส่งมอบใน DMS' })
     expect(parseLineCommand('คอขวดอยู่ตรงไหน')).toEqual({ type: 'journeyslow' })
-    expect(parseLineCommand('ส่งมอบพรุ่งนี้')).toEqual({ type: 'deliveries' })
+    expect(parseLineCommand('ส่งมอบพรุ่งนี้')).toEqual({ type: 'deliveries', day: 'tomorrow' })
     expect(parseLineCommand('ทะเบียนค้างกี่คัน')).toEqual({ type: 'plate' })
     expect(parseLineCommand('สวัสดีครับ')).toEqual({ type: 'none' })
   })

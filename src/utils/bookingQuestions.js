@@ -1,7 +1,7 @@
 // (v1.0.1046) ถามหาใบจอง: "ใครรอไฟแนนซ์" / "ใครรอรถ" / "ใครยังไม่นัดส่งมอบ" / "ใบจองไหนค้างนานสุด" / "ส่งมอบพรุ่งนี้มีใครบ้าง"
 // → LAMI ตอบเป็นรายการใบจองจริงพร้อมปุ่มเปิดใบจอง (ไม่ต้องรอ AI) · ฟังก์ชันล้วน ทดสอบได้
 import { bookingColor } from './bookingFields.js'
-import { thaiNumerals } from './lamiCommands.js'
+import { thaiNumerals } from './thaiNumerals.js'
 import { isOpenBooking, isDelivered } from './bookingStatus.js'
 import { dmy, addDaysBangkok } from './format.js'
 import { carOf } from './carLabel.js'

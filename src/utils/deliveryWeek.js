@@ -21,14 +21,21 @@ export function deliveryWeekList(bookings = [], today, mine = () => true, { ahea
   }
 }
 
-export function deliveryWeekAnswer(bookings = [], today, { mine = () => true, max = 12 } = {}) {
-  const { upcoming, overdue } = deliveryWeekList(bookings, today, mine)
+export function deliveryWeekAnswer(bookings = [], today, { mine = () => true, max = 12, day: only = '' } = {}) {
+  let { upcoming, overdue } = deliveryWeekList(bookings, today, mine)
+  const onlyLabel = only === 'today' ? 'วันนี้' : only === 'tomorrow' ? 'พรุ่งนี้' : ''
+  if (onlyLabel) { // (v1.0.2875) ถามเฉพาะวันนี้/พรุ่งนี้
+    const on = iso(Date.parse(today + 'T00:00:00Z') + (only === 'tomorrow' ? DAY : 0))
+    upcoming = upcoming.filter(x => x.d === on)
+    if (only === 'tomorrow') overdue = []
+    if (!upcoming.length && !overdue.length) return `📭 ${onlyLabel}ไม่มีนัดส่งมอบรถครับ`
+  }
   if (!upcoming.length && !overdue.length) return '📭 ไม่มีนัดส่งมอบรถใน 7 วันข้างหน้าครับ'
   const t0 = Date.parse(today + 'T00:00:00Z')
   const who = b => [String(b.custName || '').trim() || 'ลูกค้า', String(b.model || '').trim()].filter(Boolean).join(' · ')
   const lines = []
   if (upcoming.length) {
-    lines.push(`🚗 นัดส่งมอบ 7 วันข้างหน้า ${upcoming.length} คัน`)
+    lines.push(`🚗 นัดส่งมอบ${onlyLabel || ' 7 วันข้างหน้า'} ${upcoming.length} คัน`)
     let day = '', n = 0
     for (const { b, d } of upcoming) {
       if (n >= max) break

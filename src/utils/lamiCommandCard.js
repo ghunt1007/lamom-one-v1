@@ -949,6 +949,13 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'leadtime') {
     const [{ leadTimeText }, bks, stock] = await Promise.all([import('./salesPhrase.js'), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('vehicles', f, 'createdAt', 'desc', 2000).catch(() => [])])
     res = { n: 1, text: leadTimeText(bks, { model: spec.model, today, stock }) }
+  } else if (spec.kind === 'bankacct') { // (v1.0.2875)
+    const { bankAccountText } = await import('./salesPhrase.js')
+    res = { n: 1, text: bankAccountText(await listDocs('org_companies', [], 'createdAt', 'asc', 50).catch(() => [])).replace('ในแชตนี้', 'ให้ AI ที่หน้า "โยนเอกสารให้ AI"') }
+  } else if (spec.kind === 'shoploc') {
+    const [{ shopLocationText }, rows] = await Promise.all([import('./salesPhrase.js'), listDocs('company_profile', [], 'createdAt', 'asc', 10).catch(() => [])])
+    const p = rows.find(x => x && !x.deleted && String(x.address || '').trim()) || {}, name = String(p.nameTh || p.name || '').trim(), address = String(p.address || '').replace(/\s+/g, ' ').trim()
+    res = { n: 1, text: shopLocationText({ name, address, phone: String(p.phone || '').trim(), map: address.length >= 8 ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${name} ${address}`.trim().slice(0, 250)) : '' }) }
   } else if (spec.kind === 'findocswho') {
     const [{ finDocsWhoAnswer }, apps] = await Promise.all([import('./docAsk.js'), listDocs('finance_applications', f, 'createdAt', 'desc', 500).catch(() => [])])
     res = finDocsWhoAnswer(apps.filter(a => mine(a.salesperson, a)))

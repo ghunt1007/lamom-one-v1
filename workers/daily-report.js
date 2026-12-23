@@ -146,7 +146,8 @@ import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
 import { parseDraftAsk, draftFacts, lineDraft } from './lineDraft.js'
 import { mentionedCustomers } from '../src/utils/aiActions.js'
 import { complaintFromStory, complaintRecord, openComplaintLine } from '../src/utils/docComplaint.js'
-import { salesPhraseRewrite, newCustToday, newCustText, isBankAccountAsk, bankAccountText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
+import { salesPhraseRewrite, newCustToday, newCustText, isBankAccountAsk, bankAccountText, isShopLocationAsk, shopLocationText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
+import { parseBookingListSpec } from '../src/utils/bookingQuestions.js'
 import { docAskSpec } from '../src/utils/docAsk.js'
 import { custAsk, custAskLine, CUST_ASK_FIELDS } from '../src/utils/custAsk.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
@@ -1618,7 +1619,7 @@ async function handleLineWebhook(request, env, cors) {
             : `⚠️ AI ยังร่างให้ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง หรือถาม LAMI ในแอป:\n${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/?lami=${encodeURIComponent(cmd.text.slice(0, 120))}`
         } catch { reply = '⚠️ ร่างข้อความไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
-    } else if (['bankacct', 'newcust', 'leadtime', 'withdrawlink', 'budget'].includes(cmd.type)) {
+    } else if (['bankacct', 'shoploc', 'newcust', 'leadtime', 'withdrawlink', 'budget'].includes(cmd.type)) {
       // (v1.0.2867) เลขบัญชีบริษัท · ลูกค้าใหม่วันนี้ · จองวันนี้ได้รถเมื่อไหร่ · เปิดฟอร์มถอนจอง — ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -1627,6 +1628,7 @@ async function handleLineWebhook(request, env, cors) {
         const own = c => isOwner || normSalesName(c.assignedTo) === normSalesName(me.name)
         try {
           if (cmd.type === 'bankacct') reply = bankAccountText(await runQuery(env, accessToken, 'org_companies', null, null, 50, ['name', 'bankName', 'bankAccount', 'bankAccountName', 'deleted']).catch(() => []))
+          else if (cmd.type === 'shoploc') { const s = await shopInfo(env, accessToken, fetch); reply = shopLocationText({ ...s, map: mapLink(s) }) }
           else if (cmd.type === 'newcust') reply = clipLine(newCustText((await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 500, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])).filter(c => own(c) || !String(c.assignedTo || '').trim()), todayBangkok(), cmd.back))
           else if (cmd.type === 'budget') {
             const [banks, catalog, programs, stock] = await Promise.all([runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []), lineCatalog(env, accessToken), runQuery(env, accessToken, 'sales_programs', null, null, 1000, ['brand', 'deleted']).catch(() => []), runQuery(env, accessToken, 'vehicles', null, null, 3000, ['brand', 'deleted']).catch(() => [])])
@@ -1910,7 +1912,7 @@ async function handleLineWebhook(request, env, cors) {
         try {
           const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'salesName', 'deleted', 'deliveryPlace', 'vin', ...PREP_FIELDS])
           const mine = isOwner ? () => true : b => normSalesName(b.salesName) === normSalesName(me.name)
-          reply = clipLine(deliveryWeekAnswer(rows, todayBangkok(), { mine }))
+          reply = clipLine(deliveryWeekAnswer(rows, todayBangkok(), { mine, day: cmd.day }))
         } catch { reply = '⚠️ ดึงนัดส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'testdrive') {
@@ -2452,6 +2454,7 @@ export function parseLineCommand(text) {
   if (!/\n/.test(t)) {
     { const d = parseDraftAsk(t); if (d) return { type: 'draft', ...d } } // (v1.0.2868) ให้ AI ร่างข้อความ/คำตอบลูกค้า
     if (isBankAccountAsk(t)) return { type: 'bankacct' }
+    if (isShopLocationAsk(t)) return { type: 'shoploc' } // (v1.0.2875)
     { const back = newCustToday(t); if (back != null) return { type: 'newcust', back } }
     { const lt = leadTimeAsk(t); if (lt) return { type: 'leadtime', ...lt } }
     { const bq = parseBudgetAsk(t); if (bq) return { type: 'budget', ask: bq } // (v1.0.2869)
@@ -2757,6 +2760,7 @@ export function parseLineCommand(text) {
   // (v1.0.2118) "ใบยื่นไฟแนนซ์" / "ใครยื่นไฟแนนซ์บ้าง" / "ไฟแนนซ์รอผล" / "ไฟแนนซ์ค้าง"
   if (/^(?:ใบ)?(?:ยื่น|สมัคร)?ไฟแนน(?:ซ์|ท์)(?:ที่)?(?:รอผล|ค้าง|ทั้งหมด|ยังไม่ออก(?:ผล)?)?(?:บ้าง)?$|^ใคร(?:ยื่น|ส่ง)ไฟแนน(?:ซ์|ท์)(?:ไป)?(?:แล้ว)?(?:บ้าง)?$|^ใบยื่นไฟแนน(?:ซ์|ท์)/.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
   // (v1.0.1302) นัดส่งมอบ 7 วันข้างหน้า + ที่เลยวันนัดแล้วยังไม่ส่ง
+  { const d = t.replace(/\s+/g, '').match(/^(?:นัด)?ส่งมอบ(วันนี้|พรุ่งนี้)$/); if (d) return { type: 'deliveries', day: d[1] === 'วันนี้' ? 'today' : 'tomorrow' } } // (v1.0.2875)
   if (/^(?:ส่งมอบ|นัดส่งมอบ|ค้างส่งมอบ|รอส่งมอบ|deliver(?:y|ies)?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'deliveries' }
   // (v1.0.1394) สถานะใบจองที่ค้าง: "สถานะ" / "สถานะใบจอง" / "ใบจองค้าง" / "ค้างกี่ใบ"
   if (/^(?:สถานะ|สถานะใบจอง|ใบจองค้าง|ค้างกี่ใบ|ยอดจองค้าง(?:กี่ใบ)?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'sboard' }
@@ -2887,7 +2891,7 @@ export function parseLineCommand(text) {
     if (o?.kind === 'ccspeed' || o?.kind === 'ccdur' || o?.kind === 'ccday' || o?.kind === 'ccurgent' || o?.kind === 'ccmine') return { type: 'ccstat', what: o.kind }
     if (o?.kind === 'ccrisk') return { type: 'command', dept: '', risk: true }
     if (o?.kind === 'cchuddle') return { type: 'huddle' }
-    if (o?.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t)) return { type: 'deliveries' }
+    if (o?.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t)) return { type: 'deliveries', ...(o.day === 'week' ? {} : { day: o.day }) }
     // (v1.0.1669) "ใครยังไม่ได้ส่งมอบ" → นัดส่งมอบ 7 วัน + ที่เลยวันนัด (เดิมเงียบ)
     if (o?.kind === 'delivery' && /ยัง\s*ไม่\s*(?:ได้)?\s*ส่งมอบ/.test(t)) return { type: 'deliveries' }
     // (v1.0.1644) "ลูกค้าใหม่วันนี้" → ลีดใหม่ · "ยังไม่ได้ allocate" → คันที่เตรียมส่งมอบแต่ยังไม่ Allocate
@@ -2977,6 +2981,8 @@ export function parseLineCommand(text) {
   }
   // (v1.0.2862) "วิภาต้องจ่ายอีกเท่าไหร่" → หา วิภา (มีบรรทัดเงินที่รับแล้ว + ยอดเก็บวันรับรถ)
   { const who = /\n/.test(t) ? '' : payAskName(t); if (who) return { type: 'find', q: who, pay: true } }
+  // (v1.0.2875) "ใบจองไหนยังไม่ได้มัดจำ" / "ใครยังไม่ได้ใส่สีรถ" → รายการใบจองสูตรเดียวกับ LAMI
+  { const spec = /\n/.test(t) ? null : parseBookingListSpec(t); if (spec && !spec.seller) return { type: 'ops', kind: 'booklist', spec, q: t } }
   return { type: 'none' }
 }
 
@@ -5634,7 +5640,7 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
       if (ok && dn.copy) return [lines.join('\n'), dn.copy].join(MSG_SPLIT)
     } else lines.push('ℹ️ ยังไม่พบใบยื่นไฟแนนซ์หรือใบจองที่เปิดอยู่ของลูกค้าคนนี้ — จดโน้ตไว้ให้แล้ว')
   }
-  else if (/ไฟแนนซ์|ไฟแนน|อนุมัติ|เซ็นสัญญา|ยื่นเคส|บูโร/.test(rest)) {
+  else if (/ไฟแนนซ์|ไฟแนน|อนุมัติ|เซ็นสัญญา|ยื่นเคส|บูโร/.test(rest) || finResultFromText(rest)) {
     // (v1.0.2082) ผลไฟแนนซ์ชัดเจน → อัปเดตใบยื่นไฟแนนซ์ในแอป · (v1.0.2781) + ช่องไฟแนนซ์ในใบจอง
     let finSheetNote = ''
     const fr = finResultFromText(rest)
