@@ -32,13 +32,24 @@ export function tradeInsWaiting(rows = [], today = '', minDays = 2) {
     .map(t => { const d = Date.parse(String(t.date || '').slice(0, 10)); return { t, days: Number.isFinite(d) && Number.isFinite(n0) ? Math.round((n0 - d) / 86400000) : null } })
     .filter(x => x.days != null && x.days >= minDays).sort((a, b) => b.days - a.days)
 }
+// (v1.0.2873) ใบแจ้งยอดปิดบัญชีรถเก่าใกล้หมดอายุ (เหลือ ≤3 วัน หรือหมดไปแล้วไม่เกิน 14 วัน) และยังไม่รับรถ → ขอยอดใหม่จากไฟแนนซ์เดิม
+export function payoffExpiring(rows = [], today = '', ahead = 3) {
+  const n0 = Date.parse(String(today).slice(0, 10))
+  return (rows || []).filter(t => t && !t.deleted && ['appraisal', 'offered', 'accepted'].includes(t.status) && Number(t.outstandingLoan) > 0 && /^\d{4}-\d{2}-\d{2}/.test(String(t.payoffUntil || '')))
+    .map(t => ({ t, left: Math.round((Date.parse(String(t.payoffUntil).slice(0, 10)) - n0) / 86400000) }))
+    .filter(x => x.left <= ahead && x.left >= -14).sort((a, b) => a.left - b.left)
+}
+export const payoffLeftText = left => left < 0 ? 'หมดอายุแล้ว' : left === 0 ? 'หมดวันนี้' : `เหลือ ${left} วัน`
+
 export function tradeInMorningLines(rows = [], today = '', max = 6) {
+  const pay = payoffExpiring(rows, today)
+  const payLines = pay.length ? [`🏦 ยอดปิดบัญชีรถเก่าใกล้หมดอายุ ${pay.length} ราย — ขอยอดใหม่จากไฟแนนซ์เดิม`, ...pay.slice(0, max).map(({ t, left }) => `  • ${String(t.customer || 'ลูกค้า').trim()} · ${Math.round(Number(t.outstandingLoan)).toLocaleString('en-US')} บาท · ${payoffLeftText(left)}`), ...(pay.length > max ? [`  …อีก ${pay.length - max} ราย`] : [])] : []
   const list = tradeInsWaiting(rows, today)
-  if (!list.length) return []
+  if (!list.length) return payLines
   const first = n => String(n || 'ลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
   const car = t => String(t.oldCar || '').replace(/^—$/, '').trim()
   return [`🔄 รถเทิร์นยังไม่ได้ให้ราคา ${list.length} ราย — ขอรูปรถ/ประเมินให้ลูกค้า`, ...list.slice(0, max).map(({ t, days }) => `  • ${first(t.customer)}${car(t) ? ` (${car(t)})` : ''} · ${days} วัน`),
-    ...(list.length > max ? [`  …อีก ${list.length - max} ราย`] : []), `  💡 ได้ราคาแล้วพิมพ์: "รถเทิร์น${first(list[0].t.customer)} 3 แสน"`]
+    ...(list.length > max ? [`  …อีก ${list.length - max} ราย`] : []), `  💡 ได้ราคาแล้วพิมพ์: "รถเทิร์น${first(list[0].t.customer)} 3 แสน"`, ...payLines]
 }
 
 // (v1.0.2129) ป้ายรถเทิร์นบนการ์ด Pipeline — รอประเมิน / เสนอ ฿xxxk / ตกลง · ไม่มี = null

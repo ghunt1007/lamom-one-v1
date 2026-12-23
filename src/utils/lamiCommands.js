@@ -10,7 +10,8 @@
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
 import { contactNote } from './contactSync.js'
 import { englishShorthand } from './englishShorthand.js'
-import { splitNameFirst, parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
+import { custAsk } from './custAsk.js'
+import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
 import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
@@ -135,6 +136,14 @@ export function commandHelpText(n = 'สมชาย') {
   ].join('\n')
 }
 
+// (v1.0.2872) "วิภาจ่ายมัดจำแล้ว" / "วิภาขอลดอีก 5000" ไม่ตรงคำสั่งไหน = เล่าเรื่องลูกค้า → จดโน้ตที่แฟ้ม (เหมือน LINE) · ชื่อซ้ำหลายคน = ไม่เดา
+function storyNote(s, hits) {
+  const st = splitNameFirst(s, hits)
+  if (!st || st.many) return []
+  const slip = /(?:โอน|จ่าย|วาง|ชำระ)\S{0,12}แล้ว/.test(st.rest) && !/ไม่/.test(st.rest)
+  return [{ kind: 'note', story: true, customer: st.c, text: st.rest.slice(0, 300), type: 'internal', label: `📝 จดไว้ที่ ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')}`, desc: st.rest.slice(0, 60) + (slip ? ' · 📸 มีรูปสลิป โยนให้ AI ระบบใส่ในใบจองให้' : /ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(st.rest) ? ' · ⚠️ โทรดูแลลูกค้าภายในวันนี้' : '') }]
+}
+
 // q = ประโยคที่พิมพ์ · customers = ลูกค้าที่ผู้ใช้เห็น · คืนรายการคำสั่งที่ทำได้ (ว่าง = ไม่ใช่คำสั่ง ให้ AI ตอบตามปกติ)
 export function parseLamiCommand(q, customers = [], today) {
   // (v1.0.2013) "วิภาร้อน" / "สมชาย อุ่น" (ชื่อ + ร้อน/อุ่น ล้วนๆ) = ปรับความสนใจ — เดิมต้องพิมพ์ "เป็นร้อน"
@@ -148,7 +157,8 @@ export function parseLamiCommand(q, customers = [], today) {
   const delivRest = s.replace(/^[^]*?(?:ส่งมอบ|ส่งรถ|รับรถ)(?:รถ)?/, '')
   const isDeliv = /(?:นัด|เลื่อน|กำหนด|ลง)?\s*(?:วัน)?(?:ส่งมอบ|ส่งรถ|รับรถ)/.test(s) && !/แล้ว|ยกเลิก/.test(s) && WHEN.test(delivRest)
   // ยกเลิก/เลื่อน/ลบ แบบอื่น → ให้ AI ตอบ (กันสร้างนัดผิดจาก "ยกเลิก…")
-  if (!isMove && !isUnfu && !isDeliv && !/ยกเลิกจอง|ยกเลิก\s*(?:สถานะ)?\s*เสียดีล/.test(s) && /ยกเลิก|เลื่อน|ไม่ต้อง|ไม่นัด|ลบ|cancel/i.test(s)) return []
+  // (v1.0.2873) "วิภาขอเลื่อนรับรถ" (ยังไม่บอกวัน) = เล่าเรื่องลูกค้า → จดโน้ตด้านล่าง
+  if (!isMove && !isUnfu && !isDeliv && !(nameFirstDeliveryStory(s) && !/ยกเลิก|ไม่ต้อง|ลบ/.test(s)) && !/ยกเลิกจอง|ยกเลิก\s*(?:สถานะ)?\s*เสียดีล/.test(s) && /ยกเลิก|เลื่อน|ไม่ต้อง|ไม่นัด|ลบ|cancel/i.test(s)) return []
   const hits = mentionedCustomers(s, customers, 3)
   // (v1.0.1032) ลูกค้าใหม่: ขึ้นต้นด้วย ลีดใหม่/เพิ่มลูกค้า… หรือ เบอร์ใหม่+ชื่อที่ยังไม่มีในระบบ → เปิดฟอร์ม Lead ที่กรอกให้แล้ว
   const known = new Set(customers.map(c => String(c?.phone || '').replace(/\D/g, '')).filter(Boolean))
@@ -157,6 +167,7 @@ export function parseLamiCommand(q, customers = [], today) {
     return [{ kind: 'lead', text: lead.text, name: lead.name, label: `➕ เพิ่ม Lead ใหม่${lead.name ? ' ' + lead.name : ''}`, desc: lead.text.length > 60 ? lead.text.slice(0, 60) + '…' : lead.text }]
   }
   if (!hits.length) return []
+  if (['last', 'notes', 'docs', 'old', 'quote'].includes(custAsk(s)?.topic)) return [] // (v1.0.2873) "โน้ตวิภามีอะไรบ้าง" = ถาม ไม่ใช่สั่งจด
   const out = []
   const time = timeIn(s)
   // (v1.0.1032) จดโน้ต: ขึ้นต้นด้วย จด/โน้ต/บันทึกว่า → ลงไทม์ไลน์ลูกค้า (customer_notes) ไม่สร้างนัด
@@ -188,12 +199,12 @@ export function parseLamiCommand(q, customers = [], today) {
   const isCall = !isFu && !isTd && !isNote && !isLog && !isBook && /^(?:โทร|call)\s*(?:หา)?/i.test(s)
   if (isDeliv) {
     const due = suggestNextDue(delivRest.replace(/^\s*ไป/, ''), today)
-    if (!due?.dueDate || due.skip) return []
+    if (!due?.dueDate || due.skip) return storyNote(s, hits)
     for (const c of hits) {
       if (!c.bookingId) continue
       out.push({ kind: 'deliv', customer: c, dueDate: due.dueDate, time, label: `🚗 นัดส่งมอบ ${fullName(c)} ${dmy(due.dueDate)}${time ? ' ' + time + ' น.' : ''}`, desc: 'ลงวัน/เวลาส่งมอบในใบจอง (ขึ้นปฏิทินส่งมอบและงานวันนี้ให้เอง)' })
     }
-    return out
+    return out.length ? out : storyNote(s, hits) // (v1.0.2873) ยังไม่มีใบจอง → จดไว้ก่อน
   }
   if (isMove || isUnfu) {
     for (const c of hits) {
@@ -207,7 +218,7 @@ export function parseLamiCommand(q, customers = [], today) {
   }
   // (v1.0.1094) คำสั่งแก้ข้อมูลลูกค้าในประโยคเดียว: เสียดีล · เบอร์ · รุ่นที่สนใจ · มอบให้เซลส์ดูแล
   const plain = !isNote && !isLog && !stage && !isBook && !isTd && !isFu
-  const LOST = /เสียดีล|(?:ไป)?ซื้อ(?:ที่|กับ|ยี่ห้อ|เจ้า|ค่าย|ของ|รถ)?\s*(?:อื่น|คู่แข่ง)(?:ไป)?(?:แล้ว)?|ไม่ซื้อแล้ว|ไม่เอาแล้ว|ไม่สนใจแล้ว|ปิดไม่ได้แล้ว|ยกเลิกความสนใจ/
+  const LOST = /เสียดีล|(?:ไป)?ซื้อ(?:ที่|กับ|ยี่ห้อ|เจ้า|ค่าย|ของ|รถ)?\s*(?:อื่น|คู่แข่ง)(?:ไป)?(?:แล้ว)?|(?:ไป)?ซื้อ\s*(?:รถ)?\s*(?:byd|mg|tesla|aion|neta|ora|toyota|honda|nissan|mazda|isuzu|ford|bmw|benz|volvo|zeekr|gac|changan|xpeng)(?:\s*\S+)?\s*ไปแล้ว|ไม่ซื้อแล้ว|ไม่เอาแล้ว|ไม่สนใจแล้ว|ปิดไม่ได้แล้ว|ยกเลิกความสนใจ/i
   // (v1.0.1531) "สมชายกลับมาสนใจอีกครั้ง" / "ยกเลิกเสียดีลสมชาย" → ดึงลูกค้าเสียดีลกลับมาติดตาม (ปุ่มเดียวกับ ↩️ ในหน้าลูกค้า)
   if (plain && /กลับมา\s*(?:สนใจ|คุย|ติดต่อ|ทัก)|สนใจ\s*อีก\s*(?:ครั้ง|รอบ)|ยกเลิก\s*(?:สถานะ)?\s*เสียดีล|ไม่ได้\s*เสียดีล|ดึง\S{0,4}\s*กลับมา/.test(s) && !/หรือยัง|รึยัง|ไหม|มั้ย|ใคร|บ้าง|กี่|[?？]/.test(s)) {
     const lost = hits.filter(c => c.isLost)
@@ -323,14 +334,7 @@ export function parseLamiCommand(q, customers = [], today) {
         desc: `${type === 'line' ? '💚 LINE' : type === 'visit' ? '🏠 นัดพบ' : '📞 โทร'} · ${due.why}` })
     } else if (isCall && c.phone) out.push({ kind: 'tel', customer: c, phone: String(c.phone).replace(/[^\d+]/g, ''), label: `📞 โทร ${name}`, desc: c.phone })
   }
-  // (v1.0.2872) "วิภาจ่ายมัดจำแล้ว" / "วิภาขอลดอีก 5000" ไม่ตรงคำสั่งไหน = เล่าเรื่องลูกค้า → จดโน้ตที่แฟ้ม (เหมือน LINE) · ชื่อซ้ำหลายคน = ไม่เดา
-  if (!out.length) {
-    const st = splitNameFirst(s, hits)
-    if (st && !st.many) {
-      const slip = /(?:โอน|จ่าย|วาง|ชำระ)\S{0,12}แล้ว/.test(st.rest) && !/ไม่/.test(st.rest)
-      out.push({ kind: 'note', story: true, customer: st.c, text: st.rest.slice(0, 300), type: 'internal', label: `📝 จดไว้ที่ ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')}`, desc: st.rest.slice(0, 60) + (slip ? ' · 📸 มีรูปสลิป โยนให้ AI ระบบใส่ในใบจองให้' : /ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(st.rest) ? ' · ⚠️ โทรดูแลลูกค้าภายในวันนี้' : '') })
-    }
-  }
+  if (!out.length) out.push(...storyNote(s, hits))
   return out
 }
 

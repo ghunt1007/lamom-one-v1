@@ -48,7 +48,7 @@ import { approvedNoQuote } from '../../utils/quoteLineCmd.js'
 import { matchReadyCars } from '../../utils/orderNeeds.js'
 import { newArrivalLeadRows, newArrivalMessage } from '../../utils/stockLeads.js'
 import { finDocsPending, finDocsReady, finDocsMissingText, pickFinApp, finApprovedNoBooking, finApprovedText, quoteNeedsFinApp, quoteFinPrefill, finRejectedOpen, aiDocsReadyNoApp } from '../../utils/finDocList.js'
-import { tradeInsWaiting } from '../../utils/tradeInQuote.js'
+import { tradeInsWaiting, payoffExpiring, payoffLeftText } from '../../utils/tradeInQuote.js'
 import { myRecentRequests, waitLabel } from '../../utils/approvals.js'
 import { speedImpact } from '../../utils/speedImpact.js'
 import { cancelRisk } from '../../utils/cancelRisk.js'
@@ -641,10 +641,16 @@ export default async function MyDayPage(container) {
           const nm = v => String(v || '').replace(/\s+/g, '')
           const ownerOf = t => (t.customerId && byId.get(t.customerId)) || (data.customers || []).find(c => nm([c.firstName, c.lastName].filter(Boolean).join(' ')) === nm(t.customer)) || null
           const tw = tradeInsWaiting(tradeIns, today).map(x => ({ ...x, c: ownerOf(x.t) })).filter(x => mine(x.c?.assignedTo || '', x.c || {}))
-          return tw.length ? section('🚘', 'รถเทิร์นยังไม่ได้ให้ราคา', 'ขอรูปรถจากลูกค้า แล้วกด 🤖 ประเมินจากรูปในหน้ารถเทิร์น · ได้ราคาแล้วพิมพ์ LINE "รถเทิร์น+ชื่อ 3 แสน"', tw, x => line(
+          // (v1.0.2873) ใบแจ้งยอดปิดบัญชีรถเก่าใกล้หมดอายุ
+          const pe = payoffExpiring(tradeIns, today).map(x => ({ ...x, c: ownerOf(x.t) })).filter(x => mine(x.c?.assignedTo || '', x.c || {}))
+          const peHtml = pe.length ? section('🏦', 'ยอดปิดบัญชีรถเก่าใกล้หมดอายุ', 'ขอยอดใหม่จากไฟแนนซ์เดิม แล้วโยนรูปใบแจ้งยอดให้ AI ระบบเปลี่ยนยอดให้เอง', pe, x => line(
+            `${escHtml(x.t.customer || 'ลูกค้า')} <span class="badge badge-${x.left < 0 ? 'danger' : 'warning'}" style="font-size:0.62rem">${payoffLeftText(x.left)}</span>`,
+            `ยอดปิด ${formatCurrency(Number(x.t.outstandingLoan) || 0)} · ถึง ${formatDate(x.t.payoffUntil)}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
+            `${callBtn(x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-tiopen">🚘 เปิด</button>`), 'warning') : ''
+          return peHtml + (tw.length ? section('🚘', 'รถเทิร์นยังไม่ได้ให้ราคา', 'ขอรูปรถจากลูกค้า แล้วกด 🤖 ประเมินจากรูปในหน้ารถเทิร์น · ได้ราคาแล้วพิมพ์ LINE "รถเทิร์น+ชื่อ 3 แสน"', tw, x => line(
             `${escHtml(x.t.customer || 'ลูกค้า')} <span class="badge badge-warning" style="font-size:0.62rem">รอ ${x.days} วัน</span>`,
             `${escHtml(String(x.t.oldCar || '').replace(/^—$/, '') || 'ยังไม่ระบุรุ่น')}${x.c ? ownerTag(x.c.assignedTo) : ''}`,
-            `${callBtn(x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-tiopen">🚘 เปิด</button>`), 'warning') : '' })()}
+            `${callBtn(x.c?.phone, x.c?.id || '')}<button class="btn btn-primary btn-xs md-tiopen">🚘 เปิด</button>`), 'warning') : '') })()}
         ${(() => { const dq = approvedNoQuote((myReqData.discount || []).filter(n => mine(n.sales, n)), quotes, today); return dq.length ? section('💰', 'ส่วนลดอนุมัติแล้ว ยังไม่ออกใบเสนอราคา', 'ส่งราคาที่อนุมัติให้ลูกค้าเร็ว ก่อนลูกค้าไปเทียบที่อื่น', dq, x => line(
           `${escHtml(x.name)} <span class="badge badge-success" style="font-size:0.62rem">ลด ${formatCurrency(x.discount)}</span>`,
           `อนุมัติเมื่อ ${formatDate(x.date)}${x.model ? ' · ' + escHtml(x.model) : ''}${ownerTag(x.sales)}`,

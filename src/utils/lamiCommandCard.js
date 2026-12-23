@@ -250,7 +250,8 @@ export async function loadCustomerBrief(q, customersPromise) {
     else if (ask) { // (v1.0.2867) ถามเจาะเรื่องเดียว → คำตอบขึ้นบรรทัดแรก
       const tel = v => String(v || '').replace(/\D/g, '').slice(-9)
       const policies = ask === 'insurance' ? (await listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c.id) || (tel(p.phone).length === 9 && tel(p.phone) === tel(c.phone)))) : null
-      payTop = ca.custAskLine(ask, { c, b: bk, quotes, policies, today })
+      const notes = ask === 'notes' ? await listDocs('customer_notes', [['customerId', '==', c.id]], 'time', 'desc', 30).catch(() => []) : null
+      payTop = ca.custAskLine(ask, { c, b: bk, quotes, policies, notes, docs: ask === 'docs' ? dr.customerDocsHad(aiDocs, c.id, 10) : null, tradeLine: ask === 'old' && tradeInRows ? (await import('./tradeInQuote.js')).tradeInLine(tradeInRows, c) : '', today })
     }
     docText = [rv && dr.rivalLine(rv.rival), ask !== 'pay' && payLine, had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
   } catch { docText = '' }
@@ -935,6 +936,10 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.vipAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)))
   } else if (spec.kind === 'custbyseller') {
     res = oq.custBySellerAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
+  } else if (spec.kind === 'custbudget') { // (v1.0.2873)
+    res = oq.custBudgetAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { min: spec.min, max: spec.max })
+  } else if (spec.kind === 'collect') {
+    res = oq.collectAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, day: spec.day })
   } else if (spec.kind === 'leadmodel') {
     const customers = ((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c))
     res = oq.leadModelAnswer(customers, { model: spec.model, color: spec.color })

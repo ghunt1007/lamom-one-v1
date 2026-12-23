@@ -33,6 +33,8 @@ import { isMyRequestsQuestion, otSummarySpec } from './approvals.js'
 import { isMyLeaveQuestion } from './leaveNotice.js'
 import { bookingDataIssues, issueCount, rowLabel } from './bookingDataCheck.js'
 import { bookingYnColumn } from './bookingYn.js'
+import { thaiNumerals } from './thaiNumerals.js'
+import { collectText, saleTotals } from './saleDoc.js'
 
 const has = (s, re) => re.test(s)
 // คำสั่งให้ทำ (นัด/บันทึก/สร้าง) ไม่ใช่คำถาม → ปล่อยให้ตัวสั่งงานจัดการ
@@ -153,6 +155,8 @@ function parseOpsSpecBase(q) {
   if (s.length < 4 || s.length > 80 || (COMMAND.test(s) && !topicOnly)) return null
   // (v1.0.1526) ค้นโน้ตลูกค้า: "ลูกค้าที่จดไว้ว่ารอโบนัส" · "ใครบอกว่าแพง" · "หาโน้ต สีขาว" · "ลูกค้าที่รอโบนัส"
   { const t = noteSearchTerm(s); if (t) return { kind: 'notesearch', term: t } }
+  { const bl = custBudgetSpec(s); if (bl) return bl }
+  if (isCollectQuestion(s)) return { kind: 'collect', ...(/วันนี้/.test(s) ? { day: 'today' } : /พรุ่งนี้/.test(s) ? { day: 'tomorrow' } : {}) }
   // (v1.0.1732) ศูนย์บัญชาการ: "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน" · "งานค้างฝ่ายการเงิน"
   { const c = commandSpec(s); if (c) return c }
   // (v1.0.1854) LAMI ตอบเหมือน LINE: "คำขอของฉัน" · "ที่ฉันขอไปอนุมัติยัง" · "ใบลาของฉัน" · "เหลือวันลากี่วัน"
@@ -2500,7 +2504,7 @@ export function noteSearchTerm(q) {
   const m = s.match(/^(?:ลูกค้า|ใคร|คน)\s*(?:ที่|คนไหน)?\s*(?:จด|โน้ต|โน๊ต|บันทึก)\s*(?:ไว้)?\s*ว่า\s*(.+)$/)
     || s.match(/^(?:ค้น|หา)\s*(?:ใน)?\s*(?:โน้ต|โน๊ต|note)\s*(?:ลูกค้า)?\s*(?:ว่า|คำว่า)?\s*(.+)$/i)
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:พูด|บอก)\s*(?:ไว้)?\s*ว่า\s*(.+)$/)
-    || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*((?:ยัง)?รอ\s*(?:โบนัส|เงินเดือน|ขายรถ(?:คัน)?เก่า|ปรึกษา(?:แฟน|ครอบครัว|ที่บ้าน|ภรรยา|สามี)))/)
+    || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*((?:ยัง)?รอ\s*(?:โปร(?:โมชั่น|โมชัน)?|โบนัส|เงินเดือน|ขายรถ(?:คัน)?เก่า|ปรึกษา(?:แฟน|ครอบครัว|ที่บ้าน|ภรรยา|สามี)))/)
   if (!m) return ''
   const t = m[1].replace(/\s*(?:มีใครบ้าง|มีใคร|ใครบ้าง|บ้าง|กี่คน|มีกี่คน|ไหม|มั้ย|อยู่|ครับ|ค่ะ|คะ)+\s*$/g, '').replace(/^ยัง/, '').trim()
   return t.length >= 2 && t.length <= 30 ? t : ''
@@ -2558,6 +2562,47 @@ export function schedPostsAnswer({ posts = null, broadcasts = [], nowIso = new D
   else lines.push('💬 ยังไม่มี LINE Broadcast ที่ตั้งเวลาไว้')
   if (!posts) lines.push('ℹ️ คิวโพสต์เพจดูได้เฉพาะผู้จัดการ/การตลาด (หน้าช่องทางโซเชียล)')
   return { n: ps.length + bc.length, text: ['⏰ งานที่ตั้งเวลาไว้', ...lines].join('\n') }
+}
+
+// (v1.0.2873) "ใครงบเกินล้าน" / "ลูกค้างบไม่เกิน 8 แสนมีใครบ้าง" / "ลูกค้างบ 7-9 แสน" → ลูกค้าที่กำลังตามอยู่ เรียงงบ
+const B_MUL = { แสน: 1e5, ล้าน: 1e6 }
+export function custBudgetSpec(q) {
+  const s = thaiNumerals(String(q || '')).replace(/\s+/g, ' ').trim()
+  const m = s.match(/^(?:มี)?\s*(?:ใคร|ลูกค้า|ลีด)\s*(?:คน)?\s*(?:ไหน|ที่)?\s*(?:บ้าง)?\s*(?:ที่)?\s*(?:มี)?\s*งบ(?:ประมาณ)?\s*(เกิน|มากกว่า|ตั้งแต่|ไม่เกิน|ไม่ถึง|ต่ำกว่า|น้อยกว่า|ประมาณ|ราว|สัก|แถว)?\s*(\d[\d,.]*)?\s*(?:(?:-|ถึง)\s*(\d[\d,.]*))?\s*(แสน|ล้าน)?\s*(?:บาท|ขึ้นไป|กว่า|ลงมา)*\s*(?:บ้าง|มี(?:ใคร)?(?:บ้าง)?|กี่คน|ไหม|มั้ย)*$/)
+  if (!m || (!m[2] && !m[4])) return null
+  const mul = B_MUL[m[4]] || 1, v = x => Math.round(Number(String(x).replace(/,/g, '')) * mul), a = m[2] ? v(m[2]) : mul, b = m[3] ? v(m[3]) : 0
+  if (!(a >= 1e5 && a <= 5e7) || (b && b < a)) return null
+  if (b) return { kind: 'custbudget', min: a, max: b }
+  if (/^(?:เกิน|มากกว่า|ตั้งแต่)$/.test(m[1] || '') || /ขึ้นไป|กว่า\s*(?:บ้าง|มี|กี่|ไหม|$)/.test(s.slice(s.indexOf('งบ')).replace(/^งบ\S*?(?:ต่ำกว่า|น้อยกว่า)/, ''))) return { kind: 'custbudget', min: a, max: 0 }
+  if (/ไม่|ต่ำ|น้อย/.test(m[1] || '')) return { kind: 'custbudget', min: 0, max: a }
+  return { kind: 'custbudget', min: Math.round(a * 0.9), max: Math.round(a * 1.1) }
+}
+export function custBudgetAnswer(customers, { min = 0, max = 0 } = {}) {
+  const baht = v => '฿' + Math.round(v).toLocaleString('en-US'), bud = c => Number(String(c.budget ?? '').replace(/,/g, '')) || 0
+  const live = alive(customers).filter(c => !c.isLost && !c.bookingId && ['lead', 'pp'].includes(c.stage)), known = live.filter(c => bud(c) > 0)
+  const list = known.filter(c => bud(c) >= min && (!max || bud(c) <= max)).sort((a, b) => bud(b) - bud(a))
+  const what = min && max ? `งบ ${baht(min)}–${baht(max)}` : max ? `งบไม่เกิน ${baht(max)}` : `งบ ${baht(min)} ขึ้นไป`
+  const miss = live.length - known.length, tip = miss ? `ℹ️ อีก ${miss} คนยังไม่ได้บันทึกงบ — พิมพ์ "วิภางบ 8 แสน" ระบบเก็บให้` : ''
+  if (!list.length) return { n: 0, text: [`💰 ไม่มีลูกค้าที่กำลังตามอยู่และ${what}`, tip].filter(Boolean).join('\n') }
+  return { n: list.length, text: [`💰 ลูกค้าที่${what} ${list.length} คน`, ...list.slice(0, MAX).map(c => `• ${nm(c)} · ${baht(bud(c))}${c.interestedModel ? ' · ' + c.interestedModel : ''}${c.temperature ? ' · ' + c.temperature.toUpperCase() : ''}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}`), ...more(list.length), tip].filter(Boolean).join('\n') }
+}
+
+// (v1.0.2873) "ใครค้างเงินวันรับรถ" / "คันไหนต้องเก็บเงินเพิ่ม" → ใบจองที่ยังไม่ส่งมอบและยังมียอดต้องเก็บ เรียงวันรับรถ
+export function isCollectQuestion(q) {
+  const z = String(q || '').replace(/\s+/g, '')
+  if (z.length > 50 || !/ใคร|คันไหน|ลูกค้า(?:คนไหน|ที่)|กี่(?:คัน|คน|ราย)/.test(z)) return false
+  return /(?:ค้าง|ต้อง|เหลือ|ยังไม่)(?:เก็บ|จ่าย|ชำระ|โอน)?(?:เงิน|ยอด)(?:.*)(?:วันรับรถ|ก่อนรับรถ|วันส่งมอบ|ก่อนส่งมอบ|ออกรถ)|ต้องเก็บ(?:เงิน|ยอด)|(?:ค้าง|ยังไม่)(?:จ่าย|ชำระ|โอน)(?:เงิน)?(?:ดาวน์|ส่วนที่เหลือ|ส่วนต่าง|ยอดที่เหลือ|ครบ)|ค้างดาวน์/.test(z)
+}
+export function collectAnswer(bookings, { today = '', day = '' } = {}) {
+  const due = b => /^\d{4}-\d{2}-\d{2}/.test(String(b.deliveryDate || '')) ? String(b.deliveryDate).slice(0, 10) : ''
+  const want = day && today ? new Date(Date.parse(today) + (day === 'tomorrow' ? 864e5 : 0)).toISOString().slice(0, 10) : ''
+  const rows = alive(bookings).map(b => ({ b, t: collectText(b), left: 0 })).filter(r => r.t && !r.t.startsWith('✅')).map(r => ({ ...r, left: saleTotals(r.b).balance, d: due(r.b) })).filter(r => !want || r.d === want)
+    .sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999') || b.left - a.left)
+  if (!rows.length) return { n: 0, text: `💵 ${want ? `วันที่ ${dmy(want)} ` : ''}ไม่มีใบจองที่ยังต้องเก็บเงินเพิ่ม (นับเฉพาะใบที่ใส่ราคารถแล้ว)` }
+  const who = b => String(b.custName || '').trim() || 'ลูกค้า', sum = rows.reduce((t, r) => t + r.left, 0)
+  return { n: rows.length, text: [`💵 ต้องเก็บเงินวันรับรถ ${rows.length} ราย รวม ฿${Math.round(sum).toLocaleString('en-US')}`,
+    ...rows.slice(0, MAX).map(r => `• ${who(r.b)}${r.b.model ? ' · ' + r.b.model : ''} · ${r.t}${r.d ? ` · รับรถ ${dmy(r.d)}${today && r.d < today ? ' ⚠️ เลยวันนัด' : ''}` : ' · ยังไม่นัดวัน'}`),
+    ...more(rows.length), '💡 ถามรายคนได้ เช่น "วิภาต้องจ่ายอีกเท่าไหร่"'].join('\n') }
 }
 
 // (v1.0.1808) ลีดที่สนใจรุ่นที่ถาม — โทรบอกโปร/รถเข้า/ชวนทดลองขับ
