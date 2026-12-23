@@ -7,6 +7,7 @@ import { myEffectiveCompanyId, companyScopeFilters } from '../core/companyScope.
 import { todayBangkok } from './format.js'
 import { modelKey } from './orderNeeds.js'
 import { linkFinToBooking } from './finBookingSync.js'
+import { attachWaitingDocs } from './waitingDocs.js'
 
 export { LEAD_FOLLOWUP_PURPOSE, LEAD_FOLLOWUP_PLAN, addDaysTo, buildLeadFollowups } from './leadFollowupPlan.js'
 import { buildLeadFollowups, addDaysTo } from './leadFollowupPlan.js'
@@ -94,6 +95,7 @@ export async function settleAfterBooking(booking, { result = '' } = {}) {
   const day = String(booking.bookingDate || '').slice(0, 10), today = todayBangkok()
   if (/^\d{4}-\d{2}-\d{2}$/.test(day) && addDaysTo(day, SETTLE_DAYS) < today) return null // ใบเก่าที่นำเข้าย้อนหลัง
   await linkFinToBooking(booking) // (v1.0.2794)
+  await attachWaitingDocs(booking) // (v1.0.2842) สลิป/ผลไฟแนนซ์ที่ส่งมาก่อนใบจองเข้าแอป
   const why = result || `ลูกค้าจองแล้ว${booking.bookingNo ? ` (${booking.bookingNo})` : ''}`
   try {
     if (booking.customerId) await closeAutoLeadFollowups(booking.customerId, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')

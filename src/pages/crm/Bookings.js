@@ -1,3 +1,4 @@
+import { attachWaitingDocs } from '../../utils/waitingDocs.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { wizardSale } from '../../utils/quoteToBooking.js'
 import { CASH_BOOKING } from '../../utils/installment.js'
@@ -1592,7 +1593,7 @@ export default async function BookingsPage(container) {
             await updateDocData('quotations', data.quotationId, { status: 'accepted', bookingId: id }).catch(() => {})
             closeQuoteFollowupsFor(data.quotationId, 'ลูกค้าจองแล้ว (' + bkNo + ')')
           } else settleAfterBooking({ ...data, id })
-          if (data.quotationId) linkFinToBooking({ ...data, id }).then(p => { const row = p && bookings.find(x => x.id === id); if (row) { Object.assign(row, p); render() } }) // (v1.0.2794)
+          if (data.quotationId) linkFinToBooking({ ...data, id }).then(async p => { await attachWaitingDocs({ ...data, id }); return p }).then(p => { const row = p && bookings.find(x => x.id === id); if (row) { Object.assign(row, p); render() } }) // (v1.0.2794)
           // (v1.0.2775) จากใบยื่นไฟแนนซ์ → ผูกใบยื่นกับใบจองนี้ · จากสลิป → แจ้งการเงินตรวจยอด
           if (w.finAppId) await updateDocData('finance_applications', w.finAppId, { bookingId: id }).catch(() => {})
           if (data.paymentSlip) notifyTeam({ type: 'finance', title: '💸 เซลส์แจ้งตรวจสอบยอดโอน (เงินจอง)', body: `${data.custName} ใบจอง ${bkNo} · ${formatCurrency(data.paymentSlip.amount)} — กรุณาตรวจสอบว่ามีเงินเข้าบัญชีจริงแล้วยืนยันให้เซลส์`, link: '/finance/refund', roles: ['finance'] }).catch(() => {})

@@ -1013,7 +1013,10 @@ export async function lineDocCommand(env, token, cmd, deps) {
           if (dn.copy) finCopy = dn.copy
           const fu = finResultFollowup(bp, c, { today })
           if (fu) { const fid = await wCreate(env, token, 'followups', { ...fu, salesperson: fu.salesperson || (who.isOwner ? '' : who.name), companyId: c.companyId ?? null }, now); if (fid) { savedTo.finResult.followupId = fid; lines.push('📅 นัดโทรวันนี้แล้ว (ขึ้นในงานวันนี้)') } }
-        } else lines.push(`ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${res.finance.bank ? ` ${res.finance.bank}` : ''} ของ ${name} ในแอป — เก็บผลไว้ในแฟ้มแล้ว (เปิดใบยื่น: "ยื่นไฟแนนซ์ ${first}${res.finance.bank ? ` ${res.finance.bank}` : ''}")`)
+        } else {
+          if (fp.result === 'approved') savedTo.waitBk = { finance: res.finance } // ใบจองเข้าแอปทีหลัง → ลงผลให้เอง (waitingDocs.js)
+          lines.push(`ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${res.finance.bank ? ` ${res.finance.bank}` : ''} ของ ${name} ในแอป — เก็บผลไว้ในแฟ้มแล้ว (เปิดใบยื่น: "ยื่นไฟแนนซ์ ${first}${res.finance.bank ? ` ${res.finance.bank}` : ''}")`)
+        }
       }
     }
     // (v1.0.2645) 📄 ใบเสนอของร้านเราที่ทำนอกแอป → รายการใบเสนอราคา
@@ -1039,7 +1042,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
       if (sp?.booking && await wPatch(env, token, 'bookings', sp.booking.id, sp.data, now)) { savedTo.slip = { id: sp.booking.id, before: sp.before, slip: sp.data.paymentSlip }; lines.push(`${slipDoneLine(sp, name)} — การเงินเห็นในคิวตรวจยอดในแอป`) }
       else if (sp?.verified) lines.push(`ℹ️ การเงินยืนยันยอดโอนใบจองของ ${name} ไปแล้ว — เก็บสลิปไว้ในแฟ้ม`)
       else if (sp?.many) lines.push(`ℹ️ ${name} มีหลายใบจองและยอดไม่ตรงใบไหน — เปิดใบจองในแอปแล้วกด 💸 แจ้งการเงินตรวจยอด`)
-      else if (sp && !sp.booking) lines.push(`ℹ️ ยังไม่พบใบจองของ ${name} ในแอป (ถ้าเพิ่งคีย์ใน Google Sheet ให้ซิงก์ก่อน) — เก็บสลิปไว้ในแฟ้มแล้ว`)
+      else if (sp && !sp.booking) { savedTo.waitBk = { slip: res.slip }; lines.push(`ℹ️ ยังไม่พบใบจองของ ${name} ในแอป — เก็บสลิปไว้แล้ว พอใบจองเข้าแอป (ซิงก์ Google Sheet) จะส่งให้การเงินตรวจให้เอง`) }
     }
     const said = res.category === 'customer_doc' && !other ? finDocSaid(res.customer, today) : ''
     if (said && finDocsGot) {

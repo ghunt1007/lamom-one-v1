@@ -1,5 +1,6 @@
 import { keepOpt } from '../../utils/keepOpt.js'
 import { linkFinToBooking } from '../../utils/finBookingSync.js'
+import { attachWaitingDocs } from '../../utils/waitingDocs.js'
 import { quickResultsHtml, bindQuickResults } from '../../utils/quickResults.js'
 import { carOf } from '../../utils/carLabel.js'
 import { quoteViewBadge } from '../../utils/quoteShare.js'
@@ -1573,7 +1574,7 @@ export default async function CustomersPage(container) {
         if (bookingData.quotationId) {
           await updateDocData('quotations', bookingData.quotationId, { status: 'accepted', bookingId }).catch(() => {})
           closeQuoteFollowupsFor(bookingData.quotationId, 'ลูกค้าจองแล้ว (' + bookingNo + ')')
-          linkFinToBooking({ ...bookingData, id: bookingId })
+          linkFinToBooking({ ...bookingData, id: bookingId }).then(() => attachWaitingDocs({ ...bookingData, id: bookingId }))
         } else settleAfterBooking({ ...bookingData, id: bookingId })
         Object.assign(c, await markCustomerBooked(c.id, bookingId) || {})
         closeAutoLeadFollowups(c.id, 'ปิดอัตโนมัติ: ลูกค้าจองแล้ว')
