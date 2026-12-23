@@ -16,7 +16,7 @@ import { kpi } from '../../utils/kpiCard.js'
 const LOCATIONS = ['โชว์รูม', 'ลานหลัง A', 'ลานหลัง B', 'ศูนย์บริการ', 'อื่นๆ']
 
 // (v1.0.2441) รอบตรวจนับล่าสุดมาจากที่บันทึกจริงใน stock_audits (เดิมเป็นข้อความตายตัว "30 วันก่อน ครบ 100%")
-const auditResult = a => `พบ ${a.found}/${a.total} คัน${a.missing?.length ? ` · หาไม่เจอ ${a.missing.length}` : ''}${a.moved ? ` · ย้ายตำแหน่ง ${a.moved}` : ''}`
+const auditResult = a => `พบ ${a.found}/${a.total} คัน${a.missing?.length ? ` · หาไม่เจอ ${a.missing.length}` : ''}${a.moved ? ` · ย้ายตำแหน่ง ${a.moved}` : ''}${a.extra?.length ? ` · ไม่มีในระบบ ${a.extra.length}` : ''}${a.place ? ` · เฉพาะ${a.place}` : a.partial ? ' · นับบางส่วน' : ''}`
 
 export default async function StockAuditPage(container) {
   const myGen = container.__routerGen

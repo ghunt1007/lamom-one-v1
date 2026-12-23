@@ -276,6 +276,21 @@ export const DOC_LINKS = {
     tasks: (x, c) => x.defects.length ? [task(`แก้จุดบกพร่อง ${x.model || 'รถ'} …${x.vin.slice(-6)} (${x.defects.length} จุด)`, addDays(c.today, 1), '', x.defects.join(', '))] : [],
     more: (x, c) => { const b = carByVin(x.vin, c.bookings); return b && x.defects.length ? `⚠️ คันนี้เป็นของ ${bkName(b)}${b.deliveryDate ? ` นัดส่ง ${dmy(b.deliveryDate)}` : ''} — แก้ให้เสร็จก่อนส่งมอบ` : '' },
   },
+  // (v1.0.2930) ใบนับสต็อก → เทียบรถในระบบทันทีว่าคันไหนหาไม่เจอ/เกินมา/ผิดที่
+  stock_count: {
+    icon: '🧮', label: 'ใบตรวจนับสต็อกรถ', to: 'หน้าตรวจนับสต็อก (Stock Audit)',
+    ask: 'ใบตรวจนับรถจริงในโชว์รูม/ลานจอดของเรา (เดินนับแล้วจดหรือติ๊กเลขตัวถัง) — ไม่ใช่ใบแจ้งรถเข้า (stock_list) ไม่ใช่ใบตรวจสภาพรถ (pdi_form)',
+    shape: '{"date":"YYYY-MM-DD วันที่นับ","place":"ชื่อจุดที่นับ ถ้าใบนี้นับแค่จุดเดียว","by":"ผู้นับ","cars":[{"vin":"เลขตัวถัง (มีแค่เลขท้ายก็ใส่เท่าที่เห็น)","model":"รุ่น","loc":"จุดที่พบถ้าเขียนไว้","found":false เฉพาะแถวที่เขียนว่าไม่พบ/ไม่ได้ติ๊ก}]}',
+    clean: raw => rowsOf(raw, 1).map(x => ({ date: looseDate(x.date), place: t(x.place, 40), by: t(x.by, 60), cars: rowsOf(x.cars, 400).map(r => ({ vin: vin(r.vin), model: t(r.model, 60), loc: t(r.loc, 40), found: !(r.found === false || /^(?:false|no|ไม่)/i.test(looseText(r.found))) })).filter(r => r.vin.length >= 4) })).filter(x => x.cars.length),
+    line: x => join(`🧮 นับรถ${x.date ? ` ${dmy(x.date)}` : ''}`, x.place, `พบ ${x.cars.filter(r => r.found).length} คัน`, x.by && `นับโดย ${x.by}`),
+    col: () => 'stock_audits', page: () => '/dms/stock-audit',
+    block: (x, c) => stockCount(x, c.vehicles).rows.length ? '' : 'ยังไม่มีรถในสต็อกให้เทียบ (หรืออ่านสต็อกไม่ได้) — ลองใหม่อีกครั้ง',
+    more: (x, c) => stockCountLines(stockCount(x, c.vehicles)),
+    data: (x, c) => { const r = stockCount(x, c.vehicles); return { date: x.date && x.date <= c.today ? x.date : c.today, total: r.rows.length, found: r.found.length, moved: r.moved.length, missing: r.missing.map(v => ({ vin: v.vin || '-', model: carName(v) })), rows: r.rows, extra: r.extra.map(e => ({ vin: e.vin, model: e.model })), partial: r.partial, place: x.place, by: x.by || c.by || '' } },
+    same: (x, o, c) => { const r = stockCount(x, c.vehicles); return o.date === (x.date && x.date <= c.today ? x.date : c.today) && Number(o.found) === r.found.length && Number(o.total) === r.rows.length && String(o.place || '') === x.place },
+    tasks: (x, c) => { const r = stockCount(x, c.vehicles); return r.missing.length ? [task(`ตามหารถที่นับไม่เจอ ${r.missing.length} คัน`, c.today, '', r.missing.slice(0, 20).map(v => `${carName(v)} …${vin(v.vin).slice(-6)}`).join(', '))] : [] },
+    notify: (x, c) => { const r = stockCount(x, c.vehicles); return { type: 'stock', title: `🧮 นับสต็อกแล้ว พบ ${r.found.length}/${r.rows.length} คัน${r.missing.length ? ` · 🚨 หาไม่เจอ ${r.missing.length}` : ''}`, body: r.missing.slice(0, 8).map(v => `${carName(v)} …${vin(v.vin).slice(-6)}`).join(', ') || 'ไม่มีคันที่หาไม่เจอ', link: '/dms/stock-audit' } },
+  },
   bank_statement: {
     icon: '🏧', label: 'รายการเดินบัญชีของร้าน', to: 'หน้ากระทบยอดธนาคาร', role: 'finance', secret: true,
     ask: 'Statement/รายการเดินบัญชีธนาคารของบริษัทหรือโชว์รูมเรา (ชื่อบัญชีเป็นชื่อร้านเรา หรือผู้ใช้บอกว่าเป็นของร้าน) — ของลูกค้าให้เป็น customer_doc',
@@ -294,6 +309,38 @@ const carByVin = (v, list = []) => (list || []).find(b => b && !b.deleted && vin
 const onlyNew = (next, old, ok = (a, b) => a !== b) => Object.fromEntries(Object.entries(next).filter(([k, v]) => v && ok(v, old[k] || (typeof v === 'number' ? 0 : ''))))
 const carName = x => `${[x.model, x.variant].filter(Boolean).join(' ')}${x.color ? ` สี${x.color}` : ''}`
 const bkName = b => String(b.custName || b.customerName || 'ลูกค้า').trim()
+/** (v1.0.2930) ใบนับ × รถในระบบ (ไม่รวมคันที่ขายแล้ว) → { rows, found, missing, moved, extra, partial }
+ *  partial = ใบนับแค่บางจุด/บางส่วน → ไม่สรุปว่าคันที่เหลือหาย ยกเว้นคันที่ใบเขียนเองว่าไม่พบ */
+export function stockCount(x, vehicles = []) {
+  const all = (vehicles || []).filter(v => v && !v.deleted), live = all.filter(v => v.status !== 'sold')
+  // เลขท้ายสั้นๆ ตรงหลายคัน = ไม่เดา
+  const hit = (list, k) => { const h = list.filter(v => { const f = vin(v.vin); return f.length >= 4 && (f === k || (k.length < 17 && f.endsWith(k))) }); return h.length === 1 ? h[0] : null }
+  const seen = new Map(), no = new Set(), extra = []
+  for (const r of x?.cars || []) {
+    const v = hit(live, r.vin)
+    if (v) { if (r.found) seen.set(v, r); else no.add(v) } else if (r.found) extra.push({ ...r, sold: !!hit(all, r.vin) })
+  }
+  const at = x?.place ? live.filter(v => key(v.location) && key(v.location) === key(x.place)) : []
+  const scope = x?.place ? [...new Set([...at, ...seen.keys(), ...no])] : live
+  const rest = scope.filter(v => !seen.has(v) && !no.has(v))
+  const partial = x?.place ? !at.length : rest.length > scope.length / 2
+  const missing = [...[...no].filter(v => !seen.has(v)), ...(partial ? [] : rest)]
+  const spot = (v, r) => r.loc || x.place || v.location || ''
+  const moved = [...seen].filter(([v, r]) => v.location && key(spot(v, r)) !== key(v.location)).map(([v, r]) => ({ v, to: spot(v, r) }))
+  return { found: [...seen.keys()], missing, moved, extra, partial,
+    rows: scope.map(v => ({ vin: v.vin || '-', model: carName(v), systemLoc: v.location || '-', foundLoc: seen.has(v) ? spot(v, seen.get(v)) || 'พบ' : missing.includes(v) ? 'ไม่พบ!' : '' })) }
+}
+function stockCountLines(r) {
+  if (!r.rows.length) return []
+  const tail = v => `• ${carName(v) || 'รถ'} …${vin(v.vin).slice(-6)}`, cut = (l, n = 10) => [...l.slice(0, n), ...(l.length > n ? [`• …และอีก ${l.length - n} คัน`] : [])]
+  return [
+    `📊 เทียบกับสต็อกในระบบ: พบ ${r.found.length}/${r.rows.length} คัน`,
+    ...(r.missing.length ? [`🚨 หาไม่เจอ ${r.missing.length} คัน:`, ...cut(r.missing.map(v => `${tail(v)}${v.location ? ` (ระบบว่าอยู่${v.location})` : ''}`))] : []),
+    ...(r.extra.length ? [`❓ นับเจอแต่ไม่มีในสต็อก ${r.extra.length} คัน:`, ...cut(r.extra.map(e => `${tail(e)}${e.sold ? ' — ระบบว่าขายแล้ว' : ''}`))] : []),
+    ...(r.moved.length ? [`📍 อยู่ไม่ตรงที่ในระบบ ${r.moved.length} คัน:`, ...cut(r.moved.map(m => `${tail(m.v)} ${m.v.location} → ${m.to}`))] : []),
+    ...(r.partial ? ['ℹ️ ใบนี้นับแค่บางส่วน — ยังไม่สรุปว่าคันที่เหลือหาย'] : !r.missing.length && !r.extra.length ? ['✅ ครบทุกคัน'] : []),
+  ]
+}
 /** รถที่สั่งไว้ → ลูกค้าที่จองรุ่น+สีนี้และยังไม่มีเลขถัง (จองก่อนได้ก่อน ไม่เกินจำนวนที่สั่ง) */
 export function orderWaiters(rows, bookings = []) {
   const wait = (bookings || []).filter(b => b && !b.deleted && needsBooking(b)).sort((a, b) => String(a.bookingDate || a.createdAt || '9').localeCompare(String(b.bookingDate || b.createdAt || '9')))
@@ -338,7 +385,7 @@ export function cleanLinks(category, raw) {
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
 export const linkCols = r => [...new Set((r?.links || []).map(x => DOC_LINKS[r.category].col(x)))]
-export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes'].includes(r?.category), jobs: r?.category === 'resume', vehicles: r?.category === 'pdi_form', bookings: ['car_order', 'pdi_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
+export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), bookings: ['car_order', 'pdi_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {

@@ -395,7 +395,7 @@ async function lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines
   const ctx = { today, now, by: who.name || '', existing,
     staff: need.staff ? await runQuery(env, token, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'name', 'deleted']).catch(() => []) : [],
     bookings: need.bookings ? await runQuery(env, token, 'bookings', null, null, 5000, ['vin', 'custName', 'customerName', 'phone', 'whitePlate', 'redPlate', 'deleted', 'status', 'brand', 'model', 'variant', 'car', 'color', 'colorOut', 'salesName', 'bookingDate', 'createdAt', 'deliveryDate']).catch(() => []) : [],
-    vehicles: need.vehicles ? await runQuery(env, token, 'vehicles', null, null, 3000, ['vin', 'brand', 'model', 'color', 'deleted']).catch(() => []) : [] }
+    vehicles: need.vehicles ? await runQuery(env, token, 'vehicles', null, null, 3000, ['vin', 'brand', 'model', 'variant', 'color', 'status', 'location', 'deleted']).catch(() => []) : [] }
   const plan = linkPlan(res, ctx), companyId = d.companyId || null
   let bad = 0
   savedTo.links = []

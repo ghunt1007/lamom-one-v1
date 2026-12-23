@@ -19,5 +19,6 @@ export const LINK_SAMPLES = {
   bank_statement: [{ date: '2026-12-20', desc: 'โอนจาก 1234567890', in: '5,000.00' }, { date: '2026-12-21', desc: 'ค่าไฟ', out: 1200.5 }],
   ad_result: [{ name: 'S05 ผ่อนเบา', platform: 'facebook', spent: '12,500.75', reach: '85,000', leads: 50 }, { name: 'คลิป TikTok', platform: 'tiktok', spent: 3000, leads: 30, clicks: 900 }],
   complaint_letter: { custName: 'นายสมบัติ ทดสอบ', phone: '0891112222', vehicle: 'S07 1กข 5', category: 'service', priority: 'critical', subject: 'ซ่อมแล้วไม่หาย', detail: 'เข้าศูนย์ 3 ครั้ง', due: '2026-12-30' },
+  stock_count: { date: T, by: 'ช่างเอก', cars: [{ vin: 'LVTDB123456789012', model: 'S07', loc: 'โชว์รูม' }, { vin: '654321', found: 'ไม่พบ' }] },
   pdi_form: [{ vin: 'LVTDB123456789012', model: 'S07', color: 'ขาว', tech: 'ช่างเอก', date: '2026-12-22', defects: ['รอยขีดประตูซ้าย', 'ลมยางอ่อน'] }],
 }
