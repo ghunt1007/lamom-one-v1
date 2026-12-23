@@ -81,7 +81,7 @@ describe('phrasing v1.0.2049', () => {
 
 describe('phrasing v1.0.2050', () => {
   it('customer questions → find card', () => {
-    for (const t of ['วิภาสนใจรุ่นอะไร', 'วิภานัดวันไหน', 'นัดวิภาวันไหน', 'วิภามีนัดไหม', 'วิภาใครดูแล', 'วิภาเป็นลูกค้าใคร', 'วิภาโทรล่าสุดเมื่อไหร่']) expect(parseLineCommand(t)).toEqual({ type: 'find', q: 'วิภา' })
+    for (const t of ['วิภาสนใจรุ่นอะไร', 'วิภานัดวันไหน', 'นัดวิภาวันไหน', 'วิภามีนัดไหม', 'วิภาใครดูแล', 'วิภาเป็นลูกค้าใคร', 'วิภาโทรล่าสุดเมื่อไหร่']) expect(parseLineCommand(t)).toMatchObject({ type: 'find', q: 'วิภา' })
     for (const t of ['ลูกค้าสนใจรุ่นอะไร', 'นัดวันไหน', 'ส่งมอบวันไหน', 'มีนัดไหม']) expect(parseLineCommand(t).type).not.toBe('find')
   })
   it('walk-in lead + ลบนัด', () => {

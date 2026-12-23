@@ -2,6 +2,8 @@
 // "มานะสนใจ S05 สีขาว งบ 8 แสน โทรกลับพรุ่งนี้" → รุ่น + สี + งบ + นัด ครบในครั้งเดียว (เดิมเก็บแค่รุ่น ที่เหลือหายเงียบ)
 import { parseBudgetAmount, parseTradeInCmd } from './namePhrase.js'
 import { parseOccupationCmd } from './finDocList.js'
+import { dmy } from './format.js'
+import { looseDate } from './looseRead.js'
 
 const QUESTION = /[?？]|ใคร|ไหม|มั้ย|กี่|บ้าง|อะไร|ไหน|เท่าไหร่|เท่าไร|ยังไง|หรือยัง|รึยัง|หรือเปล่า/
 const DAYS = '(?:วันนี้|พรุ่งนี้|มะรืน|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์)|วันที่|อีก\\s*\\d+\\s*(?:วัน|สัปดาห์|อาทิตย์))'
@@ -36,14 +38,27 @@ export function factsIn(text = '') {
   const inc = s.match(/(?:เงินเดือน|รายได้)[^\n]*?(?=\s*(?:สี|งบ|นัด|โทร|ดาวน์|ผ่อน|สนใจ|อยากได้|มีรถ|เทิร์น|$))/)?.[0]
   const income = occ?.monthlyIncome || (inc && parseOccupationCmd('ลูกหนึ่ง' + inc)?.monthlyIncome)
   if (income) out.monthlyIncome = income
+  // (v1.0.2913) วันเกิด · ไลน์ · อีเมล · รู้จักร้านจากไหน → ลงช่องของลูกค้า (เดิมเป็นแค่โน้ต ค้น/อวยพรวันเกิดไม่ได้)
+  const bd = s.match(/(?:วันเกิด|เกิด(?:วันที่)?)\s*(?:คือ|:)?\s*(\d{1,2}\s*[/.\- ]\s*(?:\d{1,2}|[ก-๙.]{2,10})\s*[/.\- ]?\s*\d{4})/)
+  const birth = bd ? looseDate(bd[1].replace(/\s*([/.-])\s*/g, '$1')) : ''
+  if (birth && birth < new Date().toISOString().slice(0, 10) && birth > '1920') out.birthDate = birth
+  const ln = s.match(/(?:ไลน์|\bline)\s*(?:ไอดี|id)?\s*(?:คือ|[:=])?\s*(@?[a-z][a-z0-9._-]{3,19})(?![\w@])/i)
+  if (ln && !/^(?:line|official|oa)$/i.test(ln[1])) out.lineId = ln[1]
+  const em = s.match(/[\w.+-]+@[\w-]+\.[\w.]{2,}/)
+  if (em) { out.email = em[0].replace(/\.$/, ''); if (out.lineId && em[0].includes(out.lineId)) delete out.lineId }
+  const src = s.match(/^(?:เป็น)?(?:(?:เพื่อน|ญาติ|พี่|น้อง|แฟน|ลูกค้าเก่า|คนรู้จัก)\S{0,12}\s*แนะนำมา|(?:มาจาก|เห็นจาก|เข้ามาทาง|รู้จัก(?:เรา|ร้าน)?จาก)\s*(?:เพจ|โฆษณา|ช่องทาง)?\s*(\S{2,20}))/)
+  if (src) { const k = src[1] ? SRC.find(([re]) => re.test(src[1]))?.[1] : 'referral'; if (k) out.source = k }
   const tr = s.match(reTrade)?.[0]
   const ti = tr && /เทิร์น/.test(tr) && !/ไม่(?:มี|เอา)?(?:รถ)?\s*เทิร์น|ไม่มีรถ/.test(s) && parseTradeInCmd('ลูกหนึ่ง' + tr)
   if (ti) out.trade = { car: ti.car, year: ti.year, mileage: ti.mileage }
   return out
 }
 
-const NOT_NAME = /^(?:ลูกค้า|ลีด|ใคร|คน|ที่|ยัง|มี|เขา|เค้า|ผม|ฉัน|หนู|เรา|พี่$|น้อง$|โทร|ทัก|คุยกับ|ไม่|ทุก|เบอร์|ส่วนใหญ่|หลาย|รุ่น|รถ|นัด|งบ|สี|เอา|เป็น|ดาวน์|ผ่อน|ราคา|เซลส์|หา|เพิ่ม|จด|โน้ต|ใบ|ออก|ขอ|ส่ง|จอง|ยื่น|แจ้ง|เตือน|ช่วย|บันทึก|เลื่อน|ยกเลิก|วันนี้|พรุ่งนี้|โปร|แนะนำ|ถ้า)|แล้ว$/
-const reName = new RegExp(`^(?:คุณ\\s*)?([ก-๙][^\\s\\d]{1,19}?)\\s*(?=(?:${WANT}|งบ|เป็น|อาชีพ|ทำงาน|เงินเดือน|รายได้|มีรถ|จะเทิร์น|เอารถ))`)
+const SRC = [[/facebook|\bfb\b|เฟส|เฟซ/i, 'facebook'], [/tiktok|ติ๊?กต[็๊]?อ[กค]/i, 'tiktok'], [/instagram|ไอจี|\big\b/i, 'instagram'], [/google|กูเกิ/i, 'google'], [/^(?:เพื่อน|ญาติ|ลูกค้าเก่า|คนรู้จัก)/, 'referral'], [/line|ไลน์/i, 'line'], [/เว็บ|web/i, 'website']]
+export const SOURCE_TH = { facebook: 'Facebook', tiktok: 'TikTok', instagram: 'Instagram', google: 'Google', referral: 'มีคนแนะนำ', line: 'LINE', website: 'เว็บไซต์' }
+export const PROFILE = ['birthDate', 'lineId', 'email', 'source']
+const NOT_NAME = /^(?:ลูกค้า|ลีด|ใคร|คน|วัน$|วันนี้|ปี|เดือน|ร้าน|ที่|ยัง|มี|เขา|เค้า|ผม|ฉัน|หนู|เรา|พี่$|น้อง$|โทร|ทัก|คุยกับ|ไม่|ทุก|เบอร์|ส่วนใหญ่|หลาย|รุ่น|รถ|นัด|งบ|สี|เอา|เป็น|ดาวน์|ผ่อน|ราคา|เซลส์|หา|เพิ่ม|จด|โน้ต|ใบ|ออก|ขอ|ส่ง|จอง|ยื่น|แจ้ง|เตือน|ช่วย|บันทึก|เลื่อน|ยกเลิก|วันนี้|พรุ่งนี้|โปร|แนะนำ|ถ้า)|แล้ว$/
+const reName = new RegExp(`^(?:คุณ\\s*)?([ก-๙][^\\s\\d]{1,19}?)\\s*(?=(?:${WANT}|งบ|เป็น|อาชีพ|ทำงาน|เงินเดือน|รายได้|มีรถ|จะเทิร์น|เอารถ|วันเกิด|เกิด|(?:ไลน์|line)\\s*(?:ไอดี|id)?\\s*(?:คือ|[:=])?\\s*@?[a-z]|อีเมล|email|(?:เพื่อน|ญาติ|พี่|น้อง|แฟน|ลูกค้าเก่า|คนรู้จัก)\\S{0,12}\\s*แนะนำมา|มาจาก|เห็นจาก|เข้ามาทาง|รู้จัก(?:เรา|ร้าน)?จาก))`, 'i')
 
 /** ประโยคเล่าลูกค้า 1 คน ที่มีตั้งแต่ 2 เรื่องขึ้นไป → { q, rest, facts, when } · ไม่ใช่ = null (ใช้ตัวแยกเดิม) */
 export function parseCustFacts(t = '') {
@@ -55,7 +70,8 @@ export function parseCustFacts(t = '') {
   const rest = s.slice(m[0].length).trim(), facts = factsIn(rest)
   const when = reWhen.test(rest)
   const groups = [facts.model || facts.color, facts.budget, facts.occupation || facts.monthlyIncome, facts.trade].filter(Boolean).length
-  if (!groups || groups + (when || /ดาวน์\s*\d|ผ่อน\s*(?:เดือนละ)?\s*\d/.test(rest) ? 1 : 0) < 2) return null
+  const profile = PROFILE.some(k => facts[k])
+  if (!profile && (!groups || groups + (when || /ดาวน์\s*\d|ผ่อน\s*(?:เดือนละ)?\s*\d/.test(rest) ? 1 : 0) < 2)) return null
   return { q: m[1], rest, facts, when }
 }
 
@@ -63,5 +79,6 @@ const n = v => Number(v).toLocaleString('en-US')
 /** บรรทัดสรุปสิ่งที่บันทึก */
 export function factsLabel(f = {}) {
   return [f.model && `🚗 ${f.model}`, f.color && `สี${f.color}`, f.budget && `งบ ${n(f.budget)}`, f.occupation && `อาชีพ ${f.occupation}`, f.monthlyIncome && `รายได้ ${n(f.monthlyIncome)}/เดือน`,
+    f.birthDate && `🎂 เกิด ${dmy(f.birthDate)}`, f.lineId && `💚 ไลน์ ${f.lineId}`, f.email && `📧 ${f.email}`, f.source && `📣 ช่องทาง ${SOURCE_TH[f.source] || f.source}`,
     f.trade && `รถเทิร์น${f.trade.car ? ' ' + f.trade.car : ''}${f.trade.year ? ' ' + f.trade.year : ''}`].filter(Boolean).join(' · ')
 }
