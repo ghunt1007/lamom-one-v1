@@ -295,8 +295,13 @@ export function parseLamiCommand(q, customers = [], today) {
     // (v1.0.1908) "ลด 20000 / ลด 2หมื่น" → กรอกช่องส่วนลดให้ด้วย (ส่วนลดที่ผู้จัดการอนุมัติแล้ว ฟอร์มมีปุ่มใส่ให้เอง)
     const dm = s.match(/(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|พัน)?/i)
     const discount = dm ? Math.round(Number(dm[1].replace(/,/g, '')) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3, พัน: 1e3 }[dm[2]] || 1)) : 0
-    return hits.map(c => { const model = mm ? mm[0].trim() : (c.interestedModel || '')
-      return { kind: 'quote', customer: c, model, discount, ...(/เงินสด|(?:ซื้อ|จ่าย)\s*สด/.test(s) ? { cash: true } : {}), label: `📄 ทำใบเสนอราคา ${fullName(c)}`, desc: `${model ? '🚗 ' + model + ' · ' : ''}${discount ? 'ส่วนลด ฿' + discount.toLocaleString('en-US') + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/เบอร์ให้แล้ว เลือกรุ่น/ส่วนลดแล้วกดบันทึก` } })
+    // (v1.0.2896) รุ่นย่อย/ดาวน์/งวดที่พิมพ์มา → กรอกในฟอร์มให้ครบ (เดิมได้แค่ชื่อรุ่น)
+    const full = mm ? s.slice(s.indexOf(mm[0])).replace(/\s*(?:ให้|ของ|ลด|ส่วนลด|ดาวน์|ผ่อน|เงินสด|ซื้อสด|จ่ายสด|แถม|สี|\d+\s*(?:งวด|เดือน)|0\d{8,9}).*$/, '').replace(new RegExp(`\\s*(?:${hits.map(c => String(c.firstName || '').replace(/[^\wก-๙]/g, '')).filter(Boolean).join('|') || '~'}).*$`), '').trim() : ''
+    const pct = s.match(/ดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%/), amt = !pct && s.match(/ดาวน์\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|พัน)?/i), tm = s.match(/(\d{2,3})\s*(?:งวด|เดือน)/)
+    const downAmt = amt ? Math.round(Number(amt[1].replace(/,/g, '')) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3, พัน: 1e3 }[amt[2]] || 1)) : 0
+    const fin = { ...(pct ? { downPct: Number(pct[1]) } : downAmt >= 1000 ? { downPayment: downAmt } : {}), ...(tm && +tm[1] >= 12 && +tm[1] <= 120 ? { term: +tm[1] } : {}) }
+    return hits.map(c => { const model = mm ? full || mm[0].trim() : (c.interestedModel || '')
+      return { kind: 'quote', customer: c, model, discount, ...fin, ...(/เงินสด|(?:ซื้อ|จ่าย)\s*สด/.test(s) ? { cash: true } : {}), label: `📄 ทำใบเสนอราคา ${fullName(c)}`, desc: `${model ? '🚗 ' + model + ' · ' : ''}${discount ? 'ส่วนลด ฿' + discount.toLocaleString('en-US') + ' · ' : ''}เปิดฟอร์มที่กรอกชื่อ/เบอร์ให้แล้ว เลือกรุ่น/ส่วนลดแล้วกดบันทึก` } })
   }
   // (v1.0.2106) "วิภาไฟแนนซ์ผ่านแล้ว" / "วิภาไฟแนนซ์ไม่ผ่าน" / "วิภาส่งไฟแนนซ์แล้ว" → อัปเดตใบยื่นไฟแนนซ์ในแอป (+ การ์ดใบจองเดิมถ้ามี)
   const finRes = !isNote && !isQuote && !isBook && !isTd ? (finResultFromText(s) || (finSubmitFromText(s) ? 'submitted' : '')) : ''
@@ -603,7 +608,8 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
 // (v1.0.1529) ข้อมูลตั้งต้นของฟอร์มใบเสนอราคา (รูปแบบเดียวกับปุ่ม 📄 ในหน้าลูกค้า → sessionStorage 'lamom_quote_prefill')
 export function quotePrefill(cmd) {
   const c = cmd?.customer || {}
-  return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || c.interestedModel || '', ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}), ...(cmd?.cash ? { payType: 'cash' } : {}) }
+  return { customerId: c.id || '', customerName: fullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: cmd?.model || c.interestedModel || '', ...(cmd?.discount > 0 ? { discount: cmd.discount } : {}), ...(cmd?.cash ? { payType: 'cash' } : {}),
+    ...(cmd?.downPct != null ? { downPct: cmd.downPct } : {}), ...(cmd?.downPayment > 0 ? { downPayment: cmd.downPayment } : {}), ...(cmd?.term ? { term: cmd.term } : {}) }
 }
 
 // (v1.0.2100) ข้อมูลตั้งต้นฟอร์มยื่นไฟแนนซ์ (sessionStorage 'lamom_finance_prefill' แบบเดียวกับปุ่มในใบจอง)

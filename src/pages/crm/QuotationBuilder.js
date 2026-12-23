@@ -552,6 +552,8 @@ export default async function QuotationBuilderPage(container) {
     let custList = null
     const loadCusts = () => custList ? Promise.resolve(custList) : listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000).then(r => (custList = r || [])).catch(() => (custList = []))
     const matchedVehicle = (prefill?.vehicleId && getVehicles().find(v => v.id === prefill.vehicleId)) || matchVehicle(prefill?.interestedModel)
+    // (v1.0.2896) "ออกใบเสนอ วิภา S05 max ดาวน์ 20%" จาก LAMI → ดาวน์เป็นบาทจากราคารุ่นที่เลือก
+    if (prefill?.downPct != null && !prefill.downPayment && matchedVehicle) prefill = { ...prefill, downPayment: Math.round((Number(matchedVehicle.price) - (Number(prefill.discount) || 0)) * prefill.downPct / 100) }
     const accOld = splitAccessories(prefill?.accessories, getAccessories())
     const noCar = !!(prefill?.interestedModel && !matchedVehicle)
     let customAccessories = accOld.custom // {name, price} — อุปกรณ์พิมพ์เองนอกแคตตาล็อก
