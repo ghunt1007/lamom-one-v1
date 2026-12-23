@@ -479,7 +479,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   }
   const leads = category === 'lead_list' && Array.isArray(raw.leads)
     ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ x, tel: loosePhones(x.phone) })).map(({ x, tel }) => ({ name: str(x.name).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, ''), phone: tel.phone, lineId: str(x.lineId), model: str(x.model), note: withSparePhone(str(x.note), tel.others).slice(0, 200), ...cleanFollowRow(x) }))
-        .filter(x => x.name && (hasContact(x) || x.next || x.note)).slice(0, 50)
+        .filter(x => x.name && (hasContact(x) || x.next || x.note)).slice(0, raw.table === true ? 500 : 50)
     : []
   // (v1.0.2718) 🧩 ราคาของแต่ง
   const ACC_CAT_KEYS = ['charging', 'protect', 'comfort', 'exterior']

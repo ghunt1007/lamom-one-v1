@@ -1,23 +1,12 @@
 // นำเข้า Lead จาก Excel/CSV — แทนลูปเดิมในหน้าลูกค้าที่ (1) รู้จักแค่หัวคอลัมน์ตรงตาม Template เป๊ะๆ (2) ไม่เช็คซ้ำเลย
 // นำเข้าไฟล์เดิมสองรอบได้ลูกค้าซ้ำสองชุด และ (3) ไม่ใส่ผู้ดูแล ทำให้เซลส์ที่ถูกจำกัดสิทธิ์มองไม่เห็นรายชื่อที่ตัวเองนำเข้า
 // ตัวนี้เป็นฟังก์ชันล้วน (ไม่แตะ Firestore) — หน้า Customers.js เรียกแล้วค่อย createDoc เฉพาะรายการ creates
+import { LEAD_COLUMNS } from './leadColumns.js'
 import { loosePhones, withSparePhone } from './looseRead.js'
 import { deriveInitialStage } from '../core/customerInsights.js'
 import { digitsOnly, findDuplicate } from './quickLead.js'
 
-// หัวคอลัมน์ที่รับได้ (เทียบแบบไม่สนช่องว่าง/ตัวพิมพ์) — คอลัมน์แรกตาม Template เดิมของหน้าลูกค้า
-export const LEAD_COLUMNS = {
-  firstName: ['ชื่อ', 'ชื่อลูกค้า', 'first name', 'firstname', 'name'],
-  lastName: ['นามสกุล', 'last name', 'lastname', 'surname'],
-  fullName: ['ชื่อ-นามสกุล', 'ชื่อ นามสกุล', 'ชื่อนามสกุล', 'full name', 'fullname'],
-  phone: ['โทรศัพท์', 'เบอร์', 'เบอร์โทร', 'เบอร์โทรศัพท์', 'มือถือ', 'phone', 'tel', 'mobile'],
-  lineId: ['LINE ID', 'LINE', 'ไลน์', 'lineid'],
-  email: ['Email', 'อีเมล', 'e-mail'],
-  interestedModel: ['รถที่สนใจ', 'รุ่นที่สนใจ', 'รุ่น', 'model'],
-  source: ['ที่มา', 'แหล่งที่มา', 'ช่องทาง', 'source'],
-  assignedTo: ['ผู้ดูแล', 'เซลส์', 'เซลล์', 'sales', 'salesperson'],
-  notes: ['หมายเหตุ', 'note', 'notes'],
-}
+export { LEAD_COLUMNS } from './leadColumns.js'
 
 const norm = s => String(s ?? '').toLowerCase().replace(/[\s_\-]/g, '')
 

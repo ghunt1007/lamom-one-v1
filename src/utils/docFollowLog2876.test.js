@@ -39,3 +39,28 @@ describe('สมุดติดตามลูกค้า', () => {
   })
   it('เบอร์ในแถวไม่ตรงใคร = ไม่จับจากชื่อ', () => expect(followLogPlan([{ name: 'วิภา', phone: '0800000000', note: 'x' }], C, { today: T }).hits).toEqual([]))
 })
+
+import { leadTableFromText } from './leadTable.js'
+import { sheetsToText } from './docReader.js'
+describe('รายชื่อยาวจาก Excel/CSV', () => {
+  const rows = n => Array.from({ length: n }, (_, i) => ['คุณลูกค้า' + i + ' ทดสอบ', '08' + String(10000000 + i), 'S07', i % 2 ? 'รอโบนัส' : '', i === 0 ? new Date('2026-12-28T00:00:00Z') : ''])
+  it('Excel 120 คน = ครบ 120 (AI ตอบได้แค่ 50)', () => {
+    const t = leadTableFromText(sheetsToText([{ name: 'A', rows: [['รายชื่อผู้สนใจ'], ['ชื่อ-นามสกุล', 'เบอร์โทร', 'รุ่นที่สนใจ', 'ผลการติดตาม', 'นัดครั้งหน้า'], ...rows(120)] }]), { fileName: 'ลีด.xlsx' })
+    expect(t.leads).toHaveLength(120)
+    const r = parseDocReply(JSON.stringify(t))
+    expect(r.leads).toHaveLength(120)
+    expect(r.leads[0]).toMatchObject({ name: 'ลูกค้า0 ทดสอบ', phone: '0810000000', model: 'S07', next: '2026-12-28' })
+    expect(r.title).toBe('รายชื่อลูกค้า 120 คน (ลีด)')
+  })
+  it('CSV มีเครื่องหมายคำพูด', () => {
+    const t = leadTableFromText('ชื่อ,นามสกุล,เบอร์,หมายเหตุ\n' + Array.from({ length: 45 }, (_, i) => `ก${i},ข,08${10000000 + i},"งบ 800,000 ""ด่วน"""`).join('\n'))
+    expect(t.leads).toHaveLength(45); expect(t.leads[3]).toMatchObject({ name: 'ก3 ข', note: 'งบ 800,000 "ด่วน"' })
+  })
+  it('ตารางสั้น / ตารางใบจอง-ส่งมอบ / ไม่มีหัว = ให้ AI อ่านเหมือนเดิม', () => {
+    const txt = (h, n) => sheetsToText([{ name: 'A', rows: [h, ...rows(n)] }])
+    expect(leadTableFromText(txt(['ชื่อ', 'เบอร์'], 20))).toBe(null)
+    expect(leadTableFromText(txt(['ชื่อลูกค้า', 'เบอร์', 'รุ่น', 'เลขใบจอง'], 80))).toBe(null)
+    expect(leadTableFromText(txt(['รุ่น', 'ราคา'], 80))).toBe(null)
+    expect(leadTableFromText('สวัสดี\n'.repeat(100))).toBe(null)
+  })
+})
