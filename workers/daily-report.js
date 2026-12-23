@@ -150,7 +150,7 @@ import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
 import { parseDraftAsk, draftFacts, lineDraft } from './lineDraft.js'
 import { mentionedCustomers } from '../src/utils/aiActions.js'
 import { complaintFromStory, complaintRecord, openComplaintLine } from '../src/utils/docComplaint.js'
-import { salesPhraseRewrite, newCustToday, newCustText, isBankAccountAsk, bankAccountText, isShopLocationAsk, shopLocationText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
+import { salesPhraseRewrite, isAskingAbout, newCustToday, newCustText, isBankAccountAsk, bankAccountText, isShopLocationAsk, shopLocationText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
 import { parseBookingListSpec } from '../src/utils/bookingQuestions.js'
 import { docAskSpec } from '../src/utils/docAsk.js'
 import { custAsk, custAskLine, CUST_ASK_FIELDS, actualPayLine, drivesOf } from '../src/utils/custAsk.js'
@@ -5602,6 +5602,8 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
   if (!hit) return ''
   const { c, rest } = hit
   const first = String(c.firstName || '').trim().split(/\s+/)[0] || 'ลูกค้า'
+  // (v1.0.2894) เป็นคำถาม → ไม่จดเป็นโน้ต ตอบภาพรวมของลูกค้าคนนั้นแทน
+  if (isAskingAbout(rest)) { const brief = await lineBareNameFind(env, accessToken, first, myName).catch(() => ''); return brief ? `ℹ️ ไม่มีข้อมูล "${rest.slice(0, 60)}" ในระบบ (ไม่ได้จดเป็นโน้ต) — ภาพรวมลูกค้า:\n${brief}` : '' }
   if (hit.many) return `🔍 ชื่อ "${first}" มี ${hit.many} คน — จดให้ถูกคนพิมพ์เบอร์: จด 0812345678 ${rest}`
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const H = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }

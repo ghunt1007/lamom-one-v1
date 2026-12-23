@@ -13,6 +13,7 @@ import { parseRenameCmd, renamedOf, RENAME_SHEET_NOTE } from './renameCmd.js'
 import { englishShorthand } from './englishShorthand.js'
 import { custAsk } from './custAsk.js'
 import { complaintFromStory, complaintRecord } from './docComplaint.js'
+import { isAskingAbout } from './salesPhrase.js'
 import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
 import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
@@ -141,7 +142,7 @@ export function commandHelpText(n = 'สมชาย') {
 // (v1.0.2872) "วิภาจ่ายมัดจำแล้ว" / "วิภาขอลดอีก 5000" ไม่ตรงคำสั่งไหน = เล่าเรื่องลูกค้า → จดโน้ตที่แฟ้ม (เหมือน LINE) · ชื่อซ้ำหลายคน = ไม่เดา
 function storyNote(s, hits) {
   const st = splitNameFirst(s, hits)
-  if (!st || st.many) return []
+  if (!st || st.many || isAskingAbout(st.rest)) return [] // (v1.0.2894) คำถาม → ให้ตัวตอบ/AI ตอบ ไม่ใช่จด
   const slip = /(?:โอน|จ่าย|วาง|ชำระ)\S{0,12}แล้ว/.test(st.rest) && !/ไม่/.test(st.rest)
   const cpl = complaintFromStory(st.rest) // (v1.0.2874) เรื่องร้องเรียน → เปิดในหน้าเรื่องร้องเรียนด้วย
   return [{ kind: 'note', story: true, ...(cpl ? { complaint: cpl } : {}), customer: st.c, text: st.rest.slice(0, 300), type: 'internal', label: `📝 จดไว้ที่ ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')}`, desc: st.rest.slice(0, 60) + (cpl ? ' · 📢 เปิดเรื่องร้องเรียนให้ด้วย' : slip ? ' · 📸 มีรูปสลิป โยนให้ AI ระบบใส่ในใบจองให้' : /ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(st.rest) ? ' · ⚠️ โทรดูแลลูกค้าภายในวันนี้' : '') }]

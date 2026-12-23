@@ -5,6 +5,7 @@
 import { custAsk } from './custAsk.js'
 import { howtoAsk } from './saleHowto.js'
 import { bookingColor } from './bookingFields.js'
+import { parseBudgetAsk } from './budgetPick.js'
 import { csatBySeller } from './csatStats.js'
 import { sellerDlvSpec, dlvMonthSpec, monthMention, TH_MONTHS } from './sellerDeliveries.js'
 import { modelKey } from './orderNeeds.js'
@@ -120,6 +121,9 @@ export function parseOpsSpec(q) {
   if (isShopLocationAsk(q)) return { kind: 'shoploc' }
   { const h = howtoAsk(q); if (h) return { kind: 'howto', what: h } } // (v1.0.2884)
   { const m = modelEtaAsk(q); if (m) return { kind: 'incoming', ...m } }
+  // (v1.0.2894) เรื่องรายได้ลูกค้า/ค่าไฟรถ ไม่ใช่เงินเดือนพนักงานหรือค่าไฟร้าน → ให้ตัวตอบงบ/รุ่นรถตอบ
+  if (parseBudgetAsk(q) || (/ค่าไฟ/.test(q) && /[A-Za-z]{1,6}\s?\d{1,3}|aion|deepal|jaecoo|รถ/i.test(q))) return null
+  if (isTopColorQuestion(q) && !/เดือน|ปี|สัปดาห์|วันนี้|เมื่อวาน/.test(q)) return { kind: 'topcolor', period: '90d' }
   { const lt = leadTimeAsk(q); if (lt) return { kind: 'leadtime', ...lt } } // (v1.0.2874) "จองวันนี้ได้รถเมื่อไหร่" เหมือน LINE
   // (v1.0.1914) "ใครทดลองขับแล้วยังไม่ได้ออกใบเสนอ" → ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน)
   { const z = String(q || '').replace(/\s+/g, '')
@@ -2446,6 +2450,7 @@ export const OPS_LINKS = {
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
   tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },
+  topcolor: { path: '/analytics/by-model', label: '🚗 เปิดยอดขายรายรุ่น' },
   topmodel: { path: '/analytics/by-model', label: '🚗 เปิดยอดขายรายรุ่น' },
   wake: { path: '/crm/wake-leads', label: '😴 เปิดหน้าปลุกลีดเก่า' },
   nofu: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },

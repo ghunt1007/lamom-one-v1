@@ -356,6 +356,7 @@ export async function loadAheadBrief(q, customersPromise) {
 // นับเฉพาะใบจองของเซลส์ที่ผู้ใช้มองเห็น (ตัวเอง + ลูกทีม · แอดมิน/เจ้าของ = ทั้งโชว์รูม)
 export async function loadMonthBrief(q) {
   const mb = await import('./monthBrief.js')
+  if (/สี/.test(q) && !/เดือน|ปี|สัปดาห์|วันนี้|เมื่อวาน/.test(q) && (await import('./opsQuestions.js')).isTopColorQuestion(q)) return null // (v1.0.2894) อันดับสี 90 วัน
   q = mb.currentMonthAsk(q, new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) || q // (v1.0.1674) "ยอดพฤศจิกายน" = ยอดเดือนนี้
   // (v1.0.1670) ระบุชื่อเดือน "ยอดจองตุลาคม" / "ยอด ก.ย. 2568" → สรุปทั้งเดือนนั้น (แบบเดียวกับเดือนก่อน)
   const named = !mb.isPrevMonthQuestion(q) ? mb.namedMonthEnd(q, new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) : null
@@ -589,6 +590,8 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'tdnoquote') {
     const [drives, quotes, bks, customers] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.tdNoQuoteAnswer(drives.filter(t => mine(t.staff, t)), quotes, bks, { today, customers: customers || [] })
+  } else if (spec.kind === 'topcolor') {
+    res = oq.topColorAnswer(await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), { today, period: spec.period })
   } else if (spec.kind === 'topmodel') {
     res = oq.topModelAnswer(await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), { today, period: spec.period })
   } else if (spec.kind === 'wake') {
