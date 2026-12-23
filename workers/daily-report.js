@@ -31,6 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
+import { carQueueAsk } from '../src/utils/carQueue.js'
 import { oldCarAsk } from '../src/utils/oldCarAsk.js'
 import { otherCar, bookingLinkTail } from '../src/utils/quickBooking.js'
 import { finPlanFromBooking, finResultPlan, finResultDone } from '../src/utils/docReader.js'
@@ -2605,6 +2606,7 @@ export function parseLineCommand(text) {
   { const office = officeAsk(t); if (office) return { type: 'office', topic: office, q: t } }
   // (v1.0.2874) ถามเอกสารที่โยนให้ AI / สลิปรอตรวจ
   if (!/\n/.test(t)) { const sl = silentSpec(t); if (sl) return { type: 'ops', kind: 'stale', spec: sl, q: t } } // (v1.0.2912)
+  if (!/\n/.test(t)) { const c = carQueueAsk(t); if (c) return { type: 'ops', kind: 'carqueue', spec: c, q: t } } // (v1.0.2937)
   if (!/\n/.test(t)) { const o = oldCarAsk(t); if (o) return { type: 'ops', kind: 'oldcar', spec: o, q: t } } // (v1.0.2918)
   if (!/\n/.test(t)) { const d = docAskSpec(t); if (d) { const { kind, ...spec } = d; return { type: 'ops', kind, spec, q: t } } }
   // (v1.0.2572) "ตกลงวันรับรถ วิภา" — ก่อนคำสั่ง "ตกลง" อื่นๆ

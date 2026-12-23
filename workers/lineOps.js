@@ -1,6 +1,7 @@
 // (v1.0.1661) LINE ตอบคำถามแบบ LAMI เองได้ (เดิมได้แค่ลิงก์ไปเปิด LAMI) — ใช้ฟังก์ชันคำตอบชุดเดียวกับ LAMI (utils/opsQuestions.js)
 // แต่ละ kind: cols = { collection: ช่องชื่อผู้ดูแล (กรองให้เซลส์เห็นของตัวเอง) | null (ไม่กรอง) } · run(data, spec, today, ctx)
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
+import { carQueueAnswer } from '../src/utils/carQueue.js'
 import { reviewAskAnswer } from '../src/utils/reviewAsk.js'
 import { custWorkAnswer } from '../src/utils/custWork.js'
 import { stockCountAnswer, demoCarAnswer } from '../src/utils/stockCountAsk.js'
@@ -85,6 +86,7 @@ export const LINE_OPS = {
   leadmodel: { cols: C, run: (d, o) => oq.leadModelAnswer(d.customers, { model: o.model, color: o.color }) },
   nophone: { cols: C, run: d => oq.noPhoneAnswer(d.customers) },
   noquote: { cols: { ...C, quotations: null }, run: (d, o) => oq.noQuoteAnswer(d.customers, d.quotations, { hot: !!o.hot }) },
+  carqueue: { cols: { ...C, bookings: null, vehicles: null, vehicle_orders: null }, run: (d, o, today, ctx) => carQueueAnswer(o, { customers: d.customers, bookings: d.bookings, vehicles: d.vehicles, orders: d.vehicle_orders }, { today, mine: b => ctx.mine(b, 'salesName') }) }, // (v1.0.2937)
   reviewask: { cols: { ...C, ...B, complaints: null, company_profile: null }, run: (d, o) => reviewAskAnswer(o, d) }, // (v1.0.2936)
   custwork: { cols: { ...C, ...B, insurance_claims: null, complaints: null, service_appointments: null, job_cards: null, pdi: null, vehicle_warranties: null }, run: (d, o, today) => custWorkAnswer(o, d, today) }, // (v1.0.2932)
   democar: { cols: { vehicles: null }, run: d => demoCarAnswer(d.vehicles) },

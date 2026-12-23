@@ -63,3 +63,8 @@ export async function undoLinks(list) {
   return left
 }
 export const undoLinksText = n => n ? ` · ⚠️ ลบไม่ได้ ${n} รายการ (หน้านั้นให้ผู้จัดการลบ)` : ''
+
+// (v1.0.2937) จำว่า "ชื่อในเอกสาร" คือพนักงานคนไหน (เครื่องนี้) — ตารางเวรเดือนหน้าไม่ต้องเลือกซ้ำ
+const NAMES = 'lamom.docStaffNames'
+export const staffNames = () => { try { return JSON.parse(localStorage.getItem(NAMES)) || {} } catch { return {} } }
+export function rememberStaff(from, to) { try { localStorage.setItem(NAMES, JSON.stringify(Object.fromEntries([...Object.entries(staffNames()).filter(([k]) => k !== from), [from, to]].slice(-200)))) } catch { /* เต็ม = ไม่จำ */ } }
