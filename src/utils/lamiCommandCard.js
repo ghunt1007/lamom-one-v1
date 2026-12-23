@@ -255,6 +255,12 @@ export async function loadCustomerBrief(q, customersPromise) {
     }
     docText = [rv && dr.rivalLine(rv.rival), ask !== 'pay' && payLine, had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
   } catch { docText = '' }
+  // (v1.0.2874) 🚨 เรื่องร้องเรียนที่ยังไม่ปิด
+  try {
+    const { openComplaintLine } = await import('./docComplaint.js')
+    const line = openComplaintLine(await listDocs('complaints', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []), c)
+    if (line) docText = [line, docText].filter(Boolean).join('\n')
+  } catch { /* อ่านไม่ได้ = ไม่แสดง */ }
   // (v1.0.2746) ⭐ ความพึงพอใจล่าสุด (คะแนนต่ำ = ดูแลเป็นพิเศษ)
   try {
     const [cs, { formatDate }] = await Promise.all([import('./csatStats.js'), import('./format.js')])
@@ -833,7 +839,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.arrivedAnswer(await listDocs('vehicles', f, 'arrivedAt', 'desc', 3000).catch(() => []), { today, days: spec.days })
   } else if (spec.kind === 'incoming') {
     const [vs, ords] = await Promise.all([listDocs('vehicles', f, 'arrivedAt', 'desc', 3000).catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 500).catch(() => [])])
-    res = oq.incomingAnswer(vs, ords, { today })
+    res = oq.incomingAnswer(vs, ords, { today, model: spec.model, color: spec.color })
   } else if (spec.kind === 'lowstock') {
     const [vs, bks, ords] = await Promise.all([listDocs('vehicles', f, 'arrivedAt', 'desc', 3000).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('vehicle_orders', f, 'createdAt', 'desc', 500).catch(() => [])])
     res = oq.lowStockAnswer(vs, bks, ords)
@@ -938,6 +944,19 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.custBySellerAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'custbudget') { // (v1.0.2873)
     res = oq.custBudgetAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { min: spec.min, max: spec.max })
+  } else if (spec.kind === 'slipwait') { // (v1.0.2874)
+    res = oq.slipWaitAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today })
+  } else if (spec.kind === 'leadtime') {
+    const [{ leadTimeText }, bks, stock] = await Promise.all([import('./salesPhrase.js'), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('vehicles', f, 'createdAt', 'desc', 2000).catch(() => [])])
+    res = { n: 1, text: leadTimeText(bks, { model: spec.model, today, stock }) }
+  } else if (spec.kind === 'findocswho') {
+    const [{ finDocsWhoAnswer }, apps] = await Promise.all([import('./docAsk.js'), listDocs('finance_applications', f, 'createdAt', 'desc', 500).catch(() => [])])
+    res = finDocsWhoAnswer(apps.filter(a => mine(a.salesperson, a)))
+  } else if (spec.kind === 'docask') {
+    const [{ docAskAnswer }, { DOC_CATEGORIES }, { getState }] = await Promise.all([import('./docAsk.js'), import('./docReader.js'), import('../core/store.js')])
+    const u = getState('user') || {}, boss = vis.unrestricted || vis.companyOnly
+    const [docs, tasks] = await Promise.all([spec.mode === 'dates' ? [] : listDocs('ai_documents', f, 'createdAt', 'desc', 200).catch(() => []), spec.mode === 'dates' ? listDocs('tasks', f, 'createdAt', 'desc', 1000).catch(() => []) : []])
+    res = docAskAnswer({ docs, tasks, cats: DOC_CATEGORIES }, spec, { today, mine: d => boss || !d.byName || [u.displayName, u.email].includes(d.byName) })
   } else if (spec.kind === 'collect') {
     res = oq.collectAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, day: spec.day })
   } else if (spec.kind === 'leadmodel') {
@@ -1363,7 +1382,7 @@ export async function loadRivalPromoAnswer(q) {
   if (!dr.isRivalPromoQuestion(q)) return null
   const [{ listDocs }, { companyScopeFilters }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('./format.js')])
   const docs = await listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_promo']], 'createdAt', 'desc', 100).catch(() => [])
-  return { text: dr.rivalPromoText(dr.rivalPromoList(docs, todayBangkok())), go: { path: '/ai/doc-reader', label: '📥 โยนโปสเตอร์คู่แข่งเพิ่ม' } }
+  return { text: dr.rivalPromoText(dr.rivalPromoList(docs, todayBangkok(), { max: 60 }), dr.rivalPromoBrand(q)), go: { path: '/ai/doc-reader', label: '📥 โยนโปสเตอร์คู่แข่งเพิ่ม' } }
 }
 
 // (v1.0.2546) "ใครเปิดใบเสนอบ้าง" → ลูกค้าที่เปิดลิงก์ใบเสนอ (3 วัน) / กดปุ่มตอบ (7 วัน) ยังไม่จอง (สูตรเดียวกับ LINE)

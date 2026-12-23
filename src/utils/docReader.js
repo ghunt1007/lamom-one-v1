@@ -71,6 +71,7 @@ import { refundStatusOf, refundDue } from './financeQueue.js'
 import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText, slipPayeeWarn } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 import { OTHERS_PROMPT, cleanOthers } from './multiDoc.js'
+import { COMPLAINT_PROMPT, cleanComplaint, complaintLine } from './docComplaint.js'
 import { DATES_PROMPT, cleanDates, DATE_CATEGORIES } from './docDates.js'
 
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'aiff', 'aif', 'amr', '3gp', 'weba']
@@ -294,7 +295,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์ และสัญญาเช่าซื้อ/ตารางผ่อนที่ไฟแนนซ์ออกให้ลูกค้าแล้ว (ถือเป็น approved พร้อมยอดจัด ค่างวด งวด ดอกเบี้ย) รวมใบสั่งซื้อรถ (PO)/หนังสือแจ้งส่งมอบรถที่ไฟแนนซ์ออกให้โชว์รูม (approved เหมือนกัน ใส่ stage)
 - "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
 - "insurance_policy" กรมธรรม์/ตารางกรมธรรม์/ใบเตือนต่ออายุ ประกันภัยรถยนต์ หรือ พ.ร.บ. ของลูกค้าคนหนึ่ง — รวมถึงใบเสนอราคา/ใบเปรียบเทียบเบี้ยประกันที่ยังไม่ได้ซื้อ (ใส่ isQuote)
-- "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) หรือไฟล์เสียงบันทึกการคุย/โทร ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถ — รวมถึงรูปโน้ต/สมุดที่เซลส์จดเรื่องลูกค้าคนหนึ่งด้วยลายมือ และเสียงที่เซลส์พูดเล่าเรื่องลูกค้าให้ระบบฟัง (จดหลายคนในหน้าเดียว = คนแรกเป็นหลัก คนที่เหลือใส่ใน others ประเภท chat_capture คนละ 1 รายการ)
+- "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) หรือไฟล์เสียงบันทึกการคุย/โทร ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถหรือร้องเรียน — รวมถึงหนังสือ/โพสต์/รีวิวร้องเรียนที่รู้ชื่อลูกค้า และรูปโน้ต/สมุดที่เซลส์จดเรื่องลูกค้าคนหนึ่งด้วยลายมือ และเสียงที่เซลส์พูดเล่าเรื่องลูกค้าให้ระบบฟัง (จดหลายคนในหน้าเดียว = คนแรกเป็นหลัก คนที่เหลือใส่ใน others ประเภท chat_capture คนละ 1 รายการ)
 - "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า)
 - "delivery_plan" ตาราง/รายการนัดส่งมอบรถหลายคัน (ชื่อลูกค้า วัน-เวลารับรถ) จากฝ่ายส่งมอบ/ทีม — ไม่ใช่ใบส่งมอบที่ลูกค้าเซ็นคันเดียว
 - "plate_list" รายการป้ายทะเบียน/ป้ายขาว/เล่มทะเบียนที่จดเสร็จหรือมาถึงแล้ว ของรถใหม่ที่ขายไป (จากคนรับจดทะเบียน/ขนส่ง มีเลขทะเบียนคู่กับชื่อลูกค้าหรือเลขตัวถัง หลายคัน) — เล่มทะเบียนคันเดียวให้เป็น trade_in
@@ -346,6 +347,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 12) ถ้า category เป็น chat_capture ให้ใส่ chat:
 {"model":"รุ่นที่ลูกค้าสนใจ","color":"สี","budget":งบซื้อรถบาท,"downPct":ดาวน์%,"months":งวดที่อยากผ่อน,"when":"จะซื้อเมื่อไหร่ ตามที่ลูกค้าพูด","interest":"hot" (พร้อมซื้อ/ถามโปร-ดาวน์-จอง) | "warm" | "cold","questions":["คำถามของลูกค้าที่ยังไม่ได้ตอบ"],"objections":["ข้อกังวล เช่น แพง รอโปร ผ่อนไม่ไหว"],"nextStep":"สิ่งที่เซลส์ควรทำต่อ 1 ประโยค","tdDate":"YYYY-MM-DD ถ้าลูกค้านัด/อยากมาทดลองขับวันไหน (ไม่มี = ว่าง)","tdTime":"HH:MM ถ้าบอกเวลา","reply":"ร่างข้อความตอบลูกค้าสุภาพ เป็นกันเอง 2-4 บรรทัด ลงท้ายด้วยครับ ห้ามสัญญาราคา/ส่วนลด/ของแถมที่ไม่มีในแชต"}
 และ customer = {"name":"ชื่อลูกค้าที่เห็นในแชต (ชื่อ LINE)","phone":"เบอร์ถ้ามีในแชต","docTypes":["แคปแชต"]}
+${COMPLAINT_PROMPT}
 13) ถ้า category เป็น receipt ให้ใส่ receipt:
 {"vendor":"ชื่อร้าน/ผู้ออกใบเสร็จ","amount":ยอดรวมที่จ่าย (รวม VAT),"date":"YYYY-MM-DD","cat":"fuel (น้ำมัน) | meals (อาหาร/เครื่องดื่ม) | transport (ค่าเดินทาง ทางด่วน ที่จอดรถ แท็กซี่) | phone (ค่าโทรศัพท์/เน็ต) | accom (ที่พัก) | marketing (ป้าย โฆษณา ของแจก บูธ) | office (เครื่องเขียน ถ่ายเอกสาร) | other","what":"ซื้ออะไร สั้นๆ","vat":true ถ้าเป็นใบกำกับภาษีเต็มรูป,"toCustomer":true เฉพาะเมื่อเป็นใบเสร็จ/ใบรับเงิน/ใบกำกับภาษีที่โชว์รูมรถออกให้ลูกค้าที่ซื้อรถ (เงินจอง เงินดาวน์ ค่ารถ)}
 และถ้า toCustomer ให้ใส่ customer = {"name":"ชื่อลูกค้าในใบ","phone":"เบอร์ถ้ามี"}
@@ -533,6 +535,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     chat = { model: str(v.model).slice(0, 60), color: str(v.color).slice(0, 30), budget: Math.round(num(v.budget)), downPct: num(v.downPct), months: Math.round(num(v.months)), when: str(v.when).slice(0, 60),
       interest: looseInterest(v.interest), questions: arr(v.questions), objections: arr(v.objections), nextStep: str(v.nextStep).slice(0, 160), reply: str(v.reply).slice(0, 600),
       ...(ymd(v.tdDate) ? { tdDate: ymd(v.tdDate), ...(looseTime(v.tdTime) ? { tdTime: looseTime(v.tdTime) } : {}) } : {}) }
+    const cp = cleanComplaint(v.complaint); if (cp) chat.complaint = cp
   }
   let cars = []
   if (category === 'stock_list' && Array.isArray(raw.cars)) {
@@ -1515,7 +1518,7 @@ export function customerDocsHad(docs = [], customerId = '', max = 8) {
 export const HEAT = { hot: '🔥 Hot', warm: '🌤️ Warm', cold: '❄️ Cold' }
 export function chatLines(v = {}) {
   const want = [v.model && `🚗 ${v.model}`, v.color && `🎨 ${v.color}`, v.budget > 0 && `💰 งบ ${v.budget.toLocaleString('en-US')}`, v.downPct > 0 && `ดาวน์ ${v.downPct}%`, v.months > 0 && `${v.months} งวด`, v.when && `🗓️ ${v.when}`, HEAT[v.interest]].filter(Boolean).join(' · ')
-  return [want && `💬 ลูกค้าอยากได้: ${want}`, v.questions?.length && `❓ ยังไม่ได้ตอบ: ${v.questions.join(' / ')}`, v.objections?.length && `⚠️ กังวล: ${v.objections.join(' / ')}`, v.nextStep && `👉 ${v.nextStep}`].filter(Boolean)
+  return [complaintLine(v.complaint), want && `💬 ลูกค้าอยากได้: ${want}`, v.questions?.length && `❓ ยังไม่ได้ตอบ: ${v.questions.join(' / ')}`, v.objections?.length && `⚠️ กังวล: ${v.objections.join(' / ')}`, v.nextStep && `👉 ${v.nextStep}`].filter(Boolean)
 }
 // เติมเฉพาะช่องที่ยังว่างในแฟ้ม (ไม่ทับของที่เซลส์กรอกเอง) · ความร้อนแรง: อัปได้อย่างเดียว (cold→warm→hot)
 export function chatCustomerPatch(v, c = {}) {
@@ -2026,10 +2029,24 @@ export function rivalPromoList(docs = [], today = '', { days = 60, max = 8 } = {
     .sort((a, b) => day(b).localeCompare(day(a))).slice(0, max)
     .map(d => ({ id: d.id, title: String(d.title || '').replace(/^โปรคู่แข่ง\s*[^:]*:\s*/, '') || '-', brand: d.brand || '', models: d.models || '', validTo: String(d.validTo || '').slice(0, 10), date: day(d), summary: d.summary || '' }))
 }
-export function isRivalPromoQuestion(t = '') {
-  return /^(?:📢\s*)?(?:โปร(?:โมชั่น)?\s*(?:ของ)?\s*คู่แข่ง|คู่แข่ง\s*(?:มี|ออก|จัด)?\s*โปร(?:โมชั่น)?)\s*(?:อะไร(?:บ้าง)?|ล่าสุด|ตอนนี้)?\s*\??$/.test(String(t || '').trim())
+// (v1.0.2874) "BYD ลดเท่าไหร่" / "MG มีโปรอะไร" → โปรของยี่ห้อนั้นที่ทีมโยนให้ AI อ่านไว้ (เฉพาะยี่ห้ออื่น)
+const RIVAL_BRANDS = 'BYD|MG|GWM|ORA|HAVAL|TANK|NETA|AION|GAC|ZEEKR|XPENG|TESLA|VOLVO|OMODA|JAECOO|GEELY|RIDDARA|LEAPMOTOR|DENZA|WULING|HYUNDAI|KIA|HONDA|TOYOTA|NISSAN|MAZDA|MITSUBISHI|ISUZU|FORD|SUZUKI|BMW|BENZ|บีวายดี|เอ็มจี|เทสล่า|ฮอนด้า|โตโยต้า|นิสสัน|มาสด้า|มิตซู|อีซูซุ|ฟอร์ด|เนต้า|ไอออน'
+export function rivalPromoBrand(t = '') {
+  const m = String(t || '').trim().replace(/[?？]+$/, '').match(new RegExp(`^(?:ตอนนี้|เดือนนี้)?\\s*(?:โปร(?:โมชั่น)?\\s*(?:ของ)?\\s*)?(${RIVAL_BRANDS})(?![A-Za-z])\\s*(?:[A-Za-z0-9 ]{0,16}?)\\s*(?:(?:ตอนนี้|เดือนนี้|เขา|เค้า)?\\s*(?:ลด|แถม|มีโปร(?:โมชั่น)?|มีส่วนลด|โปร(?:โมชั่น)?|จัดโปร|ออกโปร)\\s*(?:ให้)?\\s*(?:เท่าไห?ร่?|อะไร|กี่บาท|ยังไง|ไหม|ล่าสุด)?|(?:ตอนนี้|ล่าสุด|เดือนนี้)?)\\s*(?:บ้าง|ตอนนี้|เดือนนี้)*$`, 'i'))
+  return m && /ลด|แถม|โปร/.test(t) ? m[1] : ''
 }
-export function rivalPromoText(list = []) {
+const BRAND_TH = { บีวายดี: 'BYD', เอ็มจี: 'MG', เทสล่า: 'TESLA', ฮอนด้า: 'HONDA', โตโยต้า: 'TOYOTA', นิสสัน: 'NISSAN', มาสด้า: 'MAZDA', มิตซู: 'MITSUBISHI', อีซูซุ: 'ISUZU', ฟอร์ด: 'FORD', เนต้า: 'NETA', ไอออน: 'AION' }
+export function isRivalPromoQuestion(t = '') {
+  return !!rivalPromoBrand(t) || /^(?:📢\s*)?(?:โปร(?:โมชั่น)?\s*(?:ของ)?\s*คู่แข่ง|คู่แข่ง\s*(?:มี|ออก|จัด)?\s*โปร(?:โมชั่น)?)\s*(?:อะไร(?:บ้าง)?|ล่าสุด|ตอนนี้)?\s*\??$/.test(String(t || '').trim())
+}
+export function rivalPromoText(list = [], brand = '') {
+  if (brand) {
+    const en = BRAND_TH[brand] || brand.toUpperCase(), th = Object.keys(BRAND_TH).find(k => BRAND_TH[k] === en)
+    const hit = list.filter(p => { const s = `${p.brand} ${p.models} ${p.title}`; return new RegExp(`(?<![A-Za-z])${en}(?![A-Za-z])`, 'i').test(s) || (th && s.includes(th)) })
+    if (!hit.length) return `📢 ยังไม่มีโปร ${en} ที่ยังไม่หมดในระบบ — เห็นโปสเตอร์/โพสต์ของเขา ส่งรูปให้ AI อ่านได้เลย จะเก็บไว้เทียบให้`
+    list = hit
+  }
+  list = list.slice(0, 12)
   if (!list.length) return '📢 ยังไม่มีโปรของคู่แข่งที่ยังไม่หมด — เห็นโปสเตอร์/โพสต์โปรยี่ห้ออื่น ส่งรูปมาในแชตนี้ได้เลย AI จะเก็บไว้เทียบให้'
   return [`📢 โปรคู่แข่งที่ยังไม่หมด ${list.length} รายการ`, ...list.map(p => `• ${[p.brand, p.models].filter(Boolean).join(' ')}${p.brand || p.models ? ': ' : ''}${p.title}${p.validTo ? ` (ถึง ${dmy(p.validTo)})` : ''}${p.summary ? `\n   ${p.summary.slice(0, 140)}` : ''}`)].join('\n')
 }

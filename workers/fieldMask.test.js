@@ -61,8 +61,8 @@ for (const c of ['วิภาจองสีอะไร', 'วิภารั�
 it('LINE ทุกคำสั่ง + รายงาน 09:00/18:00: ขอเฉพาะช่อง = ขอครบทุกช่อง', async () => {
   const rnd = Math.random; Math.random = () => 0.42
   const nz = s => s.replace(/(อนุมัติ|ยกเลิก) [0-9a-f]{5}\b/g, '$1 X').replace(/[0-9a-f]{20}/g, 'ID').replace(/\?t=\w+/g, 't')
-  const diffs = [], odd = []; masks = new Set(); let n = 0, same = 0, empty = 0
-  const cmp = async (label, fn) => { useMask = true; let a, b; try { a = await fn() } catch (e) { a = 'ERR ' + e.message } useMask = false; try { b = await fn() } catch (e) { b = 'ERR ' + e.message } n++; if (!b) empty++; if (/undefined|\bNaN\b|\[object|Invalid Date/.test(a.replace(/^W .*$/gm, ''))) odd.push(label + ' | ' + a.split('\n').find(x => /undefined|NaN|\[object|Invalid Date/.test(x))); a = nz(a); b = nz(b); if (a !== b) diffs.push([label, a, b]); else same++ }
+  const diffs = [], odd = [], ownerSilent = []; masks = new Set(); let n = 0, same = 0, empty = 0
+  const cmp = async (label, fn) => { useMask = true; let a, b; try { a = await fn() } catch (e) { a = 'ERR ' + e.message } useMask = false; try { b = await fn() } catch (e) { b = 'ERR ' + e.message } n++; if (!b) { empty++; if (label.startsWith('OWNER ')) ownerSilent.push(label.slice(6)) } if (/undefined|\bNaN\b|\[object|Invalid Date/.test(a.replace(/^W .*$/gm, ''))) odd.push(label + ' | ' + a.split('\n').find(x => /undefined|NaN|\[object|Invalid Date/.test(x))); a = nz(a); b = nz(b); if (a !== b) diffs.push([label, a, b]); else same++ }
   for (const c of ['MORNING_CRON', 'REPORT_CRON', 'EVENING_CRON', 'WEEKLY_CRON', 'SEND_CRON']) { const m = fs.readFileSync('workers/daily-report.js', 'utf8').match(new RegExp(`${c} = '([^']+)'`)); if (m) await cmp('cron ' + c, () => cron(m[1])) }
   for (const c of cmds) for (const u of ['OWNER', 'SELLER']) await cmp(u + ' ' + c, () => say(c, u))
   Math.random = rnd
@@ -70,4 +70,6 @@ it('LINE ทุกคำสั่ง + รายงาน 09:00/18:00: ขอเ
   // คำตอบเมื่อขอเฉพาะช่อง (select) ต้องเท่ากับตอนได้ครบทุกช่อง — ต่างกัน = ลืมขอช่องที่ใช้คิด (ตัวเลข/ลำดับผิดเงียบๆ)
   expect(diffs.map(([l, x, y]) => { const A = x.split('\n'), B = y.split('\n'), k = B.findIndex((z, j) => z !== A[j]); return `${l} | ได้: ${A[k] || ''} | ควรเป็น: ${B[k] || ''}` })).toEqual([])
   expect(odd).toEqual([])
+  // (v1.0.2874) เจ้าของพิมพ์คำสั่งที่ระบบรู้จัก ต้องได้คำตอบเสมอ
+  expect(ownerSilent).toEqual([])
 }, 120000)

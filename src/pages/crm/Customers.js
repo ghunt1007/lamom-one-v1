@@ -1453,7 +1453,7 @@ export default async function CustomersPage(container) {
     let complaints = []
     try { complaints = await listDocs('complaints', companyScopeFilters(), 'createdAt', 'desc', 300) } catch { complaints = [] }
     const myPhone = normPhone(c.phone)
-    const matched = complaints.filter(x => myPhone && normPhone(x.phone) === myPhone)
+    const matched = complaints.filter(x => (x.customerId ? x.customerId === c.id : false) || (myPhone && normPhone(x.phone) === myPhone))
     if (!document.getElementById('wk-complaint-panel')) return
     if (!matched.length) {
       markPanelEmpty(el, '⚠️ ร้องเรียน')

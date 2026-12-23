@@ -31,6 +31,7 @@ import { matchCustomers } from '../src/utils/customerPick.js'
 import { parseEml } from '../src/utils/emlReader.js'
 import { odfText, iworkPreview, vcfText } from '../src/utils/otherFiles.js'
 import { toFsValue } from './handoffAck.js'
+import { complaintRecord, complaintFollowup, complaintLine } from '../src/utils/docComplaint.js'
 import { datesTasks, datesText } from '../src/utils/docDates.js'
 import { eventsForLeadTag, onBoothToday } from '../src/utils/marketingEvents.js'
 
@@ -477,7 +478,7 @@ function loadingDots(env, userId) {
 export const BIND_MINUTES = 15
 export function parseBindCmd(text) {
   const t = String(text || '').replace(/\s+/g, ' ').trim()
-  if (t.length > 60 || /แล้ว|ไฟแนนซ์|แบงก์|ธนาคาร|สินเชื่อ|อะไร|ไหม|มั้ย|\?/.test(t)) return null
+  if (t.length > 60 || /แล้ว|ไฟแนนซ์|แบงก์|ธนาคาร|สินเชื่อ|อะไร|ไหน|เมื่อไ|กี่|ไหม|มั้ย|\?/.test(t)) return null
   const m = t.match(/^(?:📎\s*)?(?:ส่ง|จะส่ง)\s*เอกสาร\s*(?:ของ|ให้)?\s*(?:ลูกค้า\s*)?(?:คุณ\s*)?(\S.{1,40})$/) || t.match(/^(?:📎\s*)?เอกสารของ\s*(?:ลูกค้า\s*)?(?:คุณ\s*)?(\S.{1,40})$/)
   if (m) return { q: m[1].trim() }
   if (/^(?:เลิก|ยกเลิก)\s*(?:ผูก|ส่ง)\s*เอกสาร$/.test(t)) return { off: true }
@@ -524,9 +525,9 @@ export async function lineRivalList(env, token, deps) {
 }
 
 // (v1.0.2688) "โปรคู่แข่ง" / "คู่แข่งมีโปรอะไร" → โปรยี่ห้ออื่นที่ยังไม่หมด (จากโปสเตอร์ที่ส่งให้ AI อ่าน)
-export async function lineRivalPromos(env, token, deps) {
+export async function lineRivalPromos(env, token, deps, brand = '') {
   const docs = await deps.runQuery(env, token, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'title', 'brand', 'models', 'validTo', 'summary', 'status', 'createdAt', 'deleted']).catch(() => [])
-  return { text: rivalPromoText(rivalPromoList(docs, deps.today)), quick: [] }
+  return { text: rivalPromoText(rivalPromoList(docs, deps.today, { max: 60 }), brand), quick: [] }
 }
 
 export function isRecentDocsQuestion(text) {
@@ -995,8 +996,21 @@ export async function lineDocCommand(env, token, cmd, deps) {
       if (m?.drive) { if (await wPatch(env, token, 'test_drives', m.drive.id, m.patch, now).catch(() => false)) lines.push(`🚗 แนบใบขอทดลองขับในนัด ${dmy(m.drive.date)}${m.drive.time ? ` ${m.drive.time}` : ''}${res.td.signed ? ' — ลูกค้าเซ็นแล้ว ✓' : ' — ⚠️ ยังไม่เห็นลายเซ็น'}`) }
       else if (m) { const dd = m.day || today; tdQuick = { label: '🚗 ลงทดลองขับ', text: `นัดทดลองขับ ${String(name).split(/\s+/)[0]} ${dd.slice(8, 10)}/${dd.slice(5, 7)} ${res.td.time || ''}`.trim() }; lines.push(`🚗 ยังไม่มีนัดทดลองขับของ ${name} วันที่ ${dmy(dd)} — แตะ "🚗 ลงทดลองขับ"`) }
     }
+    // (v1.0.2874) 📢 ลูกค้าร้องเรียน → หน้าเรื่องร้องเรียน + นัดโทรแก้ไขวันนี้ + บอกเจ้าของ
+    if (res.chat?.complaint) {
+      const cp = res.chat.complaint
+      const rec = complaintRecord(cp, c, { today, rows: await runQuery(env, token, 'complaints', 'createdAt', 'DESCENDING', 300, ['customerId', 'phone', 'category', 'status', 'deleted']).catch(() => []) })
+      if (rec?.dup) lines.push('ℹ️ ลูกค้าคนนี้มีเรื่องร้องเรียนแบบนี้เปิดอยู่แล้ว — ไม่เปิดซ้ำ')
+      else if (rec) {
+        const id = await wCreate(env, token, 'complaints', { ...rec, companyId: c.companyId ?? null }, now)
+        if (id) { savedTo.complaintId = id; lines.push(`📢 เปิดเรื่องร้องเรียน "${cp.subject}" แล้ว`) }
+        const fu = id && !savedTo.chatFollowupId ? complaintFollowup(cp, c, { today, reply: res.chat.reply, followups: await runQuery(env, token, 'followups', null, null, 30, ['customerId', 'status', 'purpose', 'deleted'], ['customerId', c.id]).catch(() => []) }) : null
+        if (fu) { const fid = await wCreate(env, token, 'followups', { ...fu, companyId: c.companyId ?? null }, now); if (fid) { savedTo.chatFollowupId = fid; lines.push(`📅 นัดโทรแก้ไขวันนี้${fu.salesperson ? ` ให้ ${fu.salesperson}` : ''} แล้ว`) } }
+        if (id && !who.isOwner && deps.tellOwner) await deps.tellOwner(`📢 ลูกค้าร้องเรียน: ${name} (ส่งโดย ${who.name})\n${complaintLine(cp)}${cp.detail ? `\n${cp.detail}` : ''}`).catch(() => false)
+      }
+    }
     // (v1.0.2639) แคปแชตที่ลูกค้ายังมีคำถามค้าง → นัดตอบวันนี้
-    if (res.chat) {
+    if (res.chat && !savedTo.chatFollowupId) {
       const fu = chatFollowup(res.chat, c, { today, voice: d.kind === 'audio', followups: await runQuery(env, token, 'followups', null, null, 30, ['customerId', 'status', 'dueDate', 'deleted'], ['customerId', c.id]).catch(() => []) })
       if (fu) { const fid = await wCreate(env, token, 'followups', { ...fu, companyId: c.companyId ?? null }, now); if (fid) { savedTo.chatFollowupId = fid; lines.push(`📅 ${fu.type === 'call' ? 'นัดโทรตามหลังคุย' : 'นัดตอบแชต'}วันนี้${fu.salesperson ? `ให้ ${fu.salesperson} ` : ''}แล้ว (ขึ้นในงานวันนี้)`) } }
     }

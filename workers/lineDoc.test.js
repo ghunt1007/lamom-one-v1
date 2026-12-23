@@ -480,6 +480,17 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(f.customerId.stringValue).toBe('C1')
   })
 
+  it('saving a complaint chat → complaint row + call today + owner told (v1.0.2874)', async () => {
+    const { toFsValue } = await import('./handoffAck.js')
+    const pend = toFsValue({ programs: [], customer: { name: 'วิภา สุขใจ', phone: '', docTypes: ['แคปแชต'] }, chat: { interest: 'cold', questions: [], nextStep: '', complaint: { subject: 'รถมีรอยที่ประตู', detail: 'รับรถเมื่อวาน', category: 'product', urgent: true } } })
+    mock({ ai_documents: [['D8', { code: S('chat8'), status: S('read'), category: S('chat_capture'), title: S('แชต'), lineUserId: S('U_B'), pending: pend }]], customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), assignedTo: S('บี') }]] }, { sellers: { U_B: 'บี' } })
+    const r = await send({ type: 'text', text: 'บันทึกเอกสาร chat8' }, 'U_B')
+    expect(r.text).toContain('📢 เปิดเรื่องร้องเรียน "รถมีรอยที่ประตู" แล้ว')
+    expect(posted('complaints')[0].body.fields).toMatchObject({ customerId: S('C1'), priority: S('critical'), status: S('open') })
+    expect(posted('followups').length).toBe(1)
+    expect(posted('followups')[0].body.fields.purpose.stringValue).toBe('ลูกค้าร้องเรียน')
+  })
+
   it('LINE "หา วิภา" shows the competitor quote she brought', async () => {
     mock({
       customers: [['C1', { firstName: S('วิภา'), lastName: S('สุขใจ'), phone: S('0899998888'), assignedTo: S('บี'), stage: S('lead') }]],

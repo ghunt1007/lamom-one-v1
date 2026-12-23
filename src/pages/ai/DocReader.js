@@ -67,6 +67,7 @@ import { isDenied, HANDOFF_COL, HANDOFF_ICON } from '../../utils/docHandoff.js'
 import { askManager } from '../../utils/askManager.js'
 import { approvalItems, waitLabel } from '../../utils/approvals.js'
 import { decideFromNotice } from '../../utils/handoffNotice.js'
+import { complaintRecord, complaintFollowup, complaintLine } from '../../utils/docComplaint.js'
 import { datesTasks, datesAhead, dateLine } from '../../utils/docDates.js'
 import { setDropTarget, takeDropped } from '../../utils/globalDrop.js'
 import { getAccessories, setList, getSalesStaff } from '../../data/masterData.js'
@@ -870,8 +871,23 @@ export default async function DocReaderPage(container) {
           if (!other) { const ln = lastNameFill(r.category, r.customer, c); if (ln) { Object.assign(patch, ln); saved.lines.push(`✍️ เติมนามสกุล "${esc(ln.lastName)}" ในแฟ้มลูกค้าให้แล้ว`) } }
           if (patch.birthDate) saved.lines.push(`🎂 เก็บวันเกิด ${esc(r.customer.birthDate.slice(8, 10))}/${esc(r.customer.birthDate.slice(5, 7))} ไว้ส่งคำอวยพร <a data-go="/crm/birthdays">วันเกิดลูกค้า</a>`)
           if (Object.keys(patch).length) { const before = Object.fromEntries(Object.keys(patch).map(k => [k, c[k] ?? ''])); try { await updateDocData('customers', c.id, patch); Object.assign(c, patch); saved.custPatch = patch; saved.custBefore = before } catch (e) { miss(e, 'เติมข้อมูลในแฟ้มลูกค้า') } }
+          // (v1.0.2874) 📢 ลูกค้าร้องเรียน → หน้าเรื่องร้องเรียน + นัดโทรแก้ไขวันนี้ + แจ้งผู้จัดการ
+          if (r.chat?.complaint) {
+            try {
+              const cp = r.chat.complaint, bk = await listLive('bookings', [['customerId', '==', c.id]], 'bookingDate', 'desc', 5).then(x => x[0]).catch(() => null)
+              const rec = complaintRecord(cp, c, { today, booking: bk, rows: await listLive('complaints', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []) })
+              if (rec?.dup) saved.lines.push('ℹ️ ลูกค้าคนนี้มีเรื่องร้องเรียนแบบนี้เปิดอยู่แล้ว — ไม่เปิดซ้ำ <a data-go="/crm/complaints">เรื่องร้องเรียน</a>')
+              else if (rec) {
+                saved.complaintId = await createDoc('complaints', { ...rec, companyId: c.companyId ?? myEffectiveCompanyId() ?? null })
+                saved.lines.push(`📢 เปิดเรื่องร้องเรียน "${esc(cp.subject)}" แล้ว <a data-go="/crm/complaints">เรื่องร้องเรียน</a>`)
+                notifyTeam({ type: 'sales', title: `📢 ลูกค้าร้องเรียน: ${name}`, body: `${complaintLine(cp)}${cp.detail ? ` — ${cp.detail}` : ''}`, link: '/crm/complaints' })
+                const fu = !saved.chatFollowupId && complaintFollowup(cp, c, { today, reply: r.chat.reply, followups: await listLive('followups', [['customerId', '==', c.id]], 'dueDate', 'asc', 30).catch(() => []) })
+                if (fu) { saved.chatFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 นัดโทรแก้ไขวันนี้${fu.salesperson ? ` ให้ ${esc(fu.salesperson)}` : ''} แล้ว <a data-go="/crm/my-day">งานวันนี้</a>`) }
+              }
+            } catch (e) { miss(e, 'เรื่องร้องเรียน') }
+          }
           // (v1.0.2639) ลูกค้ามีคำถามค้างในแชต → นัดตอบวันนี้ (ขึ้นในงานวันนี้)
-          if (r.chat) {
+          if (r.chat && !saved.chatFollowupId) {
             try {
               const fu = chatFollowup(r.chat, c, { today, voice: it.kind === 'audio', followups: await listLive('followups', [['customerId', '==', c.id]], 'dueDate', 'asc', 30).catch(() => []) })
               if (fu) { saved.chatFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`📅 ${fu.type === 'call' ? 'นัดโทรตามหลังคุย' : 'นัดตอบแชต'}วันนี้ให้${fu.salesperson ? ` ${esc(fu.salesperson)}` : ''}แล้ว (ขึ้นในงานวันนี้) <a data-go="/crm/my-day">งานวันนี้</a>`) }
@@ -1127,7 +1143,7 @@ export default async function DocReaderPage(container) {
       if (saved.failed.length) saved.lines.push(`<span style="color:var(--warning);font-weight:700">⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')}</span> ${asked.length ? ' — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้' : ' <button class="btn btn-secondary btn-sm" data-act="retry-save">🔁 บันทึกใหม่ทั้งใบ</button>'}`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
-      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
       if (!isAuto || saved.failed.length) showToast(saved.failed.length ? '⚠️ บันทึกได้บางส่วน — ดูในการ์ด' : saved.needOk.length ? '✅ บันทึกแล้ว · บางส่วนรอผู้จัดการยืนยัน' : '✅ บันทึกแล้ว', saved.failed.length ? 'warning' : 'success')
       else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
@@ -1206,6 +1222,7 @@ export default async function DocReaderPage(container) {
     if (s.finFollowupId) await softDelete('followups', s.finFollowupId).catch(() => {})
     if (s.chatFollowupId) await softDelete('followups', s.chatFollowupId).catch(() => {})
     if (s.csatId) await softDelete('csat', s.csatId).catch(() => {})
+    if (s.complaintId) await softDelete('complaints', s.complaintId).catch(() => {})
     await undoPlates(s.plates)
     await undoBookingFills(s.bkFills)
     await undoPlanDates(s.planDates)
@@ -1945,6 +1962,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     for (const id of to.recvIds || []) await softDelete('vehicle_receiving', id).catch(() => {})
     if (to.chatFollowupId) await softDelete('followups', to.chatFollowupId).catch(() => {})
     if (to.csatId) await softDelete('csat', to.csatId).catch(() => {})
+    if (to.complaintId) await softDelete('complaints', to.complaintId).catch(() => {})
     for (const id of to.taskIds || []) await softDelete('tasks', id).catch(() => {})
     await undoPlates(to.plates)
     await undoBookingFills(to.bkFills)

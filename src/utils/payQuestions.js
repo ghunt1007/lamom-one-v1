@@ -3,6 +3,7 @@
 import { flatMonthly } from './installment.js'
 import { thaiNumerals } from './thaiNumerals.js'
 import { carLabel } from './carLabel.js'
+import { custAsk } from './custAsk.js'
 
 export const DEFAULT_RATE = 2.79
 const norm = s => String(s || '').toLowerCase().replace(/[\s\-_.]+/g, '')
@@ -76,6 +77,7 @@ export function realRates(banks = []) {
 }
 // (v1.0.1507) "ดอกเบี้ยไฟแนนซ์เท่าไหร่" / "ไฟแนนซ์ไหนดอกถูกสุด" / "เรทไฟแนนซ์ตอนนี้" → ตารางเรทจริงที่ตั้งไว้
 export function isRateQuestion(q) {
+  if (custAsk(q)?.topic === 'loan') return false // (v1.0.2874) "วิภาได้ดอกเบี้ยเท่าไหร่" = ถามของลูกค้าคนนี้
   const s = String(q || '')
   return s.length <= 70 && /ดอกเบี้ย|ดอก\s*(?:ถูก|ต่ำ|แพง|สูง)|เรท\s*(?:ไฟแนนซ์|ดอก|แบงค์|แบงก์|ธนาคาร)|อัตรา\s*ดอก/.test(s) && !/\d\s*(?:งวด|เดือน|%)|ดาวน์|ค่างวด|ผ่อน\s*(?:เดือนละ|งวดละ)|ตั้ง|แก้|เปลี่ยน|บันทึก|พิเศษ|โปร|แคมเปญ|ดอกเบี้ย\s*0/.test(s)
 }

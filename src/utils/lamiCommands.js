@@ -11,13 +11,14 @@
 import { contactNote } from './contactSync.js'
 import { englishShorthand } from './englishShorthand.js'
 import { custAsk } from './custAsk.js'
+import { complaintFromStory, complaintRecord } from './docComplaint.js'
 import { splitNameFirst, nameFirstDeliveryStory, parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
 import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
 import { mentionedCustomers } from './aiActions.js'
 import { suggestNextDue } from './nextFollowup.js'
-import { dmy } from './format.js'
+import { dmy, ymdBangkok } from './format.js'
 import { detectLeadIntent } from './searchIntent.js'
 
 // คำไทยต้องมี เป็น/ลูกค้า นำหน้า — กัน "เย็นนี้/ตอนเย็น/4 โมงเย็น" (เวลา) ถูกอ่านเป็น Cold
@@ -141,7 +142,8 @@ function storyNote(s, hits) {
   const st = splitNameFirst(s, hits)
   if (!st || st.many) return []
   const slip = /(?:โอน|จ่าย|วาง|ชำระ)\S{0,12}แล้ว/.test(st.rest) && !/ไม่/.test(st.rest)
-  return [{ kind: 'note', story: true, customer: st.c, text: st.rest.slice(0, 300), type: 'internal', label: `📝 จดไว้ที่ ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')}`, desc: st.rest.slice(0, 60) + (slip ? ' · 📸 มีรูปสลิป โยนให้ AI ระบบใส่ในใบจองให้' : /ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(st.rest) ? ' · ⚠️ โทรดูแลลูกค้าภายในวันนี้' : '') }]
+  const cpl = complaintFromStory(st.rest) // (v1.0.2874) เรื่องร้องเรียน → เปิดในหน้าเรื่องร้องเรียนด้วย
+  return [{ kind: 'note', story: true, ...(cpl ? { complaint: cpl } : {}), customer: st.c, text: st.rest.slice(0, 300), type: 'internal', label: `📝 จดไว้ที่ ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')}`, desc: st.rest.slice(0, 60) + (cpl ? ' · 📢 เปิดเรื่องร้องเรียนให้ด้วย' : slip ? ' · 📸 มีรูปสลิป โยนให้ AI ระบบใส่ในใบจองให้' : /ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(st.rest) ? ' · ⚠️ โทรดูแลลูกค้าภายในวันนี้' : '') }]
 }
 
 // q = ประโยคที่พิมพ์ · customers = ลูกค้าที่ผู้ใช้เห็น · คืนรายการคำสั่งที่ทำได้ (ว่าง = ไม่ใช่คำสั่ง ให้ AI ตอบตามปกติ)
@@ -459,6 +461,13 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
   }
   if (cmd.kind === 'note') {
     await db.createDoc('customer_notes', { customerId: c.id, customer: fullName(c), type: cmd.type || 'internal', text: cmd.text, staff: me, time: new Date().toISOString(), pinned: false, companyId: c.companyId ?? companyId ?? null })
+    if (cmd.complaint) {
+      let filters = []
+      try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }
+      const rows = await db.listDocs('complaints', filters, 'createdAt', 'desc', 300).catch(() => [])
+      const rec = complaintRecord(cmd.complaint, c, { today: ymdBangkok(new Date()), rows })
+      if (rec && !rec.dup) { await db.createDoc('complaints', { ...rec, via: 'lami', companyId: c.companyId ?? companyId ?? null }); return `📝 จดไว้ที่ ${fullName(c)} และเปิดเรื่องร้องเรียน "${cmd.complaint.subject}" แล้ว · โทรดูแลลูกค้าวันนี้ด้วยครับ` }
+    }
     return `📝 จดไว้ที่ ${fullName(c)} แล้ว`
   }
   if (cmd.kind === 'revive') {

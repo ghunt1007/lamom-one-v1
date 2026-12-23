@@ -35,6 +35,9 @@ import { bookingDataIssues, issueCount, rowLabel } from './bookingDataCheck.js'
 import { bookingYnColumn } from './bookingYn.js'
 import { thaiNumerals } from './thaiNumerals.js'
 import { collectText, saleTotals } from './saleDoc.js'
+import { docAskSpec } from './docAsk.js'
+import { leadTimeAsk } from './salesPhrase.js'
+import { waitingSlips, slipSum } from './paySlips.js'
 
 const has = (s, re) => re.test(s)
 // คำสั่งให้ทำ (นัด/บันทึก/สร้าง) ไม่ใช่คำถาม → ปล่อยให้ตัวสั่งงานจัดการ
@@ -109,6 +112,9 @@ export function parseOpsSpec(q) {
   // (v1.0.2722) "ฟิล์มราคาเท่าไหร่" / "ของแต่งมีอะไรบ้าง ราคา" → รายการของแต่งที่ใบเสนอราคาใช้ (ตอบทันที ไม่ใช้ AI)
   { const a = accQuestion(q); if (a) return { kind: 'acc', ...a } }
   if (isOwedQuestion(q)) return { kind: 'owed' } // (v1.0.2733)
+  { const d = docAskSpec(q); if (d) return d } // (v1.0.2874) เอกสารที่โยนให้ AI / สลิปรอตรวจ
+  { const m = modelEtaAsk(q); if (m) return { kind: 'incoming', ...m } }
+  { const lt = leadTimeAsk(q); if (lt) return { kind: 'leadtime', ...lt } } // (v1.0.2874) "จองวันนี้ได้รถเมื่อไหร่" เหมือน LINE
   // (v1.0.1914) "ใครทดลองขับแล้วยังไม่ได้ออกใบเสนอ" → ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน)
   { const z = String(q || '').replace(/\s+/g, '')
     if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' }
@@ -1466,7 +1472,23 @@ export function lateAnswer(rows, staff = [], leaves = [], { today }) {
 
 // (v1.0.1097) รถที่กำลังมา: สต็อกสถานะกำลังขนส่ง + ใบสั่งรถที่ยังไม่ถึง (ไม่นับร่าง/ยกเลิก)
 const ORD_TH = { ordered: '📤 สั่งแล้ว', confirmed: '✅ ยืนยันแล้ว', production: '🏭 กำลังผลิต', shipped: '🚢 กำลังขนส่ง' }
-export function incomingAnswer(vehicles, orders, { today }) {
+// (v1.0.2874) "S07 สีดำมาเมื่อไหร่" / "รถ S07 จะเข้าวันไหน" → เฉพาะรุ่น/สีนั้น
+export function modelEtaAsk(q) {
+  const m = String(q || '').trim().replace(/[?？]+$/, '').match(/^(?:รถ\s*)?((?:deepal|changan|aion|jaecoo|byd|mg)?\s*[A-Za-z][A-Za-z0-9+-]{0,14}(?:\s+(?:plus|max|pro|ultra|reev|bev|ev|l))?)\s*(?:สี\s*([ก-๙]{2,12}?))?\s*(?:จะ|กำลังจะ)?\s*(?:มา|เข้า|ถึง)(?:ถึง|ใหม่|อีก|โชว์รูม)?\s*(?:เมื่อไห?ร่?|เมื่อไร|วันไหน|ตอนไหน)$/i)
+  return m ? { model: m[1].trim(), color: m[2] || '' } : null
+}
+export function incomingAnswer(vehicles, orders, { today, model = '', color = '' }) {
+  let free = ''
+  if (model) {
+    const sq = v => String(v || '').toLowerCase().replace(/[\s-]+/g, ''), want = sq(model), name = model + (color ? ` สี${color}` : '')
+    const hit = x => sq(`${x.brand || ''}${x.model || ''}${x.variant || ''}`).includes(want) && (!color || !x.color || String(x.color).includes(color))
+    vehicles = (vehicles || []).filter(v => v && hit(v)); orders = (orders || []).filter(o => o && hit(o))
+    const n = alive(vehicles).filter(v => v.status === 'available').length
+    free = n ? `\n🚗 มีรถว่างในสต็อก ${name} แล้ว ${n} คัน` : `\n🚗 ตอนนี้ไม่มีรถว่างในสต็อก ${name}`
+    if (!alive(vehicles).some(v => v.status === 'transit') && !alive(orders).some(o => ORD_TH[o.status])) return { n: 0, text: `🚢 ยังไม่มี ${name} ที่กำลังมา (ไม่มีรถกำลังขนส่งหรือใบสั่งรถค้างในระบบ)${free}` }
+    const r = incomingAnswer(vehicles, orders, { today })
+    return { ...r, text: r.text.replace('รถที่กำลังมา', `${name} ที่กำลังมา`) + free }
+  }
   const transit = alive(vehicles).filter(v => v.status === 'transit')
   const ords = alive(orders).filter(o => ORD_TH[o.status]).sort((a, b) => String(a.expectedDate || '9').localeCompare(String(b.expectedDate || '9')))
   const qty = o => Math.max(1, Number(o.qty) || 1)
@@ -2381,6 +2403,11 @@ export const OPS_LINKS = {
   campaignbest: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   mycust: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   leadmodel: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
+  custbudget: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
+  collect: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  slipwait: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  findocswho: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' },
+  docask: { path: '/ai/doc-reader', label: '📥 เปิดหน้าโยนเอกสารให้ AI' },
   nophone: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   topscore: { path: '/ai/lead-scoring', label: '🎯 เปิดหน้า Lead Scoring' },
   finbank: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
@@ -2501,6 +2528,7 @@ export function boothShiftAnswer(events = [], { today, day = 'week', wd = -1, ne
 // (v1.0.1526) คำค้นในโน้ตลูกค้า — เฉพาะรูปประโยคที่ชัดว่าถามหาโน้ต (ไม่เดาจากประโยคทั่วไป)
 export function noteSearchTerm(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '')
+  if (/(?:ตอบ|พูด|แก้|รับมือ).{0,6}(?:ยังไง|อย่างไร|ว่าอะไร|ว่าไง)/.test(s)) return '' // (v1.0.2874) "ลูกค้าบอกว่าแพงตอบยังไง" = ขอคำตอบ ไม่ใช่ค้นโน้ต
   const m = s.match(/^(?:ลูกค้า|ใคร|คน)\s*(?:ที่|คนไหน)?\s*(?:จด|โน้ต|โน๊ต|บันทึก)\s*(?:ไว้)?\s*ว่า\s*(.+)$/)
     || s.match(/^(?:ค้น|หา)\s*(?:ใน)?\s*(?:โน้ต|โน๊ต|note)\s*(?:ลูกค้า)?\s*(?:ว่า|คำว่า)?\s*(.+)$/i)
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:พูด|บอก)\s*(?:ไว้)?\s*ว่า\s*(.+)$/)
@@ -2585,6 +2613,16 @@ export function custBudgetAnswer(customers, { min = 0, max = 0 } = {}) {
   const miss = live.length - known.length, tip = miss ? `ℹ️ อีก ${miss} คนยังไม่ได้บันทึกงบ — พิมพ์ "วิภางบ 8 แสน" ระบบเก็บให้` : ''
   if (!list.length) return { n: 0, text: [`💰 ไม่มีลูกค้าที่กำลังตามอยู่และ${what}`, tip].filter(Boolean).join('\n') }
   return { n: list.length, text: [`💰 ลูกค้าที่${what} ${list.length} คน`, ...list.slice(0, MAX).map(c => `• ${nm(c)} · ${baht(bud(c))}${c.interestedModel ? ' · ' + c.interestedModel : ''}${c.temperature ? ' · ' + c.temperature.toUpperCase() : ''}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}`), ...more(list.length), tip].filter(Boolean).join('\n') }
+}
+
+// (v1.0.2874) "สลิปที่รอตรวจมีกี่ใบ" → ใบจองที่ส่งสลิปแล้ว การเงินยังไม่ยืนยัน (รอนานสุดก่อน)
+export function slipWaitAnswer(bookings, { today = '' } = {}) {
+  const rows = alive(bookings).filter(b => b.paymentVerifyStatus === 'รอการเงินยืนยัน').map(b => ({ b, at: String(b.paymentVerifyRequestedAt || '').slice(0, 10), n: waitingSlips(b).length || 1, sum: slipSum(waitingSlips(b)) || Number(b.bookingDeposit) || 0 }))
+    .sort((a, b) => (a.at || '9999').localeCompare(b.at || '9999'))
+  if (!rows.length) return { n: 0, text: '✅ ไม่มีสลิปที่รอการเงินตรวจ' }
+  const days = r => { const n = r.at && today ? Math.round((Date.parse(today) - Date.parse(r.at)) / 864e5) : 0; return n > 0 ? ` · รอ ${n} วัน` : ' · วันนี้' }
+  return { n: rows.length, text: [`💸 สลิปรอการเงินตรวจ ${rows.reduce((t, r) => t + r.n, 0)} ใบ (${rows.length} ลูกค้า) รวม ฿${Math.round(rows.reduce((t, r) => t + r.sum, 0)).toLocaleString('en-US')}`,
+    ...rows.slice(0, MAX).map(r => `• ${String(r.b.custName || '').trim() || 'ลูกค้า'}${r.b.model ? ' · ' + r.b.model : ''}${r.sum ? ` · ฿${Math.round(r.sum).toLocaleString('en-US')}` : ''}${days(r)}`), ...more(rows.length)].join('\n') }
 }
 
 // (v1.0.2873) "ใครค้างเงินวันรับรถ" / "คันไหนต้องเก็บเงินเพิ่ม" → ใบจองที่ยังไม่ส่งมอบและยังมียอดต้องเก็บ เรียงวันรับรถ
