@@ -3,7 +3,7 @@ import { deflateRawSync } from 'node:zlib'
 import {
   fileKind, unsupportedReason, zipEntries, docxText, pptxText, docxXmlToText, sheetsToText, cellText, parseDocReply,
   maskSensitive, knowledgeContent, customerNoteText, defaultSavePlan, pickCustomerForDoc, finDocSaid, docReaderPrompt, hintFromName, xmlDecode,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName, receiptClaim, receiptClaimDup, receiptLine, repairJson, stockListPlan, stockListLines, receivingRows, stockMatchNotice, docOwnerNotice, chatFollowup,
+  docNewCustomer, chatMoney, tdFormDrive, planVinFills, deliveryPlanCheck, docHash, previousRead, programsToClose, newCustomerFromDoc, xlsxText, docHistMatch, mergeImageGroups, mergedName, receiptClaim, receiptClaimDup, receiptLine, repairJson, stockListPlan, stockListLines, receivingRows, stockMatchNotice, docOwnerNotice, chatFollowup,
 } from './docReader.js'
 import { matchDocNames, docsFor } from './finDocList.js'
 
@@ -924,5 +924,40 @@ describe('v1.0.2656 chunkText', () => {
     expect(p[1].split('\n').slice(0, 2)).toEqual(['=== ชีต: ราคา (900 แถว) ===', 'รุ่น | ราคา'])
     expect(chunkText('สั้น')).toEqual(['สั้น'])
     expect(chunkText(rows, 4000, 2).length).toBe(2)
+  })
+})
+
+describe('docNewCustomer (v1.0.2905)', () => {
+  const res = { category: 'chat_capture', customer: { name: 'คุณสมใจ ใหม่มาก', phone: '+66 89-555-1234', income: 45000 }, chat: { model: 'S05', interest: 'hot' } }
+  it('ชื่อ+มือถือครบ และไม่มีใครคล้ายในระบบ → เพิ่มลูกค้าใหม่ให้', () => {
+    expect(docNewCustomer(res, { candidates: [] })).toMatchObject({ name: 'สมใจ ใหม่มาก', phone: '0895551234', model: 'S05', hot: true, followups: true, extra: { monthlyIncome: 45000 } })
+    expect(docNewCustomer({ ...res, category: 'rival_quote', chat: null, models: ['Atto 3'] }, null).model).toBe('')
+  })
+  it('มีคนคล้าย / เบอร์ไม่ครบ / ไม่มีชื่อ / ไม่ใช่เอกสารลูกค้า → ไม่เพิ่มเอง', () => {
+    expect(docNewCustomer(res, { candidates: [{ id: 'a' }] })).toBe(null)
+    expect(docNewCustomer({ ...res, customer: { name: 'สมใจ', phone: '08955' } }, null)).toBe(null)
+    expect(docNewCustomer({ ...res, customer: { name: '', phone: '0895551234' } }, null)).toBe(null)
+    expect(docNewCustomer({ ...res, category: 'lead_list' }, null)).toBe(null)
+  })
+})
+
+describe('v1.0.2905: ค่างวดในแชต / นัดลองขับจากใบ / เลขถังจากตารางส่งมอบ', () => {
+  it('chatMoney: ผ่อนไหวต่อเดือน ไม่ใช่งบซื้อรถ', () => {
+    expect(chatMoney(12000, 0)).toEqual({ budget: 0, monthly: 12000 })
+    expect(chatMoney(900000, 15000)).toEqual({ budget: 900000, monthly: 15000 })
+    expect(chatMoney(0, 0)).toEqual({ budget: 0 })
+  })
+  it('tdFormDrive: ครบ = ลงนัด · ขาดเวลา/เวลาชน = ไม่ลงเอง', () => {
+    const c = { id: 'c1', firstName: 'สมใจ', lastName: 'ใหม่', phone: '0895551234', assignedTo: 'บี' }, td = { date: '2026-12-24', time: '14:00', model: 'S05', signed: true }, o = { today: '2026-12-23', staff: 'ซี' }
+    expect(tdFormDrive(td, c, [], o)).toMatchObject({ customerId: 'c1', staff: 'บี', status: 'scheduled', formSigned: true, time: '14:00' })
+    expect(tdFormDrive({ ...td, time: '' }, c, [], o)).toBe(null)
+    expect(tdFormDrive(td, c, [{ date: '2026-12-24', time: '14:00', status: 'scheduled' }], o)).toBe(null)
+    expect(tdFormDrive({ ...td, date: '2020-12-24' }, c, [], o)).toBe(null)
+  })
+  it('planVinFills: เติมเฉพาะใบที่ยังว่าง และเลขยังไม่มีใครใช้', () => {
+    const vin = 'LVTDB7654321AAA01', b = { id: 'b1', custName: 'สมใจ ใหม่', status: 'จอง' }
+    const dp = deliveryPlanCheck([{ custName: 'สมใจ ใหม่', vin, date: '2026-12-29' }], [b])
+    expect(planVinFills(dp, [b])).toEqual([{ b, fill: { vin } }])
+    expect(planVinFills(dp, [b, { id: 'b2', vin, status: 'จอง' }])).toEqual([])
   })
 })
