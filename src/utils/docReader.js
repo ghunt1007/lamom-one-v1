@@ -63,6 +63,7 @@ import { cleanBookingRows } from './bookingListDoc.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
+import { bestCar } from './bookingMatch.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'aiff', 'aif', 'amr', '3gp', 'weba']
@@ -1325,7 +1326,9 @@ export function slipBookingPlan(slip, c, bookings = [], { today = '' } = {}) {
   const open = mine.filter(b => b.paymentVerifyStatus !== 'ยืนยันแล้ว')
   const amt = Number(slip.amount) || 0
   const hit = x => amt > 0 && [Number(x.bookingDeposit) || 0, Number(x.down) || 0].some(v => v > 0 && Math.abs(v - amt) < 1)
-  const pick = open.find(hit) || (open.length === 1 ? open[0] : null)
+  // (v1.0.2839) จองหลายคันเงินจองเท่ากัน: สลิปใหม่ลงใบที่ยังไม่มีสลิปก่อน ไม่ทับสลิปของคันแรก (สลิปเดิมส่งซ้ำ → ใบเดิม)
+  const hits = open.filter(hit), same = slip.ref ? hits.find(x => x.paymentSlip?.ref === slip.ref) : null
+  const pick = same || hits.find(x => !x.paymentSlip) || hits[0] || (open.length === 1 ? open[0] : null)
   if (!pick) return { booking: null, data: null, before: null, verified: mine.length > 0 && !open.length, many: open.length > 1 }
   const data = { paymentVerifyStatus: 'รอการเงินยืนยัน', paymentVerifyRequestedAt: pick.paymentVerifyRequestedAt && pick.paymentVerifyStatus === 'รอการเงินยืนยัน' ? pick.paymentVerifyRequestedAt : today,
     paymentSlip: { amount: amt, paidAt: slip.paidAt || '', bank: slip.bank || '', ref: slip.ref || '', toName: slip.toName || '', via: 'ai-doc' } }
@@ -1954,7 +1957,7 @@ export function bookingFormCheck(bf, c, bookings = []) {
   if (!b && c) {
     const mine = live.filter(x => !['ถอนจอง', 'ยกเลิก'].includes(x.status) && ((x.customerId && x.customerId === c.id) || (p9(c.phone).length === 9 && p9(x.phone || x.custPhone) === p9(c.phone)) || (full && nm(x.custName) === full)))
       .sort((a, z) => String(z.bookingDate || '').localeCompare(String(a.bookingDate || '')))
-    b = mine[0] || null
+    b = bestCar(mine, bf, x => bookingColor(x) && colorMatch(bf.color, bookingColor(x)))
   }
   if (!b) return { booking: null, diffs: [] }
   const diffs = []
@@ -1986,8 +1989,8 @@ export function deliveryFormCheck(dv, c, bookings = []) {
   if (!b && vin.length >= 11) b = live.find(x => { const v = vinK(x.vin); return v.length >= 11 && (v === vin || v.endsWith(vin) || vin.endsWith(v)) }) || null
   if (!b && c) {
     const full = nm([c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || '')
-    b = live.filter(x => !isCancelled(x) && ((x.customerId && x.customerId === c.id) || (p9(c.phone).length === 9 && p9(x.phone || x.custPhone) === p9(c.phone)) || (full && nm(x.custName) === full)))
-      .sort((a, z) => (isDelivered(a) ? 1 : 0) - (isDelivered(z) ? 1 : 0) || String(z.bookingDate || '').localeCompare(String(a.bookingDate || '')))[0] || null
+    b = bestCar(live.filter(x => !isCancelled(x) && ((x.customerId && x.customerId === c.id) || (p9(c.phone).length === 9 && p9(x.phone || x.custPhone) === p9(c.phone)) || (full && nm(x.custName) === full)))
+      .sort((a, z) => (isDelivered(a) ? 1 : 0) - (isDelivered(z) ? 1 : 0) || String(z.bookingDate || '').localeCompare(String(a.bookingDate || ''))), dv, x => bookingColor(x) && colorMatch(dv.color, bookingColor(x)))
   }
   if (!b) return { booking: null, delivered: false, diffs: [] }
   const diffs = []

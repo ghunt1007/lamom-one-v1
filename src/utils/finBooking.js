@@ -5,11 +5,11 @@
 import { FIN_PASSED_STATUSES, isCashBooking } from './finance.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
 import { matchBankOption } from './finDocList.js'
-import { openBookingOf } from './bookingMatch.js'
+import { openBookingsOf, bestCar } from './bookingMatch.js'
 
 const DAY = /^\d{4}-\d{2}-\d{2}/
 const EARLY = ['', 'รอส่ง', 'รอผล']
-export const FIN_BOOKING_FIELDS = ['bookingNo', 'custName', 'customerId', 'phone', 'custPhone', 'status', 'finStatus', 'financeCo', 'approveDate', 'submitDate', 'financeAmount', 'finRecheck', 'rightsOnly', 'deleted']
+export const FIN_BOOKING_FIELDS = ['bookingNo', 'custName', 'customerId', 'phone', 'custPhone', 'status', 'finStatus', 'financeCo', 'approveDate', 'submitDate', 'financeAmount', 'brand', 'model', 'variant', 'finRecheck', 'rightsOnly', 'deleted']
 const sameBank = (a, b) => !a || !b || String(a).trim() === String(b).trim() || !!matchBankOption(a, [b]) || !!matchBankOption(b, [a])
 const tel = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
 const sameCust = (a, b) => (a.customerId && b.customerId) ? a.customerId === b.customerId : !!tel(a.phone) && tel(a.phone) === tel(b.phone)
@@ -18,7 +18,11 @@ const sameCust = (a, b) => (a.customerId && b.customerId) ? a.customerId === b.c
 export function bookingOfFinApp(app = {}, c = {}, bookings = []) {
   const live = (bookings || []).filter(b => b && !b.deleted && !b.rightsOnly)
   const linked = app?.bookingId ? live.find(b => b.id === app.bookingId && !isCancelled(b)) : null // ใบเดิมถอนไปแล้ว → หาใบใหม่ของลูกค้าคนเดียวกัน (v1.0.2795)
-  return linked || openBookingOf({ customerId: app?.customerId || c?.id, phone: app?.phone || c?.phone }, live)
+  if (linked) return linked
+  const mine = openBookingsOf({ customerId: app?.customerId || c?.id, phone: app?.phone || c?.phone }, live)
+  // (v1.0.2839) จองหลายคัน: ใบที่ใช้ไฟแนนซ์เจ้านี้/ยอดจัดเท่ากันมาก่อน แล้วดูว่ารุ่นตรงใบยื่นไหม
+  const near = b => (app?.bank && b.financeCo && sameBank(b.financeCo, app.bank) ? 2 : 0) + (Number(app?.loanAmount) > 0 && Math.abs(Number(app.loanAmount) - Number(b.financeAmount)) < 1 ? 1 : 0)
+  return bestCar(mine.length > 1 ? [...mine].sort((x, y) => near(y) - near(x)) : mine, app?.vehicle)
 }
 
 /** result: approved | rejected | submitted · คืน { booking, patch, before } หรือ null (ไม่ต้องแก้ใบจอง) */
