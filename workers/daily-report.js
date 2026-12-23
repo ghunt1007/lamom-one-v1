@@ -1421,14 +1421,14 @@ async function handleLineWebhook(request, env, cors) {
           let mine = isOwner ? () => true : (r, who) => normSalesName(r?.[who]) === normSalesName(me.name)
           // (v1.0.1677) เจ้าของถามเจาะเซลส์ "ลูกค้าของวิภากี่คน" / "วิภามีลูกค้า hot ใครบ้าง" → เฉพาะของคนนั้น (เดิมได้ของทั้งโชว์รูม)
           let head = ''
-          if (isOwner && cmd.kind !== 'apptday') {
+          if (isOwner && !['apptday', 'custappt'].includes(cmd.kind)) {
             const names = Object.entries(def.cols).filter(([, who]) => who).flatMap(([c, who]) => (raw[c] || []).map(r => r?.[who]))
             const seller = names.length ? findSeller(cmd.q || '', names) : ''
             if (seller) { mine = (r, who) => normSalesName(r?.[who]) === normSalesName(seller); head = `👤 ${seller}\n` }
           }
           // (v1.0.1681) ถามชื่อคนที่ไม่ใช่เซลส์ ("ลูกค้าของ<ชื่อที่ไม่มี>") → ตอบแบบคำถามที่ไม่เข้าใจ ไม่ใช่ตอบของทั้งร้าน
-          if (cmd.spec?.who && isOwner && !head) throw Object.assign(new Error('noseller'), { noseller: true })
-          if (cmd.spec?.who && !isOwner && !findSeller(cmd.q || '', [me.name])) throw Object.assign(new Error('locked'), { locked: true })
+          if (cmd.spec?.who && isOwner && !head && !['apptday', 'custappt'].includes(cmd.kind)) throw Object.assign(new Error('noseller'), { noseller: true })
+          if (cmd.spec?.who && !isOwner && !['apptday', 'custappt'].includes(cmd.kind) && !findSeller(cmd.q || '', [me.name])) throw Object.assign(new Error('locked'), { locked: true })
           const ans = lineOpsAnswer(cmd.kind, cmd.spec || {}, raw, todayBangkok(), mine, cmd.q || '')
           reply = clipLine(ans ? head + ans : 'ℹ️ ยังไม่มีข้อมูลสำหรับคำถามนี้ครับ')
         } catch (e) { if (e?.noseller) { cmd.type = 'none'; otherMessage = true } else if (e?.locked) { reply = '🔒 ดูได้เฉพาะของตัวเองครับ' } else { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' } }
@@ -2494,7 +2494,7 @@ export function parseLineCommand(text) {
   // (v1.0.2072) "พรุ่งนี้โทรหาวิภา" / "เตือนฉันโทรวิภาเสาร์นี้ บ่าย 2" / "อย่าลืมโทรวิภา" → นัดติดตาม
   // (v1.0.2867) ประโยคที่เซลส์พิมพ์จริง → คำสั่งที่มีอยู่แล้ว + คำถามใหม่
   if (!/\n/.test(t)) {
-    { const a = custAsk(t); if (a?.topic === 'last' || a?.topic === 'td') return { type: 'find', q: a.who, ask: a.topic } } // (v1.0.2880) ก่อนคำสั่ง "โทรหา" / "ทดลองขับ"
+    { const a = custAsk(t); if (['last', 'td', 'delivery'].includes(a?.topic)) return { type: 'find', q: a.who, ask: a.topic } } // (v1.0.2880) ก่อนคำสั่ง "โทรหา" / "ทดลองขับ"
     { const d = parseDraftAsk(t); if (d) return { type: 'draft', ...d } } // (v1.0.2868) ให้ AI ร่างข้อความ/คำตอบลูกค้า
     if (isBankAccountAsk(t)) return { type: 'bankacct' }
     { const h = howtoAsk(t); if (h) return { type: 'howto', what: h } } // (v1.0.2884) ขั้นตอนจอง/เอกสารซื้อสด/วันรับรถ

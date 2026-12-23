@@ -18,7 +18,7 @@ const LOAN_ASK = /(?:ยอดจัด|จัดไฟแนนซ์|ยอด
 const DOWN_TERM = /ดาวน์\s*\d.*\d\s*งวด|\d\s*งวด.*ดาวน์\s*\d/
 export function maybePayQuestion(q) {
   const s = String(q || '')
-  return s.length <= 90 && (INTENT.test(s) || (DOWN_TERM.test(s) && !/เสนอ|แก้|อนุมัติ|จอง/.test(s)) || (LOAN_ASK.test(s) && /\d\s*(?:งวด|เดือน|ปี)/.test(s))) && !/ค่าไฟ|ภาษี|สนใจ|โทร|แล้ว|นัด|จด |บันทึก|ลูกค้า|ลีด|ใคร|ไม่ผ่าน|ค้างชำระ|พนักงาน|เงินกู้|เบิก/.test(s)
+  return s.length <= 90 && (INTENT.test(s) || (DOWN_TERM.test(s) && !/เสนอ|แก้|อนุมัติ|จอง/.test(s)) || (LOAN_ASK.test(s) && /\d\s*(?:งวด|เดือน|ปี)/.test(s))) && !/ค่าไฟ|น้ำมัน|ภาษี|สนใจ|โทร|แล้ว|นัด|จด |บันทึก|ลูกค้า|ลีด|ใคร|ไม่ผ่าน|ค้างชำระ|พนักงาน|เงินกู้|เบิก/.test(s)
 }
 
 const num = s => Number(String(s).replace(/,/g, ''))
@@ -33,9 +33,9 @@ export function parsePaySpec(q, vehicles = []) {
   if (months != null && (months < 12 || months > 120)) return null
   const rm = s.match(/ดอก(?:เบี้ย)?\s*(\d{1,2}(?:\.\d+)?)\s*%?/) || s.match(/ผ่อน\s*(0)\s*%/)
   const rate = rm ? +rm[1] : null
-  const dp = s.match(/ดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%/)
-  const dl = s.match(/ดาวน์\s*(\d+(?:\.\d+)?)\s*(แสน|หมื่น|ล้าน|k|K)(?![A-Za-z])/) // (v1.0.2019) + 150k
-  const da = s.match(/ดาวน์\s*(\d{1,3}(?:,\d{3})+|\d{4,8})(?!\s*%)/)
+  const dp = s.match(/ดาวน์(?:ได้|ไหว|ไว้|แค่|ประมาณ|สัก|ราว|ๆ|\s)*(\d{1,2}(?:\.\d+)?)\s*%/)
+  const dl = s.match(/ดาวน์(?:ได้|ไหว|ไว้|แค่|ประมาณ|สัก|ราว|ๆ|\s)*(\d+(?:\.\d+)?)\s*(แสน|หมื่น|ล้าน|k|K)(?![A-Za-z])/) // (v1.0.2019) + 150k
+  const da = s.match(/ดาวน์(?:ได้|ไหว|ไว้|แค่|ประมาณ|สัก|ราว|ๆ|\s)*(\d{1,3}(?:,\d{3})+|\d{4,8})(?!\s*%)/)
   const downAmt = dl ? +dl[1] * { แสน: 1e5, หมื่น: 1e4, ล้าน: 1e6, k: 1e3, K: 1e3 }[dl[2]] : da ? num(da[1]) : null
   // ราคา: ตัวเลขที่พิมพ์มา (ไม่ใช่ตัวเลขหลังคำว่าดาวน์) หรือราคาจากฐานข้อมูลรุ่นรถ
   // (v1.0.2869) "ลด 50000" หักจากราคาก่อนคิด (เดิมไม่หัก ค่างวดสูงเกินจริง) · "ไม่มีดาวน์/ฟรีดาวน์" = 0%
@@ -43,7 +43,7 @@ export function parsePaySpec(q, vehicles = []) {
   const cut = dcM ? Math.round(num(dcM[1]) * ({ พัน: 1e3, หมื่น: 1e4, แสน: 1e5, k: 1e3 }[String(dcM[2] || '').toLowerCase()] || 1)) : 0
   const noDown = !dp && downAmt == null && /(?:ไม่มี|ไม่ต้อง|ไม่|ฟรี)\s*(?:เงิน)?\s*ดาวน์|ดาวน์\s*0(?!\d)/.test(s)
     || (!dp && downAmt == null && LOAN_ASK.test(s)) // (v1.0.2880) "ยอดจัด 800000 60 งวด" = หักดาวน์แล้ว (เดิมหักดาวน์ซ้ำ)
-  const rest = s.replace(/ดาวน์\s*[\d,.]+\s*(?:แสน|หมื่น|ล้าน|%|k(?![A-Za-z]))?/i, ' ').replace(dcM ? dcM[0] : '\u0000', ' ')
+  const rest = s.replace(/ดาวน์(?:ได้|ไหว|ไว้|แค่|ประมาณ|สัก|ราว|ๆ|\s)*[\d,.]+\s*(?:แสน|หมื่น|ล้าน|%|k(?![A-Za-z]))?/i, ' ').replace(dcM ? dcM[0] : '\u0000', ' ')
   const pl = rest.match(/(\d+(?:\.\d+)?)\s*ล้าน/) || LOAN_ASK.test(s) && rest.match(/(\d+(?:\.\d+)?)\s*(แสน)/), pa = rest.match(/(\d{1,3}(?:,\d{3})+|\d{6,8})/)
   let price = pl ? Math.round(+pl[1] * (pl[2] ? 1e5 : 1e6)) : pa ? num(pa[1]) : null
   let car = ''
@@ -182,6 +182,8 @@ export function loanCalcQuery(spec) {
 export function parsePayCustomer(t = '') {
   const s = String(t).trim().replace(/\s*(?:ครับ|ค่ะ|คะ|นะ)$/, '').replace(/^ลูกค้า\s*/, '')
   let m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:จะ)?(?:ผ่อน|ค่างวด)(?!ได้|ไม่|ผ่าน)(.*)$/)
+  // (v1.0.2911) "วิภาดาวน์ได้แสนนึง ผ่อนเท่าไหร่" (บอกดาวน์ก่อนผ่อน)
+  if (!m) { const d = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:มี|จะ|ขอ|วาง)*\s*(?:เงิน)?(ดาวน์(?:ได้|ไหว|ไว้|แค่|ประมาณ|สัก|ราว|ๆ|\s)*[\d,.]+\s*(?:แสน|หมื่น|ล้าน|%)?.*?)\s*(?:ต้อง|จะ)?(?:ผ่อน|ค่างวด)(.*)$/); if (d) m = [d[0], d[1], `${d[2]} ${d[3]}`] }
   if (!m) m = s.match(/^(?:คิด)?(?:ผ่อน|ค่างวด)(?:ของ|ให้)?\s*(?:คุณ\s*)?([^\s\d]{2,20})(?:\s+(.*))?$/)
   if (!m) return null
   const q = m[1]

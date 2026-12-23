@@ -789,6 +789,11 @@ export async function loadOpsAnswer(q, customersPromise) {
     else res = oq.debtAnswer(await listDocs('debt_settlements', f, 'oldest', 'asc', 500).catch(() => []))
   } else if (spec.kind === 'nomodel') {
     res = oq.noModelAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
+  } else if (spec.kind === 'custappt') {
+    const [appts, drives, fus, customers] = await Promise.all([listDocs('appointments', f, 'date', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 300).catch(() => []),
+      listDocs('followups', [...f, ['status', '==', 'pending']], 'dueDate', 'asc', 3000).catch(() => []), customersPromise || visibleCustomersForCommands()])
+    res = oq.custApptAnswer(spec.who, { customers: (customers || []).filter(c => c && mine(c.assignedTo, c)), followups: fus, appointments: appts, test_drives: drives }, today)
+    if (!res) return null
   } else if (spec.kind === 'apptday') {
     const { followupWindowFilters } = await import('./customerFollowups.js')
     const [appts, drives, fus, customers] = await Promise.all([listDocs('appointments', f, 'date', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 300).catch(() => []),
@@ -801,7 +806,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (spec.who) {
       const { findSeller } = await import('./monthBrief.js')
       seller = findSeller(q, [...ap.map(a => a.salesperson), ...dr.map(t => t.staff), ...(customers || []).filter(c => c && mine(c.assignedTo, c)).map(c => c.assignedTo)])
-      if (!seller) res = { n: 0, text: `👤 ไม่พบเซลส์ชื่อ "${spec.who}" ในนัดหรือลูกค้าที่คุณดูได้ — ลองพิมพ์ชื่อให้ตรงกับในระบบ` }
+      if (!seller) res = oq.custApptAnswer(spec.who, { customers: (customers || []).filter(c => c && mine(c.assignedTo, c)), followups: fus, appointments: appts, test_drives: drives }, today) || { n: 0, text: `👤 ไม่พบเซลส์ชื่อ "${spec.who}" ในนัดหรือลูกค้าที่คุณดูได้ — ลองพิมพ์ชื่อให้ตรงกับในระบบ` }
       else { const eq = n => String(n || '').trim() === seller; ap = ap.filter(a => eq(a.salesperson)); dr = dr.filter(t => eq(t.staff)) }
     }
     if (!res) {
@@ -943,7 +948,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     const [customers, quotes] = await Promise.all([customersPromise || visibleCustomersForCommands(), listDocs('quotations', f, 'createdDate', 'desc', 3000).catch(() => [])])
     res = oq.noQuoteAnswer((customers || []).filter(c => mine(c.assignedTo, c)), quotes, { hot: !!spec.hot })
   } else if (spec.kind === 'bookmodel') {
-    res = oq.bookingsByModelAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, model: spec.model, period: spec.period })
+    res = oq.bookingsByModelAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, model: spec.model, period: spec.period, color: spec.color })
   } else if (spec.kind === 'notd') {
     const [customers, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listDocs('test_drives', f, 'date', 'desc', 2000).catch(() => [])])
     res = oq.noTestDriveAnswer((customers || []).filter(c => mine(c.assignedTo, c)), drives, { model: spec.model, temp: spec.temp })
