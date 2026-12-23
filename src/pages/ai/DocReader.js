@@ -18,6 +18,7 @@ import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
 import { reviveIfLost, openBookingOf, vinOwner, syncStockForBookings, releaseSwappedVin } from '../../utils/bookingSync.js'
 import { paperBookingPrefill, slipBookingPrefill, finBookingPrefill, PAPER_BOOKING_KEY } from '../../utils/paperBooking.js'
 import { listLive, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
+import { removeSlipPatch } from '../../utils/paySlips.js'
 import { readFresh, undoPatch } from '../../utils/freshEdit.js'
 import { showToast, getState } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
@@ -161,6 +162,14 @@ const CSS = `
 // (v1.0.2761) เปิดเมนูอื่นตอนยังอ่านไม่ครบ → จำไฟล์ที่เหลือไว้ในหน่วยความจำ (ไม่ส่งไปไหน) กลับมาหน้านี้อ่านต่อให้เอง
 let unfinished = null // { key: ผู้ใช้ + ลูกค้าที่ผูกไว้, get: () => รายการ }
 const leftOver = x => x.file && (x.status === 'wait' || (x.status === 'error' && x.net))
+
+// (v1.0.2840) ยกเลิกสลิป: เอาออกเฉพาะใบนี้ ไม่ย้อนสลิปอื่นที่ตามมาหรือที่การเงินยืนยันแล้ว
+async function undoSlip(u) {
+  try {
+    const patch = removeSlipPatch(u.slip ? await readDoc('bookings', u.id) : null, u.slip, u.before)
+    if (patch) await updateDocData('bookings', u.id, patch)
+  } catch { /* ข้าม */ }
+}
 
 export default async function DocReaderPage(container) {
   const myGen = container.__routerGen
@@ -894,7 +903,7 @@ export default async function DocReaderPage(container) {
               const sp = slipBookingPlan(r.slip, c, await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(orFail), { today })
               if (sp?.booking) {
                 await updateDocData('bookings', sp.booking.id, sp.data)
-                saved.slip = { id: sp.booking.id, before: sp.before }
+                saved.slip = { id: sp.booking.id, before: sp.before, slip: sp.data.paymentSlip }
                 saved.lines.push(`${esc(slipDoneLine(sp, name))} <a data-go="/crm/bookings?id=${esc(sp.booking.id)}">เปิดใบจอง</a>`)
                 notifyTeam({ type: 'finance', title: '💸 เซลส์แจ้งตรวจสอบยอดโอน (เงินจอง/ดาวน์)', body: `${name} ใบจอง ${sp.booking.bookingNo || ''} · ${slipLine(r.slip)} — กรุณาตรวจสอบว่ามีเงินเข้าบัญชีจริงแล้วยืนยันให้เซลส์`, link: '/finance/refund', roles: ['finance'] }).catch(() => {})
               } else if (sp?.verified) saved.lines.push(`ℹ️ การเงินยืนยันยอดโอนใบจองของ ${esc(name)} ไปแล้ว — เก็บสลิปไว้ในแฟ้ม`)
@@ -1129,7 +1138,7 @@ export default async function DocReaderPage(container) {
       await updateDocData('finance_applications', s.finApp.id, { documents }).catch(() => {})
     }
     if (s.tdForm?.id) await updateDocData('test_drives', s.tdForm.id, { formSigned: null, formAt: null }).catch(() => {})
-    if (s.slip?.id) await updateDocData('bookings', s.slip.id, s.slip.before).catch(() => {})
+    if (s.slip?.id) await undoSlip(s.slip)
     if (s.insId) await softDelete('insurance_renewals', s.insId).catch(() => {})
     if (s.insPatch?.id) await updateDocData('insurance_renewals', s.insPatch.id, s.insPatch.before).catch(() => {})
     if (s.finFollowupId) await softDelete('followups', s.finFollowupId).catch(() => {})
@@ -1862,7 +1871,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (to.budget?.id && to.budget.before && isManager) await updateDocData('sales_budgets', to.budget.id, to.budget.before).catch(() => {})
     if (to.insId) await softDelete('insurance_renewals', to.insId).catch(() => {})
     if (to.insPatch?.id && to.insPatch.before) await updateDocData('insurance_renewals', to.insPatch.id, to.insPatch.before).catch(() => {})
-    if (to.slip?.id && to.slip.before) await updateDocData('bookings', to.slip.id, to.slip.before).catch(() => {})
+    if (to.slip?.id && to.slip.before) await undoSlip(to.slip)
     if (to.finResult?.followupId) await softDelete('followups', to.finResult.followupId).catch(() => {})
     await undoFinBooking(to.finResult?.booking)
     if (to.finResult?.id && to.finResult.before) await updateDocData('finance_applications', to.finResult.id, to.finResult.before).catch(() => {})

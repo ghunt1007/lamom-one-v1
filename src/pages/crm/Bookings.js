@@ -41,6 +41,7 @@ import { afterSheetStatus, sheetStatusExtra, sheetStatusNote } from '../../utils
 import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } from '../../utils/afterSales.js'
 import { closeAutoLeadFollowups, closeQuoteFollowupsFor, settleAfterBooking } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
+import { paidSlipsText } from '../../utils/paySlips.js'
 import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave, vinOwner, releaseSwappedVin, onePerVin, markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
 import { askDeliveryIncome, needsIncome, statusDatePatch, DELIVERED_STATUSES } from '../../utils/deliveryIncome.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
@@ -1753,7 +1754,7 @@ export default async function BookingsPage(container) {
         (depositAmt(b) > 0 && !b.rightsOnly && b.status !== 'ถอนจอง' ? (function () {
           const ps = b.paymentVerifyStatus
           return sec('💸 การตรวจสอบยอดโอน (เงินจอง/ดาวน์)') + (
-            ps === 'ยืนยันแล้ว' ? '<div style="font-size:0.78rem;color:var(--success);font-weight:700">✅ การเงินยืนยันแล้วว่ามีเงินโอนเข้ามาจริง' + (b.paymentVerifiedAt ? ' (' + formatDate(b.paymentVerifiedAt) + ')' : '') + '</div>' :
+            ps === 'ยืนยันแล้ว' ? '<div style="font-size:0.78rem;color:var(--success);font-weight:700">✅ การเงินยืนยันแล้วว่ามีเงินโอนเข้ามาจริง' + (b.paymentVerifiedAt ? ' (' + formatDate(b.paymentVerifiedAt) + ')' : '') + (paidSlipsText(b) ? ' · ' + paidSlipsText(b) : '') + '</div>' :
             ps === 'รอการเงินยืนยัน' ? '<div style="font-size:0.78rem;color:var(--warning);font-weight:700">⏳ แจ้งการเงินแล้ว — รอตรวจสอบยอดโอน' + (b.paymentVerifyRequestedAt ? ' (แจ้งเมื่อ ' + formatDate(b.paymentVerifyRequestedAt) + ')' : '') + '</div>' :
             '<div style="font-size:0.78rem;color:var(--text-muted)">ยังไม่ได้แจ้งการเงินตรวจสอบยอดโอน — กดปุ่ม "💸 แจ้งการเงินตรวจยอด" ด้านล่าง</div>'
           )

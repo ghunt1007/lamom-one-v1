@@ -1023,9 +1023,9 @@ export async function lineDocCommand(env, token, cmd, deps) {
     }
     // (v1.0.2533) 💸 สลิปโอนเงินจอง/ดาวน์ → ใบจองของลูกค้าคนนี้ขึ้นคิว "รอการเงินยืนยัน" (หน้า การเงิน → คืนเงิน/ตรวจยอด)
     if (res.slip) {
-      const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['custName', 'customerId', 'phone', 'custPhone', 'bookingNo', 'status', 'bookingDeposit', 'down', 'rightsOnly', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'paymentSlip', 'deleted']).catch(() => [])
+      const bks = await runQuery(env, token, 'bookings', null, null, 5000, ['custName', 'customerId', 'phone', 'custPhone', 'bookingNo', 'status', 'bookingDeposit', 'down', 'rightsOnly', 'paymentVerifyStatus', 'paymentVerifyRequestedAt', 'paymentSlip', 'slipsWait', 'paidSlips', 'deleted']).catch(() => [])
       const sp = slipBookingPlan(res.slip, c, bks, { today })
-      if (sp?.booking && await wPatch(env, token, 'bookings', sp.booking.id, sp.data, now)) { savedTo.slip = { id: sp.booking.id, before: sp.before }; lines.push(`${slipDoneLine(sp, name)} — การเงินเห็นในคิวตรวจยอดในแอป`) }
+      if (sp?.booking && await wPatch(env, token, 'bookings', sp.booking.id, sp.data, now)) { savedTo.slip = { id: sp.booking.id, before: sp.before, slip: sp.data.paymentSlip }; lines.push(`${slipDoneLine(sp, name)} — การเงินเห็นในคิวตรวจยอดในแอป`) }
       else if (sp?.verified) lines.push(`ℹ️ การเงินยืนยันยอดโอนใบจองของ ${name} ไปแล้ว — เก็บสลิปไว้ในแฟ้ม`)
       else if (sp?.many) lines.push(`ℹ️ ${name} มีหลายใบจองและยอดไม่ตรงใบไหน — เปิดใบจองในแอปแล้วกด 💸 แจ้งการเงินตรวจยอด`)
       else if (sp && !sp.booking) lines.push(`ℹ️ ยังไม่พบใบจองของ ${name} ในแอป (ถ้าเพิ่งคีย์ใน Google Sheet ให้ซิงก์ก่อน) — เก็บสลิปไว้ในแฟ้มแล้ว`)

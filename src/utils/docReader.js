@@ -64,6 +64,7 @@ import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
 import { bestCar } from './bookingMatch.js'
+import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 
 const AUDIO_EXT = ['mp3', 'm4a', 'wav', 'ogg', 'oga', 'opus', 'aac', 'flac', 'aiff', 'aif', 'amr', '3gp', 'weba']
@@ -1323,16 +1324,16 @@ export function slipBookingPlan(slip, c, bookings = [], { today = '' } = {}) {
   const full = nm([c.firstName, c.lastName].filter(Boolean).join(' '))
   const mine = (bookings || []).filter(b => b && !b.deleted && !['ถอนจอง', 'ยกเลิก'].includes(b.status) && !b.rightsOnly
     && ((b.customerId && b.customerId === c.id) || (p9(c.phone).length === 9 && p9(b.phone || b.custPhone) === p9(c.phone)) || (full && nm(b.custName) === full)))
-  const open = mine.filter(b => b.paymentVerifyStatus !== 'ยืนยันแล้ว')
+  // (v1.0.2840) เงินจองยืนยันแล้ว สลิปเงินดาวน์ที่ตามมาเป็นคนละก้อน → เข้าคิวตรวจต่อได้ · สลิปเดิมส่งซ้ำ → ไม่เปิดคิวใหม่
+  const open = mine.some(b => slipConfirmed(b, slip) && (slip.ref || mine.length === 1)) ? [] : mine.filter(b => !slipConfirmed(b, slip))
   const amt = Number(slip.amount) || 0
   const hit = x => amt > 0 && [Number(x.bookingDeposit) || 0, Number(x.down) || 0].some(v => v > 0 && Math.abs(v - amt) < 1)
   // (v1.0.2839) จองหลายคันเงินจองเท่ากัน: สลิปใหม่ลงใบที่ยังไม่มีสลิปก่อน ไม่ทับสลิปของคันแรก (สลิปเดิมส่งซ้ำ → ใบเดิม)
-  const hits = open.filter(hit), same = slip.ref ? hits.find(x => x.paymentSlip?.ref === slip.ref) : null
-  const pick = same || hits.find(x => !x.paymentSlip) || hits[0] || (open.length === 1 ? open[0] : null)
+  const fresh = open.filter(b => b.paymentVerifyStatus !== 'ยืนยันแล้ว'), hits = open.filter(hit), same = slip.ref ? hits.find(x => waitingSlips(x).some(s => sameSlip(s, slip))) : null
+  const pick = same || hits.find(x => !x.paymentSlip) || hits[0] || (fresh.length === 1 ? fresh[0] : open.length === 1 ? open[0] : null)
   if (!pick) return { booking: null, data: null, before: null, verified: mine.length > 0 && !open.length, many: open.length > 1 }
-  const data = { paymentVerifyStatus: 'รอการเงินยืนยัน', paymentVerifyRequestedAt: pick.paymentVerifyRequestedAt && pick.paymentVerifyStatus === 'รอการเงินยืนยัน' ? pick.paymentVerifyRequestedAt : today,
-    paymentSlip: { amount: amt, paidAt: slip.paidAt || '', bank: slip.bank || '', ref: slip.ref || '', toName: slip.toName || '', via: 'ai-doc' } }
-  const before = { paymentVerifyStatus: pick.paymentVerifyStatus ?? null, paymentVerifyRequestedAt: pick.paymentVerifyRequestedAt ?? null, paymentSlip: pick.paymentSlip ?? null }
+  const data = addSlipPatch(pick, { amount: amt, paidAt: slip.paidAt || '', bank: slip.bank || '', ref: slip.ref || '', toName: slip.toName || '', via: 'ai-doc' }, today)
+  const before = Object.fromEntries(Object.keys(data).map(k => [k, pick[k] ?? null]))
   const dep = Number(pick.bookingDeposit) || 0, down = Number(pick.down) || 0
   const match = !amt ? '' : Math.abs(dep - amt) < 1 ? 'ตรงกับเงินจอง' : Math.abs(down - amt) < 1 ? 'ตรงกับเงินดาวน์' : `⚠️ ไม่ตรงกับเงินจอง ${dep.toLocaleString('en-US')}${down ? ` / ดาวน์ ${down.toLocaleString('en-US')}` : ''} — ให้การเงินเช็กด้วย`
   return { booking: pick, data, before, match }
@@ -1395,7 +1396,7 @@ export function depositLine(b, { hint = 'ส่งรูปสลิปโอน
   const dep = Number(b.bookingDeposit) || 0
   if (!(dep > 0) && !b.paymentSlip?.amount) return ''
   const amt = `${b.paymentSlip?.amount ? 'ยอดโอน' : 'เงินจอง'} ${Number(b.paymentSlip?.amount || dep).toLocaleString('en-US')}`
-  if (b.paymentVerifyStatus === 'ยืนยันแล้ว') return `💸 ${amt}: ✅ การเงินยืนยันแล้ว${b.paymentVerifiedAt ? ` (${dmy(String(b.paymentVerifiedAt).slice(0, 10))})` : ''}`
+  if (b.paymentVerifyStatus === 'ยืนยันแล้ว') return `💸 ${paidSlipsText(b) || amt}: ✅ การเงินยืนยันแล้ว${b.paymentVerifiedAt ? ` (${dmy(String(b.paymentVerifiedAt).slice(0, 10))})` : ''}`
   if (b.paymentVerifyStatus === 'รอการเงินยืนยัน') return `💸 ${amt}: ⏳ รอการเงินตรวจยอด${b.paymentVerifyRequestedAt ? ` (แจ้ง ${dmy(String(b.paymentVerifyRequestedAt).slice(0, 10))})` : ''}`
   return `💸 ${amt}: ยังไม่แจ้งการเงินตรวจยอด — ${hint}`
 }

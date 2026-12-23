@@ -23,7 +23,7 @@ it('ผลไฟแนนซ์ลงใบที่รถ/ยอดจัดต
   expect(p({ vehicle: 'DEEPAL S05' })).toBe('b'); expect(p({ loanAmount: 700000 })).toBe('b'); expect(p({})).toBe('a')
 })
 it('สลิปใบที่สองลงใบจองที่ยังไม่มีสลิป · สลิปเดิมส่งซ้ำลงใบเดิม', () => {
-  const paid = { ...A, paymentVerifyStatus: 'รอการเงินยืนยัน', paymentSlip: { ref: 'R1' } }
+  const paid = { ...A, paymentVerifyStatus: 'รอการเงินยืนยัน', paymentSlip: { ref: 'R1', amount: 5000 } }
   expect(slipBookingPlan({ amount: 5000, ref: 'R2' }, c, [paid, B]).booking.id).toBe('b')
   expect(slipBookingPlan({ amount: 5000, ref: 'R1' }, c, [paid, B]).booking.id).toBe('a')
   expect(slipBookingPlan({ amount: 5000, ref: 'R2' }, c, [paid]).booking.id).toBe('a')

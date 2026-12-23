@@ -1,0 +1,40 @@
+import { it, expect } from 'vitest'
+import { removeSlipPatch, slipFits, confirmSlipsPatch, waitingSlips, paidSlipsText, slipSum, confirmedSlips } from './paySlips.js'
+import { slipBookingPlan } from './docReader.js'
+const c = { id: 'c', firstName: 'ทดสอบ', phone: '0800000000' }
+const B = { id: 'a', bookingNo: 'B1', customerId: 'c', status: 'ยอดจองคงค้าง', bookingDeposit: 5000, down: 150000 }
+const S1 = { amount: 5000, ref: 'R1', paidAt: '2026-12-01T10:00' }, S2 = { amount: 150000, ref: 'R2', paidAt: '2026-12-10T10:00' }
+const add = (b, s) => { const p = slipBookingPlan(s, c, [b], { today: '2026-12-23' }); return { p, b: p.booking ? { ...b, ...p.data } : b } }
+it('เงินจองยืนยันแล้ว → สลิปเงินดาวน์เข้าคิวต่อ ยืนยันแล้วรวม 2 ครั้ง · ส่งซ้ำไม่เปิดคิว', () => {
+  let b = add(B, S1).b
+  b = { ...b, ...confirmSlipsPatch(b, '2026-12-02') }
+  expect(confirmedSlips(b)).toHaveLength(1)
+  const d = add(b, S2)
+  expect(d.p.match).toBe('ตรงกับเงินดาวน์'); expect(waitingSlips(d.b).map(s => s.ref)).toEqual(['R2'])
+  expect(d.p.before.paymentVerifyStatus).toBe('ยืนยันแล้ว')
+  b = { ...d.b, ...confirmSlipsPatch(d.b, '2026-12-11') }
+  expect(paidSlipsText(b)).toBe('รับแล้ว 155,000 บาท (2 ครั้ง)')
+  expect(add(b, S1).p).toMatchObject({ booking: null, verified: true })
+  expect(add(b, S2).p).toMatchObject({ booking: null, verified: true })
+})
+it('โอนสองครั้งก่อนการเงินตรวจ → เห็นทั้งสองใบ ไม่ทับ · ใบเดิมส่งซ้ำไม่เพิ่ม', () => {
+  let b = add(add(B, S1).b, S2).b
+  expect(slipSum(waitingSlips(b))).toBe(155000)
+  b = add(b, S2).b
+  expect(waitingSlips(b)).toHaveLength(2)
+  b = add(b, S1).b
+  expect(slipSum(waitingSlips(b))).toBe(155000)
+})
+it('ใบเก่าที่ยืนยันโดยไม่มี paidSlips', () => {
+  const old = { ...B, paymentVerifyStatus: 'ยืนยันแล้ว' }
+  expect(add(old, S1).p.verified).toBe(true)
+  expect(add(old, S2).p.booking.id).toBe('a')
+  expect(add({ ...old, paymentSlip: S1 }, S2).b.paidSlips).toEqual([S1])
+})
+it('ยกเลิกสลิป เอาออกเฉพาะใบนั้น', () => {
+  const one = add(B, S1), two = add(one.b, S2)
+  expect({ ...one.b, ...removeSlipPatch(one.b, S1, one.p.before) }.paymentVerifyStatus).toBeNull()
+  expect(waitingSlips({ ...two.b, ...removeSlipPatch(two.b, S1, one.p.before) }).map(s => s.ref)).toEqual(['R2'])
+  expect(removeSlipPatch({ ...one.b, ...confirmSlipsPatch(one.b, 'x') }, S1, one.p.before)).toBeNull()
+  expect(slipFits(two.b, S2)).toBe(true); expect(slipFits(one.b, { amount: 7000 })).toBe(true); expect(slipFits(B, { amount: 7000 })).toBe(false)
+})

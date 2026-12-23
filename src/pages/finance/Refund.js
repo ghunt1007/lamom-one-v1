@@ -11,13 +11,19 @@ import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
-import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { readFresh } from '../../utils/freshEdit.js'
+import { listLive, readDoc, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
 import { refundStatusOf, refundDocsSent } from '../../utils/financeQueue.js'
+import { waitingSlips, slipFits, confirmedSlips, slipSum, confirmSlipsPatch } from '../../utils/paySlips.js'
+
+// (v1.0.2840) ยอดที่ต้องตรวจ = สลิปที่รอทั้งหมด (ไม่มีสลิป = เงินจอง)
+const waitAmt = b => slipSum(waitingSlips(b)) || depositAmt(b)
+const paidAmt = b => slipSum(confirmedSlips(b)) || depositAmt(b)
 import { uploadFile, STORAGE_ENABLED } from '../../utils/storage.js'
 import { withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
 
@@ -98,21 +104,22 @@ export default async function RefundPage(container) {
         <div style="font-size:0.82rem;font-weight:700;color:var(--primary);margin-bottom:8px">🔍 ยืนยันยอดโอนเข้า (เงินจอง/ดาวน์) — เซลส์แจ้งเข้ามา</div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px">
           ${verifyQueue.map(b => `<div class="card" style="padding:12px 14px;--tone:var(--warning)">
-            <div style="display:flex;align-items:center;gap:12px">
+            <div style="display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap">
               <div style="font-size:1.3rem">🔍</div>
-              <div style="flex:1">
+              <div style="flex:1;min-width:190px">
                 <div style="font-weight:700;font-size:0.85rem">${escHtml(b.custName || '—')} <span style="font-size:0.7rem;color:var(--primary)">${escHtml(b.bookingNo || '')}</span></div>
                 <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml((b.brand || '') + ' ' + (b.model || ''))} · เซลส์ ${escHtml(b.salesName || '—')} · แจ้งเมื่อ ${formatDate(b.paymentVerifyRequestedAt) || '—'}</div>
-                ${b.paymentSlip?.amount ? `<div style="font-size:0.7rem;color:var(--text-secondary);margin-top:2px">🧾 สลิป ${Number(b.paymentSlip.amount).toLocaleString('en-US')} บาท${b.paymentSlip.paidAt ? ' · ' + formatDate(b.paymentSlip.paidAt.slice(0, 10)) + (b.paymentSlip.paidAt.length > 10 ? ' ' + escHtml(b.paymentSlip.paidAt.slice(11, 16)) : '') : ''}${b.paymentSlip.bank ? ' · ' + escHtml(b.paymentSlip.bank) : ''}${b.paymentSlip.ref ? ' · อ้างอิง …' + escHtml(b.paymentSlip.ref) : ''}${[Number(b.bookingDeposit) || 0, Number(b.down) || 0].some(v => v > 0 && Math.abs(v - Number(b.paymentSlip.amount)) < 1) ? '' : ' <b style="color:var(--warning)">(ยอดไม่ตรงเงินจอง/ดาวน์)</b>'}</div>` : ''}
+                ${waitingSlips(b).filter(p => p.amount).map(p => `<div style="font-size:0.7rem;color:var(--text-secondary);margin-top:2px">🧾 สลิป ${Number(p.amount).toLocaleString('en-US')} บาท${p.paidAt ? ' · ' + formatDate(p.paidAt.slice(0, 10)) + (p.paidAt.length > 10 ? ' ' + escHtml(p.paidAt.slice(11, 16)) : '') : ''}${p.bank ? ' · ' + escHtml(p.bank) : ''}${p.ref ? ' · อ้างอิง …' + escHtml(p.ref) : ''}${slipFits(b, p) ? '' : ' <b style="color:var(--warning)">(ยอดไม่ตรงเงินจอง/ดาวน์)</b>'}</div>`).join('')}
+                ${confirmedSlips(b).length ? `<div style="font-size:0.7rem;color:var(--success);margin-top:2px">✅ ก่อนหน้านี้ยืนยันแล้ว ${slipSum(confirmedSlips(b)).toLocaleString('en-US')} บาท</div>` : ''}
               </div>
-              <div style="text-align:right;flex-shrink:0">
-                <div style="font-size:0.95rem;font-weight:900;color:var(--success)">+${formatCurrency(depositAmt(b))}</div>
+              <div style="text-align:right;flex-shrink:0;margin-left:auto">
+                <div style="font-size:0.95rem;font-weight:900;color:var(--success)">+${formatCurrency(waitAmt(b))}</div>
                 <button class="btn btn-xs btn-primary verify-ok-btn" data-id="${b.id}" style="margin-top:4px;background:var(--success);border-color:var(--success)">✅ ยืนยันเงินเข้าจริง</button>
               </div>
             </div>
           </div>`).join('')}
           ${!verifyQueue.length ? '<div style="font-size:0.76rem;color:var(--text-muted);padding:8px 4px">ไม่มีรายการรอตรวจสอบ</div>' : ''}
-          ${recentVerified.length ? `<div style="font-size:0.7rem;color:var(--text-muted);padding:2px 4px">✅ ยืนยันล่าสุด: ${recentVerified.map(b => escHtml(b.custName || b.bookingNo) + ' (' + formatCurrency(depositAmt(b)) + ')').join(' · ')}</div>` : ''}
+          ${recentVerified.length ? `<div style="font-size:0.7rem;color:var(--text-muted);padding:2px 4px">✅ ยืนยันล่าสุด: ${recentVerified.map(b => escHtml(b.custName || b.bookingNo) + ' (' + formatCurrency(paidAmt(b)) + ')').join(' · ')}</div>` : ''}
         </div>
 
         <!-- Section 2: คืนเงินจองจากการถอนจอง -->
@@ -161,15 +168,17 @@ export default async function RefundPage(container) {
     container.querySelectorAll('.verify-ok-btn').forEach(btn => btn.addEventListener('click', async () => {
       const b = bookings.find(x => x.id === btn.dataset.id)
       if (!b) return
-      const ok = await confirmDialog({ title: '✅ ยืนยันยอดโอนเข้า', message: `ยืนยันว่าเงิน ${formatCurrency(Number(b.paymentSlip?.amount) || depositAmt(b))} ของ "${escHtml(b.custName || b.bookingNo)}" โอนเข้าบัญชีจริงแล้ว? เซลส์จะได้รับแจ้งทันที`, confirmText: 'ยืนยัน' })
+      const ok = await confirmDialog({ title: '✅ ยืนยันยอดโอนเข้า', message: `ยืนยันว่าเงิน ${formatCurrency(waitAmt(b))} ของ "${escHtml(b.custName || b.bookingNo)}" โอนเข้าบัญชีจริงแล้ว? เซลส์จะได้รับแจ้งทันที`, confirmText: 'ยืนยัน' })
       if (!ok) return
       // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
       // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
       const today = todayBangkok()
       try {
-        await updateDocData('bookings', b.id, { paymentVerifyStatus: 'ยืนยันแล้ว', paymentVerifiedAt: today })
+        const now = await readFresh(() => readDoc('bookings', b.id))
+        if (now && waitingSlips(now).length > waitingSlips(b).length) { showToast('มีสลิปใบใหม่เข้ามาเพิ่ม — ตรวจยอดอีกครั้งก่อนยืนยัน', 'warning'); await loadData(); return }
+        await updateDocData('bookings', b.id, confirmSlipsPatch(now || b, today))
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return }
-      try { await notifySales('✅ การเงินยืนยันยอดโอนแล้ว', `ใบจอง ${b.bookingNo} — ${b.custName || ''} ยอด ${formatCurrency(Number(b.paymentSlip?.amount) || depositAmt(b))} มีเงินโอนเข้ามาจริง เซลส์ดำเนินการต่อได้`, b) } catch { /* แจ้งเตือนพลาดได้ ไม่กระทบสถานะที่บันทึกไปแล้ว */ }
+      try { await notifySales('✅ การเงินยืนยันยอดโอนแล้ว', `ใบจอง ${b.bookingNo} — ${b.custName || ''} ยอด ${formatCurrency(waitAmt(b))} มีเงินโอนเข้ามาจริง เซลส์ดำเนินการต่อได้`, b) } catch { /* แจ้งเตือนพลาดได้ ไม่กระทบสถานะที่บันทึกไปแล้ว */ }
       showToast('✅ ยืนยันยอดโอนแล้ว — แจ้งเซลส์เรียบร้อย', 'success')
       await loadData()
     }))
