@@ -78,6 +78,10 @@ export function pickQuoteForResult(rows = [], q = '') {
   const qd = String(q).replace(/\D/g, ''), qk = k(q)
   return rows.filter(r => r && !r.deleted && ['draft', 'sent', 'accepted'].includes(r.status || 'draft') && !r.bookingId)
     .filter(r => (qd.length >= 9 && String(r.phone || '').replace(/\D/g, '').endsWith(qd.slice(-9))) || (qk.length >= 2 && k(r.customerName).includes(qk)))
+    .filter((r, _, all) => { // (v1.0.2869) "นิด" → ใบของ นิด ก่อน (ไม่ไปโดน นิดา/วนิดา)
+      const first = x => k(String(x.customerName || '').trim().replace(/^คุณ\s*/, '').split(/\s+/)[0])
+      return qd.length >= 9 || !all.some(x => first(x) === qk) || first(r) === qk
+    })
     .sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
 }
 

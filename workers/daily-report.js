@@ -31,7 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
-import { finPlanFromBooking } from '../src/utils/docReader.js'
+import { finPlanFromBooking, finResultPlan, finResultDone } from '../src/utils/docReader.js'
 import { FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { healStage } from '../src/utils/customerStage.js'
 import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor } from './holidayHeadsUp.js'
@@ -115,7 +115,7 @@ import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec } from '../src/utils/aheadBrief.js'
 import { afterCallMessage } from '../src/utils/afterCallMsg.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc, aiDocsHaveLines, aiDocsReadyNoApp } from '../src/utils/finDocList.js'
+import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, finStageFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc, aiDocsHaveLines, aiDocsReadyNoApp } from '../src/utils/finDocList.js'
 import { journeyText } from '../src/utils/salesBoost.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
@@ -138,6 +138,15 @@ import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } fro
 import { DEPTS as CC_DEPTS, parseAnnounceCommand, announceMessage, ccDayText, ccUrgentText, mySentText, ccGuideText, agendaText, todayAgenda, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, sellerProgressMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { collectText } from '../src/utils/saleDoc.js'
 import { payAskName } from '../src/utils/payAsk.js'
+import { ourBrandsFrom } from '../src/utils/docReader.js'
+import { lineKbAnswer, isKbQuestion } from './lineKb.js'
+import { custWant, maybeCarPick, parseCarPick, carPick } from '../src/utils/carPick.js'
+import { dueTasksText } from '../src/utils/docDates.js'
+import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
+import { parseDraftAsk, draftFacts, lineDraft } from './lineDraft.js'
+import { mentionedCustomers } from '../src/utils/aiActions.js'
+import { salesPhraseRewrite, newCustToday, newCustText, isBankAccountAsk, bankAccountText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
+import { custAsk, custAskLine, CUST_ASK_FIELDS } from '../src/utils/custAsk.js'
 import { prepForQuestion, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -916,19 +925,27 @@ async function handleLineWebhook(request, env, cors) {
         else {
           try {
             const [customers, followups, bookings] = await Promise.all([
-              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'interestedColor', 'budget', 'occupation', 'monthlyIncome', 'deleted']),
+              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'interestedColor', 'budget', 'occupation', 'monthlyIncome', 'birthDate', 'deleted']),
               runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'customerId', 'deleted'], ['status', 'pending']),
               // (v1.0.1583) ใบจองของลูกค้าที่เจอ → ถึงขั้นไหนแล้ว + ขั้นเตรียมส่งมอบ
-              runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo', 'bookingNo', 'submitDate', 'approveDate', 'lastHandoff', 'ccUrgent', 'bookingDeposit', 'rightsOnly', 'paymentVerifyStatus', 'payReject', 'paymentVerifyRequestedAt', 'paymentVerifiedAt', 'paymentSlip', 'paidSlips', 'price', 'down', 'financeAmount', 'sale', 'customerId', 'bookingDate'])]).catch(() => []),
+              runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo', 'bookingNo', 'submitDate', 'approveDate', 'lastHandoff', 'ccUrgent', 'bookingDeposit', 'rightsOnly', 'paymentVerifyStatus', 'payReject', 'paymentVerifyRequestedAt', 'paymentVerifiedAt', 'paymentSlip', 'paidSlips', 'price', 'down', 'financeAmount', 'sale', 'customerId', 'bookingDate', ...CUST_ASK_FIELDS])]).catch(() => []),
             ])
             // นโยบายการมองเห็นเดียวกับในแอป: เซลส์เห็นเฉพาะลูกค้าที่ตัวเองดูแล — เจ้าของเห็นทั้งหมด
             const isOwner = owner && owner === userId
             const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
-            reply = findCustomersText(mine, followups, cmd.q, todayBangkok(), bookings)
+            // (v1.0.2867) ถามเจาะเรื่องเดียว: ชื่อต้นตรงเป๊ะคนเดียว → คนนั้น · หลายคน → ตอบคนละบรรทัด
+            if (cmd.ask) {
+              const all = matchCustomers(mine, cmd.q), exact = all.filter(c => String(c.firstName || '').trim() === cmd.q)
+              if (all.length > 1 && exact.length === 1) cmd.q = custFullName(exact[0])
+              const many = matchCustomers(mine, cmd.q)
+              if (many.length > 1 && !['quote', 'insurance'].includes(cmd.ask)) cmd.askMany = many.slice(0, 5).map(c => `• ${custFullName(c)}: ${custAskLine(cmd.ask, { c, b: latestBookingOf(c, bookings), today: todayBangkok() })}`).join('\n')
+            }
+            reply = cmd.askMany || findCustomersText(mine, followups, cmd.q, todayBangkok(), bookings)
             // (v1.0.1858) เจอคนเดียว → ต่อท้ายโน้ตล่าสุด 2 รายการ (จดจาก LINE/LAMI/แอป) ให้เห็นก่อนโทร
             try {
               const one = matchCustomers(mine, cmd.q)
               if (one.length === 1) {
+                let askQuotes = null
                 const notes = await runQuery(env, accessToken, 'customer_notes', null, null, 50, ['text', 'time', 'staff', 'deleted'], ['customerId', one[0].id]).catch(() => [])
                 const nl = lastNotesText(notes)
                 if (nl) reply = clipLine(reply + '\n' + nl)
@@ -940,7 +957,7 @@ async function handleLineWebhook(request, env, cors) {
                 let tiTip1 = ''
                 try { const tiRows = await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'outstandingLoan', 'status', 'date', 'deleted']); tiTip1 = tradeInTip(tiRows, c1); const tl = tradeInLine(tiRows, c1); if (tl) reply = clipLine(reply + '\n' + tl) } catch {}
                 // (v1.0.2538) 💸 เงินจองของใบจองล่าสุด: การเงินยืนยันยัง
-                try { const bk1 = (bookings || []).filter(b => b && !b.deleted && ((c1.bookingId && b.id === c1.bookingId) || (b.customerId && b.customerId === c1.id) || (!b.customerId && String(b.custName || '').replace(/\s+/g, '') === custFullName(c1).replace(/\s+/g, '')))).sort((a, b) => String(b.bookingDate || b.createdAt || '').localeCompare(String(a.bookingDate || a.createdAt || '')))[0]; const dl = depositLine(bk1); if (dl) reply = clipLine(cmd.pay ? dl + '\n' + reply : reply + '\n' + dl) } catch {}
+                try { const bk1 = latestBookingOf(c1, bookings); const dl = depositLine(bk1); if (dl) reply = clipLine(cmd.pay ? dl + '\n' + reply : reply + '\n' + dl) } catch {}
                 // (v1.0.2514) 🥊 ลูกค้าเคยเอาใบเสนอราคาร้านอื่นมา (AI อ่านเก็บในแฟ้ม) → เห็นตัวเลขคู่แข่งก่อนโทร
                 try {
                   const aiDocs = await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'status', 'rival', 'savedTo', 'customerName', 'createdAt', 'deleted', 'title'])
@@ -966,8 +983,15 @@ async function handleLineWebhook(request, env, cors) {
                 // (v1.0.2162) 🧭 เส้นทางการขาย (ลีด/Prospect) — ข้อมูลเดียวกับรายละเอียดลูกค้าในแอป
                 let jt = ''
                 if (open1) { try { const tds = await runQuery(env, accessToken, 'test_drives', null, null, 1000, ['customerId', 'customerName', 'phone', 'status', 'deleted']).catch(() => []); jt = journeyText(c1, { testDrives: tds, quotes: qs1, finApps: fa1 ? [fa1] : [] }) } catch { jt = '' } }
-                const extra = [jt, quoteStatusLine(qs1), negLine(ng), tip ? '💡 ' + tip : '', finNextTip(c1, fa1, qs1), tiTip1].filter(Boolean).join('\n')
+                askQuotes = qs1
+                const extra = [jt, cmd.ask === 'quote' ? '' : quoteStatusLine(qs1), negLine(ng), tip ? '💡 ' + tip : '', finNextTip(c1, fa1, qs1), tiTip1].filter(Boolean).join('\n')
                 if (extra) reply = clipLine(reply + '\n' + extra)
+                if (cmd.ask) { // (v1.0.2867) คำตอบตรงคำถามขึ้นบรรทัดแรก
+                  const p9 = v => String(v || '').replace(/\D/g, '').slice(-9)
+                  const policies = cmd.ask === 'insurance' ? (await runQuery(env, accessToken, 'insurance_renewals', null, null, 3000, ['customerId', 'phone', 'insurer', 'expiryDate', 'status', 'deleted']).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c1.id) || (p9(p.phone).length === 9 && p9(p.phone) === p9(c1.phone)))) : null
+                  const al = custAskLine(cmd.ask, { c: c1, b: latestBookingOf(c1, bookings), quotes: askQuotes, policies, today: todayBangkok() })
+                  if (al) reply = clipLine(al + '\n\n' + reply)
+                }
               }
             } catch {}
           } catch { reply = '⚠️ ค้นหาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
@@ -1090,7 +1114,11 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
-        try { reply = await lineQuoteResult(env, accessToken, cmd, isOwner ? '' : me.name) } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรือกดในหน้า ใบเสนอราคา' }
+        try {
+          reply = await lineQuoteResult(env, accessToken, cmd, isOwner ? '' : me.name)
+          // (v1.0.2869) "วิภาตกลงแล้ว" แต่ไม่มีใบเสนอที่เปิดอยู่ → จดโน้ตไว้ในแฟ้มลูกค้าให้เลย ไม่ต้องพิมพ์ซ้ำ
+          if (cmd.nameFirst && cmd.act === 'accept' && /^🔍/.test(reply)) { const nt = await lineNameNote(env, accessToken, ev.message.text, isOwner ? '' : me.name, isOwner ? 'เจ้าของ' : me.name).catch(() => ''); if (/^📝/.test(nt)) reply = `${nt}\nℹ️ ลูกค้าคนนี้ไม่มีใบเสนอราคาที่เปิดอยู่` }
+        } catch { reply = '⚠️ บันทึกไม่สำเร็จ ลองใหม่ หรือกดในหน้า ใบเสนอราคา' }
       } else otherMessage = true
     } else if (cmd.type === 'apptchange') {
       // (v1.0.1841) เลื่อน/ยกเลิกนัดที่ยังไม่ถึง (ทดลองขับ + นัดโชว์รูม) — เซลส์: นัดของตัวเอง · เจ้าของ: ทุกนัด
@@ -1173,7 +1201,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         try {
           const [customers, catalog] = await Promise.all([
-            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'lostReason', 'deleted']),
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'interestedColor', 'companyId', 'isLost', 'lostReason', 'deleted']),
             lineCatalog(env, accessToken)])
           const model = findModels(cmd.model, catalog)[0]
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
@@ -1561,6 +1589,69 @@ async function handleLineWebhook(request, env, cors) {
         } catch { reply = '⚠️ ดึงข้อมูลลงเวลาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '🕘 ข้อมูลลงเวลาของพนักงานดูได้เฉพาะเจ้าของ — ดูของตัวเองได้ที่หน้า "ลงเวลา" ในแอป'
       else otherMessage = true
+    } else if (cmd.type === 'draft') {
+      // (v1.0.2868) ✍️ AI ร่างข้อความ — ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น (เซลส์: ใช้ข้อมูลลูกค้าของตัวเอง)
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        try {
+          const today = todayBangkok()
+          const [cs, programs] = await Promise.all([
+            runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedColor', 'budget', 'bookingId', 'deleted']),
+            runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => [])])
+          const c = mentionedCustomers(cmd.text, cs.filter(x => isOwner || normSalesName(x.assignedTo) === normSalesName(me.name)), 1)[0] || null
+          let facts = []
+          if (c) {
+            const QF = ['status', 'vehicleLabel', 'createdDate', 'finalPrice', 'downPayment', 'monthlyPayment', 'term', 'customerId', 'phone', 'deleted']
+            const [bk, notes, qs, aiDocs] = await Promise.all([
+              runQuery(env, accessToken, 'bookings', null, null, 5000, ['custName', 'customerId', 'status', 'finStatus', 'brand', 'model', 'bookingDate', 'deliveryDate', 'deleted']).catch(() => []),
+              runQuery(env, accessToken, 'customer_notes', null, null, 50, ['text', 'time', 'deleted'], ['customerId', c.id]).catch(() => []),
+              runQuery(env, accessToken, 'quotations', null, null, 20, QF, ['customerId', c.id]).catch(() => []),
+              runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'status', 'rival', 'savedTo', 'customerName', 'createdAt', 'deleted']).catch(() => [])])
+            const b = latestBookingOf(c, bk)
+            facts = draftFacts({ c, b: b && !['ถอนจอง', 'ยกเลิก'].includes(b.status) ? b : null, notes: (notes || []).sort((x, y) => String(y.time || '').localeCompare(String(x.time || ''))),
+              quote: (qs || []).filter(q => q && !q.deleted && q.status !== 'rejected').sort((x, y) => String(y.createdDate || '').localeCompare(String(x.createdDate || '')))[0] || null,
+              rival: rivalForCustomer(aiDocs, { customerId: c.id, name: custFullName(c), today })?.rival || null })
+          }
+          const out = await lineDraft(env, cmd.text, { facts, programs, today })
+          reply = out ? [`✍️ ร่างให้แล้ว${c ? ` (ลูกค้า ${custFullName(c)})` : ''} — แตะค้างข้อความล่างเพื่อคัดลอก อ่านก่อนส่งทุกครั้งครับ`, out].join(MSG_SPLIT)
+            : `⚠️ AI ยังร่างให้ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง หรือถาม LAMI ในแอป:\n${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/?lami=${encodeURIComponent(cmd.text.slice(0, 120))}`
+        } catch { reply = '⚠️ ร่างข้อความไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
+    } else if (['bankacct', 'newcust', 'leadtime', 'withdrawlink', 'budget'].includes(cmd.type)) {
+      // (v1.0.2867) เลขบัญชีบริษัท · ลูกค้าใหม่วันนี้ · จองวันนี้ได้รถเมื่อไหร่ · เปิดฟอร์มถอนจอง — ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const isOwner = !!owner && owner === userId
+      if (me?.name || isOwner) {
+        const own = c => isOwner || normSalesName(c.assignedTo) === normSalesName(me.name)
+        try {
+          if (cmd.type === 'bankacct') reply = bankAccountText(await runQuery(env, accessToken, 'org_companies', null, null, 50, ['name', 'bankName', 'bankAccount', 'bankAccountName', 'deleted']).catch(() => []))
+          else if (cmd.type === 'newcust') reply = clipLine(newCustText((await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 500, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])).filter(c => own(c) || !String(c.assignedTo || '').trim()), todayBangkok(), cmd.back))
+          else if (cmd.type === 'budget') {
+            const [banks, catalog, programs, stock] = await Promise.all([runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []), lineCatalog(env, accessToken), runQuery(env, accessToken, 'sales_programs', null, null, 1000, ['brand', 'deleted']).catch(() => []), runQuery(env, accessToken, 'vehicles', null, null, 3000, ['brand', 'deleted']).catch(() => [])])
+            const brands = ourBrandsFrom([...programs, ...stock]).map(x => String(x).toLowerCase())
+            reply = clipLine(cmd.pick ? carPick(cmd.pick, catalog, { dealerRank: b => brands.includes(String(b || '').toLowerCase()) ? 0 : 99, dealerCount: 1 }).text : budgetText(cmd.ask, catalog, { banks, brands }))
+          }
+          else if (cmd.type === 'leadtime') {
+            const [bk, st] = await Promise.all([runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'brand', 'model', 'bookingDate', 'deliveryDate', 'actualDeliveryDate', 'deleted']), runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'deleted']).catch(() => [])])
+            reply = clipLine(leadTimeText(bk, { model: cmd.model, today: todayBangkok(), stock: st }))
+          } else {
+            const [cs, bk] = await Promise.all([runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'bookingId', 'deleted']), runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingNo', 'custName', 'customerId', 'status', 'brand', 'model', 'bookingDate', 'refundStatus', 'depositRefunded', 'deleted'])])
+            const found = matchCustomers(cs.filter(own), cmd.q).map(c => ({ c, b: latestBookingOf(c, bk) }))
+            const app = env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'
+            if (cmd.open) { // (v1.0.2869) เปิด/ทำใบจองของลูกค้าคนนี้
+              reply = found.length ? ['📝 แตะลิงก์เพื่อเปิดใบจอง', ...found.slice(0, 5).map(x => { const b = x.b && !['ถอนจอง', 'ยกเลิก'].includes(x.b.status) ? x.b : null; return `\n• ${custFullName(x.c)}${b ? ` · ${[b.brand, b.model].filter(Boolean).join(' ')} · ${b.status}` : ' · ยังไม่มีใบจอง (เปิดฟอร์มจองให้ เติมจากใบเสนอราคาอัตโนมัติ)'}\n${app}${b ? `/crm/bookings?id=${encodeURIComponent(b.id)}` : `/crm/customers?id=${encodeURIComponent(x.c.id)}&book=1`}` })].join('\n') : `🔍 ไม่พบลูกค้า "${cmd.q}"`
+            } else {
+            const gone = found.filter(x => x.b && ['ถอนจอง', 'ยกเลิก'].includes(x.b.status))
+            const hits = found.filter(x => x.b && !['ถอนจอง', 'ยกเลิก', 'ส่งมอบแล้ว'].includes(x.b.status)).slice(0, 5)
+            const url = b => `${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/crm/bookings?id=${encodeURIComponent(b.id)}&status=${encodeURIComponent('ถอนจอง')}`
+            reply = hits.length ? ['❌ ถอนจอง — แตะลิงก์ ฟอร์มเปิดให้ ใส่เหตุผลแล้วบันทึก (ปริ้นใบคำขอยกเลิกได้เลย)', ...hits.map(x => `\n• ${custFullName(x.c)} · ${[x.b.brand, x.b.model].filter(Boolean).join(' ')}${x.b.bookingNo ? ` · ${x.b.bookingNo}` : ''}\n${url(x.b)}`)].join('\n') : gone.length ? `ℹ️ ใบจองของ ${custFullName(gone[0].c)} ${gone[0].b.status}ไปแล้ว · ${gone[0].b.refundStatus ? `คืนเงิน: ${gone[0].b.refundStatus}` : gone[0].b.depositRefunded ? 'คืนเงินแล้ว' : 'ยังไม่มีสถานะคืนเงิน'}` : `🔍 ไม่พบใบจองที่เปิดอยู่ของ "${cmd.q}"`
+            }
+          }
+        } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+      } else otherMessage = true
     } else if (cmd.type === 'leads') {
       // (v1.0.1290) ลีดที่ยังไม่มีใครติดต่อ — เซลส์เห็นของตัวเอง + ลีดที่ยังไม่มีผู้ดูแล / เจ้าของเห็นทั้งหมด · คนอื่นพิมพ์ = ข้อความปกติ
       const me = await readSalesTarget(env, accessToken, userId)
@@ -2273,6 +2364,8 @@ async function handleLineWebhook(request, env, cors) {
         const bare = await lineBareNameFind(env, accessToken, ev.message.text, userId === owner ? '' : (await readSalesTarget(env, accessToken, userId))?.name || '').catch(() => '')
         if (bare) reply = bare
         else if ((reply = await lineNameNote(env, accessToken, ev.message.text, userId === owner ? '' : (await readSalesTarget(env, accessToken, userId))?.name || '', userId === owner ? 'เจ้าของ' : (await readSalesTarget(env, accessToken, userId))?.name || '').catch(() => ''))) { /* (v1.0.2034) ชื่อ + เรื่องเล่า = จดโน้ต */ }
+        // (v1.0.2869) คำถามสินค้า/เงื่อนไขร้าน → AI ตอบจากคลังความรู้ของร้าน (ไม่มีในคลัง = ตอบแบบเดิม)
+        else if (isKbQuestion(ev.message.text) && (reply = clipLine(await lineKbAnswer(env, ev.message.text, (await Promise.all(['kb_articles', 'product_knowledge'].map(c => runQuery(env, accessToken, c, null, null, 500, null).catch(() => [])))).flat(), todayBangkok()).catch(() => '')))) { /* ตอบแล้ว */ }
         else {
           reply = lineUnknownReply(ev.message.text, { appUrl: env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev' })
           if (reply) await logUnknownLine(env, accessToken, ev.message.text).catch(() => {})
@@ -2351,6 +2444,19 @@ export function parseLineCommand(text) {
   // (v1.0.2048) หลายบรรทัด = บันทึกผลโทรหลายคนในข้อความเดียว (ทุกบรรทัดต้องเป็น โทรแล้ว/ไม่รับสาย/สนใจ)
   if (/\n/.test(raw)) { const b = parseCallBatch(raw); if (b) return b }
   // (v1.0.2072) "พรุ่งนี้โทรหาวิภา" / "เตือนฉันโทรวิภาเสาร์นี้ บ่าย 2" / "อย่าลืมโทรวิภา" → นัดติดตาม
+  // (v1.0.2867) ประโยคที่เซลส์พิมพ์จริง → คำสั่งที่มีอยู่แล้ว + คำถามใหม่
+  if (!/\n/.test(t)) {
+    { const d = parseDraftAsk(t); if (d) return { type: 'draft', ...d } } // (v1.0.2868) ให้ AI ร่างข้อความ/คำตอบลูกค้า
+    if (isBankAccountAsk(t)) return { type: 'bankacct' }
+    { const back = newCustToday(t); if (back != null) return { type: 'newcust', back } }
+    { const lt = leadTimeAsk(t); if (lt) return { type: 'leadtime', ...lt } }
+    { const bq = parseBudgetAsk(t); if (bq) return { type: 'budget', ask: bq } // (v1.0.2869)
+      const cw = custWant(t); if (cw !== t && maybeCarPick(cw)) { const sp = parseCarPick(cw); if (sp) return { type: 'budget', pick: sp } } }
+    if (isUnhappyStory(t)) return { type: 'none' }
+    { const q = bookingOpenAsk(t); if (q) return { type: 'withdrawlink', q, open: true } }
+    { const q = withdrawAsk(t); if (q) return { type: 'withdrawlink', q } }
+    const sp = salesPhraseRewrite(t); if (sp && sp !== t) { const c = parseLineCommand(sp); if (c && c.type !== 'none') return c; if (/ขอเลื่อนวันรับรถเป็น|ไฟแนนซ์ออก PO แล้ว$/.test(sp) || /^จด\s*(?:ไว้)?ว่า/.test(t)) return { type: 'none' } }
+  }
   if (!/\n/.test(t)) { const rp = reminderToPlan(t); if (rp) { const c = parseLineCommand(rp); if (c && c.type === 'plan') return c } }
   // (v1.0.2083) ขึ้นต้นด้วยชื่อลูกค้า: "วิภาขอใบเสนอราคา S07" / "วิภาขอทดลองขับพรุ่งนี้ 10 โมง" / "วิภาเปลี่ยนเบอร์ 081…" → รูปคำสั่งเดิม
   if (!/\n/.test(t)) { const nr = namePhraseRewrite(t); if (nr) { const c = parseLineCommand(nr); if (c && c.type !== 'none') return c } }
@@ -2362,6 +2468,7 @@ export function parseLineCommand(text) {
   if (!/\n/.test(t)) { const ti = parseTradeInCmd(t); if (ti) return { type: 'tradeinadd', ...ti } }
   // (v1.0.2089) "วิภาจะมาดูรถ" (ไม่บอกวัน) → จดโน้ตลูกค้า
   if (/^วัน(?:รับ|ออก|ส่งมอบ)รถ/.test(t) && payAskName(t)) return { type: 'find', q: payAskName(t), pay: true } // (v1.0.2862)
+  if (!/\n/.test(t)) { const a = custAsk(t); if (a && a.topic !== 'pay') return { type: 'find', q: a.who, ask: a.topic } } // (v1.0.2867) ถามเจาะเรื่องเดียว
   if (!/\n/.test(t) && nameFirstVisitNoDay(t)) return { type: 'none' }
   if (!/\n/.test(t) && nameFirstDeliveryStory(t)) return { type: 'none' }
   // (v1.0.2090) "ส่งโปรให้วิภา" → โปรรุ่นที่ลูกค้าสนใจ + ข้อความทักลูกค้า
@@ -2699,7 +2806,7 @@ export function parseLineCommand(text) {
   // (v1.0.1650) "ยังไม่เซ็นสัญญา" → คิวไฟแนนซ์ · "<ชื่อ> เซ็นสัญญายัง" / "<ชื่อ> ไฟแนนซ์" → ค้นลูกค้าคนนั้น (มีบรรทัด 🏦 ไฟแนนซ์)
   if (/^(?:ใคร)?ยังไม่(?:ได้)?(?:เซ็น(?:ต์)?สัญญา|ยื่นไฟแนนซ์|ส่งเคส)(?:บ้าง)?$/.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
   // (v1.0.2082) "วิภาไฟแนนซ์อนุมัติแล้ว" = เล่าผล (จด + อัปเดตใบยื่นไฟแนนซ์) ไม่ใช่ค้นชื่อ "วิภาไฟแนนซ์"
-  if (!finResultFromText(t))
+  if (!finResultFromText(t) && !finStageFromText(t))
   { const m = t.match(/^(?:คุณ|ลูกค้า)?\s*(\S{2,30}?)\s*(?:เซ็น(?:ต์)?\s*สัญญา|อนุมัติ|ยื่น\s*(?:เคส|ไฟแนนซ์)|ไฟแนนซ์|ไฟแนนท์)\s*(?:แล้ว)?\s*(?:หรือ|รึ)?\s*(?:ยัง|ผ่าน\s*ยัง|ไปถึงไหน|ถึงไหน)?\s*(?:แล้ว)?\s*(?:ครับ|คะ|ค่ะ)?$/)
     if (m && !/^(?:ใคร|คันไหน|ใบไหน|ใบจอง|รอ|ยัง|ตาม|เรื่อง|ลูกค้า|กี่|เดือน|วันนี้|สัปดาห์|อาทิตย์|สถานะ|ผล|เคส|งาน|ธนาคาร|บริษัท|รถ|เซลส์|เซล|ทีม|ทั้งหมด|สรุป|ดู|เช็ค|ค่า|ยอด|ส่วนลด|มีส่วนลด|ใบลา|ใบเบิก|โอที|OT)/.test(m[1]) && !/(?:ผ่าน|ไม่|ยื่น|ได้|ส่ง|เอกสาร|ส่งเอกสาร|ยื่นเอกสาร|เตรียมเอกสาร|เข้า)$/.test(m[1])) return { type: 'find', q: m[1] } } // (v1.0.2073) "วิภาผ่านไฟแนนซ์แล้ว" = เล่าผล → จดโน้ต ไม่ใช่ค้นชื่อ "วิภาผ่าน"
   // (v1.0.1592) ถามเป็นประโยคแบบ LAMI ("ใครยังไม่ได้เลขรับแจ้ง", "คันไหนยังไม่ทำป้ายแดง", "คอขวดอยู่ตรงไหน") → ใช้ตัวแยกคำถามเดียวกับ LAMI
@@ -4720,6 +4827,10 @@ export const LINE_HELP_TEXT = [
   '• หา 0812345678 / หา สมชาย / BK-1028 — ค้นหาลูกค้าหรือใบจอง',
   '• 📥 ส่งรูป/ไฟล์ (บูโรตินแคมเปญ ตารางดอกเบี้ย ราคารถ เอกสารลูกค้า ใบเสนอร้านอื่น เล่มทะเบียน สลิปโอนเงินจอง ผลไฟแนนซ์ กรมธรรม์ ใบลงทะเบียนบูธ ใบจองกระดาษ ใบส่งมอบรถ ตารางนัดส่งมอบ แบบประเมินความพึงพอใจ โปสเตอร์โปรคู่แข่ง ใบราคาของแต่ง รูปถ่ายรถเทิร์น ไฟล์เสียงคุยลูกค้า — รูป PDF Excel Word อีเมล .eml) มาในแชตนี้ — AI อ่าน สรุปให้ แตะ ✅ บันทึก = เข้าศูนย์แคมเปญ / LAMI จำ / แฟ้มลูกค้า · ส่งเอกสาร วิภา — แล้วส่งรูปบัตร/สลิปตาม เข้าแฟ้มวิภาเลย · อ่าน <วางข้อความประกาศ> — ให้ AI อ่านข้อความ · เอกสารล่าสุด · ใบเสนอคู่แข่ง — ลูกค้าที่เอาใบเสนอร้านอื่นมา ยังไม่มีใบเสนอเรา · ถามเอกสาร ผ่อน 72 งวดเท่าไร — ถามต่อจากเอกสารล่าสุด · โปรคู่แข่ง — โปรยี่ห้ออื่นที่ยังไม่หมด · ลบเอกสาร <รหัส> — ลบออกจากประวัติ · บันทึกเอกสาร <รหัส> ของ ต้น — AI อ่านชื่อผิด เลือกลูกค้าเอง (ชื่อเล่น/เบอร์) · อ่านใหม่ <รหัส> เป็น ใบส่งมอบ — AI จัดประเภทผิด · ฟิล์มราคาเท่าไหร่ — ราคาของแต่งในใบเสนอราคา',
   '• โทรแล้ว สมชาย สนใจ S07 นัดพรุ่งนี้ บ่าย 2 — บันทึกผลโทร+ปิดนัดวันนี้+นัดครั้งหน้าในข้อความเดียว · สมชายไม่ว่าง โทรใหม่เสาร์นี้ · สมชายไม่รับสาย — บันทึก+นัดโทรใหม่พรุ่งนี้ · นัด สมชาย 28/10 บ่าย 2 — นัดติดตาม · สมชายสนใจ S07 — เปลี่ยนรุ่นที่สนใจ · โทรหลายคนพิมพ์บรรทัดละคนในข้อความเดียว',
+  '• ช่วยเขียนข้อความตามสมชาย / สมชายบอกว่าแพงไป ตอบยังไงดี — ✍️ AI ร่างให้ คัดลอกส่งลูกค้าได้เลย',
+  '• เงินเดือน 25000 ซื้อรุ่นไหนได้ / ผ่อนไม่เกิน 12000 ได้รุ่นไหน — 🎯 รุ่นที่ลูกค้าซื้อไหว',
+  '• แบตรับประกันกี่ปี / เงื่อนไขต่างๆ — 🧠 ตอบจากคลังความรู้ของร้าน',
+  '• สมชายจองสีอะไร / รับรถวันไหน / ดาวน์เท่าไหร่ / เซ็นสัญญาแล้ว / จองวันนี้ได้รถเมื่อไหร่ / เลขบัญชีบริษัท',
   '• ร้อน / อุ่น / เย็น 0812345678 — ตั้งความสนใจ · เสียดีล 0812345678 ราคา — บันทึกเสียดีล',
   '',
   '🚗 ใบจอง / ส่งมอบ',
@@ -4813,7 +4924,12 @@ export function matchCustomers(customers, q) {
   return (customers || []).filter(c => c && !c.deleted).filter(c => byPhone
     ? pkey(c.phone).includes(digits)
     : `${c.firstName || ''} ${c.lastName || ''}`.toLowerCase().includes(needle) || String(c.lineId || '').toLowerCase().includes(needle))
+    // (v1.0.2869) "นิด" ตรงชื่อต้นเป๊ะ → เอาเฉพาะ "นิด" (ไม่ปน นิดา/วนิดา)
+    .filter((c, _, all) => byPhone || !all.some(x => firstKey(x) === needle) || firstKey(c) === needle)
 }
+const firstKey = c => String(c?.firstName || '').trim().replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').split(/\s+/)[0].toLowerCase()
+// ใบจองล่าสุดของลูกค้า (ผูกรหัส → ชื่อเต็มตรงกัน)
+const latestBookingOf = (c, bookings) => (bookings || []).filter(b => b && !b.deleted && ((c.bookingId && b.id === c.bookingId) || (b.customerId && b.customerId === c.id) || (!b.customerId && String(b.custName || '').replace(/\s+/g, '') === custFullName(c).replace(/\s+/g, '')))).sort((a, b) => String(b.bookingDate || b.createdAt || '').localeCompare(String(a.bookingDate || a.createdAt || '')))[0] || null
 const custFullName = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ไม่มีชื่อ'
 // คำสั่ง "โทรแล้ว ..." ต้องเจอลูกค้ารายเดียว — เจอหลายรายให้พิมพ์เจาะจงขึ้น (กันบันทึกผิดคน)
 // (v1.0.1837) ตัดคำลงท้ายสุภาพออกก่อนแยกคำสั่งคำขอ ("ขอลาป่วยครับ วันนี้" = "ขอลาป่วย วันนี้")
@@ -5432,7 +5548,7 @@ export async function lineCallResult(env, accessToken, c, cmd, staff) {
 // → จดโน้ตที่ลูกค้าคนนั้น (customer_notes) + มีวันในข้อความ = นัดติดตามวันนั้น (เลื่อนนัดที่ค้างอยู่ถ้ามี) · ชื่อต้องตรงลูกค้าของคนพิมพ์คนเดียว
 export function splitNameFirst(text, customers) {
   const raw = String(text || '').trim().replace(/^คุณ\s*/, '')
-  if (raw.length > 200 || /ไหม|มั้ย|อะไร|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|กี่|ไหน|หรือยัง|รึยัง|หรือเปล่า|ป่ะ|[?？]/.test(raw)) return null
+  if (raw.length > 200 || /ไหม|มั้ย|อะไร|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|กี่|ไหน|หรือยัง|รึยัง|หรือเปล่า|ป่ะ|ใคร|[?？]/.test(raw)) return null
   const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
   const kr = k(raw)
   let best = null
@@ -5455,13 +5571,14 @@ export function splitNameFirst(text, customers) {
 export function dueFromStory(rest, today) {
   const n = String(rest).match(/(?:อีก|ขอเวลา(?:คิด)?|คิด)\s*(\d{1,2})\s*วัน/)
   if (n) { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + Number(n[1])); return d.toISOString().slice(0, 10) }
-  const w = String(rest).match(/(พรุ่งนี้|มะรืน(?:นี้)?|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)(?:นี้|หน้า)|สัปดาห์หน้า|อาทิตย์หน้า|สิ้นเดือน|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/)
+  const w = String(rest).match(/(พรุ่งนี้|มะรืน(?:นี้)?|(?:วัน)?(?:จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)(?:นี้|หน้า)|วัน(?:จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)|สัปดาห์หน้า|อาทิตย์หน้า|สิ้นเดือน|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/)
   return w ? parseThaiDue(w[1].replace(/^วัน/, ''), today) : null
 }
 export async function lineNameNote(env, accessToken, text, myName, staff) {
   const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
   const mine = myName ? (customers || []).filter(c => c && normSalesName(c.assignedTo) === normSalesName(myName)) : (customers || [])
   // (v1.0.2102) "ส่งแบงก์วิภาแล้ว" (ชื่ออยู่กลาง) → "วิภาส่งไฟแนนซ์แล้ว"
+  { const sp = salesPhraseRewrite(String(text || '').trim()); if (sp) text = sp } // (v1.0.2867)
   { const nr = namePhraseRewrite(String(text || '').trim()); if (nr && /ส่งไฟแนนซ์แล้ว$/.test(nr)) text = nr }
   const hit = splitNameFirst(text, mine)
   let finBubble = null
@@ -5489,11 +5606,34 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
     else ok = !!(await fetch(`${base}/followups`, { method: 'POST', headers: H, body: JSON.stringify({ fields: { ...buildPlannedFollowupFields(c, { dueDate: due, salesperson: String(c.assignedTo || '').trim() || staff, now, time }), note: fNote } }) }).catch(() => null))?.ok
     if (ok) lines.push(`📅 นัดติดตาม ${formatThaiDate(due)}${time ? ` เวลา ${time} น.` : ''}${later ? ' (เลื่อนนัดเดิม)' : ''} ให้แล้ว`)
   }
+  // (v1.0.2869) โอนแล้ว/มัดจำแล้ว → ขอสลิป · ไม่พอใจ → โทรดูแล
+  if (/(?:โอน|จ่าย|วาง|ชำระ)\S{0,12}แล้ว/.test(rest) && !/ไม่/.test(rest)) lines.push('📸 ส่งรูปสลิปมาในแชตนี้ ระบบใส่ในใบจองและแจ้งการเงินตรวจยอดให้')
+  if (/ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(rest)) lines.push('⚠️ โทรดูแลลูกค้าภายในวันนี้ แล้วแจ้งผู้จัดการด้วยครับ')
   // (v1.0.2056) ลูกค้าบอกแพง/ต่อราคา/ขอลด → ชี้ไปคำสั่งขอส่วนลด (ส่งเจ้าของอนุมัติ) แทนคำแนะนำทั่วไป
-  if (/แพง|ต่อราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม/.test(rest)) lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด 10000 (ใส่ยอดจริง)`)
+  if (/แพง|ต่อราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม/.test(rest)) lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด ${(m => m ? m[1].replace(/,/g, '') : '10000 (ใส่ยอดจริง)')(rest.match(/(?:ลด|ส่วนลด)\S*?\s*(?:อีก\s*)?(\d[\d,]{3,})/))}`)
   // (v1.0.2073) เล่าผลไฟแนนซ์/สัญญา → ใบจองยังแก้ที่ Google Sheet (แหล่งข้อมูลหลัก)
   // (v1.0.2093) รับรถ/ส่งมอบ → วันส่งมอบ/สถานะใบจองแก้ที่ Google Sheet
   else if (/รับรถ|ออกรถ|ส่งมอบ/.test(rest)) lines.push(`📌 อย่าลืมแก้วันส่งมอบ/สถานะในใบจอง (Google Sheet) ด้วยครับ`)
+  // (v1.0.2867) เซ็นสัญญา/ได้ PO แล้ว → ลงวันเซ็นในใบยื่น + ใบจอง แล้วบอกขั้นต่อไป (ชุดเดียวกับโยนรูปสัญญา)
+  else if (finStageFromText(rest, today)) {
+    const fin = finStageFromText(rest, today)
+    const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, null).catch(() => [])
+    let fp = finResultPlan(fin, c, apps || [], { today })
+    if (!fp?.app) fp = finPlanFromBooking(fin, c, await runQuery(env, accessToken, 'bookings', null, null, 5000, [...FIN_BOOKING_FIELDS, 'down', 'installments', 'interestRate', 'monthly', 'salesName']).catch(() => []), { today })
+    if (fp?.app) {
+      let ok = true
+      if (!fp.app.virtual && Object.keys(fp.data).length) {
+        const f = { ...Object.fromEntries(Object.entries(fp.data).map(([k, v]) => [k, toFsValue(v)])), updatedAt: { timestampValue: now } }
+        ok = !!(await fetch(`${base}/finance_applications/${encodeURIComponent(fp.app.id)}?${Object.keys(f).map(k => `updateMask.fieldPaths=${k}`).join('&')}&currentDocument.exists=true`, { method: 'PATCH', headers: H, body: JSON.stringify({ fields: f }) }).catch(() => null))?.ok
+      }
+      const fb = ok ? await lineFinBooking(env, accessToken, 'approved', { ...fp.app, ...fp.data }, { c, apps: apps || [], runQuery, today, now }) : null
+      const dn = finResultDone(fp, c)
+      if (ok) lines.push(dn.line)
+      if (fb) lines.push(fb.line)
+      lines.push(fin.stage === 'po' ? `👉 ขั้นต่อไป: เตรียมรถ แล้วนัด${first}รับรถ` : '👉 ขั้นต่อไป: ตามใบสั่งซื้อ (PO) จากไฟแนนซ์')
+      if (ok && dn.copy) return [lines.join('\n'), dn.copy].join(MSG_SPLIT)
+    } else lines.push('ℹ️ ยังไม่พบใบยื่นไฟแนนซ์หรือใบจองที่เปิดอยู่ของลูกค้าคนนี้ — จดโน้ตไว้ให้แล้ว')
+  }
   else if (/ไฟแนนซ์|ไฟแนน|อนุมัติ|เซ็นสัญญา|ยื่นเคส|บูโร/.test(rest)) {
     // (v1.0.2082) ผลไฟแนนซ์ชัดเจน → อัปเดตใบยื่นไฟแนนซ์ในแอป · (v1.0.2781) + ช่องไฟแนนซ์ในใบจอง
     let finSheetNote = ''
@@ -5882,7 +6022,15 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
   // (v1.0.1924) ขอข้อความ = ต้องใช้ตัวเลขทั้งใบ → ดึงทุกช่อง
   const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, cmd.act === 'show' ? null : ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'model', 'salesperson', 'createdDate', 'sentDate', 'bookingId', 'finalPrice', 'monthlyPayment', 'downPayment', 'term', 'companyId', 'deleted']).catch(() => [])
   const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
-  const hits = pickQuoteForResult(mine, cmd.q)
+  let hits = pickQuoteForResult(mine, cmd.q)
+  // (v1.0.2869) มีลูกค้าชื่อต้นตรงเป๊ะ แต่ใบที่เจอเป็นของคนชื่อคล้าย (วิภา → วิภาดา) → ไม่แตะใบของคนอื่น
+  if (hits.length && cmd.act !== 'show' && !/\d{6}/.test(String(cmd.q))) {
+    const first = x => firstKey({ firstName: x }), q1 = first(cmd.q)
+    if (!hits.some(r => first(r.customerName) === q1)) {
+      const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'assignedTo', 'deleted']).catch(() => [])
+      if ((cs || []).some(c => c && !c.deleted && first(c.firstName) === q1)) hits = []
+    }
+  }
   const label = r => `📄 ${r.customerName || '-'}${r.vehicleLabel ? ` · ${String(r.vehicleLabel).trim()}` : ''} · ${formatThaiDate(String(r.createdDate || '').slice(0, 10))}`
   if (!hits.length) {
     // (v1.0.1969) ขอดูใบ แต่ใบปิดไปแล้ว (ไม่เอา/จองแล้ว) → บอกสถานะใบล่าสุดแทน "ไม่พบ"
@@ -6134,6 +6282,9 @@ export function parseTdBooking(t = '') {
 export function pickTouchTarget(customers, q) {
   const list = matchCustomers(customers, q)
   if (list.length === 1) return { customer: list[0] }
+  // (v1.0.2867) "นิด" เจอทั้ง นิด / นิดา / วนิดา แต่ชื่อต้นตรงเป๊ะมีคนเดียว → คนนั้น (คำตอบบอกชื่อเต็มทุกครั้ง)
+  const exact = list.filter(c => String(c.firstName || '').trim() === String(q || '').trim())
+  if (exact.length === 1) return { customer: exact[0] }
   if (!list.length) return { reply: `🔍 ไม่พบลูกค้า "${q}" (ค้นเฉพาะลูกค้าที่คุณดูแล)` }
   return { reply: [`พบ ${list.length} ราย — พิมพ์ให้เจาะจงขึ้น เช่น "โทรแล้ว 0812345678"`, ...list.slice(0, 5).map(c => `• ${custFullName(c)} · 📱 ${c.phone || '-'}`)].join('\n') }
 }
@@ -6228,7 +6379,8 @@ export function findCustomersText(customers, followups, q, today, bookings = [])
       /^\d{4}-\d{2}-\d{2}$/.test(toBangkokDate(c.lastContactAt)) ? `   ติดต่อล่าสุด: ${formatThaiDate(toBangkokDate(c.lastContactAt))}` : null,
       ...bookingLinesFor(bkById.get(c.bookingId), bookings, today)].filter(Boolean).join('\n')
   })
-  return [`🔍 พบ ${list.length} ราย${list.length > 5 ? ' (แสดง 5 รายแรก)' : ''}`, ...lines].join('\n')
+  const like = noHit.length ? [] : (customers || []).filter(c => c && !c.deleted && !list.includes(c) && String(c.firstName || '').toLowerCase().includes(String(q).trim().toLowerCase()))
+  return [`🔍 พบ ${list.length} ราย${list.length > 5 ? ' (แสดง 5 รายแรก)' : ''}`, ...lines, like.length ? `👥 ชื่อคล้ายกัน: ${like.slice(0, 5).map(custFullName).join(', ')}${like.length > 5 ? ` +${like.length - 5}` : ''}` : ''].filter(Boolean).join('\n')
 }
 // (v1.0.1583) "หา ชื่อ" ใน LINE: ใบจองของลูกค้าคนนั้นถึงขั้นไหนแล้ว + ขั้นเตรียมส่งมอบ/งานหลังส่งมอบที่ยังขาด
 function bookingLinesFor(b, bookings, today) {
@@ -6913,6 +7065,9 @@ async function buildTasksReply(env, accessToken, name, isOwner = false) {
         const dl = deptMorningLines(data.bookings, today, u?.role, { appUrl: env.ALLOWED_ORIGIN || '', names: [name, ...(u ? userNames(u, staff) : [])] })
         if (dl.length) dept = '\n\n' + dl.join('\n').replace(/☀️ /g, '')
       } catch {}
+      // (v1.0.2871) งานในปฏิทินของคนนี้ (เช่น วันกำหนดจากประกาศที่โยนให้ AI อ่าน)
+      const tt = dueTasksText(await runQuery(env, accessToken, 'tasks', null, null, 1000, ['title', 'dueDate', 'assignedTo', 'status', 'deleted']).catch(() => []), { today, name })
+      if (tt) dept += '\n\n' + tt
     }
     if (scope.all || mine.length > 1 || (mine.length === 1 && normSalesName(mine[0].name) !== normSalesName(name))) {
       return clipLine(teamTasksText(mine, today, env.ALLOWED_ORIGIN) + dept)

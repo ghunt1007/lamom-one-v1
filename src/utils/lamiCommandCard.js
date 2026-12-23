@@ -245,8 +245,14 @@ export async function loadCustomerBrief(q, customersPromise) {
     const had = dr.customerDocsHad(aiDocs, c.id, 5)
     const rv = dr.rivalForCustomer(aiDocs, { customerId: c.id, name: [c.firstName, c.lastName].filter(Boolean).join(' '), today })
     const payLine = dr.depositLine(bk, { hint: 'โยนรูปสลิปให้ AI (📎) แล้วกดบันทึก ระบบแจ้งการเงินให้' })
-    if ((await import('./payAsk.js')).payAskName(q)) payTop = payLine || 'ℹ️ ยังไม่มีใบจองที่เปิดอยู่ หรือใบจองยังไม่มีราคารถ จึงบอกยอดที่ต้องเก็บไม่ได้'
-    docText = [rv && dr.rivalLine(rv.rival), !payTop && payLine, had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
+    const ca = await import('./custAsk.js'), ask = ca.custAsk(q)?.topic
+    if (ask === 'pay') payTop = payLine || 'ℹ️ ยังไม่มีใบจองที่เปิดอยู่ หรือใบจองยังไม่มีราคารถ จึงบอกยอดที่ต้องเก็บไม่ได้'
+    else if (ask) { // (v1.0.2867) ถามเจาะเรื่องเดียว → คำตอบขึ้นบรรทัดแรก
+      const tel = v => String(v || '').replace(/\D/g, '').slice(-9)
+      const policies = ask === 'insurance' ? (await listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c.id) || (tel(p.phone).length === 9 && tel(p.phone) === tel(c.phone)))) : null
+      payTop = ca.custAskLine(ask, { c, b: bk, quotes, policies, today })
+    }
+    docText = [rv && dr.rivalLine(rv.rival), ask !== 'pay' && payLine, had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
   } catch { docText = '' }
   // (v1.0.2746) ⭐ ความพึงพอใจล่าสุด (คะแนนต่ำ = ดูแลเป็นพิเศษ)
   try {
@@ -1044,6 +1050,15 @@ export async function loadOpsAnswer(q, customersPromise) {
 // (v1.0.1070) "รถไฟฟ้าไม่เกิน 1 ล้าน / SUV 7 ที่นั่ง งบ 1.2 ล้าน" → null ถ้าไม่ใช่ · คืน { text, next, go, copy }
 export async function loadCarPick(q) {
   const cp = await import('./carPick.js')
+  q = cp.custWant(q)
+  // (v1.0.2869) บอกค่างวด/เงินดาวน์/เงินเดือน → รุ่นที่ซื้อไหว
+  const bp = await import('./budgetPick.js'), ask = bp.parseBudgetAsk(q)
+  if (ask && (ask.monthly || ask.down || ask.income)) {
+    const { getVehicles, DEALER_BRANDS } = await import('../data/vehicleDatabase.js')
+    const banks = await import('../core/db.js').then(m => m.listDocs('finance_banks', [], 'name', 'asc', 50)).catch(() => [])
+    const text = bp.budgetText(ask, getVehicles(), { banks, brands: DEALER_BRANDS })
+    return { text, next: ['โปรเดือนนี้มีอะไรบ้าง', 'รถพร้อมส่งมีอะไรบ้าง'], copy: text, go: { path: '/finance/loan-calc', label: '🧮 คำนวณค่างวดละเอียด' } }
+  }
   const rk = cp.parseRankPick(q)
   if (rk) {
     const { getVehicles, dealerRank, DEALER_BRANDS } = await import('../data/vehicleDatabase.js')

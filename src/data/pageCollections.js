@@ -1019,6 +1019,7 @@ export const PAGE_COLLECTIONS = {
   "sales_programs",
   "staff",
   "stock",
+  "tasks",
   "test_drives",
   "trade_ins",
   "vehicle_receiving",

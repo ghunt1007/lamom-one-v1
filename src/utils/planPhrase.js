@@ -21,6 +21,8 @@ export function reminderToPlan(text = '') {
   if ((m = t.match(new RegExp(`^(${WHEN})\\s*${VERB}\\s*${NAME}(${TIME})$`, 'i')))) return out(m[2], m[1], m[3])
   // "(ต้อง)โทรหาวิภา(อีกที) พรุ่งนี้ (10 โมง)"
   if ((m = t.match(new RegExp(`^${VERB}\\s*${NAME}\\s*(?:อีก(?:ที|ครั้ง))?\\s*(${WHEN})(${TIME})$`, 'i')))) return out(m[1], m[2], m[3])
+  // (v1.0.2867) "โทรหาวิภา 10 โมง" = วันนี้
+  if ((m = t.match(new RegExp(`^${VERB}\\s*${NAME}(${TIME})$`, 'i'))) && m[2]?.trim()) return out(m[1], 'วันนี้', m[2])
   // "เตือน(ฉัน/ผม)(ให้)โทรวิภา (พรุ่งนี้ 10 โมง)" / "อย่าลืมโทรวิภา"
   if ((m = t.match(new RegExp(`^(?:เตือน\\s*(?:ฉัน|ผม|หนู|เรา|ด้วย)?\\s*(?:ให้)?|อย่าลืม\\s*)${VERB}\\s*${NAME}\\s*(?:(${WHEN}))?(${TIME})$`, 'i')))) return out(m[1], m[2], m[3])
   // "นัด(โทร)วิภาอีก 3 วัน"

@@ -97,7 +97,7 @@ describe('reassign v1.0.2051', () => {
     for (const t of ['โอนวิภาให้บี', 'ย้ายลูกค้าวิภาไปให้บี', 'เปลี่ยนเซลส์วิภาเป็นบี', 'ให้บีดูแลวิภา']) expect(parseLineCommand(t)).toEqual({ type: 'reassign', q: 'วิภา', to: 'บี' })
     expect(parseLineCommand('โอนเงินให้บี').type).not.toBe('reassign')
     expect(parseLineCommand('โอนลีดทั้งหมดให้บี').type).not.toBe('reassign')
-    expect(parseLineCommand('ใครดูแลวิภา')).toEqual({ type: 'find', q: 'วิภา' })
+    expect(parseLineCommand('ใครดูแลวิภา')).toMatchObject({ type: 'find', q: 'วิภา' })
   })
   it('owner moves customer + pending follow-ups', async () => {
     mock({ customers: [['c1', { firstName: S('วิภา'), lastName: S('ทดสอบ'), assignedTo: S('เอ') }], ['c2', { firstName: S('มานี'), assignedTo: S('บี') }]],

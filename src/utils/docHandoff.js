@@ -22,7 +22,7 @@ export function handoffNotice(rec = {}) {
 const FIELDS = {
   kb: ['title', 'cat', 'author', 'views', 'helpful', 'updated', 'content', 'excerpt', 'aiDocId', 'validTo', 'companyId', 'deleted', 'deletedAt'],
   fin: ['status', 'approvedDate', 'rejectedDate', 'loanAmount', 'monthlyPayment', 'tenure', 'rate', 'downPayment', 'note', 'bank'],
-  trade: ['oldCar', 'plate', 'mileage', 'customerId', 'offerPrice', 'marketPrice', 'outstandingLoan', 'grade', 'accidentHistory', 'checklist', 'status', 'deleted', 'deletedAt'],
+  trade: ['oldCar', 'plate', 'mileage', 'customerId', 'offerPrice', 'marketPrice', 'outstandingLoan', 'payoffUntil', 'grade', 'accidentHistory', 'checklist', 'status', 'deleted', 'deletedAt'],
 }
 const only = (kind, data) => Object.fromEntries(Object.entries(data || {}).filter(([k]) => FIELDS[kind].includes(k)))
 const baht = n => `${Number(n).toLocaleString('en-US')} บาท`

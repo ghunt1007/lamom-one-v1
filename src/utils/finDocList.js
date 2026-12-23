@@ -243,6 +243,22 @@ export function finResultFromText(t = '') {
   return ''
 }
 
+// (v1.0.2867) "วิภาเซ็นสัญญาแล้ว" / "วิภาเซ็นไฟแนนซ์แล้วเมื่อวาน" / "วิภาไฟแนนซ์ออก PO แล้ว" → { result:'approved', stage, signDate } · ยังไม่เกิด/ถาม = null
+export function finStageFromText(t = '', today = '') {
+  const s = String(t).replace(/\s+/g, '')
+  if (/[?？]|ไหม|มั้ย|ยัง|ใคร|ไม่|รอ|นัด|จะ|พรุ่งนี้|มะรืน|หน้า|ถ้า|ก่อน/.test(s)) return null
+  const po = /(?:ออก|ได้|ส่ง|มี)(?:PO|P\.O\.?|พีโอ|ใบสั่งซื้อ)(?:มา|รถ)*แล้ว|(?:PO|พีโอ|ใบสั่งซื้อ)(?:มา|ออก)แล้ว/i.test(s)
+  const signed = /เซ็นต?์?(?:สัญญา|ไฟแนนซ์|เอกสารไฟแนนซ์)(?:ไฟแนนซ์|เช่าซื้อ)?(?:กับ\S{2,20}?)?(?:เรียบร้อย|เสร็จ|ครบ)*(?:แล้ว|เมื่อวาน|เรียบร้อย|เสร็จ)/.test(s)
+  if (!po && !signed) return null
+  let signDate = ''
+  if (signed && /^\d{4}-/.test(today)) {
+    const m = s.match(/(\d{1,2})[/.](\d{1,2})/), back = /เมื่อวานซืน/.test(s) ? 2 : /เมื่อวาน/.test(s) ? 1 : 0
+    signDate = m && +m[1] <= 31 && +m[2] <= 12 && +m[1] && +m[2] ? `${today.slice(0, 4)}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : new Date(Date.parse(today + 'T00:00:00Z') - back * 864e5).toISOString().slice(0, 10)
+    if (signDate > today) signDate = `${+signDate.slice(0, 4) - 1}${signDate.slice(4)}`
+  }
+  return { result: 'approved', stage: po ? 'po' : 'signed', signDate }
+}
+
 // (v1.0.2098) เปิดใบยื่นไฟแนนซ์จาก LINE: "ยื่นไฟแนนซ์ วิภา กสิกร ดาวน์ 20% 60 งวด" / "ยื่นไฟแนนซ์ให้วิภา" → { q, bank, downPct, months }
 const FA_NOT_NAME = /^(?:ต้อง|ใช้|เอกสาร|อะไร|ยังไง|แล้ว|ไม่|ยัง|กี่|ที่ไหน|ไหน|ได้|ให้|ของ|คุณ|ลูกค้า|ใคร|ทุก)/
 export function parseFinApplyCmd(t = '') {
@@ -322,6 +338,11 @@ export function finApprovedText(a = {}) {
   if (a.vehicle) lines.push(`รถ ${a.vehicle}`)
   lines.push('', 'ขั้นต่อไป: นัดวันเซ็นสัญญาไฟแนนซ์ (ใช้บัตรประชาชนตัวจริง) สะดวกวันไหนแจ้งผมได้เลยครับ 🙏')
   return lines.join('\n')
+}
+// (v1.0.2864) เซ็นสัญญาแล้ว / ไฟแนนซ์ออก PO แล้ว → ไม่ส่ง "ข่าวดี อนุมัติแล้ว นัดเซ็น" ซ้ำ
+export function finSignedText(a = {}, stage = 'signed') {
+  const who = whoOf(a.custName)
+  return `${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} 😊 ${stage === 'po' ? `ไฟแนนซ์${a.bank ? ` ${a.bank}` : ''} เรียบร้อยครบทุกขั้นแล้วครับ` : `ได้รับสัญญาไฟแนนซ์${a.bank ? ` ${a.bank} ` : ''}ที่เซ็นเรียบร้อยแล้วครับ`}${a.vehicle ? `\nรถ ${a.vehicle}` : ''}\n\nขั้นต่อไป: เตรียมรถและนัดวันรับรถ สะดวกวันไหนแจ้งผมได้เลยครับ 🙏`
 }
 export function finRejectedText(a = {}) {
   const who = whoOf(a.custName)
