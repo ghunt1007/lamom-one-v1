@@ -55,6 +55,7 @@ const PLATFORMS = ['google', 'facebook', 'tiktok', 'internal']
  * clean(raw,r)    คำตอบ AI → แถวที่ใช้ได้   line(x) สรุปหนึ่งบรรทัด
  * col(x)/page(x)  เก็บที่ไหน / เปิดดูหน้าไหน   data(x,ctx) ข้อมูลตามรูปแบบของหน้านั้น   same(x,old,ctx) มีอยู่แล้วไหม
  * tasks(x,ctx)    งานที่ลงปฏิทินต่อให้      block(x,ctx) เหตุผลที่ยังบันทึกไม่ได้
+ * also(x,ctx)     แก้แถวในตารางอื่นด้วย [{ col, id, patch, before }]   missing(x,ctx) = เอกสารนี้แก้ของเดิมอย่างเดียว ไม่เจอของเดิมให้บอกข้อความนี้ (ไม่สร้างใหม่)
  * role            '' ทุกคน · 'hr' · 'finance'   secret ไม่เก็บเนื้อหาไว้ในประวัติที่ทุกคนเปิดดู   kb เป็นความรู้ให้ LAMI จำด้วย
  */
 export const DOC_LINKS = {
@@ -310,6 +311,25 @@ export const DOC_LINKS = {
     tasks: (x, c) => { const r = stockCount(x, c.vehicles); return r.missing.length ? [task(`ตามหารถที่นับไม่เจอ ${r.missing.length} คัน`, c.today, '', r.missing.slice(0, 20).map(v => `${carName(v)} …${vin(v.vin).slice(-6)}`).join(', '))] : [] },
     notify: (x, c) => { const r = stockCount(x, c.vehicles); return { type: 'stock', title: `🧮 นับสต็อกแล้ว พบ ${r.found.length}/${r.rows.length} คัน${r.missing.length ? ` · 🚨 หาไม่เจอ ${r.missing.length}` : ''}`, body: r.missing.slice(0, 8).map(v => `${carName(v)} …${vin(v.vin).slice(-6)}`).join(', ') || 'ไม่มีคันที่หาไม่เจอ', link: '/dms/stock-audit' } },
   },
+  // (v1.0.2936) ใบกำกับภาษีค่ารถจากแบรนด์ → ใส่ต้นทุนจริงต่อคัน หน้ากำไรทุกหน้าเลิกใช้ตัวเลขประมาณ 82%
+  car_invoice: {
+    icon: '💰', label: 'ใบกำกับภาษี / ใบแจ้งหนี้ค่ารถจากแบรนด์', to: 'ต้นทุนรถในสต็อกและใบจอง', role: 'finance', secret: true,
+    ask: 'ใบกำกับภาษีซื้อ/ใบแจ้งหนี้/ใบส่งสินค้าค่ารถยนต์ที่แบรนด์หรือผู้จำหน่ายออกให้โชว์รูมเรา มีเลขตัวถังและราคาทุนต่อคัน — ผู้ซื้อต้องเป็นโชว์รูมเรา ถ้าผู้ซื้อเป็นลูกค้าให้เป็น customer_doc ถ้าไม่มีราคาทุนให้เป็น stock_list',
+    shape: '[{"vin":"เลขตัวถัง","model":"รุ่น","color":"สี","cost":ราคาทุนต่อคันหลังหักส่วนลด รวม VAT แล้ว,"exVat":true ถ้าใบนี้บอกแค่ราคาก่อน VAT,"no":"เลขที่ใบกำกับ","date":"YYYY-MM-DD วันที่ในใบ"}] ทีละคัน ห้ามใส่ยอดรวมหลายคันเป็นราคาต่อคัน',
+    clean: raw => rowsOf(raw, 100).map(x => ({ vin: vin(x.vin), model: t(x.model, 60), color: t(x.color, 40), cost: Math.round(looseNum(x.cost) * (looseYes(x.exVat) ? 1.07 : 1)), no: t(x.no, 40), date: looseDate(x.date) })).filter(x => x.vin.length >= 6 && x.cost >= 100000 && x.cost <= 20000000),
+    line: x => join(`💰 ${x.model || 'รถ'} …${x.vin.slice(-6)}`, `ทุน ${baht(x.cost)}`, x.no),
+    col: () => 'vehicles', page: () => '/dms/stockvalue', doneText: n => `💰 ใส่ต้นทุนจริงแล้ว ${n} คัน — หน้ากำไรใช้ตัวเลขนี้แทนค่าประมาณ`,
+    same: (x, o) => sameVin(x.vin, o.vin),
+    upd: (x, o) => Number(o.cost) > 0 ? {} : { cost: x.cost },
+    // มีต้นทุนอยู่แล้วและไม่ตรง = คนต้องดูก่อน ไม่แก้ทับ
+    block: (x, c) => { const { o, b } = invoiceCar(x, c), was = [b?.cost, o?.cost].map(Number).find(n => n > 0 && Math.abs(n - x.cost) > 1); return was ? `…${x.vin.slice(-6)} ในระบบมีต้นทุน ${baht(was)} แต่ใบนี้ ${baht(x.cost)} — ไม่แก้ทับให้ ตรวจว่าตัวเลขไหนถูก` : '' },
+    also: (x, c) => [invoiceCar(x, c).b].filter(b => b?.id && !(Number(b.cost) > 0)).map(b => ({ col: 'bookings', id: b.id, patch: { cost: x.cost }, before: { cost: b.cost ?? null } })),
+    missing: (x, c) => invoiceCar(x, c).b ? '' : `ไม่มีรถ …${x.vin.slice(-6)} ในสต็อกหรือใบจอง — โยนใบแจ้งรถเข้าหรือเพิ่มรถก่อน แล้วโยนใบนี้ซ้ำได้`,
+    more: (x, c) => {
+      const b = invoiceCar(x, c).b, sale = Number(b?.price) || 0
+      return sale > x.cost ? `📊 ${bkName(b)} …${x.vin.slice(-6)} ขาย ${baht(sale)} ทุน ${baht(x.cost)} → ส่วนต่าง ${baht(sale - x.cost)} (ก่อนส่วนลด/ของแถม)` : sale ? `🚨 ${bkName(b)} …${x.vin.slice(-6)} ราคาขาย ${baht(sale)} ไม่สูงกว่าทุน ${baht(x.cost)}` : ''
+    },
+  },
   bank_statement: {
     icon: '🏧', label: 'รายการเดินบัญชีของร้าน', to: 'หน้ากระทบยอดธนาคาร', role: 'finance', secret: true,
     ask: 'Statement/รายการเดินบัญชีธนาคารของบริษัทหรือโชว์รูมเรา (ชื่อบัญชีเป็นชื่อร้านเรา หรือผู้ใช้บอกว่าเป็นของร้าน) — ของลูกค้าให้เป็น customer_doc',
@@ -393,6 +413,9 @@ function recallCars(x, bookings = []) {
   return (bookings || []).filter(b => { const v = vin(b?.vin); return b && !b.deleted && v.length >= 11 && !seen.has(v) && (full.has(v) || [...tail].some(s => v.endsWith(s))) && seen.add(v) })
 }
 
+const sameVin = (a, b) => { const x = vin(a), y = vin(b); return x.length >= 6 && y.length >= 6 && (x === y || (Math.min(x.length, y.length) < 17 && (x.endsWith(y) || y.endsWith(x)))) }
+const invoiceCar = (x, c) => ({ o: (c.existing?.vehicles || []).find(v => v && !v.deleted && sameVin(x.vin, v.vin)), b: (c.bookings || []).find(v => v && !v.deleted && !['ถอนจอง', 'ยกเลิก'].includes(v.status) && sameVin(x.vin, v.vin)) })
+
 export const LINK_CATEGORIES = Object.keys(DOC_LINKS)
 export const SECRET_LINKS = LINK_CATEGORIES.filter(k => DOC_LINKS[k].secret)
 export const isLinkDoc = c => !!DOC_LINKS[c]
@@ -411,7 +434,7 @@ export function cleanLinks(category, raw) {
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
 export const linkCols = r => [...new Set((r?.links || []).map(x => DOC_LINKS[r.category].col(x)))]
-export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), bookings: ['car_order', 'pdi_form', 'gear_doc'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
+export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), bookings: ['car_order', 'pdi_form', 'gear_doc', 'car_invoice'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {
@@ -431,15 +454,18 @@ export function linkPlan(r, ctx = {}) {
   ;(r.links || []).forEach((x, i) => {
     const why = d.block?.(x, c)
     if (why) return out.blocked.push({ row: x, why })
+    const more = d.also?.(x, c) || []
+    out.updates.push(...more.map(u => ({ ...u, row: x })))
     const col = d.col(x)
     const old = (c.existing[col] || []).find(o => o && !o.deleted && !used.has(o) && d.same(x, o, c))
     if (old) {
       if (d.multi) used.add(old)
       const patch = d.upd?.(x, old, c) || {}
       if (Object.keys(patch).length && old.id) out.updates.push({ col, id: old.id, patch, before: Object.fromEntries(Object.keys(patch).map(k => [k, old[k] ?? null])), row: x })
-      else out.dups++
+      else if (!more.length) out.dups++
       return
     }
+    if (d.missing) { const no = d.missing(x, c); if (no) out.blocked.push({ row: x, why: no }); else if (!more.length) out.dups++; return }
     out.items.push({ col, data: { ...d.data(x, c, i), source: 'ai-doc' }, row: x, kids: d.kids?.(x, c) || [] })
     out.tasks.push(...(d.tasks?.(x, c) || []))
   })
@@ -457,7 +483,7 @@ export function linkDoneLines(r, plan, { failed = 0 } = {}) {
   const why = [...new Set(plan.blocked.map(b => b.why))]
   return [
     ...(n > 0 ? [`${d.icon} เพิ่มใน${d.to.split(' + ')[0].split(' (')[0]}แล้ว ${n} รายการ`] : []),
-    ...(plan.updates?.length ? [`🔄 อัปเดตของเดิม ${plan.updates.length} รายการ`] : []),
+    ...(plan.updates?.length ? [d.doneText?.(new Set(plan.updates.map(u => u.row)).size) || `🔄 อัปเดตของเดิม ${plan.updates.length} รายการ`] : []),
     ...(plan.dups ? [`ℹ️ มีอยู่แล้ว ${plan.dups} รายการ — ไม่เพิ่มซ้ำ`] : []),
     ...why.slice(0, 5).map(w => `⚠️ ${w}`), ...(why.length > 5 ? [`⚠️ และอีก ${why.length - 5} เรื่อง`] : []),
   ]

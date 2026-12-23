@@ -35,14 +35,23 @@ const ymd = v => { const s = v?.toDate ? v.toDate().toISOString() : String(v || 
 const isFit = x => /^ติดตั้ง/.test(x.note || '') || /^ติดตั้ง/.test(x.type || '')
 const full = c => [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
 
-/** d = { customers, bookings, insurance_claims, complaints, service_appointments, job_cards, pdi } (ลูกค้า/ใบจองกรองสิทธิ์มาแล้ว) */
-export function custWorkAnswer({ cust: who = '', topic = 'all' } = {}, d = {}, today = '') {
+export const custFull = full
+/** ชื่อ → ลูกค้าคนเดียว { c } · ไม่เจอ/หลายคน = { n, text } (ลูกค้ากรองสิทธิ์มาแล้ว) */
+export function pickOneCustomer(customers = [], who = '') {
   const w = key(who)
-  const cs = alive(d.customers).filter(c => key(full(c)).startsWith(w) || key(c.nickname) === w)
+  const cs = alive(customers).filter(c => key(full(c)).startsWith(w) || key(c.nickname) === w)
   const exact = cs.filter(c => key(c.firstName) === w || key(full(c)) === w), hit = exact.length ? exact : cs
   if (!hit.length) return { n: 0, text: `🔍 ไม่พบลูกค้า "${who}" ที่คุณดูแล` }
   if (hit.length > 1) return { n: hit.length, text: [`🔍 "${who}" ตรงกับ ${hit.length} คน — พิมพ์ชื่อเต็มครับ`, ...hit.slice(0, 6).map(c => `• ${full(c)}${c.interestedModel ? ` · ${c.interestedModel}` : ''}`)].join('\n') }
-  const c = hit[0], bks = alive(d.bookings).filter(b => (b.customerId && b.customerId === c.id) || (c.bookingId && b.id === c.bookingId) || (tel(c.phone).length === 9 && tel(b.phone) === tel(c.phone)))
+  return { c: hit[0] }
+}
+export const bookingsOfCustomer = (c, bookings = []) => alive(bookings).filter(b => (b.customerId && b.customerId === c.id) || (c.bookingId && b.id === c.bookingId) || (tel(c.phone).length === 9 && tel(b.phone) === tel(c.phone)))
+
+/** d = { customers, bookings, insurance_claims, complaints, service_appointments, job_cards, pdi } (ลูกค้า/ใบจองกรองสิทธิ์มาแล้ว) */
+export function custWorkAnswer({ cust: who = '', topic = 'all' } = {}, d = {}, today = '') {
+  const p = pickOneCustomer(d.customers, who)
+  if (!p.c) return p
+  const c = p.c, bks = bookingsOfCustomer(c, d.bookings)
   const vins = new Set(bks.map(b => key(b.vin)).filter(v => v.length >= 6)), plates = new Set(bks.flatMap(b => [key(b.whitePlate), key(b.redPlate)]).concat(key(c.plate)).filter(v => v.length >= 3))
   // เบอร์/ทะเบียน/เลขรถ/รหัสลูกค้าตรง = ใช่ · ชื่อต้องตรงทั้งชื่อและนามสกุล (กันคนชื่อซ้ำ)
   const mine = (x, name) => (x.customerId && x.customerId === c.id) || (tel(x.phone).length === 9 && tel(x.phone) === tel(c.phone)) || vins.has(key(x.vin)) || plates.has(key(x.plate || x.vehiclePlate)) || (c.lastName && key(name) === key(full(c)))

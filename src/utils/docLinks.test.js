@@ -19,7 +19,7 @@ describe('docLinks', () => {
       expect(r.links.length, k).toBeGreaterThan(0)
       expect(defaultSavePlan(r).links, k).toBe(true)
       const p = linkPlan(r, ctx)
-      expect(p.items.length, k).toBeGreaterThan(0)
+      expect(p.items.length + (DOC_LINKS[k].missing ? p.blocked.length : 0), k).toBeGreaterThan(0)
       for (const x of p.items) for (const [f, v] of Object.entries(x.data)) expect(v, `${k}.${f}`).not.toBeUndefined()
       expect(linkLines(r).join('\n'), k).not.toMatch(/undefined|null|NaN|\[object/)
       expect(linkPage(r)).toMatch(/^\//)
@@ -29,7 +29,7 @@ describe('docLinks', () => {
       const again = linkPlan(r, { ...ctx, existing })
       expect(again.items.length, `${k} dup`).toBe(0)
       expect(again.tasks.length, `${k} dup tasks`).toBe(0)
-      expect(linkDoneLines(r, again).join(' ')).toContain('ไม่เพิ่มซ้ำ')
+      if (!DOC_LINKS[k].missing) expect(linkDoneLines(r, again).join(' ')).toContain('ไม่เพิ่มซ้ำ')
       expect(docReaderPrompt()).toContain(`"${k}"`)
     }
   })

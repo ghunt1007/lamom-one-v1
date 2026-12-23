@@ -45,7 +45,7 @@ export function occupationFromText(s) {
 // คืน { occupation } หรือ null · ไม่ชนคำสั่ง "ส่งเอกสารไฟแนนซ์แล้ว" (ขั้นใบจอง)
 export function parseFinDocsQuestion(s) {
   const t = String(s || '').replace(/\s+/g, ' ').trim()
-  if (!t || t.length > 80) return null
+  if (!t || t.length > 80 || /^(?:จด|บันทึก|โน้ต)\s/.test(t)) return null
   if (/แล้ว$|แล้ว\s|ส่ง(?:เอกสาร)?(?:ไฟแนนซ์|แบงก์)|ยื่น(?:ไป)?แล้ว/.test(t)) return null
   const u = t.replace(/\s+/g, '')
   const docWord = /เอกสาร/.test(u)

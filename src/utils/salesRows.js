@@ -2,6 +2,14 @@
 import { toDateStr } from './format.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
 
+const vinKey = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+export const needsCost = b => !!b && !b.deleted && !(Number(b.cost) > 0) && Number(b.price) > 0 && vinKey(b.vin).length >= 11
+/** (v1.0.2936) ใบจองที่ยังไม่กรอกต้นทุน แต่รถในสต็อก (เลขถังเดียวกัน) มีต้นทุนจริงแล้ว → ใช้ตัวนั้น แทนการประมาณ */
+export function withStockCost(bookings = [], vehicles = []) {
+  const cost = new Map((vehicles || []).filter(v => v && !v.deleted && Number(v.cost) > 0 && vinKey(v.vin).length >= 11).map(v => [vinKey(v.vin), Number(v.cost)]))
+  return cost.size ? (bookings || []).map(b => needsCost(b) && cost.has(vinKey(b.vin)) ? { ...b, cost: cost.get(vinKey(b.vin)) } : b) : bookings
+}
+
 export function salesRowsFromBookings(bookings = []) {
   return (bookings || [])
     // softDelete() ไม่ได้ลบเอกสารจริง แค่ตั้ง deleted:true — ถ้าไม่กรองออกตรงนี้ ใบจองที่ "ลบ" ไปแล้วจะยัง
