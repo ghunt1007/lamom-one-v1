@@ -18,7 +18,7 @@ export function parseBudgetAsk(t = '') {
     if (m) { const income = amt([0, m[1], m[2]]); if (income >= 5000) return { income, down: 0, monthly: 0, price: 0, model: m[3].trim() } } }
   if (!/(?:รุ่น|คัน|ตัว)\s*(?:ไหน|อะไร|ใด)|ซื้อ\s*(?:อะไร|รถอะไร)\s*ได้|มีรถอะไร|ได้รถอะไร/.test(s) || /ใคร|ลูกค้าคนไหน|กี่คน|ขายดี|ในสต็อก/.test(s)) return null
   const get = w => amt(s.match(new RegExp(`(?:${w})\\s*(?:ไว้|ได้|ไหว|อยู่|แค่|มี|เดือนละ|ไม่เกิน|ราว|ประมาณ|สัก|ที่)*\\s*${AMT}`, 'i')))
-  const out = { income: get('เงินเดือน|รายได้|สลิป'), down: get('ดาวน์'), monthly: get('ผ่อน|ค่างวด|งวดละ|เดือนละ'), price: get('งบ(?:ประมาณ)?|ราคา|ไม่เกิน') }
+  const out = { income: get('เงินเดือน|รายได้|สลิป'), down: get('ดาวน์'), monthly: get('ผ่อน|ค่างวด|งวดละ|งวด|เดือนละ'), price: get('งบ(?:ประมาณ)?|ราคา|ไม่เกิน') }
   if (out.income) out.monthly = out.monthly || 0
   if (out.price && (out.price === out.monthly || out.price === out.down)) out.price = 0
   if (out.income && out.income < 5000) out.income = 0

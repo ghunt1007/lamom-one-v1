@@ -145,6 +145,7 @@ import { ourBrandsFrom } from '../src/utils/docReader.js'
 import { lineKbAnswer, isKbQuestion } from './lineKb.js'
 import { custWant, maybeCarPick, parseCarPick, carPick } from '../src/utils/carPick.js'
 import { dueTasksText } from '../src/utils/docDates.js'
+import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
 import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
 import { parseDraftAsk, draftFacts, lineDraft } from './lineDraft.js'
 import { mentionedCustomers } from '../src/utils/aiActions.js'
@@ -1629,7 +1630,7 @@ async function handleLineWebhook(request, env, cors) {
             : `⚠️ AI ยังร่างให้ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง หรือถาม LAMI ในแอป:\n${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/?lami=${encodeURIComponent(cmd.text.slice(0, 120))}`
         } catch { reply = '⚠️ ร่างข้อความไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
-    } else if (['bankacct', 'shoploc', 'newcust', 'leadtime', 'withdrawlink', 'budget'].includes(cmd.type)) {
+    } else if (['bankacct', 'shoploc', 'howto', 'newcust', 'leadtime', 'withdrawlink', 'budget'].includes(cmd.type)) {
       // (v1.0.2867) เลขบัญชีบริษัท · ลูกค้าใหม่วันนี้ · จองวันนี้ได้รถเมื่อไหร่ · เปิดฟอร์มถอนจอง — ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -1638,6 +1639,7 @@ async function handleLineWebhook(request, env, cors) {
         const own = c => isOwner || normSalesName(c.assignedTo) === normSalesName(me.name)
         try {
           if (cmd.type === 'bankacct') reply = bankAccountText(await runQuery(env, accessToken, 'org_companies', null, null, 50, ['name', 'bankName', 'bankAccount', 'bankAccountName', 'deleted']).catch(() => []))
+          else if (cmd.type === 'howto') reply = howtoText(cmd.what)
           else if (cmd.type === 'shoploc') { const s = await shopInfo(env, accessToken, fetch); reply = shopLocationText({ ...s, map: mapLink(s) }) }
           else if (cmd.type === 'newcust') reply = clipLine(newCustText((await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 500, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])).filter(c => own(c) || !String(c.assignedTo || '').trim()), todayBangkok(), cmd.back))
           else if (cmd.type === 'budget') {
@@ -2466,11 +2468,12 @@ export function parseLineCommand(text) {
     { const a = custAsk(t); if (a?.topic === 'last' || a?.topic === 'td') return { type: 'find', q: a.who, ask: a.topic } } // (v1.0.2880) ก่อนคำสั่ง "โทรหา" / "ทดลองขับ"
     { const d = parseDraftAsk(t); if (d) return { type: 'draft', ...d } } // (v1.0.2868) ให้ AI ร่างข้อความ/คำตอบลูกค้า
     if (isBankAccountAsk(t)) return { type: 'bankacct' }
+    { const h = howtoAsk(t); if (h) return { type: 'howto', what: h } } // (v1.0.2884) ขั้นตอนจอง/เอกสารซื้อสด/วันรับรถ
     if (isShopLocationAsk(t)) return { type: 'shoploc' } // (v1.0.2875)
     { const back = newCustToday(t); if (back != null) return { type: 'newcust', back } }
     { const lt = leadTimeAsk(t); if (lt) return { type: 'leadtime', ...lt } }
     { const bq = parseBudgetAsk(t); if (bq) return { type: 'budget', ask: bq } // (v1.0.2869)
-      const cw = custWant(t); if (cw !== t && maybeCarPick(cw)) { const sp = parseCarPick(cw); if (sp) return { type: 'budget', pick: sp } } }
+      const cw = custWant(t); if ((cw !== t || /^แนะนำรถ/.test(cw)) && maybeCarPick(cw)) { const sp = parseCarPick(cw); if (sp) return { type: 'budget', pick: sp } } }
     if (isUnhappyStory(t)) return { type: 'none' }
     { const q = bookingOpenAsk(t); if (q) return { type: 'withdrawlink', q, open: true } }
     { const q = withdrawAsk(t); if (q) return { type: 'withdrawlink', q } }

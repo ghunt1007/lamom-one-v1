@@ -3,6 +3,7 @@
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
 import { custAsk } from './custAsk.js'
+import { howtoAsk } from './saleHowto.js'
 import { bookingColor } from './bookingFields.js'
 import { csatBySeller } from './csatStats.js'
 import { sellerDlvSpec, dlvMonthSpec, monthMention, TH_MONTHS } from './sellerDeliveries.js'
@@ -117,6 +118,7 @@ export function parseOpsSpec(q) {
   { const d = docAskSpec(q); if (d) return d } // (v1.0.2874) เอกสารที่โยนให้ AI / สลิปรอตรวจ
   if (isBankAccountAsk(q)) return { kind: 'bankacct' } // (v1.0.2875) เหมือน LINE
   if (isShopLocationAsk(q)) return { kind: 'shoploc' }
+  { const h = howtoAsk(q); if (h) return { kind: 'howto', what: h } } // (v1.0.2884)
   { const m = modelEtaAsk(q); if (m) return { kind: 'incoming', ...m } }
   { const lt = leadTimeAsk(q); if (lt) return { kind: 'leadtime', ...lt } } // (v1.0.2874) "จองวันนี้ได้รถเมื่อไหร่" เหมือน LINE
   // (v1.0.1914) "ใครทดลองขับแล้วยังไม่ได้ออกใบเสนอ" → ทดลองขับแล้วสนใจ แต่ยังไม่มีใบเสนอราคา (10 วัน)
