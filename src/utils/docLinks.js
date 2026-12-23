@@ -4,6 +4,8 @@
 // 1 ชนิด = 1 ก้อนใน DOC_LINKS (คำสั่ง AI + ทำความสะอาด + แปลงเป็นข้อมูลของหน้านั้น + กันซ้ำ) — เพิ่มชนิดใหม่ = เพิ่มก้อนเดียว
 // ฟังก์ชันล้วน ใช้ทั้งเว็บ (DocReader.js) และ LINE (workers/lineDoc.js)
 import { looseText, looseNum, looseDate, looseTime, looseYes, loosePhones } from './looseRead.js'
+import { modelKey, needsBooking } from './orderNeeds.js'
+import { colorMatch } from './stockLeads.js'
 import { normalizeEvent, EVENT_TYPES, typeOf } from './marketingEvents.js'
 
 const t = (v, n = 80) => looseText(v).replace(/\s+/g, ' ').trim().slice(0, n)
@@ -66,6 +68,7 @@ export const DOC_LINKS = {
       ? { project: x.project || `${x.company} จัดซื้อ ${x.model || 'รถ'} ${x.units} คัน`, agency: x.company, budget: x.budget || x.unitPrice * x.units, deadline: x.due || addDays(c.today, 30), status: 'watching', docs: [false, false, false, false, false, false], ourBid: 0, note: join(x.need, x.contact && `ติดต่อ ${x.contact} ${x.phone}`) }
       : { company: x.company, contact: x.contact, phone: x.phone, units: x.units, model: x.model || 'ยังไม่ระบุรุ่น', unitPrice: x.unitPrice || (x.budget ? Math.round(x.budget / x.units) : 0), discount: 0, status: 'prospect', delivery: x.delivery, sales: c.by || 'ทีมขาย', notes: join(x.project, x.need, x.due && `ส่งใบเสนอภายใน ${dmy(x.due)}`) },
     same: (x, o) => x.kind === 'gov' ? key(o.project) === key(x.project) || (!!o.agency && key(o.agency) === key(x.company) && o.deadline === x.due) : key(o.company) === key(x.company) && key(o.model) === key(x.model) && Number(o.units) === x.units && !['won', 'lost'].includes(o.status),
+    next: ([x]) => x.kind === 'gov' ? null : { label: '📄 ออกใบเสนอราคาองค์กร', corp: true, go: '/b2b/quotes?new=1' },
     tasks: (x, c) => [task(`ส่งใบเสนอราคา ${x.company} (${x.model || 'รถ'} ${x.units} คัน)`, x.due && x.due >= c.today ? x.due : addDays(c.today, 1), c.by, join(x.contact, x.phone, x.need))],
   },
   car_order: {
@@ -75,6 +78,9 @@ export const DOC_LINKS = {
     clean: raw => rowsOf(raw, 60).map(x => ({ orderNo: t(x.orderNo, 40), brand: t(x.brand, 30), model: t(x.model, 60), variant: t(x.variant, 60), color: t(x.color, 40), qty: int(x.qty) || 1, unitCost: int(x.unitCost), supplier: t(x.supplier), expectedDate: looseDate(x.expectedDate) })).filter(x => x.model),
     line: x => join(`${[x.brand, x.model, x.variant].filter(Boolean).join(' ')}${x.color ? ` สี${x.color}` : ''} × ${x.qty} คัน`, x.expectedDate && `ถึง ${dmy(x.expectedDate)}`, x.orderNo),
     col: () => 'vehicle_orders', page: () => '/dms/orders',
+    more: (x, c, rows, i) => { if (i) return ''; const l = orderWaiters(rows, c.bookings); return l.length ? [`🔑 ลูกค้าที่จองรอรถตรงกับใบสั่งนี้ ${l.length} คน (จองก่อนได้ก่อน):`, ...l.slice(0, 15).map(m => `• ${bkName(m.booking)}${m.booking.salesName ? ` (${m.booking.salesName})` : ''} — ${carName(m.row)}${m.row.expectedDate ? ` คาดว่าถึง ${dmy(m.row.expectedDate)}` : ''}`)] : [] },
+    // บอกเซลส์เจ้าของลูกค้า: รถสั่งแล้ว กำหนดเข้าเมื่อไหร่ (โทรอัปเดตลูกค้าได้เลย)
+    sellers: (items, c) => orderWaiters(items.map(i => i.row), c.bookings).filter(m => m.booking.salesName).slice(0, 20).map(m => ({ names: [m.booking.salesName], title: `📦 สั่งรถของ ${bkName(m.booking)} แล้ว`, body: join(carName(m.row), m.row.expectedDate && `คาดว่าถึง ${dmy(m.row.expectedDate)}`, 'โทรอัปเดตลูกค้าได้เลย'), link: '/crm/bookings' })),
     data: (x, c, i) => ({ orderNo: x.orderNo || `ORD-AI-${c.today.replace(/-/g, '')}-${String(c.now || '').replace(/\D/g, '').slice(-6)}${i + 1}`, brand: x.brand, model: x.model, variant: x.variant, color: x.color, qty: x.qty, unitCost: x.unitCost, supplier: x.supplier, expectedDate: x.expectedDate, status: 'ordered', notes: 'จากเอกสาร (AI อ่าน)', createdAt: c.today }),
     same: (x, o) => !!x.orderNo && key(o.orderNo) === key(x.orderNo) && key(o.model) === key(x.model) && key(o.variant) === key(x.variant) && key(o.color) === key(x.color),
   },
@@ -86,6 +92,9 @@ export const DOC_LINKS = {
     line: x => join(`${typeOf(x.type).icon} ${x.title}`, `${dmy(x.startDate)}${x.endDate && x.endDate !== x.startDate ? ` – ${dmy(x.endDate)}` : ''}`, x.venue, x.budget > 0 && `งบ ${baht(x.budget)}`, x.staff.length && `ทีม ${x.staff.join(', ')}`),
     col: () => 'marketing_events', page: () => '/marketing/events',
     data: x => ({ ...normalizeEvent(x) }),
+    next: rows => ({ label: '✍️ เขียนโพสต์ชวนมางาน', social: eventInvite(rows[0]), go: '/marketing/social' }),
+    copy: rows => eventInvite(rows[0]), copyLabel: '📋 คัดลอกข้อความชวนลูกค้า',
+    tasks: (x, c) => { const d = addDays(x.startDate, -3); return (x.endDate || x.startDate) < c.today ? [] : [task(`เตรียมงาน ${x.title} (รถโชว์ ป้าย โบรชัวร์ QR ลีด)`, d > c.today ? d : c.today, c.by, join(x.venue, x.models && `รถ ${x.models}`, x.staff.length && `ทีม ${x.staff.join(', ')}`))] },
     same: (x, o) => o.startDate === x.startDate && (key(o.title) === key(x.title) || (!!x.venue && key(o.venue) === key(x.venue))),
   },
   review_capture: {
@@ -153,6 +162,7 @@ export const DOC_LINKS = {
     line: x => join(`🔧 ${x.custName}`, [x.model, x.plate].filter(Boolean).join(' '), x.date && `${dmy(x.date)}${x.time ? ` ${x.time} น.` : ''}`, x.type, x.note),
     block: x => x.date ? '' : 'ไม่เห็นวันนัด — เพิ่มเองในหน้านัดหมายศูนย์',
     col: () => 'service_appointments', page: x => '/service/appointment' + (x.date ? '?date=' + x.date : ''),
+    copy: (rows, c) => rows.length === 1 && rows[0].date >= (c.today || '') ? serviceConfirm(rows[0]) : '', copyLabel: '📋 คัดลอกข้อความยืนยันนัด',
     data: x => ({ custName: x.custName, date: x.date, time: x.time || '09:00', phone: x.phone, model: x.model, plate: x.plate, type: x.type, tech: '', km: x.km, note: x.note, status: 'scheduled' }),
     same: (x, o) => o.date === x.date && !['cancelled'].includes(o.status) && (key(o.custName) === key(x.custName) || (!!x.plate && plateOf(o.plate) === plateOf(x.plate))),
   },
@@ -173,6 +183,7 @@ export const DOC_LINKS = {
     clean: raw => rowsOf(raw, 1).map(x => ({ title: t(x.title, 140), recallNo: t(x.recallNo, 40), brand: t(x.brand, 30), model: t(x.model, 60), severity: oneOf(x.severity, ['critical', 'high', 'medium', 'low'], 'high'), deadline: looseDate(x.deadline), fix: long(x.fix, 400), vins: [...new Set((Array.isArray(x.vins) ? x.vins : []).map(vin).filter(v => v.length >= 6))].slice(0, 500) })).filter(x => x.title && x.model),
     line: x => join(`📣 ${x.title}`, [x.brand, x.model].filter(Boolean).join(' '), x.recallNo, x.vins.length && `ระบุเลขถัง ${x.vins.length} คัน`, x.deadline && `ภายใน ${dmy(x.deadline)}`),
     col: () => 'recall_campaigns', page: () => '/service/recall',
+    copy: ([x]) => recallText(x), copyLabel: '📋 คัดลอกข้อความแจ้งลูกค้า',
     data: (x, c) => { const n = recallCars(x, c.bookings).length; return { title: x.title, recallNo: x.recallNo || `RC-${c.today}`, brand: x.brand || '-', model: x.model, severity: x.severity, deadline: x.deadline, fixDescription: x.fix, status: 'open', total: n, totalVehicles: n, fixed: 0, pending: n, issueDate: c.today } },
     same: (x, o) => x.recallNo ? key(o.recallNo) === key(x.recallNo) : key(o.title) === key(x.title) && key(o.model) === key(x.model),
     kids: (x, c) => recallCars(x, c.bookings).map(b => ({ col: 'recall_campaign_vehicles', fk: 'recallId', data: { plate: b.whitePlate || b.redPlate || '-', owner: b.custName || b.customerName || '-', phone: b.phone || '', vin: b.vin, vStatus: 'pending_contact' } })),
@@ -197,6 +208,7 @@ export const DOC_LINKS = {
     clean: raw => rowsOf(raw, 10).map(x => ({ name: t(x.name), phone: loosePhones(x.phone).phone, email: t(x.email), position: t(x.position, 60), note: long(x.note, 600) })).filter(x => x.name),
     line: x => join(`🙋 ${x.name}`, x.position && `สมัคร ${x.position}`, x.phone, x.note),
     col: () => 'recruitment_applicants', page: () => '/hr/recruitment?tab=applicants',
+    copy: rows => rows.length === 1 ? `สวัสดีครับ คุณ${rows[0].name.split(/\s+/)[0].replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)/, '')} ทางโชว์รูมได้รับใบสมัคร${rows[0].position ? `ตำแหน่ง ${rows[0].position} ` : ''}แล้ว ขอนัดคุยรายละเอียดงาน สะดวกวันและเวลาไหนบ้างครับ` : '', copyLabel: '📋 คัดลอกข้อความนัดสัมภาษณ์',
     data: (x, c) => ({ jobId: jobFor(x.position, c.jobs)?.id || '', name: x.name, phone: x.phone, email: x.email, appliedDate: c.today, status: 'new', score: null, note: join(x.position && `สมัครตำแหน่ง ${x.position}`, x.note), resumeUrl: '#' }),
     same: (x, o) => key(o.name) === key(x.name) && (!x.phone || !o.phone || String(o.phone).replace(/\D/g, '').slice(-9) === x.phone.replace(/\D/g, '').slice(-9)),
   },
@@ -207,6 +219,7 @@ export const DOC_LINKS = {
     clean: raw => rowsOf(raw, 60).map(x => ({ name: t(x.name), date: looseDate(x.date), open: looseYes(x.open) })).filter(x => x.name && x.date),
     line: x => `📆 ${dmy(x.date)} ${x.name}${x.open ? ' (ร้านเปิด)' : ''}`,
     col: () => 'holidays', page: () => '/settings/holidays',
+    copy: (rows, c) => holidayText(rows, c.today), copyLabel: '📋 คัดลอกประกาศแจ้งลูกค้า',
     data: x => ({ name: x.name, date: x.date, type: 'company', showroomOpen: x.open, source: 'ai-doc' }),
     same: (x, o) => o.date === x.date,
   },
@@ -233,6 +246,25 @@ export const DOC_LINKS = {
     multi: true, // ยอดเท่ากันวันเดียวกันหลายแถวเป็นคนละรายการได้
   },
 }
+
+const carName = x => `${[x.model, x.variant].filter(Boolean).join(' ')}${x.color ? ` สี${x.color}` : ''}`
+const bkName = b => String(b.custName || b.customerName || 'ลูกค้า').trim()
+/** รถที่สั่งไว้ → ลูกค้าที่จองรุ่น+สีนี้และยังไม่มีเลขถัง (จองก่อนได้ก่อน ไม่เกินจำนวนที่สั่ง) */
+export function orderWaiters(rows, bookings = []) {
+  const wait = (bookings || []).filter(b => b && !b.deleted && needsBooking(b)).sort((a, b) => String(a.bookingDate || a.createdAt || '9').localeCompare(String(b.bookingDate || b.createdAt || '9')))
+  const used = new Set(), out = []
+  for (const x of rows) {
+    const mk = modelKey(x)
+    if (!mk) continue
+    for (const b of wait.filter(b => !used.has(b) && modelKey(b) === mk && (!(b.colorOut || b.color) || !x.color || colorMatch(x.color, b.colorOut || b.color))).slice(0, x.qty)) { used.add(b); out.push({ row: x, booking: b }) }
+  }
+  return out
+}
+const span = x => `${dmy(x.startDate)}${x.endDate && x.endDate !== x.startDate ? ` – ${dmy(x.endDate)}` : ''}`
+const eventInvite = x => [`🎪 ${x.title}`, `📅 ${span(x)}${x.startTime ? ` เวลา ${x.startTime}${x.endTime ? `–${x.endTime}` : ''} น.` : ''}`, x.venue && `📍 ${x.venue}`, x.models && `🚗 พบกับ ${x.models}`, 'แวะมาชมรถคันจริงและคุยข้อเสนอในงานได้เลยครับ'].filter(Boolean).join('\n')
+const serviceConfirm = x => [`เรียนคุณ${x.custName.replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '')}`, `ยืนยันนัดเข้าศูนย์ วันที่ ${dmy(x.date)}${x.time ? ` เวลา ${x.time} น.` : ''}`, join(x.type !== 'อื่นๆ' && x.type, [x.model, x.plate].filter(Boolean).join(' ')), 'หากต้องการเลื่อนนัด แจ้งได้เลยครับ'].filter(Boolean).join('\n')
+const recallText = x => [`เรียนลูกค้าผู้ใช้รถ ${[x.brand, x.model].filter(Boolean).join(' ')}`, `ทางผู้ผลิตแจ้งให้นำรถเข้าศูนย์เรื่อง "${x.title}"${x.fix ? ` (${x.fix})` : ''}`, x.deadline ? `กรุณาเข้ารับบริการภายใน ${dmy(x.deadline)}` : '', 'สะดวกวันและเวลาไหน แจ้งทางเราเพื่อจองคิวให้ได้เลยครับ'].filter(Boolean).join('\n')
+const holidayText = (rows, today = '') => { const l = rows.filter(x => !x.open && x.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10); return l.length ? ['📢 แจ้งวันหยุดโชว์รูม', ...l.map(x => `• ${dmy(x.date)} ${x.name}`), 'ฝากข้อความไว้ได้ตลอด ทีมงานจะติดต่อกลับในวันทำการครับ'].join('\n') : '' }
 
 const jobFor = (pos, jobs = []) => { const k = key(pos), open = (jobs || []).filter(j => j && !j.deleted && j.status === 'open'); return (k && open.find(j => key(j.title) === k)) || (k.length >= 4 && open.find(j => key(j.title).includes(k) || k.includes(key(j.title)))) || null }
 // รถที่เราขายและเลขถังอยู่ในประกาศ (เทียบเต็ม หรือท้าย 8 หลักถ้าประกาศให้มาไม่ครบ)
@@ -261,7 +293,7 @@ export function cleanLinks(category, raw) {
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
 export const linkCols = r => [...new Set((r?.links || []).map(x => DOC_LINKS[r.category].col(x)))]
-export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes'].includes(r?.category), jobs: r?.category === 'resume', bookings: r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length })
+export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes'].includes(r?.category), jobs: r?.category === 'resume', bookings: r?.category === 'car_order' || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {
@@ -305,10 +337,14 @@ export function linkDoneLines(r, plan, { failed = 0 } = {}) {
     ...why.slice(0, 5).map(w => `⚠️ ${w}`), ...(why.length > 5 ? [`⚠️ และอีก ${why.length - 5} เรื่อง`] : []),
   ]
 }
-export const linkMore = (r, ctx = {}) => { const d = DOC_LINKS[r?.category]; return d?.more ? (r.links || []).map(x => d.more(x, ctx)).filter(Boolean) : [] }
+export const linkMore = (r, ctx = {}) => { const d = DOC_LINKS[r?.category]; return d?.more ? (r.links || []).flatMap((x, i, rows) => d.more(x, ctx, rows, i)).filter(Boolean) : [] }
 export const linkPage = r => { const d = DOC_LINKS[r?.category]; return d && r.links?.length ? d.page(r.links[0]) : '' }
 export const linkNotices = (r, plan, ctx = {}) => { const f = DOC_LINKS[r?.category]?.notify; return f ? plan.items.slice(0, 5).map(i => f(i.row, ctx)) : [] }
-export const linkCopy = r => { const d = DOC_LINKS[r?.category]; const text = d?.copy?.(r.links || []) || ''; return text ? { text, label: d.copyLabel } : null }
+/** ปุ่มทำงานต่อจากเอกสารนี้ { label, go, … } */
+export const linkNext = r => (r?.links?.length && DOC_LINKS[r.category]?.next?.(r.links)) || null
+/** แจ้งเซลส์รายคน [{ names, title, body, link }] */
+export const linkSellerNotices = (r, plan, ctx = {}) => DOC_LINKS[r?.category]?.sellers?.(plan.items, ctx) || []
+export const linkCopy = (r, c = {}) => { const d = DOC_LINKS[r?.category]; const text = (r?.links?.length && d?.copy?.(r.links, c)) || ''; return text ? { text, label: d.copyLabel } : null }
 
 /** ประวัติที่ทีมเปิดดูได้: เรื่องส่วนตัวพนักงาน/การเงินร้าน เก็บแค่ว่าเคยอ่าน */
 export function linkHistorySafe(r) {

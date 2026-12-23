@@ -698,7 +698,9 @@ export const PAGE_COLLECTIONS = {
  ],
  "/ai/sales-coach": [],
  "/b2b/quotes": [
-  "corporate_quotes"
+  "corporate_quotes",
+  "fleet_deals",
+  "tasks"
  ],
  "/ai/insights": [
   "bookings",

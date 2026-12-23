@@ -68,7 +68,8 @@ import {
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
 import { getVehicles, loadOverrides, saveOverride, clearOverride } from '../../data/vehicleDatabase.js'
-import { linkLines, linkSaveLabel, linkPlan, linkDenyText, linkCopy } from '../../utils/docLinks.js'
+import { CORP_PREFILL_KEY, corpPrefill } from '../../utils/corpQuote.js'
+import { DOC_LINKS, linkLines, linkSaveLabel, linkPlan, linkDenyText, linkCopy, linkNext } from '../../utils/docLinks.js'
 import { canSaveLink, linkContext, saveLinks, undoLinks, undoLinksText } from './docLinkSave.js'
 import { isDenied, HANDOFF_COL, HANDOFF_ICON } from '../../utils/docHandoff.js'
 import { askManager } from '../../utils/askManager.js'
@@ -1518,8 +1519,9 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     const r = it.res
     if (!r.links) return ''
     if (!r.links.length) return '<div class="dr-warn">AI อ่านรายละเอียดไม่ครบพอจะเก็บเข้าหน้านั้น — ลองถ่ายให้ชัดขึ้น หรือกด 🔄 อ่านใหม่</div>'
-    const cp = linkCopy(r)
-    return `<div class="dr-rival">${linkLines(r).map(l => esc(l).replace(/\n/g, '<br>')).join('<br>')}${cp ? `<div class="dr-reply">💬 ${esc(cp.text).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="link-copy">${esc(cp.label)}</button></div>` : ''}</div>`
+    const cp = linkCopy(r, { today }), nx = linkNext(r)
+    const acts = [cp && `<button class="btn btn-secondary btn-sm" data-act="link-copy">${esc(cp.label)}</button>`, nx && `<button class="btn btn-secondary btn-sm" data-act="link-next">${esc(nx.label)}</button>`].filter(Boolean).join('')
+    return `<div class="dr-rival">${linkLines(r).map(l => esc(l).replace(/\n/g, '<br>')).join('<br>')}${cp ? `<div class="dr-reply">💬 ${esc(cp.text).replace(/\n/g, '<br>')}</div>` : ''}${acts ? `<div class="dr-acts" style="margin-top:6px">${acts}</div>` : ''}</div>`
   }
   function saveBox(it) {
     const r = it.res, plan = it.plan
@@ -1780,7 +1782,16 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     else if (a === 'rival-undo') { it.res = undoRivalPromo(it.res); it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager)); it.plan = defaultSavePlan(it.res); it.pick = new Set(it.res.programs.map((_, i) => i)); renderItem(it) }
     else if (a === 'fin-new') { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(it.saved?.finNew || {})) } catch {} navigate('/finance/application') }
     else if (a === 'save') { if (!it.saving && !it.saved) { it.saving = true; renderItem(it); saveSerial(() => { it.saving = false; return it.saved ? null : saveItem(it) }) } }
-    else if (a === 'link-copy') copyText(linkCopy(it.res)?.text || '')
+    else if (a === 'link-copy') copyText(linkCopy(it.res, { today })?.text || '')
+    else if (a === 'link-next') {
+      const nx = linkNext(it.res)
+      if (!nx) return
+      try {
+        if (nx.corp) sessionStorage.setItem(CORP_PREFILL_KEY, JSON.stringify(corpPrefill({ ...DOC_LINKS[it.res.category].data(it.res.links[0], { today, by: '' }), source: 'ai-doc', id: it.saved?.links?.[0]?.id || '' })))
+        else if (nx.social) sessionStorage.setItem('lamom_social_draft', nx.social)
+      } catch { /* ฟอร์มเปล่า */ }
+      navigate(nx.go)
+    }
     else if (a === 'bk-new') openPaperBooking(it)
     else if (a === 'bk-next') bookNext(it)
     else if (a === 'bk-withdraw') openWithdraw(it)

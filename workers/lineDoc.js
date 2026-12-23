@@ -7,7 +7,7 @@ import { unlostPatch, REVIVED_LINE } from '../src/utils/reviveCustomer.js'
 import { finBookingPlan, finBookingLine, FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { withdrawFormCheck, withdrawCheckLines } from '../src/utils/withdrawDoc.js'
 import { partHint, partLabel, pagesHint, othersLine } from '../src/utils/multiDoc.js'
-import { DOC_LINKS, SECRET_LINKS, LEAVE_LABEL, linkCols, linkNeeds, linkPlan, linkLines, linkDoneLines, linkMore, linkNotices, linkCopy } from '../src/utils/docLinks.js'
+import { DOC_LINKS, SECRET_LINKS, LEAVE_LABEL, linkCols, linkNeeds, linkPlan, linkLines, linkDoneLines, linkMore, linkNotices, linkCopy, linkNext, linkPage, linkSellerNotices } from '../src/utils/docLinks.js'
 import { slipPayeeWarn } from '../src/utils/paySlips.js'
 import { isBookingSheetText, BOOKING_SHEET_LINE } from '../src/utils/bookingSheetFile.js'
 import { commissionCheck, commissionLines, historySafe } from '../src/utils/commissionDoc.js'
@@ -343,8 +343,8 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
     quick.push(...askQuick(res.category, code).slice(0, 2))
   }
   // (v1.0.2541) แคปแชต → ร่างข้อความตอบเป็นกล่องแยก กดค้างคัดลอกไปตอบลูกค้าได้เลย
-  const lc = linkCopy(res)
-  if (lc) return { text: `${lines.join('\n').trim()}${SPLIT}💬 ร่างข้อความตอบ (กดค้างที่กล่องถัดไป → คัดลอก)${SPLIT}${lc.text}`, quick }
+  const lc = linkCopy(res, { today })
+  if (lc) return { text: `${lines.join('\n').trim()}${SPLIT}💬 ${lc.label.replace('📋 คัดลอก', 'ร่าง')} (กดค้างที่กล่องถัดไป → คัดลอก)${SPLIT}${lc.text}`, quick }
   return { text: lines.join('\n').trim() + (res.chat?.reply ? `${SPLIT}💬 ร่างข้อความตอบลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${SPLIT}${res.chat.reply}` : ''), quick }
 }
 
@@ -385,7 +385,7 @@ async function lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines
   await Promise.all(linkCols(res).map(async col => { existing[col] = await runQuery(env, token, col, null, null, 3000) }))
   const ctx = { today, now, by: who.name || '', existing,
     staff: need.staff ? await runQuery(env, token, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'name', 'deleted']).catch(() => []) : [],
-    bookings: need.bookings ? await runQuery(env, token, 'bookings', null, null, 5000, ['vin', 'custName', 'customerName', 'phone', 'whitePlate', 'redPlate', 'deleted']).catch(() => []) : [] }
+    bookings: need.bookings ? await runQuery(env, token, 'bookings', null, null, 5000, ['vin', 'custName', 'customerName', 'phone', 'whitePlate', 'redPlate', 'deleted', 'status', 'brand', 'model', 'variant', 'car', 'color', 'colorOut', 'salesName', 'bookingDate', 'createdAt']).catch(() => []) : [] }
   const plan = linkPlan(res, ctx), companyId = d.companyId || null
   let bad = 0
   savedTo.links = []
@@ -400,6 +400,11 @@ async function lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines
   const ids = []
   for (const t of plan.tasks) { const id = await wCreate(env, token, 'tasks', { ...t, department: '', originDept: '', createdAt: now, companyId }, now); if (id) ids.push(id) }
   if (ids.length) { savedTo.taskIds = [...(savedTo.taskIds || []), ...ids]; lines.push(`📌 ลงปฏิทินงานให้แล้ว ${ids.length} งาน`, ...plan.tasks.slice(0, 6).map(t => `• ${dmy(t.dueDate)} ${t.title.replace('📌 ', '')}${t.assignedTo ? ` (${t.assignedTo})` : ''}`)) }
+  const told = []
+  if (deps.tellSeller) for (const n of linkSellerNotices(res, plan, ctx)) if (n.names[0] !== who.name && await deps.tellSeller(n.names[0], `${n.title}\n${n.body}`).catch(() => false)) told.push(n.names[0])
+  if (told.length) lines.push(`🔔 บอกเซลส์แล้ว: ${[...new Set(told)].join(', ')}`)
+  const nx = linkNext(res)
+  if (nx) lines.push(`${nx.label}: ${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}${nx.corp ? linkPage(res) : `/ai/doc-reader?open=${encodeURIComponent(d.id)}`}`)
   if (!who.isOwner && deps.tellOwner) for (const n of linkNotices(res, plan, ctx)) await deps.tellOwner(`${n.title}\n${n.body}`).catch(() => false)
 }
 // (v1.0.2781) ผลไฟแนนซ์ → ช่องไฟแนนซ์ในใบจองของลูกค้าคนนั้น (LINE) · ไม่ throw

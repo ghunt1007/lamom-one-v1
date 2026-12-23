@@ -8,6 +8,12 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
+import { callLink } from '../../utils/callLink.js'
+import { myName } from '../../utils/myName.js'
+import { myEffectiveCompanyId } from '../../core/companyScope.js'
+import { copyText } from '../../utils/copyText.js'
+import { CORP_PREFILL_KEY, corpTotal, corpQuoteText, printCorpQuote } from '../../utils/corpQuote.js'
+import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
@@ -20,9 +26,7 @@ const QUOTE_STATUS = {
 }
 
 function calcTotal(q) {
-  const gross = q.qty * q.unitPrice
-  const discountAmt = gross * q.discount / 100
-  return gross - discountAmt
+  return corpTotal(q).net
 }
 
 export default async function CorporateQuotePage(container) {
@@ -96,7 +100,7 @@ export default async function CorporateQuotePage(container) {
                 return `<tr style="border-bottom:1px solid var(--border)">
                   <td style="padding:10px 14px">
                     <div style="font-weight:600;font-size:0.85rem">${escHtml(q.company)}</div>
-                    <div style="font-size:0.7rem;color:var(--text-muted)">${q.id} · ${escHtml(q.contact)}</div>
+                    <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(q.quoteNo || q.id)} · ${escHtml(q.contact)}</div>
                   </td>
                   <td style="padding:10px 10px;text-align:center;font-size:0.8rem">🚗 ${escHtml(q.model)}<br><span style="font-size:0.72rem">${q.qty} คัน</span></td>
                   <td style="padding:10px 10px;text-align:right;font-size:0.82rem;color:var(--danger)">${q.discount > 0 ? '-' + q.discount + '%' : '-'}</td>
@@ -119,37 +123,18 @@ export default async function CorporateQuotePage(container) {
     `
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
-    document.getElementById('create-quote-btn')?.addEventListener('click', openCreateForm)
+    document.getElementById('create-quote-btn')?.addEventListener('click', () => openCreateForm())
     container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => {
       const q = quotes.find(x => x.id === b.dataset.id); if (q) openDetail(q)
     }))
-    container.querySelectorAll('.send-btn').forEach(b => b.addEventListener('click', async () => {
-      const q = quotes.find(x => x.id === b.dataset.id)
-      if (!q) return
-      try {
-        await updateDocData('corporate_quotes', q.id, { status: 'sent' })
-        // (บันทึกความซื่อสัตย์) เรคคอร์ด corporate_quotes ไม่มี field อีเมลลูกค้าเก็บไว้ (มีแค่ contact
-        // เป็นชื่อคน) จึงไม่มีทางเรียก sendEmail จริงได้จากปุ่มนี้ — บันทึกสถานะในระบบเท่านั้น
-        showToast(`📝 บันทึกสถานะ "ส่งแล้ว" ในระบบแล้ว — ยังไม่มีการส่งเอกสาร/อีเมลจริงถึง ${q.company} กรุณาส่งใบเสนอราคาให้ลูกค้าเองผ่านอีเมล/เอกสาร`, 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
-    container.querySelectorAll('.won-btn').forEach(b => b.addEventListener('click', async () => {
-      const q = quotes.find(x => x.id === b.dataset.id)
-      if (!q) return
-      try {
-        await updateDocData('corporate_quotes', q.id, { status: 'won' })
-        showToast(`🎉 ได้งาน ${q.company}! ${formatCurrency(calcTotal(q))}`, 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
+    for (const [cls, st] of [['send', 'sent'], ['won', 'won']]) container.querySelectorAll(`.${cls}-btn`).forEach(b => b.addEventListener('click', () => { const q = quotes.find(x => x.id === b.dataset.id); if (q) setStatus(q, st) }))
   }
 
   function openDetail(q) {
     const st = QUOTE_STATUS[q.status]
     const total = calcTotal(q)
     openModal({
-      title: `📄 ${q.id} — ${escHtml(q.company)}`,
+      title: `📄 ${escHtml(q.quoteNo || q.id)} — ${escHtml(q.company)}`,
       size: 'sm',
       body: `
         <span class="badge badge-${st?.color ?? 'secondary'}" style="margin-bottom:12px">${st?.label ?? '-'}</span>
@@ -159,48 +144,100 @@ export default async function CorporateQuotePage(container) {
         ${row('ราคาต่อคัน', formatCurrency(q.unitPrice))}
         ${row('ส่วนลด', q.discount + '%')}
         ${row('มูลค่ารวม', `<strong style="color:var(--success)">${formatCurrency(total)}</strong>`)}
-        ${row('หมดอายุ', formatDate(q.validUntil))}
+        ${row('ยืนราคาถึง', formatDate(q.validUntil))}
+        ${q.phone ? row('โทร', callLink(q.phone)) : ''}
+        ${q.note ? `<div style="font-size:0.8rem;margin-top:8px;color:var(--text-muted)">📝 ${escHtml(q.note)}</div>` : ''}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:14px">
+          <button class="btn btn-primary btn-sm" data-cq="print">🖨 พิมพ์ / PDF</button>
+          <button class="btn btn-secondary btn-sm" data-cq="copy">📋 ข้อความส่งลูกค้า</button>
+          ${['won', 'lost'].includes(q.status) ? '' : `<button class="btn btn-secondary btn-sm" data-cq="edit">✏️ แก้ใบนี้</button>
+          ${q.status === 'draft' ? '<button class="btn btn-secondary btn-sm" data-cq="sent">✅ ส่งให้ลูกค้าแล้ว</button>' : ''}
+          <button class="btn btn-secondary btn-sm" data-cq="won">🎉 ได้งาน</button>
+          <button class="btn btn-secondary btn-sm" data-cq="lost">❌ ไม่ได้งาน</button>`}
+        </div>
       `
     })
+    const box = [...document.querySelectorAll('.modal-overlay')].pop()
+    box?.querySelectorAll('[data-cq]').forEach(b => b.addEventListener('click', async () => {
+      const a = b.dataset.cq
+      if (a === 'print') return printCorpQuote(q)
+      if (a === 'copy') return copyText(corpQuoteText(q), '📋 คัดลอกแล้ว — วางส่งลูกค้าพร้อมไฟล์ PDF')
+      box.querySelector('.modal-close-btn')?.click()
+      if (a === 'edit') return setTimeout(() => openCreateForm(null, q), 60)
+      setStatus(q, a)
+    }))
   }
 
-  function openCreateForm() {
+  // pre = เติมจากดีลฟลีต/เอกสารขอราคา · edit = แก้ใบเดิมที่ยังไม่ปิด
+  function openCreateForm(pre = null, edit = null) {
+    const q = edit || pre || {}
     openModal({
-      title: '+ สร้าง Corporate Quote',
+      title: edit ? '✏️ แก้ใบเสนอราคา' : '+ สร้างใบเสนอราคาองค์กร',
       size: 'md',
+      confirmText: edit ? '💾 บันทึก' : '💾 บันทึก + เปิดใบ',
       body: `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="input-group"><label class="input-label">บริษัท *</label><input class="input" id="cq-company"></div>
-          <div class="input-group"><label class="input-label">ผู้ติดต่อ *</label><input class="input" id="cq-contact"></div>
-          <div class="input-group"><label class="input-label">รุ่นรถ</label><select class="input" id="cq-model">${modelOptionsHtml()}</select></div>
-          <div class="input-group"><label class="input-label">จำนวน (คัน)</label><input type="number" class="input" id="cq-qty" value="1" min="1"></div>
-          <div class="input-group"><label class="input-label">ราคาต่อคัน (บาท)</label><input type="number" class="input" id="cq-price" placeholder="ราคาเริ่มต้นของรุ่นที่เลือก"></div>
-          <div class="input-group"><label class="input-label">ส่วนลด (%)</label><input type="number" class="input" id="cq-disc" value="5" min="0" max="30"></div>
-          <div class="input-group"><label class="input-label">วันหมดอายุ</label><input type="date" class="input" id="cq-valid" value="${addDays(30)}"></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:12px">
+          <div class="input-group"><label class="input-label">บริษัท *</label><input class="input" id="cq-company" value="${esc(q.company || '')}"></div>
+          <div class="input-group"><label class="input-label">ผู้ติดต่อ *</label><input class="input" id="cq-contact" value="${esc(q.contact || '')}"></div>
+          <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="cq-phone" inputmode="tel" value="${esc(q.phone || '')}"></div>
+          <div class="input-group"><label class="input-label">รุ่นรถ</label><select class="input" id="cq-model">${modelOptionsHtml(q.model || '')}</select></div>
+          <div class="input-group"><label class="input-label">จำนวน (คัน)</label><input type="number" class="input" id="cq-qty" value="${Number(q.qty) || 1}" min="1"></div>
+          <div class="input-group"><label class="input-label">ราคาต่อคัน (บาท รวม VAT)</label><input type="number" class="input" id="cq-price" value="${Number(q.unitPrice) || ''}" placeholder="ราคาเริ่มต้นของรุ่น"></div>
+          <div class="input-group"><label class="input-label">ส่วนลด (%)</label><input type="number" class="input" id="cq-disc" value="${Number(q.discount) || 0}" min="0" max="30" step="0.1"></div>
+          <div class="input-group"><label class="input-label">ยืนราคาถึง</label><input type="date" class="input" id="cq-valid" value="${esc(q.validUntil || addDays(30))}"></div>
+          <div class="input-group"><label class="input-label">กำหนดส่งมอบ</label><input type="date" class="input" id="cq-delivery" value="${esc(q.delivery || '')}"></div>
         </div>
+        <div class="input-group" style="margin-top:12px"><label class="input-label">เงื่อนไข / ของแถม (พิมพ์ลงในใบ)</label><textarea class="input" id="cq-note" rows="2">${esc(q.note || '')}</textarea></div>
+        <div id="cq-total" style="margin-top:10px;font-weight:700;color:var(--success)"></div>
       `,
       async onConfirm() {
-        const company = document.getElementById('cq-company')?.value?.trim()
-        const contact = document.getElementById('cq-contact')?.value?.trim()
-        if (!company || !contact) { showToast('❗ กรุณากรอกข้อมูล', 'error'); return false }
+        const d = readForm()
+        if (!d.company || !d.contact) { showToast('❗ กรุณาใส่บริษัทและผู้ติดต่อ', 'error'); return false }
+        if (!d.unitPrice) { showToast('❗ รุ่นนี้ยังไม่มีราคาในระบบ — ใส่ราคาต่อคันก่อน', 'error'); return false }
         try {
-          await createDoc('corporate_quotes', {
-            company, contact,
-            model: document.getElementById('cq-model')?.value || '',
-            qty: +document.getElementById('cq-qty')?.value || 1,
-            unitPrice: +document.getElementById('cq-price')?.value || modelStartPrice(document.getElementById('cq-model')?.value || ''),
-            discount: +document.getElementById('cq-disc')?.value || 0,
-            status: 'draft', createDate: new Date().toISOString(),
-            validUntil: document.getElementById('cq-valid')?.value || addDays(30)
-          })
-          showToast('✅ สร้าง Quote แล้ว!', 'success')
+          let id = edit?.id
+          if (edit) await updateDocData('corporate_quotes', id, d)
+          else id = await createDoc('corporate_quotes', { ...d, quoteNo: `CQ-${todayBangkok().replace(/-/g, '').slice(2)}-${String(Date.now()).slice(-4)}`, dealId: pre?.dealId || '', status: 'draft', createDate: new Date().toISOString() })
+          showToast('✅ บันทึกใบเสนอราคาแล้ว', 'success')
           await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+          const saved = quotes.find(x => x.id === id)
+          if (saved && !edit) setTimeout(() => openDetail(saved), 60)
+        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }
     })
+    const show = () => { const el = document.getElementById('cq-total'); if (el) el.textContent = `รวมทั้งสิ้น ${formatCurrency(corpTotal(readForm()).net)}` }
+    document.getElementById('cq-model')?.addEventListener('change', () => { const p = modelStartPrice(val('cq-model')); if (p) document.getElementById('cq-price').value = p; show() })
+    ;['cq-qty', 'cq-price', 'cq-disc'].forEach(i => document.getElementById(i)?.addEventListener('input', show))
+    show()
+  }
+  const val = id => document.getElementById(id)?.value?.trim() || ''
+  const readForm = () => ({
+    company: val('cq-company'), contact: val('cq-contact'), phone: val('cq-phone'), model: val('cq-model'), qty: Math.max(1, +val('cq-qty') || 1),
+    unitPrice: +val('cq-price') || modelStartPrice(val('cq-model')), discount: Math.min(100, Math.max(0, +val('cq-disc') || 0)),
+    validUntil: val('cq-valid') || addDays(30), delivery: val('cq-delivery'), note: val('cq-note'),
+  })
+  // เปลี่ยนสถานะใบ → ดีลฟลีตที่ออกใบนี้เปลี่ยนตาม + ส่งแล้วลงงานโทรตาม 3 วัน (จบดีลแล้วปิดงานให้)
+  async function setStatus(q, status) {
+    try {
+      const patch = { status }
+      if (status === 'sent') {
+        const due = [addDays(3), q.validUntil].filter(Boolean).sort()[0]
+        try { patch.followTaskId = await createDoc('tasks', { title: `📌 โทรตามใบเสนอราคา ${q.company} (${q.model} ${q.qty} คัน)`, desc: [q.contact, q.phone, `รวม ${formatCurrency(calcTotal(q))}`, q.validUntil && `ยืนราคาถึง ${formatDate(q.validUntil)}`].filter(Boolean).join(' · '), priority: 'high', status: 'todo', dueDate: due < todayBangkok() ? todayBangkok() : due, assignedTo: myName('') || '', department: '', originDept: '', createdAt: new Date().toISOString(), companyId: myEffectiveCompanyId() || null }) } catch { /* ใบยังบันทึกได้ */ }
+      } else if (q.followTaskId) { try { await updateDocData('tasks', q.followTaskId, { status: 'done' }) } catch { /* ปิดเองได้ */ } }
+      await updateDocData('corporate_quotes', q.id, patch)
+      if (q.dealId) { try { await updateDocData('fleet_deals', q.dealId, { status: { sent: 'proposal', won: 'won', lost: 'lost' }[status] }) } catch { /* ใบเสนอราคาบันทึกแล้ว */ } }
+      showToast({ sent: `✅ บันทึกว่าส่งแล้ว${patch.followTaskId ? ' · ลงปฏิทินให้โทรตามแล้ว' : ''}`, won: `🎉 ได้งาน ${q.company}! ${formatCurrency(calcTotal(q))}`, lost: 'บันทึกว่าไม่ได้งานแล้ว' }[status], 'success')
+      await loadData()
+    } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
   }
 
   await loadData()
+  if (new URLSearchParams(location.search).get('new') === '1' && container.__routerGen === myGen) {
+    let pre = null
+    try { pre = JSON.parse(sessionStorage.getItem(CORP_PREFILL_KEY) || 'null'); sessionStorage.removeItem(CORP_PREFILL_KEY) } catch { /* ฟอร์มเปล่า */ }
+    history.replaceState(history.state, '', '/b2b/quotes')
+    openCreateForm(pre)
+  }
 }
 
 function row(l, v) { return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:0.83rem"><span style="color:var(--text-muted)">${l}</span><span>${v}</span></div>` }
