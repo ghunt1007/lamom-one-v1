@@ -88,6 +88,7 @@ function fixTypos(s) {
 // (v1.0.2872) ประโยคพูดของเซลส์ที่ LINE เข้าใจ → LAMI เข้าใจด้วย ("วิภาขอดาวน์ 25%" → "ผ่อน วิภา ดาวน์ 25%" · "ขอเบอร์วิภา" → "สรุปวิภา")
 import { reminderToPlan } from './planPhrase.js'
 import { salesPhraseRewrite } from './salesPhrase.js'
+import { thaiCarWords } from './variantPick.js'
 const LOOKUP = /^(?:(?:ขอ|เอา)\s*)?(?:เบอร์|ข้อมูล|แฟ้ม)(?:โทร(?:ศัพท์)?)?\s*(?:ของ|ลูกค้า)?\s*([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)$|^(?:ค้น)?หา\s*(?:ลูกค้า)?\s+([^\s\d]{2,20})$/
 export function lamiPhrase(s) {
   const m = s.match(LOOKUP), w = m && (m[1] || m[2])
@@ -108,7 +109,7 @@ export function lamiPhrase(s) {
 export const normalizeQuery = q => lamiPhrase(normalizeWords(q))
 function normalizeWords(q) {
   // (v1.0.1615) เลขไทย ๐–๙ → 0–9 ก่อนจับรูปประโยค ("ค้างเกิน ๓๐ วัน" · "S๐๗")
-  const s = fixTypos(String(q ?? '').replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50)))
+  const s = thaiCarWords(fixTypos(String(q ?? '').replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50))))
   if (!ANY.test(s)) return s
   let out = s
   for (const [re, th] of MAP) out = out.replace(re, ` ${th} `)

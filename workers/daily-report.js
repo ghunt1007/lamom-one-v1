@@ -78,6 +78,7 @@ import { parseQuoteResult, parseQuoteNameOnly, pickQuoteForResult, rejectNextSte
 import { buildQuoteFollowup, buildRejectRecall } from '../src/utils/quoteFollowupPlan.js'
 import { typedLoanPatch, finAmountFromText, shortLoanLine } from '../src/utils/shortLoan.js'
 import { earlierQuote, inheritQuote } from '../src/utils/quoteCopy.js'
+import { variantIn, thaiCarWords, storeModel } from '../src/utils/variantPick.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
 import { latestNegFor, negLine, negQuoteTip, quoteStatusLine, quotesByCustomer } from '../src/utils/customerSalesLines.js'
@@ -1219,7 +1220,7 @@ async function handleLineWebhook(request, env, cors) {
           const [customers, catalog] = await Promise.all([
             runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'interestedModel', 'interestedColor', 'companyId', 'isLost', 'lostReason', 'deleted']),
             lineCatalog(env, accessToken)])
-          const model = findModels(cmd.model, catalog)[0]
+          const model = storeModel(findModels(cmd.model, catalog)[0], catalog)
           const mine = isOwner ? customers : customers.filter(c => normSalesName(c.assignedTo) === normSalesName(me?.name))
           const t = model ? pickTouchTarget(mine, cmd.q) : null
           if (!model) reply = `🔍 ไม่พบรุ่น "${cmd.model}" ในรายการรถ — พิมพ์แบบนี้: ${cmd.q}สนใจ S07`
@@ -2443,7 +2444,7 @@ export function parseCallBatch(text) {
 export function parseLineCommand(text) {
   // (v1.0.1963) ตัดคำลงท้ายสุภาพ ("…ครับ" / "…ค่ะ") ก่อนแยกคำสั่ง — เดิม "ขอส่วนลด วิภา S07 20000 ครับ" ไม่เข้าใจ
   // ข้อความที่ส่งต่อให้คนอื่น/บันทึกไว้ (แจ้งฝ่าย ด่วน ประกาศ ลีดใหม่ จด) ใช้ข้อความเดิมทั้งหมด
-  const raw = String(text || '').trim()
+  const raw = thaiCarWords(String(text || '').trim())
   // (v1.0.2068) ตัดอีโมจิ/เครื่องหมายท้ายข้อความ ("วิภาไม่รับสาย!!" / "นัดวิภาพรุ่งนี้ค่ะ 🙏" / "งาน 🙏") — เก็บ ? ไว้ (ใช้แยกคำถาม)
   // จุดท้ายตัดเฉพาะที่ไม่ใช่ตัวย่อ (ต.ค. / ธ.ค. / น.ส. ต้องคงไว้)
   const tail = /(?:[\s!…~,]|(?<![ก-๙A-Za-z]\.[ก-๙A-Za-z]{1,3})\.|\p{Extended_Pictographic}|\uFE0F|\u200D|[\u{1F3FB}-\u{1F3FF}])+$/u
@@ -5173,7 +5174,7 @@ async function lineRevive(env, accessToken, c) {
 }
 // (v1.0.1898) "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด X] [ดาวน์ N%] [N งวด]" → POST quotations (ร่าง) + ข้อความส่งลูกค้า
 // พิมพ์ชื่อรุ่นย่อยมาเองไหม (พิมพ์มา = ไม่ใช้รุ่นย่อยของใบเดิม)
-const typedVariant = (catalog, sp) => { const n = s => String(s || '').toLowerCase().replace(/\s+/g, ''), t = n(sp.modelText); return catalog.some(x => x && x.model === sp.model && n(x.variant).length >= 3 && t.includes(n(x.variant))) }
+const typedVariant = (catalog, sp) => !!variantIn(sp.modelText, catalog.filter(x => x && x.model === sp.model))
 export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const [catalog, banks, customers, staff, negs, oldQuotes, progRows] = await Promise.all([
     lineCatalog(env, accessToken),
@@ -5551,7 +5552,7 @@ export async function lineCallResult(env, accessToken, c, cmd, staff) {
   for (const f of fus.filter(f => String(f.dueDate).slice(0, 10) <= today)) if (await patch(f.id, { status: s('done'), result: s(note || 'ติดต่อแล้ว (LINE)'), updatedAt: { timestampValue: now } })) closed++
   if (closed) lines.push(`☑️ ปิดนัดติดตามที่ถึงกำหนด ${closed} รายการ`)
   if (cmd.model) {
-    const model = findModels(cmd.model, await lineCatalog(env, accessToken))[0]
+    const cat = await lineCatalog(env, accessToken), model = storeModel(findModels(cmd.model, cat)[0], cat)
     if (model) lines.push((await lineSetInterest(env, accessToken, c, model, staff)).split('\n')[0].replace(/ แล้วครับ$/, ''))
     else lines.push(`🔍 ไม่พบรุ่น "${cmd.model}" — ตั้งทีหลังได้: ${first}สนใจ S07`)
   }
@@ -5595,6 +5596,7 @@ export async function lineNameNote(env, accessToken, text, myName, staff) {
   const customers = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'companyId', 'isLost', 'deleted'])
   const mine = myName ? (customers || []).filter(c => c && normSalesName(c.assignedTo) === normSalesName(myName)) : (customers || [])
   // (v1.0.2102) "ส่งแบงก์วิภาแล้ว" (ชื่ออยู่กลาง) → "วิภาส่งไฟแนนซ์แล้ว"
+  text = thaiCarWords(text)
   { const sp = salesPhraseRewrite(String(text || '').trim()); if (sp) text = sp } // (v1.0.2867)
   { const nr = namePhraseRewrite(String(text || '').trim()); if (nr && /ส่งไฟแนนซ์แล้ว$/.test(nr)) text = nr }
   const hit = splitNameFirst(text, mine)
@@ -5742,7 +5744,7 @@ export async function lineCallBatch(env, accessToken, items, myName, staff) {
     try {
       if (cmd.type === 'noanswer') r = await lineNoAnswer(env, accessToken, t.customer, staff)
       else if (cmd.type === 'interest') {
-        const model = findModels(cmd.model, catalog)[0]
+        const model = storeModel(findModels(cmd.model, catalog)[0], catalog)
         r = model ? await lineSetInterest(env, accessToken, t.customer, model, staff) : `🔍 ไม่พบรุ่น "${cmd.model}" (${custFullName(t.customer)})`
       } else {
         const patched = await patchCustomerContact(env, accessToken, t.customer, new Date().toISOString())

@@ -1,6 +1,7 @@
 // (v1.0.1054) ถามค่างวด: "S07 ดาวน์ 20% ผ่อน 60 งวดเท่าไหร่" / "ผ่อน AION V เดือนละเท่าไหร่" / "ราคา 899,000 ดาวน์ 25% 72 งวด"
 // → LAMI คิดค่างวดให้ทันที (ดอกเบี้ยคงที่ สูตรเดียวกับหน้าคำนวณสินเชื่อ) ไม่ต้องรอ AI · ฟังก์ชันล้วน ทดสอบได้
-import { modelKeyAt } from './modelQuestions.js'
+import { variantIn } from './variantPick.js'
+import { modelKeyAt, findModels } from './modelQuestions.js'
 import { flatMonthly } from './installment.js'
 import { thaiNumerals } from './thaiNumerals.js'
 import { carLabel } from './carLabel.js'
@@ -50,15 +51,16 @@ export function parsePaySpec(q, vehicles = []) {
     const names = [...new Set(list.map(v => String(v.model).trim()))].sort((a, b) => b.length - a.length)
     let hits = names.filter(m => norm(m).length >= 2 && n.includes(norm(m)))
     if (!hits.length) hits = names.filter(m => m.split(/\s+/).some(w => w.length >= 2 && /\d/.test(w) && !/^\(/.test(w) && modelKeyAt(n, norm(w)) >= 0))
+    if (!hits.length) hits = findModels(s, vehicles).slice(0, 1) // (v1.0.2895) "Jaecoo 6"
     if (!hits.length) return null
     // ชื่อรุ่นตรงหลายรุ่นปี (เช่น "S07 (2024)" กับ "S07 (2026)") → ใช้รุ่นปีล่าสุด
     const yearOf = m => Math.max(...list.filter(v => String(v.model).trim() === m).map(v => Number(v.year) || 0))
     const model = hits.sort((x, y) => yearOf(y) - yearOf(x) || y.length - x.length)[0]
     const variants = list.filter(v => String(v.model).trim() === model).sort((a, b) => a.price - b.price)
     // พิมพ์ชื่อรุ่นย่อยมาด้วยก็ใช้รุ่นย่อยนั้น ไม่งั้นใช้รุ่นเริ่มต้น (ราคาต่ำสุด)
-    const v = variants.find(x => x.variant && norm(x.variant).length >= 3 && n.includes(norm(x.variant))) || variants[0]
+    const v = variantIn(s, variants) || variants[0]
     price = Number(v.price)
-    car = carLabel(v.brand, v.model, v.variant) + (variants.length > 1 && v === variants[0] ? ' (รุ่นเริ่มต้น)' : '')
+    car = carLabel(v.brand, v.model, v.variant) + (variants.length > 1 && v === variants[0] && !variantIn(s, variants) ? ' (รุ่นเริ่มต้น)' : '')
   }
   const discount = cut >= 500 && cut < price * 0.5 ? cut : 0
   if (discount) price -= discount

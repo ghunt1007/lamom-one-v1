@@ -865,7 +865,7 @@ export const isTopColorQuestion = z => { z = String(z || '').replace(/\s+/g, '')
 export function topColorAnswer(bookings, { today, period = '90d' }) {
   const ym = today.slice(0, 7), [from, label] = { month: [ym + '-01', 'เดือนนี้'], year: [today.slice(0, 4) + '-01-01', 'ปีนี้'] }[period] || [addDays(today, -90), '90 วันล่าสุด']
   const rows = alive(bookings).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return !CANCEL.test(b.status || '') && bookingColor(b) && d >= from && d <= today })
-  if (!rows.length) return { n: 0, text: `🎨 ยังไม่มีใบจองที่ระบุสี${label}` }
+  if (!rows.length) return { n: 0, text: `🎨 ยังไม่มีใบจองที่ระบุสี ${label}` }
   const rank = list => Object.entries(list.reduce((o, b) => { const c = bookingColor(b).replace(/^สี\s*/, ''); o[c] = (o[c] || 0) + 1; return o }, {})).sort((a, b) => b[1] - a[1])
   const by = rows.reduce((o, b) => { const k = carOf(b) || '(ไม่ระบุรุ่น)'; (o[k] ||= []).push(b); return o }, {})
   return { n: rows.length, text: [`🎨 สีที่จองมากสุด ${label} (${rows.length} คัน)`, ...rank(rows).slice(0, 6).map(([c, n], i) => `${['🥇', '🥈', '🥉'][i] || '•'} ${c}: ${n} คัน (${Math.round(n / rows.length * 100)}%)`), '', 'แยกรุ่น:',

@@ -1,5 +1,6 @@
 // (v1.0.1068) ถามข้อมูลรุ่นรถ: "ราคา AION V เท่าไหร่" / "S07 วิ่งได้กี่กิโล" / "S05 มีกี่รุ่นย่อย" / "เทียบ AION V กับ S07"
 // → LAMI ตอบจากฐานข้อมูลรถทันที (ไม่ต้องรอ AI) พร้อมข้อความส่งลูกค้า · ฟังก์ชันล้วน ทดสอบได้
+import { variantIn } from './variantPick.js'
 import { carLabel } from './carLabel.js'
 
 const norm = s => String(s || '').toLowerCase().replace(/[\s\-_.()]+/g, '')
@@ -31,7 +32,9 @@ export function findModels(q, vehicles = []) {
   names.forEach(m => {
     const full = norm(m)
     const base = norm(m.replace(/\s*\(\d{4}\)\s*$/, ''))
-    const keys = [full, base, ...m.split(/\s+/).filter(w => w.length >= 2 && /\d/.test(w) && !/^\(/.test(w)).map(norm)]
+    // (v1.0.2895) "Jaecoo 6" ชื่อในฐานข้อมูลคือ "6 EV" → ยี่ห้อ+คำแรกของรุ่น
+    const brands = /^\d$/.test(m.split(/\s+/)[0]) ? [...new Set(list.filter(v => String(v.model).trim() === m).map(v => norm(v.brand) + m.split(/\s+/)[0]))] : []
+    const keys = [full, base, ...brands, ...m.split(/\s+/).filter(w => w.length >= 2 && /\d/.test(w) && !/^\(/.test(w)).map(norm)]
     for (const k of [...new Set(keys)]) {
       if (k.length < 2) continue
       const p = modelKeyAt(n, k)
@@ -94,7 +97,8 @@ export function parseModelSpec(q, vehicles = []) {
   if (COMPARE.test(s) && models.length >= 2) return { mode: 'compare', models: models.slice(0, 2) }
   if (COMPARE.test(s) && !INTENT.test(s)) return null
   const about = FOCUS.find(([, re]) => re.test(s))?.[0]
-  return { mode: 'info', models: [models[0]], ...(about ? { about } : {}) }
+  const vr = variantIn(s, variantsOf(models[0], vehicles))?.variant // (v1.0.2895) "ราคา S05 max" → ตอบรุ่นย่อยนั้นก่อน
+  return { mode: 'info', models: [models[0]], ...(about ? { about } : {}), ...(vr ? { variant: vr } : {}) }
 }
 
 const variantsOf = (model, vehicles) => vehicles.filter(v => v && String(v.model).trim() === model && Number(v.price) > 0).sort((a, b) => a.price - b.price)
@@ -118,7 +122,9 @@ export function modelAnswer(spec, vehicles = []) {
   const vs = variantsOf(spec.models[0], vehicles)
   if (!vs.length) return null
   const v = vs[0], top = vs[vs.length - 1]
-  const focus = spec.about ? focusLine(spec.about, vs) : ''
+  const one = spec.variant && vs.find(x => x.variant === spec.variant)
+  const oneLine = one ? `${one.variant} ${baht(one.price)}${isEv(one) ? ` · วิ่งได้ ${one.range} กม.` : ''}${one.power ? ` · ${one.power} แรงม้า` : ''}` : ''
+  const focus = [oneLine, spec.about ? focusLine(spec.about, one ? [one] : vs) : ''].filter(Boolean).join('\n')
   const lines = [...(focus ? [`👉 ${name(vs)}`, focus, ''] : []), `🚗 ${name(vs)}${v.year ? ` (${v.year})` : ''} · ${priceText(vs)}`]
   if (vs.length > 1) vs.forEach(x => lines.push(`• ${x.variant || 'รุ่นมาตรฐาน'} → ${baht(x.price)}${isEv(x) ? ` · ${x.range} กม.` : ''}${x.power ? ` · ${x.power} แรงม้า` : ''}`))
   else if (v.variant) lines.push(`• ${v.variant}${v.power ? ` · ${v.power} แรงม้า` : ''}`)
