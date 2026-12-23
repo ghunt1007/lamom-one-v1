@@ -3,6 +3,7 @@
 // ใบส่งมอบ, แจ้งจดทะเบียน, ใบค่าคอม, ใบขอยกเลิกจอง — กรอกครั้งเดียว ทุกแผ่นตรงกัน
 // ไฟล์นี้เป็นตรรกะล้วน (ไม่แตะ Firestore/DOM) เพื่อเทสได้
 
+import { paidTotal } from './paySlips.js'
 // รายการมาตรฐานในตาราง Job Order (เรียงตามแบบฟอร์มจริง)
 export const DEFAULT_ITEMS = ['ประกันภัยชั้น 1', 'พรบ', 'ค่าจดทะเบียน', 'ล้างรถ', 'กรอบป้าย', 'ช่อดอกไม้', 'พรม']
 export const JOB_ORDER_ROWS = 16
@@ -65,13 +66,15 @@ export function saleTotals(b, s = saleOf(b)) {
   const shift = s.loanShift != null ? num(s.loanShift) : itemsSale - num(s.discount) - tradeIn
   const inLoan = !cash && num(b?.financeAmount) > 0 && shift !== 0 && Math.abs(num(b.financeAmount) - (price - down + shift)) < 1 ? shift : 0
   const deposit = num(b?.bookingDeposit)
-  const balance = gross - discounts - tradeIn - inLoan - deposit
+  // (v1.0.2852) ลูกค้าโอนเงินดาวน์มาแล้วและการเงินยืนยัน → หักด้วย (เดิมหักแค่เงินจอง เอกสารจึงเรียกเก็บซ้ำ)
+  const paidMore = Math.max(0, paidTotal(b) - deposit), paid = deposit + paidMore
+  const balance = gross - discounts - tradeIn - inLoan - paid
   const giftBudget = num(s.giftBudget)
   const giftLeft = giftBudget - giftUsed
   const financeCommission = num(b?.comFinance)
   return {
     price, cash, down, downPct: price && !cash ? Math.round((down / price) * 1000) / 10 : 0,
-    carPrice, itemsSale, giftUsed, gross, discounts, tradeIn, inLoan, deposit, balance,
+    carPrice, itemsSale, giftUsed, gross, discounts, tradeIn, inLoan, deposit, paidMore, paid, balance,
     giftBudget, giftLeft, financeCommission, netCommission: giftLeft + financeCommission + num(s.accessoryCommission),
     financeAmount: cash ? 0 : num(b?.financeAmount) || Math.max(0, price - down),
   }

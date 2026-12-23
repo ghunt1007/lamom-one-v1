@@ -95,7 +95,7 @@ export function openSaleEditor(b, { onSaved } = {}) {
         <span>${t.cash ? 'ราคารถ (สด)' : 'ดาวน์'} <b>${money(t.cash ? t.carPrice : t.down)}</b></span>
         <span>ยอดรวม <b>${money(t.gross)}</b></span><span>หักส่วนลด <b>${money(t.discounts)}</b></span>
         ${t.tradeIn ? `<span>หักรถเทิร์น <b>${money(t.tradeIn)}</b></span>` : ''}${t.inLoan ? `<span>${t.inLoan > 0 ? 'หักส่วนที่รวมในยอดจัด' : 'บวกส่วนที่หักในยอดจัดแล้ว'} <b>${money(Math.abs(t.inLoan))}</b></span>` : ''}
-        <span>หักเงินจอง <b>${money(t.deposit)}</b></span><span>คงเหลือชำระ <b style="color:var(--primary)">${money(t.balance)}</b></span>
+        <span>หักเงินจอง <b>${money(t.deposit)}</b></span>${t.paidMore ? `<span>หักเงินที่โอนเพิ่มแล้ว <b>${money(t.paidMore)}</b></span>` : ''}<span>คงเหลือชำระ <b style="color:var(--primary)">${money(t.balance)}</b></span>
         <span>ใช้ของแถม <b>${money(t.giftUsed)}</b> / งบ ${money(t.giftBudget)}</span>
       </div>`
   }

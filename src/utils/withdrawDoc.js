@@ -1,4 +1,5 @@
 // (v1.0.2777) 📤 ใบคำขอยกเลิก/ถอนจองที่ลูกค้าเซ็น → หาใบจองในแอป บอกว่าถอนแล้วหรือยัง + เติมฟอร์มถอนจองให้ (เหตุผล วันที่ ยอดหัก)
+import { paidTotal } from './paySlips.js'
 import { dmy } from './format.js'
 import { classifyLostReason } from './lostReason.js'
 
@@ -48,7 +49,7 @@ export function withdrawNoteLine(w = {}) {
 /** ค่าที่เติมในฟอร์ม ❌ ถอนจอง · deposit = เงินจองในแอป (คำนวณยอดหักจากยอดที่ขอคืนในใบ) */
 export function withdrawPrefill(w = {}, booking = {}, today = '') {
   const cat = classifyLostReason(w.reason)
-  const dep = Number(booking.bookingDeposit) || 0
+  const dep = paidTotal(booking)
   return {
     id: booking.id || '',
     date: w.date && (!today || w.date <= today) ? w.date : '',

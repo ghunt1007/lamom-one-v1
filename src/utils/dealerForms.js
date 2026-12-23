@@ -137,7 +137,7 @@ function contractPage(b, co, stamp, breakAfter) {
     <div class="row"><span class="lb">อยู่บ้านเลขที่</span>${f(a.houseNo, 22)}<span class="lb">หมู่</span>${f(a.moo, 12)}<span class="lb">ซอย</span>${f(a.soi || '-', 24)}<span class="lb">ถนน</span>${f(a.road || '-', 22)}<span class="lb">แขวง/ตำบล</span>${f(a.subdistrict, 26)}</div>
     <div class="row"><span class="lb">เขต/อำเภอ</span>${f(a.district, 26)}<span class="lb">จังหวัด</span>${f(a.province, 22)}<span class="lb">โทรศัพท์ที่บ้าน</span>${f(s.phoneHome || b.phone, 26)}<span class="lb">โทรศัพท์มือถือ</span>${f(b.phone, 26)}</div>
     <div class="row"><span class="lb">เป็นจำนวนเงิน</span>${f(t.price ? money(t.price) : '', 40)}<span>บาท</span>${f(t.price ? '( ' + bahtText(t.price) + ' )' : '', 80)}</div>
-    <div class="row"><span>ข้าพเจ้าได้รับเงินมัดจำไว้เป็นจำนวนเงิน</span>${f(t.deposit ? money(t.deposit) : '', 30)}<span>บาท</span>${f(t.deposit ? '( ' + bahtText(t.deposit) + ' )' : '', 70)}</div>
+    <div class="row"><span>ข้าพเจ้าได้รับเงินมัดจำไว้เป็นจำนวนเงิน</span>${f(t.paid ? money(t.paid) : '', 30)}<span>บาท</span>${f(t.paid ? '( ' + bahtText(t.paid) + ' )' : '', 70)}</div>
     <div class="row"><span>ผู้ซื้อยังคงค้างอีกเป็นเงิน</span>${f(t.balance ? money(t.balance) : '', 34)}<span>บาท</span>${f(t.balance > 0 ? '( ' + bahtText(t.balance) + ' )' : '', 70)}</div>
     <div class="row"><span>ผู้ซื้อจะนำเงินมาชำระให้ครบจำนวนตามที่ตกลงภายใน วันที่</span>${f(d.d, 10)}<span class="lb">เดือน</span>${f(d.m, 26)}<span class="lb">พ.ศ.</span>${f(d.y, 16)}</div>
     <p style="line-height:1.9;margin:6px 0">หากผู้ซื้อไม่นำเงินมาชำระให้ตามกำหนด ผู้ซื้อยินยอมให้ริบเงินมัดจำ และ คืนรถให้ทันทีในสภาพที่เรียบร้อยทุกประการ ถ้าหากเกิดความเสียหายใดๆ ก็ดี ผู้ซื้อยินยอมชดใช้ให้ทั้งสิ้นตลอดทั้งคดีแพ่งและคดีอาญาส่วนผู้ขายเมื่อได้รับเงินครบถ้วนตามสัญญาแล้วผู้ขายจะทำการ โอนกรรมสิทธิ์ รถคันนี้ให้แก่ผู้ซื้อทันที อากรแสตมป์ซื้อ-ขาย จะได้คิดให้ครบถ้วนเมื่อวันทำการ โอนทะเบียนยานพาหนะ ผู้ซื้อ และ ผู้ขาย ได้อ่านข้อความ เข้าใจดีแล้ว และตกลงกันทั้งสองฝ่าย จึงได้ลงลายมือชื่อไว้เป็นหลักฐานต่อหน้าพยาน</p>
@@ -189,6 +189,7 @@ export function contractAttachmentHtml(b, co) {
         ${t.tradeIn ? line('หัก รถเทิร์น', '(' + money(t.tradeIn) + ')', { red: true }) : ''}
         ${t.inLoan ? line(inLoanLabel(t), inLoanValue(t)) : ''}
         ${line('หัก เงินจอง', t.deposit ? '(' + money(t.deposit) + ')' : '-', { red: true })}
+        ${t.paidMore ? line('หัก เงินที่โอนเพิ่มแล้ว', '(' + money(t.paidMore) + ')', { red: true }) : ''}
         ${line('ยอดคงเหลือ ณ วันรับรถ', n(t.balance), { bold: true, dbl: true })}
       </tbody></table>
     </div>
@@ -207,6 +208,7 @@ export function expenseNoticeHtml(b, co) {
     ['ค่าจดทะเบียน', n(s.regFee), ''],
     ['หักส่วนลด', n(s.discount), ''],
     ['หักเงินจองรถ', n(t.deposit), ''],
+    ...(t.paidMore ? [['หักเงินที่โอนเพิ่มแล้ว', n(t.paidMore), '']] : []),
     ['หักส่วนลดบริษัท', n(s.activityDiscount), ''],
     ...(t.tradeIn ? [['หักรถเทิร์น', n(t.tradeIn), '']] : []),
     ...(t.inLoan ? [[inLoanLabel(t), inLoanValue(t), '']] : []),
@@ -295,7 +297,7 @@ export function commissionSheetHtml(b, co) {
     ...s.items.filter(it => /^ค่าจดทะเบียน$/.test(it.name) && it.giftValue !== '').map(it => ['ค่าจดทะเบียน (แถม)', '', nOrBlank(it.giftValue)]),
   ]
   while (left.length < 15) left.push(['', '', ''])
-  const tail = [['ยอดรวม', n(t.gross)], ['หัก ส่วนลด แคมเปญ', n(s.discount)], ['หัก ส่วนลดกิจกรรม', n(s.activityDiscount)], ...(t.tradeIn ? [['หัก รถเทิร์น', n(t.tradeIn)]] : []), ...(t.inLoan ? [[inLoanLabel(t), inLoanValue(t)]] : []), ['หัก จ่ายเงินจองเพิ่ม', ''], ['หักเงินจอง', n(t.deposit)], ['ยอดคงเหลือ ณ วันรับรถ', n(t.balance)]]
+  const tail = [['ยอดรวม', n(t.gross)], ['หัก ส่วนลด แคมเปญ', n(s.discount)], ['หัก ส่วนลดกิจกรรม', n(s.activityDiscount)], ...(t.tradeIn ? [['หัก รถเทิร์น', n(t.tradeIn)]] : []), ...(t.inLoan ? [[inLoanLabel(t), inLoanValue(t)]] : []), ['หัก จ่ายเงินจองเพิ่ม', t.paidMore ? n(t.paidMore) : ''], ['หักเงินจอง', n(t.deposit)], ['ยอดคงเหลือ ณ วันรับรถ', n(t.balance)]]
   const right = [['มาจิ้นฝ่ายขาย<br>รายคัน', n(t.giftBudget)], ['ยอดที่ใช้ไป', n(t.giftUsed)], ['ยอดคงเหลือ', n(t.giftLeft)], ['ค่าคอม ไฟแนนซ์', n(t.financeCommission)], ['ค่าคอมของแต่ง', s.accessoryCommission ? money(s.accessoryCommission) : '']]
   return doc(`<div class="ttl" style="margin-top:14mm">ใบรายการจ่ายค่าคอมมิชชั่น</div>
     <div class="row"><span class="lb">ชื่อพนักงานขาย</span>${f(b.salesName, 55)}<span class="lb">วันที่</span>${f(thaiDateParts(today()).short, 36)}<span class="lb">คันที่</span>${f(s.carNo, 24)}</div>
@@ -351,7 +353,7 @@ export function withdrawMissing(b, info = {}) {
     ['รุ่นรถ', carOf(b || {})],
     ['แบบรุ่น', b?.variant],
     ['สี', b?.colorOut || b?.colorIn],
-    ['เงินมัดจำ', t.deposit || Number(info.deposit) || 0],
+    ['เงินมัดจำ', t.paid || Number(info.deposit) || 0],
     ['เหตุผลที่ยกเลิก', info.reason || b?.cancelReason],
     ['ที่ปรึกษาการขาย', b?.salesName],
   ]
@@ -365,7 +367,7 @@ export function withdrawRequestHtml(b, co, info = {}) {
   const ph = splitPhones(b.phone, b.custPhone)
   const home = s.phoneHome || ph.home
   const approve = (role, wide) => `<td style="vertical-align:top;padding:8px 12px;${wide ? '' : 'width:50%'}" ${wide ? 'colspan="2"' : ''}><u>ความเห็น</u><div class="ln" style="border-bottom:1px dotted #333;height:9mm"></div>${wide ? '' : '<div class="ln" style="border-bottom:1px dotted #333;height:9mm"></div>'}<div style="text-align:center;margin-top:12px">ลงชื่อ.............................................${wide ? role : ''}</div>${wide ? '' : `<div style="text-align:center">(${role})</div>`}</td>`
-  const dep = t.deposit || Number(info.deposit) || 0
+  const dep = t.paid || Number(info.deposit) || 0
   const reason = info.reason || b.cancelReason || ''
   return doc(`<div class="ttl u" style="margin-top:6mm">ใบคำขอยกเลิกการสั่งจองรถยนต์</div>
     <div class="row" style="justify-content:flex-end;width:42%;margin-left:auto"><span class="lb">วันที่</span>${f(thaiDateParts(info.date || b.cancelDate || today()).long, 50)}</div>

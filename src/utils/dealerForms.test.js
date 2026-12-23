@@ -116,3 +116,17 @@ describe('v1.0.2075 เตือนข้อมูลไม่ครบก่อ
     expect(F.withdrawMissing({ ...fin, custName: 'นาย' }, { reason: 'x' })).toEqual(['ชื่อลูกค้า'])
   })
 })
+
+describe('ลูกค้าโอนเงินดาวน์มาแล้ว (v1.0.2852)', () => {
+  const slip = (amount, ref) => ({ amount, ref })
+  const paid = { ...fin, paymentVerifyStatus: 'ยืนยันแล้ว', paidSlips: [slip(4000, 'A'), slip(15000, 'B')], paymentSlip: slip(15000, 'B') }
+  it('หักเงินที่การเงินยืนยันแล้วทุกก้อน ไม่เรียกเก็บซ้ำ', () => {
+    expect(saleTotals(paid)).toMatchObject({ deposit: 4000, paidMore: 15000, paid: 19000, balance: 4890 })
+    expect(saleTotals({ ...fin, paymentVerifyStatus: 'ยืนยันแล้ว', paidSlips: [slip(4000, 'A')] }).balance).toBe(19890)
+    expect(saleTotals({ ...paid, paidSlips: [slip(4000, 'A')], paymentVerifyStatus: 'รอการเงินยืนยัน' }).balance).toBe(19890) // ยังไม่ยืนยัน = ยังไม่หัก
+  })
+  it('ทุกแผ่นบอกยอดที่โอนเพิ่ม', () => {
+    for (const h of [F.contractAttachmentHtml(paid, {}), F.expenseNoticeHtml(paid, {})]) { expect(h).toContain('เงินที่โอนเพิ่มแล้ว'); expect(h).toContain('4,890') }
+    expect(F.contractAttachmentHtml(fin, {})).not.toContain('เงินที่โอนเพิ่มแล้ว')
+  })
+})
