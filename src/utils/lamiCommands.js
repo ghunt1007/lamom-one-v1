@@ -10,7 +10,7 @@
 // ตัดสินใจในเครื่องล้วน (ไม่ต้องรอ AI · ใช้ได้แม้ AI ไม่ว่าง) ทำเฉพาะลูกค้าที่ผู้ใช้มองเห็นอยู่แล้ว
 import { contactNote } from './contactSync.js'
 import { englishShorthand } from './englishShorthand.js'
-import { parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
+import { splitNameFirst, parsePrefCmd, parseTradeInPrice, parseTradeInResult } from './namePhrase.js'
 import { finAmountFromText, typedLoanPatch, shortLoanLine } from './shortLoan.js'
 import { parseOccupationCmd, parseFinApplyCmd, finResultFromText, finSubmitFromText } from './finDocList.js'
 import { parsePaySpec } from './payQuestions.js'
@@ -323,6 +323,14 @@ export function parseLamiCommand(q, customers = [], today) {
         desc: `${type === 'line' ? '💚 LINE' : type === 'visit' ? '🏠 นัดพบ' : '📞 โทร'} · ${due.why}` })
     } else if (isCall && c.phone) out.push({ kind: 'tel', customer: c, phone: String(c.phone).replace(/[^\d+]/g, ''), label: `📞 โทร ${name}`, desc: c.phone })
   }
+  // (v1.0.2872) "วิภาจ่ายมัดจำแล้ว" / "วิภาขอลดอีก 5000" ไม่ตรงคำสั่งไหน = เล่าเรื่องลูกค้า → จดโน้ตที่แฟ้ม (เหมือน LINE) · ชื่อซ้ำหลายคน = ไม่เดา
+  if (!out.length) {
+    const st = splitNameFirst(s, hits)
+    if (st && !st.many) {
+      const slip = /(?:โอน|จ่าย|วาง|ชำระ)\S{0,12}แล้ว/.test(st.rest) && !/ไม่/.test(st.rest)
+      out.push({ kind: 'note', story: true, customer: st.c, text: st.rest.slice(0, 300), type: 'internal', label: `📝 จดไว้ที่ ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')}`, desc: st.rest.slice(0, 60) + (slip ? ' · 📸 มีรูปสลิป โยนให้ AI ระบบใส่ในใบจองให้' : /ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(st.rest) ? ' · ⚠️ โทรดูแลลูกค้าภายในวันนี้' : '') })
+    }
+  }
   return out
 }
 
@@ -373,8 +381,9 @@ export function scopedCommand(text, c, today) {
   if (m) return parseLamiCommand(`จด ${name} ${t.slice(m[0].length)}`, one, today)
   if (/ลองขับ|test\s*drive/i.test(t)) return parseLamiCommand(`นัดลองขับ ${name} ${t.replace(/^(?:นัด)?(?:ทดลอง|ลอง)ขับ\s*/, '')}`, one, today)
   const direct = parseLamiCommand(`${name} ${t}`, one, today)
-  if (direct.length) return direct
-  return WHEN.test(t) ? parseLamiCommand(`นัด${name} ${t}`, one, today) : []
+  if (direct.length && !direct[0].story) return direct
+  const appt = WHEN.test(t) ? parseLamiCommand(`นัด${name} ${t}`, one, today) : []
+  return appt.filter(x => !x.story)
 }
 
 // ทำตามคำสั่ง (ปุ่ม ✅ ทำเลย) — คืนข้อความผลลัพธ์ · deps ส่งเข้ามาเพื่อทดสอบได้

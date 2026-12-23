@@ -85,7 +85,21 @@ function fixTypos(s) {
   return t.length >= 6 ? t : out
 }
 
-export function normalizeQuery(q) {
+// (v1.0.2872) ประโยคพูดของเซลส์ที่ LINE เข้าใจ → LAMI เข้าใจด้วย ("วิภาขอดาวน์ 25%" → "ผ่อน วิภา ดาวน์ 25%" · "ขอเบอร์วิภา" → "สรุปวิภา")
+import { salesPhraseRewrite } from './salesPhrase.js'
+const LOOKUP = /^(?:(?:ขอ|เอา)\s*)?(?:เบอร์|ข้อมูล|แฟ้ม)(?:โทร(?:ศัพท์)?)?\s*(?:ของ|ลูกค้า)?\s*([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)$|^(?:ค้น)?หา\s*(?:ลูกค้า)?\s+([^\s\d]{2,20})$/
+export function lamiPhrase(s) {
+  const m = s.match(LOOKUP), w = m && (m[1] || m[2])
+  if (w && !/ไฟแนนซ์|แบงก์|ธนาคาร|ร้าน|โชว์รูม|ศูนย์|เซลส์|ลูกค้า|ทีม|รถ|บัญชี|เมนู|หน้า|ใคร|อะไร|ไหน|วันนี้|เดือน/.test(w)) return `${w}ถึงไหนแล้ว`
+  if (/(?<!\d)0\d{1,2}[- ]?\d{3}[- ]?\d{3,4}(?!\d)/.test(s) && /^(?:มี)?ลูกค้า\s*(?:ใหม่|walk\s*-?\s*in|วอล์?คอิน|เข้าร้าน)/i.test(s)) return s.replace(/^(?:มี)?ลูกค้า\s*(?:ใหม่|walk\s*-?\s*in|วอล์?คอิน|เข้าร้าน)\s*(?:ชื่อ)?\s*/i, 'ลูกค้าใหม่ ')
+  if (/^ขอดูใบจอง/.test(s)) return s.replace(/^ขอดู/, 'เปิด')
+  const r = salesPhraseRewrite(s)
+  if (r === 'ยังไม่ยื่นไฟแนนซ์') return 'ใครรอไฟแนนซ์'
+  return r && r.length >= 6 ? r : s
+}
+
+export const normalizeQuery = q => lamiPhrase(normalizeWords(q))
+function normalizeWords(q) {
   // (v1.0.1615) เลขไทย ๐–๙ → 0–9 ก่อนจับรูปประโยค ("ค้างเกิน ๓๐ วัน" · "S๐๗")
   const s = fixTypos(String(q ?? '').replace(/[๐-๙]/g, d => String(d.charCodeAt(0) - 0x0E50)))
   if (!ANY.test(s)) return s

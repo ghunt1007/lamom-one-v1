@@ -96,7 +96,7 @@ import { reminderToPlan } from '../src/utils/planPhrase.js'
 import { custPrefLine, modelsInBudget } from '../src/utils/custPref.js'
 import { tradeInForCustomer, tradeInLine, tradeInMorningLines, tradeInTip, tradeInsWaiting } from '../src/utils/tradeInQuote.js'
 import { flatMonthly } from '../src/utils/installment.js'
-import { namePhraseRewrite, parseTradeInCmd, parseTradeInPrice, parseTradeInResult, nameFirstVisitNoDay, parsePromoForCust, nameFirstDeliveryStory } from '../src/utils/namePhrase.js'
+import { splitNameFirst, namePhraseRewrite, parseTradeInCmd, parseTradeInPrice, parseTradeInResult, nameFirstVisitNoDay, parsePromoForCust, nameFirstDeliveryStory } from '../src/utils/namePhrase.js'
 import { englishShorthand } from '../src/utils/englishShorthand.js'
 import { parseReassign, pickSeller } from './reassignCmd.js'
 import { parseInterest, parsePrefCmd } from './interestCmd.js'
@@ -5546,28 +5546,7 @@ export async function lineCallResult(env, accessToken, c, cmd, staff) {
 
 // (v1.0.2034) เซลส์พิมพ์ "ชื่อลูกค้า + เรื่องเล่า" ที่ระบบไม่รู้จัก เช่น "วิภาจะโอนจองพรุ่งนี้" / "วิภาขอเวลาคิด 3 วัน" / "วิภารอเงินเดือน"
 // → จดโน้ตที่ลูกค้าคนนั้น (customer_notes) + มีวันในข้อความ = นัดติดตามวันนั้น (เลื่อนนัดที่ค้างอยู่ถ้ามี) · ชื่อต้องตรงลูกค้าของคนพิมพ์คนเดียว
-export function splitNameFirst(text, customers) {
-  const raw = String(text || '').trim().replace(/^คุณ\s*/, '')
-  if (raw.length > 200 || /ไหม|มั้ย|อะไร|ยังไง|อย่างไร|เท่าไหร่|เท่าไร|กี่|ไหน|หรือยัง|รึยัง|หรือเปล่า|ป่ะ|ใคร|[?？]/.test(raw)) return null
-  const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
-  const kr = k(raw)
-  let best = null
-  for (const c of customers || []) {
-    if (!c || c.deleted || c.isLost) continue
-    for (const n of [`${c.firstName || ''}${c.lastName || ''}`, c.firstName, c.nickname]) {
-      const kn = k(n)
-      if (kn.length >= 3 && kr.startsWith(kn) && kr.length - kn.length >= 4 && (!best || kn.length > best.len)) best = { c, len: kn.length, kn }
-    }
-  }
-  if (!best) return null
-  const same = (customers || []).filter(c => c && !c.deleted && !c.isLost && [`${c.firstName || ''}${c.lastName || ''}`, c.firstName, c.nickname].some(n => k(n) === best.kn))
-  // ตัดชื่อออกจากข้อความเดิม (เว้นวรรคได้)
-  let i = 0, used = 0
-  while (i < raw.length && used < best.len) { if (!/\s/.test(raw[i])) used++; i++ }
-  const rest = raw.slice(i).trim()
-  if (rest.length < 3 || /^(?:ครับ|ค่ะ|คะ|นะ|จ้า|ๆ)/.test(rest)) return null
-  return { c: best.c, rest, many: same.length > 1 ? same.length : 0 }
-}
+export { splitNameFirst } // ย้ายไป src/utils/namePhrase.js (v1.0.2872) ใช้ร่วมกับ LAMI
 export function dueFromStory(rest, today) {
   const n = String(rest).match(/(?:อีก|ขอเวลา(?:คิด)?|คิด)\s*(\d{1,2})\s*วัน/)
   if (n) { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + Number(n[1])); return d.toISOString().slice(0, 10) }
