@@ -9,7 +9,7 @@ const SEEN_KEY = 'lamom_appt_alarm_seen'
 const toMin = t => { const m = /^(\d{2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null }
 
 // rows → รายการนัดของฉันวันนี้ที่มีเวลา { key, time, kind, name, phone, nav }
-export function myTimedItems({ followups = [], testDrives = [], appointments = [] }, { today, me }) {
+export function myTimedItems({ followups = [], testDrives = [], appointments = [], tasks = [] }, { today, me }) {
   const mine = n => normName(n || '') === normName(me || '')
   const out = []
   followups.filter(f => f && !f.deleted && f.status === 'pending' && String(f.dueDate || '').slice(0, 10) === today && toMin(f.time) != null && mine(f.salesperson))
@@ -18,6 +18,9 @@ export function myTimedItems({ followups = [], testDrives = [], appointments = [
     .forEach(t => out.push({ key: 'td:' + t.id, time: t.time, kind: '🚙 ทดลองขับ', name: t.customerName || 'ลูกค้า', phone: t.phone || '', nav: '/crm/testdrive' }))
   appointments.filter(a => a && !a.deleted && String(a.date || '').slice(0, 10) === today && !['done', 'completed', 'cancelled', 'no_show', 'noshow', 'arrived'].includes(a.status) && toMin(a.time) != null && mine(a.salesperson))
     .forEach(a => out.push({ key: 'ap:' + a.id, time: a.time, kind: '🏬 นัดโชว์รูม', name: a.custName || a.customerName || 'ลูกค้า', phone: a.phone || '', nav: '/crm/showroom' }))
+  // (v1.0.2927) งานส่วนตัวที่ตั้งเตือนไว้พร้อมเวลา
+  tasks.filter(t => t && !t.deleted && !['done', 'cancelled'].includes(t.status) && String(t.dueDate || '').slice(0, 10) === today && toMin(t.time) != null && mine(t.assignedTo))
+    .forEach(t => out.push({ key: 'tk:' + t.id, time: t.time, kind: '✅ งาน', name: t.title || 'งานของฉัน', phone: '', nav: '/tasks' }))
   return out.sort((a, b) => a.time.localeCompare(b.time))
 }
 
@@ -57,12 +60,13 @@ export function initApptAlarm({ getUser, navigate }) {
     const { today } = bangkokNow()
     const [{ listDocs }, { companyScopeFilters }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js')])
     const f = companyScopeFilters()
-    const [followups, testDrives, appointments] = await Promise.all([
+    const [followups, testDrives, appointments, tasks] = await Promise.all([
       listDocs('followups', [...f, ['dueDate', '==', today]], 'dueDate', 'asc', 500).catch(() => []),
       listDocs('test_drives', [...f, ['date', '==', today]], 'date', 'asc', 200).catch(() => []),
       listDocs('appointments', [...f, ['date', '==', today]], 'date', 'asc', 200).catch(() => []),
+      listDocs('tasks', [...f, ['dueDate', '==', today]], 'dueDate', 'asc', 200).catch(() => []),
     ])
-    items = myTimedItems({ followups, testDrives, appointments }, { today, me })
+    items = myTimedItems({ followups, testDrives, appointments, tasks }, { today, me })
     loadedAt = Date.now()
   }
   const tick = async () => {

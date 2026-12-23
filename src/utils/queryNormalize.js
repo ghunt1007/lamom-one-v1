@@ -87,6 +87,8 @@ function fixTypos(s) {
 
 // (v1.0.2872) ประโยคพูดของเซลส์ที่ LINE เข้าใจ → LAMI เข้าใจด้วย ("วิภาขอดาวน์ 25%" → "ผ่อน วิภา ดาวน์ 25%" · "ขอเบอร์วิภา" → "สรุปวิภา")
 import { reminderToPlan } from './planPhrase.js'
+import { parseSelfRemind } from './selfRemind.js'
+import { ymdBangkok } from './format.js'
 import { nameJoinFix, salesPhraseRewrite, quoteEdit } from './salesPhrase.js'
 import { thaiMoney } from './thaiNumerals.js'
 import { thaiCarWords } from './variantPick.js'
@@ -115,7 +117,9 @@ export function lamiPhrase(s) {
   return reminderToPlan(s) || s
 }
 
-export const normalizeQuery = q => lamiPhrase(nameJoinFix(normalizeWords(q)))
+// (v1.0.2927) "จดไว้ว่าต้องสั่งฟิล์ม" / "เตือนพรุ่งนี้ 9 โมง ส่งเอกสาร" = งานส่วนตัว ใช้คำเดิมทั้งประโยค
+const isSelfRemind = q => !!parseSelfRemind(q, ymdBangkok(new Date()))
+export const normalizeQuery = q => isSelfRemind(q) ? String(q).trim() : lamiPhrase(nameJoinFix(normalizeWords(q)))
 // ข้อความที่จดเก็บไว้ ใช้คำเดิมของคนพิมพ์
 const noteText = q => /^\s*(?:จด|บันทึก|โน้ต|note|แจ้ง|ประกาศ|ตอบ)/i.test(String(q ?? ''))
 function normalizeWords(q) {

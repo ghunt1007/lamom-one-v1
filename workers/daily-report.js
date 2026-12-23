@@ -153,7 +153,8 @@ import { ourBrandsFrom } from '../src/utils/docReader.js'
 import { lineKbAnswer, isKbQuestion } from './lineKb.js'
 import { lineFaq, faqKind, faqHint, faqForDraft } from './lineFaq.js'
 import { custWant, maybeCarPick, parseCarPick, carPick, parseRankPick, rankPick } from '../src/utils/carPick.js'
-import { dueTasksText } from '../src/utils/docDates.js'
+import { dueTasksText, morningTasks } from '../src/utils/docDates.js'
+import { parseSelfRemind, remindTask, remindWhen, parseTaskDone, openTasksLike } from '../src/utils/selfRemind.js'
 import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
 import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
 import { parseDraftAsk, draftFacts, lineDraft } from './lineDraft.js'
@@ -736,9 +737,16 @@ async function runDailyReport(env, morning = false) {
 // 09:00 — สรุปรวมทุกคนส่งเจ้าของ (Telegram + LINE เดิม) แล้วส่งส่วนของใครของมันให้เซลส์ที่ลงทะเบียน LINE ไว้
 async function runMorningReminder(env, accessToken) {
   const { text, sections, today, data } = await buildMorningData(env, accessToken)
+  // (v1.0.2927) งานส่วนตัวที่ตั้งเตือนไว้ — ของเจ้าของต่อท้ายใน LINE เท่านั้น (ไม่ลงกลุ่ม Telegram)
+  const taskRows = await runQuery(env, accessToken, 'tasks', null, null, 1000, ['title', 'dueDate', 'time', 'assignedTo', 'status', 'deleted']).catch(() => [])
+  let ownTasks = ''
+  try {
+    const own = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+    if (own && taskRows.length) ownTasks = morningTasks(taskRows, { today, name: (await readSalesTarget(env, accessToken, own))?.name || '' }).text
+  } catch {}
   const [telegram, line] = await Promise.all([
     sendTelegram(env, text),
-    sendLineTarget(env, accessToken, text, { quickTexts: withTdQuick(text, (data.approvals || []).length ? ['รออนุมัติ', ...REPORT_QUICK.morning] : REPORT_QUICK.morning) }),
+    sendLineTarget(env, accessToken, ownTasks ? `${text}\n\n${ownTasks}` : text, { quickTexts: withTdQuick(text, (data.approvals || []).length ? ['รออนุมัติ', ...REPORT_QUICK.morning] : REPORT_QUICK.morning) }),
   ])
   // วันจันทร์: ส่งสรุปสัปดาห์ที่แล้วตามไปอีกข้อความ (แทนสรุปรายสัปดาห์ของ CRM เก่าที่ปิดไปแล้ว)
   let weekly = null
@@ -790,6 +798,8 @@ async function runMorningReminder(env, accessToken) {
       try { const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name))); const al = approvalLineForRole(data.approvals || [], u?.role, env.ALLOWED_ORIGIN || ''); if (al) deptLines = [...deptLines, al] } catch {}
       // (v1.0.1767) เรื่องที่คนนี้แจ้งฝ่ายไปแล้วยังไม่มีคนรับ
       try { const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name))); const sl = mySentPendingLine(data.bookings, { uid: u?.id || '', names: [t.name, ...(u ? userNames(u, staff) : [])] }); if (sl) deptLines = [...deptLines, sl] } catch {}
+      const own = morningTasks(taskRows, { today, name: t.name }) // (v1.0.2927)
+      if (own.text && (mine.length || deptLines.length || own.due)) deptLines = [...deptLines, own.text]
       if (!mine.length) {
         if (deptLines.length) { const r = await pushLine(env, t.userId, clipLine(deptLines.join('\n'))); personal.push({ name: t.name, team: false, dept: true, ...r }) }
         continue
@@ -1584,6 +1594,26 @@ async function handleLineWebhook(request, env, cors) {
       const me = await readSalesTarget(env, accessToken, userId)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (me?.name || (owner && owner === userId)) reply = await buildTasksReply(env, accessToken, me?.name || '', owner === userId)
+      else otherMessage = true
+    } else if (cmd.type === 'remind' || cmd.type === 'taskdone') {
+      // (v1.0.2927) งานส่วนตัวของคนพิมพ์ — ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      if (me?.name) {
+        const now = new Date().toISOString()
+        if (cmd.type === 'remind') {
+          const id = await fsCreate(env, accessToken, 'tasks', { ...remindTask(cmd, me.name), via: 'line' }, now)
+          reply = id ? `⏰ ตั้งเตือนแล้ว: ${cmd.title}\n📅 ${remindWhen(cmd)}\nจะขึ้นในข้อความเช้าวันนั้น และในหน้างานของแอป\n✅ ทำเสร็จพิมพ์ "งานเสร็จ ${cmd.title.slice(0, 30)}"` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+        } else {
+          let rows = null
+          try { rows = await runQuery(env, accessToken, 'tasks', null, null, 1000, ['title', 'dueDate', 'assignedTo', 'status', 'deleted']) } catch {}
+          const hit = rows ? openTasksLike(rows, cmd.q, me.name) : []
+          if (!rows) reply = '⚠️ อ่านรายการงานไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+          else if (!hit.length) reply = `ไม่พบงานค้างของคุณที่ชื่อ "${cmd.q}" — พิมพ์ "งาน" เพื่อดูรายการ`
+          else if (hit.length > 1) reply = [`มี ${hit.length} งานที่ชื่อคล้ายกัน พิมพ์ชื่อให้เต็มขึ้นอีกนิดครับ`, ...hit.slice(0, 6).map(x => `• ${x.title}`)].join('\n')
+          else reply = await fsPatch(env, accessToken, 'tasks', hit[0].id, { status: 'done' }, now) ? `✅ ปิดงาน "${hit[0].title}" แล้ว` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+        }
+      } else if (owner && owner === userId) reply = 'ℹ️ งานเตือนบันทึกในชื่อของแต่ละคนครับ พิมพ์ "ลงทะเบียน ชื่อของคุณ" ก่อน 1 ครั้ง แล้วพิมพ์อีกที'
       else otherMessage = true
     } else if (cmd.type === 'waitcar') {
       // (v1.0.1245) ตอบเฉพาะเซลส์ที่ลงทะเบียน/เจ้าของ — ลูกค้าพิมพ์ "รอรถ" = ข้อความปกติ
@@ -2545,6 +2575,8 @@ export function parseLineCommand(text) {
   const t = nameJoinFix(raw.replace(tail, '').replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|(?<!มา|ถา|[ชธฒต])นะ))+$/, '').replace(tail, '').trim() || raw, { line: true })
   // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
   if (!/\n/.test(t) && isHolidayQuestion(t)) return { type: 'holiday' }
+  // (v1.0.2927) เตือนงานส่วนตัว / ปิดงานส่วนตัว
+  if (!/\n/.test(t)) { const r = parseSelfRemind(t, todayBangkok()); if (r) return { type: 'remind', ...r }; const d = parseTaskDone(t); if (d) return { type: 'taskdone', q: d } }
   // (v1.0.2904) 🗂 บิลรอจ่าย / สัญญาใกล้หมด / ดีลองค์กร / รีวิว / ประชุม / Recall / ผลโฆษณา / ผู้สมัครงาน
   { const office = officeAsk(t); if (office) return { type: 'office', topic: office, q: t } }
   // (v1.0.2874) ถามเอกสารที่โยนให้ AI / สลิปรอตรวจ
@@ -2717,7 +2749,7 @@ export function parseLineCommand(text) {
   // (v1.0.1617) พิมพ์เลขใบจองเฉยๆ "BK-1028" = หาใบจองนั้น
   if (/^[A-Za-z]{2,6}-?\d{3,}$/.test(t.trim()) && !/^(?:hot|warm|cold)/i.test(t.trim())) return { type: 'find', q: t.trim().slice(0, 40) }
   // (v1.0.1869) นัดโชว์รูมวันนี้: "มาแล้ว สมชาย" / "ไม่มา สมชาย"
-  { const a = parseApptArrive(t); if (a) return { type: 'apptarrive', ...a } }
+  { const a = parseApptArrive(t); if (a && !/(?:โทร|ทัก|ไลน์|แชท|LINE)(?:เข้า)?$/i.test(a.q)) return { type: 'apptarrive', ...a } }
   // (v1.0.1864) บันทึกผลทดลองขับ: "ผลทดลองขับ สมชาย สนใจมาก ชอบช่วงล่าง"
   { const r = parseTdResult(t); if (r) return { type: 'tdresult', ...r } }
   // (v1.0.1895) ผลใบเสนอราคา: ตกลง/ไม่เอา/ส่งแล้ว
@@ -5219,7 +5251,7 @@ export async function lineApptArrive(env, accessToken, cmd, myName) {
   const fu = buildNoShowFollowup(r, { customerId: cust?.id || '', today })
   let fuOk = false
   if (fu) {
-    const r2 = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, createdAt: now, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+    const r2 = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
     fuOk = !!r2?.ok
   }
   return `👻 บันทึกแล้ว: ${name(r)} ไม่มาตามนัด${fuOk ? '\n📞 เพิ่ม "โทรนัดใหม่" ในงานวันนี้แล้ว' : ''}\n💡 นัดใหม่: นัดโชว์รูม ${name(r).split(/\s+/)[0]} พรุ่งนี้ 14:00`
@@ -6298,7 +6330,7 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
     if (mineFu.length) ok = (await Promise.all(mineFu.map(f => patch('followups', f.id, { dueDate: due, note: why })))).some(Boolean)
     else {
       const fu = { ...(buildQuoteFollowup({ ...r, status: 'draft' }, today) || {}), dueDate: due, note: why }
-      const res = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, createdAt: now, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+      const res = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
       ok = !!res?.ok
     }
     if (!ok) return '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
@@ -6314,7 +6346,7 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
     // (v1.0.1936) ยังไม่พร้อม/ติดต่อไม่ได้ → นัดถามใหม่ให้เลย (เหมือนในแอป)
     const rc = buildRejectRecall(r, fields.rejectReason, today)
     if (rc) {
-      const res = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...rc, companyId: r.companyId || null, createdAt: now, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+      const res = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...rc, companyId: r.companyId || null, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
       if (res?.ok) return `✅ ปิดใบเสนอราคาแล้ว: ${label(r)}\nเหตุผล: ${fields.rejectReason}\n📅 นัดถามใหม่ให้แล้ว ${formatThaiDate(rc.dueDate)} (${rc.purpose})`
     }
     return `✅ ปิดใบเสนอราคาแล้ว: ${label(r)}\nเหตุผล: ${fields.rejectReason}${cmd.note && fields.rejectReason === 'อื่นๆ' ? ` (${cmd.note.slice(0, 80)})` : ''}\nระบบจะไม่เตือนตามใบนี้อีก${(s => s ? '\n' + s : '')(rejectNextStep(fields.rejectReason, String(r.customerName || cmd.q).trim().split(/\s+/)[0], r.model || ''))}`
@@ -6325,7 +6357,7 @@ export async function lineQuoteResult(env, accessToken, cmd, myName) {
   const fu = buildQuoteFollowup(r, today)
   let fuOk = false
   if (fu) {
-    const res = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, createdAt: now, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
+    const res = await fetch(`${base}/followups`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries({ ...fu, companyId: r.companyId || null, via: 'line' }).map(([k, x]) => [k, toFsValue(x)])) }) }).catch(() => null)
     fuOk = !!res?.ok
   }
   // (v1.0.2797) ใบเก่ารุ่นเดียวกันของคนนี้ → ปิดนัดโทรถามผล (ตามใบล่าสุดใบเดียว)
@@ -7305,8 +7337,10 @@ async function buildTasksReply(env, accessToken, name, isOwner = false) {
         const dl = deptMorningLines(data.bookings, today, u?.role, { appUrl: env.ALLOWED_ORIGIN || '', names: [name, ...(u ? userNames(u, staff) : [])] })
         if (dl.length) dept = '\n\n' + dl.join('\n').replace(/☀️ /g, '')
       } catch {}
+    }
+    if (name) {
       // (v1.0.2871) งานในปฏิทินของคนนี้ (เช่น วันกำหนดจากประกาศที่โยนให้ AI อ่าน)
-      const tt = dueTasksText(await runQuery(env, accessToken, 'tasks', null, null, 1000, ['title', 'dueDate', 'assignedTo', 'status', 'deleted']).catch(() => []), { today, name })
+      const tt = dueTasksText(await runQuery(env, accessToken, 'tasks', null, null, 1000, ['title', 'dueDate', 'time', 'assignedTo', 'status', 'deleted']).catch(() => []), { today, name })
       if (tt) dept += '\n\n' + tt
     }
     if (scope.all || mine.length > 1 || (mine.length === 1 && normSalesName(mine[0].name) !== normSalesName(name))) {
