@@ -3,6 +3,7 @@
 // 📥 โยนเอกสารให้ AI ในแอป (src/pages/ai/DocReader.js): แคมเปญ → ศูนย์แคมเปญ · ความรู้ → LAMI จำ · เอกสารลูกค้า → แฟ้มลูกค้า
 // ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
+import { FIN_PAY_FIELDS, finPayPlan, finPayLines, finPayPatch } from '../src/utils/finPayDoc.js'
 import { finListPlan, finListLines, finListBySeller, finListNotes } from '../src/utils/finListDoc.js'
 import { unlostPatch, REVIVED_LINE } from '../src/utils/reviveCustomer.js'
 import { finBookingPlan, finBookingLine, FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
@@ -218,7 +219,7 @@ const CLAIM_HINT = { fuel: 'ค่าน้ำมัน', meals: 'ค่าอ�
 const custName = c => [c?.firstName, c?.lastName].filter(Boolean).join(' ').trim() || c?.nickname || c?.name || 'ลูกค้า'
 
 // ข้อความตอบในแชตหลัง AI อ่าน + ปุ่ม
-export function docReadReply(res, { code, match = null, fileName = '', cmp = null, prices = null, isOwner = false, today = '', bk = null, dplan = null, plates = null, flist = null, blist = null, comm = null, openUrl = '' } = {}) {
+export function docReadReply(res, { code, match = null, fileName = '', cmp = null, prices = null, isOwner = false, today = '', bk = null, dplan = null, plates = null, flist = null, fpay = null, blist = null, comm = null, openUrl = '' } = {}) {
   const cat = DOC_CATEGORIES[res.category] || DOC_CATEGORIES.other
   const lines = [`📥 อ่านแล้ว: ${cat.icon} ${cat.label}${fileName && !/^รูปจาก LINE/.test(fileName) ? ` (${fileName})` : /^รูปจาก LINE (\d+) หน้า/.test(fileName) ? ` (รวม ${fileName.match(/(\d+) หน้า/)[1]} หน้า)` : ''}`, `📌 ${res.title}`]
   const meta = [res.brand || res.models ? `🚗 ${[res.brand, res.models].filter(Boolean).join(' ')}` : '', res.validFrom || res.validTo ? `📅 ${dmy(res.validFrom) || '-'} – ${dmy(res.validTo) || '-'}` : ''].filter(Boolean).join(' · ')
@@ -235,6 +236,7 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.survey) lines.push(surveyLine(res.survey)) // (v1.0.2736)
   if (flist) lines.push(...finListLines(flist)) // (v1.0.2906)
   if (dplan) lines.push(...deliveryPlanLines(dplan)) // (v1.0.2737)
+  if (fpay) { lines.push(...finPayLines(fpay)); if (fpay.ok.length && !isOwner) lines.push('🔒 ลงยอดเงินเข้าได้เฉพาะเจ้าของ/ผู้จัดการ หรือให้การเงินเปิดเอกสารนี้ในแอป') } // (v1.0.2908)
   if (plates) lines.push(...plateListLines(plates)) // (v1.0.2779)
   if (comm) lines.push(...commissionLines(comm), '🔒 ไม่เก็บตัวเลขไว้ในประวัติ') // (v1.0.2786)
   if (blist) lines.push(...bookingListLines(blist), ...(blist.fills.length ? ['➕ เปิดในแอปแล้วกดบันทึก ระบบเติมเลขถัง/วันส่งมอบที่ว่างให้'] : [])) // (v1.0.2785)
@@ -459,7 +461,7 @@ export async function indexKb(env, token, id, title, content, now, validTo = '')
 const PROG_FIELDS = ['type', 'title', 'brand', 'models', 'financeCo', 'rates', 'amount', 'gift', 'dateFrom', 'dateTo', 'status', 'deleted', 'role', 'legacy', 'subsidy', 'financeCommission']
 const PROMO_CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'interestedModel', 'stage', 'isLost', 'lostReason', 'lostAt', 'lastContactAt', 'bookingId', 'assignedTo', 'deleted']
 const CUST_FIELDS = ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'occupation', 'monthlyIncome', 'birthDate', 'idExpiry', 'companyId', 'isLost', 'lostReason', 'deleted']
-const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, quote: d.pending?.quote || null, car: d.pending?.car || null, prices: d.pending?.prices || [], ...(d.pending?.accs?.length ? { accs: d.pending.accs } : {}), finance: d.pending?.finance || null, slip: d.pending?.slip || null, insurance: d.pending?.insurance || null, chat: d.pending?.chat || null, receipt: d.pending?.receipt || null, booking: d.pending?.booking || null, td: d.pending?.td || null, ...(d.category === 'finance_list' ? { cars: d.pending?.cars || [] } : {}), ...(d.pending?.survey ? { survey: d.pending.survey } : {}), ...(d.pending?.dates?.length ? { dates: d.pending.dates } : {}), ...(DOC_LINKS[d.category] ? { links: d.pending?.links || [] } : {}), memory: d.memory || d.pending?.memory || '' })
+const DOC_RESULT = d => ({ category: d.category || 'other', title: d.title || '', summary: d.summary || '', keyPoints: d.keyPoints || [], brand: d.brand || '', models: d.models || '', validFrom: d.validFrom || '', validTo: d.validTo || '', programs: d.pending?.programs || [], customer: d.pending?.customer || null, leads: d.pending?.leads || [], rival: d.pending?.rival || null, quote: d.pending?.quote || null, car: d.pending?.car || null, prices: d.pending?.prices || [], ...(d.pending?.accs?.length ? { accs: d.pending.accs } : {}), finance: d.pending?.finance || null, slip: d.pending?.slip || null, insurance: d.pending?.insurance || null, chat: d.pending?.chat || null, receipt: d.pending?.receipt || null, booking: d.pending?.booking || null, td: d.pending?.td || null, ...(['finance_list', 'finance_payout'].includes(d.category) ? { cars: d.pending?.cars || [] } : {}), ...(d.pending?.survey ? { survey: d.pending.survey } : {}), ...(d.pending?.dates?.length ? { dates: d.pending.dates } : {}), ...(DOC_LINKS[d.category] ? { links: d.pending?.links || [] } : {}), memory: d.memory || d.pending?.memory || '' })
 
 // ── รูป/ไฟล์เข้ามา ── คืน { text, quick } (null = ไม่ใช่งานนี้)
 // deps: { runQuery, decode, today, now, who: { userId, name, isOwner } }
@@ -752,10 +754,11 @@ async function processOne(env, token, { info, hash, input, pages = 0, msgIds = [
   let plates = null
   if (res.category === 'plate_list' && res.cars?.length) plates = await cmpWith(runQuery(env, token, 'bookings', null, null, 5000, PLATE_DOC_FIELDS), l => plateListCheck(res.cars, l))
   const flist = res.category === 'finance_list' && res.cars?.length ? (await loadFinList(env, token, res.cars, { runQuery, today }).catch(() => null))?.fl || null : null // (v1.0.2906)
+  const fpay = res.category === 'finance_payout' && res.cars?.length ? await cmpWith(runQuery(env, token, 'bookings', null, null, 5000, FIN_PAY_FIELDS), l => finPayPlan(res.cars, l)) : null // (v1.0.2908)
   let blist = null
   if (res.category === 'booking_list' && res.cars?.length) blist = await cmpWith(runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'dealerPortalNo', 'custName', 'customerName', 'phone', 'vin', 'model', 'status', 'price', 'deliveryDate', 'bookingDate', 'rightsOnly', 'deleted']), l => bookingListCheck(res.cars, l))
   const comm = res.category === 'commission_list' && res.cars?.length ? await cmpWith(runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'dealerPortalNo', 'custName', 'customerName', 'phone', 'vin', 'model', 'status', 'totalIncome', 'comPaid', 'cutDate', 'actualDeliveryDate', 'bookingDate', 'salesName', 'rightsOnly', 'deleted']), l => commissionCheck(res.cars, who.isOwner ? l : l.filter(b => String(b.salesName || '').trim() === String(who.name || '').trim()), { whole: !res.cut && !res.partial })) : null
-  const out = docReadReply(res, { plates, flist, blist, comm, code, match, fileName: info.name, cmp, prices, isOwner: who.isOwner, today, bk, openUrl: docRef ? `${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/ai/doc-reader?open=${docRef}` : '', dplan })
+  const out = docReadReply(res, { plates, flist, fpay, blist, comm, code, match, fileName: info.name, cmp, prices, isOwner: who.isOwner, today, bk, openUrl: docRef ? `${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/ai/doc-reader?open=${docRef}` : '', dplan })
   return { ...out, others: res.others || [] }
 }
 
@@ -972,6 +975,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
   const res = cmd.custQ && PERSON_CATEGORIES.includes(res0.category) && !res0.customer ? { ...res0, customer: { name: '', phone: '', docTypes: [res0.car?.photo ? 'รูปรถเทิร์น' : DOC_CATEGORIES[res0.category]?.label || 'เอกสาร'] } } : res0
   const failed = new Set(), { wCreate, wPatch } = trackWrites(failed)
   const plan = defaultSavePlan(res)
+  if (d.category === 'finance_payout' && !who.isOwner) return { text: '🔒 ลงยอดเงินค่ารถเข้าร้านได้เฉพาะเจ้าของ/ผู้จัดการ — เอกสารยังอยู่ ให้การเงินเปิดในแอปหน้าโยนเอกสารแล้วกดบันทึกได้เลย', quick: [] }
   const lines = [], savedTo = { programIds: [], kbId: '', customerId: '', customerName: '', noteId: '', tradeInId: '', ...(d.savedTo?.plates?.length ? { plates: d.savedTo.plates } : {}) }
   let closeList = [], finCopy = '', promoBox = false
   // ลูกค้า: เลือกจากเลขที่แตะ หรือหาใหม่ (เผื่อเพิ่งเพิ่มลีด)
@@ -1042,6 +1046,17 @@ export async function lineDocCommand(env, token, cmd, deps) {
     if (ids.length) { savedTo.taskIds = ids; lines.push(`📌 ลงปฏิทินงานให้แล้ว ${ids.length} งาน`, ...add.map(t => `• ${dmy(t.dueDate)} ${t.title.replace('📌 ', '')}`)) }
   }
   if (plan.links && !SECRET_LINKS.includes(res.category)) await lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines, failed }).catch(() => failed.add(DOC_LINKS[res.category].label))
+  // (v1.0.2908) 💸 ไฟแนนซ์โอนค่ารถแล้ว → ลงในใบจอง (เจ้าของ/ผู้จัดการเท่านั้น)
+  if (res.category === 'finance_payout' && res.cars?.length) {
+    const fp = await runQuery(env, token, 'bookings', null, null, 5000, FIN_PAY_FIELDS).then(l => finPayPlan(res.cars, l), () => null)
+    if (!fp) failed.add('ยอดโอนค่ารถ (อ่านใบจองไม่ได้ ลองใหม่)')
+    else {
+      savedTo.finPay = []
+      for (const x of fp.ok) { const p = finPayPatch(x, today); if (await wPatch(env, token, 'bookings', x.b.id, p, now)) savedTo.finPay.push({ id: x.b.id, amount: p.finPaidAmount }) }
+      lines.push(...finPayLines(fp))
+      if (savedTo.finPay.length) lines.push('', `✅ ลงในใบจองแล้ว ${savedTo.finPay.length} คันว่าไฟแนนซ์โอนค่ารถแล้ว`)
+    }
+  }
   if (res.category === 'finance_list' && res.cars?.length) {
     const { fl, apps } = await loadFinList(env, token, res.cars, { runQuery, today }).catch(() => ({ fl: { rows: [] }, apps: [] }))
     if (!fl.rows.length) failed.add('ผลไฟแนนซ์ (อ่านข้อมูลในแอปไม่ได้ ลองใหม่)')

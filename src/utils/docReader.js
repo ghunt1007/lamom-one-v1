@@ -35,6 +35,7 @@ export const DOC_CATEGORIES = {
   trade_in:     { icon: '🔄', label: 'เล่มทะเบียน / รถเทิร์น', to: 'แฟ้มลูกค้า + รายการรถเทิร์น' },
   finance_result: { icon: '🏦', label: 'ผลพิจารณาไฟแนนซ์ (อนุมัติ/ไม่ผ่าน)', to: 'แฟ้มลูกค้า + อัปเดตใบยื่นไฟแนนซ์' },
   finance_list: { icon: '🏦', label: 'สรุปผลไฟแนนซ์หลายราย', to: 'ลงผลในใบยื่น/ใบจองทุกราย + นัดโทร + แจ้งเซลส์' },
+  finance_payout: { icon: '💸', label: 'ใบแจ้งโอนเงินค่ารถจากไฟแนนซ์', to: 'ลงในใบจองว่าไฟแนนซ์โอนค่ารถแล้ว' },
   payment_slip: { icon: '💸', label: 'สลิปโอนเงิน (เงินจอง/ดาวน์)', to: 'แฟ้มลูกค้า + แจ้งการเงินตรวจยอดในใบจอง' },
   insurance_policy: { icon: '🛡️', label: 'กรมธรรม์ / ตารางประกันรถ', to: 'แฟ้มลูกค้า + รายการต่อประกัน (เตือนก่อนหมด)' },
   csat_form:    { icon: '⭐', label: 'แบบประเมินความพึงพอใจ (กระดาษ)', to: 'หน้าความพึงพอใจ CSAT + แฟ้มลูกค้า (คะแนนต่ำแจ้งผู้จัดการ)' },
@@ -53,7 +54,7 @@ export const DOC_CATEGORIES = {
 }
 export const PROGRAM_CATEGORIES = ['campaign', 'finance_rate']
 // เอกสารลูกค้ามีข้อมูลส่วนตัว — ห้ามเข้าคลังความรู้ที่ทุกคนเปิดอ่านได้
-export const NO_KB_CATEGORIES = ['booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'finance_list', 'payment_slip', 'insurance_policy', 'chat_capture', ...LINK_CATEGORIES.filter(k => !DOC_LINKS[k].kb)]
+export const NO_KB_CATEGORIES = ['booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'customer_doc', 'receipt', 'stock_list', 'plate_list', 'booking_list', 'commission_list', 'delivery_plan', 'sales_target', 'rival_quote', 'trade_in', 'lead_list', 'finance_result', 'finance_list', 'finance_payout', 'payment_slip', 'insurance_policy', 'chat_capture', ...LINK_CATEGORIES.filter(k => !DOC_LINKS[k].kb)]
 // เอกสารที่ผูกกับลูกค้าหนึ่งคน (มีช่อง customer)
 export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'withdraw_form', 'delivery_form', 'csat_form', 'testdrive_form', 'own_quote', 'rival_quote', 'trade_in', 'finance_result', 'payment_slip', 'insurance_policy', 'chat_capture']
 
@@ -63,6 +64,7 @@ export const MAX_TEXT_CHARS = 60000
 
 import { DOC_LINKS, LINK_CATEGORIES, LINK_CATS_PROMPT, LINK_PROMPT, cleanLinks } from './docLinks.js'
 import { isCfb, xlsSheets, docText, htmlToText, rtfToText, bytesText } from './oldOffice.js'
+import { cleanFinPayRows } from './finPayDoc.js'
 import { cleanPlateRows } from './plateDoc.js'
 import { cleanCommissionRows } from './commissionDoc.js'
 import { looseNum, looseDate, looseDateTime, looseTime, looseMonth, loosePhones, withSparePhone, looseText, looseFinResult, looseInterest, looseYes, looseCategory } from './looseRead.js'
@@ -305,6 +307,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "plate_list" รายการป้ายทะเบียน/ป้ายขาว/เล่มทะเบียนที่จดเสร็จหรือมาถึงแล้ว ของรถใหม่ที่ขายไป (จากคนรับจดทะเบียน/ขนส่ง มีเลขทะเบียนคู่กับชื่อลูกค้าหรือเลขตัวถัง หลายคัน) — เล่มทะเบียนคันเดียวให้เป็น trade_in
 - "booking_list" ตาราง/รายงานรายการจองรถของลูกค้าหลายคน (แต่ละแถวเป็นลูกค้าที่จองแล้ว: ชื่อ เลขใบจอง รุ่น วันที่จอง สถานะ อาจมีเลขตัวถัง) รวมรูปแคปหน้าจอระบบจองของแบรนด์ — ถ้าจุดประสงค์คือนัดวันรับรถให้เป็น delivery_plan ถ้าเป็นรายการรถที่ไม่มีชื่อลูกค้าให้เป็น stock_list
 - "finance_list" สรุป/รายงาน/ข้อความแจ้งผลพิจารณาสินเชื่อของลูกค้าตั้งแต่ 2 คนขึ้นไปในเอกสารเดียว (ชื่อลูกค้าคู่กับผล อนุมัติ/ไม่ผ่าน/รอผล) — คนเดียวให้เป็น finance_result
+- "finance_payout" ใบแจ้งโอนเงิน/รายงานจ่ายเงินค่ารถจากธนาคารหรือไฟแนนซ์เข้าบัญชีร้าน (ค่ารถของลูกค้าที่จัดไฟแนนซ์ คันเดียวหรือหลายคัน มีชื่อผู้เช่าซื้อ/เลขถัง/เลขสัญญาคู่กับยอดที่โอน) — สลิปที่ลูกค้าโอนเองให้เป็น payment_slip ถ้าเป็นการแจ้งผลอนุมัติที่ยังไม่โอนเงินให้เป็น finance_result หรือ finance_list
 - "stock_list" ใบแจ้งรถเข้า/ใบส่งรถ/รายการรถจากแบรนด์หรือคลัง (allocation, delivery note) ที่มีรุ่น สี เลขตัวถัง (VIN) หลายคัน
 - "sales_target" เป้าขาย/เป้ายอดจอง-ส่งมอบที่แบรนด์หรือบริษัทกำหนดให้โชว์รูม (รายเดือน/ไตรมาส/ทั้งปี) — ไม่ใช่แคมเปญ
 - "commission_list" ใบแจ้ง/ตาราง "ค่าคอมมิชชั่นการขายรถ" ของเซลส์ในร้านเรา แยกรายคันหรือรายลูกค้า — ไม่ใช่สลิปเงินเดือนของลูกค้า (นั่นคือ customer_doc) และไม่ใช่ประกาศอัตราค่าคอม (นั่นคือ campaign)
@@ -362,6 +365,7 @@ ${COMPLAINT_PROMPT}
 14.2) ถ้า category เป็น plate_list ให้ใส่ cars = [{"custName":"ชื่อลูกค้า","bookingNo":"เลขใบจองถ้ามี","vin":"เลขตัวถัง (หรือเท่าที่เห็น)","plate":"เลขทะเบียน เช่น 1กข 1234","province":"จังหวัด","model":"รุ่น"}] เฉพาะคันที่มีเลขทะเบียนแล้ว
 14.3) ถ้า category เป็น booking_list ให้ใส่ cars = [{"custName":"ชื่อลูกค้า","phone":"เบอร์ถ้ามี","bookingNo":"เลขใบจอง","model":"รุ่น","color":"สี","vin":"เลขตัวถังเต็มถ้ามี","date":"YYYY-MM-DD วันที่จอง","delivery":"YYYY-MM-DD วันนัด/กำหนดส่งมอบ","status":"สถานะตามเอกสาร","price":ราคารถ,"sales":"ชื่อเซลส์"}] ทุกแถว (ช่องที่ไม่มีให้ว่าง ห้ามเดา)
 14.5) ถ้า category เป็น finance_list ให้ใส่ cars = [{"custName":"ชื่อลูกค้า/ผู้กู้","phone":"เบอร์ถ้ามี","result":"approved" | "rejected" | "conditional" | "pending","bank":"ธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"down":เงินดาวน์บาท,"months":งวด,"rate":ดอกเบี้ย%,"monthly":ค่างวด,"conditions":"เงื่อนไขถ้ามี","reason":"เหตุผลที่ไม่ผ่านถ้ามี"}] ทุกคน (ช่องที่ไม่มีให้ว่าง ห้ามเดา)
+14.6) ถ้า category เป็น finance_payout ให้ใส่ cars = [{"custName":"ชื่อลูกค้า/ผู้เช่าซื้อ","bookingNo":"เลขใบจองถ้ามี","vin":"เลขตัวถังถ้ามี","bank":"ธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"amount":ยอดสุทธิที่โอนเข้าร้านของคันนี้,"date":"YYYY-MM-DD วันที่โอน","ref":"เลขสัญญา/เลขอ้างอิง","note":"รายการที่หัก สั้นๆ เช่น หักค่าประกัน"}] ทุกคัน ไม่รวมแถวผลรวม (ช่องที่ไม่มีให้ว่าง ห้ามเดา)
 14.4) ถ้า category เป็น commission_list ให้ใส่ cars = [{"custName":"ชื่อลูกค้า","bookingNo":"เลขใบจองถ้ามี","vin":"เลขตัวถังถ้ามี","model":"รุ่น","sales":"ชื่อเซลส์","amount":เงินที่เซลส์ได้จากคันนี้ (บาท ก่อนหักภาษี),"month":"YYYY-MM เดือนของค่าคอม"}] ทุกแถว ไม่รวมแถวผลรวม
 14) ถ้า category เป็น stock_list ให้ใส่ cars = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","vin":"เลขตัวถัง","eta":"YYYY-MM-DD วันที่รถจะถึง/ถึงแล้ว","arrived":true ถ้าเอกสารบอกว่ารถถึงแล้ว}] ทุกคัน (สูงสุด 80)
 15) ถ้า category เป็น sales_target ให้ใส่ target:
@@ -562,6 +566,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     cars = raw.cars.filter(x => x && typeof x === 'object' && str(x.custName)).slice(0, raw.table === true ? 500 : 80).map(v => ({ custName: str(v.custName).slice(0, 80), phone: loosePhones(v.phone).phone, result: looseFinResult(v.result), bank: str(v.bank).slice(0, 60),
       loanAmount: Math.round(num(v.loanAmount)), down: Math.round(num(v.down)), months: Math.round(num(v.months)), rate: num(v.rate), monthly: Math.round(num(v.monthly)), conditions: str(v.conditions).slice(0, 200), reason: str(v.reason).slice(0, 200) }))
   }
+  if (category === 'finance_payout') cars = cleanFinPayRows(raw.cars, raw.table === true ? 500 : 80) // (v1.0.2908)
   if (category === 'plate_list') cars = cleanPlateRows(raw.cars, raw.table === true ? 500 : 80) // (v1.0.2779)
   if (category === 'commission_list') cars = cleanCommissionRows(raw.cars, raw.table === true ? 500 : 120) // (v1.0.2786)
   if (category === 'booking_list') cars = cleanBookingRows(raw.cars, raw.table === true ? 500 : 120) // (v1.0.2785)
@@ -740,6 +745,7 @@ export function defaultSavePlan(r = {}) {
     ...(r.category === 'stock_list' ? { stock: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'delivery_plan' ? { dplan: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'finance_list' ? { finlist: (r.cars || []).length > 0 } : {}),
+    ...(r.category === 'finance_payout' ? { finpay: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'plate_list' ? { plates: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'booking_list' ? { blist: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'sales_target' ? { target: !!r.target } : {}),
@@ -785,7 +791,7 @@ export function catHintText(key = '') {
 }
 // (v1.0.2749) คำที่คนพิมพ์ → หมวด (LINE "อ่านใหม่ CODE เป็น ใบส่งมอบ") — คำยาว/เฉพาะก่อน
 const CAT_WORDS = [
-  ['commission_list', /ค่าคอม|คอมมิช/], ['finance_list', /ผล\s*ไฟแนนซ์\s*(?:หลาย|ทุก|รวม)|สรุป\s*ผล\s*(?:ไฟแนนซ์|สินเชื่อ)/],
+  ['finance_payout', /(?:ไฟแนนซ์|ธนาคาร|แบงก์)\s*โอน|โอน\s*(?:เงิน)?\s*ค่ารถ|จ่าย\s*(?:เงิน)?\s*ค่ารถ/], ['commission_list', /ค่าคอม|คอมมิช/], ['finance_list', /ผล\s*ไฟแนนซ์\s*(?:หลาย|ทุก|รวม)|สรุป\s*ผล\s*(?:ไฟแนนซ์|สินเชื่อ)/],
   ['vendor_bill', /บิลรอจ่าย|ใบวางบิล|ใบแจ้งหนี้|ใบเสนอราคาผู้ขาย|ซัพพลายเออร์/], ['fleet_request', /ขอราคา|ลูกค้าองค์กร|ลูกค้าบริษัท|ประกวดราคา|ประมูล|\btor\b|fleet/i], ['event_plan', /บูธ|อีเวนต์|อีเว้นท์|แผนงาน\s*(?:บูธ|อีเวนต์)|เช่าพื้นที่/],
   ['review_capture', /รีวิว|review/i], ['meeting_notes', /ประชุม/], ['license_doc', /ใบอนุญาต/], ['accident_claim', /ใบเคลม|อุบัติเหตุ|แจ้งเคลม/], ['recall_notice', /recall|เรียกคืน/i], ['service_doc', /ใบนัดศูนย์|เข้าศูนย์|ใบรับรถเข้าซ่อม|ใบซ่อม/],
   ['leave_form', /ใบลา|ใบรับรองแพทย์/], ['resume', /ใบสมัคร|เรซูเม่|resume|\bcv\b/i], ['holiday_notice', /วันหยุด/], ['shift_schedule', /ตารางเวร|ตารางกะ/], ['bank_statement', /เดินบัญชี\s*(?:ของ)?\s*(?:ร้าน|บริษัท)|กระทบยอด/], ['car_order', /ใบสั่งรถ|สั่งซื้อรถ/],
@@ -813,6 +819,7 @@ const ASK_SUGGEST = {
   rival_promo: ['โปรนี้ดีกว่าเราตรงไหน', 'หมดวันไหน', 'ควรตอบลูกค้ายังไง'],
   customer_doc: ['เอกสารครบยื่นไฟแนนซ์หรือยัง', 'รายได้ต่อเดือนเท่าไร', 'ผ่อนได้ไม่เกินเดือนละเท่าไร'],
   finance_result: ['อนุมัติยอดจัดเท่าไร ค่างวดเท่าไร', 'มีเงื่อนไขเพิ่มอะไร', 'ร่างข้อความแจ้งลูกค้าให้หน่อย'],
+  finance_payout: ['โอนมาทั้งหมดเท่าไหร่', 'คันไหนโอนน้อยกว่ายอดจัด', 'หักค่าอะไรบ้าง'],
   finance_list: ['ใครผ่านบ้าง', 'ใครไม่ผ่าน เพราะอะไร', 'ใครยังรอผล'],
   chat_capture: ['ลูกค้าอยากได้อะไร', 'ร่างคำตอบสั้นๆ ให้หน่อย', 'ควรนัดลูกค้ายังไงต่อ'],
   trade_in: ['ยอดปิดบัญชีเท่าไร', 'มีจุดที่ต้องซ่อมไหม', 'ยังติดไฟแนนซ์ไหม'],

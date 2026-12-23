@@ -1738,7 +1738,7 @@ export default async function BookingsPage(container) {
         dRow('ราคารถ', formatCurrency(b.price)) + dRow('เงินจอง', formatCurrency(b.bookingDeposit || 0)) + dRow('เงินดาวน์', formatCurrency(b.down)) +
         (collectText(b) ? dRow('เก็บเงินวันรับรถ', collectText(b)) : '') + // (v1.0.2854)
         (isCash ? dRow('การชำระ', 'ซื้อเงินสด') :
-          dRow('ไฟแนนซ์', (b.financeCo || '-') + (b.finStatus ? ' · ' + b.finStatus : '')) + dRow('ยอดจัด', formatCurrency(b.financeAmount)) + dRow('งวด / ดอกเบี้ย', b.installments || b.interestRate ? (b.installments || 0) + ' งวด · ' + (b.interestRate || 0) + '%' : '-') + dRow('ค่างวด/เดือน', formatCurrency(b.monthly))) +
+          dRow('ไฟแนนซ์', (b.financeCo || '-') + (b.finStatus ? ' · ' + b.finStatus : '')) + dRow('ยอดจัด', formatCurrency(b.financeAmount)) + (Number(b.finPaidAmount) > 0 ? dRow('ไฟแนนซ์โอนค่ารถ', '✅ ' + formatCurrency(b.finPaidAmount) + (b.finPaidDate ? ' · ' + formatDate(b.finPaidDate) : '')) : '') + dRow('งวด / ดอกเบี้ย', b.installments || b.interestRate ? (b.installments || 0) + ' งวด · ' + (b.interestRate || 0) + '%' : '-') + dRow('ค่างวด/เดือน', formatCurrency(b.monthly))) +
         dRow('แคมเปญ', b.campaign || '-') +
         (!isCash ? sec('🏦 สถานะยื่นไฟแนนซ์ (Finance Application)') + '<div id="bk-finapp-panel"><div class="skeleton" style="height:34px;border-radius:10px"></div></div>' : '') +
         sec('💵 กำไร / คอมมิชชั่น') +

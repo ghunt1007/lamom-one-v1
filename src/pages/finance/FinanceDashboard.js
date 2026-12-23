@@ -1,8 +1,11 @@
-import { seedDemoData, getSalesData, listDocs } from '../../core/db.js'
+import { seedDemoData, getSalesData, listDocs, updateDocData } from '../../core/db.js'
+import { escHtml } from '../../utils/escape.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { financeQueue } from '../../utils/financeQueue.js'
 import { navigate } from '../../core/router.js'
-import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+import { finPayWaiting } from '../../utils/finPayDoc.js'
+import { showToast } from '../../core/store.js'
 
 const QUICK_LINKS = [
   { icon:'↩️', label:'ยืนยันยอดโอน & คืนเงินจอง', sub:'งานจากเซลส์', path:'/finance/refund', color:'danger' },
@@ -42,6 +45,7 @@ export default async function FinanceDashboard(container) {
 
       <!-- (v1.0.1010) งานที่รอการเงินอยู่ — ขึ้นบนสุดเฉพาะเมื่อมีค้าง -->
       <div id="fin-queue"></div>
+      <div id="fin-pay"></div>
 
       <!-- KPI skeleton -->
       <div class="kpi-grid" id="fin-kpis" style="margin-bottom:16px">
@@ -93,6 +97,43 @@ export default async function FinanceDashboard(container) {
       <span class="btn btn-primary btn-sm">จัดการ ›</span>
     </div>`
   }
+
+  // (v1.0.2908) 💸 ส่งมอบแล้ว จัดไฟแนนซ์ แต่ยังไม่ได้ลงว่าไฟแนนซ์โอนค่ารถเข้าร้าน
+  let lastPaid = null // กดผิดคัน → ยกเลิกได้ทันที
+  const drawPay = () => {
+    const el = document.getElementById('fin-pay')
+    if (!el) return
+    const w = finPayWaiting(bookings, todayBangkok())
+    const undo = lastPaid ? `<div class="card" style="padding:10px 16px;margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:0.84rem"><span style="flex:1 1 200px;min-width:0">✅ ลงแล้ว: ${escHtml(lastPaid.custName || lastPaid.bookingNo || '')} ${formatCurrency(lastPaid.finPaidAmount)}</span><button class="btn btn-ghost btn-sm" data-finpaid-undo>↩️ ยกเลิก</button></div>` : ''
+    el.innerHTML = undo + (!w.length ? '' : `<div class="card" style="padding:14px 16px;margin-bottom:16px">
+      <div style="font-weight:800">💸 ส่งมอบแล้ว รอไฟแนนซ์โอนค่ารถ ${w.length} คัน · ${formatCurrency(w.reduce((t, x) => t + Number(x.b.financeAmount), 0))}</div>
+      <div style="font-size:0.78rem;color:var(--text-muted);margin:2px 0 8px;line-height:1.6">โยนใบแจ้งโอนของไฟแนนซ์ใน <a data-nav="/ai/doc-reader" style="cursor:pointer;color:var(--primary-light)">📥 โยนเอกสารให้ AI</a> ระบบลงให้ทุกคัน หรือกดเองทีละคัน</div>
+      <div style="display:flex;flex-direction:column;gap:8px">${w.slice(0, 20).map(x => `
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <div style="flex:1 1 200px;min-width:0;overflow-wrap:anywhere"><b>${escHtml(x.b.custName || x.b.bookingNo || '-')}</b> · ${formatCurrency(x.b.financeAmount)}
+            <div style="font-size:0.76rem;color:var(--${x.days >= 7 ? 'danger' : 'text-muted'})">${escHtml([x.b.financeCo, x.b.model].filter(Boolean).join(' · '))} · ส่งมอบ ${formatDate(x.at)} (${x.days} วัน)</div></div>
+          <button class="btn btn-secondary btn-sm" data-finpaid="${escHtml(x.b.id)}">✅ เงินเข้าแล้ว</button>
+        </div>`).join('')}${w.length > 20 ? `<div style="font-size:0.78rem;color:var(--text-muted)">…อีก ${w.length - 20} คัน</div>` : ''}</div>
+    </div>`)
+  }
+  drawPay()
+  document.getElementById('fin-pay')?.addEventListener('click', async e => {
+    if (e.target.closest('[data-finpaid-undo]') && lastPaid) {
+      const back = { finPaidAmount: 0, finPaidDate: '', finPaidRef: '' }, u = lastPaid
+      try { await updateDocData('bookings', u.id, { ...back, __fromSheet: true }); Object.assign(u, back); lastPaid = null; drawPay() } catch { showToast('❌ ยกเลิกไม่สำเร็จ ลองใหม่', 'error') }
+      return
+    }
+    const btn = e.target.closest('[data-finpaid]')
+    const b = btn && bookings.find(x => x.id === btn.dataset.finpaid)
+    if (!b) return
+    btn.disabled = true
+    const patch = { finPaidAmount: Number(b.financeAmount), finPaidDate: todayBangkok(), finPaidRef: '' }
+    try {
+      await updateDocData('bookings', b.id, { ...patch, __fromSheet: true })
+      Object.assign(b, patch); lastPaid = b; drawPay()
+      showToast(`💸 ลงแล้วว่าไฟแนนซ์โอนค่ารถ ${b.custName || ''} ${formatCurrency(b.financeAmount)}`, 'success')
+    } catch { btn.disabled = false; showToast('❌ บันทึกไม่สำเร็จ ลองใหม่', 'error') }
+  })
 
   if (container.__routerGen !== myGen) return
 
