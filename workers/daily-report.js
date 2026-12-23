@@ -168,6 +168,7 @@ import { parseGiftCmd, giftText } from '../src/utils/giftForm.js'
 import { parseServiceSet, serviceSetPlan, serviceSetText } from '../src/utils/serviceSet.js'
 import { parseSelfRemind, remindTask, remindWhen, parseTaskDone, openTasksLike } from '../src/utils/selfRemind.js'
 import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
+import { docHelpText } from '../src/utils/docHelp.js'
 import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
 import { parseDraftAsk, draftFacts, lineDraft } from './lineDraft.js'
 import { mentionedCustomers } from '../src/utils/aiActions.js'
@@ -1791,7 +1792,7 @@ async function handleLineWebhook(request, env, cors) {
         const own = c => isOwner || normSalesName(c.assignedTo) === normSalesName(me.name)
         try {
           if (cmd.type === 'bankacct') reply = bankAccountText(await runQuery(env, accessToken, 'org_companies', null, null, 50, ['name', 'bankName', 'bankAccount', 'bankAccountName', 'deleted']).catch(() => []))
-          else if (cmd.type === 'howto') reply = howtoText(cmd.what)
+          else if (cmd.type === 'howto') reply = cmd.what.startsWith('doc:') ? docHelpText(cmd.what.slice(4)) : howtoText(cmd.what)
           else if (cmd.type === 'shoploc') { const s = await shopInfo(env, accessToken, fetch); reply = shopLocationText({ ...s, map: mapLink(s) }) }
           else if (cmd.type === 'newcust') reply = clipLine(newCustText((await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 500, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])).filter(c => own(c) || !String(c.assignedTo || '').trim()), todayBangkok(), cmd.back))
           else if (cmd.type === 'budget') {

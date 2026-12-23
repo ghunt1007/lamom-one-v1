@@ -267,7 +267,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   }
   if (topic === 'discount') { const d = bookingDiscount(bk); return d ? `💰 ส่วนลด ${baht(d)}${gone}` : '💰 ใบจองไม่ได้ใส่ส่วนลด' }
   if (topic === 'plate') {
-    if (filled(bk.whitePlate)) return `🪪 ป้ายขาว ${bk.whitePlate}${filled(bk.whitePlateReceived) ? ' · ลูกค้ารับป้ายแล้ว' : ' · ลูกค้ายังไม่มารับป้าย'}`
+    if (filled(bk.whitePlate)) return `🪪 ป้ายขาว ${bk.whitePlate}${filled(bk.whitePlateReceived) ? ' · ลูกค้ารับป้ายแล้ว' : ' · ลูกค้ายังไม่มารับป้าย'}${filled(bk.redPlate) && !filled(bk.whitePlateReceived) ? ` · ใช้ป้ายแดง ${bk.redPlate}` : ''}`
     return `🪪 ยังไม่ได้ป้ายขาว${filled(bk.registration) ? ' (จดทะเบียนแล้ว รอป้าย)' : ''}${filled(bk.redPlate) ? ` · ใช้ป้ายแดง ${bk.redPlate}` : ''}`
   }
   return ''

@@ -1052,7 +1052,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     const { bankAccountText } = await import('./salesPhrase.js')
     res = { n: 1, text: bankAccountText(await listDocs('org_companies', [], 'createdAt', 'asc', 50).catch(() => [])).replace('ในแชตนี้', 'ให้ AI ที่หน้า "โยนเอกสารให้ AI"') }
   } else if (spec.kind === 'howto') {
-    res = { n: 1, text: (await import('./saleHowto.js')).howtoText(spec.what) }
+    res = { n: 1, text: spec.what.startsWith('doc:') ? (await import('./docHelp.js')).docHelpText(spec.what.slice(4)) : (await import('./saleHowto.js')).howtoText(spec.what) }
   } else if (spec.kind === 'shoploc') {
     const [{ shopLocationText }, rows] = await Promise.all([import('./salesPhrase.js'), listDocs('company_profile', [], 'createdAt', 'asc', 10).catch(() => [])])
     const p = rows.find(x => x && !x.deleted && String(x.address || '').trim()) || {}, name = String(p.nameTh || p.name || '').trim(), address = String(p.address || '').replace(/\s+/g, ' ').trim()

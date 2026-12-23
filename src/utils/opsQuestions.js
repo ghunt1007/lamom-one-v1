@@ -2056,6 +2056,7 @@ export function backAnswer(customers, { today, days = 7 }) {
 // ระบบยังไม่มีวันเกิดลูกค้า → บอกตรงๆ แล้วให้วันครบรอบซื้อรถแทน (จากใบจองที่ส่งมอบแล้ว)
 // (v1.0.2652) customers ที่มี birthDate (เก็บจากบัตรประชาชนที่โยนให้ AI / แฟ้มลูกค้า) → ตอบวันเกิดจริงด้วย
 export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth = false, plus = 0, customers = null }) {
+  if (/ครบ/.test(asked) && !/เกิด/.test(asked)) customers = null // (v1.0.2946) ถามครบรอบซื้อรถ → ไม่ขึ้นรายการวันเกิดบังคำตอบ
   // (v1.0.1094) "เดือนหน้า" = วันที่ 1 ถึงสิ้นเดือนหน้า (เดิมนับ 30 วันจากวันนี้)
   const from = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 1)).toISOString().slice(0, 10) : addDays(today, plus)
   const end = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) + 1, 0)).toISOString().slice(0, 10) : addDays(from, range)
