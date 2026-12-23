@@ -3,6 +3,8 @@
 // 📥 โยนเอกสารให้ AI ในแอป (src/pages/ai/DocReader.js): แคมเปญ → ศูนย์แคมเปญ · ความรู้ → LAMI จำ · เอกสารลูกค้า → แฟ้มลูกค้า
 // ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
+import { docQuoteNext, QUOTE_NEXT_CATS } from '../src/utils/docQuoteNext.js'
+import { openBookingsOf } from '../src/utils/bookingMatch.js'
 import { FIN_PAY_FIELDS, finPayPlan, finPayLines, finPayPatch } from '../src/utils/finPayDoc.js'
 import { finListPlan, finListLines, finListBySeller, finListNotes } from '../src/utils/finListDoc.js'
 import { unlostPatch, REVIVED_LINE } from '../src/utils/reviveCustomer.js'
@@ -1377,7 +1379,19 @@ export async function lineDocCommand(env, token, cmd, deps) {
   if (!lines.length) lines.push('📚 เก็บสรุปไว้ในประวัติเอกสาร (หน้า 📥 โยนเอกสารให้ AI) แล้ว')
   if (isLooseDoc(d.category, savedTo)) lines.push(`👤 ยังไม่รู้ว่าเป็นของลูกค้าคนไหน — พิมพ์ "บันทึกเอกสาร ${d.code} ของ <ชื่อหรือเบอร์>" ภายใน ${PENDING_DAYS} วัน ระบบลงข้อมูลให้ครบทุกที่`)
   await wPatch(env, token, 'ai_documents', d.id, { status: 'saved', savedTo, pending: isLooseDoc(d.category, savedTo) && !failed.size ? d.pending : null, closeList }, now)
-  const quick = [tdQuick, finQuick].filter(Boolean)
+  // (v1.0.2921) 📄 รถเทิร์น/ทดลองขับ/เอกสารลูกค้า → แตะเดียวออกใบเสนอราคา (มีใบจองค้างอยู่แล้ว = ไม่ชวน)
+  let qtQuick = null
+  if (savedTo.customerId && !savedTo.other && QUOTE_NEXT_CATS.includes(res.category)) {
+    const [c, quotes, tradeIns, bks] = await Promise.all([
+      fsGet(env, token, 'customers', savedTo.customerId, decode),
+      runQuery(env, token, 'quotations', 'createdDate', 'DESCENDING', 1500, ['customerId', 'customerName', 'phone', 'status', 'brand', 'model', 'variant', 'tradeIn', 'createdDate', 'createdAt', 'bookingId', 'deleted']),
+      runQuery(env, token, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'outstandingLoan', 'status', 'date', 'deleted']),
+      runQuery(env, token, 'bookings', null, null, 5000, ['customerId', 'phone', 'custPhone', 'status', 'rightsOnly', 'deleted']),
+    ]).catch(() => [])
+    const nx = c ? docQuoteNext(res, { ...c, id: savedTo.customerId }, { quotes, tradeIns, booked: openBookingsOf({ customerId: savedTo.customerId, phone: c.phone }, bks).length > 0, today }) : null
+    if (nx?.line) qtQuick = { label: nx.kind === 'redo' ? '📄 ใบเสนอหักเทิร์น' : '📄 ออกใบเสนอ', text: nx.line }
+  }
+  const quick = [tdQuick, finQuick, qtQuick].filter(Boolean)
   if (closeList.length) {
     lines.push('', `🔁 มีแคมเปญเดิม ${closeList.length} รายการที่รอบใหม่นี้มาแทน:`, ...closeList.map(x => `- ${x.title} (จะสิ้นสุด ${dmy(x.end)})`), '👉 แตะ "🔁 ปิดโปรเดิม" ให้เซลส์เห็นเฉพาะรอบใหม่')
     quick.push({ label: '🔁 ปิดโปรเดิม', text: `ปิดโปรเดิม ${cmd.code}` })
