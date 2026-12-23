@@ -2035,12 +2035,12 @@ export function rivalPromoList(docs = [], today = '', { days = 60, max = 8 } = {
 // (v1.0.2874) "BYD ลดเท่าไหร่" / "MG มีโปรอะไร" → โปรของยี่ห้อนั้นที่ทีมโยนให้ AI อ่านไว้ (เฉพาะยี่ห้ออื่น)
 const RIVAL_BRANDS = 'BYD|MG|GWM|ORA|HAVAL|TANK|NETA|AION|GAC|ZEEKR|XPENG|TESLA|VOLVO|OMODA|JAECOO|GEELY|RIDDARA|LEAPMOTOR|DENZA|WULING|HYUNDAI|KIA|HONDA|TOYOTA|NISSAN|MAZDA|MITSUBISHI|ISUZU|FORD|SUZUKI|BMW|BENZ|บีวายดี|เอ็มจี|เทสล่า|ฮอนด้า|โตโยต้า|นิสสัน|มาสด้า|มิตซู|อีซูซุ|ฟอร์ด|เนต้า|ไอออน'
 export function rivalPromoBrand(t = '') {
-  const m = String(t || '').trim().replace(/[?？]+$/, '').match(new RegExp(`^(?:ตอนนี้|เดือนนี้)?\\s*(?:โปร(?:โมชั่น)?\\s*(?:ของ)?\\s*)?(${RIVAL_BRANDS})(?![A-Za-z])\\s*(?:[A-Za-z0-9 ]{0,16}?)\\s*(?:(?:ตอนนี้|เดือนนี้|เขา|เค้า)?\\s*(?:ลด|แถม|มีโปร(?:โมชั่น)?|มีส่วนลด|โปร(?:โมชั่น)?|จัดโปร|ออกโปร)\\s*(?:ให้)?\\s*(?:เท่าไห?ร่?|อะไร|กี่บาท|ยังไง|ไหม|ล่าสุด)?|(?:ตอนนี้|ล่าสุด|เดือนนี้)?)\\s*(?:บ้าง|ตอนนี้|เดือนนี้)*$`, 'i'))
+  const m = String(t || '').trim().replace(/^(โปร(?:โมชั่น)?)\s*(?:ของ)?\s*คู่แข่ง\s*(?=\S)/, '$1 ').replace(/[?？]+$/, '').match(new RegExp(`^(?:ตอนนี้|เดือนนี้)?\\s*(?:โปร(?:โมชั่น)?\\s*(?:ของ)?\\s*)?(${RIVAL_BRANDS})(?![A-Za-z])\\s*(?:[A-Za-z0-9 ]{0,16}?)\\s*(?:(?:ตอนนี้|เดือนนี้|เขา|เค้า)?\\s*(?:ลด|แถม|มีโปร(?:โมชั่น)?|มีส่วนลด|โปร(?:โมชั่น)?|จัดโปร|ออกโปร)\\s*(?:ให้)?\\s*(?:เท่าไห?ร่?|อะไร|กี่บาท|ยังไง|ไหม|ล่าสุด)?|(?:ตอนนี้|ล่าสุด|เดือนนี้)?)\\s*(?:บ้าง|ตอนนี้|เดือนนี้)*$`, 'i'))
   return m && /ลด|แถม|โปร/.test(t) ? m[1] : ''
 }
 const BRAND_TH = { บีวายดี: 'BYD', เอ็มจี: 'MG', เทสล่า: 'TESLA', ฮอนด้า: 'HONDA', โตโยต้า: 'TOYOTA', นิสสัน: 'NISSAN', มาสด้า: 'MAZDA', มิตซู: 'MITSUBISHI', อีซูซุ: 'ISUZU', ฟอร์ด: 'FORD', เนต้า: 'NETA', ไอออน: 'AION' }
 export function isRivalPromoQuestion(t = '') {
-  return !!rivalPromoBrand(t) || /^(?:📢\s*)?(?:โปร(?:โมชั่น)?\s*(?:ของ)?\s*คู่แข่ง|คู่แข่ง\s*(?:มี|ออก|จัด)?\s*โปร(?:โมชั่น)?)\s*(?:อะไร(?:บ้าง)?|ล่าสุด|ตอนนี้)?\s*\??$/.test(String(t || '').trim())
+  return !!rivalPromoBrand(t) || /^(?:📢\s*)?(?:โปร(?:โมชั่น)?\s*(?:ของ)?\s*คู่แข่ง|คู่แข่ง\s*(?:ให้|มี|ออก|จัด|ทำ)?\s*โปร(?:โมชั่น)?)\s*(?:อะไร)?\s*(?:อยู่|บ้าง|ล่าสุด|ตอนนี้|เดือนนี้|ช่วงนี้)*\s*\??$/.test(String(t || '').trim())
 }
 export function rivalPromoText(list = [], brand = '') {
   if (brand) {

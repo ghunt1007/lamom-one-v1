@@ -14,6 +14,7 @@ export function maybePromoQuestion(q) {
   const s = String(q || '')
   // (v1.0.1108) "มีโปรอะไรให้ลูกค้า S05 บ้าง" — "ให้ลูกค้า" ไม่ได้แปลว่าถามหาลูกค้า
   const t = s.replace(/(?:ให้|สำหรับ|แก่|บอก|เสนอ)\s*ลูกค้า/g, ' ')
+  if (/^(?!ลูกค้า|ใคร|เรา|มี|ทีม)[^\s\d]{2,20}?\s*(?:อยาก)?(?:ขอ|ได้)\s*ของแถม\s*(?:เพิ่ม|อีก)/.test(s.trim())) return false // (v1.0.2885) ลูกค้าขอของแถมเพิ่ม = จดไว้
   return s.length >= 3 && s.length <= 80 && INTENT.test(t) && !OTHER.test(t)
 }
 

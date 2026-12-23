@@ -31,7 +31,7 @@ export const LINE_OPS = {
   delivery: { cols: B, run: (d, o, today) => oq.deliveryAnswer(d.bookings, { today, day: o.day, wd: o.wd, next: o.next }) },
   income: { cols: B, run: (d, o, today) => oq.incomeMissingAnswer(d.bookings, { today }) },
   downavg: { cols: B, run: (d, o, today) => oq.downAvgAnswer(d.bookings, { today }) },
-  anniv: { cols: { ...B, ...C }, run: (d, o, today, ctx) => oq.annivAnswer(d.bookings, { today, range: o.range, asked: ctx.q, nextMonth: !!o.nextMonth, customers: (d.customers || []).filter(c => ctx.mine(c, 'assignedTo')) }) },
+  anniv: { cols: { ...B, ...C }, run: (d, o, today, ctx) => oq.annivAnswer(d.bookings, { today, plus: o.plus || 0, range: o.range, asked: ctx.q, nextMonth: !!o.nextMonth, customers: (d.customers || []).filter(c => ctx.mine(c, 'assignedTo')) }) },
   cancelrisk: { cols: { bookings: null }, run: (d, o, today, ctx) => { const r = cancelRisk(d.bookings, today); return { n: r?.risky?.filter(x => ctx.mine(x.b, 'salesName')).length || 0, text: cancelRiskText(r, { mine: (_n, b) => ctx.mine(b, 'salesName') }) } } },
   newcust: { cols: C, run: (d, o, today) => oq.newCustomerAnswer(d.customers, { today, period: o.period, source: o.source, nofollow: !!o.nofollow, sourceLabel: SOURCE_LABEL }) },
   stale: { cols: C, run: (d, o, today) => oq.staleProspectAnswer(d.customers, { today, ...(o.min ? { min: o.min } : {}), silent: !!o.silent }) },

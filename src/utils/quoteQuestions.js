@@ -13,7 +13,7 @@ const COUNT_Q = /กี่\s*ใบ|ได้กี่|ไปกี่|ทั้
 
 export function maybeQuoteQuestion(q) {
   const s = String(q || '').trim()
-  return s.length >= 5 && s.length <= 80 && INTENT.test(s) && (!COMMAND.test(s) || COUNT_Q.test(s)) && !RESULT_CMD.test(s)
+  return s.length >= 5 && s.length <= 80 && !/ใบเสนอ(?:ราคา)?\s*(?:จาก|ของ)?\s*(?:ร้านอื่น|คู่แข่ง|ที่อื่น)|^(?:จด|โน้ต|โน๊ต|บันทึก)\s/.test(s) && INTENT.test(s) && (!COMMAND.test(s) || COUNT_Q.test(s)) && !RESULT_CMD.test(s)
 }
 
 // 'expiring' = ถามเฉพาะใบใกล้หมดอายุ · 'unsent' = ยังไม่ส่ง · 'waiting' = รอคำตอบ · 'book' = ยอมรับแล้วรอจอง · 'all' = สรุปทั้งหมด

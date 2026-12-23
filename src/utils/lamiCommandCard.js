@@ -571,7 +571,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     const hits = qr.pickQuoteForResult((await listDocs('quotations', f, 'createdDate', 'desc', 500).catch(() => [])).filter(q => mine(q.salesperson, q)), spec.q)
     const lbl = q => `${q.customerName || 'ลูกค้า'}${q.vehicleLabel ? ` · ${String(q.vehicleLabel).trim()}` : ''}`
     const ACT = { accept: '✓ ลูกค้ายอมรับ', reject: '✗ ลูกค้าไม่เอา', extend: '⏳ ต่ออายุ 30 วัน', sent: '📄 เปิดใบ', show: '📄 เปิดใบ', think: '🤔 ยังคิดอยู่ (เลื่อนนัด 3 วัน)' }
-    if (!hits.length && spec.act === 'think') return null // (v1.0.2881) ยังไม่มีใบเสนอ → การ์ดบันทึกผลคุยแทน
+    if (!hits.length && (spec.act === 'think' || spec.booked)) return null // (v1.0.2881) ยังไม่มีใบเสนอ → การ์ดบันทึกผลคุยแทน
     if (!hits.length) res = { n: 0, text: `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${spec.q}"` }
     else if (new Set(hits.map(q => String(q.customerName || '').trim())).size > 1) res = { n: hits.length, text: ['พบหลายราย — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)', ...hits.slice(0, 5).map(q => '• ' + lbl(q))].join('\n') }
     else {
@@ -1092,7 +1092,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'unassigned') {
     // ลูกค้าในขอบเขตที่มองเห็นอยู่แล้ว (ไม่กรองตามผู้ดูแล เพราะคำถามคือคนที่ยังไม่มีผู้ดูแล)
     res = oq.unassignedAnswer(await (customersPromise || visibleCustomersForCommands()) || [])
-  } else if (spec.kind === 'anniv') res = oq.annivAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, range: spec.range, asked: q, nextMonth: !!spec.nextMonth, customers: (await listAllDocs('customers', f, 'createdAt', 'desc').catch(() => [])).filter(c => mine(c.assignedTo, c)) })
+  } else if (spec.kind === 'anniv') res = oq.annivAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, plus: spec.plus || 0, range: spec.range, asked: q, nextMonth: !!spec.nextMonth, customers: (await listAllDocs('customers', f, 'createdAt', 'desc').catch(() => [])).filter(c => mine(c.assignedTo, c)) })
   if (!res) return null
   if (spec.asOf) res = { ...res, text: oq.asOfText(res.text, spec) }
   if (sellerHead && !res.locked) res = { ...res, text: sellerHead + res.text }

@@ -16,7 +16,15 @@ export function finDocsWhoAnswer(apps = []) {
 export function docAskSpec(q) {
   const z = String(q || '').replace(/\s+/g, '').replace(/[?？]+$/, '').replace(/(?:ครับ|ค่ะ|คะ|บ้าง)+$/, '')
   if (z.length < 6 || z.length > 60) return null
-  if (isFinDocsWho(q)) return { kind: 'findocswho' }
+  if (isFinDocsWho(q) || /^(?:มี)?(?:ใคร|ลูกค้าคนไหน|คนไหน)(?:ที่)?ยังไม่(?:ได้)?ส่ง(?:สำเนา)?(?:บัตรประชาชน|ทะเบียนบ้าน|สลิปเงินเดือน|สเตทเม้?นท์|statement|เอกสารไฟแนนซ์)(?:มา)?$/i.test(z)) return { kind: 'findocswho' }
+  // (v1.0.2885) ใบเสนอร้านอื่นกี่ใบ/ราคาเท่าไหร่ · สลิปเข้ากี่ใบ · ใครโยนเอกสาร · โยนเอกสารยังไง · แคมเปญที่เพิ่งเข้า
+  const day = /เมื่อวาน/.test(z) ? 'yesterday' : /สัปดาห์|อาทิตย์|7วัน/.test(z) ? 'week' : /เดือน/.test(z) ? 'month' : 'today'
+  if (/ใบเสนอ(?:ราคา)?(?:จาก|ของ)?(?:ร้านอื่น|คู่แข่ง|ที่อื่น)/.test(z) && /กี่ใบ|กี่ราย|กี่คน/.test(z)) return { kind: 'docask', mode: 'rival', day: day === 'today' && !/วันนี้/.test(z) ? 'month' : day }
+  if (/^ลูกค้า(?:เรา)?(?:ได้|เจอ)(?:ราคา|ข้อเสนอ)(?:จาก|ของ)?(?:ร้านอื่น|คู่แข่ง|ที่อื่น)(?:มา)?(?:เท่าไหร่|เท่าไร|ยังไง)?$|^(?:ราคา|ข้อเสนอ)(?:จาก|ของ)?(?:ร้านอื่น|คู่แข่ง)(?:เท่าไหร่|เท่าไร|ยังไง|ล่าสุด)$/.test(z)) return { kind: 'docask', mode: 'rival', day: 'month' }
+  if (/^(?:วันนี้|เมื่อวาน|เดือนนี้|(?:สัปดาห์|อาทิตย์)นี้)?(?:มี)?สลิป(?:โอน(?:เงิน)?)?(?:เข้า|ส่ง)(?:มา)?(?:วันนี้|เมื่อวาน|เดือนนี้|(?:สัปดาห์|อาทิตย์)นี้)?กี่(?:ใบ|รายการ)(?:วันนี้|เมื่อวาน|เดือนนี้|(?:สัปดาห์|อาทิตย์)นี้)?$/.test(z)) return { kind: 'docask', mode: 'list', cat: 'payment_slip', day }
+  if (/^(?:วันนี้|เมื่อวาน|(?:สัปดาห์|อาทิตย์)นี้)?(?:มี)?ใคร(?:ส่ง|โยน|อัปโหลด|อัพโหลด)(?:เอกสาร|ไฟล์)(?:เข้ามา|มา|เข้า|ให้AI)?(?:แล้ว)?(?:วันนี้|เมื่อวาน|(?:สัปดาห์|อาทิตย์)นี้)?$/i.test(z)) return { kind: 'docask', mode: 'list', day }
+  if (/^(?:จะ|วิธี)?(?:ให้AI)?(?:อ่าน|โยน|ส่ง|อัปโหลด|อัพโหลด)(?:เอกสาร|ไฟล์)(?:ให้AI(?:อ่าน)?|เข้าระบบ)?(?:ยังไง|อย่างไร|ตรงไหน|ที่ไหน|ทางไหน|ได้ไง)$|^วิธี(?:อ่าน|โยน|ส่ง|อัปโหลด)(?:เอกสาร|ไฟล์)(?:ให้AI(?:อ่าน)?)?$|^(?:AI|โยนเอกสาร|ระบบ)(?:อ่าน|รับ)(?:เอกสาร|ไฟล์)(?:อะไร|แบบไหน)(?:ได้)?$/i.test(z)) return { kind: 'docask', mode: 'help' }
+  if (/^(?:แคมเปญ|โปร)(?:โมชั่น)?(?:ที่)?(?:เพิ่ง|พึ่ง)(?:เข้า(?:มา)?|มา|ออก|อัปเดต)$/.test(z)) return { kind: 'docask', mode: 'latest', cat: 'campaign' }
   if (/^(?:มี)?(?:สลิป|ใครส่งสลิป)/.test(z) && /รอตรวจ|รอการเงิน|รอยืนยัน|ยังไม่(?:ได้)?(?:ตรวจ|ยืนยัน)|ค้าง|ใครส่งสลิป/.test(z)) return { kind: 'slipwait' }
   if (/(?:เอกสาร|ไฟล์)/.test(z) && /ยังไม่(?:ได้)?(?:กด)?บันทึก|(?:ค้าง|รอ)(?:กด)?บันทึก/.test(z)) return { kind: 'docask', mode: 'unsaved' }
   if (/(?:กำหนด|ภายใน|วันสุดท้าย|ต้องส่ง|ถึงวันไหน).*|^ส่ง/.test(z) && /เอกสารเคลม|เคลมแคมเปญ|ส่งเคลม|เอกสารแคมเปญ/.test(z) && /วันไหน|เมื่อไหร่|เมื่อไร|วันที่เท่าไหร่|กำหนด|วันสุดท้าย/.test(z)) return { kind: 'docask', mode: 'dates', word: 'เคลม' }
@@ -31,12 +39,14 @@ const bkk = v => { const d = v?.toDate ? v.toDate() : new Date(v || 0); return N
 const add = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10)
 const cut = (t, n) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n) + '…' : s }
 const DRAFT = ['read']
+export const DOC_HELP = ['📥 โยนเอกสารให้ AI อ่านได้ 2 ทาง', '1. LINE: ส่งรูปหรือไฟล์ในแชต LINE ของร้าน แล้วแตะ ✅ บันทึก', '2. แอป: เมนู "โยนเอกสารให้ AI" ลากไฟล์มาวางหรือถ่ายรูป ส่งพร้อมกันได้ถึง 100 ไฟล์', '', 'อ่านได้: รูป · PDF · Excel · Word · PowerPoint · CSV · อีเมล', 'เช่น โปรแบรนด์ ตารางดอกเบี้ย ราคารถ บัตรประชาชน สลิป ใบจอง ใบเสนอร้านอื่น', '', '💡 ไฟล์ติดรหัสให้เปิดในแอป'].join('\n')
 
 /** docs = ai_documents · tasks = งานในปฏิทิน · cats = DOC_CATEGORIES (ไว้แสดงไอคอน/ชื่อ) · see(d) = เอกสารที่คนนี้ดูได้ · mine(d) = เอกสารที่ตัวเองส่ง */
 export function docAskAnswer({ docs = [], tasks = [], cats = {} } = {}, spec = {}, { today = '', see = () => true, mine = () => true } = {}) {
   const live = (docs || []).filter(d => d && !d.deleted && see(d)).map(d => ({ d, day: bkk(d.createdAt) })).sort((a, b) => b.day.localeCompare(a.day))
   const row = ({ d }) => `• ${cats[d.category]?.icon || '📄'} ${cut(d.title || cats[d.category]?.label || 'เอกสาร', 60)}${d.customerName ? ` · ${cut(d.customerName, 30)}` : ''}`
   const max = 8, more = n => n > max ? [`…และอีก ${n - max} รายการ`] : []
+  if (spec.mode === 'help') return { n: 1, text: DOC_HELP }
   if (spec.mode === 'unsaved') {
     const l = live.filter(x => DRAFT.includes(x.d.status) && mine(x.d) && x.day >= add(today, -14))
     if (!l.length) return { n: 0, text: '✅ ไม่มีเอกสารที่ค้างบันทึกใน 14 วันที่ผ่านมา' }
@@ -57,8 +67,18 @@ export function docAskAnswer({ docs = [], tasks = [], cats = {} } = {}, spec = {
     const d = x.d, kp = (Array.isArray(d.keyPoints) ? d.keyPoints : []).slice(0, 6).map(k => `• ${cut(k, 140)}`)
     return { n: 1, text: [`${cats[d.category]?.icon || '📄'} ล่าสุด: ${cut(d.title || '-', 90)} (${dmy(x.day)})`, d.validFrom || d.validTo ? `📅 ${d.validFrom ? dmy(d.validFrom) : ''}${d.validTo ? ` ถึง ${dmy(d.validTo)}` : ''}${d.validTo && d.validTo < today ? ' ⚠️ หมดเขตแล้ว' : ''}` : '', cut(d.summary, 500), ...kp].filter(Boolean).join('\n') }
   }
-  const from = spec.day === 'yesterday' ? add(today, -1) : spec.day === 'week' ? add(today, -6) : today, to = spec.day === 'yesterday' ? from : today
-  const label = { yesterday: 'เมื่อวาน', week: '7 วันล่าสุด' }[spec.day] || 'วันนี้', l = live.filter(x => x.day >= from && x.day <= to && x.d.status !== 'error')
+  const from = spec.day === 'yesterday' ? add(today, -1) : spec.day === 'month' ? `${today.slice(0, 7)}-01` : spec.day === 'week' ? add(today, -6) : today, to = spec.day === 'yesterday' ? from : today
+  const label = { yesterday: 'เมื่อวาน', week: '7 วันล่าสุด', month: 'เดือนนี้' }[spec.day] || 'วันนี้', l = live.filter(x => x.day >= from && x.day <= to && x.d.status !== 'error' && (spec.mode !== 'rival' || (x.d.category === 'rival_quote' && x.d.rival)) && (!spec.cat || x.d.category === spec.cat))
+  if (spec.mode === 'rival') {
+    if (!l.length) return { n: 0, text: `🥊 ${label}ยังไม่มีใบเสนอร้านอื่นที่โยนให้ AI อ่าน\n💡 ลูกค้าเอาใบเสนอร้านอื่นมา ถ่ายรูปส่งได้เลย ระบบเทียบราคาให้` }
+    const num = v => Number(v) || 0, disc = l.map(x => num(x.d.rival.discount)).filter(Boolean)
+    return { n: l.length, text: [`🥊 ใบเสนอร้านอื่น${label} ${l.length} ใบ${disc.length ? ` · ลดเฉลี่ย ฿${Math.round(disc.reduce((s, v) => s + v, 0) / disc.length).toLocaleString('en-US')}` : ''}`,
+      ...l.slice(0, max).map(x => { const v = x.d.rival; return `• ${cut(x.d.savedTo?.customerName || x.d.customerName || 'ไม่ระบุลูกค้า', 30)} · ${[v.dealer, v.brand, v.model].filter(Boolean).join(' ') || 'ไม่ระบุร้าน'}${num(v.price) ? ` ฿${num(v.price).toLocaleString('en-US')}` : ''}${num(v.discount) ? ` ลด ฿${num(v.discount).toLocaleString('en-US')}` : ''} · ${dmy(x.day)}` }), ...more(l.length)].join('\n') }
+  }
+  if (spec.cat) {
+    const what = `${cats[spec.cat]?.icon || '📄'} ${spec.cat === 'payment_slip' ? 'สลิป' : cats[spec.cat]?.label || 'เอกสาร'}`
+    return l.length ? { n: l.length, text: [`${what}ที่ AI อ่าน${label} ${l.length} ใบ`, ...l.slice(0, max).map(row), ...more(l.length)].join('\n') } : { n: 0, text: `${what}: ${label}ยังไม่มีที่โยนให้ AI อ่าน` }
+  }
   if (!l.length) return { n: 0, text: `📥 ${label}ยังไม่มีเอกสารที่ AI อ่าน` }
   const wait = l.filter(x => DRAFT.includes(x.d.status)).length
   return { n: l.length, text: [`📥 เอกสารที่ AI อ่าน${label} ${l.length} รายการ${wait ? ` · ยังไม่บันทึก ${wait}` : ''}`, ...l.slice(0, max).map(x => `${row(x)}${DRAFT.includes(x.d.status) ? ' · ⏳ ยังไม่บันทึก' : ''}${x.d.byName ? ` · 👤 ${cut(x.d.byName, 20)}` : ''}`), ...more(l.length)].join('\n') }

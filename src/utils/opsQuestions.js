@@ -525,7 +525,7 @@ function parseOpsSpecBase(q) {
   if (has(s, /เฟซ|เฟส|facebook|\bfb\b|messenger|เมสเซนเจอร์|ไอจี|instagram|\big\b|inbox/i) && has(s, /แชท|แชต|ทัก|ข้อความ|inbox|ตอบ/i) && has(s, /รอ|ยังไม่(?:ได้)?ตอบ|ค้าง|ใคร|ไหม|มั้ย|กี่/) && !has(s, /ลูกค้าใหม่|ลีด|ค่าโฆษณา|ยอดขาย/)) return { kind: 'metachat' }
   if (has(s, /line|ไลน์|แชท|แชต|ทัก/i) && (has(s, /รอ|ยังไม่ตอบ|ค้าง|ตอบ/) || (has(s, /ลูกค้า|ใคร|คน/) && has(s, /วันนี้|ทัก\s*(?:line|ไลน์|แชท)?\s*(?:มา|เข้า)|เข้ามา/i)))) return { kind: 'line' }
   if ((has(s, /ร้องเรียน|complain/i) || (has(s, /ลูกค้า/) && has(s, /บ่น|ไม่พอใจ|ตำหนิ/) && !has(s, /คะแนน|csat/i)))) return { kind: 'complaint' }
-  if (has(s, /วันเกิด|เกิดวันนี้|เกิดเดือนนี้|ครบรอบ|(?:รับรถ|ซื้อ(?:รถ)?|ออกรถ)\s*(?:มา|ไป)?\s*(?:แล้ว)?\s*ครบ\s*\d*\s*ปี/)) return { kind: 'anniv', ...(/เดือนหน้า/.test(s) ? { nextMonth: true } : {}), range: /เดือน/.test(s) ? 30 : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : 0 }
+  if (has(s, /วันเกิด|เกิดวันนี้|เกิดเดือนนี้|ครบรอบ|(?:รับรถ|ซื้อ(?:รถ)?|ออกรถ)\s*(?:มา|ไป)?\s*(?:แล้ว)?\s*ครบ\s*\d*\s*ปี/)) return { kind: 'anniv', ...(/เดือนหน้า/.test(s) ? { nextMonth: true } : {}), ...(/พรุ่งนี้|มะรืน/.test(s) ? { plus: /มะรืน/.test(s) ? 2 : 1 } : {}), range: /เดือน/.test(s) ? 30 : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : 0 }
   if (has(s, /(?:^|\s)(?:ลีด|lead)\s*(?=เดือน|สัปดาห์|อาทิตย์|เมื่อวาน|วันนี้)|(ลูกค้า|ลีด|lead)\s*(?:ใหม่|เข้า|(?:ที่)?(?:มา)?จาก|(?:ที่)?เพิ่ง(?:เพิ่ม|เข้า|ลง)|ที่(?:ถูก)?เพิ่ม\s*(?:เข้า)?(?:มา)?)|ได้\s*(?:ลูกค้า|ลีด|lead)|(?:ลูกค้า|ลีด).{0,10}เพิ่ง\s*(?:ได้|เข้า|เพิ่ม)/i) && has(s, /เดือน|สัปดาห์|อาทิตย์|กี่คน|กี่ราย|วันนี้|เมื่อวาน|ไหม|มั้ย|บ้าง/) && !(has(s, /วันนี้/) && has(s, /มีใคร|ใครบ้าง|รายชื่อ/))) return { kind: 'newcust', ...(sourceOf(s) ? { source: sourceOf(s) } : {}), ...(NOFOLLOW.test(s) ? { nofollow: true } : {}), period: /เมื่อวาน/.test(s) ? 'yesterday' : /วันนี้/.test(s) ? 'today' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : /เดือนก่อน|เดือนที่แล้ว/.test(s) ? 'prevmonth' : 'month' }
   return null
 }
@@ -1977,16 +1977,16 @@ export function backAnswer(customers, { today, days = 7 }) {
 
 // ระบบยังไม่มีวันเกิดลูกค้า → บอกตรงๆ แล้วให้วันครบรอบซื้อรถแทน (จากใบจองที่ส่งมอบแล้ว)
 // (v1.0.2652) customers ที่มี birthDate (เก็บจากบัตรประชาชนที่โยนให้ AI / แฟ้มลูกค้า) → ตอบวันเกิดจริงด้วย
-export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth = false, customers = null }) {
+export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth = false, plus = 0, customers = null }) {
   // (v1.0.1094) "เดือนหน้า" = วันที่ 1 ถึงสิ้นเดือนหน้า (เดิมนับ 30 วันจากวันนี้)
-  const from = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 1)).toISOString().slice(0, 10) : today
-  const end = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) + 1, 0)).toISOString().slice(0, 10) : addDays(today, range)
+  const from = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 1)).toISOString().slice(0, 10) : addDays(today, plus)
+  const end = nextMonth ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) + 1, 0)).toISOString().slice(0, 10) : addDays(from, range)
   if (nextMonth) range = 1
   const list = alive(bookings).filter(b => b.status === 'ส่งมอบแล้ว' || b.status === 'delivered')
     .map(b => ({ b, nx: nextAnniversary(b.deliveryDate || b.bookingDate || '', from) }))
     .filter(x => x.nx && x.nx.date >= from && x.nx.date <= end)
     .sort((a, b) => a.nx.date.localeCompare(b.nx.date))
-  const when = range ? `${dmy(from)}–${dmy(end)}` : `วันนี้ ${dmy(today)}`
+  const when = range ? `${dmy(from)}–${dmy(end)}` : `${plus === 1 ? 'พรุ่งนี้' : plus ? 'มะรืนนี้' : 'วันนี้'} ${dmy(from)}`
   const withBd = alive(customers || []).filter(c => /^\d{4}-\d{2}-\d{2}/.test(String(c.birthDate || '')))
   const askBd = /เกิด/.test(asked)
   const bd = withBd.map(c => ({ c, nx: nextAnniversary(c.birthDate, from) })).filter(x => x.nx && x.nx.date >= from && x.nx.date <= end).sort((a, b) => a.nx.date.localeCompare(b.nx.date))
