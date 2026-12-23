@@ -6676,7 +6676,7 @@ export async function lineAddLead(env, accessToken, text, seller, { event = null
   const now = new Date().toISOString()
   const parts = lead.name.split(/\s+/)
   const f = buildLeadFields({ first: parts[0], last: parts.slice(1).join(' '), phone: isPhone ? lead.contact : '', email: '', lineId: isPhone ? '' : lead.contact, model: lead.model, note: '', source: lead.source, assignedTo: seller }, { now, companyId })
-  { const v = lead.model && splitInterest(`${lead.model} ${lead.note || ''}`, catalog)?.variant; if (v) f.interestedVariant = { stringValue: v } } // (v1.0.2898)
+  { const car = lead.model && splitInterest(`${lead.model} ${lead.note || ''} ${text}`, catalog); if (car) { f.interestedModel = { stringValue: car.model }; if (car.variant) f.interestedVariant = { stringValue: car.variant } } } // (v1.0.2898)
   f.notes = { stringValue: lead.note ? `เพิ่มทาง LINE: ${lead.note}` : 'เพิ่มทาง LINE' }
   f.tags = { arrayValue: { values: [{ stringValue: 'เพิ่มทาง LINE' }] } }
   f.autoLead = { booleanValue: false }

@@ -33,3 +33,12 @@ describe('v1.0.2898 รุ่นย่อยที่ลูกค้าสนใ
   it('ทดลองขับ + ใครสนใจ', () => { expect(normalizeQuery('วิภาทดลองขับ S05 max พรุ่งนี้ 10 โมง')).toBe('นัดทดลองขับ วิภา S05 max พรุ่งนี้ 10 โมง'); expect(normalizeQuery('วันนี้ใครทดลองขับบ่าย')).toMatch(/ใคร/); expect(salesPhraseRewrite('ใครสนใจ S05 max')).toBe('ใครสนใจ S05') })
   it('จะเอา', () => { expect(String(salesPhraseRewrite('วิภาจะเอา S05 ลด 20000'))).not.toMatch(/สนใจ/) })
 })
+describe('v1.0.2899 เอกสาร/ลีดใหม่', () => {
+  it('รุ่นย่อยแยกช่อง ไม่พบรุ่นย่อยเก็บตามเดิม', async () => {
+    const { interestFields } = await import('./carWanted.js'); const { chatCustomerPatch } = await import('./docReader.js')
+    expect(interestFields('DEEPAL S05 BEV MAX', V)).toEqual({ interestedModel: 'S05', interestedVariant: 'S05 BEV MAX' })
+    expect(interestFields('DEEPAL S05', V)).toEqual({ interestedModel: 'DEEPAL S05' }); expect(interestFields('รถกระบะ', V)).toEqual({ interestedModel: 'รถกระบะ' })
+    expect(chatCustomerPatch({ model: 'S05 max' }, {})).toMatchObject({ interestedModel: 'S05', interestedVariant: 'S05 BEV MAX' })
+    expect(chatCustomerPatch({ model: 'S05 max' }, { interestedModel: 'S07' }).interestedModel).toBe(undefined)
+  })
+})

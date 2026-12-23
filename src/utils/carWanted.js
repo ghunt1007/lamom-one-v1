@@ -19,3 +19,9 @@ export function carWanted(c) {
   const a = modelKey({ model }), b = modelKey({ model: full })
   return a && b && b.length > a.length && b.startsWith(a) ? full : model
 }
+
+/** ช่องที่ต้องบันทึกเมื่อมีคนพิมพ์/เอกสารเขียนรุ่นมา: พบรุ่นย่อย = แยกเก็บ 2 ช่อง · ไม่พบ = เก็บตามที่เขียน */
+export function interestFields(text, vehicles = []) {
+  const raw = String(text || '').trim(), car = raw ? splitInterest(raw, vehicles) : null
+  return car?.variant ? { interestedModel: car.model, interestedVariant: car.variant } : { interestedModel: raw }
+}

@@ -10,6 +10,7 @@ import { occupationFromText, idExpired, idExpiryLine, pickFinApp, matchBankOptio
 import { campaignLeads } from './campaignLeads.js'
 import { modelMatches } from './salesAi.js'
 import { VEHICLES } from '../data/vehicleList.js'
+import { interestFields } from './carWanted.js'
 // (v1.0.2505) 📥 โยนเอกสารให้ AI — ฟังก์ชันล้วน (ไม่แตะ db/ไม่เรียก AI) ใช้กับหน้า /ai/doc-reader
 // โยนรูป / PDF / Excel / Word / PowerPoint / CSV / ข้อความ → แปลงเป็นสิ่งที่ AI อ่านได้ → AI แยกประเภท + สรุป + ดึงข้อมูล
 // → ผู้ใช้แตะ ✅ บันทึก ครั้งเดียว: แคมเปญ/ดอกเบี้ย เข้าศูนย์แคมเปญ (sales_programs) · ความรู้เข้าคลังความรู้ที่ LAMI ใช้ตอบ (kb_articles)
@@ -1524,7 +1525,7 @@ export function chatLines(v = {}) {
 export function chatCustomerPatch(v, c = {}) {
   if (!v) return {}
   const p = {}
-  if (v.model && !c.interestedModel) p.interestedModel = v.model
+  if (v.model && !c.interestedModel) Object.assign(p, interestFields(v.model, VEHICLES)) // (v1.0.2899) "S05 MAX" → รุ่น + รุ่นย่อย
   if (v.color && !c.interestedColor) p.interestedColor = v.color
   if (v.budget > 0 && !(Number(c.budget) > 0)) p.budget = v.budget
   const rank = { cold: 1, warm: 2, hot: 3 }

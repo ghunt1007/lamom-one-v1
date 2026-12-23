@@ -1518,7 +1518,7 @@ export default async function CustomersPage(container) {
         <div style="display:flex;flex-direction:column;gap:10px;font-size:0.8rem">
           <div id="cb-quote" style="display:none;background:var(--surface-2);border-radius:8px;padding:8px 10px;font-size:0.76rem;line-height:1.6"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">รุ่นรถ</label>
-            <input class="input" id="cb-model" value="${escHtml(new URLSearchParams(location.search).get('car') || c.interestedModel || '')}" placeholder="เช่น DEEPAL S07" style="width:100%;margin-top:4px"></div>
+            <input class="input" id="cb-model" value="${escHtml(c.interestedModel || '')}" placeholder="เช่น DEEPAL S07" style="width:100%;margin-top:4px"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาขาย (บาท)</label>
             <input class="input" id="cb-price" type="number" value="${__escA(c.budget || '')}" placeholder="0" style="width:100%;margin-top:4px"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">เงินจอง (บาท) *</label>
@@ -1983,9 +1983,10 @@ export default async function CustomersPage(container) {
       }
       // (v1.0.1034) ?book=1 (คำสั่ง LAMI "สมชาย จองแล้ว") = เปิดฟอร์มสร้างใบจองต่อทันที
       if (new URLSearchParams(window.location.search).get('book') === '1' && !c.isLost) {
+        const car = new URLSearchParams(window.location.search).get('car') || '' // รุ่นที่พิมพ์กับ LAMI
         window.history.replaceState({}, '', window.location.pathname + '?id=' + encodeURIComponent(c.id)) // รีเฟรชแล้วไม่เปิดฟอร์มจองซ้ำ
         if (c.bookingId) showToast('ลูกค้ารายนี้มีใบจองแล้ว — ดูได้ในหน้านี้', 'info')
-        else setTimeout(() => openCreateBookingModal(c, updated => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); loadData().then(() => openDetail(updated)) }), 350)
+        else setTimeout(() => openCreateBookingModal(car ? { ...c, interestedModel: car } : c, updated => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); loadData().then(() => openDetail(updated)) }), 350)
       }
     }
     else if (others) showToast(`🔒 ลูกค้ารายนี้ ${c0.assignedTo} เป็นผู้ดูแล — สอบถามที่เซลส์คนนั้นหรือผู้จัดการ`, 'info')
