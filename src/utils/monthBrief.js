@@ -9,6 +9,8 @@ import { sellerDlvSpec, monthMention } from './sellerDeliveries.js'
 import { ymdBangkok } from './format.js'
 
 // (v1.0.1090) "รถรุ่นไหนขายดีสุดเดือนนี้" → เพิ่มอันดับรุ่นรถในสรุปยอด
+// "เซลส์คนไหนขายดีสุด" / "ใครขายเก่ง"
+export const isSellerRankQuestion = q => /(?:ใคร|คนไหน|เซลส์|เซล(?!ฟ)).*(?:ขาย|ปิด|ยอด|อันดับ)/.test(String(q || ''))
 export const isModelRankQuestion = q => /รุ่น|ยี่ห้อ|แบรนด์|รถอะไร|คันไหน|แบบไหน/.test(String(q || ''))
 // (v1.0.1095) "เดือนนี้ขายสีอะไรดีสุด" → จัดอันดับตามสีแทนรุ่น
 export const isColorRankQuestion = q => /สี\s*(?:อะไร|ไหน|ใด)|สี\s*(?:ขายดี|ยอดนิยม|ฮิต)|สีที่ขายดี/.test(String(q || ''))
@@ -26,6 +28,8 @@ const FIN = ['รอผลไฟแนนซ์', 'จัดไฟแนนซ�
 export function isMonthQuestion(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '').trim()
   if (!s || s.length > 60 || /^ลูกค้า/.test(s)) return false
+  // (v1.0.2910) "เดือนนี้จะส่งมอบได้กี่คัน" = ถามคาดการณ์ (opsQuestions) ไม่ใช่ยอดที่ส่งไปแล้ว
+  if (/จะ\s*(?:ส่งมอบ|ส่ง(?:รถ)?|ตัดตัวเลข|ออกรถ)\s*ได้\s*(?:อีก\s*)?กี่\s*คัน/.test(s)) return false
   if (/เงินเดือน/.test(s)) return false // (v1.0.1542) สรุปเงินเดือน = หน้าเงินเดือน ไม่ใช่ยอดขาย
   // (v1.0.1517) พิมพ์สั้นๆ "เป้า" / "เป้าหมาย" / "ยอด" → สรุปเดือนนี้
   if (/^(?:เป้า(?:หมาย)?|ยอด(?:ขาย)?)\s*(?:เดือนนี้)?$/.test(s)) return true
@@ -129,6 +133,9 @@ export function monthStats({ bookings = [], today, target = 0 }) {
     daysLeft: new Date(Date.UTC(y, m, 0)).getUTCDate() - day,
     board: board.length > 1 ? board.slice(0, 3) : [],
     models: modelBoard(rows, [ym]),
+    // (v1.0.2910) ต้นเดือนยังไม่มียอด → อันดับ 3 เดือนล่าสุดแทน (ถามว่าใคร/รุ่นไหนขายดีสุด ต้องได้คำตอบ)
+    models3: modelBoard(rows, [shiftYm(ym, -2), shiftYm(ym, -1), ym]),
+    board3: salesBoard(rows, [shiftYm(ym, -2), shiftYm(ym, -1), ym]).filter(r => r.delivered || r.booked).slice(0, 3),
     colors: modelBoard(rows, [ym], undefined, colorOf),
     // (v1.0.1110) เดือนนี้ยังไม่มีสี → ใช้ 3 เดือนล่าสุดแทน
     colors3: modelBoard(rows, [shiftYm(ym, -2), shiftYm(ym, -1), ym], undefined, colorOf),
@@ -153,7 +160,7 @@ const bahtM = n => '฿' + Math.round(n).toLocaleString('en-US')
 const valueLines = (s, word) => [`💵 มูลค่ารถที่ส่งมอบ${word} ${bahtM(s.deliveredValue || 0)}${s.deliveredNoPrice ? ` (ไม่นับ ${s.deliveredNoPrice} คันที่ใบจองยังไม่ใส่ราคา)` : ''}`,
   ...(s.bookedValue ? [`📝 มูลค่าใบจองใหม่${word} ${bahtM(s.bookedValue)} (ไม่รวมใบที่ถอน)`] : [])]
 export function isValueQuestion(q) { return /เป็นเงิน|มูลค่า|กี่บาท|เป็นบาท|เท่าไหร่บาท/.test(String(q || '')) }
-export function monthBriefText(s, { scope = '', past = false, named = false, models = false, colors = false, value = false, noTarget = false } = {}) {
+export function monthBriefText(s, { scope = '', past = false, named = false, models = false, colors = false, value = false, noTarget = false, sellers = false } = {}) {
   if (past) {
     const out = [`📊 ยอด${named ? 'เดือน' : 'เดือนก่อน'} ${s.label}${scope ? ` — ${scope}` : ''} (ทั้งเดือน)`,
       `🚗 ส่งมอบ ${s.delivered} คัน · เดือนก่อนหน้านั้น ${s.prevDelivered} คัน (${diff(s.delivered, s.prevDelivered)})`,
@@ -173,9 +180,10 @@ export function monthBriefText(s, { scope = '', past = false, named = false, mod
   if (s.open) lines.push(`📦 ใบจองที่ยังไม่ส่งมอบ ${s.open} ใบ${s.waitDeliv ? ` · รถพร้อมรอส่งมอบ ${s.waitDeliv} คัน` : ''}${s.fin ? ` · รอไฟแนนซ์ ${s.fin} ใบ` : ''}`)
   if (s.target) lines.push(`🎯 เป้าส่งมอบ ${s.target} คัน · ทำได้ ${Math.round(s.delivered / s.target * 100)}%${s.left ? ` · ขาดอีก ${s.left} คัน` : ' · ถึงเป้าแล้ว 🎉'} · เหลือ ${s.daysLeft} วัน`)
   else if (!noTarget) lines.push('🎯 ยังไม่ได้ตั้งเป้าส่งมอบเดือนนี้ (ตั้งได้ที่หน้ารายได้รายเซลส์)')
-  if (models) lines.push(...modelLines(s, 'เดือนนี้'))
+  if (models) lines.push(...(!s.models?.length && s.models3?.length ? ['🚘 เดือนนี้ยังไม่มียอด — ดู 3 เดือนล่าสุดแทน', ...modelLines({ models: s.models3 }, ' 3 เดือนล่าสุด')] : modelLines(s, 'เดือนนี้')))
   if (colors) lines.push(...colorLines(s, 'เดือนนี้'))
   if (s.board.length) lines.push('🏆 อันดับเดือนนี้', ...s.board.map((r, i) => `${i + 1}. ${r.name} — ส่งมอบ ${r.delivered} · จอง ${r.booked}`))
+  else if (sellers && !s.delivered && !s.booked && s.board3?.length) lines.push('🏆 เดือนนี้ยังไม่มียอด — อันดับ 3 เดือนล่าสุด', ...s.board3.map((r, i) => `${i + 1}. ${r.name} — ส่งมอบ ${r.delivered} · จอง ${r.booked}`))
   const tip = s.target && !s.left ? 'ถึงเป้าแล้ว — ดันใบจองที่รอไฟแนนซ์/รอรถให้เป็นยอดเดือนหน้า'
     : s.target && s.waitDeliv >= s.left ? `รถพร้อมรอส่งมอบมี ${s.waitDeliv} คัน พอถึงเป้า — นัดวันส่งมอบให้ครบ`
     : s.target ? `ต้องส่งมอบอีก ${s.left} คันใน ${s.daysLeft} วัน${s.waitDeliv ? ` — มีรถพร้อมรอส่งมอบ ${s.waitDeliv} คัน` : ''}${s.fin ? ` · เร่งไฟแนนซ์ ${s.fin} ใบ` : ''}`

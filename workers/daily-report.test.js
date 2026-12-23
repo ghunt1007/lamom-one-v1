@@ -2280,7 +2280,7 @@ describe('LINE tasks/help/stock aliases (v1.0.1696)', () => {
     const { parseLineCommand } = await import('./daily-report.js')
     expect(parseLineCommand('วันนี้มีอะไรบ้าง')).toEqual({ type: 'tasks' })
     expect(parseLineCommand('ทำอะไรได้บ้าง')).toEqual({ type: 'help' })
-    expect(parseLineCommand('รถ S07 สีขาวมีไหม')).toEqual({ type: 'stock', q: 'S07' })
+    expect(parseLineCommand('รถ S07 สีขาวมีไหม')).toEqual({ type: 'stock', q: 'S07 สีขาว' })
     expect(parseLineCommand('AION V มีไหม')).toEqual({ type: 'stock', q: 'AION V' })
     expect(parseLineCommand('มีรถสีขาวไหม')).toEqual({ type: 'stock', q: '' })
     expect(parseLineCommand('hot มีกี่คน')).toMatchObject({ type: 'ops', kind: 'hotlist' })

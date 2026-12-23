@@ -1,6 +1,7 @@
 // (v1.0.1053) ถามสต็อก: "S07 สีขาวมีไหม" / "AION V เหลือกี่คัน" / "มีรถอะไรพร้อมขาย" / "รถค้างสต็อกนานมีคันไหน"
 // → LAMI ตอบจากสต็อกจริงทันที (ไม่ต้องรอ AI) แยกรุ่น/สี · ไม่แสดงเลขตัวถังหรือราคาทุน · ฟังก์ชันล้วน ทดสอบได้
 import { carOf } from './carLabel.js'
+import { colorMatch } from './stockLeads.js'
 import { stockAgeDays } from './stockAge.js'
 import { carYearCE, isOldYearStock } from './stockYear.js'
 
@@ -36,7 +37,8 @@ export function parseStockSpec(q, vehicles = [], catalog = []) {
   const brands = [...new Set(live.map(v => String(v.brand || '').trim()).filter(Boolean))].sort((a, b) => b.length - a.length)
   const brand = model ? '' : brands.find(b => norm(b).length >= 2 && n.includes(norm(b))) || ''
   const colors = [...new Set(live.map(v => String(v.color || '').trim()).filter(Boolean))].sort((a, b) => b.length - a.length)
-  const color = colors.find(c => s.includes(c) || s.includes('สี' + c)) || ''
+  // (v1.0.2910) สีที่ไม่มีในสต็อกเลย (หรือสต็อกเขียน "ขาวมุก") → จำไว้ว่าถามสีนี้ เดิมไม่สนใจสี ตอบเหมือนมีของ
+  const color = colors.find(c => s.includes(c)) || (s.match(/สี\s*(ขาว|ดำ|เทา|เงิน|แดง|น้ำเงิน|ฟ้า|เขียว|เหลือง|ส้ม|น้ำตาล|ครีม|ม่วง|ชมพู|ทอง|เบจ)/) || [])[1] || ''
   let missing = ''
   if (!model) {
     const have = new Set(models.map(norm))
@@ -49,6 +51,8 @@ export function parseStockSpec(q, vehicles = [], catalog = []) {
   return { model, brand, color, aged, ...(ad ? { agedDays: +ad[1] } : {}), ...(missing ? { missing } : {}) }
 }
 
+// "ขาว" ตรงกับ "ขาวมุก" ด้วย · "เงิน" ไม่ใช่ "น้ำเงิน"
+const sameColor = colorMatch
 const title = spec => [spec.model || spec.brand, spec.color ? `สี${spec.color}` : ''].filter(Boolean).join(' ')
 const colorLine = list => {
   const by = {}
@@ -65,7 +69,7 @@ export function stockAnswer({ vehicles = [], spec, today }) {
   const live = vehicles.filter(v => v && !v.deleted)
   const match = v => (!spec.model || v.model === spec.model) && (!spec.brand || v.brand === spec.brand)
   const pool = live.filter(match)
-  const inColor = spec.color ? pool.filter(v => String(v.color || '').trim() === spec.color) : pool
+  const inColor = spec.color ? pool.filter(v => sameColor(v.color, spec.color)) : pool
   const ready = inColor.filter(v => v.status === 'available')
   const age = v => stockAgeDays(v.arrivedAt, today)
   const query = [spec.model || spec.brand, spec.color].filter(Boolean).join(' ')
@@ -96,7 +100,7 @@ export function stockAnswer({ vehicles = [], spec, today }) {
   const extra = [transit ? `🚢 กำลังขนส่งมา ${transit} คัน` : '', reserved ? `📝 จองแล้ว ${reserved} คัน` : ''].filter(Boolean).join(' · ')
 
   if (spec.missing && !spec.model && !spec.brand) {
-    const alt = spec.color ? live.filter(v => v.status === 'available' && String(v.color || '').trim() === spec.color) : []
+    const alt = spec.color ? live.filter(v => v.status === 'available' && sameColor(v.color, spec.color)) : []
     const by = new Map(); alt.forEach(v => { const m = carOf(v) || 'ไม่ระบุรุ่น'; by.set(m, (by.get(m) || 0) + 1) })
     const rows = [...by.entries()].sort((a, b) => b[1] - a[1])
     return {
