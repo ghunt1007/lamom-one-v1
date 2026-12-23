@@ -8,7 +8,7 @@ import { maybePromoQuestion } from './promoQuestions.js'
 describe('v1.0.2885 ประโยคงานขาย', () => {
   it('ถามวิธี ≠ แจ้งผลไฟแนนซ์', () => {
     for (const q of ['วิภากู้ไม่ผ่านทำไงต่อ', 'วิภาติดบูโรทำยังไงดี', 'ลองธนาคารอื่นให้วิภา', 'วิภายื่นแบงก์อื่นได้ไหม']) expect(R(q), q).toBe('กู้ไม่ผ่านทำไงต่อ')
-    expect(finResultFromText('วิภากู้ไม่ผ่านทำไงต่อ')).toBe(''); expect(finResultFromText('วิภาติดบูโร')).toBe('rejected')
+    expect(finResultFromText('วิภากู้ไม่ผ่านทำไงต่อ')).toBe(''); expect(finResultFromText('วิภาติดบูโร ไฟแนนซ์ไม่ผ่าน')).toBe('rejected') // (2944) ติดบูโรเฉยๆ ยังไม่ใช่ผล
     expect(howtoAsk('กู้ไม่ผ่านทำไงต่อ')).toBe('finfail'); expect(howtoText('finfail')).toContain('ธนาคารอื่น')
   })
   it('เขียนใหม่เป็นคำสั่งที่มีอยู่', () => {

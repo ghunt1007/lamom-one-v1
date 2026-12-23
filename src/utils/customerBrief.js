@@ -41,6 +41,8 @@ export function briefTarget(q, customers = []) {
   const field = FIELD.test(s) && QMARK.test(s) && !/\d{9,}|\d{3}-\d{3}-\d{4}/.test(s.replace(/\s/g, '')) && !/^(?:นัด|ยกเลิก|เลื่อน|บันทึก|จด|แก้|ย้าย|มอบ|โทรหา|ส่ง|ให้)/.test(s)
   const ask = custAsk(s) // (v1.0.2862/2867) "วิภาต้องจ่ายอีกเท่าไหร่" · "วิภาจองสีอะไร"
   if (ask) { const hit = mentionedCustomers(ask.who, customers, 1)[0]; if (hit) return hit }
+  { const f = s.match(/^(?:ช่วย)?\s*(?:หา|ค้นหา|ดู|เปิด)\s*(?:ลูกค้า)?\s*(?:ชื่อ)?\s*(?:คุณ)?\s*([ก-๙]{2,20}(?:\s[ก-๙]{2,24})?)$/), k = v => String(v || '').replace(/\s+/g, '')
+    if (f) { const hit = customers.filter(c => c && !c.deleted && [c.firstName, c.nickname, `${c.firstName || ''}${c.lastName || ''}`].some(n => k(n) && k(n) === k(f[1]))); if (hit.length === 1) return hit[0] } } // (v1.0.2944) "หามาลี"
   if (!s || s.length > 80 || !(ASK.test(s) || field)) return null
   if (WHEN.test(s) || /ทุกคน|ทั้งหมด|ยอด|เป้า|ทีม|ควร|ทำไม|เพราะ|พูด|ปิดการขาย|แนะนำ/.test(s)) return null
   return mentionedCustomers(s, customers, 1)[0] || null

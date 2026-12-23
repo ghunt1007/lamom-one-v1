@@ -6,6 +6,12 @@ export function maskContacts(text) {
   return String(text || '').replace(PHONE_RE, '[เบอร์]').replace(/@[\w.\-]{3,}/g, '[LINE]')
 }
 
+/** "เพื่อนวิภาชื่อก้อง" → { name: 'ก้อง', via: 'เพื่อนวิภา' } | null */
+export function kinName(t = '') {
+  const m = String(t).trim().match(/^((?:เพื่อน|พี่(?:สาว|ชาย)?|น้อง(?:สาว|ชาย)?|แฟน|ญาติ|ลูก(?:สาว|ชาย)?|พ่อ|แม่|สามี|ภรรยา)\s*(?:ของ)?\s*(?:คุณ)?\s*[ก-๙]{2,20}?)\s*ชื่อ\s*(?:คุณ)?\s*([ก-๙A-Za-z][ก-๙A-Za-z. ]*)$/)
+  return m ? { name: m[2].trim(), via: m[1].trim() } : null
+}
+
 export function parseLeadText(text, models = []) {
   const t = String(text || '')
   const out = { contact: '', model: '', source: '', hot: false, name: '' }
@@ -37,7 +43,7 @@ export function parseLeadText(text, models = []) {
   else if (/tiktok|ติ๊กต็อก|ติ๊กตอก/i.test(t)) out.source = 'tiktok'
   else if (/instagram|ไอจี|\big\b/i.test(t)) out.source = 'instagram'
   else if (/ไลน์|line/i.test(t)) out.source = 'line'
-  else if (/แนะนำ|เพื่อนบอก|ญาติบอก/.test(t)) out.source = 'referral'
+  else if (/แนะนำ|เพื่อนบอก|ญาติบอก/.test(t) || kinName(t.split(/\s*(?:\d|@)/)[0])) out.source = 'referral'
   out.hot = /อยากได้เลย|จองเลย|พร้อมซื้อ|ซื้อเลย|ด่วน|ภายในเดือนนี้|ดาวน์เท่าไ|ผ่อนเดือนละ|ขอใบเสนอราคา|ขอราคา/.test(t)
   return out
 }
@@ -72,13 +78,16 @@ export function parseLineLead(t = '', models = []) {
   const ln = ph ? null : body.match(/@[\w.\-]{3,}/)
   const hit = ph || ln
   if (!hit) return null
-  const name = body.slice(0, hit.index).replace(/^(?:คุณ|ชื่อ)\s*(?:คุณ)?\s*/, '').replace(/[\s,:]*(?:เบอร์(?:โทร(?:ศัพท์)?)?|โทร(?:ศัพท์)?|มือถือ|tel\.?|ไลน์|line)\s*(?:id)?[\s:.]*$/i, '').trim()
+  let name = body.slice(0, hit.index).replace(/^(?:คุณ|ชื่อ)\s*(?:คุณ)?\s*/, '').replace(/[\s,:]*(?:เบอร์(?:โทร(?:ศัพท์)?)?|โทร(?:ศัพท์)?|มือถือ|tel\.?|ไลน์|line)\s*(?:id)?[\s:.]*$/i, '').trim()
+  // (v1.0.2944) "เพื่อนวิภาชื่อก้อง 089…" = ชื่อก้อง คนแนะนำคือวิภา (เดิมได้ลีดชื่อ "เพื่อนวิภาชื่อก้อง")
+  const kin = kinName(name)
+  if (kin) name = kin.name
   if (!name || name.length > 60) return null
   let contact = hit[0]
   if (ph) { let d = contact.replace(/\D/g, ''); if (d.startsWith('66') && d.length === 11) d = '0' + d.slice(2); contact = d }
   const rest = body.slice(hit.index + hit[0].length).trim()
   const p = parseLeadText(rest, models)
-  const source = p.source || (/โทรเข้า/.test(pre) ? 'phone' : /walk|วอล|เดินเข้า/i.test(pre) ? 'walk-in' : /โทรเข้า/.test(rest) ? 'phone' : /บูธ|งาน(?:อีเว้นท์|event)/i.test(rest) ? 'event' : 'walk-in')
+  const source = p.source || (kin ? 'referral' : '') || (/โทรเข้า/.test(pre) ? 'phone' : /walk|วอล|เดินเข้า/i.test(pre) ? 'walk-in' : /โทรเข้า/.test(rest) ? 'phone' : /บูธ|งาน(?:อีเว้นท์|event)/i.test(rest) ? 'event' : 'walk-in')
   const hot = p.hot || /\b(?:hot)\b|ร้อน|สนใจมาก/i.test(rest)
-  return { name, contact, model: p.model || '', source, hot, note: rest.slice(0, 300) }
+  return { name, contact, model: p.model || '', source, hot, note: [kin && `${kin.via}แนะนำมา`, rest].filter(Boolean).join(' · ').slice(0, 300) }
 }

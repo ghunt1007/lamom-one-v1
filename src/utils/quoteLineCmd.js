@@ -12,10 +12,15 @@ export function parseQuoteCreate(t = '') {
   // (v1.0.2935) รุ่นขึ้นก่อน + เบอร์ลูกค้าใหม่: "ทำใบเสนอ S07 ให้สมปอง 0891112222 ดาวน์ 20%"
   { const x = t0.match(/^((?:ออก|ทำ|สร้าง)\s?ใบ\s?เสนอ(?:ราคา)?)\s+([A-Za-z][^ก-๙]*?)\s*(?:สี\S+\s+)?ให้\s*(?:กับ)?\s*((?:คุณ\s*)?[ก-๙]{2,30}(?:\s[ก-๙]{2,30})?)\s*(0\d[\d-]{7,10})\s*(.*)$/)
     if (x) return parseQuoteCreate(`${x[1]} ${x[3]} ${x[4]} ${x[2]} ${x[5]}`) }
+  // (v1.0.2944) "แก้ใบเสนอวิภา ลด 10000" · "แก้ใบเสนอวิภา ลดเพิ่ม 10000" = ออกใบใหม่จากใบเดิม (ลดเพิ่ม = บวกจากส่วนลดเดิม)
+  { const x = t0.match(/^(?:แก้|แก้ไข|ปรับ)\s?ใบ\s?เสนอ(?:ราคา)?\s*(?:ของ|ให้)?\s*(?:คุณ\s*)?([ก-๙]{2,20}?)\s*((?:ส่วนลด|ลด|ดาวน์|เงินสด)[\s\S]*|\d{2,3}\s*งวด)$/)
+    if (x) return parseQuoteCreate(`ออกใบเสนอ ${x[1]} ${x[2]}`) }
   let m = t0.match(/^(?:ออก|ทำ|สร้าง|ขอ)\s?ใบ\s?เสนอ(?:ราคา)?(?:\s*(?:ใหม่|อีกใบ))?(?:\s+|\s*ให้\s*(?:คุณ\s*)?)(.+)$/)
   if (!m) { const nf = t0.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:ขอ|อยากได้|ต้องการ)\s?ใบ\s?เสนอ(?:ราคา)?(?:\s+(.+))?$/); if (nf && !/^(?:ใคร|ลูกค้า|ผม|ฉัน|หนู|เรา|พี่|น้อง|เขา|เค้า|ยัง|มี|คน)/.test(nf[1])) m = [nf[0], `${nf[1]} ${nf[2] || ''}`.trim()] }
   if (!m || /ไหม|มั้ย|ยังไง|อย่างไร|กี่|ใคร|บ้าง|[?？]/.test(m[1])) return null
   let rest = ' ' + m[1] + ' '
+  const more = /\sลด(?:เพิ่ม(?:อีก)?|อีก)\s*\d/.test(rest)
+  if (more) rest = rest.replace(/(\sลด)(?:เพิ่ม(?:อีก)?|อีก)/, '$1')
   const take = re => { const x = rest.match(re); if (x) rest = rest.replace(x[0], ' '); return x }
   const cash = !!take(/\s(?:(?:ซื้อ|จ่าย|ชำระ)\s?(?:เงิน)?สด|เงินสด|สด(?=\s*$))(?=\s)/)
   const dc = take(/\s(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|บาท)?(?=\s)/i)
@@ -32,7 +37,7 @@ export function parseQuoteCreate(t = '') {
   // (v1.0.2031) ชื่ออย่างเดียว → ใช้รุ่นที่ลูกค้าสนใจในแอป (ตรวจตอนออกใบ)
   const nameOnly = words.split(' ').length < 2
   if (downAmount != null && downAmount < 1000) return { bad: true } // "ดาวน์ 20" ไม่มี % = ไม่ชัด
-  return { words, discount, downPct: dp ? +dp[1] : null, months, ...(cash ? { cash: true } : {}), ...(downAmount ? { downAmount } : {}), ...(nameOnly ? { nameOnly: true } : {}) }
+  return { words, discount, ...(more && discount ? { more: true } : {}), downPct: dp ? +dp[1] : null, months, ...(cash ? { cash: true } : {}), ...(downAmount ? { downAmount } : {}), ...(nameOnly ? { nameOnly: true } : {}) }
 }
 
 // แยก "ชื่อลูกค้า" กับ "รุ่นรถ": หาจุดแบ่งแรกที่ส่วนหลังเจอรุ่นในแคตตาล็อก (findModels ส่งเข้ามาเพื่อไม่ผูกกับโมดูลอื่น)
