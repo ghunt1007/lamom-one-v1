@@ -32,8 +32,10 @@ export function finBookingPlan(result, app = {}, { c = {}, bookings = [], apps =
     if ([...EARLY, 'ไม่ผ่าน'].includes(fin)) patch.finStatus = 'ผ่าน'
     if (!DAY.test(b.approveDate || '') && today) patch.approveDate = today
     if (bank && (!b.financeCo || (fin !== 'ผ่าน' && !sameBank(b.financeCo, bank)))) patch.financeCo = bank
-    const short = (Number(b.financeAmount) || 0) - (Number(app?.approvedLoan) || 0)
-    if (Number(app?.approvedLoan) > 0 && short >= 1000) { // (v1.0.2835) ยอดจัดในใบจองเกินที่ไฟแนนซ์ให้
+    const short = (Number(b.financeAmount) || 0) - (Number(app?.approvedLoan) || 0), lessLoan = Number(app?.approvedLoan) > 0 && short >= 1000
+    if (fin === 'ผ่าน' && !sameBank(b.financeCo, bank)) { // (v1.0.2838) ใบจองใช้อีกเจ้าที่ผ่านไปแล้ว: เจ้านี้ให้น้อย → ไม่เตือน · เจ้านี้ให้ครบแต่เจ้าเดิมให้ไม่เต็ม → ชวนเปลี่ยน
+      if (b.finRecheck && !lessLoan) patch.finRecheck = `${bank} อนุมัติด้วย ส่วน ${b.financeCo} ยังติด: ${String(b.finRecheck).split(' — ')[0]} — คุยลูกค้าว่าจะใช้เจ้าไหน แล้วแก้ช่องบริษัทไฟแนนซ์`
+    } else if (lessLoan) { // (v1.0.2835) ยอดจัดในใบจองเกินที่ไฟแนนซ์ให้
       const t = `ไฟแนนซ์ให้ยอดจัด ฿${Number(app.approvedLoan).toLocaleString('en-US')} ต่ำกว่าในใบจอง ฿${short.toLocaleString('en-US')} — คุยลูกค้าเพิ่มดาวน์ แล้วแก้เงินดาวน์ในใบจอง`
       if (b.finRecheck !== t) patch.finRecheck = t
     } else if (b.finRecheck) patch.finRecheck = '' // อนุมัติรอบใหม่หลังเปลี่ยนรุ่น/ยอด

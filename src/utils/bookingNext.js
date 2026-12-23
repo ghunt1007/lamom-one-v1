@@ -48,6 +48,7 @@ export function bookingNextAction(b, today) {
   const st = b.status || ''
   const toDelivery = dayDiff(today, b.deliveryDate)
   if (toDelivery != null && toDelivery < 0) return { key: 'edit', label: '📅 นัดวันส่งมอบใหม่' }
+  if (b.finRecheck?.includes('แก้ช่องบริษัทไฟแนนซ์')) return { key: 'edit', label: '✏️ เลือกไฟแนนซ์' } // (v1.0.2838)
   if (b.finRecheck) return b.finRecheck.includes('เพิ่มดาวน์') ? { key: 'edit', label: '✏️ แก้เงินดาวน์' } : { key: 'finok', label: '✅ ไฟแนนซ์ยืนยันแล้ว' }
   switch (st) {
     case 'ตัดตัวเลขรอส่งมอบ':
