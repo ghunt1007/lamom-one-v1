@@ -14,7 +14,7 @@ const COLS = Object.fromEntries(['firstName', 'lastName', 'fullName', 'phone', '
 // ตารางของงานอื่น (ใบจอง ส่งมอบ ป้าย รถเข้า คอม) มีชื่อ+เบอร์เหมือนกัน — ให้ AI จัดประเภทเอง
 const OTHER = /จอง|ตัวถัง|vin|ส่งมอบ|รับรถ|ป้าย|ทะเบียน|ไฟแนนซ์|ค่าคอม|กรมธรรม์|เลขบัตร|ใบเสนอ/i
 
-function cells(line, sep) {
+export function cells(line, sep) {
   if (sep !== ',') return line.split(sep).map(x => x.trim())
   const out = []; let cur = '', q = false
   for (let i = 0; i < line.length; i++) {

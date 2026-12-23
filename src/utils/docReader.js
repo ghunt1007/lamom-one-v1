@@ -543,17 +543,17 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (category === 'stock_list' && Array.isArray(raw.cars)) {
     const seen = new Set()
     cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand).slice(0, 30), model: str(x.model).slice(0, 60), variant: str(x.variant).slice(0, 60), color: str(x.color).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17), eta: ymd(x.eta), arrived: looseYes(x.arrived) }))
-      .filter(x => (x.model || x.vin) && (!x.vin || !seen.has(x.vin)) && (x.vin ? seen.add(x.vin) : true)).slice(0, 80)
+      .filter(x => (x.model || x.vin) && (!x.vin || !seen.has(x.vin)) && (x.vin ? seen.add(x.vin) : true)).slice(0, raw.table === true ? 500 : 80)
   }
   // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ (ใช้ช่อง cars)
   if (category === 'delivery_plan' && Array.isArray(raw.cars)) {
     cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ custName: str(x.custName).slice(0, 80), bookingNo: str(x.bookingNo).slice(0, 40), vin: str(x.vin).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 17),
       model: str(x.model).slice(0, 60), color: str(x.color).slice(0, 40), date: ymd(x.date), time: looseTime(x.time), sales: str(x.sales).slice(0, 60) }))
-      .filter(x => (x.custName || x.bookingNo || x.vin) && x.date).slice(0, 60)
+      .filter(x => (x.custName || x.bookingNo || x.vin) && x.date).slice(0, raw.table === true ? 500 : 60)
   }
-  if (category === 'plate_list') cars = cleanPlateRows(raw.cars) // (v1.0.2779)
+  if (category === 'plate_list') cars = cleanPlateRows(raw.cars, raw.table === true ? 500 : 80) // (v1.0.2779)
   if (category === 'commission_list') cars = cleanCommissionRows(raw.cars) // (v1.0.2786)
-  if (category === 'booking_list') cars = cleanBookingRows(raw.cars) // (v1.0.2785)
+  if (category === 'booking_list') cars = cleanBookingRows(raw.cars, raw.table === true ? 500 : 120) // (v1.0.2785)
   let target = null
   if (category === 'sales_target') target = parseTarget(raw.target, raw.validFrom || raw.validTo)
   let receipt = null

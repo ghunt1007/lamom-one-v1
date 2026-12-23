@@ -32,6 +32,7 @@ import { parseEml } from '../src/utils/emlReader.js'
 import { odfText, iworkPreview, vcfText } from '../src/utils/otherFiles.js'
 import { toFsValue } from './handoffAck.js'
 import { leadTableFromText } from '../src/utils/leadTable.js'
+import { carTableFromText } from '../src/utils/carTable.js'
 import { followLogPlan, followLogNote, followLogTask } from '../src/utils/docFollowLog.js'
 import { complaintRecord, complaintFollowup, complaintLine } from '../src/utils/docComplaint.js'
 import { datesTasks, datesText } from '../src/utils/docDates.js'
@@ -604,6 +605,8 @@ async function processOne(env, token, { info, hash, input, pages = 0, msgIds = [
     const brands = ourBrandsFrom(await runQuery(env, token, 'sales_programs', null, null, 500, ['brand', 'deleted']).catch(() => []))
     // (v1.0.2876) รายชื่อยาวเกิน 50 คน → แอปอ่านจากตารางครบทุกแถว (LINE เพิ่มได้ครั้งละ 50)
     const tb = inp?.text && !inp.inlines ? leadTableFromText(inp.text, { min: 51 }) : null
+    const ct = !tb && inp?.text && !inp.inlines ? carTableFromText(inp.text, { min: 51 }) : null // (v1.0.2878) ตารางรถ/ใบจองยาว
+    if (ct) return { text: `📋 ${ct.title}\nไฟล์นี้ยาวเกิน 50 แถว — เปิดในแอป หน้า 📥 โยนเอกสารให้ AI แล้วโยนไฟล์เดียวกัน ระบบอ่านครบทุกแถวในครั้งเดียว\n${(env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev')}/ai/doc-reader`, quick: [] }
     if (tb) return { text: `👥 ไฟล์นี้มีรายชื่อ ${tb.leads.length} คน — LINE เพิ่มได้ครั้งละไม่เกิน 50 คน\nเปิดในแอป หน้า 📥 โยนเอกสารให้ AI แล้วโยนไฟล์เดียวกัน ระบบอ่านครบทุกแถวในครั้งเดียว\n${(env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev')}/ai/doc-reader`, quick: [] }
     try { raw = await askGeminiDoc(env, geminiDocBody(docReaderPrompt({ today, fileName: info.name, hint, shop, brands }), inp)) } catch (e) { return { text: inp?.locked ? LOCKED_TEXT : `⚠️ ${e.message}`, quick: [] } }
     const parsed = parseDocReply(raw, { shop })
