@@ -34,6 +34,7 @@
 import { finPlanFromBooking, finResultPlan, finResultDone } from '../src/utils/docReader.js'
 import { FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { healStage } from '../src/utils/customerStage.js'
+import { officeAsk, officeAnswer, officeDeny, OFFICE_TOPICS } from '../src/utils/officeAsk.js'
 import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor } from './holidayHeadsUp.js'
 import { yearReviewText, yearEndPushLine, sellerYearLine, stockCountLine, oldYearStockLine } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
@@ -2327,6 +2328,17 @@ async function handleLineWebhook(request, env, cors) {
           reply = clipLine(holidayListText(hs, todayBangkok()))
         } catch { reply = '⚠️ ดึงปฏิทินวันหยุดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
+    } else if (cmd.type === 'office') {
+      const me = await readSalesTarget(env, accessToken, userId)
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      const boss = !!owner && owner === userId
+      if (!me?.name && !boss) otherMessage = true
+      else if (OFFICE_TOPICS[cmd.topic].gate && !boss) reply = `${officeDeny(cmd.topic)} — ใน LINE ตอบเฉพาะเจ้าของร้าน เปิดดูในแอปตามสิทธิ์ของคุณได้ครับ`
+      else try {
+        const T = OFFICE_TOPICS[cmd.topic]
+        const rows = await Promise.all(T.cols.map(c => runQuery(env, accessToken, c, null, null, 2000)))
+        reply = clipLine(`${officeAnswer(cmd.topic, Object.fromEntries(T.cols.map((c, i) => [c, rows[i]])), { today: todayBangkok(), q: cmd.q })}\n\n${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}${T.page}`)
+      } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
     } else if (cmd.type === 'promo') {
       // (v1.0.1319) โปรที่ใช้ได้วันนี้ (เฉพาะที่บอกลูกค้าได้ — ไม่มีมาร์จิ้น/ค่าบริหาร/รางวัล) · ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
@@ -2452,6 +2464,8 @@ export function parseLineCommand(text) {
   const t = raw.replace(tail, '').replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ))+$/, '').replace(tail, '').trim() || raw
   // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
   if (!/\n/.test(t) && isHolidayQuestion(t)) return { type: 'holiday' }
+  // (v1.0.2904) 🗂 บิลรอจ่าย / สัญญาใกล้หมด / ดีลองค์กร / รีวิว / ประชุม / Recall / ผลโฆษณา / ผู้สมัครงาน
+  { const office = officeAsk(t); if (office) return { type: 'office', topic: office, q: t } }
   // (v1.0.2874) ถามเอกสารที่โยนให้ AI / สลิปรอตรวจ
   if (!/\n/.test(t)) { const d = docAskSpec(t); if (d) { const { kind, ...spec } = d; return { type: 'ops', kind, spec, q: t } } }
   // (v1.0.2572) "ตกลงวันรับรถ วิภา" — ก่อนคำสั่ง "ตกลง" อื่นๆ
@@ -4941,6 +4955,7 @@ export const LINE_HELP_TEXT = [
   '• ส่งมอบรายเซลส์ / ยอดส่งมอบ ชื่อเซลส์ — แยกปี/เดือน กี่คัน',
   '• มาสาย / มาสายเดือนนี้ — ลงเวลา · ใครลา / ลาพรุ่งนี้ / ลาสัปดาห์นี้',
   '• สั่งรถ — ควรสั่งรุ่น/สีไหน · คาดการณ์เดือนนี้ — ภาพรวมทุกเรื่อง · รออนุมัติ — ส่วนลด/ลา/OT/เบิกเงินที่ค้าง · รออนุมัติส่วนลด — รายการส่วนลด · OT เดือนนี้ — ชม./ค่า OT รายคน',
+  '• บิลที่ต้องจ่าย · สัญญาใกล้หมด · ผลโฆษณา · ใบสมัครงาน (ทุกคนถามได้: ดีลองค์กร · รีวิวรอตอบ · สรุปประชุมล่าสุด · recall)',
   '• กำไรเดือนนี้ · ค่าใช้จ่ายเดือนนี้ · เงินเดือนรวมเดือนนี้ · ค่าการตลาดเดือนนี้ · ใบจองที่ข้อมูลไม่ครบ',
   '• ถามรายคน: "สรุปสมชาย" · "สมชายมีงานค้างอะไรบ้าง" · "ลูกค้าของสมชาย"',
   '• ถามย้อนหลัง: "ตุลาคมส่งมอบกี่คัน" · "ยอดจองตุลาคม" · "ยอดเดือนนี้เทียบปีที่แล้ว"',

@@ -1372,6 +1372,19 @@ export async function loadHolidayAnswer(q) {
   return { text: h.holidayListText(rows, todayBangkok()), go: { path: '/settings/holidays', label: '📅 เปิดปฏิทินวันหยุด' } }
 }
 
+// (v1.0.2904) 🗂 บิลรอจ่าย / สัญญาใกล้หมด / ดีลองค์กร / รีวิวรอตอบ / ประชุมล่าสุด / Recall / ผลโฆษณา / ผู้สมัครงาน
+export async function loadOfficeAnswer(q) {
+  const o = await import('./officeAsk.js'), topic = o.officeAsk(q)
+  if (!topic) return null
+  const [{ listLive }, { companyScopeFilters }, { getState }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('../core/store.js'), import('./format.js')])
+  const u = getState('user') || {}, T = o.OFFICE_TOPICS[topic]
+  if (!o.officeAllowed(topic, getState('role') || u.role || '', u.extraGrants)) return { text: o.officeDeny(topic) }
+  const SCOPED = ['purchase_orders', 'recall_campaigns', 'recall_campaign_vehicles', 'recruitment_applicants']
+  const rows = await Promise.all(T.cols.map(c => listLive(c, SCOPED.includes(c) ? companyScopeFilters() : [], 'createdAt', 'desc', 1000).catch(() => null)))
+  if (rows.every(r => r === null)) return { text: '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
+  return { text: o.officeAnswer(topic, Object.fromEntries(T.cols.map((c, i) => [c, rows[i] || []])), { today: todayBangkok(), q }), go: { path: T.page, label: T.label } }
+}
+
 // (v1.0.2524) "ใครเอาใบเสนอร้านอื่นมาบ้าง" / "ใบเสนอคู่แข่ง" → ลูกค้าที่กำลังเทียบราคา (30 วัน) ยังไม่มีใบเสนอของเรา (สูตรเดียวกับ LINE)
 // เซลส์: เฉพาะลูกค้าที่ตัวเองเห็น หรือเอกสารที่ตัวเองส่ง · ผู้จัดการ/เจ้าของ: ทั้งหมด + ชื่อเซลส์
 export async function loadRivalAnswer(q, custPromise) {
