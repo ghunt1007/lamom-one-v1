@@ -6,7 +6,7 @@ import { looseText, looseCategory } from './looseRead.js'
 
 export const MULTI_MAX = 6 // อ่านต่อให้เองไม่เกินกี่ฉบับ (LINE ใช้ 3 — ต้องตอบทันเวลา)
 // ตารางหลายแถวที่เป็นเอกสารฉบับเดียวอยู่แล้ว — AI ชอบเผลอนับแต่ละแถวเป็นคนละฉบับ
-const LISTS = ['lead_list', 'delivery_plan', 'plate_list', 'booking_list', 'stock_list', 'commission_list', 'price_list', 'accessory_list']
+const LISTS = ['lead_list', 'delivery_plan', 'plate_list', 'booking_list', 'stock_list', 'commission_list', 'finance_list', 'price_list', 'accessory_list']
 
 export const OTHERS_PROMPT = `1.1) ไฟล์เดียวอาจมีเอกสารหลายฉบับรวมกัน (สแกนรวม หรือถ่ายหลายใบ) เช่น ใบจอง + สลิปโอนเงิน + บัตรประชาชน, สลิป 2 ใบ, เอกสารของลูกค้า 2 คน
 ให้ category และข้อมูลทั้งหมดเป็นของฉบับแรก/ฉบับหลักฉบับเดียว แล้วใส่ฉบับที่เหลือใน "others":[{"category":"ประเภทตามข้อ 1","title":"ชื่อสั้นๆ ที่แยกจากฉบับอื่นได้ (เช่น สลิป 5,000 บาท 21/12)","who":"ชื่อลูกค้าในฉบับนั้น","pages":"เลขหน้า เช่น 3-4"}] (สูงสุด 6)

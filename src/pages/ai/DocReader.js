@@ -50,6 +50,7 @@ import { staffChoices, findStaffCompany } from '../../utils/leadAssign.js'
 import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 import { buildQuickLead, findDuplicate } from '../../utils/quickLead.js'
 import { interestFields } from '../../utils/carWanted.js'
+import { finListPlan, finListLines, finListCopies, finListBySeller, finListNotes } from '../../utils/finListDoc.js'
 import { customerFullName, matchCustomers } from '../../utils/customerPick.js'
 import { isEmlFile, parseEml } from '../../utils/emlReader.js'
 import { decodeText } from '../../utils/textDecode.js'
@@ -706,6 +707,10 @@ export default async function DocReaderPage(container) {
     if (it.res.category === 'delivery_plan' && it.res.cars.length) {
       try { it.dplan = deliveryPlanCheck(it.res.cars, await bookingsCached()) } catch { it.dplan = null }
     }
+    if (it.res.category === 'finance_list' && it.res.cars.length) { // (v1.0.2906)
+      try { await planFinList(it) } catch { it.flist = null }
+      if (!(it.flist?.ok || it.flist?.noapp)) it.plan.finlist = false
+    }
     if (it.res.category === 'plate_list' && it.res.cars.length) {
       try { it.plates = plateListCheck(it.res.cars, await bookingsCached()) } catch { it.plates = null }
     }
@@ -802,6 +807,45 @@ export default async function DocReaderPage(container) {
     } catch { it.histId = '' }
   }
 
+  // (v1.0.2906) 🏦 ผลไฟแนนซ์หลายราย → ลงผลทีละคน (ใบยื่น หรือใบจองถ้าไม่มีใบยื่น) + นัดโทร + แจ้งเซลส์
+  async function planFinList(it) {
+    const [custs, bks] = await Promise.all([loadCustomers(), bookingsCached().catch(() => [])])
+    finApps = await listLive('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => finApps || [])
+    it.flist = finListPlan(it.res.cars, { customers: custs, apps: finApps, bookings: bks, today })
+  }
+  async function saveFinList(it, saved) {
+    const done = []; saved.finList = []
+    for (const x of it.flist.rows.filter(r => r.state === 'ok')) {
+      const { c, plan: fp } = x, u = {}, who = customerFullName(c)
+      try {
+        if (x.from === 'app') { await updateDocData('finance_applications', fp.app.id, fp.data); u.id = fp.app.id; u.before = fp.before }
+        const fb = await syncFinBooking(x.from === 'app' ? fp.app.id : { ...fp.app, ...fp.data }, fp.data.status, c)
+        if (fb) u.booking = fb.undo
+        if (x.from === 'booking' && !fb) { saved.failed.push(`ผลไฟแนนซ์ ${who}`); continue }
+        const fu = finResultFollowup(fp, c, { today })
+        if (fu) u.followupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }).catch(() => '')
+        done.push(x)
+      } catch { saved.failed.push(`ผลไฟแนนซ์ ${who}`) }
+      if (Object.keys(u).length) saved.finList.push(u)
+    }
+    for (const n of finListNotes(it.flist, { staff: me, now: new Date().toISOString() })) { try { saved.finList.push({ noteId: await createDoc('customer_notes', n) }) } catch { saved.failed.push(`จดผลไฟแนนซ์ ${n.customer}`) } }
+    bkCache = null; finApps = null
+    if (!done.length) return
+    saved.lines.push(`✅ ลงผลในแอปแล้ว ${done.length} ราย + นัดโทรให้เซลส์ <a data-go="/finance/application">ใบยื่นไฟแนนซ์</a>`)
+    const by = Object.entries(finListBySeller(done)).filter(([s]) => s !== me)
+    for (const [s, list] of by) notifyTeam({ type: 'finance', title: `🏦 ผลไฟแนนซ์ลูกค้าของคุณ ${list.length} ราย`, body: list.join(' · '), link: '/crm/my-day', names: [s] }).catch(() => {})
+    if (by.length) saved.lines.push(`🔔 แจ้งเซลส์แล้ว: ${esc(by.map(x => x[0]).join(', '))}`)
+    saved.finCopies = finListCopies(done)
+  }
+  async function undoFinList(list) {
+    for (const u of list || []) {
+      if (u.followupId) await softDelete('followups', u.followupId).catch(() => {})
+      if (u.noteId) await softDelete('customer_notes', u.noteId).catch(() => {})
+      await undoFinBooking(u.booking)
+      if (u.id) await updateDocData('finance_applications', u.id, u.before).catch(() => {})
+    }
+    if (list?.length) { finApps = null; bkCache = null }
+  }
   // (v1.0.2905) เพิ่มลูกค้าใหม่จากเอกสารตอนกดบันทึก · เบอร์นี้เพิ่งถูกเพิ่ม (จากไฟล์ก่อนหน้า/เพื่อนร่วมทีม) → ใช้คนเดิม ไม่เพิ่มซ้ำ
   async function createFromDoc(it, saved) {
     const n = it.newCust
@@ -1192,6 +1236,7 @@ export default async function DocReaderPage(container) {
       if (it.comm) saved.lines.push(...commissionLines(it.comm).map(esc))
       if (it.blist) saved.lines.push(...bookingListLines(it.blist).map(esc))
       if (plan.blist && it.blist?.fills.length) await saveBookingFills(it.blist, saved)
+      if (it.flist) { saved.lines.push(...finListLines(it.flist).map(esc)); if (plan.finlist) await saveFinList(it, saved) }
       if (it.plates) saved.lines.push(...plateListLines(it.plates).map(esc))
       if (plan.plates && it.plates?.fill.length) await savePlates(it.plates, saved)
       // (v1.0.2643) 🎯 เป้าขาย → หน้าเป้าทั้งปี (ผู้จัดการ) · เก็บค่าเดิมไว้ยกเลิกได้
@@ -1216,7 +1261,7 @@ export default async function DocReaderPage(container) {
       if (saved.failed.length) saved.lines.push(`<span style="color:var(--warning);font-weight:700">⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')}</span> ${asked.length ? ' — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้' : ' <button class="btn btn-secondary btn-sm" data-act="retry-save">🔁 บันทึกใหม่ทั้งใบ</button>'}`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       it.saved = saved
-      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), ...(saved.links?.length ? { links: saved.links } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.logNotes?.length ? { logNotes: saved.logNotes } : {}), ...(saved.logFus?.length ? { logFus: saved.logFus } : {}), ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.tdForm?.isNew ? { tdNewId: saved.tdForm.id } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
+      if (it.histId) updateDocData(COL, it.histId, { status: 'saved', pending: null, savedTo: { programIds: saved.programIds, kbId: saved.kbId, ...(saved.taskIds?.length ? { taskIds: saved.taskIds } : {}), ...(saved.links?.length ? { links: saved.links } : {}), customerId: saved.customerId, customerName: saved.customerName, noteId: saved.noteId, tradeInId: saved.tradeInId || '', leadIds: saved.leadIds || [], ...(saved.logNotes?.length ? { logNotes: saved.logNotes } : {}), ...(saved.logFus?.length ? { logFus: saved.logFus } : {}), ...(saved.recvIds?.length ? { recvIds: saved.recvIds } : {}), ...(saved.chatFollowupId ? { chatFollowupId: saved.chatFollowupId } : {}), ...(saved.csatId ? { csatId: saved.csatId } : {}), ...(saved.complaintId ? { complaintId: saved.complaintId } : {}), ...(saved.plates?.length ? { plates: saved.plates } : {}), ...(saved.planDates?.length ? { planDates: saved.planDates } : {}), ...(saved.bkFills?.length ? { bkFills: saved.bkFills } : {}), ...(saved.budget ? { budget: saved.budget } : {}), ...(saved.finList?.length ? { finList: saved.finList } : {}), ...(saved.quoteId ? { quoteId: saved.quoteId } : {}), ...(saved.tdForm?.isNew ? { tdNewId: saved.tdForm.id } : {}), ...(saved.quoteAccept ? { quoteAccept: saved.quoteAccept } : {}), ...(saved.finResult ? { finResult: { ...saved.finResult, followupId: saved.finFollowupId || '' } } : {}), ...(saved.slip ? { slip: saved.slip } : {}), ...(saved.waitBk ? { waitBk: saved.waitBk } : {}), ...(saved.insId ? { insId: saved.insId } : {}), ...(saved.insPatch ? { insPatch: saved.insPatch } : {}), ...(saved.other ? { other: saved.other } : {}) } }).catch(() => {})
       if (!isAuto || saved.failed.length) showToast(saved.failed.length ? '⚠️ บันทึกได้บางส่วน — ดูในการ์ด' : saved.needOk.length ? '✅ บันทึกแล้ว · บางส่วนรอผู้จัดการยืนยัน' : '✅ บันทึกแล้ว', saved.failed.length ? 'warning' : 'success')
       else if (saved.close?.length) showToast(`🔁 มีแคมเปญเดิม ${saved.close.length} รายการที่รอบใหม่มาแทน — กดปิดของเดิมได้ในการ์ด`, 'info')
     } finally { it.saving = false; if (alive()) { renderItem(it); loadHistory() } }
@@ -1310,6 +1355,7 @@ export default async function DocReaderPage(container) {
     if (s.budget?.id) await updateDocData('sales_budgets', s.budget.id, s.budget.before).catch(() => {})
     if (s.quoteId) await softDelete('quotations', s.quoteId).catch(() => {})
     if (s.quoteAccept?.id) await updateDocData('quotations', s.quoteAccept.id, { status: s.quoteAccept.before, acceptedAt: null, acceptedVia: null }).catch(() => {})
+    await undoFinList(s.finList)
     await undoFinBooking(s.finResult?.booking)
     if (s.newCustId) { // (v1.0.2905) ลูกค้าที่เพิ่มจากไฟล์นี้ — มีเอกสาร/งานอื่นผูกแล้วไม่ลบ
       const used = items.some(x => x !== it && x.saved?.customerId === s.newCustId)
@@ -1516,7 +1562,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         ${priceBox(it)}
         ${accBox(it)}
         ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button>${it.cmp?.gap > 0 && r.rival.discount > 0 ? `<button class="btn btn-ghost btn-sm" data-act="rival-ask">🙏 ขอส่วนลดเพิ่ม ${Math.round(it.cmp.gap).toLocaleString('en-US')}</button>` : ''}</div></div>` : ''}
-        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.bookQuote || it.saved.bookPre ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-next">📝 ทำใบจองเลย (เติมให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
+        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${(it.saved.finCopies || []).length ? `<div class="dr-acts" style="margin-top:6px">${it.saved.finCopies.slice(0, 20).map((x, i) => `<button class="btn btn-secondary btn-sm" data-act="flcopy-${i}">📋 ข้อความถึง ${esc(x.name)}</button>`).join('')}</div>` : ''}${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.bookQuote || it.saved.bookPre ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-next">📝 ทำใบจองเลย (เติมให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}` : saveBox(it)}
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
           <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>
@@ -1626,6 +1672,11 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       opts.push(`<div class="${it.dplan.diff || it.dplan.nodate || it.dplan.missing ? 'dr-warn' : 'dr-rival'}">${deliveryPlanLines(it.dplan).map(esc).join('<br>')}</div>`)
       const ns = Object.keys(it.dplan.bySeller).length
       if (ns) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="dplan" ${plan.dplan ? 'checked' : ''}><span>🔔 แจ้งเซลส์ ${ns} คน ให้บอกลูกค้าเรื่องวันรับรถ${it.dplan.nodate ? ` + ใส่วันนัดในใบจองที่ยังว่าง ${it.dplan.nodate} ใบ` : ''}</span></label>`)
+    }
+    if (r.category === 'finance_list' && it.flist) {
+      const fl = it.flist
+      opts.push(`<div class="${fl.nocust || fl.noapp ? 'dr-warn' : 'dr-rival'}">${finListLines(fl).map(esc).join('<br>')}</div>`)
+      if (fl.ok || fl.noapp) opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="finlist" ${plan.finlist ? 'checked' : ''}><span>🏦 ${[fl.ok && `ลงผลในใบยื่น/ใบจอง ${fl.ok} ราย + นัดโทร + แจ้งเซลส์`, fl.noapp && `จดผลในแฟ้มลูกค้า ${fl.noapp} ราย`].filter(Boolean).join(' · ')}</span></label>`)
     }
     if (r.category === 'plate_list' && it.plates) {
       const pc = it.plates, ns = Object.keys(pc.bySeller).length
@@ -1829,6 +1880,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     else if (a === 'rival-undo') { it.res = undoRivalPromo(it.res); it.res.programs = it.res.programs.map(normalizeProgram).filter(p => canSeeType(p.type, isManager)); it.plan = defaultSavePlan(it.res); it.pick = new Set(it.res.programs.map((_, i) => i)); renderItem(it) }
     else if (a === 'fin-new') { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(it.saved?.finNew || {})) } catch {} navigate('/finance/application') }
     else if (a === 'save') { if (!it.saving && !it.saved) { it.saving = true; renderItem(it); saveSerial(() => { it.saving = false; return it.saved ? null : saveItem(it) }) } }
+    else if (a.startsWith('flcopy-')) copyText(it.saved?.finCopies?.[Number(a.slice(7))]?.text || '', '📋 คัดลอกแล้ว วางส่งลูกค้าได้เลย')
     else if (a === 'link-copy') copyText(linkCopy(it.res, { today })?.text || '')
     else if (a === 'link-next') {
       const nx = linkNext(it.res)
@@ -2089,6 +2141,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     await undoPlates(to.plates)
     await undoBookingFills(to.bkFills)
     await undoPlanDates(to.planDates)
+    await undoFinList(to.finList)
     if (to.tdNewId) await softDelete('test_drives', to.tdNewId).catch(() => {})
     if (to.quoteId) await softDelete('quotations', to.quoteId).catch(() => {})
     if (to.quoteAccept?.id) await updateDocData('quotations', to.quoteAccept.id, { status: to.quoteAccept.before, acceptedAt: null, acceptedVia: null }).catch(() => {})
