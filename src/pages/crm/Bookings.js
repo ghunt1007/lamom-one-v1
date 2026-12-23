@@ -49,7 +49,7 @@ import { afterSheetStatus, sheetStatusExtra, sheetStatusNote } from '../../utils
 import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } from '../../utils/afterSales.js'
 import { closeAutoLeadFollowups, closeQuoteFollowupsFor, settleAfterBooking } from '../../utils/leadFollowups.js'
 import { afterWithdraw, withdrawPatch, WITHDRAW_CATEGORIES, withdrawCategoryLabel } from '../../utils/bookingWithdraw.js'
-import { paidSlipsText, paidTotal, rejectText, confirmedSlips, waitingSlips, slipSum } from '../../utils/paySlips.js'
+import { paidSlipsText, paidTotal, rejectText, confirmedSlips, waitingSlips, slipSum, reopenPatch } from '../../utils/paySlips.js'
 import { maybeMarkCustomerDelivered, syncStockForBookings, stockStatusForBooking, customerStageAfterSave, vinOwner, releaseSwappedVin, onePerVin, markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
 import { askDeliveryIncome, needsIncome, statusDatePatch, DELIVERED_STATUSES } from '../../utils/deliveryIncome.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
@@ -1044,7 +1044,7 @@ export default async function BookingsPage(container) {
     if (quiet) {
       // ใช้ตอนวางหลายช่อง: บันทึกครบเหมือนเดิม แต่ไม่เด้งถามรายได้/แจ้งลูกค้าทีละใบ (error ส่งต่อให้คนเรียกนับ)
       const undo = isUndoDelivery(b.status, newStatus)
-      const datePatch = { ...statusDatePatch(b, newStatus, todayBangkok()), ...(undo ? undoDeliveryPatch(b) : {}) }
+      const datePatch = { ...statusDatePatch(b, newStatus, todayBangkok()), ...reopenPatch(b, newStatus), ...(undo ? undoDeliveryPatch(b) : {}) }
       await updateDocData('bookings', b.id, { status: newStatus, ...datePatch, updatedAt: new Date().toISOString() })
       b.status = newStatus
       Object.assign(b, datePatch)
@@ -1055,7 +1055,7 @@ export default async function BookingsPage(container) {
     }
     try {
       const undo = isUndoDelivery(b.status, newStatus)
-      const datePatch = { ...statusDatePatch(b, newStatus, todayBangkok()), ...(undo ? undoDeliveryPatch(b) : {}), ...extra }
+      const datePatch = { ...statusDatePatch(b, newStatus, todayBangkok()), ...reopenPatch(b, newStatus), ...(undo ? undoDeliveryPatch(b) : {}), ...extra }
       await updateDocData('bookings', b.id, { status: newStatus, ...datePatch, updatedAt: new Date().toISOString() })
       b.status = newStatus
       Object.assign(b, datePatch)
@@ -2196,6 +2196,7 @@ export default async function BookingsPage(container) {
         }
         // เพิ่งเปลี่ยนเป็นส่งมอบแล้ว/ตัดตัวเลข แต่เว้นวันที่ไว้ → เติมวันนี้ (ไม่งั้นไม่ถูกนับยอดของเดือนไหนเลย)
         if (data.status !== existing?.status) Object.assign(data, statusDatePatch(data, data.status, todayBangkok()))
+        if (isEdit) Object.assign(data, reopenPatch(existing, data.status))
         const undo = isEdit && isUndoDelivery(existing.status, data.status)
         if (undo) Object.assign(data, undoDeliveryPatch({ ...existing, actualDeliveryDate: data.actualDeliveryDate ?? existing.actualDeliveryDate }))
         btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'

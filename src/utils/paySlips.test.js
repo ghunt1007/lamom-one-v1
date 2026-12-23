@@ -71,3 +71,17 @@ it('(2855) หา <ชื่อ> บอกยอดที่ต้องเก�
   expect(depositLine(b).split('\n')).toEqual(['💸 รับแล้ว 55,000 บาท (2 ครั้ง): ✅ การเงินยืนยันแล้ว', '💵 เก็บเงินวันรับรถ ฿95,000 (รับแล้ว ฿55,000)'])
   expect(depositLine({ ...b, status: 'ถอนจอง' })).toBe('')
 })
+it('(2857) ใบที่ถอนแล้วเปิดกลับ: เงินที่คืน/ย้ายไปแล้วไม่นับ เงินที่ยังไม่คืนยังอยู่', async () => {
+  const { reopenPatch, paidTotal } = await import('./paySlips.js')
+  const { sheetStatusExtra } = await import('./sheetStatusSync.js')
+  const w = { ...B, status: 'ถอนจอง', paymentVerifyStatus: 'ยืนยันแล้ว', paidSlips: [S1, S2] }, to = 'ยอดจองคงค้าง'
+  expect(paidTotal({ ...w, ...reopenPatch({ ...w, refundStatus: 'รอคืนเงิน' }, to) })).toBe(155000)
+  for (const x of [{ refundStatus: 'คืนเงินแล้ว' }, { depositRefunded: 'Y' }, { moveMoney: false, newBookingNo: 'B2' }]) {
+    const p = reopenPatch({ ...w, ...x }, to)
+    expect(p).toMatchObject({ paidSlips: [], refundStatus: '', newBookingNo: '' })
+    expect(confirmedSlips({ ...w, ...x, ...p })).toEqual([])
+  }
+  expect(reopenPatch(w, 'ถอนจอง')).toEqual({}); expect(reopenPatch(B, 'รอรถ')).toEqual({})
+  const s = sheetStatusExtra({ ...w, depositRefunded: 'Y' }, { status: to, depositRefunded: 'N' })
+  expect(s.paidSlips).toEqual([]); expect('depositRefunded' in s).toBe(false)
+})

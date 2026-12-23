@@ -6,6 +6,7 @@ import { scheduleAfterSales, undoDelivery, undoDeliveryPatch, isUndoDelivery } f
 import { afterWithdraw, WIN_BACK_DAYS } from './bookingWithdraw.js'
 import { addDays } from './customerFollowups.js'
 import { todayBangkok } from './format.js'
+import { reopenPatch } from './paySlips.js'
 
 const RECENT_DAYS = 14
 /** ถอนจองไม่เกิน 14 วัน (ไม่มีวันที่ = เพิ่งถอน) → ยังควรโทรตามกลับ · ใบเก่าที่คีย์ย้อนหลังไม่สร้างนัด */
@@ -16,7 +17,10 @@ export function recentWithdraw(b, today = todayBangkok()) {
 
 /** ช่องที่ต้องบันทึกเพิ่มพร้อมค่าจาก Sheet (กลับจากส่งมอบแล้ว → ล้างวันส่งมอบที่ผิด ถ้า Sheet ไม่ได้ให้วันใหม่มา) */
 export function sheetStatusExtra(existing, patch, today = todayBangkok()) {
-  if (!patch?.status || !isUndoDelivery(existing?.status, patch.status)) return {}
+  if (!patch?.status) return {}
+  // (v1.0.2857) ถอนจองแล้วเปิดกลับ: ล้างเรื่องคืนเงินเก่า ยกเว้นช่องที่ Sheet ส่งค่ามาเอง
+  const reopen = Object.fromEntries(Object.entries(reopenPatch(existing, patch.status)).filter(([k]) => !(k in patch)))
+  if (!isUndoDelivery(existing?.status, patch.status)) return reopen
   return { ...undoDeliveryPatch(existing, today), ...(patch.actualDeliveryDate ? { actualDeliveryDate: patch.actualDeliveryDate } : {}) }
 }
 

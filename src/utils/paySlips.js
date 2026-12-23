@@ -96,3 +96,17 @@ export function moveMoneyPatch(o, nb) {
   else if (paid.length) Object.assign(out, { paymentVerifyStatus: OK, paymentVerifiedAt: nb?.paymentVerifiedAt || o.paymentVerifiedAt || '', paymentSlip: paid[paid.length - 1] })
   return out
 }
+
+/**
+ * (v1.0.2857) ใบที่ถอนไปแล้วเปิดกลับมาใหม่ → ล้างเรื่องคืนเงินเก่า · เงินที่คืนลูกค้าหรือย้ายไปใบอื่นแล้วไม่นับว่ารับไว้ในใบนี้อีก
+ * ไม่งั้นเอกสารจะหักเงินที่ไม่มีอยู่จริง และถ้าถอนอีกรอบระบบจะคิดว่าคืนเงินแล้ว
+ */
+export function reopenPatch(b, newStatus) {
+  if (b?.status !== 'ถอนจอง' || !newStatus || ['ถอนจอง', 'ยกเลิก'].includes(newStatus)) return {}
+  const refunded = b.refundStatus === 'คืนเงินแล้ว' || String(b.depositRefunded || '').trim().toUpperCase() === 'Y'
+  const moved = b.moveMoney === false && !!b.newBookingNo // moveMoney() ตั้งเป็น false หลังย้ายสำเร็จ
+  return {
+    refundStatus: '', depositRefunded: '', refundAmount: 0, refundDeduct: 0, refundedAt: '', newBookingNo: '', moveMoney: null,
+    ...(refunded || moved ? { paymentVerifyStatus: '', paymentVerifiedAt: '', paymentSlip: null, slipsWait: [], paidSlips: [] } : {}),
+  }
+}
