@@ -3,6 +3,7 @@
 // 2) บนเว็บดีลเลอร์ (ล็อกอินอยู่) กดปุ่ม → คัดลอกใบจองของตัวเอง
 // 3) กลับมาหน้านี้ วางข้อมูล → ดูสรุป → ยืนยันบันทึก (ผูกใบจองเดิม/สร้างใบจองใหม่/เติมช่องที่ว่าง)
 // ไม่เก็บรหัสผ่าน ไม่ล็อกอินแทน ไม่ส่งข้อมูลลูกค้าผ่านเซิร์ฟเวอร์อื่น
+import { customerIndex } from '../../utils/custIndex.js'
 import { settleAfterBooking } from '../../utils/leadFollowups.js'
 import { listAllDocs, listDocs, createDoc, updateDocData } from '../../core/db.js'
 import { showToast, getState } from '../../core/store.js'
@@ -169,17 +170,17 @@ export default async function DeepalPortalPage(container) {
         }
         if (creates.length) {
           const companyId = companyForBrand('DEEPAL', companies.filter(c => !c.deleted), myEffectiveCompanyId(), brandCompanyMap(bookings))
-          const byPhone = new Map(customers.filter(c => !c.deleted && c.phone).map(c => [String(c.phone).replace(/\D/g, ''), c]))
+          const custIdx = customerIndex(customers)
           for (const m of creates) {
             try {
               let customerId = null
               if (m.phone) {
-                const ex = byPhone.get(m.phone)
-                if (ex) customerId = ex.id
+                const ex = custIdx.find(m)
+                if (ex) { customerId = ex.c.id; if (ex.fill) { await updateDocData('customers', customerId, ex.fill).catch(() => {}); Object.assign(ex.c, ex.fill); custIdx.add(ex.c) } }
                 else {
                   const cd = newCustomerDoc({ ...m, status: 'ยอดจองคงค้าง', source: '' }, { companyId })
                   customerId = await createDoc('customers', { ...cd, importedFromExcel: false, importedFromDealerPortal: true })
-                  byPhone.set(m.phone, { id: customerId })
+                  custIdx.add({ id: customerId, phone: m.phone })
                   newCust++
                 }
               }

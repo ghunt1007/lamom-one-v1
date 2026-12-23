@@ -1,3 +1,4 @@
+import { customerIndex } from '../../utils/custIndex.js'
 import { isCashBooking } from '../../utils/finance.js'
 import { attachWaitingDocs } from '../../utils/waitingDocs.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
@@ -293,7 +294,7 @@ export default async function BookingsPage(container) {
         confirmText: `✅ ยืนยันนำเข้า ${total} รายการ`,
         footer: total ? '' : '<span style="font-size:0.8rem;color:var(--text-muted)">ข้อมูลในไฟล์ตรงกับในระบบหมดแล้ว ไม่มีอะไรต้องนำเข้า</span>',
         onConfirm: total ? async () => {
-          const custByPhone = new Map(customers.filter(c => c.phone).map(c => [String(c.phone).replace(/\D/g, ''), c]))
+          const custIdx = customerIndex(customers)
           let created = 0, updated = 0, newCustomers = 0, errors = 0
           const after = { followups: 0, winBack: 0 }
           for (const m of creates) {
@@ -301,11 +302,11 @@ export default async function BookingsPage(container) {
               const companyId = companyForBrand(m.brand, companies, myEffectiveCompanyId(), learned)
               let customerId = null
               if (m.phone) {
-                const ex = custByPhone.get(m.phone)
-                if (ex) customerId = ex.id
+                const ex = custIdx.find(m)
+                if (ex) { customerId = ex.c.id; if (ex.fill) { await updateDocData('customers', customerId, ex.fill).catch(() => {}); Object.assign(ex.c, ex.fill); custIdx.add(ex.c) } }
                 else {
                   customerId = await createDoc('customers', newCustomerDoc(m, { companyId }))
-                  custByPhone.set(m.phone, { id: customerId, phone: m.phone })
+                  custIdx.add({ id: customerId, phone: m.phone })
                   newCustomers++
                 }
               }

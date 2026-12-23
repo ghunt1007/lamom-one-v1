@@ -316,7 +316,9 @@ export async function reconcileFromBuffer(buffer, { name = '', modifiedAt = null
               // ลูกค้าเดิมที่ยังเป็น Lead/Prospect → ขยับเป็นจองแล้ว/ส่งมอบแล้วตามไฟล์
               const want = m.status === 'ส่งมอบแล้ว' ? 'delivered' : m.status === 'ถอนจอง' ? null : 'booking'
               const stagePatch = want && cust?.stage !== want && cust?.stage !== 'delivered' ? { stage: want, stageChangedAt: now, ...unlostPatch(cust, now) } : {}
-              await updateDocData('customers', customerId, { bookingId: id, ...stagePatch }).catch(() => {})
+              const fill = cust && !normPhone(cust.phone) && normPhone(m.phone) ? { phone: m.phone } : {} // (v1.0.2845) จับคู่ด้วยชื่อ แฟ้มเดิมไม่มีเบอร์ → เติมเบอร์จาก Sheet
+              if (fill.phone) cust.phone = m.phone
+              await updateDocData('customers', customerId, { bookingId: id, ...stagePatch, ...fill }).catch(() => {})
             }
             await settleAfterBooking({ ...m, customerId, id })
             if (m.status === 'ส่งมอบแล้ว') after.followups += await scheduleAfterSales({ ...newBookingDoc(m, { companyId, customerId }), id })
