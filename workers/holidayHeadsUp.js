@@ -9,10 +9,11 @@ function label(ymd) {
 }
 
 import { isOpenBooking } from '../src/utils/bookingStatus.js'
+import { closedClash } from '../src/utils/closedDay.js'
 
 // holidays = [{ date, name, type, showroomOpen, deleted }] · คืนอาร์เรย์บรรทัด (ว่าง = ไม่มีวันหยุดใกล้ๆ)
 // bookings (ไม่บังคับ) → ใบจองที่ยังไม่ส่งมอบแต่นัดส่งมอบตรงวันหยุดธนาคาร (เงินไฟแนนซ์/โอนเข้าไม่ได้วันนั้น)
-export function holidayHeadsUp(holidays = [], today, { days = 3, includeToday = false, bookings = null } = {}) {
+export function holidayHeadsUp(holidays = [], today, { days = 3, includeToday = false, bookings = null, drives = null, appts = null, service = null } = {}) {
   if (!today) return []
   const by = new Map()
   for (const h of holidays || []) {
@@ -37,11 +38,17 @@ export function holidayHeadsUp(holidays = [], today, { days = 3, includeToday = 
   const shutDays = new Set([...by].filter(([d, hs]) => rows.some(r => r.d === d) && hs.some(h => h.showroomOpen === false)).map(([d]) => d)) // (v1.0.2998)
   const onShut = (bookings || []).filter(b => b && !b.deleted && isOpenBooking(b) && shutDays.has(String(b.deliveryDate || '').slice(0, 10)))
   const onHol = (bookings || []).filter(b => b && !b.deleted && isOpenBooking(b) && bankDays.has(String(b.deliveryDate || '').slice(0, 10)))
+  // (v1.0.3054) นัดทดลองขับ / นัดมาโชว์รูม / นัดเข้าศูนย์ ตรงวันที่โชว์รูมปิด (เดิมเตือนแค่นัดส่งมอบ)
+  let other = []
+  try { other = shutDays.size ? closedClash(new Map([...shutDays].map(d => [d, ''])), { drives: drives || [], appts: [...(appts || []), ...(service || []).map(a => ({ ...a, purpose: 'service' }))] }) : [] } catch {}
+  const svc = new Set((service || []).filter(a => a && !a.deleted).map(a => String(a.date || '').slice(0, 10) + '|' + String(a.custName || '')))
+  const otherTxt = other.slice(0, 4).map(x => `${x.what === 'มาโชว์รูม' && svc.has(x.date + '|' + x.name) ? 'เข้าศูนย์' : x.what} ${String(x.name).trim()} (${label(x.date)}${x.time ? ' ' + x.time : ''})`).join(', ')
   return [
     `🎌 วันหยุด: ${rows.map(r => r.text).join(' · ')}`,
     ...(bankSoon ? ['   ธนาคาร/ไฟแนนซ์ปิด — เบิกเงิน ยื่นไฟแนนซ์ และส่งมอบที่ต้องรอเงินเข้า เคลียร์ให้จบก่อนวันหยุด'] : []),
     ...(onHol.length ? [`   ⚠️ นัดส่งมอบตรงวันหยุดธนาคาร ${onHol.length} ใบ: ${onHol.slice(0, 3).map(b => `${String(b.custName || 'ไม่ระบุชื่อ').trim()} (${label(String(b.deliveryDate).slice(0, 10))}${b.status ? ' · ' + b.status : ''})`).join(', ')}${onHol.length > 3 ? ` และอีก ${onHol.length - 3} ใบ` : ''} — เช็กเงินเข้าก่อนวันหยุด`] : []),
     ...(onShut.length ? [`   🚪 นัดส่งมอบตรงวันที่โชว์รูมปิด ${onShut.length} ใบ: ${onShut.slice(0, 3).map(b => `${String(b.custName || 'ไม่ระบุชื่อ').trim()} (${label(String(b.deliveryDate).slice(0, 10))})`).join(', ')}${onShut.length > 3 ? ` และอีก ${onShut.length - 3} ใบ` : ''} — ควรโทรเลื่อน`] : []),
+    ...(other.length ? [`   🚪 นัดลูกค้าตรงวันที่โชว์รูมปิด ${other.length} นัด: ${otherTxt}${other.length > 4 ? ` และอีก ${other.length - 4} นัด` : ''} — ควรโทรเลื่อน`] : []),
   ]
 }
 

@@ -3745,7 +3745,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     '─────────────────────',
     '',
     // (v1.0.2419) วันหยุดพรุ่งนี้–3 วันข้างหน้า → เตือนเคลียร์งานธนาคารก่อน
-    ...(() => { try { const h = holidayHeadsUp(data.holidays, today, { bookings: data.bookings }); return h.length ? [...h, ''] : [] } catch { return [] } })(),
+    ...(() => { try { const h = holidayHeadsUp(data.holidays, today, { bookings: data.bookings, drives: data.testDrives, appts: data.appointments, service: data.serviceAppts }); return h.length ? [...h, ''] : [] } catch { return [] } })(),
     ...(() => { try { const l = [yearEndPushLine(data.bookings, data.budgets, today), data.stockAudits ? stockCountLine(data.stockAudits, today) : null].filter(Boolean); return l.length ? [...l, ''] : [] } catch { return [] } })(),
     '👥 LEADS',
     `  • Lead ใหม่วันนี้: ${newLeadsToday} ราย`,
@@ -4394,7 +4394,7 @@ export function buildMorningReminder(data, opts) {
   const swing = swingMorningLines(data.bookings, today)
   const prep = deliveryPrepMorningLines(data.bookings, today)
   let holLines = []
-  try { holLines = holidayHeadsUp(data.holidays, today, { includeToday: true, bookings: data.bookings }) } catch {}
+  try { holLines = holidayHeadsUp(data.holidays, today, { includeToday: true, bookings: data.bookings, drives: data.testDrives, appts: data.appointments, service: data.serviceAppts }) } catch {}
   // (v1.0.2456) 1–15 ม.ค.: รถปีเก่าที่ยังพร้อมขาย (ปีรถ < ปีนี้) — เร่งระบายก่อนลูกค้าต่อราคา
   try { const oy = oldYearStockLine(data.vehicles, today); if (oy) holLines = [...holLines, oy] } catch {}
   try { const rp = rivalPromoNewLine((data.rivalDocs || []).filter(d => d && !d.deleted), today); if (rp) holLines = [...holLines, rp] } catch {} // (v1.0.2690)

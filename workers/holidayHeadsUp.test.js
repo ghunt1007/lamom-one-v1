@@ -61,3 +61,20 @@ describe('v1.0.2450 holiday note on LINE appointments', () => {
     expect(holidayNoteFor(hs, '2027-01-04')).toBeNull(); expect(holidayNoteFor(hs, '2027-05-01')).toBeNull(); expect(holidayNoteFor(null, '2027-01-01')).toBeNull()
   })
 })
+
+describe('holidayHeadsUp closed-day appointments (v1.0.3054)', () => {
+  it('lists test drives, showroom visits and service appointments on closed days', () => {
+    const hol = [{ date: '2027-01-01', name: 'วันขึ้นปีใหม่', type: 'national', showroomOpen: false }]
+    const l = holidayHeadsUp(hol, '2026-12-30', {
+      drives: [{ date: '2027-01-01', time: '10:00', customerName: 'คุณเอ', staff: 'ต้น', status: 'scheduled' }, { date: '2027-01-01', customerName: 'คุณยกเลิก', status: 'cancelled' }],
+      appts: [{ date: '2027-01-01', custName: 'คุณบี', status: 'scheduled' }],
+      service: [{ date: '2027-01-01', time: '09:00', custName: 'คุณซี', status: 'booked' }],
+    })
+    const t = l.join('\n')
+    expect(t).toMatch(/🚪 นัดลูกค้าตรงวันที่โชว์รูมปิด 3 นัด/)
+    expect(t).toMatch(/ทดลองขับ คุณเอ/)
+    expect(t).toMatch(/มาโชว์รูม คุณบี/)
+    expect(t).toMatch(/เข้าศูนย์ คุณซี/)
+    expect(t).not.toMatch(/คุณยกเลิก/)
+  })
+})
