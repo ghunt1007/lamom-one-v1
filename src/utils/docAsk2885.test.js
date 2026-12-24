@@ -6,7 +6,7 @@ describe('v1.0.2885 ถามเรื่องเอกสารที่โย
   it('เข้าใจคำถาม', () => {
     for (const [q, r] of [['ใบเสนอร้านอื่นเดือนนี้มีกี่ใบ', { mode: 'rival', day: 'month' }], ['ลูกค้าได้ราคาคู่แข่งเท่าไหร่', { mode: 'rival' }], ['เมื่อวานมีสลิปเข้ากี่ใบ', { mode: 'list', cat: 'payment_slip', day: 'yesterday' }],
       ['ใครโยนเอกสารเข้ามาบ้าง', { mode: 'list', day: 'today' }], ['อ่านเอกสารยังไง', { mode: 'help' }], ['โยนเอกสารตรงไหน', { mode: 'help' }], ['แคมเปญที่เพิ่งเข้ามา', { mode: 'latest', cat: 'campaign' }]]) expect(S(q), q).toMatchObject({ kind: 'docask', ...r })
-    expect(S('ใครยังไม่ส่งบัตรประชาชน')).toEqual({ kind: 'findocswho' })
+    expect(S('ใครยังไม่ส่งบัตรประชาชน')).toEqual({ kind: 'findocswho', doc: 'บัตรประชาชน' })
     expect(custAsk('วิภามีบัตรประชาชนหรือยัง')).toMatchObject({ topic: 'docs' })
     for (const q of ['ใบเสนอเดือนนี้มีกี่ใบ', 'ใครส่งสลิปแล้วบ้าง', 'ส่งเอกสารให้วิภา', 'วิภาส่งเอกสารอะไรมาแล้ว']) expect(S(q)?.kind, q).not.toBe('docask')
   })

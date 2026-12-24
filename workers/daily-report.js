@@ -130,7 +130,7 @@ import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuo
 import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
-import { parseAheadSpec } from '../src/utils/aheadBrief.js'
+import { parseAheadSpec, spanRange } from '../src/utils/aheadBrief.js'
 import { afterCallMessage } from '../src/utils/afterCallMsg.js'
 import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, finConditional, bankNamed, bankResults, appsOfBank, finStageFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc, aiDocsHaveLines, aiDocsReadyNoApp } from '../src/utils/finDocList.js'
 import { journeyText } from '../src/utils/salesBoost.js'
@@ -1639,7 +1639,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || (env.LINE_TARGET_ID || await readLineTarget(env, accessToken)) === userId) { // (v1.0.2874) เจ้าของ = ทั้งทีม
         try {
           const { data, today } = await buildMorningData(env, accessToken)
-          reply = clipLine(buildWeekText(data, me?.name || '', today, cmd.mode))
+          reply = clipLine(buildWeekText(data, me?.name || '', today, cmd.mode, cmd.span))
         } catch { reply = '⚠️ ดึงตารางนัดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'tasks') {
@@ -2935,7 +2935,7 @@ export function parseLineCommand(text) {
   // (v1.0.2040) "สรุปวันนี้ของฉัน" / "วันนี้ฉันทำอะไรไปบ้าง" → ผลงานวันนี้ของคนถาม
   { const md = t.length <= 40 && isMyDayDoneQuestion(t); if (md) return md === 'week' ? { type: 'mydone', week: true } : { type: 'mydone' } }
   // (v1.0.2027) "นัดสัปดาห์นี้" / "งาน 7 วันข้างหน้า" / "สัปดาห์หน้ามีนัดอะไรบ้าง" → ตารางนัดรายวัน
-  { const a = t.length <= 60 ? parseAheadSpec(t) : null; if (a && a.mode !== 'tomorrow') return { type: 'week', mode: a.mode } }
+  { const a = t.length <= 60 ? parseAheadSpec(t) : null; if (a && a.mode !== 'tomorrow') return { type: 'week', mode: a.mode, ...(a.mode === 'span' ? { span: a } : {}) } }
   // เซลส์ขอดูงานค้างของตัวเองตอนไหนก็ได้ (ไม่ต้องรอ 9 โมง)
   // (v1.0.1702) ศูนย์บัญชาการ: "งานค้างรายฝ่าย" / "งานค้างฝ่ายการเงิน" / "ฝ่ายสต็อกค้างอะไร"
   { const z = t.replace(/\s+/g, '')
@@ -7605,11 +7605,12 @@ async function lineAgenda(env, accessToken, dayKey) {
 }
 // คำสั่ง "พรุ่งนี้" — นัดติดตาม/ส่งมอบ/ทดลองขับของเซลส์คนนี้ในวันพรุ่งนี้ (เทียบชื่อแบบเดียวกับเตือน 9 โมง)
 // (v1.0.2027) ตารางนัด 7 วัน (สัปดาห์นี้ = วันนี้ + 6 วัน · สัปดาห์หน้า = จันทร์–อาทิตย์ถัดไป) แยกรายวัน เรียงตามเวลา
-export function buildWeekText(data, name, today, mode = 'week') {
+export function buildWeekText(data, name, today, mode = 'week', spanSpec = null) {
+  const span = mode === 'span' && spanSpec ? spanRange(spanSpec, today) : null // (v1.0.2951)
   const add = (ymd, n) => { const d = new Date(ymd + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
   const dowN = ymd => new Date(ymd + 'T00:00:00Z').getUTCDay()
-  const from = mode === 'nextweek' ? add(today, ((8 - dowN(today)) % 7) || 7) : today
-  const to = add(from, 6)
+  const from = span ? span.from : mode === 'nextweek' ? add(today, ((8 - dowN(today)) % 7) || 7) : today
+  const to = span ? span.to : add(from, 6)
   const me = normSalesName(name)
   const team = !name // (v1.0.2874) เจ้าของ = นัดทั้งทีม + บอกชื่อเซลส์
   const isMe = n => team || normSalesName(n) === me
@@ -7621,12 +7622,13 @@ export function buildWeekText(data, name, today, mode = 'week') {
     ...alive(data.appointments).filter(a => inR(a.date) && APPT_OPEN.includes(a.status || 'scheduled') && isMe(a.salesperson)).map(a => ({ w: a.salesperson, d: inR(a.date), t: a.time || '', ic: '🏬', n: `${a.custName || 'ลูกค้า'}${a.interestedIn ? ` (${a.interestedIn})` : ''}` })),
     ...alive(data.bookings).filter(b => inR(b.deliveryDate) && b.status !== 'ส่งมอบแล้ว' && !CANCELLED_STATUSES.includes(b.status) && isMe(b.salesName)).map(b => ({ w: b.salesName, d: inR(b.deliveryDate), t: b.deliveryTime || '', ic: '🚗', n: `ส่งมอบ ${b.custName || 'ลูกค้า'}${b.model ? ` (${b.model})` : ''}` })),
   ].sort((a, b) => a.d.localeCompare(b.d) || String(a.t || '99').localeCompare(String(b.t || '99')))
-  const label = mode === 'nextweek' ? 'สัปดาห์หน้า' : '7 วันนี้'
+  const range = from === to ? '' : `(${formatThaiDate(from)}–${formatThaiDate(to)})`
+  const label = span ? (from === to ? ` ${formatThaiDate(from)} ` : span.label) : mode === 'nextweek' ? 'สัปดาห์หน้า' : '7 วันนี้'
   // นัดโทรที่เลยกำหนดมาแล้ว (สัปดาห์นี้เท่านั้น) — เตือนบรรทัดเดียว
-  const overdue = mode === 'nextweek' ? 0 : alive(data.followups).filter(f => f.status === 'pending' && String(f.dueDate || '').slice(0, 10) && String(f.dueDate).slice(0, 10) < today && isMe(f.salesperson)).length
-  if (!items.length) return `📅 ${label} (${formatThaiDate(from)}–${formatThaiDate(to)}) ยังไม่มีนัด${team ? 'ทั้งทีม' : `ของ "${name}"`} ครับ${overdue ? `\n⚠️ นัดโทรเลยกำหนด ${overdue} ราย — พิมพ์ "งาน"` : ''}\nนัดลูกค้า: นัดวิภา พรุ่งนี้ บ่าย 2`
+  const overdue = mode !== 'week' ? 0 : alive(data.followups).filter(f => f.status === 'pending' && String(f.dueDate || '').slice(0, 10) && String(f.dueDate).slice(0, 10) < today && isMe(f.salesperson)).length
+  if (!items.length) return `📅 ${label} ${range} ยังไม่มีนัด${team ? 'ทั้งทีม' : `ของ "${name}"`} ครับ${overdue ? `\n⚠️ นัดโทรเลยกำหนด ${overdue} ราย — พิมพ์ "งาน"` : ''}\nนัดลูกค้า: นัดวิภา พรุ่งนี้ บ่าย 2`.replace(/ {2,}/g, ' ')
   const DOW = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.']
-  const out = [`📅 ตารางนัด${label}${team ? 'ทั้งทีม' : 'ของคุณ'} (${formatThaiDate(from)}–${formatThaiDate(to)}) · ${items.length} รายการ`]
+  const out = [`📅 ตารางนัด${label}${team ? 'ทั้งทีม' : 'ของคุณ'} ${range} · ${items.length} รายการ`.replace(/ {2,}/g, ' ')]
   let cur = '', shown = 0
   for (const it of items) {
     if (shown >= 40) { out.push(`…และอีก ${items.length - shown} รายการ (ดูในแอป หน้า ปฏิทินงาน)`); break }
