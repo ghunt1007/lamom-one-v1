@@ -1103,6 +1103,9 @@ export async function lineDocCommand(env, token, cmd, deps) {
     const m = matchDocCustomer(custs, res.customer, who.isOwner ? '' : who.name)
     if (cmd.custQ) {
       const r = pickByQuery(custs, cmd.custQ, who.isOwner ? '' : who.name)
+      // (v1.0.2980) พิมพ์เบอร์ใหม่ + เอกสารมีชื่อ → ปุ่มเพิ่มลูกค้าใหม่ (เพิ่มแล้วมีปุ่ม 📎 ใส่แฟ้มเลย ต่อให้)
+      const nc = !r.one && !r.list.length && res.customer?.name ? docNewCustomer({ ...res, customer: { ...res.customer, phone: cmd.custQ } }, null) : null
+      if (nc) return { text: `❓ ยังไม่มีเบอร์ ${nc.phone} ในระบบ — เอกสารนี้ชื่อ ${nc.name}\n➕ แตะเพิ่มเป็นลูกค้าใหม่ แล้วแตะ 📎 ใส่แฟ้มเลย`, quick: [{ label: '➕ เพิ่มลูกค้าใหม่', text: `ลีดใหม่ ${nc.name} ${nc.phone}` }] }
       if (!r.one) return { text: r.list.length ? `🤔 "${cmd.custQ}" ตรงหลายคน — แตะเลือก:\n${r.list.map((x, i) => `${i + 1}. ${custName(x)}${x.phone ? ` · ${String(x.phone).replace(/\D/g, '').slice(-4).padStart(10, 'x')}` : ''}`).join('\n')}` : `❓ ไม่พบลูกค้า "${cmd.custQ}" — ลองพิมพ์เบอร์ หรือเพิ่มก่อน: "ลีดใหม่ ชื่อ เบอร์"`,
         quick: r.list.filter(x => String(x.phone || '').replace(/\D/g, '').length >= 9).map((x, i) => ({ label: `✅ ${i + 1}. ${custName(x)}`.slice(0, 20), text: `บันทึกเอกสาร ${cmd.code} ของ ${String(x.phone).replace(/\D/g, '')}` })) }
       cust = r.one
