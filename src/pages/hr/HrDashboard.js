@@ -1,5 +1,6 @@
 import { listLive, seedDemoData, updateDocData } from '../../core/db.js'
 import { ssoRegList } from '../../utils/ssoReg.js'
+import { probationList } from '../../utils/probation.js'
 import { showToast } from '../../core/store.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { navigate } from '../../core/router.js'
@@ -115,6 +116,11 @@ export default async function HrDashboard(container) {
       alerts.push({ type: 'warning', icon: '⚠️', nav: '/hr/leave', msg: `รออนุมัติใบลา ${pendingLeaves.length} ใบ — ${names}${pendingLeaves.length > 3 ? ` และอีก ${pendingLeaves.length - 3} คน` : ''}` })
     }
     if (endingProbation.length) alerts.push({ type: 'primary', icon: 'ℹ️', nav: '/hr/staff', msg: `พนักงานทดลองงาน ${endingProbation.length} คน ครบ 3 เดือนภายใน 7 วันนี้` })
+    // (v1.0.3015) ทดลองงานใกล้ครบ 120 วัน (เลิกจ้างหลังจากนี้ต้องจ่ายค่าชดเชย 30 วัน + ต้องบอกล่วงหน้า 1 รอบจ่าย)
+    const dmy = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
+    probationList(staff, todayBangkok()).forEach(x => alerts.push(x.passed120
+      ? { type: 'warning', icon: '⏳', nav: '/hr/staff', msg: `${escHtml(x.name)} ทำงานครบ 120 วันแล้ว (${dmy(x.day120)}) แต่ยังเป็น "ทดลองงาน" — บรรจุ/อัปเดตสถานะ · ถ้าเลิกจ้างตอนนี้ต้องจ่ายค่าชดเชย 30 วัน` }
+      : { type: x.leftDecide < 0 ? 'danger' : 'warning', icon: '⏳', nav: '/hr/staff', msg: `${escHtml(x.name)} ทดลองงานครบ 120 วัน ${dmy(x.day120)} (อีก ${x.left120} วัน) — ${x.leftDecide < 0 ? 'เลยเวลาบอกล่วงหน้า 1 รอบจ่ายแล้ว' : `ควรตัดสินใจภายใน ${dmy(x.decideBy)}`} · ไม่ผ่านต้องแจ้งก่อนครบ 120 วัน ไม่งั้นต้องจ่ายค่าชดเชย` }))
     if (activeStaffCount > 0 && paidThisMonth >= activeStaffCount) alerts.push({ type: 'success', icon: '✅', nav: '/finance/payroll', msg: 'จ่ายเงินเดือนเดือนนี้เสร็จแล้ว' })
     alertsEl.innerHTML = alerts.length
       ? alerts.map(a => `<div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">${a.icon} ${a.msg}</div>`).join('')
