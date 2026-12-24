@@ -3,6 +3,7 @@
 // 📥 โยนเอกสารให้ AI ในแอป (src/pages/ai/DocReader.js): แคมเปญ → ศูนย์แคมเปญ · ความรู้ → LAMI จำ · เอกสารลูกค้า → แฟ้มลูกค้า
 // ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
+import { guarSavedLine } from '../src/utils/finCond.js'
 import { docNextAsk } from '../src/utils/docNextAsk.js'
 import { renewalCopy } from '../src/utils/insuranceRenewal.js'
 import { offersFromInsurance, offerDoc, sameOffer } from '../src/utils/insOffer.js'
@@ -1229,7 +1230,13 @@ export async function lineDocCommand(env, token, cmd, deps) {
     if (!other) Object.assign(patch, lastNameFill(res.category, res.customer, c) || {}) // (v1.0.2705)
     if (Object.keys(patch).length && await wPatch(env, token, 'customers', c.id, patch, now)) { savedTo.filled = Object.keys(patch); Object.assign(c, patch) }
     lines.push(`🪪 บันทึกในแฟ้ม ${name}${patch.lastName ? ` · เติมนามสกุล ${patch.lastName}` : ''}${patch.occupation ? ` · อาชีพ ${patch.occupation}` : ''}${patch.monthlyIncome ? ` · รายได้ ${patch.monthlyIncome.toLocaleString('en-US')}` : ''}${patch.monthlyDebt ? ` · ผ่อนอยู่เดิม ${patch.monthlyDebt.toLocaleString('en-US')}/เดือน` : ''}${patch.birthDate ? ` · 🎂 ${patch.birthDate.slice(8, 10)}/${patch.birthDate.slice(5, 7)}` : ''}${patch.interestedModel ? ` · รุ่น ${patch.interestedModel}` : ''}${patch.interestedColor ? ` · สี ${patch.interestedColor}` : ''}${patch.budget ? ` · งบ ${Number(patch.budget).toLocaleString('en-US')}` : ''}${patch.temperature ? ` · ${HEAT[patch.temperature] || patch.temperature}` : ''}`)
-    if (other) { lines.push(otherPersonLine(other, name)); savedTo.other = other }
+    if (other) {
+      lines.push(otherPersonLine(other, name)); savedTo.other = other
+      if (res.category === 'customer_doc') { // (v1.0.2983) ผู้ค้ำคนนี้ยังขาดเอกสารอะไร
+        const [ds, as] = await Promise.all([runQuery(env, token, 'ai_documents', 'createdAt', 'DESCENDING', 300, ['category', 'status', 'title', 'savedTo', 'deleted']).catch(() => []), runQuery(env, token, 'finance_applications', null, null, 2000, ['customerId', 'status', 'bank', 'note', 'deleted']).catch(() => [])])
+        const gl = guarSavedLine(c.id, other, res, ds, as); if (gl) lines.push(gl)
+      }
+    }
     // (v1.0.2671) ใบขับขี่ → ติ๊กเช็คใบขับขี่ในนัดทดลองขับที่จะถึง (เหมือนในแอป)
     if (!other && res.customer?.licenseExpiry) {
       const lp = licensePlan(res.customer, c, await runQuery(env, token, 'test_drives', 'date', 'DESCENDING', 300, ['customerId', 'phone', 'date', 'status', 'deleted']).catch(() => []), today)

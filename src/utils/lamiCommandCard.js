@@ -680,6 +680,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     else if (spec.kind === 'insured') res = m.insuredAnswer(...(await Promise.all([listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => []), listDocs('insurance_policies', [], 'endDate', 'desc', 1000).catch(() => [])])), { today })
     else if (spec.kind === 'nocost' && !(await import('./managerRole.js')).isManagerRole()) res = { n: 0, text: '🔒 เรื่องต้นทุนรถดูได้เฉพาะเจ้าของหรือผู้จัดการครับ' }
     else res = m[spec.kind === 'nocost' ? 'noCostAnswer' : 'redPlatesAnswer'](await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), { today })
+  } else if (spec.kind === 'condfin') { // (v1.0.2983)
+    const [m, apps, docs, notes, cs] = await Promise.all([import('./finCond.js'), listDocs('finance_applications', f, 'createdAt', 'desc', 1500).catch(() => []), listDocs('ai_documents', f, 'createdAt', 'desc', 500).catch(() => []), ['who', 'has'].includes(spec.m) ? listDocs('customer_notes', f, 'time', 'desc', 1500).catch(() => []) : [], customersPromise || visibleCustomersForCommands()])
+    res = m.condFinAnswer(spec, { apps: apps.filter(a => mine(a.salesperson, a)), docs, notes, customers: (cs || []).filter(c => mine(c.assignedTo, c)) })
   } else if (spec.kind === 'shortloan') { // (v1.0.2981)
     const [m, apps, bks] = await Promise.all([import('./bossAsk.js'), listDocs('finance_applications', f, 'createdAt', 'desc', 1500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])])
     res = m.shortLoanAnswer(apps.filter(a => mine(a.salesperson, a)), bks, { today })
