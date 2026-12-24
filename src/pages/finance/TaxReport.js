@@ -234,8 +234,8 @@ export default async function TaxReportPage(container) {
         <button class="btn btn-sm ${filingFilter==='all'?'btn-primary':'btn-secondary'} ff-btn" data-f="all">ทั้งหมด</button>
         ${Object.entries(FILING_STATUS).map(([k,v]) => `<button class="btn btn-sm ${filingFilter===k?'btn-'+v.color:'btn-secondary'} ff-btn" data-f="${k}">${v.label}</button>`).join('')}
       </div>
-      <div class="card" style="padding:0;overflow:hidden">
-        <div class="table-wrap"><table class="table">
+      <div class="card tbl-cards-wrap" style="padding:0;overflow:hidden">
+        <div class="table-wrap"><table class="table tbl-cards">
           <thead><tr><th>ประเภท</th><th>งวด</th><th>ครบกำหนด</th><th>ฐานภาษี</th><th>ภาษี</th><th>สถานะ</th><th></th></tr></thead>
           <tbody>
             ${filings.map(f => {
@@ -245,13 +245,13 @@ export default async function TaxReportPage(container) {
               const days = daysUntilDue(f)
               return `<tr>
                 <td><span class="badge badge-${tt?.color ?? 'secondary'}">${tt?.label ?? '-'}</span></td>
-                <td style="font-size:0.83rem">${escHtml(/^\d{4}$/.test(String(f.period)) ? 'ทั้งปี ' + (+f.period + 543) : monShort(f.period))}</td>
-                <td>
-                  <div style="font-size:0.83rem;color:${overdue ? 'var(--danger)' : days <= 3 && f.status==='pending' ? 'var(--warning)' : 'inherit'}">${formatDate(f.dueDate)}</div>
+                <td style="font-size:0.83rem" data-l="งวด">${escHtml(/^\d{4}$/.test(String(f.period)) ? 'ทั้งปี ' + (+f.period + 543) : monShort(f.period))}</td>
+                <td data-l="ครบกำหนด">
+                  <div style="display:inline;font-size:0.83rem;color:${overdue ? 'var(--danger)' : days <= 3 && f.status==='pending' ? 'var(--warning)' : 'inherit'}">${formatDate(f.dueDate)}</div>
                   ${f.status === 'pending' ? `<div style="font-size:0.7rem;color:var(--text-muted)">${overdue ? '❗ เกิน '+Math.abs(days)+' วัน' : days <= 3 ? '⚠️ อีก '+days+' วัน' : 'อีก '+days+' วัน'}</div>` : ''}
                 </td>
-                <td class="text-right" style="font-size:0.83rem">${formatCurrency(f.taxBase)}</td>
-                <td class="text-right" style="font-size:0.83rem;font-weight:700;color:var(--${tt?.color ?? 'secondary'})">${formatCurrency(f.vatAmount)}</td>
+                <td class="text-right" style="font-size:0.83rem" data-l="ฐาน">${formatCurrency(f.taxBase)}</td>
+                <td class="text-right" style="font-size:0.83rem;font-weight:700;color:var(--${tt?.color ?? 'secondary'})" data-l="ภาษี">${formatCurrency(f.vatAmount)}</td>
                 <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></td>
                 <td>
                   <div style="display:flex;gap:4px">

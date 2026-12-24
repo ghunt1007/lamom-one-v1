@@ -110,9 +110,9 @@ export default async function PayrollDetailPage(container) {
           </div>
         </div>
 
-        <div class="card" style="overflow:hidden">
+        <div class="card tbl-cards-wrap" style="overflow:hidden">
           <div style="overflow-x:auto">
-            <table style="width:100%;border-collapse:collapse;min-width:800px">
+            <table class="tbl-cards" style="width:100%;border-collapse:collapse;min-width:800px">
               <thead>
                 <tr style="border-bottom:1px solid var(--border);font-size:0.75rem;color:var(--text-muted)">
                   <th style="padding:10px 14px;text-align:left">พนักงาน</th>
@@ -136,12 +136,12 @@ export default async function PayrollDetailPage(container) {
                       <div style="font-weight:600;font-size:0.85rem">${escHtml(s.name)}</div>
                       <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(s.dept)}</div>
                     </td>
-                    <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(s.base)}</td>
-                    <td style="padding:10px 10px;text-align:right;font-size:0.82rem;color:var(--success)">${s.commission > 0 ? '+'+formatCurrency(s.commission) : '-'}</td>
-                    <td style="padding:10px 10px;text-align:right;font-size:0.82rem;color:var(--warning)">${s.bonus > 0 ? '+'+formatCurrency(s.bonus) : '-'}</td>
-                    <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${s.ot > 0 ? '+'+formatCurrency(s.ot) : '-'}</td>
-                    <td style="padding:10px 10px;text-align:right;font-size:0.82rem;color:var(--danger)">-${formatCurrency(totalDeduct)}</td>
-                    <td style="padding:10px 10px;text-align:right;font-weight:900;color:var(--success)">${formatCurrency(net)}</td>
+                    <td style="padding:10px 10px;text-align:right;font-size:0.82rem" data-l="เงินเดือน">${formatCurrency(s.base)}</td>
+                    <td style="padding:10px 10px;text-align:right;font-size:0.82rem;color:var(--success)" data-l="คอม">${s.commission > 0 ? '+'+formatCurrency(s.commission) : '<span class="tbl-empty">-</span>'}</td>
+                    <td style="padding:10px 10px;text-align:right;font-size:0.82rem;color:var(--warning)" data-l="โบนัส">${s.bonus > 0 ? '+'+formatCurrency(s.bonus) : '<span class="tbl-empty">-</span>'}</td>
+                    <td style="padding:10px 10px;text-align:right;font-size:0.82rem" data-l="OT">${s.ot > 0 ? '+'+formatCurrency(s.ot) : '<span class="tbl-empty">-</span>'}</td>
+                    <td style="padding:10px 10px;text-align:right;font-size:0.82rem;color:var(--danger)" data-l="หัก">-${formatCurrency(totalDeduct)}</td>
+                    <td style="padding:10px 10px;text-align:right;font-weight:900;color:var(--success)" data-l="สุทธิ">${formatCurrency(net)}</td>
                     <td style="padding:10px 14px;text-align:center"><span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span></td>
                     <td style="padding:10px 14px;text-align:center">
                       <div style="display:flex;gap:4px;justify-content:center">
@@ -157,12 +157,12 @@ export default async function PayrollDetailPage(container) {
               <tfoot>
                 <tr style="border-top:2px solid var(--border);font-weight:700">
                   <td style="padding:10px 14px;font-size:0.83rem">รวม (${list.length} คน)</td>
-                  <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.base,0))}</td>
-                  <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.commission,0))}</td>
-                  <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.bonus,0))}</td>
-                  <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.ot,0))}</td>
-                  <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.tax+s.sso+s.deductions+(s.loan||0),0))}</td>
-                  <td style="padding:10px 10px;text-align:right;color:var(--success)">${formatCurrency(list.reduce((a,s)=>a+netPay(s),0))}</td>
+                  <td data-l="เงินเดือน" style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.base,0))}</td>
+                  <td data-l="คอม" style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.commission,0))}</td>
+                  <td data-l="โบนัส" style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.bonus,0))}</td>
+                  <td data-l="OT" style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.ot,0))}</td>
+                  <td data-l="หัก" style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.tax+s.sso+s.deductions+(s.loan||0),0))}</td>
+                  <td data-l="สุทธิ" style="padding:10px 10px;text-align:right;color:var(--success)">${formatCurrency(list.reduce((a,s)=>a+netPay(s),0))}</td>
                   <td colspan="2"></td>
                 </tr>
               </tfoot>
