@@ -1,6 +1,7 @@
 // (v1.0.2840) 💸 ลูกค้าโอนหลายครั้ง (เงินจอง แล้วค่อยเงินดาวน์ หรือแบ่งโอน) ในใบจองใบเดียว
 // เดิมใบจองจำได้สลิปเดียว: การเงินยืนยันเงินจองแล้ว สลิปเงินดาวน์ที่ตามมาไม่เข้าคิวตรวจ และสลิปใหม่ทับสลิปที่ยังไม่ได้ตรวจ
 // ฟิลด์ใบจอง: paymentSlip = สลิปล่าสุด · slipsWait = สลิปก่อนหน้าที่ยังรอตรวจ · paidSlips = สลิปที่การเงินยืนยันแล้ว
+import { dmy } from './format.js'
 const n = v => Number(v) || 0
 const list = v => Array.isArray(v) ? v.filter(s => s && typeof s === 'object') : []
 const OK = 'ยืนยันแล้ว', WAIT = 'รอการเงินยืนยัน'
@@ -111,11 +112,21 @@ export function reopenPatch(b, newStatus) {
   }
 }
 
+/** (v1.0.2963) วิธีจ่ายที่ AI อ่านได้ → card | cheque | cashier | '' (โอน/ไม่บอก) */
+export function payMethod(v = '') {
+  const s = String(v || '').toLowerCase()
+  return /cashier|แคชเชียร์|ดราฟ|draft/.test(s) ? 'cashier' : /cheque|check|เช็ค/.test(s) ? 'cheque' : /card|บัตร|edc/.test(s) ? 'card' : ''
+}
 /**
  * (v1.0.2858) ผู้รับเงินในสลิปเป็นบัญชีบุคคล (นาย/นาง/น.ส./MR…) ไม่ใช่บัญชีบริษัท และไม่ใช่ตัวลูกค้าเอง → ข้อความเตือน · '' = ปกติ/ไม่เห็นชื่อผู้รับ
  * กันลูกค้าโอนผิดบัญชีหรือโอนเข้าบัญชีส่วนตัว
+ * (v1.0.2963) + เช็ค/แคชเชียร์เช็ค/รูดบัตร ต้องตรวจยอดเข้าก่อน
  */
 export function slipPayeeWarn(slip, custName = '') {
+  const how = slip?.method, on = /^\d{4}-/.test(String(slip?.paidAt || '')) ? dmy(String(slip.paidAt).slice(0, 10)) : ''
+  if (how === 'cheque') return `⚠️ จ่ายด้วยเช็ค${on ? ` ลงวันที่ ${on}` : ''} รอธนาคารเคลียร์เงินเข้าบัญชีก่อนค่อยยืนยันยอด`
+  if (how === 'cashier') return '⚠️ แคชเชียร์เช็ค นำเข้าบัญชีและเช็กกับธนาคารผู้ออกก่อนยืนยันยอด'
+  if (how === 'card') return '⚠️ รูดบัตร เทียบยอดกับเครื่องรูดบัตรก่อนยืนยัน'
   const to = String(slip?.toName || '').trim()
   if (!/^(?:นาย|นาง|น\.\s*ส\.|คุณ|mrs?\b|ms\b|miss\b)/i.test(to) || /บริษัท|บจก|บมจ|หจก|จำกัด|co\.|ltd|company/i.test(to)) return ''
   const bare = v => String(v || '').replace(/^\s*(?:นางสาว|นาย|นาง|น\.\s*ส\.|คุณ|mrs?\b\.?|ms\b\.?|miss\b)\s*/i, '').replace(/[*x.…\s]/gi, '').toLowerCase()

@@ -47,7 +47,7 @@ export function parseListSpec(q) {
   if (fuel) model = null
   const leadsOnly = /ลีด|lead/i.test(s) && !/prospect/i.test(s)
   // (v1.0.1120) "ลีดจากเฟซบุ๊กที่ยังไม่มีนัด" → กรองช่องทางด้วย (เดิมไม่กรอง ได้ลีดทุกช่องทาง)
-  const SRC = [['facebook', /เฟส|เฟซ|facebook|\bfb\b/i], ['line', /ไลน์|\bline\b/i], ['tiktok', /ติ๊?กต็?อก|tiktok/i], ['instagram', /ไอจี|instagram|\big\b/i], ['phone', /โทรเข้า/], ['referral', /แนะนำ|บอกต่อ/], ['event', /บูธ|อีเวนต์|event/i]]
+  const SRC = [['facebook', /เฟส|เฟซ|facebook|\bfb\b/i], ['line', /ไลน์|\bline\b/i], ['tiktok', /ติ๊?ก\s*ต[็่]?[อ๊]*ก|tiktok/i], ['instagram', /ไอจี|instagram|\big\b/i], ['phone', /โทรเข้า/], ['referral', /แนะนำ|บอกต่อ/], ['event', /บูธ|อีเวนต์|event/i]]
   const source = /จาก|ช่องทาง|ที่มา/.test(s) ? (SRC.find(([, re]) => re.test(s)) || [])[0] || null : null
   if (!temp && !quietDays && !newToday && !noFu && !model && !fuel && !never && !(seller && /ลูกค้า|ลีด/.test(s)) && !(source && !/เดือน|สัปดาห์|อาทิตย์|วันนี้|เมื่อวาน|ปี/.test(s))) return null
   // (v1.0.1498) "ลิสต์ลูกค้าจากเฟสบุ๊ค" / "ลูกค้าจากไลน์ที่ยังไม่จอง" = รายชื่อตามช่องทางอย่างเดียวก็ได้

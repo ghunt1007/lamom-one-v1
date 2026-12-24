@@ -38,6 +38,7 @@ export function findModels(q, vehicles = []) {
     for (const k of [...new Set(keys)]) {
       if (k.length < 2) continue
       const p = modelKeyAt(n, k)
+      if (p >= 0 && /[a-z]$/.test(k) && /^[a-z](?![a-z0-9])/.test(n.slice(p + k.length))) continue // (v1.0.2963) "BYD Seal U" ไม่ใช่ BYD Seal
       if (p >= 0) { cands.push({ model: m, at: p, len: k.length, exact: k === full, year: yearOf(m) }); break }
     }
   })
