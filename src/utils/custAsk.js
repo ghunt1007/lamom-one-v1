@@ -267,7 +267,11 @@ export function custAskLine(topic, { visits = null, c = {}, b = null, quotes = n
   if (topic === 'idexp') { const e = day(c.idExpiry); return !e ? '🪪 ยังไม่มีวันหมดอายุบัตรในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง' : today && e < today ? `⚠️ บัตรประชาชนหมดอายุแล้ว ตั้งแต่ ${dmy(e)} — ขอบัตรใหม่ก่อนยื่นไฟแนนซ์` : `🪪 บัตรประชาชนใช้ได้ถึง ${dmy(e)}` }
   if (topic === 'address') { const a = String(c.address || bk?.address || '').trim(); return a ? `🏠 ที่อยู่: ${a}` : '🏠 ยังไม่มีที่อยู่ในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง' }
   if (topic === 'line') return String(c.lineId || '').trim() ? `💬 LINE ID: ${c.lineId}` : '💬 ยังไม่มี LINE ID ในระบบ'
-  if (topic === 'source') return `🧭 มาจาก: ${String(c.source || bk?.source || '').trim() || 'ยังไม่ระบุช่องทาง'}`
+  if (topic === 'source') {
+    // (v1.0.2991) ใบแนะนำเพื่อนที่โยนให้ AI จดไว้ในหมายเหตุของลีดว่า "แนะนำโดย …"
+    const by = [c.notes, c.note, ...(notes || []).map(n => n?.text)].map(x => String(x || '').match(/แนะนำโดย\s*([^·\n]{2,60})/)?.[1]?.trim()).find(Boolean)
+    return `🧭 มาจาก: ${String(c.source || bk?.source || '').trim().replace(/^referral$/, 'เพื่อนแนะนำ') || 'ยังไม่ระบุช่องทาง'}${by ? ` · 🤝 แนะนำโดย ${by}` : ''}`
+  }
   if (topic === 'next') { const nx = bk && !gone ? bookingNextStep(bk, today) : null; return nx?.text ? `👉 ขั้นต่อไป: ${nx.text}${bk.status ? ` (ตอนนี้ ${bk.status})` : ''}` : '' }
   if (topic === 'last') {
     const d = day(c.lastContactAt), ago = d && today ? Math.round((Date.parse(today) - Date.parse(d)) / 864e5) : null
