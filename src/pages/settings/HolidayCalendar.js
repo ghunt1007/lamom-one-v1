@@ -12,7 +12,7 @@ import { kpi } from '../../utils/kpiCard.js'
 import { THAI_HOLIDAYS, missingHolidays } from '../../data/thaiHolidays.js'
 import { invalidateHolidays } from '../../utils/holidayCache.js'
 import { HOLIDAY_TYPES, openHolidayForm, deptCheckboxes, bindDeptCheckboxes } from '../../utils/holidayForm.js'
-import { holidayDepts, holidayDeptLabel, traditionalByDept, traditionalCount, TRADITIONAL_MIN } from '../../utils/leavePolicy.js'
+import { compDayList, holidayDepts, holidayDeptLabel, traditionalByDept, traditionalCount, TRADITIONAL_MIN } from '../../utils/leavePolicy.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { holidayNoticeRows, holidayNoticeBody } from '../../utils/hrDocs.js'
 import { printDocument, docHeader, docFooter, getOrgInfo } from '../../utils/print.js'
@@ -39,6 +39,19 @@ export default async function HolidayCalendarPage(container) {
   }
 
   // (v1.0.3001) กฎหมาย (ม.29) ให้วันหยุดตามประเพณีไม่น้อยกว่าปีละ 13 วัน (รวมวันแรงงาน) — เช็กแยกตามฝ่ายที่มีพนักงานจริง
+  // (v1.0.3077) วันหยุดตามประเพณีตรงวันหยุดประจำสัปดาห์ของใคร → ต้องได้หยุดชดเชยวันทำงานถัดไป
+  function compCard() {
+    const list = compDayList(holidays, year, staff)
+    if (!list.length) return ''
+    const shown = list.slice(0, 8)
+    return `<div class="card" style="padding:12px 16px;margin-bottom:12px">
+      <div style="font-weight:700;margin-bottom:4px">🔁 ต้องได้หยุดชดเชย ปี ${year + 543}: ${list.length} วัน</div>
+      <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">วันหยุดตามประเพณีตรงกับวันหยุดประจำสัปดาห์ของพนักงาน — กฎหมายให้หยุดชดเชยวันทำงานถัดไป (จัดในตารางกะหรือให้ลาโดยไม่หักสิทธิ์)</div>
+      ${shown.map(x => `<div style="font-size:0.8rem;padding:3px 0;border-top:1px solid var(--border)">${formatDate(x.date)} ${esc(x.name)} — ${esc(x.staff.slice(0, 5).join(', '))}${x.staff.length > 5 ? ` และอีก ${x.staff.length - 5} คน` : ''}</div>`).join('')}
+      ${list.length > shown.length ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px">และอีก ${list.length - shown.length} วัน</div>` : ''}
+    </div>`
+  }
+
   function tradCard() {
     const depts = [...new Set(staff.map(s => String(s.dept || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'))
     const rows = depts.length ? traditionalByDept(holidays, year, depts) : [{ dept: 'ทุกฝ่าย', n: traditionalCount(holidays, year, '') }]
@@ -98,6 +111,7 @@ export default async function HolidayCalendarPage(container) {
           <button class="btn btn-primary" id="hy-import">📥 เพิ่มทั้ง ${missing.length} วัน</button>
         </div>` : ''}
         ${tradCard()}
+        ${compCard()}
         <!-- Type filter -->
         <div style="display:flex;gap:4px;margin-bottom:12px">
           <button class="btn btn-xs ${typeFilter==='all'?'btn-primary':'btn-secondary'} tf-btn" data-t="all">ทั้งหมด</button>
