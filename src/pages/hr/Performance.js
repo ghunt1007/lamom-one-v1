@@ -1,3 +1,4 @@
+import { beYears } from '../../utils/format.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -93,7 +94,7 @@ export default async function PerformancePage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🎯 Performance Review</div>
-            <div class="page-subtitle">ประเมินผลการปฏิบัติงาน — ${period}</div>
+            <div class="page-subtitle">ประเมินผลการปฏิบัติงาน — ${beYears(period)}</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
@@ -112,7 +113,7 @@ export default async function PerformancePage(container) {
         <!-- Filters -->
         <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
           <select class="input" id="period-sel" style="max-width:160px">
-            ${REVIEW_PERIODS.map(p => `<option ${p===period?'selected':''}>${p}</option>`).join('')}
+            ${REVIEW_PERIODS.map(p => `<option value="${p}" ${p===period?'selected':''}>${beYears(p)}</option>`).join('')}
           </select>
           <select class="input" id="dept-sel" style="max-width:160px">
             <option value="all">ทุกแผนก</option>
@@ -274,7 +275,7 @@ export default async function PerformancePage(container) {
           <div class="input-group"><label class="input-label">ชื่อพนักงาน *</label><input class="input" id="prf-name" placeholder="ชื่อ-นามสกุล" value="${escHtml(existing?.name || '')}"></div>
           <div class="input-group"><label class="input-label">แผนก</label><select class="input" id="prf-dept">${keepOpt(existing?.dept, DEPARTMENTS_LIST, existing)}${DEPARTMENTS_LIST.map(d => `<option ${existing?.dept===d?'selected':''}>${d}</option>`).join('')}</select></div>
           <div class="input-group"><label class="input-label">ตำแหน่ง</label><input class="input" id="prf-role" placeholder="เซลส์ / ช่าง / บัญชี..." value="${escHtml(existing?.role || '')}"></div>
-          <div class="input-group"><label class="input-label">งวดการประเมิน</label><select class="input" id="prf-period">${keepOpt(existing?.period, REVIEW_PERIODS, existing)}${REVIEW_PERIODS.map(p => `<option ${p===(existing?.period||period)?'selected':''}>${p}</option>`).join('')}</select></div>
+          <div class="input-group"><label class="input-label">งวดการประเมิน</label><select class="input" id="prf-period">${keepOpt(existing?.period, REVIEW_PERIODS, existing)}${REVIEW_PERIODS.map(p => `<option value="${p}" ${p===(existing?.period||period)?'selected':''}>${beYears(p)}</option>`).join('')}</select></div>
           ${[['prf-kpi','🎯 คะแนน KPI (0-100)','kpiScore'],['prf-beh','🤝 คะแนนพฤติกรรม (0-100)','behaviorScore'],['prf-att','⏰ คะแนนเข้างาน (0-100)','attendanceScore']].map(([id,l,f]) => `<div class="input-group"><label class="input-label">${l}</label><input type="number" class="input" id="${id}" min="0" max="100" value="${existing?.[f] ?? 80}"></div>`).join('')}
         </div>
       `,

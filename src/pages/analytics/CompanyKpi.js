@@ -1,3 +1,4 @@
+import { beYears } from '../../utils/format.js'
 import { formatCurrency, toDateStr } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -197,7 +198,7 @@ export default async function CompanyKpiPage(container) {
           </div>
           <div class="page-actions">
             <select class="input" id="period-sel" style="width:140px">
-              ${PERIODS.map(p => `<option value="${__escA(p)}" ${period===p?'selected':''}>${p}</option>`).join('')}
+              ${PERIODS.map(p => `<option value="${__escA(p)}" ${period===p?'selected':''}>${beYears(p)}</option>`).join('')}
             </select>
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
           </div>
@@ -222,7 +223,7 @@ export default async function CompanyKpiPage(container) {
               </svg>
               <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:900;color:${overall==null?'var(--text-muted)':overall>=90?'var(--success)':overall>=70?'var(--warning)':'var(--danger)'}">${overall!=null ? overall+'%' : '—'}</div>
             </div>
-            <div style="font-size:0.75rem;color:var(--text-muted)">ช่วง: ${period}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">ช่วง: ${beYears(period)}</div>
           </div>
 
           <!-- Category scores -->

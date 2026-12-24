@@ -171,3 +171,6 @@ export function isMonthBangkok(v, ym = monthBangkok()) {
   if (!v) return false
   return ymdBangkok(v).slice(0, 7) === ym
 }
+
+// (v1.0.3033) ป้ายงวดที่เก็บเป็นปี ค.ศ. (เช่น "Q1 2026", "ประจำปี 2025", "2026-Q1") → แสดงเป็น พ.ศ. (ค่าที่บันทึกไม่เปลี่ยน)
+export const beYears = s => String(s ?? '').replace(/(^|[^\d])(20\d{2})(?!\d)/g, (_, a, y) => a + (Number(y) + 543))
