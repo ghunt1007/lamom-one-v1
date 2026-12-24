@@ -568,7 +568,7 @@ const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale
   'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'owed', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu'])
 // (v1.0.1940) topmodel = ยอดทั้งร้าน (ไม่กรองตามเซลส์)
 export async function loadOpsAnswer(q, customersPromise) {
-  if ((await import('./custFacts.js')).parseCustFacts(q)) return null // (v1.0.2912) "วิภามีรถเทิร์น ซิตี้ 2018 สนใจ S05" = สั่งบันทึก ไม่ใช่ถามรายการรถเทิร์น
+  if (!(await import('./saleHowto.js')).howtoAsk(q) && (await import('./custFacts.js')).parseCustFacts(q)) return null // (v1.0.2912) "วิภามีรถเทิร์น ซิตี้ 2018 สนใจ S05" = สั่งบันทึก ไม่ใช่ถามรายการรถเทิร์น
   const oq = await import('./opsQuestions.js')
   const spec = oq.parseOpsSpec(q)
   if (!spec) return null
