@@ -58,6 +58,12 @@ export default async function HrDashboard(container) {
         ${[...Array(4)].map(() => `<div class="skeleton" style="height:88px;border-radius:var(--radius-lg)"></div>`).join('')}
       </div>
 
+      <!-- (v1.0.3068) ถาม LAMI เรื่อง HR ในแตะเดียว -->
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-8px 0 14px">
+        <span style="font-size:0.75rem;color:var(--text-muted)">💬 ถาม LAMI:</span>
+        ${['งาน HR ที่ต้องทำ', 'ใครลาวันนี้', 'ใครยังเหลือพักร้อน', 'ใครใกล้ครบทดลองงาน', 'ใครต้องแจ้งประกันสังคม'].map(q => `<button type="button" class="btn btn-xs btn-secondary hr-ask" data-q="${escHtml(q)}">${escHtml(q)}</button>`).join('')}
+      </div>
+
       <!-- Alerts -->
       <div id="hr-sso"></div>
       <div id="hr-alerts" style="display:flex;flex-direction:column;gap:7px;margin-bottom:20px">
@@ -81,6 +87,8 @@ export default async function HrDashboard(container) {
   container.addEventListener('click', e => {
     const nav = e.target.closest('[data-nav]')
     if (nav) navigate(nav.dataset.nav)
+    const q = e.target.closest('.hr-ask')
+    if (q) import('../../utils/lamiPanel.js').then(m => { m.closeLamiPanel(); m.openLamiPanel({ navigate })?.ask(q.dataset.q) }).catch(() => {})
   })
 
   if (container.__routerGen !== myGen) return
