@@ -178,3 +178,22 @@ export function traditionalCount(holidays = [], year, dept = '') {
 export function traditionalByDept(holidays = [], year, depts = []) {
   return (depts || []).map(d => ({ dept: d, n: traditionalCount(holidays, year, d) }))
 }
+
+// (v1.0.3077) วันหยุดตามประเพณีที่ตรงกับวันหยุดประจำสัปดาห์ของพนักงาน → ต้องได้หยุดชดเชยวันทำงานถัดไป (ม.29 วรรคสอง)
+// คืน [{ date, name, staff: [ชื่อ] }] เฉพาะวันหยุดของปีนั้นที่ฝ่ายของคนนั้นได้หยุด · ไม่นับกิจกรรม (special)
+export function compDayList(holidays = [], year, staff = []) {
+  const y = String(year), out = []
+  const people = (staff || []).filter(s => s && !s.deleted && s.status !== 'inactive').map(s => ({ name: staffName(s), dept: String(s.dept || '').trim(), off: weeklyOffOf(s) })).filter(p => p.name && p.off.length)
+  const seen = new Set()
+  ;(holidays || []).filter(h => h && !h.deleted && h.type !== 'special' && String(h.date || '').startsWith(y + '-'))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .forEach(h => {
+      const d = String(h.date).slice(0, 10)
+      if (seen.has(d)) return
+      seen.add(d)
+      const dow = new Date(d + 'T00:00:00Z').getUTCDay()
+      const names = people.filter(p => p.off.includes(dow) && holidayAppliesTo(h, p.dept)).map(p => p.name)
+      if (names.length) out.push({ date: d, name: String(h.name || ''), staff: names })
+    })
+  return out
+}
