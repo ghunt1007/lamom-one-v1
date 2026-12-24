@@ -52,7 +52,8 @@ export default async function LeavePage(container) {
 
   async function loadData() {
     loading = true
-    try { leaves = await listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 200) } catch (e) { leaves = [] }
+    // (v1.0.3004) เดิมโหลดแค่ 200 ใบ — ยอดลาทั้งปีขาดเมื่อใบลาเยอะ
+    try { leaves = await listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 1000) } catch (e) { leaves = [] }
     try {
       const docs = await listLive('staff', companyScopeFilters(), 'firstName', 'asc', 500)
       staffList = docs.filter(s => !s.deleted)
@@ -76,7 +77,7 @@ export default async function LeavePage(container) {
   function balCard(t, b) {
     const lt = LEAVE_TYPES[t]
     const pct = b.total ? Math.min(100, Math.round(b.used / b.total * 100)) : (b.used ? 100 : 0)
-    const sub = t === 'annual' && !b.total && b.eligibleOn ? `ได้สิทธิ์ ${dmyTh(b.eligibleOn)}` : `ใช้ ${b.used} จาก ${b.total} วัน${b.pending ? ` · รอ ${b.pending}` : ''}`
+    const sub = t === 'annual' && !b.total && b.eligibleOn ? `ได้สิทธิ์ ${dmyTh(b.eligibleOn)}` : `ใช้ ${b.used} จาก ${b.total} วัน${b.carry ? ` (ยกมา ${b.carry})` : ''}${b.pending ? ` · รอ ${b.pending}` : ''}`
     return `<div class="card" style="padding:12px">
       <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:4px;white-space:nowrap">${lt.label}</div>
       <div style="font-size:1.15rem;font-weight:700">เหลือ ${b.left ?? '-'} วัน</div>
@@ -200,15 +201,15 @@ export default async function LeavePage(container) {
     const cell = (t, b) => {
       if (t === 'annual' && !b.total && b.eligibleOn) return `<td class="text-center" style="font-size:0.78rem;color:var(--text-muted)">${b.used ? b.used + ' วัน · ' : ''}ได้สิทธิ์ ${dmyTh(b.eligibleOn)}</td>`
       const tone = b.over ? 'danger' : b.left <= 1 ? 'warning' : 'success'
-      return `<td class="text-center" style="font-size:0.85rem;white-space:nowrap">${b.used}/${b.total} <span class="badge badge-${tone}" style="font-size:0.66rem">เหลือ ${b.left}</span>${b.pending ? `<div style="font-size:0.68rem;color:var(--text-muted)">รออนุมัติ ${b.pending}</div>` : ''}${b.over ? `<div style="font-size:0.68rem;color:var(--danger);font-weight:700">เกิน ${b.over}</div>` : ''}</td>`
+      return `<td class="text-center" style="font-size:0.85rem;white-space:nowrap">${b.used}/${b.total}${b.carry ? `<span style="font-size:0.66rem;color:var(--text-muted)" title="ยกมาจากปีก่อน"> (+${b.carry})</span>` : ''} <span class="badge badge-${tone}" style="font-size:0.66rem">เหลือ ${b.left}</span>${b.pending ? `<div style="font-size:0.68rem;color:var(--text-muted)">รออนุมัติ ${b.pending}</div>` : ''}${b.over ? `<div style="font-size:0.68rem;color:var(--danger);font-weight:700">เกิน ${b.over}</div>` : ''}</td>`
     }
-    return head + `
+    return head + yearEndCard(people, y) + `
       <div class="card" style="padding:0;overflow:hidden">
         <div class="table-wrap"><table class="table">
           <thead><tr><th>พนักงาน</th>${MAIN_TYPES.map(t => `<th class="text-center">${LEAVE_TYPES[t].label}</th>`).join('')}${extra.map(t => `<th class="text-center">${LEAVE_TYPES[t].label}</th>`).join('')}</tr></thead>
           <tbody>
             ${people.map(p => {
-              const bal = leaveBalance({ name: p.name, leaves: inYear, year: y, policy, startDate: p.startDate })
+              const bal = leaveBalance({ name: p.name, leaves, year: y, policy, startDate: p.startDate })
               return `<tr>
                 <td style="font-weight:600">${escHtml(p.name)}<div style="font-size:0.7rem;color:var(--text-muted);font-weight:400">${p.dept ? escHtml(p.dept) + ' · ' : ''}${p.id ? `<button type="button" class="btn btn-ghost btn-xs lv-wk" data-id="${escHtml(p.id)}" title="วันหยุดประจำสัปดาห์ (ลาตรงวันนี้ไม่ถูกหักวันลา)">🛌 ${p.wk ? escHtml(p.wk) : 'ตั้งวันหยุด'}</button>` : ''}</div></td>
                 ${MAIN_TYPES.map(t => cell(t, bal[t])).join('')}
@@ -219,6 +220,24 @@ export default async function LeavePage(container) {
         </table></div>
       </div>
     `
+  }
+
+  // (v1.0.3004) ต.ค.–ธ.ค.: ใครยังเหลือพักร้อนปีนี้ — ม.30 นายจ้างต้องจัดให้หยุด ไม่ได้ใช้/ไม่ยก ต้องจ่ายเป็นเงิน
+  function yearEndCard(people, y) {
+    const m = +String(todayBangkok()).slice(5, 7)
+    if (y !== curYear || m < 10) return ''
+    const rows = people.map(p => ({ p, b: leaveBalance({ name: p.name, leaves, year: y, policy, startDate: p.startDate }).annual })).filter(x => x.b.total && x.b.left > 0)
+    if (!rows.length) return ''
+    const cm = policy.annualCarryMax || 0
+    const daysLeft = Math.round((Date.parse(`${y}-12-31`) - Date.parse(String(todayBangkok()).slice(0, 10))) / 864e5)
+    return `<div class="card" id="lv-yearend" style="padding:12px 14px;margin-bottom:10px;border:1px solid color-mix(in srgb,var(--warning) 45%,transparent)">
+      <div style="font-weight:700;margin-bottom:4px">🏖 พักร้อนที่ยังเหลือ ${rows.length} คน · อีก ${Math.max(0, daysLeft)} วันสิ้นปี</div>
+      <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${cm ? `ยกไปปีหน้าได้คนละไม่เกิน ${cm} วัน (ตั้งใน ⚙ สิทธิ์ลา)` : 'บริษัทยังไม่ได้ตั้งให้ยกวันพักร้อนไปปีหน้า (ตั้งได้ใน ⚙ สิทธิ์ลา)'} · ที่เหลือควรให้ใช้ก่อน 31/12 หรือจ่ายเป็นเงิน (พ.ร.บ.คุ้มครองแรงงาน ม.30)</div>
+      <div style="display:flex;flex-direction:column;gap:4px">${rows.map(({ p, b }) => {
+        const carry = Math.min(cm, b.left), rest = b.left - carry
+        return `<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;font-size:0.84rem;padding:4px 0;border-top:1px solid var(--border)"><span style="font-weight:600">${escHtml(p.name)}</span><span>เหลือ ${b.left} วัน${carry ? ` · ยกไป ${carry}` : ''}${rest ? ` · <b style="color:var(--warning)">ต้องใช้/จ่าย ${rest}</b>` : ''}</span></div>`
+      }).join('')}</div>
+    </div>`
   }
 
   // (v1.0.3001) ตั้งวันหยุดประจำสัปดาห์รายคนจากแท็บสิทธิ์ลาได้เลย (ไม่ต้องไปหน้าพนักงาน)
@@ -247,6 +266,7 @@ export default async function LeavePage(container) {
       title: '⚙ สิทธิ์ลาของบริษัท (วัน/ปี)', size: 'sm',
       body: `<div style="display:grid;gap:8px">
         ${rows.map(k => `<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.85rem">${LEAVE_TYPES[k].label}${LAW_MIN[k] ? ` <span style="font-size:0.7rem;color:var(--text-muted)">(กฎหมาย ≥ ${LAW_MIN[k]})</span>` : ' <span style="font-size:0.7rem;color:var(--text-muted)">(สวัสดิการบริษัท)</span>'}<input class="input" type="number" min="${LAW_MIN[k] || 0}" max="365" id="lp-${k}" value="${policy[k]}" style="width:80px"></label>`).join('')}
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.85rem;border-top:1px solid var(--border);padding-top:8px">🔁 ยกพักร้อนที่เหลือไปปีถัดไปได้ (วัน) <span style="font-size:0.7rem;color:var(--text-muted)">(0 = ไม่ยก)</span><input class="input" type="number" min="0" max="60" id="lp-carry" value="${policy.annualCarryMax || 0}" style="width:80px"></label>
         <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(LAW_NOTE)}</div>
       </div>`,
       footer: `<button class="btn btn-secondary" id="lpc">ยกเลิก</button><button class="btn btn-primary" id="lps">💾 บันทึก</button>`,
@@ -255,6 +275,7 @@ export default async function LeavePage(container) {
     el.querySelector('#lps').addEventListener('click', async () => {
       const data = {}
       rows.forEach(k => { data[k] = Math.max(LAW_MIN[k] || 0, Math.round(Number(el.querySelector('#lp-' + k).value) || 0)) })
+      data.annualCarryMax = Math.min(60, Math.max(0, Math.round(Number(el.querySelector('#lp-carry').value) || 0)))
       try { await setDocData('settings', 'leave_policy', data); resetLeavePolicy(); showToast('✅ บันทึกสิทธิ์ลาแล้ว', 'success'); close(); await loadData() }
       catch { showToast('บันทึกไม่สำเร็จ (เฉพาะเจ้าของโปรแกรม)', 'error') }
     })

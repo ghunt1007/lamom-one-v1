@@ -36,7 +36,23 @@ export function normalizePolicy(p = {}) {
     const v = Math.round(Number(p?.[k]))
     if (Number.isFinite(v) && v >= 0 && v <= 365) out[k] = Math.max(v, LAW_MIN[k] || 0)
   })
+  // (v1.0.3004) ยกวันพักร้อนที่เหลือไปปีถัดไปได้สูงสุดกี่วัน (ม.30 ตกลงสะสมได้) · 0 = ไม่ยก
+  const c = Math.round(Number(p?.annualCarryMax))
+  out.annualCarryMax = Number.isFinite(c) && c > 0 ? Math.min(c, 60) : 0
   return out
+}
+
+// (v1.0.3004) วันพักร้อนที่ยกมาจากปีก่อน = ที่เหลือปีก่อน (ไม่รวมที่ยกมาซ้อน) แต่ไม่เกิน annualCarryMax
+export function annualCarry({ leaves = [], names = [], year, policy = DEFAULT_POLICY, startDate = '' } = {}) {
+  const pol = normalizePolicy(policy)
+  if (!pol.annualCarryMax || !year) return 0
+  const keys = new Set((names || []).map(n => String(n || '').replace(/\s+/g, '').toLowerCase()).filter(Boolean))
+  if (!keys.size) return 0
+  const prev = Number(year) - 1
+  const ent = annualEntitlement(startDate, prev, pol).days
+  const used = (leaves || []).filter(l => l && !l.deleted && l.type === 'annual' && l.status === 'approved' && keys.has(String(l.staff || '').replace(/\s+/g, '').toLowerCase()))
+    .reduce((a, l) => a + leaveDaysInYear(l, prev), 0)
+  return Math.min(pol.annualCarryMax, Math.max(0, ent - used))
 }
 
 const isYmd = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))
@@ -99,14 +115,16 @@ export function leaveBalance({ name = '', leaves = [], year, policy = DEFAULT_PO
   const key = nk(name)
   const mine = (leaves || []).filter(l => l && !l.deleted && nk(l.staff) === key)
   const ann = annualEntitlement(startDate, year, pol)
+  const carry = annualCarry({ leaves, names: [name], year, policy: pol, startDate })
   const out = {}
   Object.keys(LEAVE_TYPES).forEach(t => {
     const sum = st => mine.filter(l => l.type === t && l.status === st).reduce((a, l) => a + leaveDaysInYear(l, year), 0)
     const used = sum('approved'), pending = sum('pending')
-    const total = t === 'annual' ? ann.days : t === 'unpaid' ? null : (pol[t] ?? null)
+    const total = t === 'annual' ? ann.days + carry : t === 'unpaid' ? null : (pol[t] ?? null)
     out[t] = { used, pending, total, left: total == null ? null : Math.max(0, total - used), over: total == null ? 0 : Math.max(0, used - total) }
   })
-  out.annual.eligibleOn = ann.eligibleOn
+  out.annual.eligibleOn = carry && !ann.days ? '' : ann.eligibleOn
+  out.annual.carry = carry
   out.annual.unknownStart = !!ann.unknownStart
   return out
 }
@@ -135,9 +153,10 @@ export function leaveCalendarDays(l, holidays = [], dept = '', weeklyOff = []) {
 }
 
 // (v1.0.3001) สิทธิ์ 3 ประเภทหลักของคนหนึ่ง (ใช้กับคำตอบ LINE/LAMI "เหลือวันลากี่วัน")
-export function leaveTotals(policy = DEFAULT_POLICY, startDate = '', year) {
+export function leaveTotals(policy = DEFAULT_POLICY, startDate = '', year, { leaves = [], names = [] } = {}) {
   const pol = normalizePolicy(policy), ann = annualEntitlement(startDate, year, pol)
-  return { sick: pol.sick, personal: pol.personal, annual: ann.days, annualEligibleOn: ann.eligibleOn }
+  const carry = annualCarry({ leaves, names, year, policy: pol, startDate })
+  return { sick: pol.sick, personal: pol.personal, annual: ann.days + carry, annualEligibleOn: carry && !ann.days ? '' : ann.eligibleOn, annualCarry: carry }
 }
 
 // (v1.0.3001) วันหยุดตามประเพณี: กฎหมาย (ม.29) ให้ไม่น้อยกว่าปีละ 13 วัน รวมวันแรงงาน — ถ้าตรงวันหยุดประจำสัปดาห์ต้องให้หยุดชดเชย
