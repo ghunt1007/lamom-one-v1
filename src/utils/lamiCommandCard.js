@@ -672,6 +672,10 @@ export async function loadOpsAnswer(q, customersPromise) {
     else if (spec.kind === 'insured') res = m.insuredAnswer(...(await Promise.all([listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => []), listDocs('insurance_policies', [], 'endDate', 'desc', 1000).catch(() => [])])), { today })
     else if (spec.kind === 'nocost' && !(await import('./managerRole.js')).isManagerRole()) res = { n: 0, text: '🔒 เรื่องต้นทุนรถดูได้เฉพาะเจ้าของหรือผู้จัดการครับ' }
     else res = m[spec.kind === 'nocost' ? 'noCostAnswer' : 'redPlatesAnswer'](await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), { today })
+  } else if (['discsum', 'collectsum', 'modelsales', 'sellervs'].includes(spec.kind)) { // (v1.0.2974)
+    const m = await import('./bossAsk.js'), bks = await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), own = bks.filter(b => mine(b.salesName, b))
+    if (spec.kind === 'sellervs') res = (await import('./managerRole.js')).isManagerRole() ? m.sellerVsAnswer(bks, (await (customersPromise || visibleCustomersForCommands())) || [], { ...spec, today }) : { n: 0, text: '🔒 เทียบเซลส์ดูได้เฉพาะเจ้าของหรือผู้จัดการครับ' }
+    else res = m[{ discsum: 'discSumAnswer', collectsum: 'collectSumAnswer', modelsales: 'modelSalesAnswer' }[spec.kind]](own, { ...spec, today })
   } else if (spec.kind === 'visitnobook') { // (v1.0.2973)
     const [w, a, t, bks, cs] = await Promise.all([listDocs('walk_ins', [], 'visitTime', 'desc', 500).catch(() => []), listDocs('appointments', f, 'date', 'desc', 500).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = (await import('./shopLook.js')).visitNoBookAnswer({ walkIns: w.filter(x => mine(x.staff, x)), appointments: a.filter(x => mine(x.salesperson, x)), drives: t.filter(x => mine(x.staff, x)), bookings: bks, customers: cs || [] }, { today })

@@ -10,7 +10,7 @@ describe('v1.0.2968', () => {
   it('ทุกปุ่มสั้นพอสำหรับ LINE และถามแล้วระบบเข้าใจ', () => {
     for (const k of Object.keys(DOC_CATEGORIES)) {
       const a = docNextAsk(k, 'มาลี')
-      if (k === 'rival_promo') continue // โปรคู่แข่งตอบในทางของเอกสาร (lineDoc)
+      if (['rival_promo', 'shop_faq'].includes(k)) continue // โปรคู่แข่งตอบในทางของเอกสาร (lineDoc) · คำถามที่ยังไม่มีคำตอบ ตอบใน lineFaq
       expect([...a.label].length, k).toBeLessThanOrEqual(20)
       expect(parseLineCommand(a.text).type, a.text).not.toBe('none')
     }

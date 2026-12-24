@@ -36,12 +36,33 @@ const ASK = {
   shift_schedule: ['🕘 พรุ่งนี้ใครเข้าเวร', 'พรุ่งนี้ใครเข้าเวร'],
   complaint_letter: ['🚨 เรื่องที่ยังค้าง', 'เรื่องร้องเรียนค้างไหม'],
   csat_form: ['⭐ ใครให้คะแนนต่ำ', 'ลูกค้าให้คะแนนต่ำ'],
+  // (v1.0.2974)
+  withdraw_form: ['💵 ใครรอเงินคืน', 'ใครรอเงินคืน'],
+  loan_form: ['📤 ใบไหนยังไม่ส่ง', 'ใบคำขอไหนยังไม่ส่ง'],
+  license_doc: ['📜 ใบไหนใกล้หมด', 'ใบอนุญาตใบไหนใกล้หมด'],
+  contract_doc: ['📜 สัญญาใกล้หมด', 'สัญญาไหนใกล้หมด'],
+  vendor_bill: ['🧮 บิลที่ต้องจ่าย', 'บิลไหนต้องจ่าย'],
+  leave_form: ['🏖️ วันนี้ใครลา', 'ใครลาวันนี้'],
+  resume: ['🙋 ใครสมัครงาน', 'ใครสมัครงานบ้าง'],
+  accident_claim: ['🛠 เคลมที่ยังค้าง', 'งานเคลมค้าง'],
+  car_invoice: ['💰 คันไหนยังไม่มีทุน', 'คันไหนยังไม่รู้ทุน'],
+  shop_faq: ['❓ ข้อไหนยังไม่ตอบ', 'คำถามไหนยังไม่มีคำตอบ'],
+  review_capture: ['⭐ คะแนนเดือนนี้', 'รีวิวเป็นยังไงบ้าง'],
+  booking_list: ['🚚 ใครรอส่งมอบ', 'ใครรอส่งมอบ'],
 }
-const BOSS = ['ad_result'] // คำตอบดูได้เฉพาะผู้จัดการ
+// (v1.0.2974) เอกสารของลูกค้าคนเดียว → ถามเรื่องที่ตรงกับเอกสารนั้น (แบบอื่น = ติดเรื่องอะไรอยู่)
+const WHO_ASK = {
+  customer_doc: ['📄 ยังขาดเอกสารอะไร', w => `${w}ยังขาดเอกสารอะไร`],
+  payment_slip: ['💸 เหลือจ่ายเท่าไหร่', w => `${w}ต้องจ่ายอีกเท่าไหร่`],
+  shop_receipt: ['💸 เหลือจ่ายเท่าไหร่', w => `${w}ต้องจ่ายอีกเท่าไหร่`],
+  chat_capture: ['🚗 หารถที่ตรงใจ', w => `หารถให้${w}`],
+  delivery_form: ['⭐ ขอรีวิว', w => `ขอรีวิว ${w}`],
+}
+const BOSS = ['ad_result', 'car_invoice', 'resume', 'vendor_bill', 'license_doc', 'contract_doc', 'leave_form', 'shop_faq'] // คำตอบดูได้เฉพาะผู้จัดการ
 /** firstName = ลูกค้าที่เอกสารเข้าแฟ้ม (มี = ถามว่าคนนี้ควรทำอะไรต่อ) → { label, text } | null */
 export function docNextAsk(category, firstName = '', { boss = true } = {}) {
   const who = String(firstName || '').replace(/^(?:คุณ|นางสาว|นาง|นาย|น\.ส\.)\s*/, '').trim().split(/\s+/)[0]
   if (!boss && category === 'discount_form') return { label: '💰 คำขอของฉัน', text: 'คำขอของฉัน' }
-  const a = (boss || !BOSS.includes(category) ? ASK[category] : null) || (/^[ก-๙]{2,20}$/.test(who) ? ['🧭 ทำอะไรต่อดี', `${who}ติดเรื่องอะไรอยู่`] : null)
+  const a = (boss || !BOSS.includes(category) ? ASK[category] : null) || (/^[ก-๙]{2,20}$/.test(who) ? (WHO_ASK[category] ? [WHO_ASK[category][0], WHO_ASK[category][1](who)] : ['🧭 ทำอะไรต่อดี', `${who}ติดเรื่องอะไรอยู่`]) : null)
   return a ? { label: a[0], text: a[1] } : null
 }

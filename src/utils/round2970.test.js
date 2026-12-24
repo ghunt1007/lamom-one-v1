@@ -34,7 +34,7 @@ describe('v1.0.2970 เทียบเบี้ยทุกรุ่น + ปุ
   it('ทุกปุ่มสั้นพอสำหรับ LINE และ LINE เข้าใจคำถาม', () => {
     for (const k of Object.keys(DOC_CATEGORIES)) for (const boss of [true, false]) {
       const a = docNextAsk(k, '', { boss })
-      if (!a || k === 'rival_promo') continue // โปรคู่แข่งตอบในทางของเอกสาร (lineDoc)
+      if (!a || ['rival_promo', 'shop_faq'].includes(k)) continue // โปรคู่แข่งตอบในทางของเอกสาร (lineDoc) · คำถามที่ยังไม่มีคำตอบ ตอบใน lineFaq
       expect([...a.label].length, k).toBeLessThanOrEqual(20)
       expect(parseLineCommand(a.text).type, a.text).not.toBe('none')
     }
