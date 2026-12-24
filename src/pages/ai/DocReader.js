@@ -74,7 +74,7 @@ import {
   stockListPlan, stockListLines, receivingRows, stockMatchNotice, targetPlan, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText,
   docOwnerNotice,
   chatFollowup,
-  docPending, docSeen, canReopenDoc, stalePendingIds, stalePatch, isLooseDoc, recentDocCustomers, resultFromHistory,
+  docPending, docSeen, canReopenDoc, stalePendingIds, stalePatch, isLooseDoc, namedByPhone, recentDocCustomers, resultFromHistory,
   audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accDiffLines, accMasterNext, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
@@ -789,6 +789,7 @@ export default async function DocReaderPage(container) {
       const nm = it.part.who || (partMain(it) ? customerFullName(partMain(it)) : '')
       if (nm) { it.res.customer = { name: nm, phone: '', docTypes: [DOC_CATEGORIES[it.res.category].label] }; it.plan.customer = true }
     }
+    if (!it.res.customer && it.res.byPhone && PERSON_CATEGORIES.includes(it.res.category)) { const n = namedByPhone(it.res, await loadCustomers()); if (n.customer) { it.res.customer = n.customer; it.plan.customer = true } } // (v1.0.2977) มีแต่เบอร์
     if (PERSON_CATEGORIES.includes(it.res.category) && it.res.customer) await matchCustomer(it)
     // (v1.0.2711) 🪪 เล่มทะเบียนรถที่เราขายเอง → ไม่ใช่รถเทิร์น
     if (it.res.category === 'trade_in' && it.res.car && (it.res.car.vin || it.res.car.plate)) {
@@ -2287,7 +2288,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const it = items.find(x => x.histId === h.id)
       if (it) {
         it.cust = { best: c, candidates: [c], sure: true }; it.custId = c.id; it.plan.customer = true; it.newCust = null; it.plan.newCust = false
-        if (!it.res.customer) it.res.customer = { name, phone: '', docTypes: [DOC_CATEGORIES[h.category]?.label || 'เอกสาร'] }
+        if (!it.res.customer) it.res.customer = it.res.byPhone ? { ...it.res.byPhone, name } : { name, phone: '', docTypes: [DOC_CATEGORIES[h.category]?.label || 'เอกสาร'] }
         await refreshForCust(it)
         await saveItem(it)
         return

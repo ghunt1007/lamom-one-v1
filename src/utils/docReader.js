@@ -72,6 +72,14 @@ export function recentDocCustomers(docs = [], { by = '', now = Date.now(), max =
     .filter(d => !seen.has(d.savedTo.customerId) && seen.add(d.savedTo.customerId)).slice(0, max)
     .map(d => ({ id: d.savedTo.customerId, name: d.savedTo.customerName }))
 }
+/** (v1.0.2977) เอกสารไม่มีชื่อ มีแต่เบอร์ → เบอร์ตรงกับลูกค้าคนเดียวในระบบ = ของคนนั้น (ไม่ตรง/ตรงหลายคน = คืนของเดิม ไม่เดา) */
+export function namedByPhone(res = {}, customers = []) {
+  const p9 = v => String(v || '').replace(/\D/g, '').slice(-9), k = p9(res.byPhone?.phone)
+  if (res.customer || k.length !== 9) return res
+  const hit = (customers || []).filter(c => c && !c.deleted && c.id && p9(c.phone) === k)
+  if (hit.length !== 1 || !customerFullName(hit[0])) return res
+  return { ...res, customer: { ...res.byPhone, name: customerFullName(hit[0]) } }
+}
 export const linkNoteText = d => ['📄 AI อ่านเอกสาร: ' + (d.title || d.fileName || 'เอกสาร'), d.summary, ...(Array.isArray(d.keyPoints) ? d.keyPoints : []).slice(0, 6).map(k => `• ${k}`)].filter(Boolean).join('\n').slice(0, 1500)
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
@@ -336,7 +344,7 @@ ${OTHERS_PROMPT}
 2) ตอบเป็น JSON object เดียวเท่านั้น (ไม่มีข้อความอื่น):
 {"category":"...","title":"ชื่อเอกสารสั้นๆ","summary":"สรุปใจความ 2-5 ประโยค ภาษาไทยอ่านง่าย","keyPoints":["ข้อสำคัญ (ตัวเลข เงื่อนไข วันที่) ข้อละบรรทัด สูงสุด 10 ข้อ"],
 "brand":"ยี่ห้อ","models":"รุ่นคั่นด้วย ,","validFrom":"YYYY-MM-DD","validTo":"YYYY-MM-DD",
-"programs":[],"customer":null,"others":[],
+"programs":[],"customer":null,"others":[], (เอกสารของลูกค้าที่ไม่เห็นชื่อแต่เห็นเบอร์ลูกค้า ให้ใส่ customer โดย name เป็น "" และใส่ phone — ห้ามใช้เบอร์เซลส์/เบอร์ร้าน)
 "memory":"ความรู้ที่ควรจำไว้ตอบคำถามภายหลัง เขียนครบในตัว (ใคร อะไร รุ่นไหน กี่บาท กี่% เงื่อนไข ใช้ได้ถึงวันไหน) ไม่เกิน 1500 ตัวอักษร",
 "retake":"ถ้าเป็นรูปถ่ายที่เบลอ/มืด/แสงสะท้อน/ถูกตัดขอบ จนชื่อ ตัวเลข หรือวันที่สำคัญอ่านไม่ชัด ให้บอกสั้นๆ ว่าควรถ่ายใหม่เพราะอะไร (เช่น \"รูปเบลอ ยอดเงินอ่านไม่ชัด\") ถ้าอ่านได้ชัดให้เว้นว่าง \"\""}
 
@@ -485,7 +493,8 @@ export function parseDocReply(text, { shop = '' } = {}) {
   let customer = null
   const spare = loosePhones(raw.customer?.phone).others
   if (spare.length && PERSON_CATEGORIES.includes(category)) keyPoints.push(`เบอร์สำรอง: ${spare.join(', ')}`)
-  if (PERSON_CATEGORIES.includes(category) && raw.customer && typeof raw.customer === 'object' && str(raw.customer.name)) {
+  let byPhone = null // (v1.0.2977) ไม่มีชื่อลูกค้า → หาเจ้าของจากเบอร์ (namedByPhone) หรือรอคนบอก
+  if (PERSON_CATEGORIES.includes(category) && raw.customer && typeof raw.customer === 'object') {
     const c = raw.customer
     customer = {
       name: stripTitle(str(c.name)),
@@ -500,6 +509,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
       ...(ymd(c.licenseExpiry) ? { licenseExpiry: ymd(c.licenseExpiry) } : {}),
       ...(ymd(c.idExpiry) ? { idExpiry: ymd(c.idExpiry) } : {}),
     }
+    if (!customer.name) { if (customer.phone || customer.income || customer.occupation || customer.birthDate || customer.docTypes.length) byPhone = customer; customer = null } // ไม่มีชื่อ → เก็บที่อ่านได้ไว้ลงตอนบอกเจ้าของ
   }
   let rival = null
   if (category === 'rival_quote' || category === 'own_quote') {
@@ -646,6 +656,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
     validTo: ymd(raw.validTo),
     programs,
     customer,
+    ...(byPhone ? { byPhone } : {}),
     rival: cat2 === 'own_quote' ? null : rival,
     quote: cat2 === 'own_quote' ? rival : null,
     car,
@@ -1965,7 +1976,7 @@ export function chunkText(text = '', max = MAX_TEXT_CHARS, maxParts = 8) {
 
 // ── (v1.0.2658) อ่านแล้วยังไม่บันทึก → เก็บผลอ่านไว้ 3 วัน กลับมาเปิดบันทึกจากประวัติได้ (เว็บ + LINE ใช้รูปแบบเดียวกัน)
 export const DOC_PENDING_DAYS = 3
-const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'accs', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking', 'td', 'survey', 'dates', 'links']
+const PENDING_KEYS = ['programs', 'customer', 'rival', 'quote', 'car', 'leads', 'prices', 'accs', 'finance', 'slip', 'insurance', 'chat', 'receipt', 'cars', 'target', 'booking', 'td', 'survey', 'dates', 'links', 'byPhone']
 export function docPending(r = {}) {
   const p = {}
   for (const k of PENDING_KEYS) {
@@ -2011,7 +2022,7 @@ export function resultFromHistory(h = {}) {
     title: str(h.title) || DOC_CATEGORIES[DOC_CATEGORIES[h.category] ? h.category : 'other'].label,
     summary: str(h.summary), keyPoints: arr(h.keyPoints).map(str).filter(Boolean),
     brand: str(h.brand), models: str(h.models), validFrom: str(h.validFrom), validTo: str(h.validTo),
-    programs: arr(p.programs), customer: p.customer || null, rival: p.rival || null, quote: p.quote || h.quote || null,
+    programs: arr(p.programs), customer: p.customer || null, ...(p.byPhone ? { byPhone: p.byPhone } : {}), rival: p.rival || null, quote: p.quote || h.quote || null,
     car: p.car || null, leads: arr(p.leads), prices: arr(p.prices), ...(arr(p.accs).length ? { accs: arr(p.accs) } : {}), finance: p.finance || null, slip: p.slip || null,
     insurance: p.insurance || null, chat: p.chat || null, receipt: p.receipt || null, cars: arr(p.cars), target: p.target || null, ...(p.booking ? { booking: p.booking } : {}), ...(p.td ? { td: p.td } : {}), ...(p.survey ? { survey: p.survey } : {}), ...(arr(p.dates).length ? { dates: arr(p.dates) } : {}), ...(DOC_LINKS[h.category] ? { links: arr(p.links) } : {}),
     memory: str(h.memory || p.memory),
