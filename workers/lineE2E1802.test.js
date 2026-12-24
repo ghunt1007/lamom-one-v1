@@ -375,3 +375,13 @@ describe('LINE ขอลา: ผู้อนุมัติเห็นคนฝ
     expect(t).not.toContain('ชูใจ')
   })
 })
+
+describe('LINE วันหยุดปี 2570 (v1.0.3082)', () => {
+  it('owner gets whole-year list with 13-day check', async () => {
+    mock({ holidays: [['h1', { date: S('2027-01-01'), name: S('วันขึ้นปีใหม่'), type: S('national') }], ['h2', { date: S('2027-12-31'), name: S('สิ้นปี'), type: S('national') }]] })
+    const r = await say('วันหยุดปี 2570 ครบไหม')
+    expect(r).toContain('📅 วันหยุดปี 2570: 2 รายการ')
+    expect(r).toContain('ยังขาด 11 วัน')
+    expect(r).toContain('• 31/12 สิ้นปี 🏦')
+  })
+})

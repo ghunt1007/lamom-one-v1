@@ -3882,6 +3882,17 @@ export function birthdaysToday(customers, today) {
     return [{ ...c, age: age > 0 && age < 120 ? age : 0 }]
   })
 }
+// (v1.0.3083) 15/11–31/12 ทุกวันจันทร์ (และ 25–31/12 ทุกวัน): วันหยุดตามประเพณีปีหน้าที่ทุกฝ่ายหยุดยังไม่ถึง 13 วัน → เตือนเจ้าของ
+export function nextYearHolidayLine(holidays = [], today = '') {
+  const m = +String(today).slice(5, 7), d = +String(today).slice(8, 10)
+  if (!(m === 12 || (m === 11 && d >= 15))) return ''
+  const dow = new Date(String(today).slice(0, 10) + 'T00:00:00Z').getUTCDay()
+  if (dow !== 1 && !(m === 12 && d >= 25)) return ''
+  const ny = +String(today).slice(0, 4) + 1
+  const n = new Set((holidays || []).filter(h => h && !h.deleted && h.type !== 'special' && String(h.date || '').startsWith(ny + '-') && !(Array.isArray(h.departments) && h.departments.length)).map(h => String(h.date).slice(0, 10))).size
+  return n >= 13 ? '' : `📅 วันหยุดตามประเพณีปี ${ny + 543} มี ${n} วัน ยังไม่ครบ 13 วันตามกฎหมาย — เพิ่มที่หน้าปฏิทินวันหยุดแล้วกด 🖨 ประกาศให้พนักงานก่อนขึ้นปีใหม่`
+}
+
 async function buildMorningData(env, accessToken) {
   const [bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders] = await Promise.all([
     runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'bookingDate', 'createdAt', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'cancelReason', 'deliveryDate', 'deliveryTime', 'salesName', 'custName', 'customerId', 'phone', 'brand', 'model', 'totalIncome', 'com70', 'comFinance', 'finStatus', 'submitDate', 'approveDate', 'financeCo', 'deleted', 'paymentVerifyStatus', 'payReject', 'paymentVerifyRequestedAt', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'paidSlips', 'paymentSlip', 'bookingDeposit', 'down', 'financeAmount', 'sale', 'finPaidAmount', 'rightsOnly', 'colorOut', 'color', 'vin', 'lineUserId', 'price', 'extraDiscount', 'allocateDate', 'bookingNo', 'campaign', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'stepDates', 'lastHandoff', 'handoffLog', 'ccUrgent', 'deliveryWish', 'trackAsk', ...PREP_FIELDS]),
@@ -3927,7 +3938,7 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.2237) ประกันใกล้หมด/หมดแล้ว — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const insPolicies = await runQuery(env, accessToken, 'insurance_renewals', null, null, 2000, ['expiryDate', 'status', 'deleted']).catch(() => [])
   // (v1.0.2419) วันหยุดข้างหน้า (หน้าปฏิทินวันหยุด) — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => [])
+  const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted', 'departments']).catch(() => [])
   // (v1.0.3006) กำหนดยื่นภาษี/ประกันสังคมที่กด "ยื่นแล้ว" ในหน้าปฏิทินยื่นภาษี — อ่านไม่ได้ = เตือนตามกำหนดทั้งหมด
   const complianceDone = (await runQuery(env, accessToken, 'compliance_events', null, null, 500, ['key', 'status', 'deleted']).catch(() => [])).filter(e => e && e.key && !e.deleted && e.status === 'done').map(e => e.key)
   // (v1.0.3011) แจ้งเข้า/ออกประกันสังคมที่ใกล้ครบกำหนด
@@ -4415,6 +4426,7 @@ export function buildMorningReminder(data, opts) {
   let cmdLine = ''
   try { cmdLine = commandMorningLine(data.bookings, today, opts.appUrl || '', data.ccLogs || null) } catch {}
   try { const ph = pendingHandoffLine(data.bookings, today); if (ph) cmdLine = cmdLine ? cmdLine + '\n' + ph : ph } catch {}
+  try { const nh = nextYearHolidayLine(data.holidays, today); if (nh) cmdLine = cmdLine ? cmdLine + '\n' + nh : nh } catch {} // (v1.0.3083)
   try { const tx = taxDueLine(today, new Set(data.complianceDone || [])); if (tx) cmdLine = cmdLine ? cmdLine + '\n' + tx : tx } catch {} // (v1.0.3006)
   try { const sl = ssoDueLine(data.ssoReg); if (sl) cmdLine = cmdLine ? cmdLine + '\n' + sl : sl } catch {} // (v1.0.3011)
   try { const pl = probationLine(data.probation); if (pl) cmdLine = cmdLine ? cmdLine + '\n' + pl : pl } catch {} // (v1.0.3015)
