@@ -500,7 +500,12 @@ export const PAGE_COLLECTIONS = {
  ],
  "/analytics/year-summary": [
   "bookings",
-  "sales_budgets"
+  "leave_requests",
+  "offboarding_staff",
+  "overtime_records",
+  "payroll_records",
+  "sales_budgets",
+  "staff"
  ],
  "/finance/tax": [
   "invoices",

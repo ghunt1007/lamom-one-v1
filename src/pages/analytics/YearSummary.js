@@ -8,6 +8,8 @@ import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js
 import { escHtml as esc } from '../../utils/escape.js'
 import { todayBangkok } from '../../utils/format.js'
 import { copyText } from '../../utils/copyText.js'
+import { hrYearSummary } from '../../utils/hrYear.js'
+import { isManagerRole } from '../../utils/managerRole.js'
 import { SHOWROOM_DEFAULT } from '../../utils/showroomDefault.js'
 import { yearSummary, yearSummaryText, yearSummaryDefault, yearTargetProgress, TH_M } from '../../utils/yearSummary.js'
 
@@ -121,8 +123,40 @@ export default async function YearSummaryPage(container) {
         <div class="ys-card"><h3>🏆 เซลส์</h3>${list(s.board.slice(0, 10), (r, i) => { const g = goalOf(r.name); return `<div class="ys-row"><b>${i + 1}. ${esc(r.name)}</b><span>ส่งมอบ ${r.delivered}${g ? `<span class="${r.delivered >= g ? 'ys-up' : ''}">/${g}</span>` : ''} · จอง ${r.booked}</span></div>` }, 'ยังไม่มี')}${goalDocs.length ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:6px">/เป้า = รวมเป้ารายเดือน ${goalDocs.length} เดือนที่ตั้งไว้${s.partial ? ' (ถึงเดือนนี้)' : ''}</div>` : ''}</div>
         <div class="ys-card"><h3>🚘 รุ่นขายดี</h3>${list(s.models, (r, i) => `<div class="ys-row"><b>${i + 1}. ${esc(r.name)}</b><span>จอง ${r.booked} · ส่ง ${r.delivered}</span></div>`, 'ยังไม่มี')}</div>
         <div class="ys-card"><h3>🎨 สีขายดี</h3>${s.colors.every(r => r.name === 'ไม่ระบุสี') ? '<div class="ys-row"><span>ใบจองยังไม่ได้ใส่สีรถ — ใส่สีในใบจองแล้วจะจัดอันดับให้</span></div>' : list(s.colors.filter(r => r.name !== 'ไม่ระบุสี'), (r, i) => `<div class="ys-row"><b>${i + 1}. ${esc(r.name)}</b><span>จอง ${r.booked} · ส่ง ${r.delivered}</span></div>`, 'ยังไม่มี')}</div>
-      </div>`
+      </div>
+      <div id="ys-hr"></div>`
     bind(s, tp)
+    loadHr(year)
+  }
+  // (v1.0.3052) 👥 คนและค่าจ้างทั้งปี — เฉพาะผู้บริหาร/ผู้จัดการ (อ่านเงินเดือนไม่ได้ = ไม่แสดง)
+  const hrCache = {}
+  async function loadHr(y) {
+    if (!isManagerRole()) return
+    try {
+      if (!(y in hrCache)) {
+        const [staff, off, pay, ot, lv] = await Promise.all([
+          listDocs('staff', companyScopeFilters(), 'startDate', 'asc', 1000),
+          listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 500).catch(() => []),
+          listDocs('payroll_records', [['month', '>=', `${y}-01`], ['month', '<=', `${y}-12`]], 'month', 'asc', 3000),
+          listDocs('overtime_records', companyScopeFilters(), 'date', 'desc', 3000).catch(() => []),
+          listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
+        ])
+        hrCache[y] = hrYearSummary({ staff, offboarding: off, payroll: pay, overtime: ot, leaves: lv, year: y })
+      }
+      const h = hrCache[y], el = container.querySelector('#ys-hr')
+      if (!el || y !== year || (!h.months && !h.headcount)) return
+      const baht = v => '฿' + Math.round(v).toLocaleString('en-US')
+      const lvTxt = [['sick', 'ป่วย'], ['personal', 'กิจ'], ['annual', 'พักร้อน']].filter(([k]) => h.leave[k]).map(([k, t]) => `${t} ${h.leave[k]}`).join(' · ')
+      el.innerHTML = `<div class="ys-card"><h3>👥 คนและค่าจ้าง ปี ${y + 543}</h3>
+        <div class="ys-row"><b>พนักงานสิ้นปี</b><span>${h.headcount} คน · เข้าใหม่ ${h.joined} · ลาออก ${h.left}</span></div>
+        ${h.months ? `<div class="ys-row"><b>ค่าจ้างที่จ่าย (${h.months} เดือน)</b><span>${baht(h.wages)}</span></div>
+        <div class="ys-row"><b>ประกันสังคมส่วนบริษัท</b><span>${baht(h.ssoEmployer)}</span></div>
+        <div class="ys-row"><b>รวมต้นทุนค่าจ้าง</b><span><b>${baht(h.cost)}</b></span></div>` : '<div class="ys-row"><span>ยังไม่มีเงินเดือนที่กดจ่ายในปีนี้</span></div>'}
+        ${h.otHours ? `<div class="ys-row"><b>OT</b><span>${h.otHours.toLocaleString('en-US')} ชม.</span></div>` : ''}
+        ${lvTxt ? `<div class="ys-row"><b>วันลา (อนุมัติแล้ว)</b><span>${lvTxt} วัน</span></div>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-xs btn-secondary" data-nav2="/finance/payroll">💰 เงินเดือน</button><button class="btn btn-xs btn-secondary" data-nav2="/hr">👥 HR</button></div></div>`
+      el.querySelectorAll('[data-nav2]').forEach(b => b.addEventListener('click', () => navigate(b.dataset.nav2)))
+    } catch {}
   }
   function bind(s, tp) {
     container.querySelectorAll('.ys-y').forEach(b => b.addEventListener('click', () => {
