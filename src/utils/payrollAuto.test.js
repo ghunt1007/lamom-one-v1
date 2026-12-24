@@ -73,3 +73,22 @@ describe('payrollYearSummary กับหักวันลา', () => {
     expect(r.rows[0].net).toBe(28000 - 875)
   })
 })
+
+import { loansForMonth, loanInstallment } from './payrollAuto.js'
+describe('loansForMonth', () => {
+  const L = (o) => ({ id: 'l1', staff: 'เอ บี', amount: 10000, installments: 3, paidInstallments: 0, status: 'approved', date: '2026-11-20', ...o })
+  it('งวดละเท่ากัน งวดสุดท้ายเก็บเศษ', () => {
+    expect(loanInstallment(L())).toBe(3333)
+    expect(loanInstallment(L({ paidInstallments: 2 }))).toBe(3334)
+  })
+  it('หักงวดถัดไปของสัญญาที่อนุมัติ ไม่หักที่รออนุมัติ/ผ่อนครบ/ยังไม่ถึงเดือน', () => {
+    const loans = [L(), L({ id: 'l2', status: 'pending' }), L({ id: 'l3', paidInstallments: 3, status: 'paid' }), L({ id: 'l4', date: '2027-01-02' }), L({ id: 'l5', staff: 'คนอื่น' })]
+    const r = loansForMonth({ name: 'เอ บี', month: '2026-12', loans })
+    expect(r.items.map(x => x.id)).toEqual(['l1'])
+    expect(r.deduct).toBe(3333)
+  })
+  it('หักงวดเดือนนี้ไปแล้ว (จากหน้าเงินกู้) ยังโชว์ในเงินเดือน แต่ไม่หักซ้ำ', () => {
+    const r = loansForMonth({ name: 'เอ บี', month: '2026-12', loans: [L({ paidInstallments: 3, status: 'paid', lastDeductMonth: '2026-12', lastDeductAmount: 3334 })] })
+    expect(r.items).toEqual([{ id: 'l1', amount: 3334, no: 3, of: 3, already: true }])
+  })
+})

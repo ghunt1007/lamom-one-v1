@@ -9,12 +9,13 @@ export function payrollYearSummary(records, year) {
     if (m.slice(0, 4) !== y || r.deleted) continue
     if (r.status !== 'paid') { unpaid++; continue }
     const k = r.staffId || r.staffName || '?'
-    const s = by[k] || (by[k] = { staffId: r.staffId || '', name: r.staffName || '-', months: [], base: 0, ot: 0, allowance: 0, leave: 0, tax: 0, ssf: 0 })
+    const s = by[k] || (by[k] = { staffId: r.staffId || '', name: r.staffName || '-', months: [], base: 0, ot: 0, allowance: 0, leave: 0, loan: 0, tax: 0, ssf: 0 })
     if (!s.months.includes(m)) s.months.push(m)
     s.base += Number(r.base) || 0
     s.ot += Number(r.ot) || 0
     s.allowance += Number(r.allowance) || 0
     s.tax += Number(r.deduction) || 0
+    s.loan += Number(r.loan) || 0
     s.leave += Number(r.deductions) || 0 // (v1.0.3002) หักวันลาไม่ได้ค่าจ้าง = เงินได้ลดลง
     s.ssf += Number(r.ssf) || 0
     if (r.staffName) s.name = r.staffName
@@ -22,7 +23,7 @@ export function payrollYearSummary(records, year) {
   const rows = Object.values(by).map(s => {
     s.months.sort()
     const income = s.base + s.ot + s.allowance - s.leave
-    return { ...s, income, net: income - s.tax - s.ssf }
+    return { ...s, income, net: income - s.tax - s.ssf - s.loan }
   }).sort((a, b) => b.income - a.income)
   const total = rows.reduce((t, r) => ({ income: t.income + r.income, tax: t.tax + r.tax, ssf: t.ssf + r.ssf, net: t.net + r.net }), { income: 0, tax: 0, ssf: 0, net: 0 })
   return { rows, total, unpaid }
