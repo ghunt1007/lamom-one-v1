@@ -20,6 +20,7 @@ globalThis.__FIX = {
   expense_claims: [{ id: 'ex1', staffName: 'วิภา ทดสอบ', cat: 'travel', desc: 'ค่าน้ำมันไปบูธ', amount: 850, date: d(-3), status: 'approved' }, { id: 'ex2', staffName: 'วิภา ทดสอบ', cat: 'meal', desc: 'ค่าอาหารลูกค้า', amount: 420, date: d(-2), status: 'pending' }],
   staff_loans: [{ id: 'ln1', staff: 'อนันต์', amount: 6000, installments: 6, paidInstallments: 1, status: 'approved', type: 'emergency', date: '2026-10-01', reason: 'ซ่อมบ้าน' }],
   staff_documents: [{ id: 'sd1', staff: 'วิภา ทดสอบ', type: 'license', name: 'ใบขับขี่', uploaded: d(-300), expiry: d(10), verified: true }, { id: 'sd2', staff: 'กมล ทดสอบยาวมากชื่อ', type: 'contract', name: 'สัญญาจ้าง', uploaded: d(-400), expiry: d(-3), verified: true }],
+  salary_scale_staff: [{ id: 'ss1', name: 'วิภา ทดสอบ', dept: 'ขาย', grade: 'G2', salary: 18000, market: 20000 }],
   bonus_pool_staff: [{ id: 'bp1', name: 'วิภา ทดสอบ', role: 'เซลส์', dept: 'ขาย', base: 18000, multiplier: 1, kpi: 90, paid: false }, { id: 'bp2', name: 'อนันต์', role: 'ช่าง', dept: 'บริการ', base: 15000, multiplier: 1, kpi: 80, paid: false, payrollMonth: '2026-12', approvedBonus: 12000 }],
   offboarding_staff: [{ id: 'ob1', name: 'กมล ทดสอบยาวมากชื่อ', role: 'ช่าง', dept: 'บริการ', lastDay: '2026-12-31', reason: 'ลดคน', successor: 'อนันต์', exitType: 'layoff', tasks: { T01: true } }, { id: 'ob2', name: 'สมศรี ลาออก', role: 'ธุรการ', dept: 'บัญชี', lastDay: d(-5), exitType: 'resign', tasks: {} }],
   staff_salaries: [{ id: 's1', salary: 18000 }, { id: 's2', salary: 15000 }],
