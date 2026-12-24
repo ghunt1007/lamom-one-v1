@@ -339,3 +339,20 @@ describe('LINE อนุมัติคำขอให้บันทึกแ�
     expect(calls.some(c => c.method === 'PATCH' && c.url.includes('FA1'))).toBe(false)
   })
 })
+
+describe('LINE ขอ OT เกิน 36 ชม./สัปดาห์ (v1.0.3050)', () => {
+  it('warns the requester and the owner when the week goes over 36 hours', async () => {
+    const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    mock({
+      staff: [['s1', { firstName: S('สมศรี'), lastName: S('ใจดี'), nickname: S('เอ'), uid: S('u7'), dept: S('ขาย') }]],
+      users: [['h1', { role: S('hr'), displayName: S('HR') }]],
+      overtime_records: [['o1', { staff: S('สมศรี ใจดี'), date: S(today), hours: I(35), status: S('approved') }]],
+    })
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : String(url).includes('/overtime_records?documentId=') ? { ok: true, status: 200, json: async () => ({}), text: async () => '' } : orig(url, opt)))
+    const r = await say('ขอ OT วันนี้ 2 ชม. เคลียร์งาน', 'SELLER')
+    expect(r).toMatch(/รวม OT\/ทำงานวันหยุด 37 ชม\. เกินกฎหมาย 36 ชม\.\/สัปดาห์ \(1 ชม\.\)/)
+    const push = calls.find(c => c.url.includes('/message/push') && JSON.stringify(c.body).includes('OWNER'))
+    expect(JSON.stringify(push?.body || {})).toContain('เกินกฎหมาย 36')
+  })
+})
