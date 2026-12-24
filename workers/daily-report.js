@@ -2631,7 +2631,7 @@ let rewriteDepth = 0 // (v1.0.2928) กันประโยคที่แป�
 export function parseLineCommand(text) {
   // (v1.0.1963) ตัดคำลงท้ายสุภาพ ("…ครับ" / "…ค่ะ") ก่อนแยกคำสั่ง — เดิม "ขอส่วนลด วิภา S07 20000 ครับ" ไม่เข้าใจ
   // ข้อความที่ส่งต่อให้คนอื่น/บันทึกไว้ (แจ้งฝ่าย ด่วน ประกาศ ลีดใหม่ จด) ใช้ข้อความเดิมทั้งหมด
-  { const o = String(text || '').trim(), f = nameJoinFix(o, { line: true }); if (f !== o && /^(?:จด|ลีดใหม่)\s/.test(f)) return parseLineCommand(f) } // (v1.0.2913)
+  { const o = String(text || '').trim(), f = nameJoinFix(o, { line: true }); if (f !== o && /^(?:จด|ลีดใหม่|แจ้งผู้จัดการ)\s/.test(f)) return parseLineCommand(f) } // (v1.0.2913)
   // (v1.0.2962) "นัดโทรวิภาอีก 1 อาทิตย์" = อีก 7 วัน (เดิมนัดวันอาทิตย์)
   if (/นัด|โทร|ตาม|เตือน|ทัก|เลื่อน/.test(text || '') && !/\n|^(?:จด|บันทึก|โน้ต|note|แจ้ง|ประกาศ|ตอบ|ด่วน)/i.test(String(text).trim())) text = spanToDays(text)
   const said = String(text || '').trim(), raw = /^(?:จด|บันทึก|โน้ต|note|แจ้ง|ประกาศ|ตอบ|ด่วน)/i.test(said) || /\n/.test(said) ? thaiCarWords(said) : thaiMoney(thaiCarWords(said)) // (v1.0.2910) "ดาวน์แสนนึง"

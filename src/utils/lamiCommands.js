@@ -193,7 +193,7 @@ function parseCustomerCommand(q, customers = [], today) {
   const isUnfu = !isMove && !/ลองขับ|ส่งมอบ|รับรถ|ส่งรถ|จอง/.test(s) && /ยกเลิก(?:การ)?นัด|ลบนัด|ไม่ต้อง(?:นัด|โทร|ตาม)|ไม่นัดแล้ว/.test(s)
   // (v1.0.1040) นัดวันส่งมอบ: "นัดส่งมอบสมชาย ศุกร์นี้ 10 โมง" / "เลื่อนส่งมอบมานีไป 20/11" → ลงวัน/เวลาส่งมอบในใบจอง
   const delivRest = s.replace(/^[^]*?(?:ส่งมอบ|ส่งรถ|รับรถ)(?:รถ)?/, '')
-  const isDeliv = /(?:นัด|เลื่อน|กำหนด|ลง)?\s*(?:วัน)?(?:ส่งมอบ|ส่งรถ|รับรถ)/.test(s) && !/แล้ว|ยกเลิก/.test(s) && WHEN.test(delivRest)
+  const isDeliv = /(?:นัด|เลื่อน|กำหนด|ลง)?\s*(?:วัน)?(?:ส่งมอบ|ส่งรถ|รับรถ)/.test(s) && !/แล้ว|ยกเลิก/.test(s) && (WHEN.test(delivRest) || /วันที่\s*\d{1,2}(?!\d)/.test(delivRest))
   // ยกเลิก/เลื่อน/ลบ แบบอื่น → ให้ AI ตอบ (กันสร้างนัดผิดจาก "ยกเลิก…")
   // (v1.0.2873) "วิภาขอเลื่อนรับรถ" (ยังไม่บอกวัน) = เล่าเรื่องลูกค้า → จดโน้ตด้านล่าง
   if (!/^จด\s/.test(s) && !isMove && !isUnfu && !isDeliv && !(nameFirstDeliveryStory(s) && !/ยกเลิก|ไม่ต้อง|ลบ/.test(s)) && !/ยกเลิกจอง|ยกเลิก\s*(?:สถานะ)?\s*เสียดีล/.test(s) && /ยกเลิก|เลื่อน|ไม่ต้อง|ไม่นัด|ลบ|cancel/i.test(s)) return []
@@ -273,6 +273,7 @@ function parseCustomerCommand(q, customers = [], today) {
       if (!c.bookingId) continue
       out.push({ kind: 'deliv', customer: c, dueDate: due.dueDate, time, label: `🚗 นัดส่งมอบ ${fullName(c)} ${dmy(due.dueDate)}${time ? ' ' + time + ' น.' : ''}`, desc: 'ลงวัน/เวลาส่งมอบในใบจอง (ขึ้นปฏิทินส่งมอบและงานวันนี้ให้เอง)' })
     }
+    if (!out.length && hits.length === 1 && /^เลื่อน/.test(s)) return storyNote(`${hits[0].firstName}ขอเลื่อนวันรับรถเป็น ${delivRest.replace(/^[^]*?(?:ไป|เป็น)\s*/, '')}`, hits) // (v1.0.2973)
     return out.length ? out : storyNote(s.replace(/^จด\s*/, ''), hits) // (v1.0.2873) ยังไม่มีใบจอง → จดไว้ก่อน
   }
   if (isMove || isUnfu) {

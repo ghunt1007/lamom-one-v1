@@ -1,6 +1,7 @@
 // (v1.0.2972) คำถามหน้างานที่เดิมต้องไปเปิดหาเอง: ใบขับขี่ใครหมดอายุ · ใครทำประกันกับเรา · ป้ายแดงแผ่นไหนว่าง · คันไหนยังไม่รู้ทุน
 import { dmy } from './format.js'
 import { deliveredOn } from './plateList.js'
+import { tdNoBookAnswer } from './opsQuestions.js'
 
 const MAX = 12
 const alive = rows => (rows || []).filter(x => x && !x.deleted)
@@ -16,6 +17,8 @@ export function shopLookAsk(q = '') {
   if (/ใบขับขี่/.test(s) && /หมด(?:อายุ)?|ขาด/.test(s) && /ใคร|คนไหน|ลูกค้า|กี่คน|^ใบขับขี่(?:ใกล้)?หมดอายุ$/.test(s)) return { kind: 'licexp' }
   if (/^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ที่)?|คนไหน|กี่คน)(?:ที่)?(?:ซื้อ|ทำ|ต่อ|มี)(?:ประกัน|กรมธรรม์)(?:ภัย|รถ)?(?:กับ(?:เรา|ร้าน)|ที่ร้าน)?(?:ไว้)?(?:แล้ว)?(?:กี่คน)?$|^(?:ลูกค้า|รายชื่อ(?:ลูกค้า)?)ประกัน(?:ของร้าน|ทั้งหมด)$/.test(s)) return { kind: 'insured' }
   if (/ป้ายแดง/.test(s) && /ว่าง|เหลือ(?:กี่|แผ่น|ป้าย|ไหม|มั้ย)|แผ่นไหนใช้ได้|(?:มี|ใช้อยู่|อยู่กับลูกค้า)กี่(?:ป้าย|แผ่น)|อยู่กับใคร|ใคร.{0,6}ถือ/.test(s) && !/\d{2,}/.test(s)) return { kind: 'redplates' }
+  // (v1.0.2973) มาดูรถแล้วยังไม่จอง (เดินเข้ามา + มาตามนัด + ทดลองขับ)
+  if (/^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ที่)?|คนไหน|คนที่|กี่คน)(?:ที่)?(?:เคย)?(?:เข้า|แวะ)?(?:มา)?(?:ดูรถ|ที่?(?:ร้าน|โชว์รูม)|โชว์รูม|ร้าน|หน้าร้าน)(?:ไป)?(?:แล้ว)?(?:แต่)?(?:ก็)?(?:ยัง)?ไม่(?:ได้)?(?:จอง|ซื้อ|ปิด|ตัดสินใจ)(?:เลย|สักที|รถ)?(?:กี่คน)?$/.test(s)) return { kind: 'visitnobook' }
   if (/(?:คัน|รุ่น|รถ|ใบจอง|ใบ)(?:ไหน|ที่)?.{0,12}(?:ยังไม่|ไม่)(?:รู้|มี|ได้ใส่|ใส่|กรอก|ได้กรอก|ลง)(?:ราคา)?(?:ต้น)?ทุน/.test(s)) return { kind: 'nocost' }
   return null
 }
@@ -62,4 +65,16 @@ export function noCostAnswer(bookings = [], { today = '' } = {}) {
   const m = today.slice(0, 7), mine = l.filter(b => day(deliveredOn(b)).startsWith(m))
   if (!l.length) return { n: 0, text: sold.length ? `✅ รถที่ส่งมอบแล้วทั้ง ${sold.length} คันใส่ต้นทุนครบ` : 'ยังไม่มีรถที่ส่งมอบแล้วในระบบ' }
   return { n: l.length, text: [`💰 ส่งมอบแล้วแต่ยังไม่ใส่ต้นทุน ${l.length} จาก ${sold.length} คัน${mine.length ? ` · เดือนนี้ ${mine.length} คัน` : ''}`, ...(mine.length ? mine : l).slice(0, MAX).map(b => `• ${b.custName || b.bookingNo || 'ลูกค้า'} · ${[b.model, b.variant].filter(Boolean).join(' ')}${b.vin ? ` · ${String(b.vin).slice(-6)}` : ''}`), ...more((mine.length ? mine : l).length), '📥 โยนใบกำกับภาษีค่ารถจากแบรนด์ให้ AI อ่าน ระบบใส่ต้นทุนให้รายคัน', 'ℹ️ คันที่ยังไม่มีทุน หน้ากำไรใช้ตัวเลขประมาณ'].join('\n') }
+}
+
+/** (v1.0.2973) ใครมาดูรถแล้วยังไม่จอง 30 วัน: สมุดเยี่ยมชม + นัดโชว์รูมที่มาแล้ว + ทดลองขับ (คนเดียวกันนับครั้งล่าสุด) */
+export function visitNoBookAnswer({ walkIns = [], appointments = [], drives = [], bookings = [], customers = [] }, { today = '' } = {}) {
+  const RES = { hot: 'interested', warm: 'maybe' }
+  const rows = [
+    ...alive(walkIns).filter(w => w.outcome !== 'book').map(w => ({ date: day(w.visitTime), customerName: w.name, phone: w.phone, customerId: w.customerId, model: w.interestedIn === 'ยังไม่แน่ใจ' ? '' : w.interestedIn, staff: w.staff === 'ยังไม่ระบุ' ? '' : w.staff, result: RES[w.interest] })),
+    ...alive(appointments).filter(a => ['arrived', 'done'].includes(a.status) && !/deliver|ส่งมอบ|รับรถ/.test(a.purpose || '')).map(a => ({ date: day(a.date), customerName: a.customerName || a.custName, phone: a.phone, customerId: a.customerId, model: a.model, staff: a.salesperson })),
+    ...alive(drives),
+  ]
+  const r = tdNoBookAnswer(rows, bookings, { today, range: 30, customers })
+  return { n: r.n, text: r.n ? r.text.replace('🚗 ทดลองขับแล้วยังไม่จอง', '🏬 มาดูรถแล้วยังไม่จอง').replaceAll(' · ขับ ', ' · มา ') : r.text.replace('🚗 ลูกค้าที่ทดลองขับใน', '🏬 ลูกค้าที่มาดูรถใน').replace('ยังไม่มีนัดทดลองขับ', 'ยังไม่มีบันทึกคนมาดูรถ\n📥 ถ่ายสมุดเยี่ยมชมโยนให้ AI อ่านได้') }
 }
