@@ -1413,6 +1413,23 @@ export async function askedOfCustomer(q, customersPromise) {
   return matchCustomers((await Promise.resolve(customersPromise).catch(() => [])) || [], ask.who, 1).length > 0
 }
 
+/** (v1.0.2957) "มาลีถามว่ามีสีขาวไหม" / "แนะนำรถให้มาลี" → { q: คำถามที่เติมรุ่น/งบของลูกค้าแล้ว } หรือ { tb: คำตอบ } · null = ไม่ใช่ */
+export async function askedThrough(raw, customersPromise) {
+  const ab = await import('./askedBy.js'), a = ab.askedBy(raw)
+  if (!a) return null
+  const { matchCustomers } = await import('./customerPick.js')
+  const hits = matchCustomers((await Promise.resolve(customersPromise).catch(() => [])) || [], a.name, 8), same = hits.filter(c => [c.firstName, c.nickname].some(n => String(n || '').trim() === a.name))
+  const c = hits.length === 1 ? hits[0] : same.length === 1 ? same[0] : null
+  if (a.offer) {
+    if (!c) return null
+    const q = ab.offerQuestion(c)
+    return q ? { q } : { tb: { text: ab.offerMissing(a.name), next: [] } }
+  }
+  if (await loadShopFaq(a.q).catch(() => null)) return { q: a.q }
+  const q = ab.askedQuestion(a.q, { model: c?.interestedModel, name: a.name, booked: !!c?.bookingId && c.stage !== 'delivered' })
+  return c || q !== a.q || /[A-Za-z]/.test(q) ? { q } : null
+}
+
 export async function priorityCommands(q, customersPromise) {
   if (/ไหม|มั้ย|มั๊ย|หรือเปล่า|หรือยัง|รึยัง|ใคร|บ้าง|กี่|[?？]/.test(String(q || ''))) return []
   if (await askedOfCustomer(q, customersPromise)) return [] // (v1.0.2942) "นิดทดลองขับเมื่อไหร่" = ถาม ไม่ใช่สั่งนัด

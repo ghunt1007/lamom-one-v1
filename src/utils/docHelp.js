@@ -3,10 +3,10 @@ import { DOC_CATEGORIES, catFromWords } from './docReader.js'
 
 export const DOC_GROUPS = [
   ['🧲 ลูกค้าและการขาย', ['chat_capture', 'lead_list', 'visit_log', 'referral_form', 'customer_doc', 'pdpa_form', 'own_quote', 'rival_quote', 'rival_promo', 'testdrive_form', 'trade_in', 'discount_form', 'fleet_request']],
-  ['📝 จองถึงส่งมอบ', ['booking_form', 'booking_change', 'gift_form', 'booking_list', 'withdraw_form', 'payment_slip', 'delivery_plan', 'delivery_form', 'plate_list', 'red_plate', 'csat_form', 'gear_doc']],
+  ['📝 จองถึงส่งมอบ', ['booking_form', 'booking_change', 'gift_form', 'booking_list', 'withdraw_form', 'payment_slip', 'shop_receipt', 'delivery_plan', 'delivery_form', 'plate_list', 'red_plate', 'csat_form', 'gear_doc']],
   ['🏦 ไฟแนนซ์และประกัน', ['finance_result', 'finance_list', 'finance_payout', 'finance_rate', 'insurance_policy', 'ins_offer', 'accident_claim']],
-  ['🎁 โปรและราคา', ['campaign', 'price_list', 'accessory_list', 'knowledge', 'shop_faq', 'sales_target', 'commission_list']],
-  ['🚗 รถและศูนย์บริการ', ['stock_list', 'car_order', 'car_invoice', 'stock_count', 'pdi_form', 'service_doc', 'recall_notice']],
+  ['🎁 โปรและราคา', ['campaign', 'price_list', 'accessory_list', 'knowledge', 'shop_faq', 'sales_target', 'commission_list', 'commission_rule']],
+  ['🚗 รถและศูนย์บริการ', ['used_buy', 'stock_list', 'car_order', 'car_invoice', 'stock_count', 'pdi_form', 'service_doc', 'recall_notice']],
   ['📣 การตลาด', ['event_plan', 'content_plan', 'ad_result', 'review_capture', 'complaint_letter']],
   ['🗂 งานร้าน', ['meeting_notes', 'vendor_bill', 'receipt', 'bank_statement', 'contract_doc', 'license_doc', 'leave_form', 'shift_schedule', 'holiday_notice', 'resume']],
 ]

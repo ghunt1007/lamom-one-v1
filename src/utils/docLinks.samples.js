@@ -2,6 +2,9 @@
 const T = '2026-12-24'
 export const LINK_SAMPLES = {
   booking_change: { bookingNo: 'BK-9', custName: 'สมศรี ทดสอบ', phone: '081 234 5678', oldModel: 'S05', color: 'ดำ', deliveryDate: '15/01/2570', signed: true },
+  shop_receipt: [{ no: 'RC-2569/118', date: '20/12/2569', custName: 'สมศรี ทดสอบ', phone: '081-234-5678', bookingNo: 'BK-9', amount: '5,000.00', for: 'deposit', by: 'cash' }],
+  used_buy: [{ brand: 'Honda', model: 'City', year: 2561, km: '82,000', plate: '1กข 1234 กทม', seller: 'สมศรี ทดสอบ', price: '290,000', date: '22/12/2569', note: 'ยาง 4 เส้นใหม่' }],
+  commission_rule: [{ rule: 'tiered', tiers: [{ from: 1, to: 3, amt: 4000 }, { from: 4, to: 99, amt: '6,000' }], from: '01/12/2569' }, { rule: 'finance', value: '1.5%' }],
   red_plate: [{ plate: 'ก-0041', custName: 'สมศรี ทดสอบ', phone: '0812345678', out: '2026-11-01', deposit: '3,000' }],
   shop_faq: [{ q: 'จองแล้วยกเลิกได้เงินคืนไหม', a: 'คืนเต็มจำนวนภายใน 7 วัน ถ้าไฟแนนซ์ไม่ผ่าน' }, { q: 'ป้ายแดงใช้ได้กี่วัน', a: '' }],
   visit_log: [{ name: 'มานพ ทดสอบ', phone: '081 999 0001', date: '24/12/2569', time: '10.30', model: 'S07', interest: 'hot', staff: 'วิภา', outcome: 'test_drive', note: 'มากับแฟน' }, { name: 'ลูกค้าไม่ให้เบอร์', date: '24/12/2569' }],

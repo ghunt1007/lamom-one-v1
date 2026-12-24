@@ -22,7 +22,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('LINE link documents', () => {
   it('reading reply: every kind explains itself; secret kinds never offer save', () => {
     for (const k of LINK_CATEGORIES) {
-      const r = docReadReply(read(k, SAMPLES[k]), { code: 'ab3cd', today: '2026-12-24', isOwner: k === 'shop_faq' })
+      const r = docReadReply(read(k, SAMPLES[k]), { code: 'ab3cd', today: '2026-12-24', isOwner: ['shop_faq', 'used_buy'].includes(k) })
       expect(r.text, k).not.toMatch(/undefined|null|NaN|\[object/)
       expect(r.quick.some(q => /^บันทึกเอกสาร/.test(q.text)), k).toBe(!SECRET_LINKS.includes(k))
       expect(r.quick.length).toBeLessThanOrEqual(13)
@@ -32,7 +32,7 @@ describe('LINE link documents', () => {
     expect(lv.quick.some(q => q.text === 'ขอลาป่วย 25/12-26/12')).toBe(true)
     expect(lv.text).not.toContain('ไข้หวัด')
   })
-  for (const k of LINK_CATEGORIES.filter(k => !SECRET_LINKS.includes(k) && !['booking_change', 'gift_form', 'shop_faq', 'red_plate'].includes(k))) it(`${k}: saved to its page`, async () => {
+  for (const k of LINK_CATEGORIES.filter(k => !SECRET_LINKS.includes(k) && !['booking_change', 'gift_form', 'shop_faq', 'red_plate', 'shop_receipt', 'used_buy'].includes(k))) it(`${k}: saved to its page`, async () => {
     const { r, calls } = await save(k)
     expect(r.text).not.toMatch(/undefined|\[object|⚠️ บันทึกไม่/)
     const cols = calls.map(c => c[0])
@@ -54,6 +54,17 @@ describe('LINE link documents', () => {
     const { calls } = await save('red_plate', { bookings: [{ id: 'b1', bookingNo: 'BK-9', custName: 'สมศรี ทดสอบ', phone: '0812345678', status: 'ส่งมอบแล้ว' }] })
     expect(calls.filter(c => c[0] === 'bookings')).toHaveLength(0)
     expect(vi.mocked(fetch).mock.calls.find(c => c[1]?.method === 'PATCH' && String(c[0]).includes('/bookings/b1'))[1].body).toContain('ก-0041')
+  })
+  it('shop_receipt: cash receipt queues for finance on the booking, never an expense', async () => {
+    const { r, calls } = await save('shop_receipt', { bookings: [{ id: 'b1', bookingNo: 'BK-9', custName: 'สมศรี ทดสอบ', phone: '0812345678', status: 'รอรถ', bookingDeposit: 5000 }] })
+    expect(calls.filter(c => ['bookings', 'expense_receipts'].includes(c[0]))).toHaveLength(0)
+    const body = vi.mocked(fetch).mock.calls.find(c => c[1]?.method === 'PATCH' && String(c[0]).includes('/bookings/b1'))[1].body
+    expect(body).toContain('RC-2569/118'); expect(body).toContain('รอการเงินยืนยัน'); expect(r.text).toContain('🧾 ใส่ใบเสร็จในใบจองแล้ว 1 ใบ')
+  })
+  it('used_buy: owner only → used car stock', async () => {
+    expect((await save('used_buy')).calls).toHaveLength(0)
+    const { calls } = await save('used_buy', {}, { userId: 'U1', name: 'กอล์ฟ', isOwner: true })
+    expect(calls.find(c => c[0] === 'used_cars')[1].appraisal).toEqual({ integerValue: '290000' })
   })
   it('shop_faq: only the owner/manager can save', async () => {
     const no = await save('shop_faq'); expect(no.calls).toHaveLength(0); expect(no.r.text).toContain('ให้เจ้าของหรือผู้จัดการ')
