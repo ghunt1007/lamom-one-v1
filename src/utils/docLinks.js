@@ -532,6 +532,24 @@ export const DOC_LINKS = {
     same: (x, o, c) => { const n = key(x.custName || bkName(gearCar(x, c.bookings) || {})); return x.until ? key(o.item) === key(x.item) && o.endDate === x.until && key(o.customerName) === n : o.date === x.date && o.status !== 'cancelled' && key(o.custName) === n && key(o.note).includes(key(x.item)) },
     more: (x, c) => { const b = gearCar(x, c.bookings); return x.until ? (x.until < c.today ? `⚠️ ${x.item} หมดรับประกันแล้วตั้งแต่ ${dmy(x.until)}` : `🛡 ${x.item} ของ ${x.custName || bkName(b || {})} รับประกันถึง ${dmy(x.until)} — ถามทีหลังได้ พิมพ์: ประกันของแต่ง${(x.custName || bkName(b || {})).replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').split(' ')[0]}ถึงเมื่อไหร่`) : b?.deliveryDate && x.date > b.deliveryDate && !/ชาร์จ|charger/i.test(x.item) && b.status !== 'ส่งมอบแล้ว' ? `⚠️ นัดติดตั้งหลังวันส่งมอบ (${dmy(b.deliveryDate)}) — เลื่อนให้เสร็จก่อนส่งรถ` : '' },
   },
+  // (v1.0.2985) ป้ายภาษี/ใบเสร็จต่อภาษีรถของลูกค้า → นัดโทรเตือนก่อนหมด (มีเหตุให้คุยกับลูกค้าเก่า)
+  car_tax: {
+    icon: '🏷️', label: 'ภาษีรถประจำปีของลูกค้า', to: 'นัดโทรเตือนลูกค้าก่อนภาษีหมด 30 วัน',
+    ask: 'ป้ายภาษีรถ (ป้ายสี่เหลี่ยมติดกระจก) ใบเสร็จต่อภาษีรถประจำปี หรือใบเตือนต่อภาษี ของรถลูกค้า — ไม่ใช่เล่มทะเบียนรถที่จะเอามาเทิร์น (trade_in) ไม่ใช่ พ.ร.บ./กรมธรรม์ (insurance_policy)',
+    shape: '[{"custName":"ชื่อเจ้าของรถ","phone":"เบอร์","plate":"ทะเบียน","vin":"เลขตัวถัง","model":"รุ่นรถ","until":"YYYY-MM-DD วันสิ้นอายุภาษี (วันครบกำหนดครั้งถัดไป)","amount":ค่าภาษีเป็นบาท}]',
+    clean: raw => rowsOf(raw, 30).map(x => ({ custName: t(x.custName), phone: loosePhones(x.phone).phone, plate: t(x.plate, 20), vin: vin(x.vin), model: t(x.model, 60), until: looseDate(x.until), amount: (n => n <= 100000 ? n : 0)(int(x.amount)) })).filter(x => x.until && (x.custName || x.phone || x.plate || x.vin.length >= 8)),
+    line: x => join(`🏷️ ภาษีรถ ${x.plate || x.model || ''}`.trim(), x.custName, `หมด ${dmy(x.until)}`, x.amount > 0 && baht(x.amount)),
+    block: (x, c) => { const w = taxWho(x, c); return w.name ? '' : `ไม่รู้ว่ารถ ${x.plate || x.model || 'คันนี้'} เป็นของลูกค้าคนไหน` },
+    col: () => 'followups', page: () => '/crm/followup', doneText: n => `📅 นัดโทรเตือนต่อภาษีแล้ว ${n} คัน`,
+    data: (x, c) => {
+      const w = taxWho(x, c), early = addDays(x.until, -30)
+      return { customerId: w.id, customerName: w.name, phone: w.phone, vehicleModel: w.model, salesperson: w.sales, type: 'call', purpose: 'เตือนต่อภาษีรถ',
+        note: `🏷️ ${x.until < c.today ? 'ภาษีรถหมดแล้วตั้งแต่' : 'ภาษีรถหมด'} ${dmy(x.until)}${x.plate ? ` · ทะเบียน ${x.plate}` : ''}`, dueDate: early > c.today ? early : c.today, status: 'pending', result: '', taxUntil: x.until, via: 'ai-doc' }
+    },
+    same: (x, o, c) => o.taxUntil === x.until && key(o.customerName) === key(taxWho(x, c).name) && (!x.plate || !String(o.note || '').includes('ทะเบียน') || key(o.note).includes(plateOf(x.plate))),
+    copy: (rows, c) => { if (rows.length !== 1) return ''; const x = rows[0], w = taxWho(x, c); return w.name ? [`เรียนคุณ${w.name.replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '')}`, `ภาษีรถ${x.plate ? `ทะเบียน ${x.plate}` : w.model ? ` ${w.model}` : 'ของคุณ'} ${x.until < (c.today || '') ? 'หมดอายุแล้วเมื่อ' : 'จะหมดอายุ'}วันที่ ${dmy(x.until)}`, 'ต่อล่วงหน้าได้ 90 วัน อย่าลืมเตรียม พ.ร.บ. ที่ยังไม่หมดอายุด้วยนะครับ 🙏'].join('\n') : '' }, copyLabel: '📋 คัดลอกข้อความเตือนลูกค้า',
+    more: (x, c) => { const w = taxWho(x, c); return !w.id && w.name ? `ℹ️ ยังไม่มี${w.name}ในแฟ้มลูกค้า นัดนี้จึงเก็บแค่ชื่อกับเบอร์ในใบ` : '' },
+  },
   // (v1.0.2930) ใบนับสต็อก → เทียบรถในระบบทันทีว่าคันไหนหาไม่เจอ/เกินมา/ผิดที่
   stock_count: {
     icon: '🧮', label: 'ใบตรวจนับสต็อกรถ', to: 'หน้าตรวจนับสต็อก (Stock Audit)',
@@ -608,6 +626,11 @@ const gearCar = (x, list = []) => {
   const live = (list || []).filter(b => b && !b.deleted && !['ถอนจอง', 'ยกเลิก'].includes(b.status)), one = f => { const h = live.filter(f); return h.length === 1 ? h[0] : null }
   const tel = String(x.phone || '').replace(/\D/g, '').slice(-9), n = key(x.custName), p = plateOf(x.plate)
   return (x.vin.length >= 8 && carByVin(x.vin, live)) || (p.length >= 3 && one(b => plateOf(b.whitePlate) === p || plateOf(b.redPlate) === p)) || (tel.length === 9 && one(b => String(b.phone || '').replace(/\D/g, '').slice(-9) === tel)) || (n.length >= 4 && /\s/.test(x.custName.trim()) && one(b => key(bkName(b)) === n)) || null
+}
+// (v1.0.2985) เจ้าของรถในใบภาษี: แฟ้มลูกค้า (เบอร์/ชื่อเต็ม) → ใบจองที่เลขถัง/ทะเบียนตรง → ชื่อในใบ
+function taxWho(x, c) {
+  const b = gearCar(x, c.bookings), cu = custOf({ name: x.custName, phone: x.phone || (!x.custName && b ? loosePhones(b.phone).phone : '') }, c.customers)
+  return { id: cu?.id || b?.customerId || '', name: cu ? [cu.firstName, cu.lastName].filter(Boolean).join(' ').trim() || cu.name || x.custName : x.custName || (b ? bkName(b) : ''), phone: x.phone || cu?.phone || b?.phone || '', model: x.model || b?.model || '', sales: cu?.assignedTo || b?.salesName || c.by || '' }
 }
 const carByVin = (v, list = []) => (list || []).find(b => b && !b.deleted && vin(b.vin).length >= 8 && vin(b.vin).endsWith(v.slice(-8))) || null
 // เฉพาะช่องที่ค่าใหม่ใช้ได้และต่างจากเดิม
@@ -693,7 +716,7 @@ export function cleanLinks(category, raw) {
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
 export const linkCols = r => [...new Set([...(r?.links || []).map(x => DOC_LINKS[r.category].col(x)), ...(DOC_LINKS[r?.category]?.cols || [])])].filter(c => c !== 'bookings') // ใบจองโหลดแยก (linkNeeds)
-export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log', 'loan_form'].includes(r?.category), catalog: ['booking_change', 'loan_form', 'discount_form'].includes(r?.category), bookings: ['shop_receipt', 'red_plate', 'car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
+export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log', 'loan_form', 'car_tax'].includes(r?.category), catalog: ['booking_change', 'loan_form', 'discount_form'].includes(r?.category), bookings: ['shop_receipt', 'red_plate', 'car_order', 'pdi_form', 'gear_doc', 'car_tax', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {

@@ -2528,6 +2528,7 @@ export const OPS_LINKS = {
   leadmodel: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   custbudget: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   collectsum: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  cartax: { path: '/crm/followup', label: '📞 เปิดหน้าติดตามลูกค้า' },
   cardamage: { path: '/dms/pdi', label: '🔍 เปิดหน้าตรวจรถ (PDI)' },
   monthvs: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   depsum: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
