@@ -81,7 +81,7 @@ export default async function HrDashboard(container) {
 
   if (container.__routerGen !== myGen) return
 
-  let staff = [], leaves = [], payrollRecs = [], offboard = [], payCfg = null, gapInfo = null
+  let staff = [], leaves = [], payrollRecs = [], offboard = [], payCfg = null, gapInfo = null, staffDocs = []
   const thisMonth = todayBangkok().slice(0, 7)
   const lastMonth = (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(thisMonth.split('-').map(Number))
   try {
@@ -91,6 +91,7 @@ export default async function HrDashboard(container) {
       listLive('payroll_records', [['month', 'in', [lastMonth, thisMonth]]], 'createdAt', 'asc', 1000).catch(() => []),
     ])
     payCfg = await readDoc('settings', 'payroll').catch(() => null)
+    staffDocs = await listLive('staff_documents', companyScopeFilters(), 'uploaded', 'desc', 300).catch(() => [])
     try {
       const pii = await listLive('staff_pii', companyScopeFilters(), 'updatedAt', 'desc', 500)
       const pm = Object.fromEntries((pii || []).map(d => [d.id, d]))
@@ -133,6 +134,12 @@ export default async function HrDashboard(container) {
     // (v1.0.3025) ใกล้/เลยวันจ่ายเงินเดือน แต่ยังไม่กดจ่ายครบ
     const due = payrollDue({ staff, records: payrollRecs, today: todayBangkok(), payDay: payCfg?.payDay || 'last' })
     if (due) alerts.unshift({ type: due.daysLeft < 0 ? 'danger' : 'warning', icon: '💰', nav: '/finance/payroll', msg: escHtml(payDueText(due).replace(/^💰 /, '')) + (due.unpaid.length <= 4 ? ` — ${escHtml(due.unpaid.join(', '))}` : '') })
+    // (v1.0.3035) เอกสารพนักงานหมดอายุ/ใกล้หมด (30 วัน) — ใบอนุญาตทำงาน ใบขับขี่ สัญญา ฯลฯ
+    { const t = todayBangkok(), lim = new Date(Date.parse(t + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10)
+      const gone = new Set(staff.filter(x => x.status === 'inactive').map(x => `${x.firstName || ''} ${x.lastName || ''}`.trim()))
+      staffDocs = staffDocs.filter(d => !gone.has(String(d.staff || '').trim()))
+      const exp = staffDocs.filter(d => d.expiry && String(d.expiry).slice(0, 10) < t), soon = staffDocs.filter(d => d.expiry && String(d.expiry).slice(0, 10) >= t && String(d.expiry).slice(0, 10) <= lim)
+      if (exp.length || soon.length) alerts.push({ type: exp.length ? 'danger' : 'warning', icon: '📁', nav: '/hr/documents', msg: `เอกสารพนักงาน${exp.length ? ` หมดอายุแล้ว ${exp.length} ฉบับ` : ''}${exp.length && soon.length ? ' ·' : ''}${soon.length ? ` ใกล้หมดใน 30 วัน ${soon.length} ฉบับ` : ''} — ${escHtml([...exp, ...soon].slice(0, 3).map(d => `${d.staff || d.staffName || ''} ${d.name || d.title || ''}`.trim()).join(', '))}` }) }
     // (v1.0.3027) ข้อมูลพนักงานไม่ครบ (staff_pii อ่านได้เฉพาะ HR/การเงิน/ผู้จัดการ — อ่านไม่ได้ = ตรวจแค่วันเริ่มงาน)
     if (gapInfo?.list.length) alerts.push({ type: 'warning', icon: '🪪', nav: '/hr/staff', msg: `ข้อมูลพนักงานไม่ครบ ${gapInfo.list.length} คน — ${Object.entries(gapInfo.counts).map(([k, n]) => `ไม่มี${k} ${n}`).join(' · ')} (ใช้ยื่นภาษี/ประกันสังคม/โอนเงินเดือน)` })
     if (activeStaffCount > 0 && paidThisMonth >= activeStaffCount) alerts.push({ type: 'success', icon: '✅', nav: '/finance/payroll', msg: 'จ่ายเงินเดือนเดือนนี้เสร็จแล้ว' })
