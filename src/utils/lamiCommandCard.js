@@ -615,7 +615,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     const hits = qr.pickQuoteForResult((await listDocs('quotations', f, 'createdDate', 'desc', 500).catch(() => [])).filter(q => mine(q.salesperson, q)), spec.q)
     const lbl = q => `${q.customerName || 'ลูกค้า'}${q.vehicleLabel ? ` · ${String(q.vehicleLabel).trim()}` : ''}`
     const ACT = { accept: '✓ ลูกค้ายอมรับ', reject: '✗ ลูกค้าไม่เอา', extend: '⏳ ต่ออายุ 30 วัน', sent: '📄 เปิดใบ', show: '📄 เปิดใบ', think: '🤔 ยังคิดอยู่ (เลื่อนนัด 3 วัน)' }
-    if (!hits.length && (spec.act === 'think' || spec.booked)) return null // (v1.0.2881) ยังไม่มีใบเสนอ → การ์ดบันทึกผลคุยแทน
+    if (!hits.length && (['think', 'reject'].includes(spec.act) || spec.booked)) return null // (v1.0.2881) ยังไม่มีใบเสนอ → การ์ดบันทึกผลคุยแทน
     if (!hits.length) res = { n: 0, text: `🔍 ไม่พบใบเสนอราคาที่ยังเปิดอยู่ของ "${spec.q}"` }
     else if (new Set(hits.map(q => String(q.customerName || '').trim())).size > 1) res = { n: hits.length, text: ['พบหลายราย — พิมพ์ชื่อให้เจาะจงขึ้น (หรือใส่เบอร์)', ...hits.slice(0, 5).map(q => '• ' + lbl(q))].join('\n') }
     else {

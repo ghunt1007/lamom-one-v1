@@ -9,7 +9,12 @@ export function maskContacts(text) {
 /** "เพื่อนวิภาชื่อก้อง" → { name: 'ก้อง', via: 'เพื่อนวิภา' } | null */
 export function kinName(t = '') {
   const m = String(t).trim().match(/^((?:เพื่อน|พี่(?:สาว|ชาย)?|น้อง(?:สาว|ชาย)?|แฟน|ญาติ|ลูก(?:สาว|ชาย)?|พ่อ|แม่|สามี|ภรรยา)\s*(?:ของ)?\s*(?:คุณ)?\s*[ก-๙]{2,20}?)\s*ชื่อ\s*(?:คุณ)?\s*([ก-๙A-Za-z][ก-๙A-Za-z. ]*)$/)
-  return m ? { name: m[2].trim(), via: m[1].trim() } : null
+  if (m) return { name: m[2].trim(), via: m[1].trim() }
+  // (v1.0.2962) "มาลีแนะนำเพื่อนชื่อ สมใจ" / "สมใจ เพื่อนมาลี" → ชื่อสมใจ คนแนะนำคือมาลี
+  const by = String(t).trim().match(/^(?:คุณ\s*)?([ก-๙]{2,20}?)\s*แนะนำ\s*(?:(?:เพื่อน|ญาติ|แฟน|พี่(?:สาว|ชาย)?|น้อง(?:สาว|ชาย)?|ลูกค้า|คน)\s*)?(?:มา|ให้)?\s*(?:ชื่อ|คือ)?\s*(?:คุณ\s*)?([ก-๙]{2,20}(?:\s+[ก-๙]{2,30})?)$/)
+  if (by && !/^(?:ลูกค้า|เพื่อน|ลูกค้าเก่า)$/.test(by[1])) return { name: by[2].trim(), via: by[1].trim() }
+  const of = String(t).trim().match(/^([ก-๙]{2,20}(?:\s+[ก-๙]{2,30})?)\s+((?:เพื่อน|ญาติ)\s*(?:ของ)?\s*(?:คุณ)?\s*[ก-๙]{2,20})$/)
+  return of ? { name: of[1].trim(), via: of[2].trim() } : null
 }
 
 export function parseLeadText(text, models = []) {
@@ -40,7 +45,7 @@ export function parseLeadText(text, models = []) {
   const hit2 = hit || [...models].filter(m => tail(m).length >= 3).sort((a, b) => tail(b).length - tail(a).length || yr(b) - yr(a)).find(m => inText(tail(m)))
   if (hit2) out.model = hit2
   if (/facebook|เฟส|เฟซ|fb\b|เพจ/i.test(t)) out.source = 'facebook'
-  else if (/tiktok|ติ๊กต็อก|ติ๊กตอก/i.test(t)) out.source = 'tiktok'
+  else if (/tiktok|ติ[๊้]?กต[็๊่้]?อ[กค]/i.test(t)) out.source = 'tiktok'
   else if (/instagram|ไอจี|\big\b/i.test(t)) out.source = 'instagram'
   else if (/ไลน์|line/i.test(t)) out.source = 'line'
   else if (/แนะนำ|เพื่อนบอก|ญาติบอก/.test(t) || kinName(t.split(/\s*(?:\d|@)/)[0])) out.source = 'referral'

@@ -50,8 +50,13 @@ export function callbackDay(time, today, now = new Date()) {
   return String(time) > hm ? today : iso(today, 1)
 }
 
+/** (v1.0.2962) "อีก 1 อาทิตย์" / "อีก 2 เดือน" → "อีก 7 วัน" / "อีก 60 วัน" (เดิม "อาทิตย์" ถูกอ่านเป็นวันอาทิตย์) */
+const SPAN_N = { นึง: 1, หนึ่ง: 1, สอง: 2, สาม: 3, สี่: 4 }
+export const spanToDays = t => String(t || '').replace(/อีก\s*(?:ประมาณ|สัก|ราวๆ?)?\s*(\d{1,2}|หนึ่ง|สอง|สาม|สี่)?\s*(อาทิตย์|สัปดาห์|วีค|เดือน)(?!\s*(?:นี้|หน้า|ที่|ก่อน|กว่า))\s*(?:นึง|หนึ่ง|กว่าๆ)?/g,
+  (_, n, u) => `อีก ${(n ? SPAN_N[n] || Number(n) : 1) * (u === 'เดือน' ? 30 : 7)} วัน `).trim()
+
 export function suggestNextDue(text, today) {
-  const t = String(text || '')
+  const t = spanToDays(text)
   if (/ไม่สนใจ|ซื้อ(ที่|ร้าน|คัน)?อื่น|ซื้อไปแล้ว|ยกเลิก|ไม่ต้องติดต่อ|เลิกติดต่อ/.test(t)) return { skip: true }
   if (/วันนี้|เย็นนี้|บ่ายนี้/.test(t)) return { dueDate: today, why: 'ติดตามวันนี้' }
   if (/มะรืน/.test(t)) return { dueDate: iso(today, 2), why: 'ติดตามมะรืนนี้' }
@@ -59,6 +64,8 @@ export function suggestNextDue(text, today) {
   const dated = explicitDate(t, today)
   if (dated) return dated
   const n = t.match(/(\d{1,2})\s*วัน/)
+  const far = t.match(/อีก\s*(\d{2,3})\s*วัน/)
+  if (far && +far[1] > 60 && +far[1] <= 365) return { dueDate: iso(today, +far[1]), why: `อีก ${+far[1]} วันตามที่คุยไว้` }
   if (n && +n[1] > 0 && +n[1] <= 60) return { dueDate: iso(today, +n[1]), why: `อีก ${+n[1]} วันตามที่คุยไว้` }
   // (v1.0.2037) สิ้นเดือน = วันสุดท้ายของเดือนนี้
   if (/สิ้นเดือน/.test(t)) { const [y, m] = today.split('-').map(Number); const last = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); return { dueDate: last > today ? last : today, why: 'สิ้นเดือน' } }
