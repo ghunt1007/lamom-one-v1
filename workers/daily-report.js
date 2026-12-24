@@ -7316,21 +7316,6 @@ async function lineRequestLeave(env, accessToken, cmd, name) {
   if (!res.ok) return '⚠️ ส่งใบลาไม่สำเร็จ ลองใหม่ หรือยื่นในแอป (หน้า ลางาน)'
   const msg = leaveNotice(rec)
   const code = leaveCode(id)
-  try {
-    const nowIso = new Date().toISOString()
-    const uids = notifyTargets(users, staff, { roles: ['hr', 'manager'], names: [] }, st?.uid || '')
-    if (uids.length) await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'hr', title: msg.title, body: msg.body, link: msg.link, apprRef: 'leave_requests/' + id }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)) }) })
-    if (env.LINE_CHANNEL_ACCESS_TOKEN && !quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN).catch(() => null))) {
-      const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
-      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
-      // (v1.0.1846) รหัสตอบใน LINE ใช้ได้เฉพาะเจ้าของ (มีปุ่มกดตอบ) · ผู้จัดการ/HR/การเงิน ได้ลิงก์ไปอนุมัติในแอป
-      const text = [msg.title, msg.body].filter(Boolean).join('\n')
-      const sent = new Set()
-      if (owner) { sent.add(owner); await pushLine(env, owner, `${text}\n↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`, { quick: true }).catch(() => null) }
-      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text + appPageLine(env, msg.link || '', 'อนุมัติในแอป')).catch(() => null) }
-    }
-  } catch {}
-  const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4)
   // (v1.0.3047) สิทธิ์ที่เหลือหลังใบนี้ + เตือนถ้าเกินสิทธิ์ (ส่วนเกินระบบเงินเดือนหักให้เอง)
   let bal = ''
   try {
@@ -7341,6 +7326,21 @@ async function lineRequestLeave(env, accessToken, cmd, name) {
     const all = (leaves || []).some(l => l && l.staff === rec.staff && l.from === rec.from && l.type === rec.type && l.status === 'pending') ? leaves : [...(leaves || []), rec]
     bal = afterRequestLine(cmd.leaveType, leaveBalance({ name: staffName, leaves: all, year: +String(cmd.from).slice(0, 4), policy, startDate: st?.startDate || '' })[cmd.leaveType])
   } catch {}
+  try {
+    const nowIso = new Date().toISOString()
+    const uids = notifyTargets(users, staff, { roles: ['hr', 'manager'], names: [] }, st?.uid || '')
+    if (uids.length) await fetch(`${base}:commit`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ writes: notificationWrites(env.FIREBASE_PROJECT_ID, uids, { type: 'hr', title: msg.title, body: msg.body, link: msg.link, apprRef: 'leave_requests/' + id }, nowIso, () => crypto.randomUUID().replace(/-/g, '').slice(0, 20)) }) })
+    if (env.LINE_CHANNEL_ACCESS_TOKEN && !quotaReserved(await fetchLineQuota(env.LINE_CHANNEL_ACCESS_TOKEN).catch(() => null))) {
+      const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
+      const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
+      // (v1.0.1846) รหัสตอบใน LINE ใช้ได้เฉพาะเจ้าของ (มีปุ่มกดตอบ) · ผู้จัดการ/HR/การเงิน ได้ลิงก์ไปอนุมัติในแอป
+      const text = [msg.title, msg.body, bal].filter(Boolean).join('\n') // (v1.0.3049) ผู้อนุมัติเห็นสิทธิ์ที่เหลือด้วย
+      const sent = new Set()
+      if (owner) { sent.add(owner); await pushLine(env, owner, `${text}\n↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`, { quick: true }).catch(() => null) }
+      for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text + appPageLine(env, msg.link || '', 'อนุมัติในแอป')).catch(() => null) }
+    }
+  } catch {}
+  const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4)
   return `📤 ยื่นใบลาแล้ว: ${staffName} · ${{ sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', unpaid: 'ลาไม่รับค่าจ้าง' }[cmd.leaveType]} ${dm(cmd.from)}${cmd.to !== cmd.from ? '–' + dm(cmd.to) : ''} (${cmd.days} วัน${cmd.half ? ' ' + HALF_LABEL[cmd.half] : ''}${cmd.skipped ? ` ไม่นับวันหยุด ${cmd.skipped} วัน` : ''})${bal ? '\n' + bal : ''}\nอนุมัติแล้วจะแจ้งกลับทาง LINE นี้`
 }
 
