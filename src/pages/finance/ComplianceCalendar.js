@@ -11,6 +11,7 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { upcomingDeadlines, dmyTh } from '../../utils/taxDeadlines.js'
 import { navigate } from '../../core/router.js'
+import { ssoRegList } from '../../utils/ssoReg.js'
 
 // (v1.0.3006) วันที่แบบ DD/MM/YYYY (พ.ศ.) — เดิมโชว์ YYYY-MM-DD ดิบ
 const dmyDate = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? dmyTh(String(d).slice(0, 10)) : escHtml(String(d || '-'))
@@ -23,12 +24,18 @@ export default async function ComplianceCalendarPage(container) {
   const TODAY = new Date()
 
   let EVENTS = []
+  let SSO = []
   let filterCat = 'all'
   let loading = true
 
   async function loadData() {
     loading = true
     try { EVENTS = await listDocs('compliance_events', companyScopeFilters(), 'dueDate', 'asc', 500) } catch (e) { EVENTS = [] }
+    // (v1.0.3014) แจ้งเข้า/ออกประกันสังคมที่ยังไม่ได้ทำ (อ่านไม่ได้ตามสิทธิ์ = ไม่แสดง)
+    try {
+      const [st, off] = await Promise.all([listDocs('staff', companyScopeFilters(), 'startDate', 'desc', 500).catch(() => []), listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200).catch(() => [])])
+      SSO = ssoRegList({ staff: st, offboard: off, today: todayBangkok() })
+    } catch { SSO = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }
@@ -74,10 +81,14 @@ export default async function ComplianceCalendarPage(container) {
   function autoCard() {
     const done = new Set(EVENTS.filter(e => e.key && !e.deleted).map(e => e.key))
     const list = upcomingDeadlines(todayBangkok(), 45, done)
-    if (!list.length) return ''
+    if (!list.length && !SSO.length) return ''
     return `<div class="card" id="cc-auto" style="padding:12px 14px;margin-bottom:14px">
       <div style="font-weight:700;margin-bottom:2px">🧾 กำหนดยื่นประจำ (คิดให้เอง)</div>
       <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px">รอบบัญชี ม.ค.–ธ.ค. · ตรงวันหยุดไม่เลื่อนให้ ยื่นก่อนกำหนดเสมอ</div>
+      ${SSO.map(x => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--border)">
+        <span style="flex:1;min-width:180px;font-size:0.84rem"><a href="/hr" class="cc-go" data-go="/hr" style="color:inherit;font-weight:600">🛡 ${x.kind === 'in' ? 'แจ้งเข้า สปส.1-03' : 'แจ้งออก สปส.6-09'} · ${escHtml(x.name)}</a>
+          <div style="font-size:0.72rem;color:var(--text-muted)">ภายใน ${dmyTh(x.due)} · กด ✓ แจ้งแล้ว ที่หน้า HR</div></span>
+        <span style="font-size:0.78rem;font-weight:700;color:${x.daysLeft < 0 ? 'var(--danger)' : x.daysLeft <= 3 ? 'var(--warning)' : 'var(--text-muted)'}">${x.daysLeft < 0 ? 'เลย ' + (-x.daysLeft) + ' วัน' : x.daysLeft === 0 ? 'วันนี้' : 'อีก ' + x.daysLeft + ' วัน'}</span></div>`).join('')}
       ${list.map(x => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--border)">
         <span style="flex:1;min-width:180px;font-size:0.84rem"><a href="${x.link}" class="cc-go" data-go="${x.link}" style="color:inherit;font-weight:600">${escHtml(x.title)}</a>
           <div style="font-size:0.72rem;color:var(--text-muted)">${dmyTh(x.date)}${x.online ? ` · ออนไลน์ถึง ${dmyTh(x.online)}` : ''}</div></span>

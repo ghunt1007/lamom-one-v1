@@ -1349,7 +1349,9 @@ export const PAGE_COLLECTIONS = {
   "chat_training_bot"
  ],
  "/finance/compliance-calendar": [
-  "compliance_events"
+  "compliance_events",
+  "offboarding_staff",
+  "staff"
  ],
  "/crm/price-negotiation": [
   "customers",
