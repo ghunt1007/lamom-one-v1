@@ -1082,7 +1082,10 @@ export const PAGE_COLLECTIONS = {
   "invoices"
  ],
  "/hr/offboarding": [
-  "offboarding_staff"
+  "leave_requests",
+  "offboarding_staff",
+  "staff",
+  "staff_salaries"
  ],
  "/b2b/gov-bidding": [
   "gov_bids"

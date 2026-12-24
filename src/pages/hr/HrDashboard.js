@@ -103,7 +103,8 @@ export default async function HrDashboard(container) {
       return endDate >= now && endDate <= in7Days
     })
     const activeStaffCount = staff.filter(s => s.status !== 'inactive').length
-    const paidThisMonth = payrollRecs.filter(r => r.status === 'paid').length
+    const activeIds = new Set(staff.filter(s => s.status !== 'inactive').map(s => s.id))
+    const paidThisMonth = new Set(payrollRecs.filter(r => r.status === 'paid' && r.month === thisMonth && activeIds.has(r.staffId)).map(r => r.staffId)).size // (v1.0.3008) นับคนไม่ซ้ำ เฉพาะพนักงานที่ยังทำงาน
     const alerts = []
     if (pendingLeaves.length) {
       const names = escHtml(pendingLeaves.slice(0, 3).map(l => l.staff).join(', '))
@@ -116,7 +117,8 @@ export default async function HrDashboard(container) {
       : `<div style="padding:9px 13px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`
   }
 
-  const active = staff.filter(s => s.status === 'active').length
+  // (v1.0.3008) พนักงานที่นำเข้า/สร้างก่อนมีช่องสถานะ (ไม่มี status) นับเป็นพนักงานประจำ — เดิมนับเป็น 0
+  const active = staff.filter(s => !s.status || s.status === 'active').length
   const probation = staff.filter(s => s.status === 'probation').length
   const depts = new Set(staff.map(s => s.dept).filter(Boolean)).size
   // เดิมแสดงยอดเงินเดือนรวมให้ทุกคนเห็นไม่ว่าตำแหน่งอะไร — จำกัดเฉพาะผู้บริหาร/ผู้จัดการ/HR เหมือนหน้า
