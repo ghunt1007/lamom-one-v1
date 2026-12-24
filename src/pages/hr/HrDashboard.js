@@ -1,4 +1,6 @@
-import { listLive, seedDemoData } from '../../core/db.js'
+import { listLive, seedDemoData, updateDocData } from '../../core/db.js'
+import { ssoRegList } from '../../utils/ssoReg.js'
+import { showToast } from '../../core/store.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -50,6 +52,7 @@ export default async function HrDashboard(container) {
       </div>
 
       <!-- Alerts -->
+      <div id="hr-sso"></div>
       <div id="hr-alerts" style="display:flex;flex-direction:column;gap:7px;margin-bottom:20px">
         ${[...Array(2)].map(() => `<div class="skeleton" style="height:36px;border-radius:var(--radius-sm)"></div>`).join('')}
       </div>
@@ -75,7 +78,7 @@ export default async function HrDashboard(container) {
 
   if (container.__routerGen !== myGen) return
 
-  let staff = [], leaves = [], payrollRecs = []
+  let staff = [], leaves = [], payrollRecs = [], offboard = []
   const thisMonth = todayBangkok().slice(0, 7)
   try {
     ;[staff, leaves, payrollRecs] = await Promise.all([
@@ -83,6 +86,7 @@ export default async function HrDashboard(container) {
       listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
       listLive('payroll_records', [['month', '==', thisMonth]], 'createdAt', 'asc', 500).catch(() => []),
     ])
+    offboard = await listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200).catch(() => [])
     // softDelete() ไม่ลบเอกสารจริง แค่ตั้ง deleted:true — กรองออกกันพนักงานที่ลบไปแล้วปนในสถิติ HR
     staff = staff.filter(x => !x.deleted)
   } catch {}
@@ -116,6 +120,35 @@ export default async function HrDashboard(container) {
       ? alerts.map(a => `<div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">${a.icon} ${a.msg}</div>`).join('')
       : `<div style="padding:9px 13px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`
   }
+
+  // (v1.0.3011) แจ้งเข้า (สปส.1-03 ภายใน 30 วัน) / แจ้งออก (สปส.6-09 ภายในวันที่ 15 เดือนถัดไป) ที่ยังไม่ได้ทำ
+  const ssoEl = document.getElementById('hr-sso')
+  const paintSso = () => {
+    if (!ssoEl) return
+    const list = ssoRegList({ staff, offboard, today: todayBangkok() })
+    if (!list.length) { ssoEl.innerHTML = ''; return }
+    const dmy = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
+    ssoEl.innerHTML = `<div class="card" style="padding:12px 14px;margin-bottom:12px;border:1px solid color-mix(in srgb,var(--warning) 45%,transparent)">
+      <div style="font-weight:700;margin-bottom:2px">🛡 แจ้งประกันสังคม ${list.length} คน</div>
+      <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">คนเข้าใหม่ยื่น สปส.1-03 ภายใน 30 วันนับจากวันเริ่มงาน · คนออกยื่น สปส.6-09 ภายในวันที่ 15 ของเดือนถัดไป (e-service ประกันสังคม) · แจ้งช้ามีโทษปรับ</div>
+      ${list.map(x => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--border);font-size:0.84rem">
+        <span><span class="badge badge-${x.kind === 'in' ? 'primary' : 'secondary'}" style="font-size:0.66rem">${x.kind === 'in' ? 'แจ้งเข้า' : 'แจ้งออก'}</span> <b>${escHtml(x.name)}</b> <span style="color:var(--text-muted);font-size:0.75rem">${x.kind === 'in' ? 'เริ่มงาน' : 'วันสุดท้าย'} ${dmy(x.date)}</span></span>
+        <span style="display:flex;gap:6px;align-items:center"><span style="font-size:0.78rem;font-weight:700;color:var(--${x.daysLeft < 0 ? 'danger' : x.daysLeft <= 3 ? 'warning' : 'text-muted'})">${x.daysLeft < 0 ? `เลย ${-x.daysLeft} วัน` : x.daysLeft === 0 ? 'วันนี้' : `ภายใน ${dmy(x.due)}`}</span><button class="btn btn-success btn-xs hr-sso-done" data-k="${x.kind}" data-id="${escHtml(x.id)}">✓ แจ้งแล้ว</button></span>
+      </div>`).join('')}
+    </div>`
+    ssoEl.querySelectorAll('.hr-sso-done').forEach(b => b.addEventListener('click', async () => {
+      b.disabled = true
+      const col = b.dataset.k === 'in' ? 'staff' : 'offboarding_staff'
+      const field = b.dataset.k === 'in' ? 'ssoInAt' : 'ssoOutAt'
+      try {
+        await updateDocData(col, b.dataset.id, { [field]: todayBangkok() })
+        const arr = b.dataset.k === 'in' ? staff : offboard
+        const it = arr.find(x => x.id === b.dataset.id); if (it) it[field] = todayBangkok()
+        showToast('✅ บันทึกว่าแจ้งประกันสังคมแล้ว', 'success'); paintSso()
+      } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ (ต้องเป็น HR)', 'error') }
+    }))
+  }
+  paintSso()
 
   // (v1.0.3008) พนักงานที่นำเข้า/สร้างก่อนมีช่องสถานะ (ไม่มี status) นับเป็นพนักงานประจำ — เดิมนับเป็น 0
   const active = staff.filter(s => !s.status || s.status === 'active').length

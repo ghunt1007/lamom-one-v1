@@ -200,6 +200,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/hr": [
   "leave_requests",
+  "offboarding_staff",
   "payroll_records",
   "staff",
   "staff_salaries"
