@@ -29,14 +29,26 @@ export function offerCopy(rows = [], model = '') {
 /** "เบี้ยประกัน S07 เท่าไหร่" · "ประกันชั้น 1 S07 กี่บาท" → { model, type } | null */
 export function insOfferAsk(q = '') {
   const s = String(q).trim().replace(/\s+/g, ' ')
-  if (s.length > 60 || !/ประกัน|พ\.?ร\.?บ/.test(s) || !/เบี้ย|ค่า|เท่าไหร่|เท่าไร|กี่บาท|ราคา|เจ้าไหน|บริษัทไหน/.test(s) || /แบต|รับประกัน|ประกันสังคม|หมด|ต่อ(?:ประกัน|อายุ)|เคลม|คอม|กี่ปี|ของคุณ|ใคร/.test(s)) return null
+  if (s.length > 60 || !/ประกัน|(?<!ดอก)เบี้ย|พ\.?ร\.?บ/.test(s) || !/เบี้ย|ค่า|เท่าไหร่|เท่าไร|กี่บาท|ราคา|เจ้าไหน|บริษัทไหน/.test(s) || /แบต|รับประกัน|ประกันสังคม|หมด|ต่อ(?:ประกัน|อายุ)|เคลม|คอม|กี่ปี|ของคุณ|ใคร/.test(s)) return null
   const m = s.match(/(?:^|[^a-z])((?:deepal|aion|jaecoo|omoda)?\s*(?:[a-z]{1,3}\s?\d{1,2}|hunter|lumin|aion v)[a-z]?)(?![a-z0-9])/i)
-  if (!m) return null
+  if (!m) { // (v1.0.2970) ไม่บอกรุ่น = เทียบทุกรุ่นที่มีเบี้ยในระบบ · มีคำอื่นปน (ชื่อลูกค้า ฯลฯ) = ไม่ใช่
+    if (!/(?<!ดอก)เบี้ย/.test(s) || s.replace(/เบี้ยประกัน|ประกัน(?:ภัย|รถ)?|เบี้ย|รถ|ชั้น\s*(?:\d\s*\+?|หนึ่ง|สอง|สาม)|ขอ|ดู|ตาราง|เทียบ|เจ้าไหน|บริษัทไหน|รุ่นไหน|บริษัท|ไหน|ถูกที่สุด|ถูกสุด|ถูก|ต่ำสุด|ราคา|เท่าไหร่|เท่าไร|กี่บาท|มี|อะไร|บ้าง|แต่ละรุ่น|ทุกรุ่น|ทั้งหมด|ตอนนี้|ปีละ|ต่อปี|พ\.?ร\.?บ\.?|\s/g, '')) return null
+  }
   const t = s.match(/ชั้น\s*(\d\s*\+?|หนึ่ง|สอง|สาม)/)
-  return { model: m[1].trim(), type: t ? insTypeOf(t[1].replace('หนึ่ง', '1').replace('สอง', '2').replace('สาม', '3')) : /พ\.?ร\.?บ/.test(s) ? 'compulsory' : '' }
+  return { model: m ? m[1].trim() : '', type: t ? insTypeOf(t[1].replace('หนึ่ง', '1').replace('สอง', '2').replace('สาม', '3')) : /พ\.?ร\.?บ/.test(s) ? 'compulsory' : '' }
+}
+
+/** (v1.0.2970) ไม่บอกรุ่น → เจ้าที่เบี้ยถูกสุดของแต่ละรุ่น */
+function insByModel(type, docs, today) {
+  const best = new Map()
+  for (const d of (docs || []).filter(x => x && !x.deleted && x.kind === 'offer' && x.premium > 0 && sq(x.model) && (type ? x.type === type : x.type !== 'compulsory') && ageOf(x.offeredAt, today) <= KEEP_DAYS)) { const k = sq(d.model) + '|' + d.type, o = best.get(k); if (!o || d.premium < o.premium) best.set(k, d) }
+  const l = [...best.values()].sort((a, b) => String(a.model).localeCompare(String(b.model)) || a.premium - b.premium)
+  if (!l.length) return { n: 0, text: '🛡️ ยังไม่มีเบี้ยประกันจากบริษัทไหนในระบบ\n📎 โยนตารางเบี้ยหรือใบเสนอประกันให้ AI อ่าน แล้วถาม "เบี้ยประกัน S07" ได้เลย' }
+  return { n: l.length, rows: l, text: [`🛡️ เบี้ยประกัน${type ? insTypeName(type) : ''}ถูกสุดของแต่ละรุ่น`, ...l.slice(0, 12).map(x => `• ${x.model} ${insTypeName(x.type)}: ${x.insurer} ${n0(x.premium)} บาท`), ...(l.length > 12 ? [`…และอีก ${l.length - 12} รายการ`] : []), '👉 ดูทุกเจ้าของรุ่นเดียว: เบี้ยประกัน S07'].join('\n') }
 }
 
 export function insOfferAnswer({ model = '', type = '' } = {}, docs = [], today = '') {
+  if (!model) return insByModel(type, docs, today)
   const want = sq(model), M = model.toUpperCase()
   const rows = (docs || []).filter(d => d && !d.deleted && d.kind === 'offer' && d.premium > 0 && want && sq(d.model).includes(want) && (!type || d.type === type) && ageOf(d.offeredAt, today) <= KEEP_DAYS)
   // บริษัท+ชั้น+แบบซ่อมเดียวกัน เอาใบล่าสุด

@@ -17,6 +17,7 @@ import { custAsk } from './custAsk.js'
 import { noReplyName } from './salesPhrase.js'
 import { matchCustomers } from './customerPick.js'
 import { howtoAsk } from './saleHowto.js'
+import { giftPrepAsk } from './giftPrep.js'
 import { oldCarAsk } from './oldCarAsk.js'
 import { calledWhoAsk } from './calledWho.js'
 import { bookingColor } from './bookingFields.js'
@@ -137,6 +138,7 @@ export function parseOpsSpec(q) {
   { const o = festivalAsk(q); if (o) return { kind: 'greeting', ...o } } // (v1.0.2939)
   { const o = signDayAsk(q); if (o) return { kind: 'signday', ...o } } // (v1.0.2942)
   { const o = finDayAsk(q); if (o) return { kind: 'finday', ...o } } // (v1.0.2938)
+  { const o = giftPrepAsk(q); if (o) return { kind: 'giftprep', ...o } } // (v1.0.2970)
   { const o = insOfferAsk(q); if (o) return { kind: 'insoffer', ...o } } // (v1.0.2938)
   { const c = carQueueAsk(q); if (c) return { kind: 'carqueue', ...c } } // (v1.0.2937)
   { const cust = reviewAskName(q); if (cust) return { kind: 'reviewask', cust } } // (v1.0.2936)
@@ -2546,6 +2548,7 @@ export const OPS_LINKS = {
   greeting: { path: '/comms/broadcast', label: '📣 เปิดหน้าส่งข้อความกลุ่ม' },
   signday: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   finday: { path: '/finance/application', label: '🏦 เปิดใบยื่นไฟแนนซ์' },
+  giftprep: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   insoffer: { path: '/insurance/compare', label: '🛡️ เปิดหน้าเทียบเบี้ย' },
   carqueue: { path: '/crm/bookings', label: '📋 เปิดหน้าใบจอง' },
   reviewask: { path: '/crm/customers', label: '👤 เปิดหน้าลูกค้า' },
