@@ -34,7 +34,7 @@ import { DOC_CATEGORIES, NO_KB_CATEGORIES, PERSON_CATEGORIES } from '../src/util
 import { cancelRisk, cancelRiskText } from '../src/utils/cancelRisk.js'
 import { heuristicScore } from '../src/utils/leadScore.js'
 import { findSeller } from '../src/utils/monthBrief.js'
-import { opexEntries } from '../src/utils/opex.js'
+import { opexEntries, payrollOpexEntries } from '../src/utils/opex.js'
 import { saleCost } from '../src/utils/saleCost.js'
 import { salesRowsFromBookings } from '../src/utils/salesRows.js'
 import { modelFunnel, modelFunnelText, modelInterestText } from '../src/utils/modelFunnel.js'
@@ -167,8 +167,8 @@ export const LINE_OPS = {
     return oq.lineWaitingAnswer(d.social_threads.filter(t => all || ids.has(t.userId)), d.customers)
   } },
   calls: { cols: { comm_logs: null }, ownerOnly: true, run: (d, o, today) => oq.callsAnswer(d.comm_logs, { today, day: o.day, team: true, staff: [] }) },
-  profit: { cols: { bookings: null, expense_claims: null, petty_cash: null }, ownerOnly: true, run: (d, o, today) => oq.moneyMonthAnswer({ sales: salesRowsFromBookings(d.bookings), opex: opexEntries(d.expense_claims, d.petty_cash), today, prev: o.prev, kind: 'profit', saleCost, perUnit: !!o.perUnit, low: !!o.low, byModel: !!o.byModel }) },
-  expense: { cols: { expense_claims: null, petty_cash: null }, ownerOnly: true, run: (d, o, today) => oq.moneyMonthAnswer({ sales: [], opex: opexEntries(d.expense_claims, d.petty_cash), today, prev: o.prev, kind: 'expense', saleCost: () => 0, cat: o.cat || '', byWho: !!o.byWho }) },
+  profit: { cols: { bookings: null, expense_claims: null, petty_cash: null, payroll_records: null }, ownerOnly: true, run: (d, o, today) => oq.moneyMonthAnswer({ sales: salesRowsFromBookings(d.bookings), opex: [...opexEntries(d.expense_claims, d.petty_cash), ...payrollOpexEntries(d.payroll_records || [])], today, prev: o.prev, kind: 'profit', saleCost, perUnit: !!o.perUnit, low: !!o.low, byModel: !!o.byModel }) },
+  expense: { cols: { expense_claims: null, petty_cash: null, payroll_records: null }, ownerOnly: true, run: (d, o, today) => oq.moneyMonthAnswer({ sales: [], opex: [...opexEntries(d.expense_claims, d.petty_cash), ...(o.cat || o.byWho ? [] : payrollOpexEntries(d.payroll_records || []))], today, prev: o.prev, kind: 'expense', saleCost: () => 0, cat: o.cat || '', byWho: !!o.byWho }) },
   servicerev: { cols: { job_cards: null }, ownerOnly: true, run: (d, o, today) => oq.serviceRevAnswer(d.job_cards, { today, prev: o.prev }) },
   yesterday: { cols: { ...C, ...B, walk_ins: 'staff', test_drives: 'staff' }, run: (d, o, today) => oq.yesterdayAnswer({ customers: d.customers, bookings: d.bookings, walkins: d.walk_ins, drives: d.test_drives }, { today }) },
   weeksum: { cols: { ...C, ...B, walk_ins: 'staff', test_drives: 'staff' }, run: (d, o, today) => oq.weekSummaryAnswer({ customers: d.customers, bookings: d.bookings, walkins: d.walk_ins, drives: d.test_drives }, { today, prev: o.prev }) },

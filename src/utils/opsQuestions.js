@@ -1711,6 +1711,7 @@ export function moneyMonthAnswer({ sales = [], opex = [], today, prev = false, k
   const label = `${word} (${ym.slice(5, 7)}/${+ym.slice(0, 4) + 543})`
   const ex = opex.filter(e => e.month === ym)
   const exTotal = ex.reduce((a, e) => a + e.amt, 0)
+  const hasPay = ex.some(e => e.cat === 'payroll') // (v1.0.3060) รวมเงินเดือนที่กดจ่ายแล้ว
   const byCat = {}
   ex.forEach(e => { byCat[e.label] = (byCat[e.label] || 0) + e.amt })
   const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1])
@@ -1734,7 +1735,7 @@ export function moneyMonthAnswer({ sales = [], opex = [], today, prev = false, k
   if (kind === 'expense') {
     const before = opex.filter(e => e.month === prevYm(ym)).reduce((a, e) => a + e.amt, 0)
     if (!ex.length) return { n: 0, text: `💸 ค่าใช้จ่าย${label}: ยังไม่มีรายการเบิกที่อนุมัติ${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}\nℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว (ไม่รวมเงินเดือน)` }
-    return { n: ex.length, text: [`💸 ค่าใช้จ่าย${label} ${thb(exTotal)}${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}`, ...exLines, 'ℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว (ไม่รวมเงินเดือน)'].join('\n') }
+    return { n: ex.length, text: [`💸 ค่าใช้จ่าย${label} ${thb(exTotal)}${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}`, ...exLines, (hasPay ? 'ℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว + เงินเดือนที่กดจ่ายแล้ว' : 'ℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว (ไม่รวมเงินเดือน)')].join('\n') }
   }
   if (perUnit) {
     // ใช้เฉพาะคันที่กรอกต้นทุนจริง (คันที่ประมาณการ 82% กำไรเท่ากันหมด เทียบกันไม่ได้) · ย้อนหลัง 90 วัน
@@ -1763,8 +1764,8 @@ export function moneyMonthAnswer({ sales = [], opex = [], today, prev = false, k
   return { n: rows.length, text: [`📈 กำไร${label} (ประมาณการจากระบบ)`,
     `💰 รายได้ ${thb(rev)} (${rows.length} คัน · นับแบบเดียวกับหน้า P&L) · ต้นทุนรถ ${thb(cogs)}`,
     `📊 กำไรขั้นต้น ${thb(gross)}${rev ? ` (${Math.round(gross / rev * 100)}%)` : ''}`,
-    exTotal ? `💸 ค่าใช้จ่ายที่เบิก ${thb(exTotal)} → กำไรสุทธิ ${thb(net)}` : '💸 ยังไม่มีค่าใช้จ่ายที่เบิกผ่านระบบ — กำไรสุทธิจึงยังเท่ากับกำไรขั้นต้น',
-    est ? `ℹ️ ${est} คันยังไม่ได้ใส่ต้นทุนจริง ใช้ต้นทุนประมาณการแทน · ยังไม่รวมเงินเดือน` : 'ℹ️ ยังไม่รวมเงินเดือน'].join('\n') }
+    exTotal ? `💸 ค่าใช้จ่าย${hasPay ? ' (เบิก + เงินเดือน)' : 'ที่เบิก'} ${thb(exTotal)} → กำไรสุทธิ ${thb(net)}` : '💸 ยังไม่มีค่าใช้จ่ายที่เบิกผ่านระบบ — กำไรสุทธิจึงยังเท่ากับกำไรขั้นต้น',
+    est ? `ℹ️ ${est} คันยังไม่ได้ใส่ต้นทุนจริง ใช้ต้นทุนประมาณการแทน${hasPay ? '' : ' · ยังไม่รวมเงินเดือน'}` : (hasPay ? '' : 'ℹ️ ยังไม่รวมเงินเดือน')].filter(Boolean).join('\n') }
 }
 
 // (v1.0.1099) ผลสำรวจความพึงพอใจ (csat 1–5 · nps 0–10) ของเดือน · NPS = %promoter(9–10) − %detractor(0–6) · คะแนนต่ำขึ้นก่อน
