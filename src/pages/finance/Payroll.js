@@ -6,7 +6,8 @@ import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 
-import { exportToExcel } from '../../utils/importExport.js'
+import { exportToExcel, exportMultiSheet } from '../../utils/importExport.js'
+import { buildMonthlyFiling } from '../../utils/payrollFiling.js'
 import { payrollYearSummary, payrollYearDefault } from '../../utils/payrollYear.js'
 import { todayBangkok } from '../../utils/format.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -94,13 +95,24 @@ export default async function PayrollPage(container) {
         // สะสมทุกเดือนที่ผ่านมาถูกรวมเข้าไปซ้ำทุกครั้ง ยิ่งนานยิ่งพองตัว กด "จ่ายทั้งหมด" จะบันทึกยอดผิดนี้
         // เป็นเงินเดือนจริงลง payroll_records ทันทีโดยไม่มีการตรวจซ้ำ (มีปุ่มแก้ไข ✏️ ให้แก้เองได้ แต่ไม่บังคับ)
         const commBySales = {}
-        comms.filter(c => c.month === month).forEach(c => { commBySales[c.salesName] = (commBySales[c.salesName] || 0) + (c.com70Total || 0) + (c.comFinanceTotal || 0) })
+        // (v1.0.3005) ใบจองมักลงชื่อเล่น/ชื่อต้นของเซลส์ ไม่ใช่ชื่อเต็มในทะเบียนพนักงาน — เดิมคอมฯ คนนั้นเป็น 0 ในเงินเดือน
+        const nkey = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+        comms.filter(c => c.month === month).forEach(c => { const k = nkey(c.salesName); if (k) commBySales[k] = (commBySales[k] || 0) + (c.com70Total || 0) + (c.comFinanceTotal || 0) })
+        const firstCount = {}
+        staffDocs.filter(s => !s.deleted).forEach(s => { const f = nkey(s.firstName); if (f) firstCount[f] = (firstCount[f] || 0) + 1 })
+        const commOf = s => {
+          const full = nkey(`${s.firstName || ''}${s.lastName || ''}`)
+          if (commBySales[full]) return commBySales[full]
+          if (s.nickname && commBySales[nkey(s.nickname)]) return commBySales[nkey(s.nickname)]
+          const f = nkey(s.firstName)
+          return f && firstCount[f] === 1 ? (commBySales[f] || 0) : 0
+        }
         const deptMap = { owner: 'ผู้บริหาร', sales: 'ขาย', service: 'บริการ', finance: 'การเงิน', hr: 'บุคคล' }
         baseList = scopedStaffDocs.map(s => {
           const name = ((s.firstName || '') + ' ' + (s.lastName || '')).trim()
           const base = salaryMap[s.id] != null ? salaryMap[s.id] : (s.salary || 0)
           const ssf = ssoEmployee(base, month.slice(0, 4)) // (v1.0.2447) เพดานตามปี — 2569+ สูงสุด 875 (เดิมตายตัว 750)
-          const commission = commBySales[name] || 0
+          const commission = commOf(s)
           return { id: s.id, name, position: s.role || '-', dept: deptMap[s.role] || s.dept || '-', base, ot: 0, allowance: commission, deduction: 0, deductions: 0, ssf, status: 'pending', commission, _staff: s }
         })
       }
@@ -209,6 +221,7 @@ export default async function PayrollPage(container) {
             <input type="month" class="input" id="pay-month" value="${__escA(selectedMonth)}" style="width:160px">
             <button class="btn btn-secondary" id="pay-export">📥 ส่งออก</button>
             <button class="btn btn-secondary" id="pay-year">📅 สรุปทั้งปี</button>
+            <button class="btn btn-secondary" id="pay-filing">🧾 ยื่นภาษี/ประกันสังคม</button>
             <button class="btn btn-primary" id="pay-all-btn" ${usingDemoStaff ? 'disabled title="ปิดใช้งาน — กำลังแสดงข้อมูลตัวอย่าง ยังไม่มีพนักงานจริง"' : ''}>✅ จ่ายทั้งหมด</button>
           </div>
         </div>
@@ -346,6 +359,7 @@ export default async function PayrollPage(container) {
     })
 
     document.getElementById('pay-year')?.addEventListener('click', () => openYearSummary())
+    document.getElementById('pay-filing')?.addEventListener('click', () => openFiling())
     document.getElementById('pay-auto-fix')?.addEventListener('click', async e => {
       const rows = autoStale(); e.currentTarget.disabled = true
       let ok = 0
@@ -371,6 +385,39 @@ export default async function PayrollPage(container) {
         'OT (ชม.)': s.otHours ?? '', 'หักภาษี': s.deduction, 'หักวันลา': Number(s.deductions) || 0, 'วันลาที่หัก': Number(s.leaveDays) || 0, 'หักเงินกู้/เบิก': Number(s.loan) || 0, 'ประกันสังคม': s.ssf, 'สุทธิ': netPay(s), 'สถานะ': s.status
       })), `Payroll_${selectedMonth}`)
     })
+  }
+
+  // (v1.0.3005) เอกสารยื่นรายเดือน: ภ.ง.ด.1 + สปส.1-10 + รายการโอนเงินเดือน จากรายการที่กดจ่ายแล้ว (Excel 3 แผ่น)
+  async function openFiling() {
+    const [y, m] = selectedMonth.split('-')
+    const { el, close } = openModal({ title: `🧾 ยื่นภาษี/ประกันสังคม · ${MONTHS_TH[+m - 1]} ${+y + 543}`, size: 'md', body: '<div id="pf-body">⏳ กำลังโหลด...</div>' })
+    let pii = {}, piiOk = true
+    try { (await listDocs('staff_pii', companyScopeFilters(), 'updatedAt', 'desc', 500)).forEach(d => { pii[d.id] = d }) } catch { piiOk = false }
+    const f = buildMonthlyFiling({ rows: staffList, pii, month: selectedMonth })
+    const box = el.querySelector('#pf-body')
+    if (!box) return
+    if (!f.count) { box.innerHTML = `<div class="empty-state" style="padding:24px 10px"><div class="empty-icon">📭</div><div class="empty-title">เดือนนี้ยังไม่มีรายการที่กด "💳 จ่าย"</div><div class="empty-desc">กดจ่ายเงินเดือนก่อน แล้วค่อยเปิดหน้านี้</div></div>`; return }
+    const money = v => formatCurrency(v)
+    const warn = (list, what) => list.length ? `<div style="font-size:0.8rem;color:var(--warning);margin-top:6px">⚠️ ยังไม่มี${what} ${list.length} คน: ${list.slice(0, 6).map(escHtml).join(', ')}${list.length > 6 ? ' …' : ''} (กรอกที่หน้าพนักงาน)</div>` : ''
+    box.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px">
+        <div class="card" style="padding:10px"><div style="font-size:0.75rem;color:var(--text-muted)">ภ.ง.ด.1 · ยื่นภายใน ${f.due.pnd1} (ออนไลน์ ${f.due.pnd1Online})</div><div style="font-weight:700">ภาษี ${money(f.totals.tax)}</div><div style="font-size:0.75rem;color:var(--text-muted)">เงินได้ ${money(f.totals.income)} · ${f.count} คน</div></div>
+        <div class="card" style="padding:10px"><div style="font-size:0.75rem;color:var(--text-muted)">สปส.1-10 · นำส่งภายใน ${f.due.sso}</div><div style="font-weight:700">รวมนำส่ง ${money(f.totals.ssoTotal)}</div><div style="font-size:0.75rem;color:var(--text-muted)">ลูกจ้าง ${money(f.totals.ssoEmployee)} + นายจ้าง ${money(f.totals.ssoEmployer)}</div></div>
+        <div class="card" style="padding:10px"><div style="font-size:0.75rem;color:var(--text-muted)">โอนเงินเดือน</div><div style="font-weight:700">${money(f.totals.net)}</div><div style="font-size:0.75rem;color:var(--text-muted)">${f.bank.length} บัญชี</div></div>
+      </div>
+      ${f.pending ? `<div style="font-size:0.8rem;color:var(--text-muted)">ยังไม่กดจ่าย ${f.pending} คน (ไม่อยู่ในไฟล์)</div>` : ''}
+      ${piiOk ? warn(f.missingId, 'เลขบัตรประชาชน') + warn(f.missingBank, 'เลขบัญชี') : '<div style="font-size:0.8rem;color:var(--warning);margin-top:6px">⚠️ ไม่มีสิทธิ์อ่านเลขบัตร/บัญชีพนักงาน — ไฟล์จะมีแค่ชื่อและตัวเลข</div>'}
+      <div style="font-size:0.74rem;color:var(--text-muted);margin-top:8px">ไฟล์ช่วยกรอกเท่านั้น ให้นักบัญชีตรวจก่อนยื่นทุกครั้ง · ยื่นได้ที่ efiling.rd.go.th และ e-service ประกันสังคม</div>`
+    const foot = document.createElement('div')
+    foot.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;margin-top:12px'
+    foot.innerHTML = '<button class="btn btn-secondary" id="pf-close">ปิด</button><button class="btn btn-primary" id="pf-dl">📥 ดาวน์โหลด Excel</button>'
+    box.appendChild(foot)
+    foot.querySelector('#pf-close').addEventListener('click', close)
+    foot.querySelector('#pf-dl').addEventListener('click', () => exportMultiSheet([
+      { name: 'ภ.ง.ด.1', data: f.pnd1 },
+      ...(f.sso.length ? [{ name: 'สปส.1-10', data: f.sso }] : []),
+      { name: 'โอนเงินเดือน', data: f.bank },
+    ], `ยื่นรายเดือน_${selectedMonth}.xlsx`))
   }
 
   // (v1.0.2427) สรุปเงินเดือนทั้งปีรายคน (ส่งนักบัญชีทำ ภ.ง.ด.1ก / 50 ทวิ) — ม.ค.–ก.พ. เปิดปีก่อนให้เลย
