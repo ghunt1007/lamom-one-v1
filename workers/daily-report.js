@@ -79,7 +79,7 @@ import { shopRating, csatBySeller } from '../src/utils/csatStats.js'
 import { parseTrackLinkCmd, pickBookingsForTrack, bookingsViaCustomer, bookingTrackUrl, bookingShareMessage, canPickDelivery, parseWishOkCmd, parseDeliveryMsgCmd, parseCarHereCmd, carHereText, deliveryConfirmText } from '../src/utils/bookingShare.js'
 import { carOf } from '../src/utils/carLabel.js'
 import { parseRenameCmd, RENAME_SHEET_NOTE } from '../src/utils/renameCmd.js'
-import { callbackDay, afterNewYear } from '../src/utils/nextFollowup.js'
+import { callbackDay, afterNewYear, spanToDays } from '../src/utils/nextFollowup.js'
 import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift, quoteLinkBySeller } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
@@ -2631,6 +2631,8 @@ export function parseLineCommand(text) {
   // (v1.0.1963) ตัดคำลงท้ายสุภาพ ("…ครับ" / "…ค่ะ") ก่อนแยกคำสั่ง — เดิม "ขอส่วนลด วิภา S07 20000 ครับ" ไม่เข้าใจ
   // ข้อความที่ส่งต่อให้คนอื่น/บันทึกไว้ (แจ้งฝ่าย ด่วน ประกาศ ลีดใหม่ จด) ใช้ข้อความเดิมทั้งหมด
   { const o = String(text || '').trim(), f = nameJoinFix(o, { line: true }); if (f !== o && /^(?:จด|ลีดใหม่)\s/.test(f)) return parseLineCommand(f) } // (v1.0.2913)
+  // (v1.0.2962) "นัดโทรวิภาอีก 1 อาทิตย์" = อีก 7 วัน (เดิมนัดวันอาทิตย์)
+  if (/นัด|โทร|ตาม|เตือน|ทัก|เลื่อน/.test(text || '') && !/\n|^(?:จด|บันทึก|โน้ต|note|แจ้ง|ประกาศ|ตอบ|ด่วน)/i.test(String(text).trim())) text = spanToDays(text)
   const said = String(text || '').trim(), raw = /^(?:จด|บันทึก|โน้ต|note|แจ้ง|ประกาศ|ตอบ|ด่วน)/i.test(said) || /\n/.test(said) ? thaiCarWords(said) : thaiMoney(thaiCarWords(said)) // (v1.0.2910) "ดาวน์แสนนึง"
   // (v1.0.2068) ตัดอีโมจิ/เครื่องหมายท้ายข้อความ ("วิภาไม่รับสาย!!" / "นัดวิภาพรุ่งนี้ค่ะ 🙏" / "งาน 🙏") — เก็บ ? ไว้ (ใช้แยกคำถาม)
   // จุดท้ายตัดเฉพาะที่ไม่ใช่ตัวย่อ (ต.ค. / ธ.ค. / น.ส. ต้องคงไว้)
@@ -5939,11 +5941,11 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
   if (/ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ|ฟ้อง|โพสต์/.test(rest)) lines.push('⚠️ โทรดูแลลูกค้าภายในวันนี้ แล้วแจ้งผู้จัดการด้วยครับ')
   let worry = ''
   // (v1.0.2056) ลูกค้าบอกแพง/ต่อราคา/ขอลด → ชี้ไปคำสั่งขอส่วนลด (ส่งเจ้าของอนุมัติ) แทนคำแนะนำทั่วไป
-  if (/แพง|ต่อ(?:รอง)?ราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม|ต่อเหลือ/.test(rest)) {
+  if (/แพง|ต่อ(?:รอง)?ราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม|ต่อเหลือ/.test(rest) && !/ดอก(?:เบี้ย)?\S{0,8}(?:แพง|สูง)/.test(rest)) {
     // (v1.0.2915) บอกราคาที่อยากได้ → คิดส่วนลดจากราคาตั้งให้
     const wp = /เหลือ|ที่|เป็น|ต่อรองราคา/.test(rest) ? wantedPrice(c, await lineCatalog(env, accessToken).catch(() => [])) : null, off = bargainOff(rest, wp?.price)
     if (off) lines.push(`🧮 ราคาตั้ง ${wp.car} ฿${wp.price.toLocaleString('en-US')} → ต้องลด ฿${off.toLocaleString('en-US')} (${Math.round(off / wp.price * 1000) / 10}%)`)
-    lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด ${(m => m && !/เหลือ/.test(m[0]) ? m[1].replace(/,/g, '') : off || '10000 (ใส่ยอดจริง)')(rest.match(/(?:ลด|ส่วนลด)\S*?\s*(?:อีก\s*)?(\d[\d,]{3,})/))}`)
+    if (!/แถม/.test(rest) || /แพง|ต่อ|ลด/.test(rest)) lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด ${(m => m && !/เหลือ/.test(m[0]) ? m[1].replace(/,/g, '') : off || '10000 (ใส่ยอดจริง)')(rest.match(/(?:(?:ลด|ส่วนลด)\S*?\s*(?:อีก\s*)?|ต่อ(?:รอง)?(?:ราคา)?\s*อีก\s*)(\d[\d,]{3,})/))}`)
     if (/แถม/.test(rest)) lines.push(storyTip(rest, { first, model: c.interestedModel }))
   }
   // (v1.0.2073) เล่าผลไฟแนนซ์/สัญญา → ใบจองยังแก้ที่ Google Sheet (แหล่งข้อมูลหลัก)

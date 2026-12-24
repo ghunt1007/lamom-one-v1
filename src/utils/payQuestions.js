@@ -36,6 +36,7 @@ const num = s => Number(String(s).replace(/,/g, ''))
 export function parsePaySpec(q, vehicles = []) {
   if (!maybePayQuestion(q)) return null
   const s = thaiNumerals(String(q).trim()).replace(/[?？]+$/, '').replace(/(เดือนละ|งวดละ|ผ่อน(?:ได้|ไหว|แค่)?|ไม่เกิน)\s*หมื่น(?!\s*\d)/, '$1 10000 ')
+    .replace(/(ดาวน์(?:ได้|ไหว|แค่|ประมาณ|สัก|ราว|\s)*)(แสน|หมื่น)(?:นึง|หนึ่ง|เดียว)?(?!\s*(?:ห้า|สอง|สาม|สี่|หก|เจ็ด|แปด|เก้า|กว่า|ครึ่ง|\d))/, (_, d, u) => `${d.trim()} 1${u} `) // (v1.0.2962) "ดาวน์แสน" = 1 แสน
   const n = norm(s)
   // เงื่อนไขที่พิมพ์มา
   const mm = s.match(/(?<![A-Za-z\d])(\d{2,3})\s*(?:งวด|เดือน)/), yy = s.match(/(?<![A-Za-z\d])(\d)\s*ปี/) // (v1.0.1477) "S07 เดือนละ" ไม่ใช่ 7 เดือน
