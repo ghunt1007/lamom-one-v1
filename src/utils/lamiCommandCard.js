@@ -1561,12 +1561,14 @@ export async function loadRivalPromoAnswer(q) {
 // (v1.0.2546) "ใครเปิดใบเสนอบ้าง" → ลูกค้าที่เปิดลิงก์ใบเสนอ (3 วัน) / กดปุ่มตอบ (7 วัน) ยังไม่จอง (สูตรเดียวกับ LINE)
 export async function loadQuoteViewsAnswer(q) {
   const qs = await import('./quoteShare.js')
-  if (!qs.isQuoteViewsQuestion(q)) return null
+  const unseen = qs.isQuoteUnseenQuestion(q)
+  if (!unseen && !qs.isQuoteViewsQuestion(q)) return null
   const [{ listDocs }, { companyScopeFilters }, { isManagerRole }, { myName }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('./managerRole.js'), import('./myName.js')])
   const rows = await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => [])
   const boss = isManagerRole(), me = String(myName('')).replace(/\s+/g, '')
   const mine = (rows || []).filter(r => r && !r.deleted && (boss || (me && String(r.salesperson || '').replace(/\s+/g, '') === me)))
+  if (unseen) return { text: qs.unseenQuotesText(mine, Date.now(), { who: boss }), go: { path: '/crm/quotation', label: '📄 เปิดใบเสนอราคา' } }
   const list = qs.viewedQuotesToChase(mine, Date.now(), { hours: 72, replyDays: 7 })
   const text = list.length
     ? [`👀 ลูกค้าเปิดใบเสนอ/กดปุ่มตอบ ยังไม่จอง ${list.length} ราย — โทรตอนนี้ กำลังสนใจ`, ...list.slice(0, 12).map((x, i) => `${i + 1}. ${qs.viewedQuoteLine(x)}${boss && x.q.salesperson ? ` · 👤 ${x.q.salesperson}` : ''}`)].join('\n')

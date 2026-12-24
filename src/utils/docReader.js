@@ -86,7 +86,7 @@ import { bookingOfFinApp } from './finBooking.js'
 import { isCashBooking } from './finance.js'
 import { balanceFits, collectText } from './saleDoc.js'
 import { refundStatusOf, refundDue } from './financeQueue.js'
-import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText, slipPayeeWarn } from './paySlips.js'
+import { slipConfirmed, addSlipPatch, waitingSlips, sameSlip, paidSlipsText, rejectText, slipPayeeWarn, payMethod } from './paySlips.js'
 import { affordLine, AFFORD_PCT } from './payQuestions.js'
 import { OTHERS_PROMPT, cleanOthers } from './multiDoc.js'
 import { COMPLAINT_PROMPT, cleanComplaint, complaintLine } from './docComplaint.js'
@@ -308,7 +308,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "testdrive_form" ใบขอทดลองขับ/ใบยินยอมทดลองขับรถ ที่ลูกค้ากรอก/เซ็นที่โชว์รูม (มีชื่อ เบอร์ ใบขับขี่ รุ่นที่ขับ)
 - "trade_in" เล่มทะเบียนรถ (รายการจดทะเบียน) / ใบประเมินรถเก่า ของรถคันเดิมที่ลูกค้าจะเอามาเทิร์น — รวมถึง "รูปถ่ายตัวรถจริง" (รอบคัน ภายใน หน้าปัดเลขไมล์) ของรถมือสอง/รถที่จะเทิร์น (ไม่ใช่รูปโฆษณารถใหม่) — รวมถึงหนังสือ/ใบแจ้ง "ยอดปิดบัญชี" ไฟแนนซ์ของรถคันเก่าที่ลูกค้าจะเทิร์น
 - "finance_result" หนังสือ/ข้อความแจ้งผลพิจารณาสินเชื่อรถของลูกค้าคนหนึ่ง จากธนาคาร/ไฟแนนซ์ (อนุมัติ ไม่อนุมัติ อนุมัติแบบมีเงื่อนไข) รวมรูปแคปหน้าจอระบบไฟแนนซ์/แชตเจ้าหน้าที่ไฟแนนซ์ และสัญญาเช่าซื้อ/ตารางผ่อนที่ไฟแนนซ์ออกให้ลูกค้าแล้ว (ถือเป็น approved พร้อมยอดจัด ค่างวด งวด ดอกเบี้ย) รวมใบสั่งซื้อรถ (PO)/หนังสือแจ้งส่งมอบรถที่ไฟแนนซ์ออกให้โชว์รูม (approved เหมือนกัน ใส่ stage)
-- "payment_slip" สลิปโอนเงิน/หลักฐานการชำระเงินของลูกค้า (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
+- "payment_slip" สลิปโอนเงิน/สลิปรูดบัตรเครดิต (เครื่อง EDC)/รูปเช็คหรือแคชเชียร์เช็คที่ลูกค้าจ่ายร้าน (เงินจอง มัดจำ เงินดาวน์ ค่ารถ) — ไม่ใช่ใบเสร็จที่บริษัทออก
 - "insurance_policy" กรมธรรม์/ตารางกรมธรรม์/ใบเตือนต่ออายุ ประกันภัยรถยนต์ หรือ พ.ร.บ. ของลูกค้าคนหนึ่ง — รวมถึงใบเสนอราคา/ใบเปรียบเทียบเบี้ยประกันที่ยังไม่ได้ซื้อ (ใส่ isQuote)
 - "chat_capture" รูปแคปหน้าจอแชต (LINE/Messenger/อื่นๆ) หรือไฟล์เสียงบันทึกการคุย/โทร ระหว่างเซลส์กับลูกค้าคนหนึ่ง ที่คุยเรื่องซื้อรถหรือร้องเรียน — รวมถึงหนังสือ/โพสต์/รีวิวร้องเรียนที่รู้ชื่อลูกค้า และรูปโน้ต/สมุดที่เซลส์จดเรื่องลูกค้าคนหนึ่งด้วยลายมือ และเสียงที่เซลส์พูดเล่าเรื่องลูกค้าให้ระบบฟัง (จดหลายคนในหน้าเดียว = คนแรกเป็นหลัก คนที่เหลือใส่ใน others ประเภท chat_capture คนละ 1 รายการ)
 - "lead_list" รายชื่อผู้สนใจหลายคน / ใบลงทะเบียนที่บูธ / แบบฟอร์มกระดาษ / นามบัตร / รายชื่อจากงานอีเวนต์ (ยังไม่ได้เป็นลูกค้า) — รวมถึงตาราง/สมุด/ไฟล์ติดตามลูกค้าหลายคนที่จดผลคุยหรือวันนัดครั้งหน้า (ตั้งแต่ 3 คนขึ้นไป)
@@ -357,7 +357,8 @@ ${FOLLOW_LOG_PROMPT}
 {"result":"approved" | "rejected" | "conditional" (อนุมัติแต่ขอเพิ่มดาวน์/ผู้ค้ำ/เอกสาร) | "pending","bank":"ชื่อธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"down":เงินดาวน์บาท,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"conditions":"เงื่อนไขที่ต้องทำเพิ่ม สั้นๆ","reason":"เหตุผลที่ไม่ผ่านถ้าระบุ","car":"รุ่นรถถ้ามี","stage":"signed" ถ้าเป็นสัญญาเช่าซื้อที่ลูกค้าเซ็นแล้ว | "po" ถ้าเป็นใบสั่งซื้อรถ (PO)/หนังสือแจ้งให้ส่งมอบรถที่ไฟแนนซ์ออกให้โชว์รูม | "" ถ้าเป็นแค่ผลพิจารณา,"signDate":"YYYY-MM-DD วันที่เซ็นสัญญา ถ้ามี","contractNo":"เลขที่สัญญาเช่าซื้อ ถ้ามี","firstDue":"YYYY-MM-DD วันครบกำหนดงวดแรก ถ้าเขียนไว้ในสัญญา/ตารางผ่อน"}
 และ customer = {"name":"ชื่อผู้กู้/ผู้เช่าซื้อ","phone":"เบอร์ถ้ามี","docTypes":["ผลพิจารณาไฟแนนซ์"]}
 10) ถ้า category เป็น payment_slip ให้ใส่ slip:
-{"amount":ยอดเงินบาท,"paidAt":"YYYY-MM-DDTHH:mm (ค.ศ. เวลาไทย)","bank":"ธนาคารผู้โอน","toName":"ชื่อบัญชีผู้รับ","ref":"เลขอ้างอิงรายการ เฉพาะ 4 ตัวท้าย","purpose":"เงินจอง/ดาวน์/ค่ารถ ถ้าเขียนไว้"}
+{"amount":ยอดเงินบาท,"paidAt":"YYYY-MM-DDTHH:mm (ค.ศ. เวลาไทย)","bank":"ธนาคารผู้โอน","toName":"ชื่อบัญชีผู้รับ","ref":"เลขอ้างอิงรายการ เฉพาะ 4 ตัวท้าย","purpose":"เงินจอง/ดาวน์/ค่ารถ ถ้าเขียนไว้","method":"transfer|card (สลิปรูดบัตร)|cheque (เช็ค)|cashier (แคชเชียร์เช็ค/ดราฟต์)"}
+ถ้าเป็นเช็ค: paidAt = วันที่บนเช็ค · bank = ธนาคารเจ้าของเช็ค · ref = เลขที่เช็ค 4 ตัวท้าย · toName = สั่งจ่ายใคร · ถ้าเป็นสลิปรูดบัตร: ref = APPR CODE 4 ตัวท้าย · toName = ชื่อร้านบนสลิป (ห้ามใส่เลขบัตร)
 และ customer = {"name":"ชื่อผู้โอน","phone":"","docTypes":["สลิปโอนเงิน"]} (ห้ามใส่เลขบัญชีเต็ม)
 11) ถ้า category เป็น insurance_policy ให้ใส่ insurance:
 {"insurer":"บริษัทประกัน","policyNo":"เลขกรมธรรม์","type":"class1|class2|class2plus|class3|class3plus|compulsory (พ.ร.บ.)","premium":เบี้ยรวม,"coverAmount":ทุนประกัน,"startDate":"YYYY-MM-DD","expiryDate":"YYYY-MM-DD","plate":"ทะเบียน","province":"จังหวัด","model":"ยี่ห้อรุ่นรถ","year":ปีรถ ค.ศ.}
@@ -540,7 +541,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (category === 'payment_slip') {
     const v = raw.slip && typeof raw.slip === 'object' ? raw.slip : {}
     const at = looseDateTime(v.paidAt)
-    slip = { amount: Math.round(num(v.amount) * 100) / 100, paidAt: at, bank: str(v.bank), toName: str(v.toName).slice(0, 80), ref: str(v.ref).replace(/[^0-9A-Za-z]/g, '').slice(-4), purpose: str(v.purpose).slice(0, 40) }
+    slip = { amount: Math.round(num(v.amount) * 100) / 100, paidAt: at, bank: str(v.bank), toName: str(v.toName).slice(0, 80), ref: str(v.ref).replace(/[^0-9A-Za-z]/g, '').slice(-4), purpose: str(v.purpose).slice(0, 40), ...(payMethod(v.method) ? { method: payMethod(v.method) } : {}) }
   }
   let insurance = null
   if (category === 'insurance_policy') {
@@ -803,6 +804,9 @@ export function catHintText(key = '') {
 }
 // (v1.0.2749) คำที่คนพิมพ์ → หมวด (LINE "อ่านใหม่ CODE เป็น ใบส่งมอบ") — คำยาว/เฉพาะก่อน
 const CAT_WORDS = [
+  ['customer_doc', /มอบอำนาจ|ทะเบียนสมรส|เปลี่ยนชื่อ(?!\s*(?:ผู้|ใน|คน|ใบจอง))|หนังสือรับรอง\s*(?:บริษัท|เงินเดือน|นิติบุคคล)|ยืนยันเงินเดือน|ภพ\.?\s*20/],
+  ['gear_doc', /สมุดรับประกัน/],
+  ['receipt', /หัก\s*ณ?\s*ที่จ่าย/],
   ['shop_receipt', /ใบเสร็จ(?:รับเงิน)?\s*(?:ที่)?(?:ร้าน|เรา|โชว์รูม)?\s*(?:ออกให้)?\s*(?:ของ)?\s*(?:ลูกค้า|เงินจอง|เงินดาวน์|ค่ารถ)|ใบรับเงิน/], ['used_buy', /รับซื้อ\s*รถ|ซื้อขาย\s*รถ\s*(?:เก่า|มือสอง)|รถมือสอง/], ['commission_rule', /(?:อัตรา|กติกา|ประกาศ|ตาราง|เรท)\s*(?:จ่าย)?\s*(?:ค่าคอม|คอมมิชชั่น|อินเซน)/],
   ['loan_form', /(?:ใบ)?(?:สมัคร|คำขอ|ขอ)\s*(?:สินเชื่อ|เช่าซื้อ|กู้|ไฟแนนซ์)/],
   ['red_plate', /ป้ายแดง/],
@@ -822,7 +826,7 @@ const CAT_WORDS = [
   ['booking_list', /รายการ\s*(?:ใบ)?\s*จอง|รายงาน\s*(?:ยอด)?\s*จอง|ตาราง\s*จอง/],
   ['plate_list', /ป้ายขาว|ป้ายทะเบียน|รายการทะเบียน/],
   ['delivery_plan', /ตาราง\s*(?:นัด)?\s*ส่งมอบ|นัดส่งมอบหลาย/], ['delivery_form', /ใบ\s*(?:ส่งมอบ|รับรถ)|ส่งมอบ/], ['testdrive_form', /ทดลองขับ|ลองขับ/], ['csat_form', /ประเมิน|ความพึงพอใจ|แบบสอบถาม/],
-  ['withdraw_form', /ถอนจอง|ยกเลิก\s*(?:การ)?\s*(?:สั่ง)?จอง|คืนเงินจอง/], ['booking_form', /ใบจอง|สัญญาจอง/], ['payment_slip', /สลิป|โอนเงิน/], ['finance_result', /ผล\s*ไฟแนนซ์|อนุมัติ|ผลพิจารณา|สัญญาเช่าซื้อ/], ['insurance_policy', /กรมธรรม์|ประกันรถ|ประกันภัย/],
+  ['withdraw_form', /ถอนจอง|ยกเลิก\s*(?:การ)?\s*(?:สั่ง)?จอง|คืนเงินจอง/], ['booking_form', /ใบจอง|สัญญาจอง/], ['payment_slip', /สลิป|โอนเงิน|แคชเชียร์เช็ค|(?:รูป|จ่าย|ใบ)เช็ค|^เช็ค$|รูดบัตร|edc/i], ['finance_result', /ผล\s*ไฟแนนซ์|อนุมัติ|ผลพิจารณา|สัญญาเช่าซื้อ/], ['insurance_policy', /กรมธรรม์|ประกันรถ|ประกันภัย/],
   ['rival_promo', /โปร\s*คู่แข่ง|โปร\s*ร้านอื่น|โปร\s*ยี่ห้ออื่น/], ['rival_quote', /ใบเสนอ\s*(?:ร้านอื่น|คู่แข่ง)|คู่แข่ง/], ['own_quote', /ใบเสนอ\s*(?:ของ)?\s*(?:เรา|ร้านเรา)|ใบเสนอราคา/],
   ['trade_in', /ยอดปิด|ปิดบัญชี|เล่มทะเบียน|รถเทิร์น|เทิร์น|รถเก่า/], ['chat_capture', /แชต|แชท|chat|โน้ตลูกค้า|จดเรื่องลูกค้า/i], ['lead_list', /ลีด|นามบัตร|รายชื่อ/], ['stock_list', /รถเข้า|ใบแจ้งรถ|สต็อก|สต๊อก/],
   ['sales_target', /เป้า/], ['receipt', /ใบเสร็จ|บิล/], ['accessory_list', /ของแต่ง|อุปกรณ์/], ['price_list', /ราคารถ|สเปค|ใบราคา/], ['finance_rate', /ดอกเบี้ย|ตาราง\s*(?:ค่างวด|ผ่อน)/],
@@ -1457,6 +1461,7 @@ export function finResultDone(plan, c = {}) {
 // ── (v1.0.2533) 💸 สลิปโอนเงินจอง/ดาวน์ → ใบจองของลูกค้าคนนั้น: แจ้งการเงินตรวจยอด (คิวในหน้า การเงิน → คืนเงิน/ตรวจยอด) ──
 // (v1.0.2708) ลายนิ้วมือสลิป (ยอด + เวลาโอนถึงนาที + เลขอ้างอิง 4 ตัวท้าย) — สลิปเดิมถ่าย/แคปใหม่ ส่งซ้ำ จะรู้ (ไฟล์ต่างกันก็จับได้)
 export function slipKey(v = null) {
+  if (/^(?:cheque|cashier)$/.test(v?.method) && Number(v.amount) > 0 && v.ref) return `${Math.round(Number(v.amount) * 100)}|chq|${String(v.ref).slice(-4)}|${String(v.bank || '').slice(0, 12)}` // (v1.0.2963) เช็คไม่มีเวลา ใช้เลขที่เช็ค
   if (!v || !(Number(v.amount) > 0) || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(String(v.paidAt || ''))) return ''
   return `${Math.round(Number(v.amount) * 100)}|${String(v.paidAt).slice(0, 16)}|${String(v.ref || '').slice(-4)}`
 }
@@ -1468,9 +1473,10 @@ export function slipDupLine(d = {}) {
   const at = String(d.createdAt || '').slice(0, 10)
   return `⚠️ สลิปนี้เคยส่งให้ AI อ่านแล้ว${d.customerName ? ` (ของ ${d.customerName})` : ''}${at ? ` เมื่อ ${dmy(at)}` : ''}${d.byName ? ` โดย ${d.byName}` : ''} — ตรวจก่อนว่าไม่ใช่สลิปเดิมส่งซ้ำ ก่อนแจ้งการเงิน`
 }
+const PAY_HEAD = { card: '💳 สลิปรูดบัตร', cheque: '🧾 เช็ค', cashier: '🧾 แคชเชียร์เช็ค' }
 export function slipLine(v = {}) {
   const at = v.paidAt ? `${dmy(v.paidAt.slice(0, 10))}${v.paidAt.length > 10 ? ' ' + v.paidAt.slice(11, 16) : ''}` : ''
-  return `💸 สลิปโอน ${v.amount > 0 ? Number(v.amount).toLocaleString('en-US') + ' บาท' : '(ไม่เห็นยอด)'}${at ? ` · ${at}` : ''}${v.bank ? ` · ${v.bank}` : ''}${v.toName ? ` → ${v.toName}` : ''}${v.ref ? ` · อ้างอิง …${v.ref}` : ''}${v.purpose ? ` (${v.purpose})` : ''}`
+  return `${PAY_HEAD[v.method] || '💸 สลิปโอน'} ${v.amount > 0 ? Number(v.amount).toLocaleString('en-US') + ' บาท' : '(ไม่เห็นยอด)'}${at ? ` · ${at}` : ''}${v.bank ? ` · ${v.bank}` : ''}${v.toName ? ` → ${v.toName}` : ''}${v.ref ? ` · อ้างอิง …${v.ref}` : ''}${v.purpose ? ` (${v.purpose})` : ''}`
 }
 const p9 = v => String(v || '').replace(/\D/g, '').slice(-9)
 const nm = personKey
@@ -1488,7 +1494,7 @@ export function slipBookingPlan(slip, c, bookings = [], { today = '' } = {}) {
   const fresh = open.filter(b => b.paymentVerifyStatus !== 'ยืนยันแล้ว'), hits = open.filter(hit), same = slip.ref ? hits.find(x => waitingSlips(x).some(s => sameSlip(s, slip))) : null
   const pick = same || hits.find(x => !x.paymentSlip) || hits[0] || (fresh.length === 1 ? fresh[0] : open.length === 1 ? open[0] : null)
   if (!pick) return { booking: null, data: null, before: null, verified: mine.length > 0 && !open.length, many: open.length > 1 }
-  const data = addSlipPatch(pick, { amount: amt, paidAt: slip.paidAt || '', bank: slip.bank || '', ref: slip.ref || '', toName: slip.toName || '', via: 'ai-doc' }, today)
+  const data = addSlipPatch(pick, { amount: amt, paidAt: slip.paidAt || '', bank: slip.bank || '', ref: slip.ref || '', toName: slip.toName || '', ...(slip.method ? { method: slip.method } : {}), via: 'ai-doc' }, today)
   const before = Object.fromEntries(Object.keys(data).map(k => [k, pick[k] ?? null]))
   const dep = Number(pick.bookingDeposit) || 0, down = Number(pick.down) || 0
   const match = !amt ? '' : Math.abs(dep - amt) < 1 ? 'ตรงกับเงินจอง' : Math.abs(down - amt) < 1 ? 'ตรงกับเงินดาวน์' : balanceFits(pick, amt) === 'down' ? 'ตรงกับเงินดาวน์ที่หักเงินจองแล้ว' : balanceFits(pick, amt) ? 'ตรงกับยอดคงเหลือวันรับรถ' : `⚠️ ไม่ตรงกับเงินจอง ${dep.toLocaleString('en-US')}${down ? ` / ดาวน์ ${down.toLocaleString('en-US')}` : ''} — ให้การเงินเช็กด้วย`

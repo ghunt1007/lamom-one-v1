@@ -80,7 +80,7 @@ import { parseTrackLinkCmd, pickBookingsForTrack, bookingsViaCustomer, bookingTr
 import { carOf } from '../src/utils/carLabel.js'
 import { parseRenameCmd, RENAME_SHEET_NOTE } from '../src/utils/renameCmd.js'
 import { callbackDay, afterNewYear, spanToDays } from '../src/utils/nextFollowup.js'
-import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift, quoteLinkBySeller } from '../src/utils/quoteShare.js'
+import { newShareToken, validShareToken, quoteShareUrl, viewedQuotesToChase, viewedQuoteLine, SHARE_REPLIES, parseQuoteLinkCmd, isQuoteViewsQuestion, isQuoteUnseenQuestion, unseenQuotesText, quoteShareMessage, quoteViewBadge, quoteLinkWeekLine, quoteLinkLift, quoteLinkBySeller } from '../src/utils/quoteShare.js'
 import { parseLineLead } from '../src/utils/leadText.js'
 import { buildLeadFollowups } from '../src/utils/leadFollowupPlan.js'
 import { buildTestDriveFollowup } from '../src/utils/testDriveFollowupPlan.js'
@@ -1242,7 +1242,7 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       const isOwner = owner && owner === userId
       if (me?.name || isOwner) {
-        try { reply = cmd.type === 'quotelink' ? await lineQuoteLink(env, accessToken, cmd, isOwner ? '' : me.name) : await lineQuoteViews(env, accessToken, isOwner ? '' : me.name) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง หรือเปิดหน้า ใบเสนอราคา ในแอป' }
+        try { reply = cmd.type === 'quotelink' ? await lineQuoteLink(env, accessToken, cmd, isOwner ? '' : me.name) : await lineQuoteViews(env, accessToken, isOwner ? '' : me.name, cmd.unseen) } catch { reply = '⚠️ ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง หรือเปิดหน้า ใบเสนอราคา ในแอป' }
       } else otherMessage = true
     } else if (cmd.type === 'quoteresult') {
       // (v1.0.1895) ผลใบเสนอราคา — เซลส์: ใบของตัวเอง · เจ้าของ: ทุกใบ
@@ -2832,6 +2832,7 @@ export function parseLineCommand(text) {
   // (v1.0.2546) ลิงก์ใบเสนอออนไลน์ / ใครเปิดใบเสนอ
   { const r = parseQuoteLinkCmd(t); if (r) return { type: 'quotelink', ...r } }
   { const r = parseTrackLinkCmd(t); if (r) return { type: 'tracklink', ...r } }
+  if (isQuoteUnseenQuestion(t)) return { type: 'quoteviews', unseen: true }
   if (isQuoteViewsQuestion(t)) return { type: 'quoteviews' }
   // (v1.0.1898) ออกใบเสนอราคาจาก LINE
   { const r = parseQuoteCreate(t); if (r) return { type: 'quotecreate', ...r } }
@@ -6417,7 +6418,7 @@ export async function lineDeliveryMsg(env, accessToken, cmd, myName) {
   return `🚗 ข้อความยืนยันนัดรับรถ ${String(b.custName || '').trim()} · ${b.bookingNo || ''}\nกดค้างกล่องถัดไป → คัดลอก → ส่งลูกค้า${MSG_SPLIT}${deliveryConfirmText({ ...b, shareToken: tok })}`
 }
 // (v1.0.2546) "ลิงก์ใบเสนอ <ชื่อ>" → ลิงก์ใบเสนอออนไลน์ของใบล่าสุดที่ยังเปิดอยู่ (ไม่มีรหัส = สร้างให้) + ข้อความพร้อมส่งลูกค้า
-const SHARE_QF = ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'bookingId', 'deleted', 'shareToken', 'shareViews', 'shareLastViewAt', 'shareReply', 'finalPrice']
+const SHARE_QF = ['status', 'customerName', 'customerId', 'phone', 'vehicleLabel', 'salesperson', 'createdDate', 'bookingId', 'deleted', 'shareToken', 'shareAt', 'shareViews', 'shareLastViewAt', 'shareReply', 'finalPrice']
 export async function lineQuoteLink(env, accessToken, cmd, myName) {
   const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, SHARE_QF).catch(() => [])
   const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
@@ -6438,9 +6439,10 @@ export async function lineQuoteLink(env, accessToken, cmd, myName) {
   return `🔗 ลิงก์ใบเสนอราคา ${String(q.customerName || '').trim()}${q.vehicleLabel ? ' · ' + String(q.vehicleLabel).trim() : ''}\n${seen || 'ลูกค้ายังไม่เคยเปิดลิงก์'}\nส่งข้อความกล่องถัดไปให้ลูกค้า (กดค้าง → คัดลอก) — ลูกค้าเปิดหรือกดอยากจองเมื่อไหร่ บอทแจ้งคุณทันที${MSG_SPLIT}${quoteShareMessage(q, quoteShareUrl(tok))}`
 }
 // (v1.0.2546) "ใครเปิดใบเสนอบ้าง" → ลูกค้าที่เปิดลิงก์ 3 วัน / กดปุ่มตอบ 7 วัน ยังไม่จอง
-export async function lineQuoteViews(env, accessToken, myName) {
+export async function lineQuoteViews(env, accessToken, myName, unseen = false) {
   const rows = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1500, SHARE_QF).catch(() => [])
   const mine = myName ? (rows || []).filter(r => normSalesName(r.salesperson) === normSalesName(myName)) : (rows || [])
+  if (unseen) return unseenQuotesText(mine, Date.now(), { who: !myName })
   const list = viewedQuotesToChase(mine, Date.now(), { hours: 72, replyDays: 7 })
   if (!list.length) return `👀 3 วันนี้ยังไม่มีลูกค้าเปิดลิงก์ใบเสนอ${myName ? 'ของคุณ' : ''}\n💡 ส่งลิงก์ให้ลูกค้า พิมพ์: ลิงก์ใบเสนอ <ชื่อ> (เปิดเมื่อไหร่บอทแจ้งทันที)`
   return [`👀 ลูกค้าเปิดใบเสนอ/กดปุ่มตอบ ยังไม่จอง ${list.length} ราย — โทรตอนนี้ กำลังสนใจ`,

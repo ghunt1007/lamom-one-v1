@@ -174,6 +174,23 @@ export function isQuoteViewsQuestion(t = '') {
   return /^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:เปิด(?:ดู|อ่าน)?(?:ลิงก์|ลิงค์)?ใบเสนอ(?:ราคา)?|กด(?:อยากจอง|จอง|นัด|ให้โทรกลับ)|ถาม(?:อะไร)?(?:มา)?(?:ใน)?(?:ใบเสนอ(?:ราคา)?)?)(?:แล้ว)?(?:บ้าง|ไหม|มั้ย|หรือยัง)?\??$/.test(s)
 }
 
+// (v1.0.2963) "ใครยังไม่เปิดใบเสนอ" → ส่งลิงก์ไปแล้วแต่ลูกค้ายังไม่กดดู (30 วัน · ยังไม่จอง/ไม่ปฏิเสธ) เก่าสุดก่อน
+export function isQuoteUnseenQuestion(t = '') {
+  return /^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ใคร|ที่)?)(?:ที่)?ยังไม่(?:ได้)?(?:เปิด(?:ดู|อ่าน)?|อ่าน|กดดู|ดู)(?:ลิงก์|ลิงค์)?ใบเสนอ(?:ราคา)?(?:เลย|บ้าง|ไหม|มั้ย|กี่คน)*[?？]?$/.test(String(t).replace(/\s+/g, ''))
+}
+export function unseenQuotes(quotes = [], nowMs = Date.now(), days = 30) {
+  return (quotes || []).filter(q => q && !q.deleted && !q.bookingId && ['draft', 'sent', undefined, ''].includes(q.status) && !num(q.shareViews) && !q.shareReply?.at)
+    .map(q => ({ q, at: Date.parse(q.shareAt || '') })).filter(x => Number.isFinite(x.at) && nowMs - x.at <= days * 864e5).sort((a, b) => a.at - b.at)
+}
+export function unseenQuotesText(quotes, nowMs = Date.now(), { who = false } = {}) {
+  const list = unseenQuotes(quotes, nowMs)
+  if (!list.length) return '✅ ไม่มีใบเสนอที่ส่งลิงก์ไปแล้วลูกค้ายังไม่เปิด (30 วัน)\nℹ️ นับเฉพาะใบที่ส่งเป็นลิงก์ — ใบที่ส่งเป็นรูปหรือ PDF ระบบไม่รู้ว่าเปิดแล้วหรือยัง'
+  const ago = at => { const d = Math.floor((nowMs - at) / 864e5); return d ? `ส่งลิงก์ ${d} วันแล้ว` : 'ส่งลิงก์วันนี้' }
+  return [`📭 ส่งลิงก์ใบเสนอแล้ว ลูกค้ายังไม่เปิด ${list.length} ราย — ลองโทรหรือส่งให้ใหม่`,
+    ...list.slice(0, 12).map((x, i) => `${i + 1}. ${clean(x.q.customerName, 60) || 'ลูกค้า'}${x.q.vehicleLabel ? ` (${clean(x.q.vehicleLabel, 60)})` : ''} · ${ago(x.at)}${who && x.q.salesperson ? ` · 👤 ${x.q.salesperson}` : ''}${x.q.phone ? ` · 📞 ${x.q.phone}` : ''}`),
+    list.length > 12 ? `…และอีก ${list.length - 12} ราย` : ''].filter(Boolean).join('\n')
+}
+
 // (v1.0.2550) สรุปสัปดาห์ (จันทร์เช้า): ลิงก์ใบเสนอที่ส่งใน 7 วัน เปิดกี่ % กดอะไรบ้าง · ไม่มีการส่งลิงก์ = null
 export function quoteLinkWeekLine(quotes = [], nowMs = Date.now(), days = 7) {
   const from = nowMs - days * 864e5

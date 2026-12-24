@@ -64,7 +64,7 @@ const has = (s, re) => re.test(s)
 const COMMAND = /^(นัด|บันทึก|สร้าง|เพิ่ม|ลบ|แก้|ย้าย|มอบ)(?!.*(มีใคร|กี่|ไหม|บ้าง|อะไร|เลยกำหนด|ค้าง|ที่))/
 
 // (v1.0.1090) "ลูกค้าจากเฟสบุ๊คเดือนนี้กี่คน" → กรองตามช่องทาง (คีย์เดียวกับ quickLead QUICK_SOURCES)
-const SOURCE_WORDS = [['facebook', /เฟส|เฟซ|facebook|\bfb\b/i], ['line', /ไลน์|\bline\b/i], ['tiktok', /ติ๊?กต็?อก|tiktok/i], ['instagram', /ไอจี|instagram|\big\b/i],
+const SOURCE_WORDS = [['facebook', /เฟส|เฟซ|facebook|\bfb\b/i], ['line', /ไลน์|\bline\b/i], ['tiktok', /ติ๊?ก\s*ต[็่]?[อ๊]*ก|tiktok/i], ['instagram', /ไอจี|instagram|\big\b/i],
   ['phone', /โทรเข้า/], ['referral', /แนะนำ|บอกต่อ/], ['event', /บูธ|อีเวนต์|event/i]]
 export function sourceOf(s) { const hit = SOURCE_WORDS.find(([, re]) => re.test(s)); return hit ? hit[0] : '' }
 
@@ -420,7 +420,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1555) "วันนี้ใครโทรเข้า" / "สายเข้าวันนี้กี่สาย" → ลูกค้าใหม่ที่มาจากโทรเข้า (ระบบไม่มีบันทึกสายเข้าทุกสาย)
   if (/(?:โทร\s*(?:เข้า|มา)|สาย\s*เข้า)/.test(s) && /วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์|เดือน/.test(s) && /ใคร|กี่|คนไหน|บ้าง|มี/.test(s) && !/นัด|ควร|ต้อง|ยังไม่|ไม่ได้|ไม่รับ/.test(s)) return { kind: 'newcust', source: 'phone', period: /สัปดาห์|อาทิตย์/.test(s) ? 'week' : /วันนี้/.test(s) ? 'today' : /เดือนก่อน|เดือนที่แล้ว/.test(s) ? 'prevmonth' : 'month' }
   // (v1.0.1543) "ลูกค้าแนะนำเดือนนี้" / "ใครเป็นลูกค้าแนะนำ" / "ลีดเฟสบุ๊คสัปดาห์นี้" → ลูกค้าใหม่ตามช่องทาง
-  if (/(?:ลูกค้า|ลีด|lead)\s*(?:ที่)?\s*(?:แนะนำ|บอกต่อ|เฟส|เฟซ|facebook|ไลน์|line|ติ๊?กต็?อก|tiktok|ไอจี|instagram|บูธ)/i.test(s) && sourceOf(s) && !/ควร|ขอ\s*ให้|แนะนำ\s*(?:รุ่น|รถ|โปร|เพื่อน)/.test(s) && (/เดือน|สัปดาห์|อาทิตย์|วันนี้|ใคร|กี่|บ้าง|มี/.test(s))) return { kind: 'newcust', source: sourceOf(s), period: /สัปดาห์|อาทิตย์/.test(s) ? 'week' : /วันนี้/.test(s) ? 'today' : /เดือนก่อน|เดือนที่แล้ว/.test(s) ? 'prevmonth' : 'month' }
+  if (/(?:ลูกค้า|ลีด|lead)\s*(?:ที่)?\s*(?:แนะนำ|บอกต่อ|เฟส|เฟซ|facebook|ไลน์|line|ติ๊?ก\s*ต[็่]?[อ๊]*ก|tiktok|ไอจี|instagram|บูธ)/i.test(s) && sourceOf(s) && !/ควร|ขอ\s*ให้|แนะนำ\s*(?:รุ่น|รถ|โปร|เพื่อน)/.test(s) && (/เดือน|สัปดาห์|อาทิตย์|วันนี้|ใคร|กี่|บ้าง|มี/.test(s))) return { kind: 'newcust', source: sourceOf(s), period: /สัปดาห์|อาทิตย์/.test(s) ? 'week' : /วันนี้/.test(s) ? 'today' : /เดือนก่อน|เดือนที่แล้ว/.test(s) ? 'prevmonth' : 'month' }
   // (v1.0.1094) "เคลมประกันค้างกี่เรื่อง" (เคลมประกันภัยรถยนต์ ไม่ใช่เคลมรับประกันศูนย์)
   if (has(s, /เคลม/) && !has(s, /รับประกัน|วอร์แรนตี|warranty/i)) return { kind: 'claim' }
   // (v1.0.1094) "อะไหล่ไหนใกล้หมด" (ไม่ใช่ "รถรออะไหล่")
@@ -2735,6 +2735,8 @@ export function schedPostsAnswer({ posts = null, broadcasts = [], nowIso = new D
 const B_MUL = { แสน: 1e5, ล้าน: 1e6 }
 export function custBudgetSpec(q) {
   const s = thaiNumerals(String(q || '')).replace(/\s+/g, ' ').trim()
+    // (v1.0.2963) "8 แสนถึงล้าน" / "9 แสน - 1.2 ล้าน" → ช่วงเป็นบาท
+    .replace(/(\d[\d.]*)\s*(แสน)\s*(?:-|ถึง)\s*(\d[\d.]*)?\s*(แสน|ล้าน)/, (_, a, u, b, w) => `${Math.round(a * B_MUL[u])}-${Math.round((b || 1) * B_MUL[w])}`)
   const m = s.match(/^(?:มี)?\s*(?:ใคร|ลูกค้า|ลีด)\s*(?:คน)?\s*(?:ไหน|ที่)?\s*(?:บ้าง)?\s*(?:ที่)?\s*(?:มี)?\s*งบ(?:ประมาณ)?\s*(เกิน|มากกว่า|ตั้งแต่|ไม่เกิน|ไม่ถึง|ต่ำกว่า|น้อยกว่า|ประมาณ|ราว|สัก|แถว)?\s*(\d[\d,.]*)?\s*(?:(?:-|ถึง)\s*(\d[\d,.]*))?\s*(แสน|ล้าน)?\s*(?:บาท|ขึ้นไป|กว่า|ลงมา)*\s*(?:บ้าง|มี(?:ใคร)?(?:บ้าง)?|กี่คน|ไหม|มั้ย)*$/)
   if (!m || (!m[2] && !m[4])) return null
   const mul = B_MUL[m[4]] || 1, v = x => Math.round(Number(String(x).replace(/,/g, '')) * mul), a = m[2] ? v(m[2]) : mul, b = m[3] ? v(m[3]) : 0
