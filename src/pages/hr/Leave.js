@@ -158,8 +158,8 @@ export default async function LeavePage(container) {
     const filtered = filterStatus === 'all' ? leaves : leaves.filter(l => l.status === filterStatus)
     if (!filtered.length) return `<div class="empty-state"><div class="empty-icon">🏖</div><div class="empty-title">ไม่มีคำขอลา</div></div>`
     return `
-      <div class="card" style="padding:0;overflow:hidden">
-        <div class="table-wrap"><table class="table">
+      <div class="card tbl-cards-wrap" style="padding:0;overflow:hidden">
+        <div class="table-wrap"><table class="table tbl-cards">
           <thead><tr><th>พนักงาน</th><th>ประเภท</th><th>วันที่</th><th>จำนวน</th><th>เหตุผล</th><th>สถานะ</th><th></th></tr></thead>
           <tbody>
             ${filtered.map(l => {
@@ -168,9 +168,9 @@ export default async function LeavePage(container) {
               return `<tr>
                 <td style="font-weight:600">${escHtml(l.staff)}${l.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}</td>
                 <td><span class="badge badge-${tp?.badge}">${tp?.label ?? '-'}</span></td>
-                <td style="font-size:0.82rem">${l.from ? formatDate(l.from) : '-'}${l.to && l.from !== l.to ? ` → ${formatDate(l.to)}` : ''}</td>
+                <td style="font-size:0.82rem" data-l="📅">${l.from ? formatDate(l.from) : '-'}${l.to && l.from !== l.to ? ` → ${formatDate(l.to)}` : ''}</td>
                 <td class="text-center" style="font-weight:700">${Number(l.days) > 0 ? daysLabel(l) : (l.from && l.to ? calcDays(l.from, l.to) + ' วัน' : '-')}</td>
-                <td style="font-size:0.82rem;color:var(--text-muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(l.reason)}</td>
+                <td style="font-size:0.82rem;color:var(--text-muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.reason ? escHtml(l.reason) : '<span class="tbl-empty">-</span>'}</td>
                 <td><span class="badge badge-${st?.badge}">${st?.label ?? '-'}</span></td>
                 <td>
                   ${l.status === 'pending' && canApprove(l.staff) ? `
@@ -178,7 +178,7 @@ export default async function LeavePage(container) {
                       <button class="btn btn-success btn-sm approve-btn" data-id="${l.id}">✅</button>
                       <button class="btn btn-ghost btn-sm reject-btn" data-id="${l.id}" style="color:var(--danger)">❌</button>
                     </div>
-                  ` : `<span style="font-size:0.75rem;color:var(--text-muted)">${escHtml(l.approvedBy || '-')}</span>`}
+                  ` : l.approvedBy ? `<span style="font-size:0.75rem;color:var(--text-muted)">${escHtml(l.approvedBy)}</span>` : '<span class="tbl-empty">-</span>'}
                 </td>
               </tr>`
             }).join('')}

@@ -653,3 +653,6 @@ html:not([data-mode="light"]) :is(.ch-chip.on, .field-chip.chip-selected, .tt-bt
 .faq-in { width: 100%; min-height: 42px; resize: vertical; line-height: 1.5; }
 .faq-foot { display: flex; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 640px) { .faq-row { grid-template-columns: minmax(0, 1fr); } .faq-foot .btn { flex: 1 1 140px; min-height: 44px; } }
+
+/* (v1.0.3009) รายได้เซลส์บนมือถือ (การ์ด): ช่องเป้าอยู่บรรทัดเดียวกับป้าย "เป้า" */
+@media (max-width: 640px) { table.tbl-cards td.si-goal { display: flex !important; align-items: center; gap: 6px; } table.tbl-cards td.si-goal > div { justify-content: flex-start !important; } }

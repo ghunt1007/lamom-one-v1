@@ -187,19 +187,19 @@ export default async function SalesIncomePage(container) {
           ${card('📈', 'มาร์จิ้นคงเหลือ', formatCurrency(total.marginLeft), 'warning')}
           ${total.missing ? card('⚠️', 'ยังไม่กรอกรายได้', total.missing + ' คัน', 'danger', 'กดชื่อเซลส์เพื่อกรอก') : ''}
         </div>
-        ${rows.length ? `<div class="card" style="padding:0;overflow:hidden"><div class="table-wrap"><table>
+        ${rows.length ? `<div class="card tbl-cards-wrap" style="padding:0;overflow:hidden"><div class="table-wrap"><table class="tbl-cards">
           <thead><tr><th>เซลส์</th><th style="text-align:right">จอง</th><th style="text-align:right">ถอนจอง</th><th style="text-align:right">ส่งมอบ</th><th style="text-align:right">เป้า (คัน)</th><th style="text-align:right">มาร์จิ้นคงเหลือ</th><th style="text-align:right">คอมเซลส์</th><th style="text-align:right">คอมไฟแนนซ์</th><th style="text-align:right">รายได้รวม</th></tr></thead>
           <tbody>${rows.map(r => `
             <tr class="si-row" data-n="${escHtml(r.name)}" style="cursor:pointer">
               <td style="font-weight:700">${open.has(r.name) ? '▾' : '▸'} ${escHtml(r.name)}${r.missing ? ` <span class="badge badge-danger" style="font-size:0.62rem">ยังไม่กรอก ${r.missing}</span>` : ''}</td>
-              <td style="text-align:right">${r.booked}</td><td style="text-align:right;${r.cancelled ? 'color:var(--danger)' : 'color:var(--text-muted)'}">${r.cancelled}</td><td style="text-align:right">${r.delivered}${delta(r.delivered, prevOf(r.name).delivered)}</td><td style="text-align:right">${goalCell(r)}</td>
-              <td style="text-align:right">${formatCurrency(r.marginLeft)}</td><td style="text-align:right">${formatCurrency(r.com70)}</td>
-              <td style="text-align:right">${formatCurrency(r.comFinance)}</td><td style="text-align:right;font-weight:800;color:var(--accent)">${formatCurrency(r.income)}${delta(r.income, prevOf(r.name).income, true)}</td>
+              <td style="text-align:right" data-l="จอง">${r.booked}</td><td style="text-align:right;${r.cancelled ? 'color:var(--danger)' : 'color:var(--text-muted)'}" data-l="ถอน">${r.cancelled}</td><td style="text-align:right" data-l="ส่งมอบ">${r.delivered}${delta(r.delivered, prevOf(r.name).delivered)}</td><td class="si-goal" style="text-align:right" data-l="เป้า">${goalCell(r)}</td>
+              <td style="text-align:right" data-l="มาร์จิ้น">${formatCurrency(r.marginLeft)}</td><td style="text-align:right" data-l="คอม">${formatCurrency(r.com70)}</td>
+              <td style="text-align:right" data-l="คอมไฟแนนซ์">${formatCurrency(r.comFinance)}</td><td style="text-align:right;font-weight:800;color:var(--accent)" data-l="รวม">${formatCurrency(r.income)}${delta(r.income, prevOf(r.name).income, true)}</td>
             </tr>
             ${open.has(r.name) ? r.cars.map(b => `<tr style="background:var(--surface-2);font-size:0.78rem">
               <td style="padding-left:28px">${escHtml(b.custName || '—')} · ${escHtml(carOf(b) || '—')}<div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(b.bookingNo || '')} · ส่งมอบ ${formatDate(b.cutDate || b.actualDeliveryDate)}</div></td>
-              <td></td><td></td><td></td><td></td>
-              <td style="text-align:right">${formatCurrency(b.marginLeft || 0)}</td><td style="text-align:right">${formatCurrency(b.com70 || 0)}</td><td style="text-align:right">${formatCurrency(b.comFinance || 0)}</td>
+              <td><span class="tbl-empty"></span></td><td><span class="tbl-empty"></span></td><td><span class="tbl-empty"></span></td><td><span class="tbl-empty"></span></td>
+              <td style="text-align:right" data-l="มาร์จิ้น">${formatCurrency(b.marginLeft || 0)}</td><td style="text-align:right" data-l="คอม">${formatCurrency(b.com70 || 0)}</td><td style="text-align:right" data-l="คอมไฟแนนซ์">${formatCurrency(b.comFinance || 0)}</td>
               <td style="text-align:right">${needsIncome(b) ? `<button class="btn btn-warning btn-xs si-income" data-id="${escHtml(b.id)}">💰 กรอกรายได้</button>` : formatCurrency(b.totalIncome || 0)}</td>
             </tr>`).join('') : ''}`).join('')}
           </tbody></table></div></div>`

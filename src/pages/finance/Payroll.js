@@ -266,8 +266,8 @@ export default async function PayrollPage(container) {
         </div>
 
         <!-- Table -->
-        <div class="card" style="padding:0;overflow:hidden">
-          <div class="table-wrap"><table class="table">
+        <div class="card tbl-cards-wrap" style="padding:0;overflow:hidden">
+          <div class="table-wrap"><table class="table tbl-cards">
             <thead>
               <tr>
                 <th>พนักงาน</th>
@@ -288,12 +288,12 @@ export default async function PayrollPage(container) {
             <tfoot>
               <tr style="background:var(--surface-2);font-weight:700">
                 <td colspan="2">รวม (${filtered.length} คน)</td>
-                <td class="text-right">${formatCurrency(totals.base)}</td>
-                <td class="text-right">${formatCurrency(totals.ot)}</td>
-                <td class="text-right">${formatCurrency(totals.allowance)}</td>
-                <td class="text-right" style="color:var(--danger)">-${formatCurrency(totals.deduction + totals.deductions + totals.loan)}</td>
-                <td class="text-right" style="color:var(--danger)">-${formatCurrency(totals.ssf)}</td>
-                <td class="text-right" style="color:var(--success)">${formatCurrency(totals.net)}</td>
+                <td data-l="เงินเดือน" class="text-right">${formatCurrency(totals.base)}</td>
+                <td data-l="OT" class="text-right">${formatCurrency(totals.ot)}</td>
+                <td data-l="เบี้ยเลี้ยง" class="text-right">${formatCurrency(totals.allowance)}</td>
+                <td data-l="หัก" class="text-right" style="color:var(--danger)">-${formatCurrency(totals.deduction + totals.deductions + totals.loan)}</td>
+                <td data-l="ปกส." class="text-right" style="color:var(--danger)">-${formatCurrency(totals.ssf)}</td>
+                <td data-l="สุทธิ" class="text-right" style="color:var(--success)">${formatCurrency(totals.net)}</td>
                 <td colspan="2"></td>
               </tr>
             </tfoot>
@@ -318,8 +318,11 @@ export default async function PayrollPage(container) {
       // (v1.0.541) เก็บปุ่มไว้ก่อน await — หลัง await แล้ว e.currentTarget เป็น null เสมอ ทำให้กดยืนยัน 'จ่ายทั้งหมด' แล้วพังเงียบๆ ไม่มีใครได้รับการบันทึกจ่าย
       const btn = e.currentTarget
       if (usingDemoStaff) { showToast('⚠️ ไม่สามารถจ่ายเงินได้ — กำลังแสดงข้อมูลตัวอย่าง', 'error'); return }
-      const pending = staffList.filter(s => s.status === 'pending')
-      if (!pending.length) { showToast('จ่ายครบแล้ว', 'success'); return }
+      // (v1.0.3009) คนที่ยอดหักมากกว่าเงินได้ (สุทธิติดลบ เช่น ยังไม่ใส่เงินเดือนแต่มีงวดเงินกู้) ไม่จ่ายรวด — ให้แก้ยอดก่อน
+      const neg = staffList.filter(s => s.status === 'pending' && netPay(s) < 0)
+      const pending = staffList.filter(s => s.status === 'pending' && netPay(s) >= 0)
+      if (neg.length) showToast(`⚠️ ข้าม ${neg.length} คนที่ยอดสุทธิติดลบ (${neg.map(s => s.name).join(', ')}) — กด ✏️ แก้ยอดก่อน`, 'warning')
+      if (!pending.length) { if (!neg.length) showToast('จ่ายครบแล้ว', 'success'); return }
       if (!await confirmDialog({ title: 'จ่ายเงินเดือน', message: `ยืนยันจ่ายเงินเดือน ${pending.length} คน รวม ${formatCurrency(pending.reduce((a,s)=>a+netPay(s),0))}?`, confirmText: 'ยืนยัน' })) return
       // เดิมไม่ disable ปุ่มระหว่างรอบันทึก กดซ้ำเร็วๆหลังยืนยันจะยิง Promise.all 2 ชุดซ้อนกัน สร้างรายการ
       // จ่ายเงินเดือนซ้ำให้พนักงานคนเดียวกันได้
@@ -339,11 +342,12 @@ export default async function PayrollPage(container) {
         if (usingDemoStaff) { showToast('⚠️ ไม่สามารถจ่ายเงินได้ — กำลังแสดงข้อมูลตัวอย่าง', 'error'); return }
         const s = staffList.find(x => x.id === btn.dataset.id)
         if (!s || s.status === 'paid') return
+        if (netPay(s) < 0) { showToast(`⚠️ ยอดสุทธิของ ${s.name} ติดลบ (หักมากกว่าเงินได้) — กด ✏️ ใส่เงินเดือนหรือลดยอดหักก่อนจ่าย`, 'warning'); return }
         // เดิมไม่ disable ปุ่มระหว่างรอบันทึก กดซ้ำเร็วๆก่อนสถานะอัปเดตจะสร้างรายการจ่ายซ้ำ
-        e.currentTarget.disabled = true
+        btn.disabled = true
         const paidAt = new Date().toISOString()
         const ok = await savePayrollRecord({ ...s, status: 'paid', paidAt })
-        if (!ok) { e.currentTarget.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error'); return }
+        if (!ok) { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error'); return }
         s.status = 'paid'; s.paidAt = paidAt
         const loanFail = await applyLoans(s)
         showToast(loanFail ? `✅ จ่าย ${s.name} แล้ว · ⚠️ บันทึกงวดเงินกู้ไม่สำเร็จ ให้ HR กด "หักงวด" ที่หน้าเงินกู้` : `✅ จ่าย ${s.name} แล้ว`, loanFail ? 'warning' : 'success')
@@ -483,13 +487,13 @@ export default async function PayrollPage(container) {
           </div>
         </div>
       </td>
-      <td style="font-size:0.83rem;color:var(--text-muted)">${escHtml(s.position)}</td>
-      <td class="text-right">${formatCurrency(s.base)}</td>
-      <td class="text-right" style="color:var(--accent)">${s.ot > 0 ? '+'+formatCurrency(s.ot) : '-'}${s.otHours ? `<div style="font-size:0.7rem;color:var(--text-muted)">${s.otHours} ชม.</div>` : ''}</td>
-      <td class="text-right" style="color:var(--accent)">${s.allowance > 0 ? '+'+formatCurrency(s.allowance) : '-'}</td>
-      <td class="text-right" style="color:var(--danger)">${dedAll(s) > 0 ? '-'+formatCurrency(dedAll(s)) : '-'}${s.leaveNote ? `<div style="font-size:0.7rem;color:var(--text-muted)" title="หักวันลา ${formatCurrency(s.deductions || 0)}">${escHtml(s.leaveNote)}</div>` : ''}${s.loanNote ? `<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(s.loanNote)}</div>` : ''}</td>
-      <td class="text-right" style="color:var(--danger)">${s.ssf > 0 ? '-'+formatCurrency(s.ssf) : '-'}</td>
-      <td class="text-right" style="font-weight:700;color:var(--success)">${formatCurrency(net)}</td>
+      <td style="font-size:0.83rem;color:var(--text-muted)">${s.position && s.position !== '-' ? escHtml(s.position) : '<span class="tbl-empty">-</span>'}</td>
+      <td class="text-right" data-l="เงินเดือน">${formatCurrency(s.base)}</td>
+      <td class="text-right" style="color:var(--accent)"${s.ot > 0 ? ' data-l="OT"' : ''}>${s.ot > 0 ? '+'+formatCurrency(s.ot) : '<span class="tbl-empty">-</span>'}${s.otHours ? `<div style="font-size:0.7rem;color:var(--text-muted)">${s.otHours} ชม.</div>` : ''}</td>
+      <td class="text-right" style="color:var(--accent)"${s.allowance > 0 ? ' data-l="เบี้ยเลี้ยง"' : ''}>${s.allowance > 0 ? '+'+formatCurrency(s.allowance) : '<span class="tbl-empty">-</span>'}</td>
+      <td class="text-right" style="color:var(--danger)"${dedAll(s) > 0 ? ' data-l="หัก"' : ''}>${dedAll(s) > 0 ? '-'+formatCurrency(dedAll(s)) : '<span class="tbl-empty">-</span>'}${s.leaveNote ? `<div style="font-size:0.7rem;color:var(--text-muted)" title="หักวันลา ${formatCurrency(s.deductions || 0)}">${escHtml(s.leaveNote)}</div>` : ''}${s.loanNote ? `<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(s.loanNote)}</div>` : ''}</td>
+      <td class="text-right" style="color:var(--danger)"${s.ssf > 0 ? ' data-l="ปกส."' : ''}>${s.ssf > 0 ? '-'+formatCurrency(s.ssf) : '<span class="tbl-empty">-</span>'}</td>
+      <td class="text-right" style="font-weight:700;color:var(--${net < 0 ? 'danger' : 'success'})" data-l="สุทธิ">${formatCurrency(net)}${net < 0 ? '<div style="font-size:0.7rem;font-weight:400">⚠️ หักเกินเงินได้</div>' : ''}</td>
       <td>
         <span class="badge badge-${s.status==='paid'?'success':'warning'}">${s.status==='paid'?'✅ จ่ายแล้ว':'⏳ ค้างจ่าย'}</span>
       </td>
