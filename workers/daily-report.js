@@ -58,6 +58,7 @@ import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { referralOwed, referralUrl, newReferralCode } from '../src/utils/publicLinks.js'
 import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { taxDueLine } from '../src/utils/taxDeadlines.js'
+import { ssoRegList, ssoDueLine } from '../src/utils/ssoReg.js'
 import { isTaxDueAsk, taxDueText, isAnnualLeftAsk, annualLeftText } from '../src/utils/hrAsk.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
@@ -3896,7 +3897,16 @@ async function buildMorningData(env, accessToken) {
   const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted']).catch(() => [])
   // (v1.0.3006) กำหนดยื่นภาษี/ประกันสังคมที่กด "ยื่นแล้ว" ในหน้าปฏิทินยื่นภาษี — อ่านไม่ได้ = เตือนตามกำหนดทั้งหมด
   const complianceDone = (await runQuery(env, accessToken, 'compliance_events', null, null, 500, ['key', 'status', 'deleted']).catch(() => [])).filter(e => e && e.key && !e.deleted && e.status === 'done').map(e => e.key)
-  const data = { complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
+  // (v1.0.3011) แจ้งเข้า/ออกประกันสังคมที่ใกล้ครบกำหนด
+  let ssoReg = []
+  try {
+    const [ssoStaff, ssoOff] = await Promise.all([
+      runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'startDate', 'status', 'ssoInAt', 'deleted']).catch(() => []),
+      runQuery(env, accessToken, 'offboarding_staff', null, null, 300, ['name', 'lastDay', 'ssoOutAt', 'deleted']).catch(() => []),
+    ])
+    ssoReg = ssoRegList({ staff: ssoStaff || [], offboard: ssoOff || [], today })
+  } catch {}
+  const data = { ssoReg, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {
     const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => [])))
@@ -4359,6 +4369,7 @@ export function buildMorningReminder(data, opts) {
   try { cmdLine = commandMorningLine(data.bookings, today, opts.appUrl || '', data.ccLogs || null) } catch {}
   try { const ph = pendingHandoffLine(data.bookings, today); if (ph) cmdLine = cmdLine ? cmdLine + '\n' + ph : ph } catch {}
   try { const tx = taxDueLine(today, new Set(data.complianceDone || [])); if (tx) cmdLine = cmdLine ? cmdLine + '\n' + tx : tx } catch {} // (v1.0.3006)
+  try { const sl = ssoDueLine(data.ssoReg); if (sl) cmdLine = cmdLine ? cmdLine + '\n' + sl : sl } catch {} // (v1.0.3011)
   try { const ap = data.approvals || []; if (ap.length) { const l = `📥 รออนุมัติ ${ap.reduce((a, c) => a + c.n, 0)}: ${ap.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')} (ใน LINE แตะปุ่ม รออนุมัติ แล้วแตะ ✅/❌ ได้เลย)`; cmdLine = cmdLine ? cmdLine + '\n' + l : l } } catch {}
 
   // (v1.0.1618) ข้อความ LINE ยาวได้ ~5,000 ตัวอักษร — ร้านที่มีเซลส์หลายคน รายชื่อรายคนยาวจนส่วนรวมทั้งร้าน
