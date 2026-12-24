@@ -22,6 +22,7 @@ const OT_STATUS = {
   cancelled: { label: 'ยกเลิกแล้ว', color: 'secondary', icon: '🚫' },
 }
 
+import { OT_KINDS, otMult } from '../../utils/payrollAuto.js'
 const OT_RATE = 1.5 // เท่าของค่าจ้างปกติ
 const MONTHLY_LIMIT_HOURS = 36 // เพดาน OT ตามกฎหมาย
 
@@ -36,7 +37,7 @@ const MONTHLY_LIMIT_HOURS = 36 // เพดาน OT ตามกฎหมาย
 const OT_MANAGE_ROLES = ['owner', 'admin', 'manager', 'hr']
 function hourlyRateFromSalary(salary) { return Math.round((Number(salary) || 0) / 30 / 8) }
 
-function otPay(o) { return Math.round(o.hours * o.hourlyRate * OT_RATE) }
+function otPay(o) { return Math.round(o.hours * o.hourlyRate * otMult(o)) }
 
 export default async function OvertimeTrackingPage(container) {
   const myGen = container.__routerGen
@@ -73,7 +74,7 @@ export default async function OvertimeTrackingPage(container) {
   function monthlyHoursByStaff() {
     const ym = todayBangkok().slice(0, 7)
     const byName = {}
-    records.filter(o => o.status !== 'rejected' && o.status !== 'cancelled' && (o.date || '').startsWith(ym)).forEach(o => {
+    records.filter(o => o.status !== 'rejected' && o.status !== 'cancelled' && o.otKind !== 'holiday' && (o.date || '').startsWith(ym)).forEach(o => {
       byName[o.staff] = (byName[o.staff] || 0) + (o.hours || 0)
     })
     return staffList.map(s => ({ name: s.name, hours: byName[s.name] || 0, limit: MONTHLY_LIMIT_HOURS }))
@@ -146,8 +147,9 @@ export default async function OvertimeTrackingPage(container) {
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.85rem">${escHtml(o.staff)}${o.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''} <span style="font-size:0.7rem;color:var(--text-muted)">· ${escHtml(o.dept)}</span></div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">📅 ${formatDate(o.date)} · ⏱ ${o.hours} ชม. × ${formatCurrency(o.hourlyRate)} × ${OT_RATE}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">📅 ${formatDate(o.date)} · ⏱ ${o.hours} ชม. × ${formatCurrency(o.hourlyRate)} × ${otMult(o)}${o.otKind && o.otKind !== 'ot' ? ` · ${OT_KINDS[o.otKind]?.label || ''}` : ''}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted);font-style:italic">📌 ${escHtml(o.reason)}</div>
+                  ${canManage && ['pending', 'approved'].includes(o.status) ? `<select class="input ot-kind-sel" data-id="${__escA(o.id)}" aria-label="ประเภท OT" style="margin-top:4px;max-width:220px;padding:2px 6px;font-size:0.72rem">${Object.entries(OT_KINDS).map(([k, v]) => `<option value="${k}" ${(o.otKind || 'ot') === k ? 'selected' : ''}>${v.label} (× ${v.mult})</option>`).join('')}</select>` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
                   <span class="badge badge-${os?.color ?? 'secondary'}" style="font-size:0.62rem">${os?.icon ?? ''} ${os?.label ?? '-'}</span>
@@ -176,6 +178,11 @@ export default async function OvertimeTrackingPage(container) {
       notifyTeam(requestNotice({ what: ` OT ${o.hours || ''} ชม.${d ? ` วันที่ ${d[3]}/${d[2]}/${d[1]}` : ''}`, staff: o.staff, status, link: '/hr/overtime' })).catch(() => {})
     }
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
+    // (v1.0.3018) เปลี่ยนประเภท OT (เช่น ใบจาก LINE ที่ทำในวันหยุด) ก่อนจ่าย
+    container.querySelectorAll('.ot-kind-sel').forEach(sl => sl.addEventListener('change', async () => {
+      try { await updateDocData('overtime_records', sl.dataset.id, { otKind: sl.value }); const o = records.find(x => x.id === sl.dataset.id); if (o) o.otKind = sl.value; showToast('✅ เปลี่ยนประเภท OT แล้ว', 'success'); renderPage() }
+      catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
     container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', async () => {
       try {
         await updateDocData('overtime_records', b.dataset.id, { status: 'approved' })
@@ -214,6 +221,7 @@ export default async function OvertimeTrackingPage(container) {
           </div>
           <div class="input-group"><label class="input-label">วันที่</label><input class="input" type="date" id="ot-date" value="${addDays(0)}"></div>
           <div class="input-group"><label class="input-label">จำนวนชั่วโมง</label><input class="input" type="number" min="0.5" max="8" step="0.5" id="ot-hours" value="2"></div>
+          <div class="input-group"><label class="input-label">ประเภท</label><select class="input" id="ot-kind">${Object.entries(OT_KINDS).map(([k, v]) => `<option value="${k}">${v.label} (× ${v.mult})</option>`).join('')}</select></div>
           <div class="input-group"><label class="input-label">เหตุผล *</label><input class="input" id="ot-reason"></div>
         </div>`,
         async onConfirm() {
@@ -226,7 +234,7 @@ export default async function OvertimeTrackingPage(container) {
             const newId = await createDoc('overtime_records', {
               staff: staff.name, dept: staff.dept,
               date: document.getElementById('ot-date')?.value||addDays(0),
-              hours: parseFloat(document.getElementById('ot-hours')?.value)||1, hourlyRate: staff.hourlyRate, reason, status: 'pending',
+              hours: parseFloat(document.getElementById('ot-hours')?.value)||1, hourlyRate: staff.hourlyRate, otKind: document.getElementById('ot-kind')?.value || 'ot', reason, status: 'pending',
               companyId: myEffectiveCompanyId(),
             })
             // (v1.0.1813) แจ้ง HR/ผู้จัดการตอนยื่น OT (กดอนุมัติจากแจ้งเตือนได้)

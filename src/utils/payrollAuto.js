@@ -12,6 +12,10 @@
 import { leaveCalendarDays, normalizePolicy, annualEntitlement, annualCarry, LEAVE_TYPES } from './leavePolicy.js'
 
 export const OT_MULT = 1.5
+// (v1.0.3018) ประเภท OT ตาม พ.ร.บ.คุ้มครองแรงงาน (ม.61–63) สำหรับลูกจ้างรายเดือน:
+//  ot = ล่วงเวลาวันทำงาน 1.5 เท่า · holiday = ทำงานในวันหยุด (ชั่วโมงปกติ) จ่ายเพิ่มอีก 1 เท่า · holidayot = ล่วงเวลาในวันหยุด 3 เท่า
+export const OT_KINDS = { ot: { label: 'ล่วงเวลาวันทำงาน', mult: 1.5 }, holiday: { label: 'ทำงานวันหยุด', mult: 1 }, holidayot: { label: 'ล่วงเวลาวันหยุด', mult: 3 } }
+export const otMult = o => (OT_KINDS[o?.otKind] || OT_KINDS.ot).mult
 export const EMPLOYER_PAID_MATERNITY = 60
 const nk = s => String(s || '').replace(/\s+/g, '').toLowerCase()
 const num = v => Number(v) || 0
@@ -27,7 +31,7 @@ export function otForMonth({ name = '', staffId = '', base = 0, month = '', reco
     const h = num(o.hours)
     const rate = num(o.hourlyRate) || hourlyRate(base)
     hours += h
-    pay += h * rate * OT_MULT
+    pay += h * rate * otMult(o)
   })
   return { hours: Math.round(hours * 10) / 10, pay: Math.round(pay), count: rows.length }
 }
