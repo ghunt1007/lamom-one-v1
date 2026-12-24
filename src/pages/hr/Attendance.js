@@ -7,6 +7,7 @@ import { todayBangkok, nowBangkokTime, formatDate } from '../../utils/format.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { leaveCalendarDays, weeklyOffOf, LEAVE_TYPES } from '../../utils/leavePolicy.js'
 
 // เดิมใช้ new Date().toISOString().slice(0,10) ซึ่งคืนวันที่ตาม UTC เสมอ — ผิดไป 1 วันทุกครั้งที่พนักงาน
 // ลงเวลาเข้างานก่อน 07:00 น. เวลาไทย (กะเช้าของศูนย์บริการ/แผนกขายเปิดเช้าเป็นเรื่องปกติ) ทำให้บันทึกการ
@@ -42,6 +43,7 @@ export default async function AttendancePage(container) {
         dept: s.department || s.dept || 'ทั่วไป',
         position: s.position || s.role || '',
         shift: s.shift || '08:30-17:30',
+        weeklyOff: weeklyOffOf(s),
       })).filter(s => s.name)
   } catch { activeStaff = [] }
 
@@ -53,6 +55,22 @@ export default async function AttendancePage(container) {
     rows.forEach(r => { (attendanceDb[r.date] ||= []).push(r) })
   } catch { attendanceDb = {} }
 
+  // (v1.0.3074) ใบลา (อนุมัติแล้ว/รออนุมัติ) + วันหยุด — คนที่ลาไม่ใช่ "รอบันทึก"/"ขาดงาน"
+  let leaveOn = {}
+  try {
+    const [leaves, holidays] = await Promise.all([
+      listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
+      listDocs('holidays', [], 'date', 'asc', 500).catch(() => []),
+    ])
+    if (container.__routerGen !== myGen) return
+    const hols = holidays.filter(h => h && !h.deleted && h.date)
+    const byName = new Map(activeStaff.map(x => [x.name, x]))
+    leaves.forEach(l => {
+      const st = byName.get(String(l?.staff || '').trim())
+      if (st) leaveCalendarDays(l, hols, st.dept, st.weeklyOff).forEach(d => { (leaveOn[d] ||= {})[st.id] = l })
+    })
+  } catch {}
+
   let viewDate = todayStr()
   let viewMonth = todayStr().slice(0, 7)
   let tab = 'today' // today | monthly | report
@@ -61,11 +79,13 @@ export default async function AttendancePage(container) {
     // กรองตาม activeStaff ที่ผ่านตัวกรองบริษัทแล้ว (ไม่ใช่ raw attendanceDb) กันพนักงานบริษัทอื่นที่ถูกกรอง
     // ออกไปแล้วโผล่กลับมาตอนมีบันทึกลงเวลาของวันนั้นอยู่แล้ว
     const activeIds = new Set(activeStaff.map(s => s.id))
-    const recs = attendanceDb[viewDate]?.filter(r => activeIds.has(r.staffId))
-    return (recs && recs.length) ? recs : activeStaff.map(s => ({
+    // (v1.0.3074) เดิมถ้ามีคนลงเวลาแล้วแม้คนเดียว คนที่ยังไม่ลงหายจากรายการทั้งหมด — รวมทุกคนเสมอ
+    const recs = (attendanceDb[viewDate] || []).filter(r => activeIds.has(r.staffId))
+    const byId = new Map(recs.map(r => [r.staffId, r]))
+    return activeStaff.map(s => byId.get(s.id) || {
       staffId: s.id, staffName: s.name, date: viewDate,
-      checkIn: null, checkOut: null, status: 'pending', note: ''
-    }))
+      checkIn: null, checkOut: null, status: leaveOn[viewDate]?.[s.id]?.status === 'approved' ? 'leave' : 'pending', note: ''
+    })
   }
 
   function getMonthRecords() {
@@ -81,6 +101,7 @@ export default async function AttendancePage(container) {
       late: flat.filter(r => r.status === 'late').length,
       absent: flat.filter(r => r.status === 'absent').length,
       pending: flat.filter(r => r.status === 'pending').length,
+      leave: flat.filter(r => r.status === 'leave').length,
     }
   }
 
@@ -151,11 +172,12 @@ export default async function AttendancePage(container) {
           ยังไม่มีข้อมูลพนักงานในระบบ — เพิ่มพนักงานที่หน้า HR &gt; พนักงาน ก่อน
         </div>` : `
         <!-- KPI Today -->
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
+        <div class="kpi-grid" style="grid-template-columns:repeat(${todayStats.leave ? 5 : 4},1fr);margin-bottom:20px">
           ${kpi('✅ มาทำงาน', todayStats.present, 'success')}
           ${kpi('⏰ มาสาย', todayStats.late, 'warning')}
           ${kpi('❌ ขาดงาน', todayStats.absent, 'danger')}
           ${kpi('⏳ รอบันทึก', todayStats.pending, 'secondary')}
+          ${todayStats.leave ? kpi('🏖 ลา', todayStats.leave, 'primary') : ''}
         </div>
 
         <!-- Tabs -->
@@ -176,7 +198,7 @@ export default async function AttendancePage(container) {
     document.getElementById('att-export')?.addEventListener('click', () => {
       const activeIds = new Set(activeStaff.map(s => s.id))
       const rows = Object.entries(attendanceDb).filter(([d]) => d.startsWith(viewMonth)).flatMap(([, recs]) => recs).filter(r => activeIds.has(r.staffId))
-      exportToExcel(rows.map(r => ({ วันที่:r.date, พนักงาน:r.staffName, เข้า:r.checkIn||'-', ออก:r.checkOut||'-', สถานะ:r.status })), 'Attendance')
+      exportToExcel(rows.map(r => ({ วันที่:formatDate(r.date), พนักงาน:r.staffName, เข้า:r.checkIn||'-', ออก:r.checkOut||'-', สถานะ:r.status })), 'Attendance')
     })
     document.getElementById('view-month')?.addEventListener('change', e => { viewMonth = e.target.value; renderPage() })
     document.getElementById('view-date')?.addEventListener('change', e => { viewDate = e.target.value; renderPage() })
@@ -191,13 +213,14 @@ export default async function AttendancePage(container) {
       <div style="display:flex;flex-direction:column;gap:8px">
         ${recs.map(r => {
           const s = activeStaff.find(x => x.id === r.staffId)
-          const statusColor = { present:'success', late:'warning', absent:'danger', pending:'secondary' }[r.status]
-          const statusLabel = { present:'มาทำงาน', late:'มาสาย', absent:'ขาดงาน', pending:'รอบันทึก' }[r.status]
+          const lv = leaveOn[viewDate]?.[r.staffId]
+          const statusColor = { present:'success', late:'warning', absent:'danger', pending:'secondary', leave:'primary' }[r.status]
+          const statusLabel = r.status === 'leave' ? (LEAVE_TYPES[lv?.type]?.short || 'ลา') : { present:'มาทำงาน', late:'มาสาย', absent:'ขาดงาน', pending:'รอบันทึก' }[r.status]
           return `<div style="display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md)">
             <div style="width:36px;height:36px;border-radius:50%;background:var(--primary-dim);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">${escHtml((r.staffName||'?').charAt(0))}</div>
             <div style="flex:1">
               <div style="font-weight:600;font-size:0.88rem">${escHtml(r.staffName)}</div>
-              <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(s?.shift||'')} · ${escHtml(s?.dept||'')}</div>
+              <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(s?.shift||'')} · ${escHtml(s?.dept||'')}${lv && r.status !== 'leave' ? ` · <span style="color:var(--primary)">${escHtml(LEAVE_TYPES[lv.type]?.short || 'ลา')}${lv.status === 'pending' ? ' (รออนุมัติ)' : ''}</span>` : ''}</div>
             </div>
             <div style="text-align:center;min-width:70px">
               <div style="font-size:0.8rem;font-weight:700;color:var(--success)">${r.checkIn||'--:--'}</div>
