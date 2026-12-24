@@ -356,3 +356,22 @@ describe('LINE ขอ OT เกิน 36 ชม./สัปดาห์ (v1.0.305
     expect(JSON.stringify(push?.body || {})).toContain('เกินกฎหมาย 36')
   })
 })
+
+describe('LINE ขอลา: ผู้อนุมัติเห็นคนฝ่ายเดียวกันที่ลาซ้อน (v1.0.3071)', () => {
+  it('owner push lists same-dept overlap', async () => {
+    const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+    mock({
+      staff: [['s1', { firstName: S('สมศรี'), lastName: S('ใจดี'), nickname: S('เอ'), uid: S('u7'), dept: S('ฝ่ายขาย') }]],
+      users: [['h1', { role: S('hr'), displayName: S('HR') }]],
+      leave_requests: [['x1', { staff: S('มานี มีนา'), type: S('annual'), from: S(today), to: S(today), status: S('approved'), dept: S('ฝ่ายขาย') }], ['x2', { staff: S('ชูใจ'), type: S('sick'), from: S(today), status: S('approved'), dept: S('ฝ่ายบริการ') }]],
+    })
+    const orig = globalThis.fetch
+    vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : String(url).includes('/leave_requests?documentId=') ? { ok: true, status: 200, json: async () => ({}), text: async () => '' } : orig(url, opt)))
+    const r = await say('ขอลาป่วย วันนี้ ไม่สบาย', 'SELLER')
+    expect(r).not.toContain('มานี')
+    const push = calls.find(c => c.url.includes('/message/push') && JSON.stringify(c.body).includes('OWNER'))
+    const t = JSON.stringify(push?.body || {})
+    expect(t).toContain('ฝ่ายขายลาอยู่แล้ว 1 คน: มานี มีนา')
+    expect(t).not.toContain('ชูใจ')
+  })
+})
