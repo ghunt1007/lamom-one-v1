@@ -148,6 +148,7 @@ import { DEPARTMENTS } from '../../data/departments.js'
 import { WEEKDAYS_SHORT, weeklyOffOf, weeklyOffLabel } from '../../utils/leavePolicy.js'
 import { employmentCertBody, employmentCertTitle } from '../../utils/hrDocs.js'
 import { printDocument, docHeader, docFooter, bahtText, getOrgInfo } from '../../utils/print.js'
+import { staffGaps, staffGapsOf } from '../../utils/staffGaps.js'
 // (v1.0.473) เพิ่ม finance/hr ให้ตรงกับ LOGIN_ROLES ด้านล่าง — เดิมสองระบบ (staff.role กับ users.role) มี
 // คำศัพท์ไม่ตรงกัน (ที่นี่ขาด finance/hr) พอรวมเป็นฟอร์มเดียวกันแล้วต้องใช้ค่าเดียวกันได้กับทั้งคู่เสมอ
 export const ROLES = { owner:'เจ้าของ', admin:'แอดมิน', manager:'ผู้จัดการ', finance:'การเงิน', hr:'HR', sales:'เซลส์', service:'ช่าง/บริการ', staff:'พนักงาน' }
@@ -201,6 +202,7 @@ export default async function StaffPage(container) {
   let staff = []
   let filtered = []
   let deptFilter = 'all'
+  let gapsOnly = false // (v1.0.3027) ดูเฉพาะคนที่ข้อมูลไม่ครบ
   let search = ''
   let loginAccounts = [] // users ที่ยังไม่มี staff doc เชื่อมอยู่ — ใช้เติมตัวเลือก "เชื่อมกับบัญชีผู้ใช้"
   // (v1.0.458) เดิมหน้านี้ไม่รู้จักบริษัทในเครือเลย แม้ staff.companyId จะมีอยู่แล้ว (ใช้กรองข้อมูลตาม
@@ -255,6 +257,14 @@ export default async function StaffPage(container) {
     const active = staff.filter(s => !s.status || s.status === 'active').length
     const totalEl = document.getElementById('staff-total')
     if (totalEl) totalEl.textContent = `${staff.length} คน (ปฏิบัติงาน ${active} คน)`
+    const gapEl = document.getElementById('staff-gaps')
+    if (gapEl) {
+      const g = staffGaps(staff, canViewPII)
+      gapEl.style.display = g.list.length ? '' : 'none'
+      gapEl.className = `btn btn-xs ${gapsOnly ? 'btn-primary' : 'btn-secondary'}`
+      gapEl.textContent = gapsOnly ? `✕ ดูทั้งหมด` : `⚠️ ข้อมูลไม่ครบ ${g.list.length} คน`
+      gapEl.title = Object.entries(g.counts).map(([k, n]) => `ไม่มี${k} ${n} คน`).join(' · ') + ' — ใช้ยื่นภาษี/ประกันสังคม/โอนเงินเดือน/คิดสิทธิ์ลา'
+    }
     const salaryEl = document.getElementById('staff-salary')
     if (salaryEl) {
       if (!canViewSalary) { salaryEl.textContent = ''; return }
@@ -269,7 +279,8 @@ export default async function StaffPage(container) {
     filtered = staff.filter(s => {
       const ds = deptFilter === 'all' || s.dept === deptFilter
       const qs = !search || `${s.firstName} ${s.lastName} ${s.nickname} ${s.role}`.toLowerCase().includes(search)
-      return ds && qs
+      const gs = !gapsOnly || (s.status !== 'inactive' && staffGapsOf(s, canViewPII).length > 0)
+      return ds && qs && gs
     })
     renderCards()
   }
@@ -354,6 +365,7 @@ export default async function StaffPage(container) {
           <div style="color:var(--text-muted)">📅 ${formatDate(s.startDate)}</div>
           ${s.phone ? `<div style="color:var(--text-muted)">${callLink(s.phone)}</div>` : ''}
           ${canViewSalary && s.salary ? `<div style="color:var(--accent);font-weight:600">💰 ฿${s.salary.toLocaleString()}</div>` : ''}
+          ${(m => m.length && s.status !== 'inactive' ? `<div style="color:var(--warning);font-size:0.76rem">⚠️ ยังไม่มี${m.join(' · ')}</div>` : '')(staffGapsOf(s, canViewPII))}
         </div>
       </div>`
   }
@@ -836,6 +848,7 @@ export default async function StaffPage(container) {
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
             <span class="page-subtitle" id="staff-total">กำลังโหลด...</span>
             <span style="font-size:0.8rem;color:var(--accent)" id="staff-salary"></span>
+            <button class="btn btn-xs btn-secondary" id="staff-gaps" style="display:none"></button>
           </div>
         </div>
         <div class="page-actions">
@@ -891,6 +904,7 @@ export default async function StaffPage(container) {
   })
   document.getElementById('staff-search').addEventListener('input', e => { search = e.target.value.toLowerCase(); applyFilter() })
   document.getElementById('dept-filter').addEventListener('change', e => { deptFilter = e.target.value; applyFilter() })
+  document.getElementById('staff-gaps')?.addEventListener('click', () => { gapsOnly = !gapsOnly; updateStats(); applyFilter() })
     document.getElementById('staff-handover')?.addEventListener('click', e => { const b = e.currentTarget; b.disabled = true; openHandover().finally(() => { b.disabled = false }) })
   document.getElementById('staff-export').addEventListener('click', () => {
     exportToExcel(staff.map(s => ({
