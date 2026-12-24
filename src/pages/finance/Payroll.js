@@ -413,9 +413,12 @@ export default async function PayrollPage(container) {
     })
 
     document.querySelectorAll('.edit-pay-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const s = staffList.find(x => x.id === btn.dataset.id)
-        if (s) openEditForm(s)
+        if (!s) return
+        // (v1.0.3067) แถวที่จ่ายแล้ว — ยอดไปอยู่ในสลิป/ไฟล์ยื่นภาษี/รายการโอนแล้ว ถามก่อนแก้
+        if (s.status === 'paid' && !await confirmDialog({ title: 'แก้รายการที่จ่ายแล้ว?', message: `เงินเดือนของ ${escHtml(s.name)} กดจ่ายไปแล้ว ถ้าแก้ ยอดในสลิป ไฟล์ยื่นภาษี/ประกันสังคม และสรุปทั้งปีจะเปลี่ยนตาม<br>ถ้ายื่นหรือโอนไปแล้ว ให้แจ้งนักบัญชีด้วย`, confirmText: 'แก้ต่อ' })) return
+        openEditForm(s)
       })
     })
 
