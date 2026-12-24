@@ -51,3 +51,13 @@ describe('buildPnd1Kor', () => {
     expect(buildPnd1Kor([], {}, 2027).due).toBe('29/02/2571')
   })
 })
+
+describe('buildKt20', () => {
+  it('lists actual yearly wages', async () => {
+    const { buildKt20 } = await import('./payrollYear.js')
+    const r = buildKt20([{ name: 'เอ', income: 300000, months: Array(12) }, { name: 'บี', income: 120000, months: Array(6) }, { name: 'ซี', income: 0 }])
+    expect(r.list).toHaveLength(2)
+    expect(r.list[0]['จำนวนเดือน']).toBe(12)
+    expect(r.totals).toEqual({ wage: 420000 })
+  })
+})

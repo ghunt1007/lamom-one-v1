@@ -10,7 +10,7 @@ import { openModal, confirmDialog } from '../../utils/modal.js'
 
 import { exportToExcel, exportMultiSheet } from '../../utils/importExport.js'
 import { buildMonthlyFiling } from '../../utils/payrollFiling.js'
-import { payrollYearSummary, payrollYearDefault, yearSalaryCert, buildPnd1Kor } from '../../utils/payrollYear.js'
+import { payrollYearSummary, payrollYearDefault, yearSalaryCert, buildPnd1Kor, buildKt20 } from '../../utils/payrollYear.js'
 import { printWithholdingTaxCert, printWithholdingTaxCerts } from '../../utils/taxDocs.js'
 import { nextDocNo } from '../../utils/nextDocNo.js'
 import { myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -557,7 +557,7 @@ export default async function PayrollPage(container) {
         <div class="table-wrapper tbl-cards-wrap" style="overflow-x:auto"><table class="table tbl-cards"><thead><tr><th>พนักงาน</th><th class="text-right">เดือน</th><th class="text-right">เงินได้</th><th class="text-right">ภาษีหัก</th><th class="text-right">ปกส.</th><th class="text-right">สุทธิ</th><th></th></tr></thead><tbody>
           ${sum.rows.map((r, i) => `<tr><td>${escHtml(r.name)}</td><td class="text-right" data-l="เดือน">${r.months.length}</td><td class="text-right" data-l="เงินได้">${formatCurrency(r.income)}</td><td class="text-right"${r.tax ? ' data-l="ภาษี"' : ''}>${r.tax ? formatCurrency(r.tax) : '<span class="tbl-empty">-</span>'}</td><td class="text-right"${r.ssf ? ' data-l="ปกส."' : ''}>${r.ssf ? formatCurrency(r.ssf) : '<span class="tbl-empty">-</span>'}</td><td class="text-right" style="font-weight:700" data-l="สุทธิ">${formatCurrency(r.net)}</td><td><button class="btn btn-ghost btn-xs py-cert" data-i="${i}" title="พิมพ์ใบ 50 ทวิ ประจำปีของ ${escHtml(r.name)}">🖨 50 ทวิ</button></td></tr>`).join('')}
         </tbody></table></div>
-        <div style="font-size:0.74rem;color:var(--text-muted);margin:8px 0">รวมจากรอบที่กด "💳 จ่าย" แล้วเท่านั้น${sum.unpaid ? ` · ยังไม่กดจ่าย ${sum.unpaid} รายการ (ไม่นับ)` : ''} · ไฟล์ Excel มีใบแนบ ภ.ง.ด.1ก ให้แล้ว (ยื่นภายใน ${buildPnd1Kor([], {}, year).due}) ให้นักบัญชีตรวจก่อนยื่น · แจกใบ 50 ทวิ ประจำปีให้พนักงานภายในสิ้น ก.พ.</div>
+        <div style="font-size:0.74rem;color:var(--text-muted);margin:8px 0">รวมจากรอบที่กด "💳 จ่าย" แล้วเท่านั้น${sum.unpaid ? ` · ยังไม่กดจ่าย ${sum.unpaid} รายการ (ไม่นับ)` : ''} · ไฟล์ Excel มีใบแนบ ภ.ง.ด.1ก และยอดค่าจ้าง กท.20ก ให้แล้ว (ยื่นภายใน ${buildPnd1Kor([], {}, year).due}) ให้นักบัญชีตรวจก่อนยื่น · แจกใบ 50 ทวิ ประจำปีให้พนักงานภายในสิ้น ก.พ.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="py-export">📥 ส่งออก Excel ปี ${year + 543}</button><button class="btn btn-secondary" id="py-certs">🖨 ใบ 50 ทวิ ทุกคน (${sum.rows.length})</button></div>`
       bind()
       el.querySelector('#py-certs')?.addEventListener('click', () => issueYearCerts(sum.rows, year))
@@ -572,7 +572,9 @@ export default async function PayrollPage(container) {
           ...sum.rows.map(r => ({ 'ชื่อ': r.name, 'จำนวนเดือน': r.months.length, 'เงินเดือนฐาน': r.base, 'OT': r.ot, 'เบี้ยเลี้ยง/คอม': r.allowance, 'เงินได้รวม': r.income, 'ภาษีหัก ณ ที่จ่าย': r.tax, 'ประกันสังคม': r.ssf, 'สุทธิ': r.net })),
           { 'ชื่อ': 'รวม', 'จำนวนเดือน': '', 'เงินเดือนฐาน': sum.rows.reduce((a, r) => a + r.base, 0), 'OT': sum.rows.reduce((a, r) => a + r.ot, 0), 'เบี้ยเลี้ยง/คอม': sum.rows.reduce((a, r) => a + r.allowance, 0), 'เงินได้รวม': t.income, 'ภาษีหัก ณ ที่จ่าย': t.tax, 'ประกันสังคม': t.ssf, 'สุทธิ': t.net },
         ]
-        exportMultiSheet([{ name: 'สรุปทั้งปี', data: yearSheet }, { name: 'ภ.ง.ด.1ก', data: [...k.list, { 'ลำดับ': '', 'เลขประจำตัวผู้เสียภาษี': '', 'ชื่อ-สกุล': 'รวม', 'ที่อยู่': '', 'เงินได้ทั้งปี': k.totals.income, 'ภาษีที่หักทั้งปี': k.totals.tax, 'เงื่อนไข': '' }] }], `Payroll_Year_${year}_ภงด1ก.xlsx`)
+        const kt = buildKt20(sum.rows) // (v1.0.3029) กท.20ก
+        exportMultiSheet([{ name: 'สรุปทั้งปี', data: yearSheet }, { name: 'ภ.ง.ด.1ก', data: [...k.list, { 'ลำดับ': '', 'เลขประจำตัวผู้เสียภาษี': '', 'ชื่อ-สกุล': 'รวม', 'ที่อยู่': '', 'เงินได้ทั้งปี': k.totals.income, 'ภาษีที่หักทั้งปี': k.totals.tax, 'เงื่อนไข': '' }] },
+          { name: 'กท.20ก', data: [...kt.list, { 'ลำดับ': '', 'ชื่อ-สกุล': 'รวม (เพดานค่าจ้างและอัตราเงินสมทบตามประกาศ สปส. — นักบัญชีตรวจก่อนยื่น)', 'จำนวนเดือน': '', 'ค่าจ้างที่จ่ายจริงทั้งปี': kt.totals.wage }] }], `Payroll_Year_${year}_ภงด1ก.xlsx`)
       })
     }
     function bind() { el.querySelectorAll('.py-y').forEach(b => b.addEventListener('click', () => { year = Number(b.dataset.y); paint() })) }
