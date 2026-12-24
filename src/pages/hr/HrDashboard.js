@@ -3,6 +3,8 @@ import { payrollDue, payDueText } from '../../utils/payDue.js'
 import { staffGaps } from '../../utils/staffGaps.js'
 import { staffDocsDue } from '../../utils/staffDocsDue.js'
 import { staffDates, staffDateText } from '../../utils/staffDates.js'
+import { leaveBalance, staffName } from '../../utils/leavePolicy.js'
+import { loadLeavePolicy } from '../../utils/leaveForm.js'
 import { ssoRegList } from '../../utils/ssoReg.js'
 import { probationList } from '../../utils/probation.js'
 import { showToast } from '../../core/store.js'
@@ -141,6 +143,14 @@ export default async function HrDashboard(container) {
       if (r.expired.length || r.soon.length) alerts.push({ type: r.expired.length ? 'danger' : 'warning', icon: '📁', nav: '/hr/documents', msg: `เอกสารพนักงาน${r.expired.length ? ` หมดอายุแล้ว ${r.expired.length} ฉบับ` : ''}${r.expired.length && r.soon.length ? ' ·' : ''}${r.soon.length ? ` ใกล้หมดใน 30 วัน ${r.soon.length} ฉบับ` : ''} — ${escHtml(r.labels.slice(0, 3).join(', '))}` }) }
     // (v1.0.3027) ข้อมูลพนักงานไม่ครบ (staff_pii อ่านได้เฉพาะ HR/การเงิน/ผู้จัดการ — อ่านไม่ได้ = ตรวจแค่วันเริ่มงาน)
     if (gapInfo?.list.length) alerts.push({ type: 'warning', icon: '🪪', nav: '/hr/staff', msg: `ข้อมูลพนักงานไม่ครบ ${gapInfo.list.length} คน — ${Object.entries(gapInfo.counts).map(([k, n]) => `ไม่มี${k} ${n}`).join(' · ')} (ใช้ยื่นภาษี/ประกันสังคม/โอนเงินเดือน)` })
+    // (v1.0.3039) ธันวาคม: ใครยังเหลือพักร้อนปีนี้ (ใช้ก่อน 31/12 หรือยกไปตามนโยบาย)
+    if (todayBangkok().slice(5, 7) === '12') {
+      try {
+        const policy = await loadLeavePolicy(), y = +todayBangkok().slice(0, 4)
+        const left = staff.filter(x => x.status !== 'inactive').map(x => ({ n: staffName(x), b: leaveBalance({ name: staffName(x), leaves, year: y, policy, startDate: x.startDate || '' }).annual })).filter(r => r.n && r.b.total && r.b.left > 0)
+        if (left.length) alerts.push({ type: 'primary', icon: '🏖', nav: '/hr/leave', msg: `พักร้อนปี ${y + 543} ยังเหลือ ${left.length} คน รวม ${left.reduce((a, r) => a + r.b.left, 0)} วัน — ${escHtml(left.slice(0, 3).map(r => `${r.n} ${r.b.left}`).join(', '))}${left.length > 3 ? ' …' : ''} · ใช้ก่อน 31/12${Number(policy?.annualCarryMax) ? ` หรือยกไปได้คนละ ${policy.annualCarryMax} วัน` : ''}` })
+      } catch {}
+    }
     // (v1.0.3037) วันเกิด/ครบรอบทำงาน 7 วันข้างหน้า (วันเกิดเห็นเฉพาะคนที่มีสิทธิ์ดู PII)
     staffDates(staff.map(x => ({ ...x, birthDate: piiMap[x.id]?.birthDate })), todayBangkok(), 7).slice(0, 4).forEach(x => alerts.push({ type: 'primary', icon: '', nav: '/hr/staff', msg: escHtml(staffDateText(x)) }))
     if (activeStaffCount > 0 && paidThisMonth >= activeStaffCount) alerts.push({ type: 'success', icon: '✅', nav: '/finance/payroll', msg: 'จ่ายเงินเดือนเดือนนี้เสร็จแล้ว' })
