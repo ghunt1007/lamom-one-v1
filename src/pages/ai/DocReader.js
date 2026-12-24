@@ -4,6 +4,7 @@
 // · เอกสารลูกค้า → บันทึกแฟ้มลูกค้า (customer_notes) + ติ๊กเอกสารไฟแนนซ์ (finance_applications) · ประวัติทุกไฟล์ → ai_documents
 // ไม่เก็บไฟล์ต้นฉบับ (เก็บแค่สรุป) · เอกสารลูกค้าไม่เข้าคลังความรู้ และปิดเลขบัตรประชาชนก่อนเก็บ
 // ฟังก์ชันล้วนอยู่ที่ utils/docReader.js
+import { guarSavedLine } from '../../utils/finCond.js'
 import { docNextAsk } from '../../utils/docNextAsk.js'
 import { withdrawFormCheck, withdrawCheckLines, withdrawPrefill, WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { isBookingSheetText } from '../../utils/bookingSheetFile.js'
@@ -1007,7 +1008,13 @@ export default async function DocReaderPage(container) {
           const name = customerFullName(c)
           saved.customerId = c.id; saved.customerName = name
           const other = otherPersonDoc(r.customer, c) // (v1.0.2701) เอกสารผู้ค้ำ/คู่สมรส
-          if (other) { saved.lines.push(esc(otherPersonLine(other, name))); saved.other = other }
+          if (other) {
+            saved.lines.push(esc(otherPersonLine(other, name))); saved.other = other
+            if (r.category === 'customer_doc') { // (v1.0.2983) ผู้ค้ำคนนี้ยังขาดเอกสารอะไร
+              const as = await listLive('finance_applications', [['customerId', '==', c.id]], 'createdAt', 'desc', 20).catch(() => [])
+              const gl = guarSavedLine(c.id, other, r, history, as); if (gl) saved.lines.push(...gl.split('\n').map(esc))
+            }
+          }
           try { saved.noteId = await createDoc('customer_notes', { customerId: c.id, customer: name, type: 'internal', text: (other ? `👥 เอกสารของ ${other} (ผู้เกี่ยวข้อง ไม่ใช่ตัวลูกค้า)\n` : '') + customerNoteText(r, it.name), staff: me, time: new Date().toISOString(), pinned: false, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }) } catch (e) { miss(e, 'สรุปในแฟ้มลูกค้า') }
           const patch = {}
           const occ = occupationFromText(r.customer?.occupation || '')
