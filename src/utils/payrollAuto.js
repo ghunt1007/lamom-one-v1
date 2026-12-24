@@ -68,9 +68,29 @@ export function unpaidLeaveForMonth({ name = '', base = 0, month = '', leaves = 
 }
 
 // ค่าเริ่มต้นของแถวเงินเดือนที่ยังไม่เคยบันทึก (ใส่ให้เอง ยังแก้ได้ใน ✏️)
-export function autoPayrollRow({ staff = {}, base = 0, month = '', otRecords = [], leaves = [], holidays = [], policy = {} } = {}) {
+export function autoPayrollRow({ staff = {}, base = 0, month = '', otRecords = [], leaves = [], holidays = [], policy = {}, loans = [] } = {}) {
   const name = `${staff.firstName || ''} ${staff.lastName || ''}`.trim() || String(staff.name || '')
   const ot = otForMonth({ name, staffId: staff.id, base, month, records: otRecords })
   const lv = unpaidLeaveForMonth({ name, base, month, leaves, holidays, dept: staff.dept || '', weeklyOff: staff.weeklyOff || [], policy, startDate: staff.startDate || '' })
-  return { ot: ot.pay, otHours: ot.hours, otCount: ot.count, deductions: lv.deduct, leaveDays: lv.days, leaveNote: lv.lines.join(' · ') }
+  const ln = loansForMonth({ name, month, loans })
+  return { ot: ot.pay, otHours: ot.hours, otCount: ot.count, deductions: lv.deduct, leaveDays: lv.days, leaveNote: lv.lines.join(' · '), loan: ln.deduct, loanItems: ln.items }
+}
+
+// (v1.0.3003) เงินกู้/เบิกล่วงหน้าพนักงาน (staff_loans) — หน้าเงินกู้บอก "หักจากเงินเดือน" แต่เดิมไม่เคยถึงหน้าเงินเดือน
+// งวดละ = ยอดกู้ ÷ จำนวนงวด (งวดสุดท้ายเก็บเศษ) · lastDeductMonth = เดือนที่หักงวดล่าสุดแล้ว (กันหักซ้ำ)
+export function loanInstallment(l) {
+  const n = Math.max(1, Math.round(num(l?.installments)) || 1), amt = num(l?.amount)
+  const per = Math.round(amt / n), done = Math.max(0, Math.round(num(l?.paidInstallments)))
+  return done >= n - 1 ? Math.max(0, amt - per * (n - 1)) : per
+}
+export function loansForMonth({ name = '', month = '', loans = [] } = {}) {
+  const key = nk(name)
+  const items = []
+  ;(loans || []).filter(l => l && !l.deleted && key && nk(l.staff) === key && String(l.date || '').slice(0, 7) <= month).forEach(l => {
+    const n = Math.max(1, Math.round(num(l.installments)) || 1), done = Math.round(num(l.paidInstallments))
+    const already = l.lastDeductMonth === month
+    if (already) items.push({ id: l.id, amount: num(l.lastDeductAmount) || loanInstallment({ ...l, paidInstallments: done - 1 }), no: done, of: n, already: true })
+    else if (l.status === 'approved' && done < n) items.push({ id: l.id, amount: loanInstallment(l), no: done + 1, of: n, already: false })
+  })
+  return { deduct: items.reduce((a, x) => a + x.amount, 0), items }
 }

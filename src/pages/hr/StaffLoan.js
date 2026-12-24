@@ -13,6 +13,7 @@ import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { loanInstallment } from '../../utils/payrollAuto.js'
 
 // (v1.0.537) เดิม dropdown "พนักงาน" ตอนยื่นขอกู้/เบิกล่วงหน้า hardcode รายชื่อ+เงินเดือนปลอม 4 คนเสมอ
 // (ไม่ตรงกับพนักงานจริงคนไหนเลย) ทำให้วงเงินกู้สูงสุดที่คำนวณ (% ของเงินเดือน) อิงจากเงินเดือนปลอมเสมอ — เป็น
@@ -177,9 +178,9 @@ export default async function StaffLoanPage(container) {
         await incrementField('staff_loans', l.id, 'paidInstallments', 1)
         const fresh = await readDoc('staff_loans', l.id)
         const paidInstallments = fresh?.paidInstallments ?? (l.paidInstallments + 1)
-        if (paidInstallments >= l.installments && fresh?.status !== 'paid') {
-          await updateDocData('staff_loans', l.id, { status: 'paid' })
-        }
+        // (v1.0.3003) จดเดือนที่หัก — หน้าเงินเดือนจะโชว์งวดนี้ในรอบเดือนนี้โดยไม่หักซ้ำ
+        const ym = todayBangkok().slice(0, 7)
+        await updateDocData('staff_loans', l.id, { lastDeductMonth: ym, lastDeductAmount: loanInstallment({ ...l, paidInstallments: paidInstallments - 1 }), ...(paidInstallments >= l.installments && fresh?.status !== 'paid' ? { status: 'paid' } : {}) })
         showToast(paidInstallments >= l.installments ? '🎉 ผ่อนครบแล้ว — ปิดสัญญา' : `💵 หักงวดที่ ${paidInstallments} แล้ว`, paidInstallments >= l.installments ? 'success' : 'primary')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

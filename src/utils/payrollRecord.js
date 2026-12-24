@@ -14,7 +14,8 @@ export function normPayroll(r = {}) {
     tax: n(r.tax ?? r.deduction),
     sso: n(r.sso ?? r.ssf),
     deductions: n(r.deductions),
+    loan: n(r.loan),
     status: r.status || 'pending',
   }
 }
-export const netOf = s => s.base + s.commission + s.bonus + s.ot - s.tax - s.sso - s.deductions
+export const netOf = s => s.base + s.commission + s.bonus + s.ot - s.tax - s.sso - s.deductions - (s.loan || 0)

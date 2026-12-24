@@ -130,7 +130,7 @@ export default async function PayrollDetailPage(container) {
                 ${list.map(s => {
                   const st = PAYROLL_STATUS[s.status]
                   const net = netPay(s)
-                  const totalDeduct = s.tax + s.sso + s.deductions
+                  const totalDeduct = s.tax + s.sso + s.deductions + (s.loan || 0)
                   return `<tr style="border-bottom:1px solid var(--border)">
                     <td style="padding:10px 14px">
                       <div style="font-weight:600;font-size:0.85rem">${escHtml(s.name)}</div>
@@ -161,7 +161,7 @@ export default async function PayrollDetailPage(container) {
                   <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.commission,0))}</td>
                   <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.bonus,0))}</td>
                   <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.ot,0))}</td>
-                  <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.tax+s.sso+s.deductions,0))}</td>
+                  <td style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.tax+s.sso+s.deductions+(s.loan||0),0))}</td>
                   <td style="padding:10px 10px;text-align:right;color:var(--success)">${formatCurrency(list.reduce((a,s)=>a+netPay(s),0))}</td>
                   <td colspan="2"></td>
                 </tr>
@@ -223,6 +223,7 @@ export default async function PayrollDetailPage(container) {
           ${row('ภาษี', formatCurrency(s.tax))}
           ${row('ประกันสังคม', formatCurrency(s.sso))}
           ${s.deductions > 0 ? row(s.leaveNote ? 'หักวันลา (' + escHtml(s.leaveNote) + ')' : 'หักวันลา/อื่นๆ', formatCurrency(s.deductions)) : ''}
+          ${s.loan > 0 ? row(s.loanNote ? 'หักเงินกู้ (' + escHtml(s.loanNote) + ')' : 'หักเงินกู้/เบิกล่วงหน้า', formatCurrency(s.loan)) : ''}
         </div>
         <div style="border-top:2px solid var(--border);padding-top:10px;margin-top:6px;display:flex;justify-content:space-between;font-size:1rem;font-weight:900">
           <span>สุทธิ</span><span style="color:var(--success)">${formatCurrency(net)}</span>

@@ -288,6 +288,7 @@ export const PAGE_COLLECTIONS = {
   "overtime_records",
   "payroll_records",
   "staff",
+  "staff_loans",
   "staff_salaries"
  ],
  "/integrations": [
