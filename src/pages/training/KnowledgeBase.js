@@ -2,6 +2,7 @@
  * Knowledge Base — คลังความรู้ภายใน
  * Route: /training/knowledge
  */
+import { navigate } from '../../core/router.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { timeAgo } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -59,7 +60,8 @@ export default async function KnowledgeBasePage(container) {
     return `<div class="card faq-box">
       <div class="faq-head"><b>❓ ลูกค้าถามบ่อย ร้านยังไม่มีคำตอบ ${open.length} ข้อ</b><small>ตอบครั้งเดียว ทีมถามใน LINE หรือ LAMI ได้คำตอบเดียวกันทันที · เว้นว่างข้อที่ยังไม่ตอบได้</small></div>
       ${show.map((o, i) => `<label class="faq-row"><span>${escHtml(o.q)}${o.asked ? ' <em>ทีมถามมา</em>' : ''}</span><textarea class="input faq-in" id="faq-in-${i}" data-q="${escHtml(o.q)}" rows="1" placeholder="คำตอบของร้าน">${escHtml(drafts[o.q] || '')}</textarea></label>`).join('')}
-      <div class="faq-foot"><button class="btn btn-primary" id="faq-save">💾 บันทึกคำตอบ</button>${open.length > show.length ? `<button class="btn btn-secondary" id="faq-more">ดูครบ ${open.length} ข้อ</button>` : ''}</div>
+      <div class="faq-foot"><button class="btn btn-primary" id="faq-save">💾 บันทึกคำตอบ</button>${open.length > show.length ? `<button class="btn btn-secondary" id="faq-more">ดูครบ ${open.length} ข้อ</button>` : ''}
+        <button class="btn btn-secondary" id="faq-form">📄 ดาวน์โหลดแบบฟอร์ม</button><button class="btn btn-secondary" id="faq-throw">📥 โยนไฟล์ที่ตอบแล้ว</button></div>
     </div>`
   }
   async function saveFaq(btn) {
@@ -139,6 +141,11 @@ export default async function KnowledgeBasePage(container) {
 
     container.querySelector('#faq-save')?.addEventListener('click', e => saveFaq(e.currentTarget))
     container.querySelectorAll('.faq-in').forEach(x => x.addEventListener('input', () => { drafts[x.dataset.q] = x.value; x.style.height = 'auto'; x.style.height = x.scrollHeight + 2 + 'px' }))
+    // (v1.0.2956) เอาคำถามไปให้คนอื่นช่วยตอบใน Excel แล้วโยนกลับ (หรือพิมพ์/เขียนมือแล้วถ่ายรูป)
+    container.querySelector('#faq-throw')?.addEventListener('click', () => navigate('/ai/doc-reader'))
+    container.querySelector('#faq-form')?.addEventListener('click', async () => {
+      try { await (await import('../../utils/importExport.js')).exportToExcel(open.map(o => ({ 'คำถามที่ลูกค้าถามบ่อย': o.q, 'คำตอบของร้าน (ข้อไหนยังไม่รู้ เว้นว่างได้)': drafts[o.q] || '' })), 'คำถามที่ลูกค้าถามบ่อย.xlsx', 'คำถาม-คำตอบ'); showToast('📄 ตอบในไฟล์ แล้วกด "โยนไฟล์ที่ตอบแล้ว" ได้เลย', 'success') } catch (e) { showToast('ดาวน์โหลดไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
+    })
     container.querySelector('#faq-more')?.addEventListener('click', () => {
       faqAll = true; renderPage()
     })

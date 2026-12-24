@@ -2280,7 +2280,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         try {
           const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, PLATE_BOOKING_FIELDS)).filter(b => isOwner || String(b.salesName || '').trim() === me.name)
-          reply = clipLine((cmd.notify ? plateNotifyAnswer : plateAnswer)(rows, { today: todayBangkok() }).text.replace(/\n💡 [^\n]*$/, ''))
+          reply = clipLine((cmd.notify ? plateNotifyAnswer : plateAnswer)(rows, { today: todayBangkok(), no: cmd.no }).text.replace(cmd.no ? /^$/ : /\n💡 [^\n]*$/, ''))
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'booth') {
@@ -3105,7 +3105,7 @@ export function parseLineCommand(text) {
       // (v1.0.1661) ที่เหลือที่ LINE คำนวณเองได้ (ฟังก์ชันคำตอบเดียวกับ LAMI)
       if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'leave' && !/ใคร|กี่|บ้าง|คนไหน|เยอะ|มาก/.test(t)) && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า|ปี/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
-    if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}) }
+    if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}), ...(o.no ? { no: o.no } : {}) }
     if (o?.kind === 'acc') return { type: 'acc', all: !!o.all, words: o.words || [] } // (v1.0.2722) ราคาของแต่ง
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
     // (v1.0.1732) ศูนย์บัญชาการแบบถามธรรมดา: "งานค้างฝ่ายการเงินมีอะไร" · "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน"

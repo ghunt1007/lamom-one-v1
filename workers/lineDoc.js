@@ -291,9 +291,10 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   if (res.insurance) lines.push('', insuranceLine(res.insurance, today))
   // (v1.0.2902) 🔗 เอกสารงานอื่นๆ → เก็บเข้าหน้านั้นได้เลย · เรื่องส่วนตัวพนักงาน/การเงินร้าน ทำในแอปเท่านั้น
   if (res.links) {
-    const d = DOC_LINKS[res.category], secret = SECRET_LINKS.includes(res.category)
+    const d = DOC_LINKS[res.category], secret = SECRET_LINKS.includes(res.category), boss = d.role === 'manager' && !isOwner // (v1.0.2956)
     lines.push('', ...(res.links.length ? linkLines(res, 10) : ['⚠️ AI อ่านรายละเอียดไม่ครบพอจะเก็บเข้าหน้านั้น — ถ่ายให้ชัดขึ้นแล้วส่งใหม่']))
-    if (secret) {
+    if (boss) lines.push('', '🔒 เงื่อนไขของร้าน ให้เจ้าของหรือผู้จัดการเป็นคนส่งเอกสารนี้ครับ')
+    else if (secret) {
       lines.push('', `🔒 เรื่องส่วนตัว/การเงินร้าน ไม่เก็บใน LINE — โยนไฟล์นี้ในแอป หน้า 📥 โยนเอกสารให้ AI จะเข้า${d.to}`)
       const lv = res.category === 'leave_form' ? res.links[0] : null
       if (lv?.from && lv.from >= today && ['sick', 'personal', 'annual', 'unpaid'].includes(lv.type)) quick.push({ label: '🏖️ ใบลาของฉันเอง', text: `ขอ${LEAVE_LABEL[lv.type]} ${dm(lv.from)}${lv.to !== lv.from ? `-${dm(lv.to)}` : ''}` })
@@ -1153,7 +1154,8 @@ export async function lineDocCommand(env, token, cmd, deps) {
     for (const t of add) { const id = await wCreate(env, token, 'tasks', { ...t, department: '', originDept: '', createdAt: now, companyId: null }, now); if (id) ids.push(id) }
     if (ids.length) { savedTo.taskIds = ids; lines.push(`📌 ลงปฏิทินงานให้แล้ว ${ids.length} งาน`, ...add.map(t => `• ${dmy(t.dueDate)} ${t.title.replace('📌 ', '')}`)) }
   }
-  if (plan.links && !SECRET_LINKS.includes(res.category)) await lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines, failed }).catch(() => failed.add(DOC_LINKS[res.category].label))
+  if (plan.links && DOC_LINKS[res.category]?.role === 'manager' && !who.isOwner) lines.push('🔒 เงื่อนไขของร้าน ให้เจ้าของหรือผู้จัดการเป็นคนบันทึก')
+  else if (plan.links && !SECRET_LINKS.includes(res.category)) await lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines, failed }).catch(() => failed.add(DOC_LINKS[res.category].label))
   // (v1.0.2908) 💸 ไฟแนนซ์โอนค่ารถแล้ว → ลงในใบจอง (เจ้าของ/ผู้จัดการเท่านั้น)
   if (res.category === 'finance_payout' && res.cars?.length) {
     const fp = await runQuery(env, token, 'bookings', null, null, 5000, FIN_PAY_FIELDS).then(l => finPayPlan(res.cars, l), () => null)
