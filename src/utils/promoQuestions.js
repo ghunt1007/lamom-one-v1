@@ -11,6 +11,10 @@ const ENDING = /ใกล้หมด|จะหมด|หมดเขต|หม�
 // คำที่บอกว่าเป็นเรื่องอื่น: สั่งบันทึก / ถามหาลูกค้า / รายได้ของเซลส์
 const OTHER = /โทร|นัด|บันทึก|จด |แล้ว|ลูกค้า|ลีด|lead|ใคร|ค่าคอม|รายได้|ยอดขาย|เป้า|รางวัล|มาร์จิ้น|สร้าง|เพิ่มโปร|ตั้งโปร|โปรแกรม|โปรไฟล์|โปรเจ/i
 
+const NEXT_MONTH = /เดือนหน้า|เดือนถัดไป|ปีหน้า|หลังปีใหม่/
+// ช่วงของเดือนถัดไป [วันแรก, วันสุดท้าย]
+const monthAfter = d => { const [y, m] = d.split('-').map(Number), iso = x => x.toISOString().slice(0, 10); return [iso(new Date(Date.UTC(y, m, 1))), iso(new Date(Date.UTC(y, m + 1, 0)))] }
+
 export function maybePromoQuestion(q) {
   const s = String(q || '')
   // (v1.0.1108) "มีโปรอะไรให้ลูกค้า S05 บ้าง" — "ให้ลูกค้า" ไม่ได้แปลว่าถามหาลูกค้า
@@ -24,7 +28,7 @@ export function parsePromoSpec(q, vehicles = []) {
   const s = String(q).trim().replace(/[?？]+$/, '')
   const model = findModels(s, vehicles)[0] || ''
   const brand = model ? String(vehicles.find(v => v && String(v.model).trim() === model)?.brand || '') : ''
-  return { model, brand, ending: ENDING.test(s), finance: /ดอกเบี้ย|ไฟแนนซ์/.test(s), ...(/ดอกเบี้ย\s*(?:ต่ำ|ถูก|น้อย)/.test(s) ? { lowest: true } : {}) }
+  return { model, brand, ending: ENDING.test(s), ...(NEXT_MONTH.test(s) ? { nextMonth: true } : {}), finance: /ดอกเบี้ย|ไฟแนนซ์/.test(s), ...(/ดอกเบี้ย\s*(?:ต่ำ|ถูก|น้อย)/.test(s) ? { lowest: true } : {}) }
 }
 
 const baht = n => Math.round(n).toLocaleString('en-US')
@@ -45,13 +49,15 @@ function line(p, today) {
 
 export function promoAnswer({ programs = [], spec, today }) {
   const short = spec.model.replace(/\s*\(\d{4}\)\s*$/, '')
-  let list = sortPrograms(programs.filter(p => p && CUSTOMER_TYPES.includes(p.type) && isActiveOn(p, today)))
+  const [nf, nt] = spec.nextMonth ? monthAfter(today) : ['', ''] // (v1.0.2969) โปรที่ใส่ไว้ล่วงหน้า/ยาวข้ามเดือน (ไม่มีวันหมด = ไม่นับ เพราะยังไม่ยืนยัน)
+  let list = sortPrograms(programs.filter(p => p && CUSTOMER_TYPES.includes(p.type) && (nf ? !p.deleted && p.status !== 'draft' && p.dateFrom && p.dateTo && p.dateTo >= nf && p.dateFrom <= nt : isActiveOn(p, today))))
   if (spec.model) list = list.filter(p => matchesCar(p, spec.brand, short))
   if (spec.finance) list = list.filter(p => p.type === 'finance')
   // (v1.0.1629) "ดอกเบี้ยถูกสุดรุ่นไหน" → เรียงอัตราต่ำสุดก่อน
   if (spec.lowest) { const mr = p => Math.min(...(p.rates || []).map(r => Number(r.rate)).filter(Number.isFinite), 99); list = list.slice().sort((a, b) => mr(a) - mr(b)) }
   if (spec.ending) list = list.filter(p => { const n = daysLeft(p, today); return n != null && n <= 7 }).sort((a, b) => daysLeft(a, today) - daysLeft(b, today))
-  const what = `${spec.finance ? 'ดอกเบี้ยพิเศษ' : 'โปร'}${short ? ' ' + short + ' ' : ''}${spec.ending ? 'ที่จะหมดใน 7 วัน' : 'ที่ใช้ได้วันนี้'}`
+  const what = `${spec.finance ? 'ดอกเบี้ยพิเศษ' : 'โปร'}${short ? ' ' + short + ' ' : ''}${spec.ending ? 'ที่จะหมดใน 7 วัน' : nf ? `ของเดือนหน้า (${dmy(nf).slice(3)})` : 'ที่ใช้ได้วันนี้'}`
+  if (nf && !list.length) return { text: `🎁 ยังไม่มี${what} ในระบบ\nได้โปสเตอร์/ประกาศมาเมื่อไหร่ โยนให้ AI อ่านได้เลย ระบบตั้งวันเริ่มให้เอง\n⚠️ อย่าเพิ่งบอกลูกค้าว่าโปรเดือนนี้ใช้ต่อได้`, copy: '', next: ['โปรเดือนนี้มีอะไรบ้าง', 'โปรไหนใกล้หมด'] }
   if (!list.length) {
     return { text: `🎁 ไม่พบ${what}\nℹ️ ดูหรือเพิ่มแคมเปญได้ที่หน้า "แคมเปญ & อัตรา"`, copy: '', next: [...(spec.ending || spec.finance || short ? ['โปรเดือนนี้มีอะไรบ้าง'] : []), ...(short ? [`ราคา ${short} เท่าไหร่`] : [])] }
   }
@@ -61,7 +67,7 @@ export function promoAnswer({ programs = [], spec, today }) {
   let copy = ''
   if (short) {
     const sum = promoLines(list)
-    if (sum.length) {
+    if (sum.length && !nf) {
       lines.push('👉 รวมที่ลูกค้าได้: ' + sum.join(' · '))
       const lefts = list.map(p => daysLeft(p, today)).filter(n => n != null && n >= 0)
       const left = lefts.length ? Math.min(...lefts) : null
@@ -83,9 +89,9 @@ export function promoLineSpec(q) {
   const ending = ENDING.test(s)
   const finance = /ดอกเบี้ย|ไฟแนนซ์/.test(s)
   const model = s.replace(new RegExp(ENDING.source, 'g'), ' ')
-    .replace(/ดอกเบี้ย(?:พิเศษ)?|ไฟแนนซ์|เดือนนี้|วันนี้|ทั้งหมด|มีอะไร(?:บ้าง)?|อะไรบ้าง|รุ่น/g, ' ')
+    .replace(/ดอกเบี้ย(?:พิเศษ)?|ไฟแนนซ์|เดือนนี้|เดือนหน้า|เดือนถัดไป|ปีหน้า|หลังปีใหม่|วันนี้|ทั้งหมด|มีอะไร(?:บ้าง)?|อะไรบ้าง|รุ่น/g, ' ')
     .replace(/\s+/g, ' ').trim().slice(0, 30)
-  return { model, brand: '', ending, finance }
+  return { model, brand: '', ending, finance, ...(NEXT_MONTH.test(s) ? { nextMonth: true } : {}) }
 }
 
 // ข้อความตอบใน LINE: คำตอบเดียวกับ LAMI + ข้อความพร้อมส่งลูกค้า (ถ้าระบุรุ่น)

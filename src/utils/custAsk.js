@@ -106,6 +106,8 @@ const RULES = [
   R(`${LAZY}\\s*(?:บัตร(?:ประชาชน)?)\\s*(?:หมด(?:อายุ)?)\\s*(?:${WHEN}|${YET})`, 'idexp'),
   R(`${LAZY}\\s*(?:จอง|ซื้อ|เอา)\\s*(?:รถ)?\\s*(?:ไป|ไว้)?\\s*(?:ที่)?\\s*(?:ราคา)?\\s*${MUCH}`, 'price'),
   R(`ราคา(?:รถ|ที่จอง|จอง)?\\s*(?:ของ|ในใบจอง)\\s*${LAZY}\\s*${MUCH}`, 'price'),
+  R(`(?:ชื่อเล่น)\\s*(?:ของ)?\\s*${LAZY}\\s*(?:คือ|ชื่อ)?\\s*(?:อะไร|ไร)?`, 'nick'),
+  R(`${LAZY}\\s*(?:มี)?ชื่อเล่น\\s*(?:ว่า|คือ|ชื่อ)?\\s*(?:อะไร|ไร|ไหม|มั้ย)`, 'nick'),
   R(`(?:วันเกิด)\\s*(?:ของ)?\\s*${LAZY}\\s*(?:${WHEN})?`, 'birthday'),
   R(`${LAZY}\\s*(?:เกิด|วันเกิด)\\s*${WHEN}`, 'birthday'),
   R(`ใบเสนอ(?:ราคา)?\\s*(?:ของ)?\\s*${LAZY}\\s*(?:อยู่ไหน|ถึงไหนแล้ว|เป็นไง(?:บ้าง)?|ส่ง${YET})`, 'quote'),
@@ -197,7 +199,7 @@ function fromQuote(topic, quotes) {
   const ref = ` (ใบเสนอราคา${q.vehicleLabel ? ' ' + q.vehicleLabel : ''}${day(q.createdDate) ? ' ' + dmy(day(q.createdDate)) : ''} · ยังไม่จอง)`
   if (topic === 'discount') return (n(q.discount) ? `💰 ส่วนลด ${baht(q.discount)}` : '💰 ใบเสนอไม่ได้ใส่ส่วนลด') + ref
   if (topic === 'gift') { const g = (q.accessories || []).filter(a => a && a.free && String(a.name || '').trim()).map(a => String(a.name).trim()); return (g.length ? `🎁 ของแถม: ${g.join(' · ')}` : '🎁 ใบเสนอยังไม่ได้ใส่ของแถม') + ref }
-  if (topic === 'price' && n(q.netPrice || q.vehiclePrice || q.price)) return `🏷️ ราคา ${baht(q.netPrice || q.vehiclePrice || q.price)}` + ref
+  if (topic === 'price' && n(q.finalPrice || q.basePrice)) return `🏷️ ราคา ${baht(q.finalPrice || q.basePrice)}` + ref
   if (topic === 'loan' && (n(q.downPayment) || n(q.monthlyPayment))) return `💵 ${[n(q.downPayment) && `ดาวน์ ${baht(q.downPayment)}`, n(q.monthlyPayment) && `ผ่อน ${baht(q.monthlyPayment)}/เดือน`, n(q.term) && `${n(q.term)} งวด`].filter(Boolean).join(' · ')}${ref}`
   return ''
 }
@@ -251,6 +253,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
     return `🤝 เรื่องคนค้ำ ธนาคารเป็นคนตัดสินครับ${why.length ? `\n⚠️ เตรียมคนค้ำเผื่อไว้: ${why.join(' · ')}` : '\n👉 ยื่นไปก่อนได้ ถ้าธนาคารขอค่อยเพิ่ม'}\n${w}`
   }
   if (topic === 'email') return String(c.email || '').trim() ? `✉️ ${c.email}` : '✉️ ยังไม่มีอีเมลในระบบ'
+  if (topic === 'nick') return c.nickname ? `🙂 ชื่อเล่น ${c.nickname}` : `🙂 ยังไม่มีชื่อเล่น — บอกได้เลย: "${String(c.firstName || '').trim()}ชื่อเล่น…"`
   if (topic === 'birthday') return day(c.birthDate) ? `🎂 วันเกิด ${dmy(day(c.birthDate))}${ageOf(day(c.birthDate), today)}` : '🎂 ยังไม่มีวันเกิดในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง'
   if (topic === 'idexp') { const e = day(c.idExpiry); return !e ? '🪪 ยังไม่มีวันหมดอายุบัตรในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง' : today && e < today ? `⚠️ บัตรประชาชนหมดอายุแล้ว ตั้งแต่ ${dmy(e)} — ขอบัตรใหม่ก่อนยื่นไฟแนนซ์` : `🪪 บัตรประชาชนใช้ได้ถึง ${dmy(e)}` }
   if (topic === 'address') { const a = String(c.address || bk?.address || '').trim(); return a ? `🏠 ที่อยู่: ${a}` : '🏠 ยังไม่มีที่อยู่ในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง' }

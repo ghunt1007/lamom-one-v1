@@ -659,6 +659,7 @@ export default async function CustomersPage(container) {
                 </div>
               </div>
               <div class="c360-info" style="display:flex;flex-direction:column;gap:8px">
+                ${c.nickname ? detail('🙂 ชื่อเล่น', escHtml(c.nickname)) : ''}
                 ${detail('📱 โทร', c.phone && String(c.phone).replace(/[^\d+]/g, '') ? `<a id="wk-tel" href="tel:${String(c.phone).replace(/[^\d+]/g, '')}" style="color:var(--primary)">${formatPhone(c.phone)}</a>` : (formatPhone(c.phone) || '-'))}
                 ${detail('💚 LINE', (c.lineId || c.lineUserId ? escHtml(c.lineId || 'LINE OA') : '<span style="color:var(--text-muted)">ยังไม่ผูก</span>') + (c.lineUserId ? ' <button class="btn btn-ghost btn-xs" id="wk-line-chat" title="เปิดห้องแชต LINE OA ของลูกค้าคนนี้">💬 แชต LINE</button>' : '') + (c.lineUserId ? `<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(lineLinkState(c).label)}</div>` : ' <button class="btn btn-ghost btn-xs" id="wk-line-link" title="ให้ลูกค้าสแกน QR ครั้งเดียว แล้วระบบส่งแจ้งสถานะรถ/นัดหมายทาง LINE ได้">🔗 ผูก LINE</button>'))}
                 ${detail('📣 ข่าวสาร', c.marketingConsent === 'no'
@@ -1672,7 +1673,10 @@ export default async function CustomersPage(container) {
             <div class="input-group"><label class="input-label">LINE ID</label><input class="input" id="fl2" value="${escHtml(pre?.lineId || '')}" placeholder="@lineid"></div>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted);margin-top:-8px">💡 ถ้ายังไม่มีทั้งเบอร์โทรและ LINE ID ระบบจะเก็บเป็นสถานะ "Lead" — เมื่อกรอกอย่างใดอย่างหนึ่งจะขึ้นเป็น "Prospect" อัตโนมัติ</div>
-          <div class="input-group"><label class="input-label">อีเมล</label><input class="input" id="fe" type="email" value="${escHtml(pre?.email || '')}" placeholder="email@example.com"></div>
+          <div class="grid-2">
+            <div class="input-group"><label class="input-label">ชื่อเล่น</label><input class="input" id="fnick" value="${escHtml(pre?.nickname || '')}" placeholder="ค้นด้วยชื่อเล่นได้"></div>
+            <div class="input-group"><label class="input-label">อีเมล</label><input class="input" id="fe" type="email" value="${escHtml(pre?.email || '')}" placeholder="email@example.com"></div>
+          </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">รถที่สนใจ</label><input class="input" id="fm" list="fm-models" autocomplete="off" value="${escHtml(pre?.interestedModel || '')}" placeholder="เช่น DEEPAL S07"><datalist id="fm-models">${modelSuggestions().map(m => `<option value="${escHtml(m)}">`).join('')}</datalist></div>
             <div class="input-group"><label class="input-label">สีที่อยากได้</label><input class="input" id="fcol" value="${escHtml(pre?.interestedColor || '')}" placeholder="เช่น ขาว / เทา"></div>
@@ -1703,6 +1707,7 @@ export default async function CustomersPage(container) {
     const collect = () => {
       return {
         firstName: el.querySelector('#ff').value.trim(), lastName: el.querySelector('#fl').value.trim(),
+        nickname: el.querySelector('#fnick').value.trim(),
         phone: el.querySelector('#fp').value.trim(),
         lineId: el.querySelector('#fl2').value.trim(),
         email: el.querySelector('#fe').value.trim(),
