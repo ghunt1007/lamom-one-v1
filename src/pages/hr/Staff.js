@@ -250,7 +250,7 @@ export default async function StaffPage(container) {
   }
 
   function updateStats() {
-    const active = staff.filter(s => s.status === 'active').length
+    const active = staff.filter(s => !s.status || s.status === 'active').length
     const totalEl = document.getElementById('staff-total')
     if (totalEl) totalEl.textContent = `${staff.length} คน (ปฏิบัติงาน ${active} คน)`
     const salaryEl = document.getElementById('staff-salary')

@@ -7,6 +7,9 @@ import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { exitPay, EXIT_TYPES } from '../../utils/severance.js'
+import { loadLeavePolicy } from '../../utils/leaveForm.js'
+import { formatCurrency } from '../../utils/format.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -33,14 +36,45 @@ export default async function OffboardingPage(container) {
 
   let list = []
   let selected = null
+  let pay = { staff: [], salaries: null, leaves: [], policy: {} }
   let loading = true
 
   async function loadData() {
     loading = true
     try { list = await listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200) } catch (e) { list = [] }
+    // (v1.0.3008) ข้อมูลคิดเงินตอนออก (อ่านไม่ได้ตามสิทธิ์ = ไม่โชว์ยอดเงิน)
+    const [st, sal, lv, pol] = await Promise.all([
+      listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500).catch(() => []),
+      listDocs('staff_salaries', [], 'updatedAt', 'desc', 500).catch(() => null),
+      listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => []),
+      loadLeavePolicy().catch(() => ({})),
+    ])
+    pay = { staff: st.filter(x => !x.deleted), salaries: sal ? Object.fromEntries(sal.map(d => [d.id, d.salary])) : null, leaves: lv, policy: pol }
     if (!selected || !list.find(x => x.id === selected)) selected = list[0]?.id
     loading = false
     if (container.__routerGen === myGen) renderPage()
+  }
+
+  // (v1.0.3008) เงินที่ต้องจ่ายตอนออก: ค่าชดเชย ม.118 + วันพักร้อนที่ยังไม่ได้ใช้ ม.67
+  function payCard(o) {
+    const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
+    const s = pay.staff.find(x => k(`${x.firstName || ''}${x.lastName || ''}`) === k(o.name) || (x.nickname && k(x.nickname) === k(o.name)))
+    const type = o.exitType || 'resign'
+    const sel = `<select class="input ob-exit" data-oid="${o.id}" style="max-width:240px;padding:4px 8px;font-size:0.8rem">${Object.entries(EXIT_TYPES).map(([v, l]) => `<option value="${v}" ${v === type ? 'selected' : ''}>${l}</option>`).join('')}</select>`
+    const head = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b style="font-size:0.85rem">💰 เงินที่ต้องจ่ายตอนออก</b>${sel}</div>`
+    if (!s) return `<div class="card" style="padding:10px 12px;margin-bottom:12px;background:var(--surface-2)">${head}<div style="font-size:0.78rem;color:var(--text-muted)">ไม่พบชื่อ "${esc(o.name)}" ในทะเบียนพนักงาน — พิมพ์ชื่อให้ตรงกับหน้าพนักงานเพื่อคิดอายุงานและค่าชดเชย</div></div>`
+    if (!pay.salaries) return `<div class="card" style="padding:10px 12px;margin-bottom:12px;background:var(--surface-2)">${head}<div style="font-size:0.78rem;color:var(--text-muted)">ดูยอดเงินได้เฉพาะ HR/การเงิน/ผู้จัดการ</div></div>`
+    const salary = pay.salaries[s.id] != null ? pay.salaries[s.id] : (s.salary || 0)
+    const r = exitPay({ exitType: type, startDate: s.startDate || '', lastDay: o.lastDay, salary, name: `${s.firstName || ''} ${s.lastName || ''}`.trim(), leaves: pay.leaves, policy: pay.policy })
+    const row = (l, v, sub = '') => `<div style="display:flex;justify-content:space-between;gap:8px;font-size:0.82rem;padding:3px 0"><span>${l}${sub ? `<span style="color:var(--text-muted);font-size:0.72rem"> ${sub}</span>` : ''}</span><b>${v}</b></div>`
+    return `<div class="card" id="ob-pay" style="padding:10px 12px;margin-bottom:12px;background:var(--surface-2)">${head}
+      ${row('อายุงาน', r.unknownStart ? 'ไม่มีวันเริ่มงาน' : esc(r.tenureText))}
+      ${row('ค่าชดเชย (ม.118)', formatCurrency(r.severance), r.sevDays ? `${r.sevDays} วัน` : type === 'layoff' ? 'อายุงานไม่ถึง 120 วัน' : 'ไม่มีสิทธิ์ (' + EXIT_TYPES[type] + ')')}
+      ${row('วันพักร้อนที่ยังไม่ได้ใช้ (ม.67)', formatCurrency(r.leavePay), `${r.leaveDays} วัน${type === 'layoff' ? ' (ตามส่วน + ยกมา)' : ' (เฉพาะที่ยกมา)'}`)}
+      <div style="border-top:1px solid var(--border);margin-top:4px;padding-top:4px">${row('รวม (ไม่รวมเงินเดือนงวดสุดท้าย)', formatCurrency(r.total))}</div>
+      ${r.noticeNote ? '<div style="font-size:0.72rem;color:var(--warning);margin-top:4px">⚠️ เลิกจ้างโดยไม่บอกล่วงหน้าอย่างน้อย 1 รอบจ่ายเงินเดือน ต้องจ่ายสินจ้างแทนการบอกกล่าวเพิ่ม</div>' : ''}
+      <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px">คิดจากเงินเดือนล่าสุด ÷ 30 · ให้ HR/นักบัญชีตรวจก่อนจ่ายจริง</div>
+    </div>`
   }
 
   function renderPage() {
@@ -102,6 +136,7 @@ export default async function OffboardingPage(container) {
               </div>
               <div style="font-size:1.5rem;font-weight:900;color:var(--${pct===100?'success':'warning'})">${pct}%</div>
             </div>
+            ${payCard(o)}
             ${cats.map(cat => `
               <div style="margin-bottom:10px">
                 <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin-bottom:4px">${cat}</div>
@@ -120,6 +155,10 @@ export default async function OffboardingPage(container) {
       </div>
     `
 
+    container.querySelectorAll('.ob-exit').forEach(sl => sl.addEventListener('change', async () => {
+      const x = list.find(z => z.id === sl.dataset.oid); if (!x) return
+      try { await updateDocData('offboarding_staff', x.id, { exitType: sl.value }); x.exitType = sl.value; renderPage() } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
     container.querySelectorAll('.ob-tab').forEach(b => b.addEventListener('click', () => { selected = b.dataset.id; renderPage() }))
     container.querySelectorAll('.ob-check').forEach(cb => cb.addEventListener('change', async () => {
       const x = list.find(z => z.id === cb.dataset.oid)
@@ -142,9 +181,10 @@ export default async function OffboardingPage(container) {
         title: '+ บันทึกพนักงานลาออก',
         size: 'sm',
         body: `<div style="display:grid;gap:10px">
-          <div class="input-group"><label class="input-label">ชื่อพนักงาน *</label><input class="input" id="ob-name"></div>
+          <div class="input-group"><label class="input-label">ชื่อพนักงาน *</label><input class="input" id="ob-name" list="ob-staff-list" autocomplete="off"><datalist id="ob-staff-list">${pay.staff.filter(x => x.status !== 'inactive').map(x => `<option value="${esc(`${x.firstName || ''} ${x.lastName || ''}`.trim())}">`).join('')}</datalist></div>
           <div class="input-group"><label class="input-label">ตำแหน่ง</label><input class="input" id="ob-role"></div>
           <div class="input-group"><label class="input-label">วันทำงานสุดท้าย</label><input class="input" type="date" id="ob-lastday" value="${addDays(30)}"></div>
+          <div class="input-group"><label class="input-label">ประเภทการออก</label><select class="input" id="ob-exit">${Object.entries(EXIT_TYPES).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></div>
           <div class="input-group"><label class="input-label">เหตุผล</label><input class="input" id="ob-reason"></div>
           <div class="input-group"><label class="input-label">ผู้รับช่วงงาน</label><input class="input" id="ob-successor"></div>
         </div>`,
@@ -157,6 +197,7 @@ export default async function OffboardingPage(container) {
               name, role: document.getElementById('ob-role')?.value||'—', dept: '—',
               lastDay: document.getElementById('ob-lastday')?.value||addDays(30),
               reason: document.getElementById('ob-reason')?.value||'—',
+              exitType: document.getElementById('ob-exit')?.value || 'resign',
               successor: document.getElementById('ob-successor')?.value||'—', tasks,
               companyId: myEffectiveCompanyId(),
             })
