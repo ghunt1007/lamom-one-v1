@@ -666,6 +666,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     const [cs, docs] = await Promise.all([customersPromise || visibleCustomersForCommands(), listDocs('ai_documents', f, 'createdAt', 'desc', 300).catch(() => [])])
     const waits = (await import('./docWait.js')).waitFins(docs, (cs || []).filter(c => mine(c.assignedTo, c)))
     res = finDayAnswer(spec, { bookings: bks.filter(b => mine(b.salesName, b)), apps: apps.filter(a => mine(a.salesperson, a)), waits }, today)
+  } else if (spec.kind === 'giftprep') {
+    res = (await import('./giftPrep.js')).giftPrepAnswer(spec, (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), today)
   } else if (spec.kind === 'insoffer') {
     res = (await import('./insOffer.js')).insOfferAnswer(spec, await listDocs('insurance_proposals', [], 'createdAt', 'desc', 1000).catch(() => []), today)
   } else if (spec.kind === 'carqueue') {

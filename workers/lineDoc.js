@@ -1447,7 +1447,7 @@ export async function lineDocCommand(env, token, cmd, deps) {
   const ann = who.isOwner ? announceDraft(res) : ''
   if (ann) { lines.push('', '📢 แตะ "📢 ประกาศทีมขาย" ให้เซลส์รู้โปรนี้ทาง LINE/แอป'); quick.push({ label: '📢 ประกาศทีมขาย', text: ann }) }
   { // (v1.0.2968) ปุ่มถามต่อของเอกสารแต่ละแบบ
-    const na = failed.size ? null : docNextAsk(d.category, savedTo.customerId && !savedTo.other && !quick.length ? savedTo.customerName : '')
+    const na = failed.size ? null : docNextAsk(d.category, savedTo.customerId && !savedTo.other && !quick.length ? savedTo.customerName : '', { boss: !!who.isOwner })
     if (na && quick.length < 4) quick.push(na)
   }
   lines.push('', '↩️ ยกเลิกได้ในแอป หน้า 📥 โยนเอกสารให้ AI')
