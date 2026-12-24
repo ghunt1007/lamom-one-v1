@@ -18,6 +18,8 @@ import { todayBangkok } from '../../utils/format.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { autoPayrollRow } from '../../utils/payrollAuto.js'
+import { printPayslips } from '../../utils/payrollDocs.js'
+import { normPayroll } from '../../utils/payrollRecord.js'
 import { loadLeavePolicy } from '../../utils/leaveForm.js'
 
 const DEMO_STAFF_PAY = [] // (2026-11-02) เอาข้อมูลสมมติออก — ไม่มีข้อมูลจริงให้โชว์ว่าง ไม่ใช่ตัวเลขปลอม
@@ -256,6 +258,7 @@ export default async function PayrollPage(container) {
             <button class="btn btn-secondary" id="pay-export">📥 ส่งออก</button>
             <button class="btn btn-secondary" id="pay-year">📅 สรุปทั้งปี</button>
             <button class="btn btn-secondary" id="pay-filing">🧾 ยื่นภาษี/ประกันสังคม</button>
+            <button class="btn btn-secondary" id="pay-slips">🖨 สลิปทุกคน</button>
             <button class="btn btn-primary" id="pay-all-btn" ${usingDemoStaff ? 'disabled title="ปิดใช้งาน — กำลังแสดงข้อมูลตัวอย่าง ยังไม่มีพนักงานจริง"' : ''}>✅ จ่ายทั้งหมด</button>
           </div>
         </div>
@@ -413,6 +416,15 @@ export default async function PayrollPage(container) {
       })
     })
     document.getElementById('pay-filing')?.addEventListener('click', () => openFiling())
+    // (v1.0.3038) พิมพ์สลิปเงินเดือนทุกคนในรายการ (ตามฝ่ายที่กรองอยู่) คนละหน้า
+    document.getElementById('pay-slips')?.addEventListener('click', () => {
+      const list = getFiltered()
+      if (!list.length) { showToast('ไม่มีรายการ', 'warning'); return }
+      const unpaid = list.filter(s => s.status !== 'paid').length
+      if (unpaid) showToast(`ℹ️ มี ${unpaid} คนยังไม่กดจ่าย — สลิปเป็นตัวเลขล่าสุดในหน้านี้`, 'info')
+      const [y, m] = selectedMonth.split('-')
+      printPayslips(list.map(s => ({ ...normPayroll({ ...s, staffName: s.name }), id: s.id })), `${m}/${Number(y) + 543}`)
+    })
     document.getElementById('pay-tax-fix')?.addEventListener('click', async e => {
       const rows = taxMissing(); e.currentTarget.disabled = true
       let ok = 0

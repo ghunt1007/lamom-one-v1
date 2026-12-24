@@ -11,6 +11,15 @@ function line(label, val, opts = {}) {
 
 // ── สลิปเงินเดือน ─────────────────────────────────────────
 export function printPayslip(s, period = '') {
+  printDocument(payslipHtml(s, period), { title: 'สลิปเงินเดือน ' + (s.name || ''), extraCss: PERIOD_CSS })
+}
+// (v1.0.3038) พิมพ์สลิปหลายคนในครั้งเดียว (คนละหน้า)
+export function printPayslips(list = [], period = '') {
+  const items = (list || []).filter(Boolean)
+  if (!items.length) return
+  printDocument(items.map((s, i) => (i ? '<div style="page-break-before:always"></div>' : '') + payslipHtml(s, period)).join(''), { title: 'สลิปเงินเดือน ' + period, extraCss: PERIOD_CSS })
+}
+export function payslipHtml(s, period = '') {
   const base = s.base || 0, commission = s.commission || 0, bonus = s.bonus || 0, ot = s.ot || 0
   const tax = s.tax || 0, sso = s.sso || 0, other = s.deductions || 0, loan = s.loan || 0
   const gross = base + commission + bonus + ot
@@ -58,8 +67,7 @@ export function printPayslip(s, period = '') {
     '</div>' +
     docFooter() +
     '</div>'
-
-  printDocument(html, { title: 'สลิปเงินเดือน ' + (s.name || ''), extraCss: PERIOD_CSS })
+  return html
 }
 
 // ── สลิปค่าคอมมิชชั่น ─────────────────────────────────────
