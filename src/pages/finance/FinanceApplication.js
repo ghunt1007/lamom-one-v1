@@ -183,6 +183,7 @@ export default async function FinanceApplicationPage(container) {
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
         if (newStatus === 'approved') patch.approvedDate = todayBangkok()
+        if (newStatus === 'submitted' && a.status === 'draft') patch.submittedDate = todayBangkok() // (v1.0.2961) นับวันรอผลจากวันที่ส่งจริง ไม่ใช่วันที่ร่าง
         // (v1.0.2753) เซลส์กดอนุมัติ/ไม่ผ่าน → ส่งผู้จัดการยืนยัน (เดิมบันทึกไม่ผ่านแล้วเงียบ)
         btn.disabled = true
         try {
