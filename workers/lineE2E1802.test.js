@@ -93,6 +93,7 @@ describe('LINE ขอลา (v1.0.1822)', () => {
     vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : String(url).includes('/leave_requests?documentId=') ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt)))
     const r = await say('ขอลาป่วย วันนี้ ไม่สบาย', 'SELLER')
     expect(r).toContain('📤 ยื่นใบลาแล้ว: สมศรี ใจดี · ลาป่วย')
+    expect(r).toMatch(/📊 .*เหลือ 30 จาก 30 วัน \(รออนุมัติ 1\)/) // (v1.0.3047)
     const post = calls.find(c => c.url.includes('/leave_requests?documentId='))
     expect(post.body.fields.byUid.stringValue).toBe('u7')
     expect(post.body.fields.status.stringValue).toBe('pending')

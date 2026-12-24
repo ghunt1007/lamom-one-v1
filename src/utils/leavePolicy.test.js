@@ -148,3 +148,22 @@ describe('ยกพักร้อนข้ามปี (v1.0.3004)', () => {
     expect(normalizePolicy({ annualCarryMax: -2 }).annualCarryMax).toBe(0)
   })
 })
+
+import { afterRequestLine, leaveBalance as lb3047 } from './leavePolicy.js'
+describe('afterRequestLine (v1.0.3047)', () => {
+  const leaves = [
+    { staff: 'สมชาย ใจดี', type: 'personal', from: '2027-02-01', to: '2027-02-02', days: 2, status: 'approved' },
+    { staff: 'สมชาย ใจดี', type: 'personal', from: '2027-03-01', to: '2027-03-02', days: 2, status: 'pending' },
+  ]
+  it('shows left and warns when over the quota', () => {
+    const b = lb3047({ name: 'สมชาย ใจดี', leaves, year: 2027 })
+    const t = afterRequestLine('personal', b.personal)
+    expect(t).toMatch(/^📊 /)
+    expect(t).toMatch(/เกินสิทธิ์ 1 วัน/)
+  })
+  it('no warning inside the quota, nothing for unpaid', () => {
+    const b = lb3047({ name: 'สมชาย ใจดี', leaves: leaves.slice(0, 1), year: 2027 })
+    expect(afterRequestLine('personal', b.personal)).not.toMatch(/เกินสิทธิ์/)
+    expect(afterRequestLine('unpaid', b.unpaid)).toBe('')
+  })
+})
