@@ -187,7 +187,7 @@ export function otSummaryText(rows = [], month = '', { label = 'เดือน�
     const k = String(o.staff || '').trim() || 'ไม่ระบุชื่อ'
     const r = by.get(k) || { h: 0, pay: 0, pend: 0 }
     const h = Number(o.hours) || 0
-    r.h += h; r.pay += h * (Number(o.hourlyRate) || 0) * 1.5
+    r.h += h; r.pay += h * (Number(o.hourlyRate) || 0) * ({ holiday: 1, holidayot: 3 }[o.otKind] || 1.5) // (v1.0.3018) ตามประเภท OT
     if (o.status === 'pending') r.pend += h
     by.set(k, r)
   }

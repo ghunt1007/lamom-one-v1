@@ -115,3 +115,12 @@ describe('employment in month (v1.0.3012)', () => {
     expect(apr({ staff: { firstName: 'กมล', lastName: 'ทดสอบ' }, base: 31000, month: '2027-01', exits: [{ name: 'กมล ทดสอบ', lastDay: '2026-12-15' }] }).active).toBe(false)
   })
 })
+
+import { otForMonth as ofm, otMult } from './payrollAuto.js'
+describe('OT kinds (v1.0.3018)', () => {
+  it('1.5 / 1 / 3 by kind, old records default 1.5', () => {
+    expect([otMult({}), otMult({ otKind: 'holiday' }), otMult({ otKind: 'holidayot' }), otMult({ otKind: 'x' })]).toEqual([1.5, 1, 3, 1.5])
+    const recs = [{ staff: 'A', date: '2026-12-05', hours: 2, hourlyRate: 100, status: 'approved' }, { staff: 'A', date: '2026-12-06', hours: 8, hourlyRate: 100, status: 'approved', otKind: 'holiday' }, { staff: 'A', date: '2026-12-06', hours: 2, hourlyRate: 100, status: 'paid', otKind: 'holidayot' }]
+    expect(ofm({ name: 'A', month: '2026-12', records: recs })).toMatchObject({ hours: 12, pay: 300 + 800 + 600 })
+  })
+})
