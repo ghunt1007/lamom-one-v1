@@ -180,6 +180,7 @@ import { parseBookingListSpec } from '../src/utils/bookingQuestions.js'
 import { docAskSpec } from '../src/utils/docAsk.js'
 import { templateDraft } from '../src/utils/draftTemplates.js'
 import { carMatchLine } from '../src/utils/carMatch.js'
+import { parsePayChange, payChangeAnswer } from '../src/utils/payChange.js'
 import { custAsk, custAskLine, CUST_ASK_FIELDS, actualPayLine, drivesOf } from '../src/utils/custAsk.js'
 import { prepForQuestion, prepNamedMiss, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
@@ -2797,6 +2798,7 @@ export function parseLineCommand(text) {
   // (v1.0.1742) ค่างวด: "ผ่อน S07 ดาวน์ 20% 60 งวด" · "ราคา 899,000 ดาวน์ 25% 72 งวดเท่าไหร่"
   if (maybePayQuestion(t) && parsePaySpec(t, CATALOG)) return { type: 'pay', q: t }
   // (v1.0.2022) "วิภาผ่อนเท่าไหร่" / "ค่างวดวิภา ดาวน์ 20%" → ใช้รุ่นที่ลูกค้าสนใจในแอป
+  { const c = parsePayChange(t); if (c) return { type: 'paycust', change: c, q: c.q } } // (v1.0.2969)
   { const c = t.length <= 90 ? parsePayCustomer(t) : null; if (c) return { type: 'paycust', ...c } }
   // (v1.0.1743) ราคา/สเปค/เทียบรุ่น: "ราคา S07 เท่าไหร่" · "S05 วิ่งได้กี่กิโล" · "เทียบ AION V กับ S07"
   if (t.length <= 80 && maybeModelQuestion(t) && parseModelSpec(t, CATALOG)) return { type: 'model', q: t }
@@ -3028,6 +3030,7 @@ export function parseLineCommand(text) {
     if (onlyAsk || !sq || /^(?:สต็อก|สต๊อก|สต็อค|รถว่าง|รถพร้อมขาย|stock)\s/i.test(t)) return { type: 'stock', q: onlyAsk ? '' : sq.slice(0, 30) } }
   // (v1.0.1319) โปรที่ใช้ได้วันนี้: "โปร" ทั้งหมด / "โปร S07" เฉพาะรุ่น / "โปรใกล้หมด" / "โปร ดอกเบี้ย"
   const pr = t.match(/^(?:โปรโมชั่น|โปรโมชัน|โปร|แคมเปญ|promo)(?:\s+(.+)|(ใกล้หมด|เดือนนี้|ดอกเบี้ย.*))?$/i)
+  { const nx = t.match(/^(?:มี)?\s*(?:([A-Za-z]{0,6}\s?[A-Za-z]?\d{1,3})\s*)?(?:มี)?(?:โปรโมชั่น|โปรโมชัน|โปร|แคมเปญ)\s*(?:ของ)?\s*([A-Za-z]{0,6}\s?[A-Za-z]?\d{1,3})?\s*(?:เดือนหน้า|เดือนถัดไป|ปีหน้า|หลังปีใหม่)\s*(?:จะ)?(?:มี|ออก|ได้|เป็น)?\s*(?:อะไร|ไหม|มั้ย|ยัง|หรือยัง|บ้าง|ไง|\s)*$/); if (nx) return { type: 'promo', q: `${nx[1] || nx[2] || ''} เดือนหน้า`.trim() } } // (v1.0.2969)
   if (pr) return { type: 'promo', q: (pr[1] || pr[2] || '').trim().slice(0, 40) }
   // (v1.0.2074) "ของแถม S07" / "S07 แถมอะไรบ้าง" / "S07 มีโปรไหม" / "ประกันชั้น 1 ฟรีไหม" → โปรที่ใช้ได้วันนี้ (รุ่นต้องมีตัวอักษรอังกฤษ/ตัวเลข)
   { const g = t.match(/^(?:ของแถม|แถมอะไร(?:บ้าง)?)\s*(.*?)\s*(?:มี(?:อะไร)?(?:บ้าง)?|อะไรบ้าง)?(?:ไหม|มั้ย)?(?:ครับ|ค่ะ|คะ)?$/)
@@ -6035,7 +6038,7 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
   }
   else if (facts) lines.push(`💡 ต่อเลย: "ออกใบเสนอ ${first}${/ดาวน์|งวด|เงินสด/.test(rest) && /[SLE]\d{2}/i.test(rest) ? ' ' + rest.slice(rest.search(/[SLE]\d{2}/i)).slice(0, 60).trim() : ''}" · "${first}ผ่อนเท่าไหร่"`)
   else if ((worry = worryLines(rest, c.interestedModel, /แบต|ชาร์จ|คอนโด|กิโล|กม|หอพัก|อพาร์|ไกล|ค่าไฟ|น้ำมัน/.test(rest) ? await lineCatalog(env, accessToken).catch(() => []) : []))) lines.push(worry) // (v1.0.2914)
-  else if (storyTip(rest)) lines.push(storyTip(rest, { first, model: c.interestedModel }))
+  else if (storyTip(rest, { first })) lines.push(storyTip(rest, { first, model: c.interestedModel }))
   else lines.push(`💡 คำสั่งอื่น: "โทรแล้ว ${first} …" · "${first}สนใจ S07" · "ออกใบเสนอ ${first}"`)
   // (v1.0.2104) ผลไฟแนนซ์ → ข้อความแจ้งลูกค้า (กล่องแยก กดค้างคัดลอก)
   if (finBubble) return lines.join('\n') + `${MSG_SPLIT}💬 ข้อความแจ้ง${first} (กดค้างที่กล่องถัดไป → คัดลอก)${MSG_SPLIT}${finBubble.status === 'approved' ? finApprovedText(finBubble) : finRejectedText(finBubble)}`
@@ -6602,7 +6605,7 @@ export function pickUpcomingAppt(rows = [], q = '', today = '') {
 // (v1.0.2022) ค่างวดของลูกค้าคนนี้: รุ่นที่ลูกค้าสนใจ + ดาวน์/งวดที่พิมพ์ (ไม่พิมพ์ = ค่าเริ่มต้นของหน้าคำนวณ)
 export async function linePayForCustomer(env, accessToken, cmd, myName) {
   const [customers, banks, catalog, programs] = await Promise.all([
-    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'monthlyIncome', 'monthlyDebt', 'deleted']),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'monthlyIncome', 'monthlyDebt', 'bookingId', 'deleted']),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
     lineCatalog(env, accessToken),
     runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []),
@@ -6612,6 +6615,15 @@ export async function linePayForCustomer(env, accessToken, cmd, myName) {
   if (!hits.length) return ''
   // (v1.0.2880) ชื่อต้นตรงเป๊ะก่อน (เหมือน LAMI) · จองแล้ว = ค่างวดจริงในใบจองขึ้นก่อน
   { const same = hits.filter(c => String(c.firstName || '').trim() === cmd.q); if (same.length) hits = same }
+  if (cmd.change) { // (v1.0.2969) คิดต่อจากใบจอง/ใบเสนอล่าสุด
+    if (hits.length > 1) return `🔍 ชื่อ "${cmd.q}" มี ${hits.length} คน — พิมพ์ชื่อพร้อมนามสกุลครับ`
+    const [bks, qs] = await Promise.all([
+      runQuery(env, accessToken, 'bookings', null, null, 5000, ['customerId', 'custName', 'phone', 'status', 'bookingDate', 'price', 'down', 'financeAmount', 'monthly', 'installments', 'interestRate', 'finStatus', 'financeCo', 'sale', 'deleted']).catch(() => []),
+      runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 1000, ['customerId', 'custName', 'customerName', 'phone', 'status', 'createdDate', 'finalPrice', 'downPayment', 'term', 'rate', 'monthlyPayment', 'payType', 'deleted']).catch(() => []),
+    ])
+    const r = payChangeAnswer(cmd.change, { name: [hits[0].firstName, hits[0].lastName].filter(Boolean).join(' '), b: latestBookingOf(hits[0], bks), quotes: quotesByCustomer(qs)(hits[0]) })
+    return clipLine(r.text + (r.next?.[0] ? `\n👉 ทำใบใหม่ พิมพ์: ${r.next[0]}` : '') + (r.copy ? '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + r.copy : ''))
+  }
   let real = ''
   if (hits.length === 1 && !cmd.rest) { const bks = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['customerId', 'custName', 'phone', 'status', 'bookingDate', 'price', 'down', 'financeAmount', 'monthly', 'installments', 'interestRate', 'deleted']).catch(() => []); real = actualPayLine(latestBookingOf(hits[0], bks)) }
   const models = [...new Set(hits.map(c => carWanted(c)).filter(Boolean))]

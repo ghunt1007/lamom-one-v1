@@ -472,8 +472,24 @@ async function rateSources() {
   const [banks, programs] = await Promise.all([listLive('finance_banks', [], 'name', 'asc', 50).catch(() => []), listLive('sales_programs', [], 'dateFrom', 'desc', 1000).catch(() => [])])
   return { banks, programs, today: todayBangkok() }
 }
+// (v1.0.2969) "ถ้ามาลีดาวน์เพิ่มอีกแสน งวดเหลือเท่าไหร่" → คิดต่อจากใบจอง/ใบเสนอล่าสุดของลูกค้าคนนั้น
+async function loadPayChange(q, custPromise) {
+  const pc = await import('./payChange.js'), ch = custPromise ? pc.parsePayChange(q) : null
+  if (!ch) return null
+  const { matchCustomers } = await import('./customerPick.js')
+  let hits = matchCustomers(await Promise.resolve(custPromise).catch(() => []) || [], ch.q, 20)
+  const same = hits.filter(c => String(c.firstName || '').trim() === ch.q)
+  if (same.length) hits = same
+  if (!hits.length) return null
+  if (hits.length > 1) return { text: `🔍 ชื่อ "${ch.q}" มี ${hits.length} คน — พิมพ์ชื่อพร้อมนามสกุลครับ` }
+  const c = hits[0], [{ listDocs, readDoc }, { companyScopeFilters }, { quotesByCustomer }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('./customerSalesLines.js')])
+  const [b, quotes] = await Promise.all([c.bookingId ? readDoc('bookings', c.bookingId).catch(() => null) : null, listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1000).catch(() => [])])
+  const r = pc.payChangeAnswer(ch, { name: [c.firstName, c.lastName].filter(Boolean).join(' '), b, quotes: quotesByCustomer(quotes)(c) })
+  return { ...r, next: r.next || [] }
+}
 // (v1.0.1054) "S07 ดาวน์ 20% ผ่อน 60 งวดเท่าไหร่ / ผ่อน AION V เดือนละเท่าไหร่" → null ถ้าไม่ใช่ · คืน { text, next, go }
 export async function loadPayAnswer(q, custPromise) {
+  { const x = await loadPayChange(q, custPromise).catch(() => null); if (x) return x } // (v1.0.2969)
   const pq = await import('./payQuestions.js')
   if (pq.isRateQuestion(q)) {
     const { banks, programs, today } = await rateSources()
@@ -1416,7 +1432,7 @@ export async function loadTeamBrief(q, customersPromise) {
 // (v1.0.1528) + log: "มานะมาโชว์รูมแล้ว" / "มานะทดลองขับแล้ว" / "โทรหามานะแล้ว" (เดิมไปตอบรายการนัดโชว์รูม/ลองขับวันนี้)
 const PRIORITY_CMDS = new Set(['claimreq', 'handoff', 'svcset', 'bkcar', 'bkgift', 'remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive', 'deliv'])
 // (v1.0.2942) ถามเรื่องเดียวของลูกค้าที่มีจริง ("มาลีรายได้เท่าไหร่" / "ประกันมาลีหมดเมื่อไหร่") → ตอบเรื่องลูกค้าก่อนคำตอบภาพรวมร้าน
-const CUST_FIRST = new Set(['job', 'guar', 'insurance', 'td', 'service', 'budget', 'address', 'email', 'birthday', 'line', 'source', 'rival', 'discreq', 'match', 'idexp', 'price', 'plate'])
+const CUST_FIRST = new Set(['job', 'nick', 'guar', 'insurance', 'td', 'service', 'budget', 'address', 'email', 'birthday', 'line', 'source', 'rival', 'discreq', 'match', 'idexp', 'price', 'plate'])
 export async function askedOfCustomer(q, customersPromise) {
   const ask = (await import('./custAsk.js')).custAsk(q)
   if (!ask || !CUST_FIRST.has(ask.topic)) return false
