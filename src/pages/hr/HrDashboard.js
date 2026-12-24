@@ -1,5 +1,6 @@
 import { listLive, seedDemoData, updateDocData, readDoc } from '../../core/db.js'
 import { payrollDue, payDueText } from '../../utils/payDue.js'
+import { staffGaps } from '../../utils/staffGaps.js'
 import { ssoRegList } from '../../utils/ssoReg.js'
 import { probationList } from '../../utils/probation.js'
 import { showToast } from '../../core/store.js'
@@ -80,7 +81,7 @@ export default async function HrDashboard(container) {
 
   if (container.__routerGen !== myGen) return
 
-  let staff = [], leaves = [], payrollRecs = [], offboard = [], payCfg = null
+  let staff = [], leaves = [], payrollRecs = [], offboard = [], payCfg = null, gapInfo = null
   const thisMonth = todayBangkok().slice(0, 7)
   const lastMonth = (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(thisMonth.split('-').map(Number))
   try {
@@ -90,6 +91,11 @@ export default async function HrDashboard(container) {
       listLive('payroll_records', [['month', 'in', [lastMonth, thisMonth]]], 'createdAt', 'asc', 1000).catch(() => []),
     ])
     payCfg = await readDoc('settings', 'payroll').catch(() => null)
+    try {
+      const pii = await listLive('staff_pii', companyScopeFilters(), 'updatedAt', 'desc', 500)
+      const pm = Object.fromEntries((pii || []).map(d => [d.id, d]))
+      gapInfo = staffGaps(staff.filter(x => !x.deleted).map(x => ({ ...x, nationalId: pm[x.id]?.nationalId, bankAccount: pm[x.id]?.bankAccount })), true)
+    } catch { gapInfo = staffGaps(staff.filter(x => !x.deleted), false) }
     offboard = await listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200).catch(() => [])
     // softDelete() ไม่ลบเอกสารจริง แค่ตั้ง deleted:true — กรองออกกันพนักงานที่ลบไปแล้วปนในสถิติ HR
     staff = staff.filter(x => !x.deleted)
@@ -127,6 +133,8 @@ export default async function HrDashboard(container) {
     // (v1.0.3025) ใกล้/เลยวันจ่ายเงินเดือน แต่ยังไม่กดจ่ายครบ
     const due = payrollDue({ staff, records: payrollRecs, today: todayBangkok(), payDay: payCfg?.payDay || 'last' })
     if (due) alerts.unshift({ type: due.daysLeft < 0 ? 'danger' : 'warning', icon: '💰', nav: '/finance/payroll', msg: escHtml(payDueText(due).replace(/^💰 /, '')) + (due.unpaid.length <= 4 ? ` — ${escHtml(due.unpaid.join(', '))}` : '') })
+    // (v1.0.3027) ข้อมูลพนักงานไม่ครบ (staff_pii อ่านได้เฉพาะ HR/การเงิน/ผู้จัดการ — อ่านไม่ได้ = ตรวจแค่วันเริ่มงาน)
+    if (gapInfo?.list.length) alerts.push({ type: 'warning', icon: '🪪', nav: '/hr/staff', msg: `ข้อมูลพนักงานไม่ครบ ${gapInfo.list.length} คน — ${Object.entries(gapInfo.counts).map(([k, n]) => `ไม่มี${k} ${n}`).join(' · ')} (ใช้ยื่นภาษี/ประกันสังคม/โอนเงินเดือน)` })
     if (activeStaffCount > 0 && paidThisMonth >= activeStaffCount) alerts.push({ type: 'success', icon: '✅', nav: '/finance/payroll', msg: 'จ่ายเงินเดือนเดือนนี้เสร็จแล้ว' })
     alertsEl.innerHTML = alerts.length
       ? alerts.map(a => `<div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">${a.icon} ${a.msg}</div>`).join('')
