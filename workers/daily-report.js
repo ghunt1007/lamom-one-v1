@@ -41,7 +41,7 @@ import { insOfferAsk } from '../src/utils/insOffer.js'
 import { carQueueAsk } from '../src/utils/carQueue.js'
 import { oldCarAsk } from '../src/utils/oldCarAsk.js'
 import { otherCar, bookingLinkTail } from '../src/utils/quickBooking.js'
-import { finPlanFromBooking, finResultPlan, finResultDone } from '../src/utils/docReader.js'
+import { finPlanFromBooking, finResultPlan, finResultDone, canLinkDoc, lateDocMatches } from '../src/utils/docReader.js'
 import { FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { healStage } from '../src/utils/customerStage.js'
 import { officeAsk, officeAnswer, officeDeny, OFFICE_TOPICS } from '../src/utils/officeAsk.js'
@@ -2585,7 +2585,7 @@ async function handleLineWebhook(request, env, cors) {
       await fetch('https://api.line.me/v2/bot/message/reply', {
         method: 'POST',
         headers: { Authorization: `Bearer ${env.LINE_CHANNEL_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ replyToken: ev.replyToken, messages: lineMessages(reply, { quickTexts: replyQuick, quick: approvalCodesIn(reply).length > 0 && (env.LINE_TARGET_ID || await readLineTarget(env, accessToken).catch(() => '')) === userId }) }),
+        body: JSON.stringify({ replyToken: ev.replyToken, messages: lineMessages(reply, { quickTexts: replyQuick, quickItems: waitDocQuick(reply), quick: approvalCodesIn(reply).length > 0 && (env.LINE_TARGET_ID || await readLineTarget(env, accessToken).catch(() => '')) === userId }) }),
       }).catch(() => {})
     }
   }
@@ -4440,6 +4440,8 @@ export function withTdQuick(text, quick = []) {
 export const REPORT_QUICK = { seller: ['งาน', 'พรุ่งนี้', 'ยอด', 'คำขอของฉัน'], morning: ['ตารางวันนี้', 'งานด่วน', 'สถานะ', 'ใครขายดีสุด'], evening: ['รออนุมัติ', 'ตารางพรุ่งนี้', 'คาดการณ์เดือนนี้', 'ใครขายดีสุด'] }
 // (v1.0.1871) MSG_SPLIT ในข้อความ = แยกเป็นอีกกล่องข้อความ (เช่น ข้อความให้กดค้างคัดลอกส่งลูกค้า) · รวมไม่เกิน 5 กล่อง
 export const MSG_SPLIT = '\n\u2063\n'
+// (v1.0.2979) "บันทึกเอกสาร abcde ของ 081…" ในคำตอบเพิ่มลีด → ปุ่มใส่แฟ้มแตะเดียว
+export const waitDocQuick = t => (/^✅ เพิ่มลีดแล้ว/.test(String(t || '')) ? [...String(t).matchAll(/^บันทึกเอกสาร [a-z2-9]{5} ของ .{2,60}$/gm)].map((m, i) => ({ label: i ? `📎 ใส่แฟ้มใบที่ ${i + 1}` : '📎 ใส่แฟ้มเลย', text: m[0] })) : [])
 export function lineMessages(text, { quick = false, quickTexts = [], quickItems = [] } = {}) {
   const chunks = String(text ?? '').split(MSG_SPLIT).map(x => x.trim()).filter(Boolean)
   const msgs = (chunks.length > 1 ? chunks.flatMap(c => splitLineText(c)).slice(0, 5) : splitLineText(text)).map(t => ({ type: 'text', text: t }))
@@ -7104,7 +7106,11 @@ export async function lineAddLead(env, accessToken, text, seller, { event = null
   }
   const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7)
   const src = { 'walk-in': 'Walk-in', phone: 'โทรเข้า', facebook: 'Facebook', line: 'LINE', tiktok: 'TikTok', instagram: 'IG', referral: 'แนะนำ', event: 'บูธ/อีเวนต์' }[lead.source] || lead.source
-  return `✅ เพิ่มลีดแล้ว: ${lead.name} · ${isPhone ? lead.contact : 'LINE ' + lead.contact}${lead.model ? ` · ${lead.model}` : ''} · ${src}${lead.hot ? ' · 🔥 Hot' : ''}\n${n ? `📅 นัดติดตาม ${n} ครั้ง: ${fus.map(x => dm(x.dueDate)).join(', ')} (ขึ้นในหน้า Follow-up/งานวันนี้)` : 'ดู/แก้ไขได้ในแอปหน้า ลูกค้า'}`
+  // (v1.0.2979) เคยโยนเอกสารของคนนี้ไว้ก่อนเพิ่มลูกค้า → บอกคำสั่งใส่แฟ้ม (มีปุ่มแตะเดียว)
+  const wait = lateDocMatches((await runQuery(env, accessToken, 'ai_documents', 'createdAt', 'DESCENDING', 60, ['category', 'title', 'code', 'status', 'savedTo', 'pending', 'byName', 'deleted']).catch(() => []))
+    .filter(d => d.code && d.pending && d.byName === seller && (canLinkDoc(d) || d.status === 'read')), [...(rows || []), { id, firstName: parts[0], lastName: parts.slice(1).join(' '), phone: isPhone ? lead.contact : '' }]).filter(x => x.customer.id === id).slice(0, 3)
+  const waitText = wait.length ? `\n📎 มีเอกสารของคนนี้รออยู่ ${wait.length} ใบ พิมพ์:\n${wait.map(({ doc }) => `บันทึกเอกสาร ${doc.code} ของ ${isPhone ? lead.contact : lead.name}`).join('\n')}` : ''
+  return `✅ เพิ่มลีดแล้ว: ${lead.name} · ${isPhone ? lead.contact : 'LINE ' + lead.contact}${lead.model ? ` · ${lead.model}` : ''} · ${src}${lead.hot ? ' · 🔥 Hot' : ''}\n${n ? `📅 นัดติดตาม ${n} ครั้ง: ${fus.map(x => dm(x.dueDate)).join(', ')} (ขึ้นในหน้า Follow-up/งานวันนี้)` : 'ดู/แก้ไขได้ในแอปหน้า ลูกค้า'}${waitText}`
     // (v1.0.1872) ลีดที่มีแค่ LINE → ข้อความทักแรก (ขอเบอร์ + ชวนทดลองขับ) แยกกล่องให้คัดลอกส่งเอง
     + (isPhone ? '' : `${MSG_SPLIT}💬 ข้อความทักแรก (กดค้างที่กล่องถัดไป → คัดลอก → ส่งให้ลูกค้า)${MSG_SPLIT}${firstReplyMessage({ firstName: parts[0], interestedModel: lead.model }, String(seller || '').split(/\s+/)[0])}`)
 }
