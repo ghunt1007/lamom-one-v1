@@ -6,14 +6,21 @@ import { finDocsPending, finDocsReady } from './finDocList.js'
 const TOPIC = { campaign: /แคมเปญ|โปร/, finance_rate: /ดอกเบี้ย|เรท/, price_list: /ราคา|สเปค/, sales_target: /เป้า/, stock_list: /รถเข้า|ใบส่งรถ/, knowledge: /ประกาศ|หนังสือเวียน|นโยบาย|คู่มือ/ }
 /** ใครขาดเอกสาร(ไฟแนนซ์)บ้าง */
 export const isFinDocsWho = q => /^(?:มี)?(?:ใคร|ลูกค้าคนไหน|คนไหน|ลูกค้า)(?:ที่)?(?:ยัง)?(?:ขาดเอกสาร(?:ไฟแนนซ์)?|(?:ส่ง)?เอกสาร(?:ไฟแนนซ์)?(?:ยัง)?ไม่ครบ|(?:ยัง)?ส่งเอกสารไม่ครบ)$|^(?:เอกสารไฟแนนซ์(?:ของ)?ใคร(?:ยัง)?(?:ขาด|ไม่ครบ)|ใบยื่นไฟแนนซ์(?:ไหน|ที่)(?:ยัง)?(?:ขาดเอกสาร|เอกสารไม่ครบ))$/.test(String(q || '').replace(/\s+/g, '').replace(/[?？]+$/, '').replace(/(?:ครับ|ค่ะ|คะ|บ้าง|อยู่)+$/, ''))
+const DOC_WORD = { 'บัตรประชาชน': /บัตรประชาชน/, 'ทะเบียนบ้าน': /ทะเบียนบ้าน/, 'สลิปเงินเดือน': /สลิปเงินเดือน|รับรองเงินเดือน/, 'Statement': /statement|สเตท|เดินบัญชี/i }
+const docWord = w => /บัตร/.test(w) ? 'บัตรประชาชน' : /ทะเบียนบ้าน/.test(w) ? 'ทะเบียนบ้าน' : /สลิป/.test(w) ? 'สลิปเงินเดือน' : 'Statement'
 /** apps = finance_applications ที่คนนี้ดูได้ */
-export function finDocsWhoAnswer(apps = [], { ready = false, today = '' } = {}) {
+export function finDocsWhoAnswer(apps = [], { ready = false, today = '', doc = '' } = {}) {
   if (ready) { // (v1.0.2926) เอกสารครบแล้วแต่ยังไม่ยื่น
     const r = finDocsReady(apps, today).sort((a, b) => b.days - a.days)
     if (!r.length) return { n: 0, text: '✅ ไม่มีใครที่เอกสารครบแล้วค้างยังไม่ยื่นไฟแนนซ์' }
     return { n: r.length, text: [`📤 เอกสารครบแล้ว ยังไม่ยื่นไฟแนนซ์ ${r.length} ราย`, ...r.slice(0, 10).map(({ a, days }) => `• ${a.custName || '-'}${a.bank ? ` · ${a.bank}` : ''}${days ? ` · ค้าง ${days} วัน` : ''}`), ...(r.length > 10 ? [`…อีก ${r.length - 10} ราย`] : []), '💡 ส่งธนาคารแล้วพิมพ์ "ยื่นไฟแนนซ์ ชื่อ"'].join('\n') }
   }
   const l = finDocsPending(apps).sort((a, b) => a.pg.missing.length - b.pg.missing.length)
+  if (doc) { // (v1.0.2951) ถามเจาะเอกสารอย่างเดียว "ใครยังขาดสลิปเงินเดือน"
+    const re = DOC_WORD[doc] || new RegExp(doc), x = l.filter(({ pg }) => pg.missing.some(v => re.test(v)))
+    if (!x.length) return { n: 0, text: `✅ ไม่มีใบยื่นไฟแนนซ์ที่ขาด${doc}` }
+    return { n: x.length, text: [`📄 ยังขาด${doc} ${x.length} ราย`, ...x.slice(0, 10).map(({ a, pg }) => `• ${a.custName || 'ลูกค้า'}${a.bank ? ` (${a.bank})` : ''}${pg.missing.length > 1 ? ` · ขาดทั้งหมด ${pg.missing.length} อย่าง` : ' · ขาดใบนี้ใบเดียว'}`), ...(x.length > 10 ? [`…อีก ${x.length - 10} ราย`] : []), '💡 ได้รูปแล้วโยนให้ AI อ่าน ระบบติ๊กเอกสารให้เอง'].join('\n') }
+  }
   if (!l.length) return { n: 0, text: '✅ ไม่มีใบยื่นไฟแนนซ์ที่เอกสารไม่ครบ' }
   return { n: l.length, text: [`📄 ใบยื่นไฟแนนซ์ที่เอกสารยังไม่ครบ ${l.length} ราย (ใกล้ครบขึ้นก่อน)`, ...l.slice(0, 10).map(({ a, pg }) => `• ${a.custName || 'ลูกค้า'}${a.bank ? ` (${a.bank})` : ''} · ได้ ${pg.have.length}/${pg.need.length} · ขาด ${pg.missing.slice(0, 3).join(', ')}${pg.missing.length > 3 ? ` +${pg.missing.length - 3}` : ''}`), ...(l.length > 10 ? [`…และอีก ${l.length - 10} ราย`] : []), '💡 โยนรูปเอกสารให้ AI ระบบติ๊กให้เอง'].join('\n') }
 }
@@ -22,6 +29,8 @@ export function docAskSpec(q) {
   const z = String(q || '').replace(/\s+/g, '').replace(/[?？]+$/, '').replace(/(?:ครับ|ค่ะ|คะ|บ้าง)+$/, '')
   if (z.length < 6 || z.length > 60) return null
   if (/^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน)?|คนไหน)?(?:ที่)?(?:ส่ง)?เอกสาร(?:ไฟแนนซ์)?ครบ(?:แล้ว)?(?:แต่)?ยังไม่(?:ได้)?(?:ยื่น|ส่ง)(?:ไฟแนนซ์|ธนาคาร|เคส)?$/.test(z)) return { kind: 'findocswho', ready: true }
+  { const m = z.match(/^(?:มี)?(?:ใคร|ลูกค้าคนไหน|คนไหน|ลูกค้า)(?:ที่)?(?:ยัง)?(?:ขาด|ไม่มี|ไม่(?:ได้)?ส่ง|ค้างส่ง)(?:สำเนา)?(บัตรประชาชน|ทะเบียนบ้าน|สลิปเงินเดือน|สเตทเม้?น(?:ท์|ต์)|statement|รายการเดินบัญชี)(?:มา)?$/i)
+    if (m) return { kind: 'findocswho', doc: docWord(m[1]) } }
   if (isFinDocsWho(q) || /^(?:มี)?(?:ใคร|ลูกค้าคนไหน|คนไหน)(?:ที่)?ยังไม่(?:ได้)?ส่ง(?:สำเนา)?(?:บัตรประชาชน|ทะเบียนบ้าน|สลิปเงินเดือน|สเตทเม้?นท์|statement|เอกสารไฟแนนซ์)(?:มา)?$/i.test(z)) return { kind: 'findocswho' }
   // (v1.0.2887) หาเอกสารจากคำ · ลบ/ยกเลิกเอกสารล่าสุด · อ่านไม่ออก · ช่วงสัปดาห์/เดือน · โปรที่โยนบันทึกหรือยัง · ราคาใหม่
   { const m = z.match(/^(?:ช่วย|ขอ)?(?:หา|ค้นหา|ค้น)(?:เอกสาร|ประกาศ|ไฟล์|หนังสือเวียน)(?:ที่)?(?:เรื่อง|เกี่ยวกับ|พูดถึง)?(.{2,30})$/) || z.match(/^(?:มี)?(?:เอกสาร|ประกาศ|หนังสือเวียน)(?:ที่)?(?:เรื่อง|เกี่ยวกับ|พูดถึง)(.{2,30}?)(?:ไหม|มั้ย|อยู่ไหน|ว่ายังไง|ว่าไง)?$/)

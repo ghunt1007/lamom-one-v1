@@ -20,10 +20,41 @@ const dm = ymd => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`
 const dmyOf = ymd => dmy(ymd)
 const dow = ymd => DOW[new Date(ymd + 'T00:00:00Z').getUTCDay()]
 
-// คืน null ถ้าไม่ใช่ · { mode: 'tomorrow' | 'week' }
+// (v1.0.2951) นัดตามวันที่/ช่วง: "นัด 31/12" · "วันที่ 31 มีนัดไหม" · "ปีใหม่มีนัดใครไหม" · "นัดเดือนหน้า"
+const SPAN = '(?:วันที่)?(\\d{1,2})(?:/(\\d{1,2})(?:/\\d{2,4})?)?|((?:ช่วง|วันหยุด)*(?:ปีใหม่|สิ้นปี))|(เดือนหน้า)'
+const SP1 = new RegExp(`^(?:ขอดู|ดู|เช็ค|เช็ก)?(?:ตารางนัด|ตารางงาน|นัดหมาย|นัด|คิว)(?:ของ)?(?:ฉัน|ผม|หนู|เรา)?(?:ช่วง)?(?:${SPAN})(?:มี(?:ใคร|อะไร|กี่คน|กี่นัด))?$`)
+const SP2 = new RegExp(`^(?:${SPAN})(?:ฉัน|ผม|หนู|เรา)?มี(?:นัด|คิว)(?:กับ)?(?:ใคร|อะไร|กี่คน|กี่นัด|ไหน)?(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า)?$`)
+export function parseSpanAsk(q) {
+  const z = String(q || '').replace(/[?？\s]+/g, '').replace(/(?:บ้าง|ครับ|ค่ะ|คะ)+$/, '')
+  if (!z || z.length > 40) return null
+  const m = z.match(SP1) || z.match(SP2)
+  if (!m) return null
+  if (m[3]) return { mode: 'span', newYear: true }
+  if (m[4]) return { mode: 'span', nextMonth: true }
+  const day = Number(m[1]), month = m[2] ? Number(m[2]) : 0
+  if (day < 1 || day > 31 || month > 12 || (m[2] && !month) || (!m[2] && !z.includes('วันที่'))) return null
+  return { mode: 'span', day, ...(month ? { month } : {}) }
+}
+/** ช่วงวันของคำถาม → { from, to, label } */
+export function spanRange(spec, today) {
+  const y = Number(today.slice(0, 4)), mo = Number(today.slice(5, 7)), p = n => String(n).padStart(2, '0')
+  const last = (yy, mm) => new Date(Date.UTC(yy, mm, 0)).getUTCDate()
+  if (spec.newYear) { const yy = today.slice(5) <= '01-03' ? y - 1 : y; return { from: `${yy}-12-30`, to: `${yy + 1}-01-03`, label: 'ช่วงปีใหม่' } }
+  const ny = mo === 12 ? y + 1 : y, nm = mo === 12 ? 1 : mo + 1
+  if (spec.nextMonth) return { from: `${ny}-${p(nm)}-01`, to: `${ny}-${p(nm)}-${p(last(ny, nm))}`, label: 'เดือนหน้า' }
+  let yy = y, mm = spec.month || mo
+  if (!spec.month && spec.day < Number(today.slice(8, 10))) { yy = ny; mm = nm }
+  else if (spec.month && mo - spec.month >= 6) yy = y + 1 // ถาม 5/1 ตอนปลายปี = ปีหน้า
+  else if (spec.month && spec.month - mo >= 9) yy = y - 1
+  const d = `${yy}-${p(mm)}-${p(Math.min(spec.day, last(yy, mm)))}`
+  return { from: d, to: d, label: 'วันที่' }
+}
+
+// คืน null ถ้าไม่ใช่ · { mode: 'tomorrow' | 'week' | 'nextweek' | 'span' }
 export function parseAheadSpec(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '').replace(/\s*(?:บ้าง|ครับ|ค่ะ|คะ)+$/, '').trim()
   if (!s || s.length > 60) return null
+  { const sp = parseSpanAsk(s); if (sp) return sp }
   // (v1.0.1118) "ช่วยสรุปลูกค้าที่ต้องตามสัปดาห์นี้" = นัดติดตามล่วงหน้า
   const fu = s.match(new RegExp('^(?:ช่วย)?\\s*(?:สรุป|ดู|ขอดู)?\\s*(?:ลูกค้า|นัด)\\s*(?:ที่)?\\s*(?:ฉัน|ผม|หนู|เรา)?\\s*(?:ต้อง|ควร)\\s*(?:ตาม|โทร)(?:หา)?\\s*' + WHEN + '$'))
   if (fu) return { mode: modeOf(fu[1]) }
@@ -34,13 +65,14 @@ export function parseAheadSpec(q) {
 }
 const modeOf = w => w === 'พรุ่งนี้' ? 'tomorrow' : /^(?:สัปดาห์|อาทิตย์)หน้า$/.test(w) ? 'nextweek' : 'week'
 
-export function aheadStats({ customers = [], followups = [], bookings = [], today, mode = 'week' }) {
+export function aheadStats({ customers = [], followups = [], bookings = [], today, mode = 'week', spec = null }) {
   const vis = new Map(), byBooking = new Map()
   customers.forEach(c => { if (!c || c.deleted) return; vis.set(c.id, c); if (c.bookingId) byBooking.set(c.bookingId, c) })
   // (v1.0.1118) สัปดาห์หน้า = จันทร์–อาทิตย์ถัดไป
   const dw = new Date(today + 'T00:00:00Z').getUTCDay()
-  const from = mode === 'tomorrow' ? addDays(today, 1) : mode === 'nextweek' ? addDays(today, ((8 - dw) % 7) || 7) : today
-  const to = mode === 'tomorrow' ? from : addDays(from, 6)
+  const span = mode === 'span' && spec ? spanRange(spec, today) : null
+  const from = span ? span.from : mode === 'tomorrow' ? addDays(today, 1) : mode === 'nextweek' ? addDays(today, ((8 - dw) % 7) || 7) : today
+  const to = span ? span.to : mode === 'tomorrow' ? from : addDays(from, 6)
   const pend = followups.filter(f => f && !f.deleted && f.status === 'pending' && vis.has(f.customerId) && isDate(f.dueDate))
   const bks = bookings.filter(b => b && !b.deleted && (byBooking.has(b.id) || vis.has(b.customerId)) && (isOpenBooking(b) || b.status === 'ตัดตัวเลขรอส่งมอบ') && isDate(b.deliveryDate))
   const custName = f => { const c = vis.get(f.customerId); return [c?.firstName, c?.lastName].filter(Boolean).join(' ') || f.customerName || 'ลูกค้า' }
@@ -50,7 +82,7 @@ export function aheadStats({ customers = [], followups = [], bookings = [], toda
     days.push({ date: d, followups: fu.length, fuNames: fu.map(custName), deliveries: dl.length, delivNames: dl.map(b => b.custName || b.customerName || 'ลูกค้า') })
   }
   return {
-    mode, from, to, days,
+    mode, from, to, days, label: span?.label || '',
     followups: days.reduce((t, x) => t + x.followups, 0), deliveries: days.reduce((t, x) => t + x.deliveries, 0),
     overdue: pend.filter(f => f.dueDate.slice(0, 10) < today).length,
   }
@@ -60,7 +92,8 @@ const some = (list, n) => list.slice(0, n).join(', ') + (list.length > n ? ` +${
 
 export function aheadBriefText(s) {
   const tm = s.mode === 'tomorrow'
-  const lines = [tm ? `🗓️ งานพรุ่งนี้ ${dow(s.from)} ${dmyOf(s.from)}` : `🗓️ งาน${s.mode === 'nextweek' ? 'สัปดาห์หน้า' : ' 7 วันข้างหน้า'} ${dmyOf(s.from)} – ${dmyOf(s.to)}`]
+  const one = s.mode === 'span' && s.from === s.to, span = s.mode === 'span'
+  const lines = [span ? `🗓️ นัด${s.label} ${one ? dmyOf(s.from) : `${dmyOf(s.from)} – ${dmyOf(s.to)}`}` : tm ? `🗓️ งานพรุ่งนี้ ${dow(s.from)} ${dmyOf(s.from)}` : `🗓️ งาน${s.mode === 'nextweek' ? 'สัปดาห์หน้า' : ' 7 วันข้างหน้า'} ${dmyOf(s.from)} – ${dmyOf(s.to)}`]
   if (tm) {
     const d = s.days[0]
     lines.push(d.followups ? `📞 นัดติดตาม ${d.followups} นัด — ${some(d.fuNames, 6)}` : '📞 ยังไม่มีนัดติดตาม')
@@ -72,11 +105,11 @@ export function aheadBriefText(s) {
       lines.push(`• ${dow(d.date)} ${dm(d.date)} — ${parts.join(' · ')}`)
     })
     const free = s.days.filter(d => !d.followups && !d.deliveries)
-    if (free.length && free.length < s.days.length) lines.push(`🟢 วันว่าง: ${free.map(d => `${dow(d.date)} ${dm(d.date)}`).join(', ')}`)
+    if (!one && s.label !== 'เดือนหน้า' && free.length && free.length < s.days.length) lines.push(`🟢 วันว่าง: ${free.map(d => `${dow(d.date)} ${dm(d.date)}`).join(', ')}`)
   }
   if (s.overdue) lines.push(`⚠️ ยังมีนัดเลยกำหนดค้างอยู่ ${s.overdue} นัด`)
   const tip = s.overdue ? 'เคลียร์นัดที่เลยกำหนดก่อน งานข้างหน้าจะไม่ทับกัน'
-    : !s.followups && !s.deliveries ? (tm ? 'พรุ่งนี้ยังว่าง — นัดลูกค้า HOT หรือหาลีดใหม่ได้เลย' : `${s.mode === 'nextweek' ? 'สัปดาห์หน้า' : 'สัปดาห์นี้'}ยังไม่มีนัด — เริ่มนัดลูกค้าที่ยังไม่มีนัด`)
+    : !s.followups && !s.deliveries ? (span ? 'ช่วงนี้ยังไม่มีนัด นัดลูกค้าไว้ล่วงหน้าได้เลย' : tm ? 'พรุ่งนี้ยังว่าง — นัดลูกค้า HOT หรือหาลีดใหม่ได้เลย' : `${s.mode === 'nextweek' ? 'สัปดาห์หน้า' : 'สัปดาห์นี้'}ยังไม่มีนัด — เริ่มนัดลูกค้าที่ยังไม่มีนัด`)
     : s.deliveries ? 'เช็กรถและเอกสารส่งมอบให้พร้อมล่วงหน้า 1 วัน' : ''
   if (tip) lines.push(`💡 ${tip}`)
   return lines.join('\n')

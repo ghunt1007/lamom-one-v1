@@ -368,7 +368,7 @@ export async function loadAheadBrief(q, customersPromise) {
     listDocs('followups', [...companyScopeFilters(), ...followupWindowFilters(today)], 'dueDate', 'asc', 2000).catch(() => []),
     listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc').catch(() => []),
   ])
-  const st = ab.aheadStats({ customers, followups, bookings, today, mode: spec.mode })
+  const st = ab.aheadStats({ customers, followups, bookings, today, mode: spec.mode, spec })
   return { text: ab.aheadBriefText(st), next: ab.aheadFollowUps(st), go: { path: '/calendar', label: '🗓️ เปิดปฏิทินงาน' } }
 }
 
@@ -1064,7 +1064,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = { n: 1, text: shopLocationText({ name, address, phone: String(p.phone || '').trim(), map: address.length >= 8 ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${name} ${address}`.trim().slice(0, 250)) : '' }) }
   } else if (spec.kind === 'findocswho') {
     const [{ finDocsWhoAnswer }, apps] = await Promise.all([import('./docAsk.js'), listDocs('finance_applications', f, 'createdAt', 'desc', 500).catch(() => [])])
-    res = finDocsWhoAnswer(apps.filter(a => mine(a.salesperson, a)), { ready: !!spec.ready, today })
+    res = finDocsWhoAnswer(apps.filter(a => mine(a.salesperson, a)), { ready: !!spec.ready, today, doc: spec.doc || '' })
   } else if (spec.kind === 'docask') {
     const [{ docAskAnswer }, { DOC_CATEGORIES }, { getState }] = await Promise.all([import('./docAsk.js'), import('./docReader.js'), import('../core/store.js')])
     const u = getState('user') || {}, boss = vis.unrestricted || vis.companyOnly
