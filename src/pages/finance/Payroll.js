@@ -376,7 +376,7 @@ export default async function PayrollPage(container) {
       const pending = staffList.filter(s => s.status === 'pending' && netPay(s) >= 0)
       if (neg.length) showToast(`⚠️ ข้าม ${neg.length} คนที่ยอดสุทธิติดลบ (${neg.map(s => s.name).join(', ')}) — กด ✏️ แก้ยอดก่อน`, 'warning')
       if (!pending.length) { if (!neg.length) showToast('จ่ายครบแล้ว', 'success'); return }
-      if (!await confirmDialog({ title: 'จ่ายเงินเดือน', message: `ยืนยันจ่ายเงินเดือน ${pending.length} คน รวม ${formatCurrency(pending.reduce((a,s)=>a+netPay(s),0))}?`, confirmText: 'ยืนยัน' })) return
+      if (!await confirmDialog({ title: 'จ่ายเงินเดือน', message: `ยืนยันจ่ายเงินเดือน ${pending.length} คน รวม ${formatCurrency(pending.reduce((a,s)=>a+netPay(s),0))}?${(v => v.length ? `<br><br>🔍 ${v.length} คนยอดต่างจากเดือนก่อนเกิน 20%: ${v.slice(0, 3).map(x => `${escHtml(x.name)} (${x.diff > 0 ? '+' : '−'}${formatCurrency(Math.abs(x.diff))})`).join(', ')}${v.length > 3 ? ' …' : ''} — ตรวจแล้วใช่ไหม` : '')(variance())}${taxMissing().length ? `<br>🧾 ${taxMissing().length} คนถึงเกณฑ์ภาษีแต่ยังไม่หัก ณ ที่จ่าย` : ''}`, confirmText: 'ยืนยัน' })) return
       // เดิมไม่ disable ปุ่มระหว่างรอบันทึก กดซ้ำเร็วๆหลังยืนยันจะยิง Promise.all 2 ชุดซ้อนกัน สร้างรายการ
       // จ่ายเงินเดือนซ้ำให้พนักงานคนเดียวกันได้
       btn.disabled = true
