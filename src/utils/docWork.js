@@ -3,7 +3,7 @@
 import { dmy } from './format.js'
 import { isCancelled } from './bookingStatus.js'
 import { quotesByCustomer } from './customerSalesLines.js'
-import { docsFor, docsProgress, finAppPrefillFromDoc, pickFinApp } from './finDocList.js'
+import { docsFor, docsProgress, finAppPrefillFromDoc, finDocsReady, pickFinApp } from './finDocList.js'
 
 const full = c => [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || c.nickname || 'ลูกค้า'
 const baht = v => '฿' + Math.round(Number(v) || 0).toLocaleString('en-US')
@@ -16,6 +16,9 @@ export function docWorkAsk(q = '') {
   const s = String(q).replace(/\s+/g, '').replace(/[?？]+$/, '').replace(/(?:ครับ|คับ|ค่ะ|คะ|บ้าง|หน่อย|มีใคร|นะ)+$/, '')
   if (s.length < 8 || s.length > 50) return null
   if (/^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน)?|คนไหน)(?:บ้าง)?(?:ที่)?(?:ส่ง|โยน|ให้)เอกสาร(?:มา)?(?:แล้ว)?(?:แต่)?(?:ก็)?(?:ยัง)?ไม่(?:ได้)?(?:จอง|ทำใบจอง)(?:รถ)?$/.test(s)) return { kind: 'docwork', m: 'nobook' }
+  // (v1.0.2989)
+  if (/^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน)?|คนไหน)(?:บ้าง)?(?:ที่)?(?:เอกสาร)?พร้อม(?:จะ)?(?:ยื่น|ส่ง)(?:เรื่อง)?(?:ไฟแนนซ์|แบงก์|แบงค์|ธนาคาร|กู้)(?:ได้)?(?:แล้ว|เลย)?$/.test(s)) return { kind: 'docwork', m: 'ready' }
+  if (/^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน)?|คนไหน)(?:ที่)?(?:ส่ง|โอน)(?:สลิป|เงินจอง|เงิน)(?:มา)?(?:แล้ว)?(?:แต่)?(?:ยัง)?ไม่(?:ได้)?(?:มี|ทำ|ออก)ใบจอง$/.test(s)) return { kind: 'docwork', m: 'slip' }
   if (/^(?:วันนี้|ตอนนี้)?(?:มี)?(?:งาน(?:ต่อ)?(?:จาก|เรื่อง)|งาน)เอกสาร(?:ที่)?(?:ค้าง|วันนี้)?(?:มีอะไร|ทำอะไรต่อ|ต้องทำต่อ|ต้องทำอะไรต่อ|ต้องทำอะไร|ต้องทำ)?(?:วันนี้)?$/.test(s)
     || /^(?:วันนี้|ตอนนี้)?(?:มี)?เอกสาร(?:อะไร|ไหน|ใคร|ที่โยน(?:มา|ไป)?|ที่อ่าน)?(?:แล้ว)?(?:ที่)?(?:ต้อง|ควร|รอ)(?:ทำต่อ|ทำอะไรต่อ|ตามต่อ|จัดการ(?:ต่อ)?|ทำ)(?:วันนี้)?$/.test(s)) return { kind: 'docwork', m: 'todo' }
   return null
@@ -64,6 +67,12 @@ export function docWorkAnswer(data, { m = 'nobook', today = '', mine = () => tru
   const my = m === 'todo' ? (data.docs || []).filter(d => d && !d.deleted && mine(d)) : []
   const unsaved = my.filter(d => d.status === 'read' && dayOf(d.createdAt) >= day3).length
   const loose = my.filter(d => d.status === 'saved' && person(d.category) && !d.savedTo?.customerId && dayOf(d.createdAt) >= day3).length
+  if (m === 'ready' || m === 'slip') {
+    const drafts = m === 'ready' ? finDocsReady((data.apps || []).filter(a => (data.customers || []).some(c => c && c.id === a?.customerId)), today) : []
+    const x = rows.filter(r => m === 'slip' ? r.slip : r.step === 'finance'), n = x.length + drafts.length
+    if (!n) return { n: 0, text: m === 'slip' ? '✅ สลิปที่โยนไว้มีใบจองครบทุกคน' : '📄 ยังไม่มีใครที่เอกสารครบรอยื่น\n💡 ถาม "ใครยังขาดเอกสาร" ดูคนที่ใกล้ครบ' }
+    return { n, text: [m === 'slip' ? `💸 ส่งสลิปแล้วแต่ยังไม่มีใบจอง ${n} คน` : `🏦 เอกสารครบ พร้อมยื่นไฟแนนซ์ ${n} คน`, ...drafts.slice(0, max).map(({ a }) => `• ${a.custName || 'ลูกค้า'}${a.bank ? ` · ${a.bank}` : ''}\n   เปิดใบยื่นไว้แล้ว กดส่งไฟแนนซ์ในแอปได้เลย`), ...x.slice(0, max).map(r => `• ${r.name}${r.c.phone ? ` · ${r.c.phone}` : ''}\n   ${r.text}\n   👉 พิมพ์: ${r.cmd}`)].join('\n') }
+  }
   const l = m === 'todo' ? rows.filter(r => r.step !== 'wait') : rows
   const own = [...(unsaved ? [`📥 อ่านแล้วยังไม่บันทึก ${unsaved} ใบ พิมพ์: เอกสารไหนยังไม่บันทึก`] : []), ...(loose ? [`🔗 ยังไม่รู้เจ้าของ ${loose} ใบ พิมพ์: เอกสารไหนยังไม่ผูกลูกค้า`] : [])]
   if (!l.length && !own.length) return { n: 0, text: m === 'todo' ? '✅ ไม่มีงานค้างจากเอกสารที่โยนไว้' : '✅ ไม่มีลูกค้าที่ส่งเอกสารแล้วค้างอยู่โดยยังไม่จอง (60 วัน)' }
