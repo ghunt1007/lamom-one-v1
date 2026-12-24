@@ -13,6 +13,9 @@ import { custWorkAnswer } from '../src/utils/custWork.js'
 import { stockCountAnswer, demoCarAnswer } from '../src/utils/stockCountAsk.js'
 import { bookingTargets, bookingListIntro, bookingListCommands } from '../src/utils/bookingQuestions.js'
 import * as more from '../src/utils/moreAsk.js'
+import { pickVehicle } from '../src/utils/quoteCopy.js'
+import { carWanted } from '../src/utils/carWanted.js'
+import { AFFORD_PCT, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import * as oq from '../src/utils/opsQuestions.js'
 import { custGroupAnswer } from '../src/utils/custGroupAsk.js'
 import { oldCarAnswer } from '../src/utils/oldCarAsk.js'
@@ -157,6 +160,9 @@ export const LINE_OPS = {
   deposits: { cols: B, run: d => oq.depositsAnswer(d.bookings) },
   upgrade: { cols: B, run: (d, o, today) => oq.upgradeAnswer(d.bookings, { today }) },
   // (v1.0.2959)
+  findraft: { cols: { finance_applications: null }, run: (d, o, today, { mine }) => more.finDraftAnswer(d.finance_applications.filter(a => !a.salesperson || mine(a, 'salesperson')), today) },
+  finsent: { cols: { finance_applications: null }, run: (d, o, today, { mine }) => more.finSentAnswer(d.finance_applications.filter(a => !a.salesperson || mine(a, 'salesperson')), { day: o.day, today }) },
+  canafford: { cols: C, catalog: true, run: (d, o, today, { catalog }) => more.canAffordAnswer(d.customers, { no: o.no, priceOf: c => pickVehicle(catalog, carWanted(c))?.price, pct: AFFORD_PCT, rate: DEFAULT_RATE }) },
   usedcars: { cols: { used_cars: null }, run: (d, o, today) => more.usedCarsAnswer(d.used_cars, { today, month: !!o.month }) },
   commrule: { cols: { commission_rules: null }, run: (d, o) => more.commRuleAnswer(d.commission_rules, { units: o.units || 0 }) },
   referpay: { cols: { referrals: null, bookings: null }, run: d => more.referPayAnswer(d.referrals, d.bookings) },
@@ -208,6 +214,6 @@ export function lineOpsAnswer(kind, o, raw, today, mine, q = '') {
     const live = (raw?.[col] || []).filter(r => r && !r.deleted)
     data[col] = who ? live.filter(r => mine(r, who)) : live
   }
-  const res = d.run(data, o || {}, (o && o.asOf) || today, { mine, q })
+  const res = d.run(data, o || {}, (o && o.asOf) || today, { mine, q, catalog: raw?.catalog || [] })
   return res && res.text ? oq.asOfText(res.text, o) : null
 }

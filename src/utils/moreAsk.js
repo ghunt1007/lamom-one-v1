@@ -1,6 +1,7 @@
 // (v1.0.2959) คำถามที่ยังไม่มีคำตอบ: รถมือสองที่ขายได้ · อัตราค่าคอมของร้าน · ค่าแนะนำเพื่อน (LAMI + LINE) · ฟังก์ชันล้วน
 import { dmy } from './format.js'
 import { referralProgress } from './referralProgress.js'
+import { flatMonthly } from './installment.js'
 
 const MAX = 12
 const baht = n => '฿' + Math.round(Number(n) || 0).toLocaleString('en-US')
@@ -20,6 +21,10 @@ export function moreAsk(q = '') {
   if (n && new RegExp(`(?:${COMM}|ได้เงิน|ได้(?:เพิ่ม)?เท่า(?:ไหร่|ไร))`).test(s) && !/อีก/.test(s)) return { kind: 'commrule', units: Number(n[1]) }
   if (new RegExp(`^(?:อัตรา|เรท|ตาราง|กติกา)(?:${COMM})|^(?:${COMM})(?:ต่อคัน|คันละ|คิดยังไง|คิดอย่างไร|คิดแบบไหน|ขั้นบันได|กี่บาทต่อคัน)|^(?:${COMM})(?:รถ)?1คัน`).test(s)) return { kind: 'commrule' }
   if (/^(?:ขาย)?รถ?1คันได้(?:ค่า)?คอมเท่า(?:ไหร่|ไร)/.test(s)) return { kind: 'commrule', units: 1 }
+  // (v1.0.2960) ใบคำขอที่ยังไม่ส่งธนาคาร · วันนี้ส่งกี่เคส · ใครรายได้ไม่ถึงรุ่นที่อยากได้
+  if (/ใบ(?:ยื่น|คำขอ|สมัคร)(?:ไฟแนนซ์|สินเชื่อ|กู้)?/.test(s) && /ร่าง|ยังไม่(?:ได้)?(?:ส่ง|ยื่น)|ค้างส่ง|รอส่ง/.test(s)) return { kind: 'findraft' }
+  if (/^(?:วันนี้|เมื่อวาน|(?:สัปดาห์|อาทิตย์)นี้|เดือนนี้)?(?:เรา|ทีม|ฉัน)?(?:ส่ง|ยื่น)(?:เคส)?(?:ไฟแนนซ์|สินเชื่อ|เคส)?(?:ไป)?(?:แล้ว)?กี่(?:เคส|ราย|คน|ใบ)(?:วันนี้|เมื่อวาน|(?:สัปดาห์|อาทิตย์)นี้|เดือนนี้)?(?:แล้ว)?$/.test(s) && /ไฟแนนซ์|เคส|สินเชื่อ/.test(s)) return { kind: 'finsent', day: /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : /เดือน/.test(s) ? 'month' : 'today' }
+  { const m = s.match(/^(?:มี)?(?:ใคร|ลูกค้าคนไหน|คนไหน|ลูกค้า)(?:ที่)?(?:(รายได้|งบ|เงินเดือน)(ไม่|ยังไม่)?(?:ถึง|พอ)|(?:น่าจะ)?(?:ผ่อน|กู้)(ไม่)?(?:ไหว|ได้|ผ่าน))(?:ผ่อน|ออกรถ|ซื้อรถ|รุ่นที่สนใจ)?$/); if (m) return { kind: 'canafford', no: !!(m[2] || m[3]) } }
   if (/ค่าแนะนำ|รางวัลแนะนำ/.test(s) && /ใคร|ยังไม่(?:ได้)?จ่าย|ค้าง|รอจ่าย|ต้องจ่าย|จ่ายได้|กี่(?:คน|ราย)/.test(s)) return { kind: 'referpay' }
   if (/^(?:ลูกค้า)?(?:ใคร|คนไหน)แนะนำ(?:เพื่อน|ลูกค้า)(?:มา)?(?:เยอะ|มาก|บ่อย)(?:ที่)?สุด/.test(s) || /^(?:ลูกค้า)?(?:ใคร|คนไหน)(?:เคย)?แนะนำเพื่อน(?:มา)?$/.test(s)) return { kind: 'referrank' }
   return null
@@ -76,4 +81,34 @@ export function referRankAnswer(refs) {
   const list = [...by].sort((a, b) => b[1].n - a[1].n)
   if (!list.length) return { n: 0, text: '🤝 ยังไม่มีบันทึกการแนะนำเพื่อน\n📥 โยนใบแนะนำเพื่อนให้ AI อ่าน หรือกด + บันทึกการแนะนำ' }
   return { n: list.length, text: ['🤝 ลูกค้าที่แนะนำเพื่อนมากสุด', ...list.slice(0, 10).map(([k, o], i) => `${i + 1}. ${k} · แนะนำ ${o.n} คน${o.ok ? ` · จ่ายแล้ว ${o.ok}` : ''}`)].join('\n') }
+}
+
+// ---------- (v1.0.2960) ไฟแนนซ์ ----------
+const ymd = v => String(v?.toDate ? new Date(+v.toDate() + 7 * 36e5).toISOString() : v || '').slice(0, 10)
+/** ใบยื่นที่ยังเป็นร่าง = ยังไม่ส่งธนาคาร */
+export function finDraftAnswer(apps, today = '') {
+  const l = alive(apps).filter(a => a.status === 'draft').sort((a, b) => ymd(a.submittedDate).localeCompare(ymd(b.submittedDate)))
+  if (!l.length) return { n: 0, text: '✅ ไม่มีใบคำขอที่ค้างยังไม่ส่งธนาคาร' }
+  const days = a => { const d = ymd(a.submittedDate); return d && today ? Math.round((Date.parse(today) - Date.parse(d)) / 864e5) : 0 }
+  return { n: l.length, text: [`📤 ใบคำขอที่ยังไม่ส่งธนาคาร ${l.length} ราย`, ...l.slice(0, MAX).map(a => `• ${a.custName || 'ลูกค้า'} · ${a.bank || 'ยังไม่เลือกธนาคาร'}${a.vehicle ? ` · ${a.vehicle}` : ''}${days(a) > 0 ? ` · ค้าง ${days(a)} วัน` : ''}`), '💡 ส่งแล้วพิมพ์ "ชื่อลูกค้า + ส่งไฟแนนซ์แล้ว" หรือกด "📤 ส่งธนาคาร" ในหน้ายื่นไฟแนนซ์'].join('\n') }
+}
+export function finSentAnswer(apps, { day = 'today', today = '' } = {}) {
+  const back = n => new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10)
+  const from = day === 'yesterday' ? back(1) : day === 'week' ? back((new Date(today).getUTCDay() + 6) % 7) : day === 'month' ? today.slice(0, 8) + '01' : today, to = day === 'yesterday' ? from : today
+  const l = alive(apps).filter(a => !['draft', 'cancelled'].includes(a.status) && ymd(a.submittedDate) >= from && ymd(a.submittedDate) <= to)
+  const label = { today: 'วันนี้', yesterday: 'เมื่อวาน', week: 'สัปดาห์นี้', month: 'เดือนนี้' }[day], ok = l.filter(a => a.status === 'approved').length, no = l.filter(a => a.status === 'rejected').length
+  const draft = alive(apps).filter(a => a.status === 'draft').length, tail = draft ? [`📤 ยังเป็นร่าง ไม่ได้ส่งอีก ${draft} ราย`] : []
+  if (!l.length) return { n: 0, text: [`🏦 ${label}ยังไม่ได้ส่งเคสไฟแนนซ์`, ...tail].join('\n') }
+  return { n: l.length, text: [`🏦 ${label}ส่งเคสไฟแนนซ์ ${l.length} ราย · ✅ ผ่าน ${ok} · ❌ ไม่ผ่าน ${no} · ⏳ รอผล ${l.length - ok - no}`, ...l.slice(0, MAX).map(a => `• ${a.custName || 'ลูกค้า'}${a.bank ? ` · ${a.bank}` : ''}`), ...tail].join('\n') }
+}
+/** รายได้ลูกค้า เทียบค่างวดรุ่นที่สนใจ (ดาวน์ 20% 84 งวด) · priceOf(ลูกค้า) = ราคารุ่นที่สนใจ · pct = ผ่อนได้กี่ % ของรายได้ */
+export function canAffordAnswer(customers, { no = false, priceOf = () => 0, pct = 40, rate = 2.79 } = {}) {
+  const rows = alive(customers).filter(c => !c.isLost && !c.bookingId && Number(c.monthlyIncome) > 0).map(c => {
+    const price = Number(priceOf(c)) || 0, cap = Math.max(0, Math.round(c.monthlyIncome * pct / 100) - (Number(c.monthlyDebt) || 0)), monthly = price ? flatMonthly(price, 20, 84, rate).monthly : 0
+    return { c, price, cap, monthly, down: price ? Math.ceil((1 - cap * 84 / (price * (1 + rate * 7 / 100))) * 100) : 0 }
+  }).filter(r => r.price)
+  const l = rows.filter(r => no ? r.monthly > r.cap : r.monthly <= r.cap).sort((a, b) => no ? a.down - b.down : (a.monthly / a.cap) - (b.monthly / b.cap)), name = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.nickname || 'ลูกค้า'
+  const basis = `ℹ️ คิดที่ดาวน์ 20% 84 งวด ดอก ${rate}% ผ่อนไม่เกิน ${pct}% ของรายได้ — เฉพาะคนที่มีรายได้และรุ่นที่สนใจในระบบ (${rows.length} คน)`
+  if (!l.length) return { n: 0, text: [rows.length ? (no ? '✅ ทุกคนที่มีข้อมูลรายได้ ผ่อนรุ่นที่สนใจไหว' : '⚠️ ยังไม่มีใครที่รายได้ถึงรุ่นที่สนใจ') : '💼 ยังไม่มีลูกค้าที่มีทั้งรายได้และรุ่นที่สนใจ — โยนสลิปเงินเดือนหรือใบคำขอสินเชื่อให้ AI ระบบเติมให้เอง', ...(rows.length ? [basis] : [])].join('\n') }
+  return { n: l.length, text: [no ? `⚠️ รายได้ยังไม่ถึงรุ่นที่สนใจ ${l.length} คน (แก้ง่ายสุดก่อน)` : `✅ รายได้ผ่อนรุ่นที่สนใจไหว ${l.length} คน`, ...l.slice(0, MAX).map(r => `• ${name(r.c)} · ${r.c.interestedModel || ''} · ผ่อนไหว ${baht(r.cap)} / ค่างวด ${baht(r.monthly)}${no ? (r.cap > 0 && r.down <= 60 ? ` → ดาวน์ ${r.down}% ถึงจะไหว` : ' → เสนอรุ่นราคาต่ำลงหรือหาผู้กู้ร่วม') : ''}`), basis].join('\n') }
 }

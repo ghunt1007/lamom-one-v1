@@ -136,6 +136,7 @@ const RULES = [
   R(`${LAZY}\\s*(?:ทำงาน|ทำอาชีพ|อาชีพ|ประกอบอาชีพ)\\s*(?:อะไร|ที่ไหน)(?:อยู่)?`, 'job'),
   R(`(?:อาชีพ|รายได้)\\s*(?:ของ)?\\s*(?:ลูกค้า)?\\s*${LAZY}\\s*(?:คือ)?\\s*(?:อะไร|${MUCH})`, 'job'),
   R(`${LAZY}\\s*(?:ได้|มี)?\\s*เงินเดือน\\s*${MUCH}`, 'job'),
+  R(`${LAZY}\\s*(?:มี)?\\s*(?:ภาระ(?:หนี้|ผ่อน)?|หนี้(?:สิน)?|ผ่อนอื่น)\\s*(?:อยู่|เดือนละ|ต่อเดือน)?\\s*(?:${MUCH}|อะไร(?:อยู่)?|ไหม|มั้ย)`, 'job'), // (v1.0.2960)
   R(`${LAZY}\\s*(?:มี)?\\s*รายได้\\s*(?:ต่อเดือน|เดือนละ)?\\s*${MUCH}`, 'job'),
   R(`${LAZY}\\s*อายุ\\s*(?:${MUCH}|กี่ปี)(?:แล้ว)?`, 'birthday'),
   R(`(?:ขอ)?\\s*(?:อีเมล|อีเมล์|เมล|email|e-mail)\\s*(?:ของ)?\\s*(?:ลูกค้า)?\\s*${LAZY}`, 'email'),
@@ -193,7 +194,7 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   if (topic === 'match') return matchText
   if (topic === 'budget') return n(c.budget) ? `💵 งบ ${baht(c.budget)}` : '💵 ยังไม่มีงบในระบบ — พิมพ์บอกได้ เช่น "วิภางบ 8 แสน"'
   if (topic === 'want') { const w = [c.interestedVariant || c.interestedModel, c.interestedColor && `สี${String(c.interestedColor).replace(/^สี/, '')}`].filter(Boolean).join(' · '); return w ? `🚗 สนใจ ${w}${bk && !gone && carOf(bk) ? ` · จองแล้ว ${carOf(bk)}` : ''}` : bk && !gone && carOf(bk) ? `🚗 จอง ${carOf(bk)}` : '🚗 ยังไม่ระบุรุ่นที่สนใจ' }
-  if (topic === 'job') { const w = [String(c.occupation || '').trim(), n(c.monthlyIncome) ? `รายได้ ${baht(c.monthlyIncome)}/เดือน` : ''].filter(Boolean).join(' · '); return w ? `💼 ${w}` : '💼 ยังไม่มีอาชีพ/รายได้ในระบบ — โยนรูปสลิปเงินเดือนให้ AI ระบบเติมให้เอง' }
+  if (topic === 'job') { const w = [String(c.occupation || '').trim(), n(c.monthlyIncome) ? `รายได้ ${baht(c.monthlyIncome)}/เดือน` : '', n(c.monthlyDebt) ? `ผ่อนอย่างอื่นอยู่ ${baht(c.monthlyDebt)}/เดือน` : ''].filter(Boolean).join(' · '); return w ? `💼 ${w}` : '💼 ยังไม่มีอาชีพ/รายได้ในระบบ — โยนรูปสลิปเงินเดือนให้ AI ระบบเติมให้เอง' }
   if (topic === 'email') return String(c.email || '').trim() ? `✉️ ${c.email}` : '✉️ ยังไม่มีอีเมลในระบบ'
   if (topic === 'birthday') return day(c.birthDate) ? `🎂 วันเกิด ${dmy(day(c.birthDate))}${ageOf(day(c.birthDate), today)}` : '🎂 ยังไม่มีวันเกิดในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง'
   if (topic === 'idexp') { const e = day(c.idExpiry); return !e ? '🪪 ยังไม่มีวันหมดอายุบัตรในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง' : today && e < today ? `⚠️ บัตรประชาชนหมดอายุแล้ว ตั้งแต่ ${dmy(e)} — ขอบัตรใหม่ก่อนยื่นไฟแนนซ์` : `🪪 บัตรประชาชนใช้ได้ถึง ${dmy(e)}` }

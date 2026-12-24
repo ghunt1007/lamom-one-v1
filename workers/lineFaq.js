@@ -14,7 +14,7 @@ async function articles(env, token, runQuery) {
 }
 
 /** ข้อความนี้เกี่ยวกับคำตอบของร้านไหม (ยังไม่อ่านฐานข้อมูล) */
-export const faqKind = text => parseTeach(text) ? 'teach' : isFaqListAsk(text) ? 'list' : isShopQuestion(text) ? 'ask' : ''
+export const faqKind = text => parseTeach(text) ? 'teach' : isFaqListAsk(text) ? 'list' : isShopQuestion(text) || faqUnanswered(salesAlias(text)) ? 'ask' : ''
 
 export async function lineFaq(env, token, text, { isOwner = false, name = '', runQuery, today = '', now = new Date().toISOString() }) {
   const kind = faqKind(text)
