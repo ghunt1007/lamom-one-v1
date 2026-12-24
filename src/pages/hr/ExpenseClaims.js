@@ -171,19 +171,19 @@ export default async function ExpenseClaimsPage(container) {
           ${['all','sales','service','admin'].map(d => `<button class="btn btn-sm ${deptFilter===d?'btn-primary':'btn-secondary'} df-btn" data-d="${d}">${{all:'ทั้งแผนก',sales:'Sales',service:'Service',admin:'Admin'}[d]}</button>`).join('')}
         </div>
       </div>
-      <div class="card" style="padding:0;overflow:hidden">
-        <div class="table-wrap"><table class="table">
+      <div class="card tbl-cards-wrap" style="padding:0;overflow:hidden">
+        <div class="table-wrap"><table class="table tbl-cards">
           <thead><tr><th>วันที่</th><th>พนักงาน</th><th>หมวด</th><th>รายละเอียด</th><th class="text-right">จำนวน</th><th>ใบเสร็จ</th><th>สถานะ</th><th></th></tr></thead>
           <tbody>
             ${filtered.map(c => {
               const cat = CLAIM_CATS[c.cat] || { color: 'secondary', label: escHtml(c.cat || '-') }; const st = CLAIM_STATUS[c.status] || { color: 'secondary', label: escHtml(c.status || '-') }
               return `<tr>
-                <td style="font-size:0.8rem;white-space:nowrap">${formatDate(c.date)}</td>
+                <td style="font-size:0.8rem;white-space:nowrap;color:var(--text-muted)">${formatDate(c.date)}</td>
                 <td style="font-size:0.85rem;font-weight:600">${escHtml(c.staffName)}${c.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}</td>
                 <td><span class="badge badge-${cat.color}" style="font-size:0.67rem">${cat.label}</span></td>
                 <td style="font-size:0.82rem">${escHtml(c.desc)}${c.rejectReason?`<br><span style="color:var(--danger);font-size:0.72rem">${escHtml(c.rejectReason)}</span>`:''}</td>
-                <td class="text-right" style="font-weight:700">${formatCurrency(c.amount)}</td>
-                <td style="text-align:center">${c.receipt?'✅':''}</td>
+                <td class="text-right" style="font-weight:700" data-l="จำนวน">${formatCurrency(c.amount)}</td>
+                <td style="text-align:center"${c.receipt ? ' data-l="ใบเสร็จ"' : ''}>${c.receipt?'✅':'<span class="tbl-empty"></span>'}</td>
                 <td><span class="badge badge-${st.color}">${st.label}</span>${c.status === 'paid' && c.payrollMonth ? `<div style="font-size:0.66rem;color:var(--text-muted)">คืนพร้อมเงินเดือน ${escHtml(c.payrollMonth.slice(5, 7) + '/' + (+c.payrollMonth.slice(0, 4) + 543))}</div>` : c.status === 'approved' ? '<div style="font-size:0.66rem;color:var(--text-muted)">ยังไม่จ่าย = คืนพร้อมเงินเดือนรอบถัดไป</div>' : ''}</td>
                 <td>
                   <div style="display:flex;gap:4px">

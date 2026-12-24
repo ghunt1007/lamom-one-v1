@@ -89,8 +89,8 @@ export default async function StaffDocumentsPage(container) {
         </div>
 
         <!-- Docs table -->
-        <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse">
+        <div class="card tbl-cards-wrap" style="overflow-x:auto">
+          <table class="tbl-cards" style="width:100%;border-collapse:collapse">
             <thead>
               <tr style="border-bottom:1px solid var(--border);font-size:0.73rem;color:var(--text-muted)">
                 <th style="padding:8px 14px;text-align:left">พนักงาน</th>
@@ -112,7 +112,7 @@ export default async function StaffDocumentsPage(container) {
                     <div style="font-size:0.65rem;color:var(--text-muted)">อัปโหลด ${formatDate(d.uploaded)}</div>
                   </td>
                   <td style="padding:8px 10px;text-align:center"><span class="badge badge-${dt?.color ?? 'secondary'}" style="font-size:0.6rem">${dt?.icon ?? ''} ${dt?.label ?? '-'}</span></td>
-                  <td style="padding:8px 10px;text-align:center;font-size:0.73rem;color:var(--${es==='expired'?'danger':es==='expiring'?'warning':'text-muted'})">
+                  <td style="padding:8px 10px;text-align:center;font-size:0.73rem;color:var(--${es==='expired'?'danger':es==='expiring'?'warning':'text-muted'})" data-l="หมดอายุ">
                     ${d.expiry ? formatDate(d.expiry) + (es==='expired'?' ❗':es==='expiring'?' ⏰':'') : '—'}
                   </td>
                   <td style="padding:8px 10px;text-align:center">
