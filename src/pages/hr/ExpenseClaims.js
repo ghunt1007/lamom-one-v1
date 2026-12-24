@@ -184,7 +184,7 @@ export default async function ExpenseClaimsPage(container) {
                 <td style="font-size:0.82rem">${escHtml(c.desc)}${c.rejectReason?`<br><span style="color:var(--danger);font-size:0.72rem">${escHtml(c.rejectReason)}</span>`:''}</td>
                 <td class="text-right" style="font-weight:700">${formatCurrency(c.amount)}</td>
                 <td style="text-align:center">${c.receipt?'✅':''}</td>
-                <td><span class="badge badge-${st.color}">${st.label}</span></td>
+                <td><span class="badge badge-${st.color}">${st.label}</span>${c.status === 'paid' && c.payrollMonth ? `<div style="font-size:0.66rem;color:var(--text-muted)">คืนพร้อมเงินเดือน ${escHtml(c.payrollMonth.slice(5, 7) + '/' + (+c.payrollMonth.slice(0, 4) + 543))}</div>` : c.status === 'approved' ? '<div style="font-size:0.66rem;color:var(--text-muted)">ยังไม่จ่าย = คืนพร้อมเงินเดือนรอบถัดไป</div>' : ''}</td>
                 <td>
                   <div style="display:flex;gap:4px">
                     ${c.status === 'pending' && canApprove(c.staffName) ? `<button class="btn btn-xs btn-success approve-btn" data-id="${c.id}">อนุมัติ</button><button class="btn btn-xs btn-danger reject-btn" data-id="${c.id}">ปฏิเสธ</button>` : ''}

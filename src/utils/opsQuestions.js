@@ -91,7 +91,8 @@ export function myLinkAnswer({ uid = '', name = '', url = '' } = {}) {
 // (v1.0.1540) สรุปเงินเดือนของเดือน — นับจาก payroll_records ที่บันทึกในหน้าเงินเดือนเท่านั้น (ไม่เดาตัวเลข)
 export function payrollAnswer(records = [], { month = '', label = 'เดือนนี้' } = {}) {
   const rows = (records || []).filter(r => r && !r.deleted && (!month || r.month === month))
-  const net = r => (Number(r.base) || 0) + (Number(r.ot) || 0) + (Number(r.allowance) || 0) - (Number(r.deduction) || 0) - (Number(r.ssf) || 0)
+  // (v1.0.3020) ตรงกับหน้าเงินเดือน: หักวันลา/วันไม่ได้ทำงาน + งวดเงินกู้ · บวกเงินเบิกคืน
+  const net = r => (Number(r.base) || 0) + (Number(r.ot) || 0) + (Number(r.allowance) || 0) - (Number(r.deduction) || 0) - (Number(r.deductions) || 0) - (Number(r.loan) || 0) - (Number(r.ssf) || 0) + (Number(r.reimburse) || 0)
   if (!rows.length) return { n: 0, text: `💳 เงินเดือน${label}: ยังไม่มีการบันทึกในหน้าเงินเดือน — เปิดหน้าเงินเดือนแล้วกดบันทึก/จ่าย ระบบจึงจะสรุปให้ได้` }
   const paid = rows.filter(r => r.status === 'paid'), pend = rows.filter(r => r.status !== 'paid')
   const sum = a => a.reduce((t, r) => t + net(r), 0)
