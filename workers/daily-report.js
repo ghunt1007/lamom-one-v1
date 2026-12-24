@@ -47,6 +47,7 @@ import { FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { healStage } from '../src/utils/customerStage.js'
 import { officeAsk, officeAnswer, officeDeny, OFFICE_TOPICS } from '../src/utils/officeAsk.js'
 import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor } from './holidayHeadsUp.js'
+import { countLeaveDays, leaveTotals, weeklyOffOf, HALF_LABEL } from '../src/utils/leavePolicy.js'
 import { yearReviewText, yearEndPushLine, sellerYearLine, stockCountLine, oldYearStockLine } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
 import { DRIVE_SCOPE, handleSheetPull } from './sheet-pull.js'
@@ -2428,12 +2429,14 @@ async function handleLineWebhook(request, env, cors) {
         try {
           const [rows, staff] = await Promise.all([
             runQuery(env, accessToken, 'leave_requests', null, null, 1000, ['staff', 'type', 'from', 'to', 'days', 'status', 'deleted']),
-            runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'deleted']).catch(() => []),
+            runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'startDate', 'deleted']).catch(() => []),
           ])
           const key = notifyNorm(me.name)
           const st = (staff || []).find(x => x && !x.deleted && [x.nickname, x.firstName, [x.firstName, x.lastName].filter(Boolean).join(' ')].some(n => n && notifyNorm(n) === key))
           const names = [me.name, ...(st ? [st.nickname, st.firstName, [st.firstName, st.lastName].filter(Boolean).join(' ')] : [])]
-          reply = clipLine(myLeaveText(rows, names, todayBangkok()))
+          // (v1.0.3001) สิทธิ์ตามกฎหมาย/บริษัท (settings/leave_policy) + ลาพักร้อนตามอายุงาน
+          const policy = await readSettingsDoc(env, accessToken, 'leave_policy')
+          reply = clipLine(myLeaveText(rows, names, todayBangkok(), { totals: leaveTotals(policy, st?.startDate || '', +todayBangkok().slice(0, 4)) }))
         } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else reply = 'ℹ️ ลงทะเบียนชื่อก่อนครับ พิมพ์ "ลงทะเบียน ชื่อของคุณ"'
     } else if (cmd.type === 'mydisc') {
@@ -5216,7 +5219,7 @@ export function bareHelpText(kw, help = LINE_HELP_TEXT) {
   return lines.length ? ['พิมพ์แบบนี้ครับ:', ...lines].join('\n') : ''
 }
 const REQ_HELP = {
-  leave: '🏖 ขอลาทาง LINE พิมพ์แบบนี้:\n• ขอลาป่วย วันนี้ ไม่สบาย\n• ขอลากิจ พรุ่งนี้ ไปธุระ\n• ขอลาพักร้อน 20/12 ถึง 22/12 เที่ยว\n(ประเภท: ป่วย/กิจ/พักร้อน/ไม่รับค่าจ้าง · วัน: วันนี้/พรุ่งนี้/มะรืน/วว/ดด)\nดูวันลาคงเหลือ: พิมพ์ "ใบลาของฉัน"',
+  leave: '🏖 ขอลาทาง LINE พิมพ์แบบนี้:\n• ขอลาป่วย วันนี้ ไม่สบาย\n• ขอลากิจ พรุ่งนี้ ไปธุระ\n• ขอลากิจ พรุ่งนี้ ครึ่งเช้า ไปธนาคาร\n• ขอลาพักร้อน 20/12 ถึง 22/12 เที่ยว\n(ประเภท: ป่วย/กิจ/พักร้อน/ไม่รับค่าจ้าง · วัน: วันนี้/พรุ่งนี้/มะรืน/วว/ดด)\nดูวันลาคงเหลือ: พิมพ์ "ใบลาของฉัน"',
   ot: '⏱ ขอ OT ทาง LINE พิมพ์แบบนี้:\n• ขอ OT วันนี้ 2 ชม. เคลียร์งานส่งรถ\n• ขอ OT พรุ่งนี้ 3 ชม.\n• ขอ OT 10/12 1.5 ชม.\n(ครั้งละ 0.5–8 ชม.)',
   disc: '💰 ขออนุมัติส่วนลดทาง LINE พิมพ์แบบนี้:\n• ขอส่วนลด สมชาย S07 30000\n• ขอส่วนลด คุณวิภา DEEPAL S05 3หมื่น\n• วิภาขอส่วนลด 10000 (ไม่ใส่รุ่น = รุ่นที่ลูกค้าสนใจในแอป)\n(ชื่อลูกค้า รุ่น จำนวนเงิน · ราคา List จากแคตตาล็อก · เกิน 30% ขอในแอป)',
   lead: '🧲 เพิ่มลีดทาง LINE ต้องมีเบอร์หรือ LINE ID:\n• ลีดใหม่ สมชาย 0812345678 S07\n• ลีดใหม่ วิภา @vipa สนใจ S05 จากเฟส hot',
@@ -7206,18 +7209,34 @@ async function lineRequestOt(env, accessToken, cmd, name) {
 }
 
 // (v1.0.1822) ยื่นใบลาจาก LINE — ชื่อพนักงานตามทะเบียน (ถ้าหาเจอ) ไม่งั้นใช้ชื่อที่ลงทะเบียน LINE
+// (v1.0.3001) settings/<id> ของเจ้าของ (อ่านไม่ได้ = {} → ใช้ค่าตามกฎหมาย)
+async function readSettingsDoc(env, accessToken, id) {
+  try {
+    const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/settings/${id}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+    return res.ok ? docToObject(await res.json()) : {}
+  } catch { return {} }
+}
+
 async function lineRequestLeave(env, accessToken, cmd, name) {
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
-  const [staff, users] = await Promise.all([
-    runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'companyId', 'companyIds', 'deleted']).catch(() => []),
+  const [staff, users, holidays] = await Promise.all([
+    runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'companyId', 'companyIds', 'dept', 'weeklyOff', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'departments', 'deleted']).catch(() => []),
   ])
   const key = notifyNorm(name)
   const st = (staff || []).find(x => x && !x.deleted && [x.nickname, x.firstName, [x.firstName, x.lastName].filter(Boolean).join(' ')].some(n => n && notifyNorm(n) === key))
   const staffName = st ? [st.firstName, st.lastName].filter(Boolean).join(' ').trim() || name : name
   const companyId = staffCompanyFor(staff, name)
+  // (v1.0.3001) ไม่นับวันหยุดของฝ่ายตัวเอง + วันหยุดประจำสัปดาห์ (ลาครึ่งวัน = 0.5 ตามที่พิมพ์)
+  const dept = st?.dept || ''
+  if (!cmd.half) {
+    const c = countLeaveDays(cmd.from, cmd.to, holidays || [], dept, weeklyOffOf(st))
+    if (!c.days) return `ℹ️ ${dm(cmd.from)}${cmd.to !== cmd.from ? '–' + dm(cmd.to) : ''} เป็นวันหยุดของคุณอยู่แล้ว (${c.skipped.map(x => x.name).filter((v, i, a) => a.indexOf(v) === i).join(', ')}) ไม่ต้องยื่นลาครับ`
+    cmd = { ...cmd, days: c.days, skipped: c.skipped.length }
+  }
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
-  const rec = { staff: staffName, type: cmd.leaveType, from: cmd.from, to: cmd.to, days: cmd.days, reason: cmd.reason, status: 'pending', approvedBy: null, byUid: st?.uid || '', via: 'line', ...(companyId ? { companyId } : {}), createdAt: new Date().toISOString() }
+  const rec = { staff: staffName, ...(dept ? { dept } : {}), ...(cmd.half ? { half: cmd.half } : {}), type: cmd.leaveType, from: cmd.from, to: cmd.to, days: cmd.days, reason: cmd.reason, status: 'pending', approvedBy: null, byUid: st?.uid || '', via: 'line', ...(companyId ? { companyId } : {}), createdAt: new Date().toISOString() }
   const fields = Object.fromEntries(Object.entries(rec).map(([k, x]) => [k, toFsValue(x)]))
   const res = await fetch(`${base}/leave_requests?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) })
   if (!res.ok) return '⚠️ ส่งใบลาไม่สำเร็จ ลองใหม่ หรือยื่นในแอป (หน้า ลางาน)'
@@ -7238,7 +7257,7 @@ async function lineRequestLeave(env, accessToken, cmd, name) {
     }
   } catch {}
   const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4)
-  return `📤 ยื่นใบลาแล้ว: ${staffName} · ${{ sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', unpaid: 'ลาไม่รับค่าจ้าง' }[cmd.leaveType]} ${dm(cmd.from)}${cmd.to !== cmd.from ? '–' + dm(cmd.to) : ''} (${cmd.days} วัน)\nอนุมัติแล้วจะแจ้งกลับทาง LINE นี้`
+  return `📤 ยื่นใบลาแล้ว: ${staffName} · ${{ sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', unpaid: 'ลาไม่รับค่าจ้าง' }[cmd.leaveType]} ${dm(cmd.from)}${cmd.to !== cmd.from ? '–' + dm(cmd.to) : ''} (${cmd.days} วัน${cmd.half ? ' ' + HALF_LABEL[cmd.half] : ''}${cmd.skipped ? ` ไม่นับวันหยุด ${cmd.skipped} วัน` : ''})\nอนุมัติแล้วจะแจ้งกลับทาง LINE นี้`
 }
 
 // (v1.0.1821) สร้างคำขอส่วนลดจาก LINE แล้วแจ้งผู้จัดการ (ในแอป + LINE) · เจ้าของได้รหัสไว้ตอบ "อนุมัติ รหัส"

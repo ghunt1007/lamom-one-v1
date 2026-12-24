@@ -7,7 +7,7 @@ import { isFinancePassed, isCashBooking } from './finance.js'
 import { FINANCE_WAIT_DAYS } from './myDay.js'
 import { eventCalendarItems } from './marketingEvents.js'
 import { usedSteps, PREP_STEPS } from './deliveryPrep.js'
-import { LEAVE_TYPES, leaveCalendarDays } from './leavePolicy.js'
+import { LEAVE_TYPES, leaveCalendarDays, weeklyOffOf, daysLabel } from './leavePolicy.js'
 
 export const KINDS = {
   appt:      { icon: '🤝', label: 'นัดลูกค้า' },
@@ -169,15 +169,16 @@ export function buildWorkItems(src = {}, today) {
   eventCalendarItems(live(src.marketingEvents), today).forEach(add)
 
   // (v1.0.2997) วันลาพนักงาน (อนุมัติแล้ว + รออนุมัติ) — 1 รายการต่อวัน ไม่ลงวันที่ฝ่ายนั้นหยุดอยู่แล้ว · ทุกคนเห็นว่าใครไม่อยู่
-  const deptOf = new Map((src.staff || []).map(s => [String(`${s.firstName || ''} ${s.lastName || ''}`).replace(/\s+/g, ''), s.dept || '']))
+  const staffOf = new Map((src.staff || []).map(s => [String(`${s.firstName || ''} ${s.lastName || ''}`).replace(/\s+/g, ''), s]))
   live(src.leaves).forEach(l => {
-    const dept = l.dept || deptOf.get(String(l.staff || '').replace(/\s+/g, '')) || ''
+    const st = staffOf.get(String(l.staff || '').replace(/\s+/g, '')) || {}
+    const dept = l.dept || st.dept || ''
     const t = LEAVE_TYPES[l.type]
     const pend = l.status === 'pending'
-    leaveCalendarDays(l, src.holidays || [], dept).forEach(d => add({
+    leaveCalendarDays(l, src.holidays || [], dept, weeklyOffOf(st)).forEach(d => add({
       key: 'lv:' + l.id + ':' + d, kind: 'leave', date: d, time: '',
       title: `${l.staff || 'พนักงาน'} ${t ? t.short : 'ลา'}`, tag: pend ? '⏳ รออนุมัติ' : '',
-      sub: [dept, l.days ? `${l.days} วัน` : '', l.reason].filter(Boolean).join(' · '),
+      sub: [dept, l.days ? daysLabel(l) : '', l.reason].filter(Boolean).join(' · '),
       owner: '', phone: '', done: false, shared: true, nav: '/hr/leave', rec: l }))
   })
 

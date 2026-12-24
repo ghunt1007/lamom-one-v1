@@ -89,3 +89,40 @@ describe('workCalendar leave items', () => {
     expect(summarize(items, '2027-01-01').today).toBe(0)
   })
 })
+
+import { traditionalCount, traditionalByDept, leaveTotals, daysLabel, weeklyOffLabel } from './leavePolicy.js'
+import { parseLeaveRequest, myLeaveText, leaveNotice } from './leaveNotice.js'
+
+describe('v1.0.3001 weekly off / half day / 13 days', () => {
+  it('ไม่นับวันหยุดประจำสัปดาห์', () => {
+    // 2027-01-03 = อาทิตย์
+    const r = countLeaveDays('2027-01-02', '2027-01-04', [], 'ฝ่ายขาย', [0])
+    expect(r.days).toBe(2); expect(r.skipped[0]).toMatchObject({ date: '2027-01-03', weekly: true })
+    expect(leaveCalendarDays({ status: 'approved', from: '2027-01-02', to: '2027-01-04' }, [], '', [0])).toEqual(['2027-01-02', '2027-01-04'])
+    expect(weeklyOffLabel([3, 0])).toBe('พ, อา')
+  })
+  it('LINE ลาครึ่งวัน', () => {
+    expect(parseLeaveRequest('ขอลากิจ พรุ่งนี้ ครึ่งเช้า ไปธนาคาร', '2027-01-04')).toMatchObject({ type: 'personal', from: '2027-01-05', days: 0.5, half: 'am', reason: 'ไปธนาคาร' })
+    expect(parseLeaveRequest('ขอลาป่วย วันนี้ ครึ่งวันบ่าย', '2027-01-04')).toMatchObject({ days: 0.5, half: 'pm' })
+    expect(parseLeaveRequest('ขอลากิจ 05/01 ถึง 06/01 ครึ่งเช้า', '2027-01-04').days).toBe(2)
+    expect(daysLabel({ days: 0.5, half: 'pm' })).toBe('0.5 วัน (ครึ่งบ่าย)')
+    expect(leaveNotice({ type: 'sick', from: '2027-01-04', days: 0.5, half: 'am', staff: 'ก' }).title).toContain('0.5 วัน ครึ่งเช้า')
+  })
+  it('วันหยุดตามประเพณี 13 วันแยกฝ่าย', () => {
+    const hs = [
+      ...Array.from({ length: 12 }, (_, i) => ({ date: `2027-0${(i % 9) + 1}-1${i % 9}`, type: 'national' })),
+      { date: '2027-11-11', type: 'company', departments: ['ฝ่ายขาย'] },
+      { date: '2027-11-12', type: 'special' },
+      { date: '2026-11-12', type: 'national' },
+    ]
+    const n = new Set(hs.slice(0, 12).map(h => h.date)).size
+    expect(traditionalCount(hs, 2027, 'ฝ่ายขาย')).toBe(n + 1)
+    expect(traditionalByDept(hs, 2027, ['ฝ่ายบริการ'])[0].n).toBe(n)
+  })
+  it('ข้อความวันลาของฉันใช้สิทธิ์จริง', () => {
+    const t = myLeaveText([{ staff: 'ก ข', type: 'annual', status: 'approved', from: '2026-03-01', days: 1 }], ['ก ข'], '2026-12-24', { totals: leaveTotals({}, '2026-06-01', 2026) })
+    expect(t).toContain('ลาพักร้อน: ยังไม่ครบ 1 ปี ได้สิทธิ์ตั้งแต่ 01/06/2570')
+    expect(t).toContain('ลากิจ: ใช้ 0/3 วัน · เหลือ 3')
+    expect(myLeaveText([{ staff: 'ก', type: 'sick', status: 'approved', from: '2026-03-01', days: 1 }], ['ก'], '2026-12-24')).toContain('ลาป่วย: ใช้ 1/30 วัน · เหลือ 29')
+  })
+})

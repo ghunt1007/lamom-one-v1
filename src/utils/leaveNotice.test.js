@@ -73,7 +73,7 @@ describe('myLeaveText (v1.0.1823)', () => {
     ]
     const t = myLeaveText(rows, ['ชาย', 'สมชาย ใจดี'], '2026-12-06')
     expect(t).toContain('ลาป่วย: ใช้ 2/30 วัน · เหลือ 28')
-    expect(t).toContain('ลาพักร้อน: ใช้ 3/10 วัน · เหลือ 7')
+    expect(t).toContain('ลาพักร้อน: ใช้ 3/6 วัน · เหลือ 3')
     expect(t).toContain('รออนุมัติ 1')
     expect(t).toContain('20/12/2569–22/12/2569')
     expect(myLeaveText(rows, [], '2026-12-06')).toBe('')
@@ -142,6 +142,6 @@ describe('v1.0.2446 leave days split by year', () => {
   it('"ใบลาของฉัน" in January counts the New Year part of a leave filed in December', () => {
     const t = mlt([{ staff: 'วิภา', type: 'annual', status: 'approved', from: '2026-12-31', to: '2027-01-02', days: 3 }], ['วิภา'], '2027-01-05')
     expect(t).toContain('ปี 2570')
-    expect(t).toContain('ลาพักร้อน: ใช้ 2/10')
+    expect(t).toContain('ลาพักร้อน: ใช้ 2/6')
   })
 })
