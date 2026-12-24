@@ -4,6 +4,8 @@
 // 1 ชนิด = 1 ก้อนใน DOC_LINKS (คำสั่ง AI + ทำความสะอาด + แปลงเป็นข้อมูลของหน้านั้น + กันซ้ำ) — เพิ่มชนิดใหม่ = เพิ่มก้อนเดียว
 // ฟังก์ชันล้วน ใช้ทั้งเว็บ (DocReader.js) และ LINE (workers/lineDoc.js)
 import { openTradeOf, plateNo } from './usedTrade.js'
+import { loanNumbers, sameLoanApp, loanFill, custFill, loanHints } from './loanForm.js'
+import { finDocsCustomerText, occupationFromText } from './finDocList.js'
 import { receiptPlan, RECEIPT_FOR, PAY_BY } from './shopReceipt.js'
 import { faqRow, faqScore, faqOpen } from './shopFaq.js'
 import { POST_TYPES } from './dutyAsk.js'
@@ -65,6 +67,8 @@ const visitAt = (x, c) => new Date(`${x.date || c.today}T${x.time || '12:00'}:00
 const yesNo = v => v == null || looseText(v) === '' ? null : v === false || /^(?:false|no|0|ไม่|ถอน)/i.test(looseText(v)) ? false : looseYes(v) || /^ยินยอม|^รับ/.test(looseText(v)) ? true : null
 const consentsOf = (x, old = {}) => ({ service: true, ...Object.fromEntries([['marketing', x.marketing], ['analytics', x.analytics], ['third_party', x.thirdParty]].map(([k, v]) => [k, v == null ? !!old?.[k] : v])) })
 // ลูกค้าคนเดียวที่เบอร์ตรง หรือชื่อเต็มตรง (เบอร์ในใบกับในแฟ้มคนละเบอร์ = ไม่ใช่) · หลายคน = ไม่เดา
+// ราคาในแคตตาล็อก ใช้เมื่อใบคำขอไม่ได้เขียนราคารถ และชื่อรุ่นตรงตัวเดียว
+const loanPrice = (x, c) => { if (x.price || !x.model) return 0; const v = pickVehicle(c.catalog, x.model); return Number(v?.price) || 0 }
 function custOf(x, customers = []) {
   const live = (customers || []).filter(c => c && !c.deleted), tel = c => loosePhones(c.phone).phone
   const uniq = l => l.length === 1 ? l[0] : null
@@ -353,6 +357,23 @@ export const DOC_LINKS = {
     leadSource: 'referral',
     more: (x, c, rows, i) => [...(!x.refereePhone ? [`⚠️ ${x.referee} ไม่มีเบอร์ — ขอเบอร์จาก ${x.referrer} แล้วเพิ่มเป็นลีดเอง`] : []), ...(i === 0 && rows.some(r => !r.reward) ? ['💡 ในใบไม่ได้เขียนค่าแนะนำ ให้ผู้จัดการใส่ยอดก่อนจ่าย'] : [])],
     copy: ([x]) => `ขอบคุณคุณ${x.referrer.replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '')}มากครับที่แนะนำเพื่อนมา ทางเราจะติดต่อไปดูแลให้อย่างดี แล้วจะแจ้งความคืบหน้าให้ทราบครับ`, copyLabel: '📋 คัดลอกข้อความขอบคุณผู้แนะนำ',
+  },
+  loan_form: { // (v1.0.2960) ใบคำขอสินเชื่อที่ลูกค้ากรอก → ร่างใบยื่นไฟแนนซ์
+    icon: '📝', label: 'ใบคำขอสินเชื่อ / เช่าซื้อ ที่ลูกค้ากรอก', to: 'หน้ายื่นไฟแนนซ์ (ฉบับร่าง) + อาชีพ/รายได้ในแฟ้มลูกค้า',
+    ask: 'ใบสมัคร/ใบคำขอสินเชื่อรถยนต์หรือคำขอเช่าซื้อของธนาคาร/ไฟแนนซ์ ที่ลูกค้ากรอกข้อมูลเพื่อยื่นกู้ (ยังไม่มีผล) — ผลอนุมัติ/ไม่อนุมัติใช้ finance_result · สลิปเงินเดือน บัตรประชาชน statement ใช้ customer_doc',
+    shape: '[{"name":"ชื่อ-นามสกุลผู้ขอ","phone":"เบอร์มือถือ","bank":"ธนาคาร/ไฟแนนซ์","model":"ยี่ห้อ รุ่น รุ่นย่อย","price":ราคารถ,"down":เงินดาวน์เป็นบาท,"loan":ยอดจัด,"months":จำนวนงวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวด,"occupation":"อาชีพ","workplace":"ที่ทำงาน","income":รายได้ต่อเดือน,"debt":ภาระผ่อนอื่นต่อเดือน,"guarantor":"ชื่อผู้ค้ำ ถ้ามี","signed":true ถ้าเห็นลายเซ็นผู้ขอ false ถ้าช่องลายเซ็นว่าง null ถ้าไม่เห็นหน้านั้น}] ไม่เห็นใส่ 0 หรือ "" ห้ามใส่เลขบัตรประชาชน',
+    clean: raw => rowsOf(raw, 10).map(x => ({ name: t(x.name), phone: loosePhones(x.phone).phone, bank: t(x.bank, 60), model: t(x.model, 80), price: int(x.price), down: int(x.down), loan: int(x.loan), months: (n => n >= 6 && n <= 120 ? n : 0)(int(x.months)), rate: (n => n > 0 && n < 30 ? Math.round(n * 100) / 100 : 0)(looseNum(x.rate)), monthly: int(x.monthly), occupation: t(x.occupation, 60), workplace: t(x.workplace, 80), income: int(x.income), debt: int(x.debt), guarantor: t(x.guarantor), signed: x.signed == null ? null : looseYes(x.signed) })).filter(x => x.name || x.phone),
+    line: x => join(`📝 ${x.name || x.phone}`, x.bank, x.model, loanNumbers(x).loan > 0 && `ยอดจัด ${baht(loanNumbers(x).loan)}`, x.months > 0 && `${x.months} งวด`, x.occupation, x.income > 0 && `รายได้ ${baht(x.income)}`),
+    col: () => 'finance_applications', page: () => '/finance/application',
+    data: (x, c) => {
+      const m = custOf(x, c.customers), n = loanNumbers(x, loanPrice(x, c))
+      return { custName: x.name || x.phone, phone: x.phone || m?.phone || '', vehicle: x.model || m?.interestedModel || '', vehiclePrice: n.price, downPayment: n.down, loanAmount: n.loan, tenure: x.months, bank: x.bank, monthlyPayment: n.monthly, rate: x.rate, occupation: occupationFromText(x.occupation) || null, status: 'draft', submittedDate: c.today, approvedDate: null, note: join(x.workplace && `ที่ทำงาน ${x.workplace}`, x.guarantor && `ผู้ค้ำ ${x.guarantor}`, 'จากใบคำขอที่ลูกค้ากรอก'), documents: [], bookingId: m?.bookingId || null, customerId: m?.id || null, salesperson: m?.assignedTo || c.by || '' }
+    },
+    same: (x, o) => sameLoanApp(x, o), upd: (x, o, c) => loanFill(x, o, loanPrice(x, c)),
+    also: (x, c) => { const m = custOf(x, c.customers), patch = m ? custFill(x, m) : {}; return Object.keys(patch).length ? [{ col: 'customers', id: m.id, patch, before: Object.fromEntries(Object.keys(patch).map(k => [k, m[k] ?? null])) }] : [] },
+    leads: rows => rows.map(x => ({ name: x.name, phone: x.phone, lineId: '', model: x.model, note: `กรอกใบคำขอสินเชื่อ${x.bank ? ` ${x.bank}` : ''}แล้ว` })),
+    more: (x, c) => [...(custOf(x, c.customers) ? [] : [`👤 ${x.name || x.phone} ยังไม่มีในรายชื่อลูกค้า (หรือชื่อซ้ำหลายคน)`]), ...loanHints(x, loanPrice(x, c)), `📤 ส่งแล้วกด "ส่งธนาคาร" ในหน้ายื่นไฟแนนซ์ หรือพิมพ์ "${(x.name || 'ชื่อลูกค้า').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').split(' ')[0]}ส่งไฟแนนซ์แล้ว"`],
+    copy: rows => rows.length === 1 ? finDocsCustomerText(occupationFromText(rows[0].occupation), rows[0].name) : '', copyLabel: '📋 คัดลอกข้อความขอเอกสาร',
   },
   red_plate: { // (v1.0.2956) ทะเบียนคุมป้ายแดง → ใบจอง
     icon: '🟥', label: 'ทะเบียนคุมป้ายแดง / ใบรับป้ายแดง', to: 'ป้ายแดงในใบจองของลูกค้าคนนั้น (หน้าติดตามป้ายทะเบียน)',
@@ -672,7 +693,7 @@ export function cleanLinks(category, raw) {
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
 export const linkCols = r => [...new Set([...(r?.links || []).map(x => DOC_LINKS[r.category].col(x)), ...(DOC_LINKS[r?.category]?.cols || [])])].filter(c => c !== 'bookings') // ใบจองโหลดแยก (linkNeeds)
-export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log'].includes(r?.category), catalog: ['booking_change', 'discount_form'].includes(r?.category), bookings: ['shop_receipt', 'red_plate', 'car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
+export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log', 'loan_form'].includes(r?.category), catalog: ['booking_change', 'loan_form', 'discount_form'].includes(r?.category), bookings: ['shop_receipt', 'red_plate', 'car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {

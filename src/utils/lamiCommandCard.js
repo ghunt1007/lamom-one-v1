@@ -1009,6 +1009,12 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.hotBySellerAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'finpay') { // (v1.0.2909)
     res = (await import('./finPayDoc.js')).finPayAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), today)
+  } else if (['findraft', 'finsent'].includes(spec.kind)) { // (v1.0.2960)
+    const m = await import('./moreAsk.js'), apps = (await listDocs('finance_applications', f, 'submittedDate', 'desc', 1500).catch(() => [])).filter(a => !a.salesperson || mine(a.salesperson, a))
+    res = spec.kind === 'findraft' ? m.finDraftAnswer(apps, today) : m.finSentAnswer(apps, { day: spec.day, today })
+  } else if (spec.kind === 'canafford') {
+    const [m, { pickVehicle }, { carWanted }, { getVehicles }, { AFFORD_PCT, DEFAULT_RATE }] = await Promise.all([import('./moreAsk.js'), import('./quoteCopy.js'), import('./carWanted.js'), import('../data/vehicleDatabase.js'), import('./payQuestions.js')]), cat = getVehicles()
+    res = m.canAffordAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { no: spec.no, priceOf: c => pickVehicle(cat, carWanted(c))?.price, pct: AFFORD_PCT, rate: DEFAULT_RATE })
   } else if (['usedcars', 'commrule', 'referpay', 'referrank'].includes(spec.kind)) { // (v1.0.2959)
     const m = await import('./moreAsk.js'), [col, by] = { usedcars: ['used_cars', 'date'], commrule: ['commission_rules', 'name'] }[spec.kind] || ['referrals', 'submitDate'], rows = await listDocs(col, f, by, 'desc', 1000).catch(() => [])
     res = spec.kind === 'usedcars' ? m.usedCarsAnswer(rows, { today, month: !!spec.month }) : spec.kind === 'commrule' ? m.commRuleAnswer(rows, { units: spec.units || 0 })

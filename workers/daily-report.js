@@ -1559,6 +1559,7 @@ async function handleLineWebhook(request, env, cors) {
           // (v1.0.1681) ถามชื่อคนที่ไม่ใช่เซลส์ ("ลูกค้าของ<ชื่อที่ไม่มี>") → ตอบแบบคำถามที่ไม่เข้าใจ ไม่ใช่ตอบของทั้งร้าน
           if (cmd.spec?.who && isOwner && !head && !['apptday', 'custappt'].includes(cmd.kind)) throw Object.assign(new Error('noseller'), { noseller: true })
           if (cmd.spec?.who && !isOwner && !['apptday', 'custappt'].includes(cmd.kind) && !findSeller(cmd.q || '', [me.name])) throw Object.assign(new Error('locked'), { locked: true })
+          if (def.catalog) raw.catalog = await lineCatalog(env, accessToken).catch(() => [])
           const ans = lineOpsAnswer(cmd.kind, cmd.spec || {}, raw, todayBangkok(), mine, cmd.q || '')
           reply = clipLine(ans ? head + ans : 'ℹ️ ยังไม่มีข้อมูลสำหรับคำถามนี้ครับ')
         } catch (e) { if (e?.noseller) { cmd.type = 'none'; otherMessage = true } else if (e?.locked) { reply = '🔒 ดูได้เฉพาะของตัวเองครับ' } else { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' } }
@@ -2981,7 +2982,7 @@ export function parseLineCommand(text) {
   if (/^(?:ใคร|ใบจอง|ลูกค้า)?(?:ไฟแนนซ์|ไฟแนนท์|ไฟแนน|ผ่อน|กู้|ยื่น(?:ไฟแนนซ์)?)(?:ไม่ผ่าน|ไม่อนุมัติ|ตก)(?:บ้าง)?$|^(?:ไม่ผ่านไฟแนนซ์|finfail)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finfail' }
   if (/^(?:ไฟแนนซ์|รอไฟแนนซ์|ใครรอไฟแนนซ์|ลูกค้ารอไฟแนนซ์|ไฟแนนท์|รอเซ็น(?:ต์)?(?:สัญญา)?|finance)$/i.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
   // (v1.0.2118) "ใบยื่นไฟแนนซ์" / "ใครยื่นไฟแนนซ์บ้าง" / "ไฟแนนซ์รอผล" / "ไฟแนนซ์ค้าง"
-  if (/^(?:ใบ)?(?:ยื่น|สมัคร)?ไฟแนน(?:ซ์|ท์)(?:ที่)?(?:รอผล|ค้าง|ทั้งหมด|ยังไม่ออก(?:ผล)?)?(?:บ้าง)?$|^ใคร(?:ยื่น|ส่ง)ไฟแนน(?:ซ์|ท์)(?:ไป)?(?:แล้ว)?(?:บ้าง)?$|^ใบยื่นไฟแนน(?:ซ์|ท์)/.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
+  if (/^(?:ใบ)?(?:ยื่น|สมัคร)?ไฟแนน(?:ซ์|ท์)(?:ที่)?(?:รอผล|ค้าง|ทั้งหมด|ยังไม่ออก(?:ผล)?)?(?:บ้าง)?$|^ใคร(?:ยื่น|ส่ง)ไฟแนน(?:ซ์|ท์)(?:ไป)?(?:แล้ว)?(?:บ้าง)?$|^ใบยื่นไฟแนน(?:ซ์|ท์)(?!.*(?:ร่าง|ยังไม่(?:ได้)?ส่ง|รอส่ง|ค้างส่ง))/.test(t.replace(/\s+/g, ''))) return { type: 'finwait' }
   // (v1.0.1302) นัดส่งมอบ 7 วันข้างหน้า + ที่เลยวันนัดแล้วยังไม่ส่ง
   { const d = t.replace(/\s+/g, '').match(/^(?:นัด)?ส่งมอบ(วันนี้|พรุ่งนี้)$/); if (d) return { type: 'deliveries', day: d[1] === 'วันนี้' ? 'today' : 'tomorrow' } } // (v1.0.2875)
   if (/^(?:ส่งมอบ|นัดส่งมอบ|ค้างส่งมอบ|รอส่งมอบ|deliver(?:y|ies)?)$/i.test(t.replace(/\s+/g, ''))) return { type: 'deliveries' }

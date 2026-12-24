@@ -13,7 +13,7 @@ import { DOC_LINKS, linkCols, linkNeeds, linkPlan, linkDoneLines, linkMore, link
 export const canSaveLink = category => { const u = getState('user') || {}; return linkAllowed(category, getState('role') || u.role || '', u.extraGrants) }
 
 // หน้าที่แยกข้อมูลตามบริษัท (firestore.rules: canSeeCompanyDoc) ต้องส่งตัวกรองบริษัทไปด้วย
-const SCOPED = ['purchase_orders', 'recall_campaigns', 'service_appointments', 'shift_schedules', 'bank_transactions', 'leave_requests', 'recruitment_applicants', 'vehicle_orders', 'complaints', 'pdi', 'stock_audits', 'vehicle_warranties', 'vehicles', 'price_negotiations', 'trade_ins', 'commission_rules']
+const SCOPED = ['finance_applications', 'purchase_orders', 'recall_campaigns', 'service_appointments', 'shift_schedules', 'bank_transactions', 'leave_requests', 'recruitment_applicants', 'vehicle_orders', 'complaints', 'pdi', 'stock_audits', 'vehicle_warranties', 'vehicles', 'price_negotiations', 'trade_ins', 'commission_rules']
 
 /** โหลดของเดิมมาเทียบ (กันซ้ำ) + พนักงาน/ตำแหน่ง/ใบจองที่ต้องใช้ */
 export async function linkContext(r, { bookings = async () => [] } = {}) {
