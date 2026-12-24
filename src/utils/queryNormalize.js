@@ -1,6 +1,8 @@
 // (v1.0.1518) ทีมขายพิมพ์คำอังกฤษปนไทยบ่อย ("booking today", "test drive tomorrow", "who to call")
 // → แปลงคำอังกฤษที่รู้จักเป็นภาษาไทยก่อนส่งให้ตัวตอบทันทีของ LAMI (คำถามที่ไม่มีคำพวกนี้คืนค่าเดิม)
 // ฟังก์ชันล้วน · ไม่แตะชื่อรุ่นรถ (S07 / AION V / ATTO 3) เพราะแปลงเฉพาะคำที่อยู่ในรายการเท่านั้น
+import { howtoAsk } from './saleHowto.js'
+
 const MAP = [
   [/\bwho\s+(?:should\s+i|to)\s+call(?:\s+today)?\b/gi, 'วันนี้ควรโทรหาใคร'],
   // (v1.0.1656) ขั้นเตรียมส่งมอบ/ไฟแนนซ์เป็นภาษาอังกฤษ
@@ -120,7 +122,8 @@ export function lamiPhrase(s) {
 
 // (v1.0.2927) "จดไว้ว่าต้องสั่งฟิล์ม" / "เตือนพรุ่งนี้ 9 โมง ส่งเอกสาร" = งานส่วนตัว ใช้คำเดิมทั้งประโยค
 const isSelfRemind = q => !!parseSelfRemind(q, ymdBangkok(new Date()))
-export const normalizeQuery = q => isSelfRemind(q) ? String(q).trim() : lamiPhrase(nameJoinFix(normalizeWords(q)))
+// (v1.0.2993) "ซื้อสดใช้เอกสารอะไร" มีคำตอบพร้อมส่งอยู่แล้ว — เดิมถูกแปลงเป็น "ซื้อสดขาดเอกสารอะไร" แล้วหาคำตอบไม่เจอ
+export const normalizeQuery = q => isSelfRemind(q) || howtoAsk(q) ? String(q).trim() : lamiPhrase(nameJoinFix(normalizeWords(q)))
 // ข้อความที่จดเก็บไว้ ใช้คำเดิมของคนพิมพ์
 const noteText = q => /^\s*(?:จด|บันทึก|โน้ต|note|แจ้ง|ประกาศ|ตอบ)/i.test(String(q ?? ''))
 function normalizeWords(q) {
