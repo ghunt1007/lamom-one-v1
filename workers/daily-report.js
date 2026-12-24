@@ -47,7 +47,7 @@ import { FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { healStage } from '../src/utils/customerStage.js'
 import { officeAsk, officeAnswer, officeDeny, OFFICE_TOPICS } from '../src/utils/officeAsk.js'
 import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor } from './holidayHeadsUp.js'
-import { countLeaveDays, leaveTotals, weeklyOffOf, HALF_LABEL } from '../src/utils/leavePolicy.js'
+import { countLeaveDays, leaveTotals, weeklyOffOf, HALF_LABEL, leaveBalance, afterRequestLine } from '../src/utils/leavePolicy.js'
 import { yearReviewText, yearEndPushLine, sellerYearLine, stockCountLine, oldYearStockLine } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
 import { DRIVE_SCOPE, handleSheetPull } from './sheet-pull.js'
@@ -7294,7 +7294,7 @@ async function readSettingsDoc(env, accessToken, id) {
 async function lineRequestLeave(env, accessToken, cmd, name) {
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const [staff, users, holidays] = await Promise.all([
-    runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'companyId', 'companyIds', 'dept', 'weeklyOff', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'companyId', 'companyIds', 'dept', 'weeklyOff', 'startDate', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'users', null, null, 1000, ['role', 'displayName', 'active', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'departments', 'deleted']).catch(() => []),
   ])
@@ -7331,7 +7331,17 @@ async function lineRequestLeave(env, accessToken, cmd, name) {
     }
   } catch {}
   const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4)
-  return `📤 ยื่นใบลาแล้ว: ${staffName} · ${{ sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', unpaid: 'ลาไม่รับค่าจ้าง' }[cmd.leaveType]} ${dm(cmd.from)}${cmd.to !== cmd.from ? '–' + dm(cmd.to) : ''} (${cmd.days} วัน${cmd.half ? ' ' + HALF_LABEL[cmd.half] : ''}${cmd.skipped ? ` ไม่นับวันหยุด ${cmd.skipped} วัน` : ''})\nอนุมัติแล้วจะแจ้งกลับทาง LINE นี้`
+  // (v1.0.3047) สิทธิ์ที่เหลือหลังใบนี้ + เตือนถ้าเกินสิทธิ์ (ส่วนเกินระบบเงินเดือนหักให้เอง)
+  let bal = ''
+  try {
+    const [leaves, policy] = await Promise.all([
+      runQuery(env, accessToken, 'leave_requests', null, null, 1000, ['staff', 'type', 'from', 'to', 'days', 'status', 'deleted']),
+      readSettingsDoc(env, accessToken, 'leave_policy'),
+    ])
+    const all = (leaves || []).some(l => l && l.staff === rec.staff && l.from === rec.from && l.type === rec.type && l.status === 'pending') ? leaves : [...(leaves || []), rec]
+    bal = afterRequestLine(cmd.leaveType, leaveBalance({ name: staffName, leaves: all, year: +String(cmd.from).slice(0, 4), policy, startDate: st?.startDate || '' })[cmd.leaveType])
+  } catch {}
+  return `📤 ยื่นใบลาแล้ว: ${staffName} · ${{ sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', unpaid: 'ลาไม่รับค่าจ้าง' }[cmd.leaveType]} ${dm(cmd.from)}${cmd.to !== cmd.from ? '–' + dm(cmd.to) : ''} (${cmd.days} วัน${cmd.half ? ' ' + HALF_LABEL[cmd.half] : ''}${cmd.skipped ? ` ไม่นับวันหยุด ${cmd.skipped} วัน` : ''})${bal ? '\n' + bal : ''}\nอนุมัติแล้วจะแจ้งกลับทาง LINE นี้`
 }
 
 // (v1.0.1821) สร้างคำขอส่วนลดจาก LINE แล้วแจ้งผู้จัดการ (ในแอป + LINE) · เจ้าของได้รหัสไว้ตอบ "อนุมัติ รหัส"

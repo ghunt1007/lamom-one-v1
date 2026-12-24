@@ -137,6 +137,14 @@ export function balanceLine(type, b) {
   if (type === 'annual' && !b.total && b.eligibleOn) return `${t.short}: ยังไม่ครบ 1 ปี ได้สิทธิ์ตั้งแต่ ${dmyTh(b.eligibleOn)}`
   return `${t.short} ใช้แล้ว ${b.used} · เหลือ ${b.left} จาก ${b.total} วัน${b.pending ? ` (รออนุมัติ ${b.pending})` : ''}`
 }
+// (v1.0.3047) หลังยื่นลา: บอกสิทธิ์ที่เหลือของประเภทนั้น (นับใบนี้เป็นรออนุมัติแล้ว) + เตือนถ้ารวมแล้วเกินสิทธิ์
+export function afterRequestLine(type, b) {
+  if (!b || type === 'unpaid') return ''
+  const line = balanceLine(type, b)
+  if (!line) return ''
+  const over = b.total == null ? 0 : Math.max(0, b.used + b.pending - b.total)
+  return `📊 ${line}${over ? `\n⚠️ ถ้าอนุมัติทั้งหมดจะเกินสิทธิ์ ${over} วัน — ส่วนที่เกินอาจหักเงินเดือน` : ''}`
+}
 export const dmyTh = d => (isYmd(d) ? `${d.slice(8)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}` : '-')
 
 // ใบลา → รายการบนปฏิทิน (1 รายการต่อวัน ไม่ลงวันหยุดของฝ่ายนั้น) · เฉพาะอนุมัติแล้ว/รออนุมัติ
