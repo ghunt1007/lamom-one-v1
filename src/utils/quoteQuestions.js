@@ -44,6 +44,7 @@ export function parseQuoteSpec(q) {
   if (/ปิด\s*(?:ได้|การขาย)|win|ไม่เอา|ปฏิเสธ|ไม่ซื้อ|เปอร์เซ็นต์|%|อัตรา|เพราะอะไร|เหตุผล|ทำไม|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/i.test(s)) return { focus: 'outcome', bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์|(?:เยอะ|มาก|ดี)\s*(?:สุด|ที่สุด)/.test(s) }
   // (v1.0.1974) "ใบเสนอที่หมดอายุแล้ว" = ใบที่เลยวันหมดอายุไปแล้ว (เดิมได้ใบใกล้หมดอายุ)
   if (/หมด(?:อายุ|เขต)?\s*(?:ไป)?แล้ว|เลย(?:วัน)?หมดอายุ|ที่หมดอายุ(?!.*ใกล้)/.test(s) && !/ใกล้|จะหมด/.test(s)) return { focus: 'expired' }
+  if (/ราคา\s*(?:เก่า|เดิม|เปลี่ยน|ไม่ตรง|ขึ้น|ลง|ใหม่)/.test(s)) return { focus: 'oldprice' } // (v1.0.2965)
   if (/ใกล้หมด|หมดอายุ|จะหมด|หมดเขต/.test(s)) return { focus: 'expiring' }
   if (/ยังไม่ส่ง|ยังไม่ได้ส่ง|ร่าง/.test(s)) return { focus: 'unsent' }
   if (/รอ(คำ)?ตอบ|ยังไม่ตอบ|ตามผล|ต้องตาม|ส่งแล้ว/.test(s)) return { focus: 'waiting' }
@@ -133,6 +134,24 @@ export function quoteBriefText(st, spec = { focus: 'all' }) {
   return ['📄 ใบเสนอราคาที่ต้องทำต่อ', '', ...lines].join('\n')
 }
 
+// (v1.0.2965) "ราคาใหม่กระทบใครบ้าง" → ใบที่ยังเปิดอยู่ ราคาตั้งในใบไม่ตรงกับราคารถในแอปตอนนี้
+export function oldPriceQuotes(st, cars = []) {
+  const nm = v => String(v || '').toLowerCase().replace(/[^a-z0-9ก-๙]/g, ''), key = x => [x.brand, x.model, x.variant].map(nm).join('|')
+  const byId = new Map((cars || []).map(v => [v.id, v])), byKey = new Map((cars || []).map(v => [key(v), v]))
+  return [...(st.unsent || []), ...(st.waiting || [])].map(q => {
+    const v = (q.vehicleId && byId.get(q.vehicleId)) || byKey.get(key(q)), was = Number(q.basePrice) || 0, now = Number(v?.price) || 0
+    return was && now && was !== now ? { q, was, now, diff: now - was } : null
+  }).filter(Boolean).sort((a, b) => a.diff - b.diff)
+}
+export function oldPriceText(st, cars = []) {
+  const l = oldPriceQuotes(st, cars)
+  if (!l.length) return '✅ ใบเสนอที่ยังเปิดอยู่ ราคาตรงกับราคารถในแอปทุกใบ\n💡 มีราคาใหม่ โยนตารางราคาให้ AI ระบบเทียบให้'
+  const down = l.filter(x => x.diff < 0), up = l.filter(x => x.diff > 0).reverse()
+  const row = x => `${who(x.q)} · ${baht(x.was)} → ${baht(x.now)}${x.q.phone ? ` · 📞 ${x.q.phone}` : ''}`
+  return [`🏷️ ใบเสนอที่ราคาไม่ตรงกับตอนนี้ ${l.length} ใบ`,
+    ...(down.length ? [`🎉 ราคาลงแล้ว ${down.length} ใบ — โทรบอกและทำใบใหม่:`, ...list(down, row)] : []),
+    ...(up.length ? [`⏰ ราคาขึ้นแล้ว ${up.length} ใบ — ถามผู้จัดการก่อนว่ายังใช้ราคาในใบเดิมได้ไหม:`, ...list(up, row)] : [])].join('\n')
+}
 export function quoteFollowUps(st, spec = { focus: 'all' }) {
   const out = []
   if (spec.focus !== 'expiring' && st.expiring.length) out.push('ใบเสนอราคาไหนใกล้หมดอายุ')
