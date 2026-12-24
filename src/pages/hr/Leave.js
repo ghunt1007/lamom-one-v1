@@ -167,7 +167,7 @@ export default async function LeavePage(container) {
               const st = LEAVE_STATUS[l.status]
               return `<tr>
                 <td style="font-weight:600">${escHtml(l.staff)}${l.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}</td>
-                <td><span class="badge badge-${tp?.badge}">${tp?.label ?? '-'}</span></td>
+                <td><span class="badge badge-${tp?.badge}">${tp?.label ?? '-'}</span>${l.status === 'pending' && canApprove(l.staff) ? pendingBal(l) : ''}</td>
                 <td style="font-size:0.82rem" data-l="📅">${l.from ? formatDate(l.from) : '-'}${l.to && l.from !== l.to ? ` → ${formatDate(l.to)}` : ''}</td>
                 <td class="text-center" style="font-weight:700">${Number(l.days) > 0 ? daysLabel(l) : (l.from && l.to ? calcDays(l.from, l.to) + ' วัน' : '-')}</td>
                 <td style="font-size:0.82rem;color:var(--text-muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.reason ? escHtml(l.reason) : '<span class="tbl-empty">-</span>'}</td>
@@ -186,6 +186,17 @@ export default async function LeavePage(container) {
         </table></div>
       </div>
     `
+  }
+
+  // (v1.0.3048) ใบรออนุมัติ: สิทธิ์ที่เหลือของคนนั้น (ใช้แล้ว + รออนุมัติทั้งหมด) ให้ผู้อนุมัติเห็นก่อนกด ✅
+  function pendingBal(l) {
+    if (!LEAVE_TYPES[l.type] || l.type === 'unpaid') return ''
+    const p = staffList.find(s => staffName(s) === String(l.staff || '').trim())
+    const yy = Number(String(l.from || '').slice(0, 4)) || curYear
+    const b = leaveBalance({ name: String(l.staff || '').trim(), leaves, year: yy, policy, startDate: p?.startDate || '' })[l.type]
+    if (!b || b.total == null) return ''
+    const over = Math.max(0, b.used + b.pending - b.total)
+    return `<div style="font-size:0.7rem;margin-top:2px;color:var(--${over ? 'danger' : 'text-muted'})">ใช้แล้ว ${b.used} · เหลือ ${b.left}/${b.total}${over ? ` · อนุมัติแล้วเกิน ${over}` : ''}</div>`
   }
 
   // (v1.0.2997) สิทธิ์ลารายคน: ใช้แล้ว / คงเหลือ ของลาป่วย ลาพักร้อน ลากิจ (ตามกฎหมาย + อายุงาน) + ประเภทอื่นที่ใช้จริง
