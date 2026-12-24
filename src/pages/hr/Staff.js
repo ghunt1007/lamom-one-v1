@@ -149,6 +149,7 @@ import { WEEKDAYS_SHORT, weeklyOffOf, weeklyOffLabel } from '../../utils/leavePo
 import { employmentCertBody, employmentCertTitle } from '../../utils/hrDocs.js'
 import { printDocument, docHeader, docFooter, bahtText, getOrgInfo } from '../../utils/print.js'
 import { staffGaps, staffGapsOf } from '../../utils/staffGaps.js'
+import { piiTemplateRows, piiImportPlan } from '../../utils/staffPiiImport.js'
 // (v1.0.473) เพิ่ม finance/hr ให้ตรงกับ LOGIN_ROLES ด้านล่าง — เดิมสองระบบ (staff.role กับ users.role) มี
 // คำศัพท์ไม่ตรงกัน (ที่นี่ขาด finance/hr) พอรวมเป็นฟอร์มเดียวกันแล้วต้องใช้ค่าเดียวกันได้กับทั้งคู่เสมอ
 export const ROLES = { owner:'เจ้าของ', admin:'แอดมิน', manager:'ผู้จัดการ', finance:'การเงิน', hr:'HR', sales:'เซลส์', service:'ช่าง/บริการ', staff:'พนักงาน' }
@@ -849,6 +850,7 @@ export default async function StaffPage(container) {
             <span class="page-subtitle" id="staff-total">กำลังโหลด...</span>
             <span style="font-size:0.8rem;color:var(--accent)" id="staff-salary"></span>
             <button class="btn btn-xs btn-secondary" id="staff-gaps" style="display:none"></button>
+            ${canViewPII ? `<button class="btn btn-xs btn-secondary" id="staff-pii-xl" title="กรอกเลขบัตรประชาชน ธนาคาร เลขบัญชี วันเริ่มงาน ของทุกคนทีเดียวจาก Excel">📥 กรอกจาก Excel</button>` : ''}
           </div>
         </div>
         <div class="page-actions">
@@ -905,6 +907,43 @@ export default async function StaffPage(container) {
   document.getElementById('staff-search').addEventListener('input', e => { search = e.target.value.toLowerCase(); applyFilter() })
   document.getElementById('dept-filter').addEventListener('change', e => { deptFilter = e.target.value; applyFilter() })
   document.getElementById('staff-gaps')?.addEventListener('click', () => { gapsOnly = !gapsOnly; updateStats(); applyFilter() })
+  // (v1.0.3063) โหลดแบบฟอร์มรายชื่อ → กรอกใน Excel → อัปโหลดกลับ บันทึกทีเดียว (ช่องว่าง = ไม่แก้)
+  document.getElementById('staff-pii-xl')?.addEventListener('click', () => {
+    const piiOf = Object.fromEntries(staff.map(x => [x.id, { nationalId: x.nationalId || '', bankName: x.bankName || '', bankAccount: x.bankAccount || '' }]))
+    const { el, close } = openModal({ title: '📥 กรอกข้อมูลพนักงานจาก Excel', size: 'sm', body: `
+      <ol style="font-size:0.85rem;padding-left:18px;margin:0 0 10px;line-height:1.7">
+        <li>โหลดแบบฟอร์ม (มีรายชื่อพนักงานทุกคนให้แล้ว)</li>
+        <li>กรอกเลขบัตรประชาชน ธนาคาร เลขบัญชี วันเริ่มงาน — ช่องที่เว้นว่างจะไม่แก้ของเดิม · เลขบัญชีที่ขึ้นต้นด้วย 0 ให้ใส่ขีดด้วย (เช่น 012-3-45678-9) กัน Excel ตัด 0 ทิ้ง</li>
+        <li>อัปโหลดไฟล์กลับมา ตรวจแล้วกดบันทึก</li>
+      </ol>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary btn-sm" id="px-dl">⬇️ โหลดแบบฟอร์ม</button>
+      <label class="btn btn-primary btn-sm" style="cursor:pointer">⬆️ อัปโหลดไฟล์<input type="file" id="px-file" accept=".xlsx,.xls,.csv" style="display:none"></label></div>
+      <div id="px-out" style="margin-top:10px;font-size:0.82rem"></div>` })
+    el.querySelector('#px-dl').addEventListener('click', () => exportToExcel(piiTemplateRows(staff, piiOf), `ข้อมูลพนักงาน_${todayBangkok()}.xlsx`, 'พนักงาน'))
+    el.querySelector('#px-file').addEventListener('change', async e => {
+      const f = e.target.files?.[0]; if (!f) return
+      const out = el.querySelector('#px-out')
+      let plan
+      try { const { importFile } = await import('../../utils/importExport.js'); plan = piiImportPlan((await importFile(f)).rows, staff, piiOf) } catch (err) { out.innerHTML = `<div style="color:var(--danger)">${escHtml(err?.message || 'อ่านไฟล์ไม่ได้')}</div>`; return }
+      const li = (t, arr) => arr.length ? `<div style="margin-top:6px"><b>${t}</b><div style="color:var(--text-muted)">${arr.slice(0, 8).map(escHtml).join('<br>')}${arr.length > 8 ? `<br>…และอีก ${arr.length - 8}` : ''}</div></div>` : ''
+      out.innerHTML = `<div>✅ จะอัปเดต <b>${plan.updates.length}</b> คน</div>${li('⚠️ ข้าม (ข้อมูลผิด):', plan.invalid)}${li('❓ ไม่พบชื่อในทะเบียน:', plan.unknown)}
+        ${plan.updates.length ? `<button class="btn btn-success btn-sm" id="px-save" style="margin-top:10px">💾 บันทึก ${plan.updates.length} คน</button>` : '<div style="color:var(--text-muted);margin-top:6px">ไม่มีอะไรต้องอัปเดต (ข้อมูลตรงกับในระบบแล้ว)</div>'}`
+      out.querySelector('#px-save')?.addEventListener('click', async ev => {
+        ev.currentTarget.disabled = true
+        let ok = 0
+        for (const u of plan.updates) {
+          try {
+            if (Object.keys(u.pii).length) await setDocData('staff_pii', u.id, { ...u.pii, companyId: u.companyId ?? myEffectiveCompanyId() })
+            if (u.startDate) await updateDocData('staff', u.id, { startDate: u.startDate })
+            const rec = staff.find(x => x.id === u.id); if (rec) Object.assign(rec, u.pii, u.startDate ? { startDate: u.startDate } : {})
+            ok++
+          } catch {}
+        }
+        showToast(ok === plan.updates.length ? `✅ บันทึกข้อมูล ${ok} คนแล้ว` : `บันทึกได้ ${ok}/${plan.updates.length} คน — ที่เหลือไม่มีสิทธิ์หรือเน็ตสะดุด ลองใหม่`, ok === plan.updates.length ? 'success' : 'error')
+        close(); updateStats(); applyFilter()
+      })
+    })
+  })
     document.getElementById('staff-handover')?.addEventListener('click', e => { const b = e.currentTarget; b.disabled = true; openHandover().finally(() => { b.disabled = false }) })
   document.getElementById('staff-export').addEventListener('click', () => {
     exportToExcel(staff.map(s => ({
