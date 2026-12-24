@@ -1,0 +1,38 @@
+import { describe, it, expect } from 'vitest'
+import { isTaxDueAsk, taxDueText, isAnnualLeftAsk, annualLeftText } from './hrAsk.js'
+import { parseOpsSpec } from './opsQuestions.js'
+import { parseLineCommand } from '../../workers/daily-report.js'
+
+describe('isTaxDueAsk', () => {
+  it.each(['ต้องยื่นภาษีอะไรบ้าง', 'กำหนดยื่นภาษี', 'ภงด1 ยื่นวันไหน', 'สปส ต้องยื่นเมื่อไหร่ครับ', 'ยื่นประกันสังคมวันไหน', 'ภ.พ.30 ยื่นวันที่เท่าไหร่', 'ใกล้กำหนดยื่น'])('%s', q => expect(isTaxDueAsk(q)).toBe(true))
+  it.each(['ลูกค้ายื่นภาษีรถยัง', 'ภาษีรถหมดเมื่อไหร่', 'ประกันภัยหมดวันไหน', 'ขอลาป่วย'])('ไม่ใช่: %s', q => expect(isTaxDueAsk(q)).toBe(false))
+  it('คำตอบ', () => {
+    const t = taxDueText('2026-12-25', ['pp30-2026-12'])
+    expect(t).toContain('ภ.ง.ด.1 เงินเดือน ธ.ค. 2569 — 07/01/2570 (ออนไลน์ถึง 15/01/2570)')
+    expect(t).not.toContain('ภ.พ.30 ภาษีมูลค่าเพิ่ม ธ.ค.')
+  })
+})
+
+describe('isAnnualLeftAsk', () => {
+  it.each(['ใครยังเหลือพักร้อน', 'ใครเหลือวันพักร้อนบ้าง', 'พักร้อนเหลือใครบ้าง', 'พนักงานคนไหนยังไม่ใช้พักร้อน'])('%s', q => expect(isAnnualLeftAsk(q)).toBe(true))
+  it.each(['เหลือวันลากี่วัน', 'ขอลาพักร้อน พรุ่งนี้', 'ใครลาวันนี้'])('ไม่ใช่: %s', q => expect(isAnnualLeftAsk(q)).toBe(false))
+  it('คำตอบ', () => {
+    const staff = [{ firstName: 'เอ', lastName: 'บี', startDate: '2020-01-01' }, { firstName: 'ซี', startDate: '2026-06-01' }, { firstName: 'ดี', startDate: '2019-01-01', status: 'inactive' }]
+    const leaves = [{ staff: 'เอ บี', type: 'annual', status: 'approved', from: '2026-05-04', to: '2026-05-05', days: 2 }]
+    const t = annualLeftText({ staff, leaves, policy: { annualCarryMax: 3 }, today: '2026-12-25' })
+    expect(t).toContain('ยังเหลือพักร้อนปี 2569: 1 คน · อีก 6 วันสิ้นปี')
+    expect(t).toContain('• เอ บี เหลือ 7 จาก 9 วัน (ยกไปได้ 3)')
+  })
+})
+
+describe('ต่อเข้า LINE และ LAMI', () => {
+  it('LINE', () => {
+    expect(parseLineCommand('ต้องยื่นภาษีอะไรบ้าง')).toEqual({ type: 'taxdue' })
+    expect(parseLineCommand('ใครยังเหลือพักร้อน')).toEqual({ type: 'annualleft' })
+    expect(parseLineCommand('เหลือวันลากี่วัน')).toEqual({ type: 'myleave' })
+  })
+  it('LAMI', () => {
+    expect(parseOpsSpec('ต้องยื่นภาษีอะไรบ้าง')).toEqual({ kind: 'taxdue' })
+    expect(parseOpsSpec('ใครยังเหลือพักร้อน')).toEqual({ kind: 'annualleft' })
+  })
+})

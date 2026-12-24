@@ -1233,6 +1233,22 @@ export async function loadOpsAnswer(q, customersPromise) {
       const [leave, expense, discount] = await Promise.all([listDocs('leave_requests', f, 'createdAt', 'desc', 300).catch(() => []), listDocs('expense_claims', f, 'date', 'desc', 300).catch(() => []), listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => [])])
       res = { text: ap.myRequestsText({ leave, expense, discount }, names, today) || '📨 30 วันนี้คุณยังไม่มีคำขอ (ลา/เบิก/ส่วนลด)' }
     }
+  } else if (spec.kind === 'taxdue' || spec.kind === 'annualleft') {
+    // (v1.0.3007) กำหนดยื่นภาษี (เจ้าของ/การเงิน/ผู้จัดการ) · ใครยังเหลือพักร้อน (HR/ผู้จัดการ)
+    const { getState } = await import('../core/store.js')
+    const role = getState('role') || getState('user')?.role || ''
+    const ok = spec.kind === 'taxdue' ? ['finance', 'manager', 'owner', 'admin'].includes(role) : ['hr', 'manager', 'owner', 'admin'].includes(role)
+    if (!ok) res = { n: 0, locked: true, text: spec.kind === 'taxdue' ? '🧾 กำหนดยื่นภาษีดูได้เฉพาะการเงินและผู้จัดการ' : '🏖 วันพักร้อนของทุกคนดูได้เฉพาะ HR และผู้จัดการ — ดูของคุณเอง ถาม "เหลือวันลากี่วัน"' }
+    else {
+      const ha = await import('./hrAsk.js')
+      if (spec.kind === 'taxdue') {
+        const ev = await listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => [])
+        res = { text: ha.taxDueText(today, ev.filter(e => e.key && !e.deleted && e.status === 'done').map(e => e.key)), go: '/finance/compliance-calendar' }
+      } else {
+        const [staff, leaves, lf] = await Promise.all([listDocs('staff', f, 'firstName', 'asc', 500).catch(() => []), listDocs('leave_requests', f, 'from', 'desc', 2000).catch(() => []), import('./leaveForm.js')])
+        res = { text: ha.annualLeftText({ staff, leaves, policy: await lf.loadLeavePolicy(), today }), go: '/hr/leave' }
+      }
+    }
   } else if (spec.kind === 'otsum') {
     // (v1.0.1856) OT รายเดือน — อ่าน overtime_records ได้เฉพาะ HR/ผู้จัดการขึ้นไป (กฎฐานข้อมูล)
     const { getState } = await import('../core/store.js')
