@@ -56,9 +56,34 @@ export function holidayHeadsUp(holidays = [], today, { days = 3, includeToday = 
 export function isHolidayQuestion(t) {
   const s = String(t || '').replace(/\s+/g, '').replace(/(?:ครับ|คับ|ค่ะ|คะ|จ้า)$/, '').replace(/[?？]+$/, '')
   if (!s || s.length > 40) return false
+  // (v1.0.3082) "วันหยุดปี 2570" · "วันหยุดประเพณีปีหน้าครบไหม" → ทั้งปี (holidayYearOf)
+  if (/^(?:มี)?วันหยุด(?:ตาม)?(?:ประเพณี|นักขัตฤกษ์|บริษัท)?(?:ประจำ)?ปี(?:หน้า|นี้|25[6-9]\d)(?:ครบ(?:13วัน)?(?:หรือยัง|ไหม|มั้ย|ยัง)?|มี)?(?:วันไหน(?:บ้าง)?|อะไร(?:บ้าง)?|บ้าง|กี่วัน)?$/.test(s)) return true
   return /^(?:มี)?วันหยุด(?:ธนาคาร|ราชการ|ร้าน|โชว์รูม|นักขัตฤกษ์|ยาว)?(?:เดือนนี้|เดือนหน้า|ปีนี้|ปีหน้า|ช่วงนี้|ต่อไป|ถัดไป|ที่จะถึง)?(?:มี)?(?:วันไหน(?:บ้าง)?|อะไร(?:บ้าง)?|บ้าง|ไหม|มั้ย|เมื่อไร|เมื่อไหร่|กี่วัน)?$/.test(s)
     || /^(?:วันนี้|พรุ่งนี้|มะรืน(?:นี้)?)(?:ธนาคาร|แบงก์|แบงค์|ไฟแนนซ์|ร้าน|โชว์รูม)?(?:หยุด|ปิด)(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า|หรือไม่)?$/.test(s)
     || /^(?:ธนาคาร|แบงก์|แบงค์)(?:หยุด|ปิด)(?:วันไหน|เมื่อไร|เมื่อไหร่|บ้าง)(?:บ้าง)?$/.test(s)
+}
+
+// (v1.0.3082) ถามเป็นปี ("ปีนี้" / "ปีหน้า" / "ปี 2570") → ปี ค.ศ. ของคำถาม · ไม่ได้ถามเป็นปี → null
+export function holidayYearOf(t, today) {
+  const s = String(t || '').replace(/\s+/g, '')
+  const y = +String(today).slice(0, 4)
+  const be = /ปี(25[6-9]\d)/.exec(s)
+  if (be) return +be[1] - 543
+  if (/ปีหน้า/.test(s)) return y + 1
+  if (/ปีนี้/.test(s)) return y
+  return null
+}
+export function holidayYearText(holidays = [], year) {
+  const y = String(year)
+  const rows = (holidays || []).filter(h => h && !h.deleted && String(h.date || '').startsWith(y + '-'))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+  const trad = new Set(rows.filter(h => h.type !== 'special' && !(Array.isArray(h.departments) && h.departments.length)).map(h => String(h.date).slice(0, 10))).size
+  if (!rows.length) return `📅 ปี ${+y + 543} ยังไม่มีวันหยุดในปฏิทิน — เพิ่มได้ที่เมนู ปฏิทินวันหยุด (กด 📥 เพิ่มวันหยุดที่ราชการประกาศได้ทีเดียว)`
+  return [`📅 วันหยุดปี ${+y + 543}: ${rows.length} รายการ`,
+    `⚖️ วันหยุดตามประเพณีที่ทุกฝ่ายหยุด ${trad} วัน ${trad >= 13 ? '✅ ครบ 13 วันตามกฎหมาย' : `— ยังขาด ${13 - trad} วัน (กฎหมายอย่างน้อย 13 วัน รวมวันแรงงาน)`}`,
+    ...rows.slice(0, 30).map(h => { const d = String(h.date).slice(0, 10); return `• ${d.slice(8, 10)}/${d.slice(5, 7)} ${String(h.name || 'วันหยุด').trim()}${h.type === 'national' ? ' 🏦' : ''}${Array.isArray(h.departments) && h.departments.length ? ` (${h.departments.join(', ')})` : ''}` }),
+    ...(rows.length > 30 ? [`… และอีก ${rows.length - 30} รายการ`] : []),
+    ...(rows.some(h => h.type === 'national') ? ['🏦 = ธนาคาร/ไฟแนนซ์ปิด'] : [])].join('\n')
 }
 
 export function holidayListText(holidays = [], today, { days = 60 } = {}) {

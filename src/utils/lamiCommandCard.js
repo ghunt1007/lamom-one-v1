@@ -1613,7 +1613,8 @@ export async function loadHolidayAnswer(q) {
   if (!h.isHolidayQuestion(q)) return null
   const [{ listDocs }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('./format.js')])
   const rows = await listDocs('holidays', [], 'date', 'asc', 500).catch(() => [])
-  return { text: h.holidayListText(rows, todayBangkok()), go: { path: '/settings/holidays', label: '📅 เปิดปฏิทินวันหยุด' } }
+  const yr = h.holidayYearOf(q, todayBangkok()) // (v1.0.3082) ถามเป็นปี → ทั้งปี + นับครบ 13 วัน
+  return { text: yr ? h.holidayYearText(rows, yr) : h.holidayListText(rows, todayBangkok()), go: { path: '/settings/holidays', label: '📅 เปิดปฏิทินวันหยุด' } }
 }
 
 // (v1.0.2904) 🗂 บิลรอจ่าย / สัญญาใกล้หมด / ดีลองค์กร / รีวิวรอตอบ / ประชุมล่าสุด / Recall / ผลโฆษณา / ผู้สมัครงาน
