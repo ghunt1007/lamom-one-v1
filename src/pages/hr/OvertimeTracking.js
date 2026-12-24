@@ -23,6 +23,7 @@ const OT_STATUS = {
 }
 
 import { OT_KINDS, otMult } from '../../utils/payrollAuto.js'
+import { countLeaveDays, weeklyOffOf } from '../../utils/leavePolicy.js'
 const OT_RATE = 1.5 // เท่าของค่าจ้างปกติ
 const MONTHLY_LIMIT_HOURS = 36 // เพดาน OT ตามกฎหมาย
 
@@ -37,7 +38,8 @@ const MONTHLY_LIMIT_HOURS = 36 // เพดาน OT ตามกฎหมาย
 const OT_MANAGE_ROLES = ['owner', 'admin', 'manager', 'hr']
 function hourlyRateFromSalary(salary) { return Math.round((Number(salary) || 0) / 30 / 8) }
 
-function otPay(o) { return Math.round(o.hours * o.hourlyRate * otMult(o)) }
+// (v1.0.3021) ใบ OT จาก LINE ไม่มีค่าแรง/ชม. → ใช้ค่าจากเงินเดือนของคนนั้น (rateOf) เหมือนหน้าเงินเดือน
+function otPay(o, rate = Number(o.hourlyRate) || 0) { return Math.round((Number(o.hours) || 0) * rate * otMult(o)) }
 
 export default async function OvertimeTrackingPage(container) {
   const myGen = container.__routerGen
@@ -46,6 +48,8 @@ export default async function OvertimeTrackingPage(container) {
   const canManage = OT_MANAGE_ROLES.includes(myRole)
 
   let records = []
+  const rateOf = o => Number(o.hourlyRate) || staffList.find(x => x.name === String(o.staff || '').trim())?.hourlyRate || 0
+  let holidays = [] // (v1.0.3021) วันหยุดบริษัท — เตือนเมื่อ OT ตรงวันหยุดแต่ยังเป็นประเภท 1.5 เท่า
   let staffList = [] // { id, name, dept, hourlyRate } — ใช้ทั้งแบบ dropdown และคำนวณค่าแรงจริง
   let statusFilter = 'all'
   let loading = true
@@ -54,8 +58,9 @@ export default async function OvertimeTrackingPage(container) {
     loading = true
     try { records = await listDocs('overtime_records', companyScopeFilters(), 'date', 'desc', 300) } catch (e) { records = [] }
     try {
-      const [staffDocs, salaryDocs] = await Promise.all([
+      const [staffDocs, hol, salaryDocs] = await Promise.all([
         listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500).catch(() => []),
+        listDocs('holidays', [], 'date', 'asc', 500).catch(() => []),
         listDocs('staff_salaries', [], 'updatedAt', 'desc', 500).catch(() => []), // permission-denied ได้ถ้าไม่มีสิทธิ์ — fallback ไป staff.salary เดิม
       ])
       const salaryMap = Object.fromEntries(salaryDocs.map(d => [d.id, d.salary]))
@@ -64,7 +69,9 @@ export default async function OvertimeTrackingPage(container) {
         name: `${s.firstName || ''} ${s.lastName || ''}`.trim() || '—',
         dept: s.dept || '-',
         hourlyRate: hourlyRateFromSalary(salaryMap[s.id] != null ? salaryMap[s.id] : s.salary),
+        weeklyOff: weeklyOffOf(s),
       }))
+      holidays = hol
     } catch (e) { staffList = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
@@ -89,7 +96,7 @@ export default async function OvertimeTrackingPage(container) {
     const pending = records.filter(o => o.status === 'pending')
     const ymNow = todayBangkok().slice(0, 7)
     const monthHours = records.filter(o => o.status !== 'rejected' && o.status !== 'cancelled' && (o.date || '').startsWith(ymNow)).reduce((a, o) => a + (Number(o.hours) || 0), 0)
-    const monthCost = records.filter(o => ['approved','paid'].includes(o.status) && (o.date || '').startsWith(ymNow)).reduce((a, o) => a + otPay(o), 0)
+    const monthCost = records.filter(o => ['approved','paid'].includes(o.status) && (o.date || '').startsWith(ymNow)).reduce((a, o) => a + otPay(o, rateOf(o)), 0)
     const byStaff = monthlyHoursByStaff()
     const nearLimit = byStaff.filter(s => s.hours / s.limit >= 0.75)
 
@@ -99,7 +106,7 @@ export default async function OvertimeTrackingPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">⏱ Overtime Tracking</div>
-            <div class="page-subtitle">ติดตาม OT — อนุมัติ คำนวณ (อัตรา ×${OT_RATE})</div>
+            <div class="page-subtitle">ติดตาม OT — อนุมัติ คำนวณ (วันทำงาน ×${OT_RATE} · วันหยุด ×1 · OT วันหยุด ×3)</div>
           </div>
           <div class="page-actions">
             ${canManage && pending.length > 0 ? `<button class="btn btn-success" id="approve-all-btn">✅ อนุมัติทั้งหมด (${pending.length})</button>` : ''}
@@ -147,13 +154,14 @@ export default async function OvertimeTrackingPage(container) {
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.85rem">${escHtml(o.staff)}${o.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''} <span style="font-size:0.7rem;color:var(--text-muted)">· ${escHtml(o.dept)}</span></div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">📅 ${formatDate(o.date)} · ⏱ ${o.hours} ชม. × ${formatCurrency(o.hourlyRate)} × ${otMult(o)}${o.otKind && o.otKind !== 'ot' ? ` · ${OT_KINDS[o.otKind]?.label || ''}` : ''}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">📅 ${formatDate(o.date)} · ⏱ ${o.hours} ชม. × ${rateOf(o) ? formatCurrency(rateOf(o)) : '(ยังไม่มีเงินเดือน)'} × ${otMult(o)}${o.otKind && o.otKind !== 'ot' ? ` · ${OT_KINDS[o.otKind]?.label || ''}` : ''}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted);font-style:italic">📌 ${escHtml(o.reason)}</div>
+                  ${(() => { if ((o.otKind || 'ot') !== 'ot') return ''; const st = staffList.find(x => x.name === o.staff); const off = countLeaveDays(String(o.date || '').slice(0, 10), String(o.date || '').slice(0, 10), holidays, st?.dept || o.dept || '', st?.weeklyOff || []).skipped[0]; return off ? `<div style="font-size:0.7rem;color:var(--warning)">⚠️ ตรง${escHtml(off.name)} — ชั่วโมงปกติเลือก "ทำงานวันหยุด" · เกินเวลาเลือก "ล่วงเวลาวันหยุด" (× 3)</div>` : '' })()}
                   ${canManage && ['pending', 'approved'].includes(o.status) ? `<select class="input ot-kind-sel" data-id="${__escA(o.id)}" aria-label="ประเภท OT" style="margin-top:4px;max-width:220px;padding:2px 6px;font-size:0.72rem">${Object.entries(OT_KINDS).map(([k, v]) => `<option value="${k}" ${(o.otKind || 'ot') === k ? 'selected' : ''}>${v.label} (× ${v.mult})</option>`).join('')}</select>` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
                   <span class="badge badge-${os?.color ?? 'secondary'}" style="font-size:0.62rem">${os?.icon ?? ''} ${os?.label ?? '-'}</span>
-                  <div style="font-size:0.88rem;font-weight:700;color:var(--success)">${formatCurrency(otPay(o))}</div>
+                  <div style="font-size:0.88rem;font-weight:700;color:var(--success)">${formatCurrency(otPay(o, rateOf(o)))}</div>
                 </div>
               </div>
               ${o.status === 'pending' ? `

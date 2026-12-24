@@ -877,6 +877,7 @@ export const PAGE_COLLECTIONS = {
   "job_cards"
  ],
  "/hr/overtime": [
+  "holidays",
   "overtime_records",
   "staff",
   "staff_salaries"
