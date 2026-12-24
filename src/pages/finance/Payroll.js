@@ -160,6 +160,12 @@ export default async function PayrollPage(container) {
     } catch { return false }
   }
 
+  // (v1.0.3013) ยังไม่จ่าย + ยังไม่ได้ใส่ภาษีหัก ณ ที่จ่าย ทั้งที่เงินได้เดือนนี้ (คิดเป็นทั้งปี) ถึงเกณฑ์ต้องเสียภาษี
+  const taxIncome = s => (Number(s.base) || 0) + (Number(s.ot) || 0) + (Number(s.allowance) || 0) - (Number(s.deductions) || 0)
+  function taxMissing() {
+    return staffList.filter(s => s.status !== 'paid' && !(Number(s.deduction) > 0) && monthlyWithholding({ income: taxIncome(s), ssf: s.ssf }) > 0)
+  }
+
   // (v1.0.2447) รายการที่ยังไม่จ่าย และประกันสังคมยังเป็นค่าตามเพดานเก่า (≤750) ทั้งที่อัตราปีนี้ต่างไป
   function ssoStale() {
     const y = selectedMonth.slice(0, 4)
@@ -237,6 +243,9 @@ export default async function PayrollPage(container) {
         ${ssoStale().length ? `<div class="card" id="pay-sso-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--warning) 45%,transparent)">
           <span style="flex:1;min-width:200px;font-size:0.85rem">⚠️ ประกันสังคม ${ssoStale().length} คนยังคิดเพดานเก่า (สูงสุด 750) · ปี ${+y + 543} เพดานใหม่สูงสุด ${ssoMax(y).toLocaleString('en-US')} บาท/เดือน</span>
           <button class="btn btn-sm btn-primary" id="pay-sso-fix">ปรับเป็นอัตราใหม่</button></div>` : ''}
+        ${!usingDemoStaff && taxMissing().length ? `<div class="card" id="pay-tax-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--warning) 45%,transparent)">
+          <span style="flex:1;min-width:200px;font-size:0.85rem">🧾 ${taxMissing().length} คนเงินได้ถึงเกณฑ์ภาษี แต่ยังไม่ได้หักภาษี ณ ที่จ่าย (${taxMissing().map(s => escHtml(s.name)).slice(0, 3).join(', ')}${taxMissing().length > 3 ? ' …' : ''}) <span style="color:var(--text-muted);font-size:0.75rem">· ประมาณจากลดหย่อนพื้นฐาน แก้รายคนได้ที่ ✏️</span></span>
+          <button class="btn btn-sm btn-warning" id="pay-tax-fix">🧮 ใส่ภาษีประมาณ</button></div>` : ''}
         ${autoStale().length ? `<div class="card" id="pay-auto-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--primary) 45%,transparent)">
           <span style="flex:1;min-width:200px;font-size:0.85rem">🔄 OT วันลา หรืองวดเงินกู้ของ ${autoStale().length} คนเปลี่ยนหลังบันทึกเงินเดือนไว้ (${autoStale().map(s => escHtml(s.name)).slice(0, 3).join(', ')}${autoStale().length > 3 ? ' …' : ''})</span>
           <button class="btn btn-sm btn-primary" id="pay-auto-fix">ดึงยอดล่าสุด</button></div>` : ''}
@@ -371,6 +380,16 @@ export default async function PayrollPage(container) {
 
     document.getElementById('pay-year')?.addEventListener('click', () => openYearSummary())
     document.getElementById('pay-filing')?.addEventListener('click', () => openFiling())
+    document.getElementById('pay-tax-fix')?.addEventListener('click', async e => {
+      const rows = taxMissing(); e.currentTarget.disabled = true
+      let ok = 0
+      for (const s of rows) {
+        s.deduction = monthlyWithholding({ income: taxIncome(s), ssf: s.ssf })
+        if (await savePayrollRecord(s)) ok++
+      }
+      showToast(ok === rows.length ? `✅ ใส่ภาษีประมาณ ${ok} คนแล้ว — ใครมีลดหย่อนเพิ่ม (ประกันชีวิต บุตร ฯลฯ) แก้ที่ ✏️` : `บันทึกได้ ${ok}/${rows.length} คน ลองใหม่อีกครั้ง`, ok === rows.length ? 'success' : 'error')
+      renderPage()
+    })
     document.getElementById('pay-auto-fix')?.addEventListener('click', async e => {
       const rows = autoStale(); e.currentTarget.disabled = true
       let ok = 0
