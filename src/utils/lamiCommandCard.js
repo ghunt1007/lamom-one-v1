@@ -580,7 +580,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     const who = q.match(/^(?:คุณ\s*)?([ก-๙]{2,20}?)\s*(?:ได้|มี)?\s*เงินเดือน\s*(?:เท่าไหร่|เท่าไร|กี่บาท)/)?.[1]
     if (who && (await customersPromise || []).some(c => c && !c.deleted && [c.firstName, c.nickname].includes(who)) && !(await import('./monthBrief.js')).findSeller(who, (await import('../data/masterData.js')).getSalesStaff() || [])) return null
   }
-  const [{ listDocs, listAllDocs }, { companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord }, { todayBangkok }] = await Promise.all([
+  const [{ listDocs, listAllDocs, readDoc }, { companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord }, { todayBangkok }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js')])
   const today = spec.asOf || todayBangkok() // (v1.0.1672) asOf = สิ้นเดือนที่ถามย้อนหลัง
   const f = companyScopeFilters()
@@ -1256,8 +1256,13 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (!['hr', 'manager', 'owner', 'admin'].includes(role)) res = { n: 0, locked: true, text: '👥 งาน HR ดูได้เฉพาะ HR และผู้จัดการ' }
     else {
       const ha = await import('./hrAsk.js')
-      const [staff, offboard] = await Promise.all([listDocs('staff', f, 'firstName', 'asc', 500).catch(() => []), listDocs('offboarding_staff', f, 'lastDay', 'desc', 200).catch(() => [])])
-      res = { text: ha.hrDueText({ staff, offboard, today }), go: '/hr' }
+      const pd = await import('./payDue.js')
+      const ym = today.slice(0, 7), [yy, mm] = ym.split('-').map(Number)
+      const pm = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, '0')}`
+      const [staff, offboard, recs, cfg] = await Promise.all([listDocs('staff', f, 'firstName', 'asc', 500).catch(() => []), listDocs('offboarding_staff', f, 'lastDay', 'desc', 200).catch(() => []),
+        listDocs('payroll_records', [['month', 'in', [pm, ym]]], 'createdAt', 'asc', 1000).catch(() => []), readDoc('settings', 'payroll').catch(() => null)])
+      const payDue = pd.payrollDue({ staff, records: recs, today, payDay: cfg?.payDay || 'last' })
+      res = { text: ha.hrDueText({ staff, offboard, today, payDue }), go: '/hr' }
     }
   } else if (spec.kind === 'otsum') {
     // (v1.0.1856) OT รายเดือน — อ่าน overtime_records ได้เฉพาะ HR/ผู้จัดการขึ้นไป (กฎฐานข้อมูล)

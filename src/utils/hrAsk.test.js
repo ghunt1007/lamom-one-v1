@@ -53,3 +53,13 @@ describe('hrdue (v1.0.3017)', () => {
     expect(hrDueText({ today: '2026-12-25' })).toMatch(/^✅/)
   })
 })
+
+describe('hrDueText with payday', () => {
+  it('lists unpaid payroll first', async () => {
+    const { hrDueText } = await import('./hrAsk.js')
+    const t = hrDueText({ staff: [], offboard: [], today: '2026-12-29', payDue: { month: '2026-12', date: '2026-12-31', daysLeft: 2, unpaid: ['เอ', 'บี'] } })
+    expect(t).toContain('ยังไม่กดจ่าย 2 คน')
+    expect(t).toContain('เอ, บี')
+    expect(hrDueText({ staff: [], offboard: [], today: '2026-12-29' })).toMatch(/^✅/)
+  })
+})
