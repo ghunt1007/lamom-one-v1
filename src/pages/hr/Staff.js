@@ -145,7 +145,8 @@ const MIGRATION_ROLES = ['owner', 'admin']
 const PII_VIEW_ROLES = ['owner', 'admin', 'manager', 'hr', 'finance']
 
 import { DEPARTMENTS } from '../../data/departments.js'
-import { WEEKDAYS_SHORT, weeklyOffOf, weeklyOffLabel } from '../../utils/leavePolicy.js'
+import { WEEKDAYS_SHORT, weeklyOffOf, weeklyOffLabel, leaveBalance, LEAVE_TYPES } from '../../utils/leavePolicy.js'
+import { tenureDays, tenureLabel } from '../../utils/severance.js'
 import { employmentCertBody, employmentCertTitle } from '../../utils/hrDocs.js'
 import { printDocument, docHeader, docFooter, bahtText, getOrgInfo } from '../../utils/print.js'
 import { staffGaps, staffGapsOf } from '../../utils/staffGaps.js'
@@ -397,6 +398,7 @@ export default async function StaffPage(container) {
           ${s.eduMajor ? dRow('📚','สาขาวิชา',s.eduMajor) : ''}
           ${canViewSalary && s.salary ? dRow('💰','เงินเดือน',`฿${s.salary.toLocaleString()}/เดือน`) : ''}
           ${dRow('✅','สถานะ',STATUS_EMP[s.status]||s.status)}
+          <div id="s-year"></div>
           ${s.workHistory?.length ? `
           <div style="margin-top:4px;padding-top:10px;border-top:1px solid var(--border)">
             <div style="font-size:0.68rem;color:var(--text-muted);font-weight:700;margin-bottom:6px">💼 ประวัติการทำงาน</div>
@@ -428,6 +430,24 @@ export default async function StaffPage(container) {
                <button class="btn btn-danger" id="s-del">🗑️ ลบ</button>`
     })
     document.getElementById('s-edit')?.addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); openForm(s) })
+    // (v1.0.3078) สรุปปีนี้ของคนนี้: อายุงาน · วันลาที่ใช้/เหลือ · OT (OT อ่านได้เฉพาะ HR/ผู้จัดการ)
+    ;(async () => {
+      const box = document.getElementById('s-year')
+      if (!box) return
+      const nm = `${s.firstName || ''} ${s.lastName || ''}`.trim(), y = +todayBangkok().slice(0, 4)
+      const [leaves, ots, policy] = await Promise.all([
+        listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
+        listDocs('overtime_records', companyScopeFilters(), 'date', 'desc', 1000).catch(() => null),
+        import('../../utils/leaveForm.js').then(m => m.loadLeavePolicy()).catch(() => undefined),
+      ])
+      if (!document.body.contains(box)) return
+      const b = leaveBalance({ name: nm, leaves, year: y, policy, startDate: s.startDate || '' })
+      const lv = ['annual', 'sick', 'personal'].map(t => b[t] && b[t].total != null ? `${LEAVE_TYPES[t].short} ${b[t].used}/${b[t].total}` : '').filter(Boolean).join(' · ')
+      const otH = ots ? ots.filter(o => o && !o.deleted && String(o.staff || '').trim() === nm && ['approved', 'paid'].includes(o.status) && String(o.date || '').startsWith(y + '-')).reduce((a, o) => a + (Number(o.hours) || 0), 0) : null
+      const ten = s.startDate ? tenureLabel(tenureDays(s.startDate, todayBangkok())) : ''
+      const parts = [ten && ten !== '-' ? `อายุงาน ${ten}` : '', lv ? `ลาแล้ว (ใช้/สิทธิ์) ${lv}` : '', otH != null ? `OT ${otH} ชม.` : ''].filter(Boolean)
+      if (parts.length) box.innerHTML = dRow('📊', `ปี ${y + 543}`, parts.join(' · '))
+    })()
     document.getElementById('s-del')?.addEventListener('click', () => deleteStaff(s))
     document.getElementById('s-hist')?.addEventListener('click', () => openHistory(s))
     document.getElementById('s-docs')?.addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); navigate('/hr/documents') })
