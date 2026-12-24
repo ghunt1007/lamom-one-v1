@@ -10,7 +10,9 @@ describe('v1.0.2949 ข้อความสำเร็จรูปตอน AI
     for (const [q, has] of Object.entries(cases)) { const t = templateDraft(q, { c }); expect(t, q).toContain(has); expect(t, q).toMatch(/^สวัสดีครับคุณวิภา /); expect(t).not.toMatch(/0810000000|30,?000|2026|undefined/) }
   })
   it('เรื่องที่ต้องใช้ข้อมูลจริง ไม่แต่งคำตอบ', () => {
-    for (const q of ['ลูกค้ากลัวแบตเสื่อม ตอบยังไง', 'ลูกค้ากลัวศูนย์น้อย ตอบยังไง', 'ลูกค้าถามราคาขายต่อ', 'เขียนประกาศวันหยุด']) expect(templateDraft(q), q).toBe('')
+    expect(templateDraft('เขียนประกาศวันหยุด')).toBe('')
+    // (v1.0.2989) มีข้อความให้ แต่ไม่ใส่ตัวเลขเอง (บอกว่าจะเช็ก/ส่งเอกสารจริงให้)
+    for (const q of ['ลูกค้ากลัวแบตเสื่อม ตอบยังไง', 'ลูกค้ากลัวศูนย์น้อย ตอบยังไง', 'ลูกค้าถามราคาขายต่อ']) expect(templateDraft(q), q).toMatch(/^สวัสดีครับ \D+$/)
     expect(templateDraft('ข้อความตามลูกค้า')).toMatch(/^สวัสดีครับ /)
   })
   it('ขอข้อความ ไม่ใช่ถามนัด', () => {
