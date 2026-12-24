@@ -8,7 +8,10 @@ import { openModal, confirmDialog } from '../../utils/modal.js'
 
 import { exportToExcel, exportMultiSheet } from '../../utils/importExport.js'
 import { buildMonthlyFiling } from '../../utils/payrollFiling.js'
-import { payrollYearSummary, payrollYearDefault } from '../../utils/payrollYear.js'
+import { payrollYearSummary, payrollYearDefault, yearSalaryCert } from '../../utils/payrollYear.js'
+import { printWithholdingTaxCert, printWithholdingTaxCerts } from '../../utils/taxDocs.js'
+import { nextDocNo } from '../../utils/nextDocNo.js'
+import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { todayBangkok } from '../../utils/format.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -424,6 +427,53 @@ export default async function PayrollPage(container) {
     ], `ยื่นรายเดือน_${selectedMonth}.xlsx`))
   }
 
+  // (v1.0.3010) ใบ 50 ทวิ ประจำปีของพนักงาน — ออกเลขที่ครั้งแรกแล้วเก็บใน withholding_tax_certs (เปิดดู/พิมพ์ซ้ำได้ที่หน้าหัก ณ ที่จ่าย)
+  // คนที่เคยออกใบของปีนั้นแล้ว ใช้ใบเดิม (อัปเดตยอดให้ตรงล่าสุด) ไม่ออกเลขซ้ำ
+  async function issueYearCerts(rows, year) {
+    const me = getState('user') || {}
+    const issuer = await new Promise(res => {
+      const { el, close } = openModal({ title: `🖨 ใบ 50 ทวิ ปี ${year + 543} · ${rows.length === 1 ? escHtml(rows[0].name) : rows.length + ' คน'}`, size: 'sm',
+        body: `<div class="input-group"><label class="input-label">ผู้ออกหนังสือ (ชื่อจริง) *</label><input class="input" id="yc-issuer" value="${__escA(me.displayName || '')}"></div>
+          <div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px">ยอดจากเงินเดือนที่กด "💳 จ่าย" แล้วทั้งปี · เลขบัตร/ที่อยู่จากข้อมูลพนักงาน · ให้นักบัญชีตรวจก่อนแจก (ต้องแจกภายในสิ้น ก.พ.)</div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn btn-secondary" id="yc-no">ยกเลิก</button><button class="btn btn-primary" id="yc-ok">🖨 ออกใบและพิมพ์</button></div>`,
+        onClose: () => res(null) })
+      el.querySelector('#yc-no').addEventListener('click', () => { res(null); close() })
+      el.querySelector('#yc-ok').addEventListener('click', () => {
+        const v = el.querySelector('#yc-issuer').value.trim()
+        if (!v) { showToast('❗ กรอกชื่อผู้ออกหนังสือ (เอกสารทางกฎหมาย)', 'error'); return }
+        res(v); close()
+      })
+    })
+    if (!issuer) return
+    const pii = {}
+    try { (await listDocs('staff_pii', companyScopeFilters(), 'updatedAt', 'desc', 500)).forEach(d => { pii[d.id] = d }) } catch {}
+    let certs = []
+    try { certs = await listDocs('withholding_tax_certs', companyScopeFilters(), 'paymentDate', 'desc', 500) } catch {}
+    const nos = certs.map(c => c.certNo)
+    const out = []
+    let fail = 0
+    for (const r of rows) {
+      const key = `${r.staffId || r.name}-${year}`
+      const old = certs.find(c => c.yearKey === key && !c.deleted)
+      const c = { ...yearSalaryCert(r, year, pii[r.staffId], old), issuedBy: issuer, issuedOn: todayBangkok() }
+      try {
+        if (old) {
+          const { id, ...data } = c
+          await updateDocData('withholding_tax_certs', old.id, data)
+        } else {
+          c.certNo = nextDocNo('WHT', nos, { year, pad: 4 }); nos.push(c.certNo)
+          await createDoc('withholding_tax_certs', { ...c, companyId: myEffectiveCompanyId() })
+        }
+      } catch { fail++; if (!c.certNo) c.certNo = '' }
+      out.push(c)
+    }
+    const noId = out.filter(c => !c.payeeTaxId).length
+    if (fail) showToast(`⚠️ บันทึกใบ 50 ทวิ ไม่สำเร็จ ${fail} ใบ (ต้องเป็นฝ่ายการเงิน) — พิมพ์ได้แต่ยังไม่เก็บในระบบ`, 'warning')
+    else if (noId) showToast(`⚠️ ${noId} คนยังไม่มีเลขบัตรประชาชน — กรอกที่หน้าพนักงานแล้วพิมพ์ใหม่`, 'warning')
+    if (out.length === 1) printWithholdingTaxCert(out[0])
+    else printWithholdingTaxCerts(out, `ใบ 50 ทวิ ปี ${year + 543}`)
+  }
+
   // (v1.0.2427) สรุปเงินเดือนทั้งปีรายคน (ส่งนักบัญชีทำ ภ.ง.ด.1ก / 50 ทวิ) — ม.ค.–ก.พ. เปิดปีก่อนให้เลย
   async function openYearSummary() {
     const today = todayBangkok()
@@ -456,12 +506,14 @@ export default async function PayrollPage(container) {
           ${kpi('🛡 ประกันสังคม', formatCurrency(t.ssf), 'warning')}
           ${kpi('✅ จ่ายสุทธิ', formatCurrency(t.net), 'success')}
         </div>
-        <div class="table-wrapper" style="overflow-x:auto"><table class="table"><thead><tr><th>พนักงาน</th><th class="text-right">เดือน</th><th class="text-right">เงินได้</th><th class="text-right">ภาษีหัก</th><th class="text-right">ปกส.</th><th class="text-right">สุทธิ</th></tr></thead><tbody>
-          ${sum.rows.map(r => `<tr><td>${escHtml(r.name)}</td><td class="text-right">${r.months.length}</td><td class="text-right">${formatCurrency(r.income)}</td><td class="text-right">${r.tax ? formatCurrency(r.tax) : '-'}</td><td class="text-right">${r.ssf ? formatCurrency(r.ssf) : '-'}</td><td class="text-right" style="font-weight:700">${formatCurrency(r.net)}</td></tr>`).join('')}
+        <div class="table-wrapper tbl-cards-wrap" style="overflow-x:auto"><table class="table tbl-cards"><thead><tr><th>พนักงาน</th><th class="text-right">เดือน</th><th class="text-right">เงินได้</th><th class="text-right">ภาษีหัก</th><th class="text-right">ปกส.</th><th class="text-right">สุทธิ</th><th></th></tr></thead><tbody>
+          ${sum.rows.map((r, i) => `<tr><td>${escHtml(r.name)}</td><td class="text-right" data-l="เดือน">${r.months.length}</td><td class="text-right" data-l="เงินได้">${formatCurrency(r.income)}</td><td class="text-right"${r.tax ? ' data-l="ภาษี"' : ''}>${r.tax ? formatCurrency(r.tax) : '<span class="tbl-empty">-</span>'}</td><td class="text-right"${r.ssf ? ' data-l="ปกส."' : ''}>${r.ssf ? formatCurrency(r.ssf) : '<span class="tbl-empty">-</span>'}</td><td class="text-right" style="font-weight:700" data-l="สุทธิ">${formatCurrency(r.net)}</td><td><button class="btn btn-ghost btn-xs py-cert" data-i="${i}" title="พิมพ์ใบ 50 ทวิ ประจำปีของ ${escHtml(r.name)}">🖨 50 ทวิ</button></td></tr>`).join('')}
         </tbody></table></div>
         <div style="font-size:0.74rem;color:var(--text-muted);margin:8px 0">รวมจากรอบที่กด "💳 จ่าย" แล้วเท่านั้น${sum.unpaid ? ` · ยังไม่กดจ่าย ${sum.unpaid} รายการ (ไม่นับ)` : ''} · ส่งไฟล์นี้ให้นักบัญชีทำ ภ.ง.ด.1ก และใบ 50 ทวิ ประจำปีของพนักงาน (ต้องยื่น/แจกภายในสิ้น ก.พ.)</div>
-        <button class="btn btn-primary" id="py-export">📥 ส่งออก Excel ปี ${year + 543}</button>`
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="py-export">📥 ส่งออก Excel ปี ${year + 543}</button><button class="btn btn-secondary" id="py-certs">🖨 ใบ 50 ทวิ ทุกคน (${sum.rows.length})</button></div>`
       bind()
+      el.querySelector('#py-certs')?.addEventListener('click', () => issueYearCerts(sum.rows, year))
+      el.querySelectorAll('.py-cert').forEach(b => b.addEventListener('click', () => issueYearCerts([sum.rows[+b.dataset.i]], year)))
       el.querySelector('#py-export')?.addEventListener('click', () => {
         exportToExcel([
           ...sum.rows.map(r => ({ 'ชื่อ': r.name, 'จำนวนเดือน': r.months.length, 'เงินเดือนฐาน': r.base, 'OT': r.ot, 'เบี้ยเลี้ยง/คอม': r.allowance, 'เงินได้รวม': r.income, 'ภาษีหัก ณ ที่จ่าย': r.tax, 'ประกันสังคม': r.ssf, 'สุทธิ': r.net })),

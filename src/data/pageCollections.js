@@ -289,7 +289,8 @@ export const PAGE_COLLECTIONS = {
   "payroll_records",
   "staff",
   "staff_loans",
-  "staff_salaries"
+  "staff_salaries",
+  "withholding_tax_certs"
  ],
  "/integrations": [
   "system_integrations"

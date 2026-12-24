@@ -34,3 +34,29 @@ export function payrollYearDefault(today) {
   const y = Number(String(today).slice(0, 4)), m = Number(String(today).slice(5, 7))
   return m <= 2 ? y - 1 : y
 }
+
+// (v1.0.3010) ใบ 50 ทวิ ประจำปีของพนักงาน (เงินได้ ม.40(1)) จากแถวสรุปทั้งปี
+// pii = staff_pii ของคนนั้น (เลขบัตร/ที่อยู่) · existing = ใบที่เคยออกไว้แล้วของคนนั้นปีนั้น (ใช้เลขเดิม ไม่ออกซ้ำ)
+export const SALARY_CERT_LABEL = 'เงินเดือน ค่าจ้าง เบี้ยเลี้ยง โบนัส ฯลฯ ตามมาตรา 40(1)'
+export function yearSalaryCert(row, year, pii = {}, existing = null) {
+  const y = Number(year)
+  const p = pii || {}
+  return {
+    ...(existing?.id ? { id: existing.id } : {}),
+    certNo: existing?.certNo || '',
+    yearKey: `${row.staffId || row.name}-${y}`,
+    staffId: row.staffId || '',
+    payeeName: row.name,
+    payeeTaxId: String(p.nationalId || '').replace(/\D/g, ''),
+    payeeAddress: p.address || '',
+    incomeType: 'salary',
+    incomeTypeLabel: SALARY_CERT_LABEL,
+    year: y,
+    paymentDate: `${y}-12-31`,
+    amountPaid: Math.round((Number(row.income) || 0) * 100) / 100,
+    taxWithheld: Math.round((Number(row.tax) || 0) * 100) / 100,
+    sso: Math.round((Number(row.ssf) || 0) * 100) / 100,
+    taxRate: null,
+    months: (row.months || []).length,
+  }
+}
