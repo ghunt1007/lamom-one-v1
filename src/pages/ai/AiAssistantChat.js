@@ -386,12 +386,21 @@ export default async function AiAssistantChatPage(container) {
       // ต้องแปลง role 'ai' ในไฟล์นี้เป็น 'lami' ตามที่ askLami() คาดหวัง (ไม่กระทบ role ที่เก็บจริงใน Firestore)
       const history = messages.slice(0, -1).map(m => ({ role: m.role === 'ai' ? 'lami' : m.role, text: m.text }))
       // (v1.0.1518) คำอังกฤษปนไทย ("booking today") → ไทยก่อนเข้าตัวตอบทันที · AI ยังได้ข้อความเดิม
-      const qn = normalizeQuery(text)
+      let qn = normalizeQuery(text), askText = text
       // (v1.0.981) "X อยู่ตรงไหน / หาไม่เจอ" → ตอบจากเมนูจริงทันที พร้อมปุ่มเปิดหน้า (ไม่ต้องรอ AI และไม่เดาชื่อหน้าผิด)
       // (v1.0.1035) "วันนี้ควรโทรหาใคร" → รายชื่อจริงพร้อมปุ่มโทร ไม่ต้องรอ AI
       // (v1.0.1039) "นัดลูกค้า hot ทุกคนพรุ่งนี้ 10 โมง" → รายชื่อพร้อมปุ่ม ✅ ทำทั้งหมด
       {
         const card = await import('../../utils/lamiCommandCard.js')
+        const asked = await card.askedThrough(text, Promise.resolve(chatCustomers)).catch(() => null) // (v1.0.2957)
+        if (asked?.tb) {
+          pendingCmds = []
+          try { await createDoc('chat_ai_assistant', { role:'ai', text: asked.tb.text, time:now(), uid }) } catch (e) {}
+          waiting = false
+          await loadData()
+          return
+        }
+        if (asked?.q) { qn = normalizeQuery(asked.q); askText = asked.q }
         const bulk = await card.loadBulkCommands(qn, Promise.resolve(chatCustomers)).catch(() => null)
         if (bulk) {
           pendingCmds = bulk.cmds; pendingMulti = true
@@ -413,7 +422,7 @@ export default async function AiAssistantChatPage(container) {
       // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → สรุปงานวันนี้จากข้อมูลจริงทันที
       {
         const card = await import('../../utils/lamiCommandCard.js')
-        const tb = await card.loadShopFaq(text).catch(() => null) || await card.loadBookingOpen(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadShareLinkAnswer(qn).catch(() => null) || await card.loadHolidayAnswer(qn).catch(() => null) || await card.loadOfficeAnswer(qn).catch(() => null) || await card.loadRivalAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadRivalPromoAnswer(qn).catch(() => null) || await card.loadQuoteViewsAnswer(qn).catch(() => null) || await card.loadCallStatsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadTodayBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadAheadBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadMonthBrief(qn).catch(() => null) || await card.loadIncomeBrief(qn).catch(() => null) || await card.loadTeamBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadQuoteAnswer(qn).catch(() => null) || await card.loadOpsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadCarPick(qn).catch(() => null) || await card.loadStockAnswer(qn).catch(() => null) || await card.loadFinDocsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPayAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPromoAnswer(qn).catch(() => null) || await card.loadModelAnswer(qn).catch(() => null) // (v1.0.1051) + ยอดเดือนนี้ (v1.0.1053) + สต็อก
+        const tb = await card.loadShopFaq(askText).catch(() => null) || await card.loadBookingOpen(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadShareLinkAnswer(qn).catch(() => null) || await card.loadHolidayAnswer(qn).catch(() => null) || await card.loadOfficeAnswer(qn).catch(() => null) || await card.loadRivalAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadRivalPromoAnswer(qn).catch(() => null) || await card.loadQuoteViewsAnswer(qn).catch(() => null) || await card.loadCallStatsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadTodayBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadAheadBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadMonthBrief(qn).catch(() => null) || await card.loadIncomeBrief(qn).catch(() => null) || await card.loadTeamBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadQuoteAnswer(qn).catch(() => null) || await card.loadOpsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadCarPick(qn).catch(() => null) || await card.loadStockAnswer(qn).catch(() => null) || await card.loadFinDocsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPayAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPromoAnswer(qn).catch(() => null) || await card.loadModelAnswer(qn).catch(() => null) // (v1.0.1051) + ยอดเดือนนี้ (v1.0.1053) + สต็อก
         if (tb) {
           if (!Array.isArray(tb.next)) tb.next = [] // (v1.0.2565) คำตอบบางแบบไม่มีปุ่มถามต่อ — กัน undefined ตอนบันทึกแชท
           pendingCmds = []

@@ -3,6 +3,7 @@
 // ประกาศเรียกคืน ใบลา ใบสมัครงาน ประกาศวันหยุด ตารางเวร รายการเดินบัญชีร้าน
 // 1 ชนิด = 1 ก้อนใน DOC_LINKS (คำสั่ง AI + ทำความสะอาด + แปลงเป็นข้อมูลของหน้านั้น + กันซ้ำ) — เพิ่มชนิดใหม่ = เพิ่มก้อนเดียว
 // ฟังก์ชันล้วน ใช้ทั้งเว็บ (DocReader.js) และ LINE (workers/lineDoc.js)
+import { receiptPlan, RECEIPT_FOR, PAY_BY } from './shopReceipt.js'
 import { faqRow, faqScore, faqOpen } from './shopFaq.js'
 import { POST_TYPES } from './dutyAsk.js'
 import { insTypeOf, offerLine, offerDoc, sameOffer, offerCopy } from './insOffer.js'
@@ -51,6 +52,12 @@ export function findStaff(name, staff = []) {
 }
 const task = (title, dueDate, assignedTo, desc) => ({ title: `📌 ${title}`, desc, priority: 'high', status: 'todo', dueDate, assignedTo: assignedTo || '' })
 
+// กติกาค่าคอมที่หน้ากติกาค่าคอมใช้คำนวณจริง (key ตรงกับ BASE_RULES ใน CommissionRules.js)
+const COMM_RULES = {
+  per_unit: { key: 'per_unit_base', name: 'คอมพื้นฐานต่อคัน', type: 'per_unit' }, tiered: { key: 'tiered_monthly', name: 'ขั้นบันไดรายเดือน', type: 'tiered' }, premium: { key: 'premium_bonus', name: 'โบนัสรุ่น Premium', type: 'bonus' },
+  floor: { key: 'floor_percent', name: 'คอมจากกำไรส่วนเกิน', type: 'percent', base: 'floor' }, finance: { key: 'finance_percent', name: 'คอมไฟแนนซ์', type: 'percent', base: 'finance' }, insurance: { key: 'insurance_percent', name: 'คอมประกัน', type: 'percent', base: 'insurance' }, accessory: { key: 'accessory_percent', name: 'คอมอุปกรณ์', type: 'percent', base: 'accessory' },
+}
+const ruleText = x => x.rule === 'tiered' ? x.tiers.map(r => `คันที่ ${r.from}${r.to >= 99 ? '+' : '–' + r.to} ${baht(r.amt)}`).join(', ') : COMM_RULES[x.rule].type === 'percent' ? `${x.value}%` : `${baht(x.value)}/คัน`
 const VISIT_OUT = { test_drive: 'ทดลองขับแล้ว', quotation: 'รับใบเสนอราคาแล้ว', book: 'จองแล้ว', follow_up: 'นัดคุยต่อ', leave: '' }
 const visitAt = (x, c) => new Date(`${x.date || c.today}T${x.time || '12:00'}:00+07:00`).toISOString()
 // (v1.0.2953) ติ๊กในฟอร์ม: ไม่เห็น/ไม่ได้ติ๊ก = null (ไม่เดาแทนลูกค้า)
@@ -77,6 +84,7 @@ const PLATFORMS = ['google', 'facebook', 'tiktok', 'internal']
  * icon/label/to   ชื่อที่ผู้ใช้เห็น      ask   บอก AI ว่าเอกสารแบบไหน      shape  ช่องที่ AI ต้องตอบ (link)
  * clean(raw,r)    คำตอบ AI → แถวที่ใช้ได้   line(x) สรุปหนึ่งบรรทัด
  * col(x)/page(x)  เก็บที่ไหน / เปิดดูหน้าไหน   data(x,ctx) ข้อมูลตามรูปแบบของหน้านั้น   same(x,old,ctx) มีอยู่แล้วไหม
+ * chain           หลายแถวแก้ใบเดียวกันได้ (คิดต่อจากแถวก่อน)   notifyAll(rows,ctx) แจ้งเตือนครั้งเดียวทั้งใบ
  * tasks(x,ctx)    งานที่ลงปฏิทินต่อให้      block(x,ctx) เหตุผลที่ยังบันทึกไม่ได้
  * also(x,ctx)     แก้แถวในตารางอื่นด้วย [{ col, id, patch, before }]   missing(x,ctx) = เอกสารนี้แก้ของเดิมอย่างเดียว ไม่เจอของเดิมให้บอกข้อความนี้ (ไม่สร้างใหม่)
  * notes(x,ctx)    เดิม → ใหม่ + คำเตือน ให้เห็นก่อนกดบันทึก      approve คำขอรออนุมัติ (แจ้งเตือนกดอนุมัติได้เลย)
@@ -362,6 +370,55 @@ export const DOC_LINKS = {
       return [...(other ? [`⚠️ ป้าย ${x.plate} ในระบบยังอยู่กับ ${bkName(other)} ด้วย — ตรวจว่าคืนแล้วหรือยัง`] : []), ...(String(b?.whitePlate || '').trim() ? [`🔁 ${bkName(b)} ได้ป้ายขาวแล้ว (${b.whitePlate}) — ตามป้ายแดง ${x.plate} คืน${x.deposit > 0 ? ` แล้วคืนมัดจำ ${baht(x.deposit)}` : ''}`] : days > 30 ? [`⏰ ${x.custName || bkName(b || {})} ใช้ป้ายแดง ${x.plate} มา ${days} วันแล้ว`] : [])]
     },
   },
+  shop_receipt: { // (v1.0.2957) ใบเสร็จที่ร้านออกให้ลูกค้า → ใบจอง (ไม่ใช่ค่าใช้จ่ายของร้าน)
+    icon: '🧾', label: 'ใบเสร็จรับเงินที่ร้านออกให้ลูกค้า', to: 'ใบจองของลูกค้าคนนั้น + คิวให้การเงินยืนยันยอด',
+    ask: 'ใบเสร็จรับเงิน/ใบรับเงิน/ใบกำกับภาษี ที่โชว์รูมเราออกให้ลูกค้า (หัวกระดาษเป็นร้านเรา ผู้จ่ายเป็นลูกค้า) ค่าเงินจอง เงินดาวน์ ค่ารถ หรือของแต่ง — ใบเสร็จที่ร้านอื่นออกให้เรา (เราเป็นคนจ่าย) ใช้ receipt · สลิปโอนเงินใช้ payment_slip',
+    shape: '[{"no":"เลขที่ใบเสร็จ","date":"YYYY-MM-DD","custName":"ชื่อลูกค้า","phone":"เบอร์","bookingNo":"เลขใบจอง","vin":"เลขตัวถัง","model":"รุ่น","amount":ยอดที่รับจริงรวม VAT,"for":"deposit" เงินจอง | "down" เงินดาวน์ | "car" ค่ารถ/ส่วนที่เหลือ | "gear" ของแต่ง | "other","by":"cash" | "transfer" | "card" | "cheque" ถ้าติ๊กไว้,"void":true ถ้าประทับยกเลิก}] 1 แถวต่อใบเสร็จ 1 ใบ',
+    clean: raw => rowsOf(raw, 50).map(x => ({ no: t(x.no, 40), date: looseDate(x.date), custName: t(x.custName), phone: loosePhones(x.phone).phone, bookingNo: t(x.bookingNo, 40), vin: vin(x.vin), model: t(x.model, 60), amount: Math.round(looseNum(x.amount) * 100) / 100, for: oneOf(x.for, Object.keys(RECEIPT_FOR), 'other'), by: oneOf(x.by, Object.keys(PAY_BY), ''), void: looseYes(x.void) })).filter(x => x.amount > 0 && (x.custName || x.phone || x.bookingNo || x.vin)),
+    line: x => join(`🧾 ${x.void ? '(ยกเลิก) ' : ''}${x.no || 'ใบเสร็จ'}`, x.custName || x.bookingNo || x.phone, RECEIPT_FOR[x.for], baht(x.amount), PAY_BY[x.by], x.date && dmy(x.date)),
+    chain: true, col: () => 'bookings', page: () => '/crm/bookings', doneText: (n, ups) => `🧾 ใส่ใบเสร็จในใบจองแล้ว ${ups.reduce((a, u) => a + (u.rows || 1), 0)} ใบ`,
+    same: () => false,
+    also: (x, c) => { const b = x.void || ['gear', 'other'].includes(x.for) ? null : redCar(x, c), p = b?.id && receiptPlan(x, b, c.today); return p && Object.keys(p.patch).length ? [{ col: 'bookings', id: b.id, patch: p.patch, before: p.before }] : [] },
+    missing: (x, c) => x.void || ['gear', 'other'].includes(x.for) || redCar(x, c) ? '' : `ไม่พบใบจองของ ${x.custName || x.bookingNo || x.phone || x.vin} หรือชื่อตรงหลายใบ — ใบเสร็จ ${x.no || ''} ${baht(x.amount)} ยังไม่ได้ลง`,
+    notes: (x, c) => {
+      if (x.void) return [`ใบเสร็จ ${x.no} ประทับยกเลิก ไม่นับเป็นเงินเข้า`]
+      if (['gear', 'other'].includes(x.for)) return [`${x.no || 'ใบเสร็จ'} เป็นค่า${RECEIPT_FOR[x.for]} ไม่นับเป็นเงินค่ารถ`]
+      const b = redCar(x, c); if (!b) return []
+      const s = receiptPlan(x, b, c.today).state
+      return [s === 'dup' ? `${bkName(b)} ${b.bookingNo || ''} มีเงินก้อนนี้แล้ว ไม่ใส่ซ้ำ` : s === 'linked' ? `${bkName(b)} ${b.bookingNo || ''} ใส่เลขใบเสร็จกับเงินที่มีอยู่แล้ว ไม่นับซ้ำ` : `${bkName(b)} ${b.bookingNo || ''} เข้าคิวให้การเงินยืนยัน ${baht(x.amount)}`]
+    },
+    more: (x, c) => DOC_LINKS.shop_receipt.notes(x, c).map(n => `💸 ${n}`),
+    notifyAll: (rows, c) => { const q = rows.filter(x => !x.void && !['gear', 'other'].includes(x.for)).map(x => ({ x, b: redCar(x, c) })).filter(r => r.b && receiptPlan(r.x, r.b, c.today).state === 'queued'); return q.length ? { type: 'finance', title: `🧾 มีใบเสร็จรอยืนยันยอด ${q.length} ใบ`, body: q.slice(0, 5).map(r => join(bkName(r.b), RECEIPT_FOR[r.x.for], baht(r.x.amount), PAY_BY[r.x.by])).join('\n'), link: '/finance/refund', roles: ['finance'] } : null },
+  },
+  used_buy: { // (v1.0.2957) ใบรับซื้อ/รับเทิร์นรถเก่า → สต็อกรถมือสอง
+    icon: '🚙', label: 'ใบรับซื้อรถมือสอง / รับรถเทิร์นเข้าร้าน', to: 'หน้ารถมือสอง (รอตั้งราคาขาย)', role: 'manager',
+    ask: 'สัญญาซื้อขาย/ใบรับซื้อ/ใบรับมอบ รถเก่าที่ร้านเรารับซื้อหรือรับเทิร์นเข้ามาแล้ว (ร้านเป็นผู้ซื้อ มีราคาที่ตกลงและลายเซ็น) หรือรายการรถมือสองที่ร้านรับเข้า — ยังเป็นแค่เล่มทะเบียน ใบประเมิน หรือรูปรถที่ลูกค้าจะเทิร์น ใช้ trade_in',
+    shape: '[{"brand":"ยี่ห้อ","model":"รุ่น","year":ปี ค.ศ.,"km":เลขไมล์,"plate":"ทะเบียนพร้อมจังหวัด","vin":"เลขตัวถัง","color":"สี","seller":"ชื่อผู้ขาย/ลูกค้า","price":ราคาที่รับซื้อ,"asking":ราคาตั้งขายถ้ามี,"date":"YYYY-MM-DD วันที่รับรถ","note":"สภาพ/เงื่อนไข"}] ทีละคัน',
+    clean: raw => rowsOf(raw, 50).map(x => { const y = int(x.year); return { brand: t(x.brand, 30), model: t(x.model, 60), year: y > 2400 ? y - 543 : y, km: int(x.km), plate: t(x.plate, 30), vin: vin(x.vin), color: t(x.color, 30), seller: t(x.seller), price: int(x.price), asking: int(x.asking), date: looseDate(x.date), note: long(x.note, 300) } }).filter(x => x.model && (x.plate || x.vin.length >= 6) && x.price <= 30000000),
+    line: x => join(`🚙 ${[x.brand, x.model, x.year || ''].filter(Boolean).join(' ')}`, x.plate, x.price > 0 && `รับซื้อ ${baht(x.price)}`, x.km > 0 && `${x.km.toLocaleString('en-US')} กม.`, x.seller && `จาก ${x.seller}`),
+    block: x => x.price > 0 ? '' : `${x.brand} ${x.model} ${x.plate}: ไม่เห็นราคาที่รับซื้อ — ใส่ราคาก่อน กำไรรถมือสองจะได้ถูก`,
+    col: () => 'used_cars', page: () => '/dms/used-car',
+    data: (x, c) => ({ plate: x.plate || '-', brand: x.brand, model: x.model, year: x.year || 0, km: x.km, appraisal: x.price, asking: x.asking, sold: 0, status: x.asking > x.price ? 'for_sale' : 'inspection', date: x.date || c.today, buyer: '', ...(x.vin ? { vin: x.vin } : {}), ...(x.color ? { color: x.color } : {}), ...(x.seller ? { seller: x.seller } : {}), ...(x.note ? { note: x.note } : {}) }),
+    same: (x, o) => o.status !== 'sold' && ((x.vin && o.vin && sameVin(x.vin, o.vin)) || (!!x.plate && plateOf(x.plate).slice(0, 6) === plateOf(o.plate).slice(0, 6))),
+    more: (x, c, rows, i) => i ? [] : [rows.some(r => !(r.asking > r.price)) ? '💡 ตั้งราคาขายที่หน้ารถมือสอง แล้วกดอนุมัติ รถจะขึ้นขายทันที' : '✅ มีราคาตั้งขายแล้ว ขึ้นขายได้เลย', ...(rows.some(r => /ติดไฟแนนซ์|ยอดปิด/.test(r.note)) ? ['⚠️ ในใบเขียนว่ารถยังติดไฟแนนซ์ — ปิดบัญชีและรับเล่มก่อนตั้งขาย'] : [])],
+  },
+  commission_rule: { // (v1.0.2957) ประกาศอัตราค่าคอมของร้าน → กติกาที่ใช้คำนวณค่าคอมจริง
+    icon: '💸', label: 'ประกาศอัตราค่าคอม / อินเซนทีฟเซลส์', to: 'หน้ากติกาค่าคอม (ใช้คำนวณค่าคอมทุกคน)', role: 'finance', secret: true,
+    ask: 'ประกาศ/ตารางอัตราค่าคอมมิชชั่นที่ร้านเราจ่ายให้เซลส์ (ต่อคัน ขั้นบันไดตามจำนวนคัน % ไฟแนนซ์ ประกัน ของแต่ง) — ใบแจ้งค่าคอมรายคันใช้ commission_list · เงินรางวัลจากแบรนด์ที่มีช่วงวันที่ใช้ campaign',
+    shape: '[{"rule":"per_unit" ต่อคันเท่ากันทุกคัน | "tiered" ขั้นบันไดตามจำนวนคันต่อเดือน | "premium" โบนัสรุ่นพิเศษต่อคัน | "finance" % ของยอดจัดไฟแนนซ์ | "insurance" % ของยอดประกัน | "accessory" % ของยอดของแต่ง | "floor" % ของส่วนที่ขายเกินราคาขั้นต่ำ,"value":บาทต่อคัน หรือเลข %,"tiers":[{"from":1,"to":3,"amt":5000}] เฉพาะ tiered (ขั้นสุดท้าย to = 99),"from":"YYYY-MM-DD วันเริ่มใช้","detail":"ข้อความตามประกาศ"}] 1 แถวต่อ 1 กติกา ที่ไม่ตรงกับแบบใดเลยไม่ต้องใส่',
+    clean: raw => { const seen = new Set(); return rowsOf(raw, 20).map(x => { const rule = oneOf(x.rule, Object.keys(COMM_RULES), ''), pct = COMM_RULES[rule]?.type === 'percent', tiers = rule === 'tiered' ? rowsOf(x.tiers, 10).map(r => ({ from: int(r.from) || 1, to: int(r.to) || 99, amt: int(r.amt) })).filter(r => r.amt > 0 && r.to >= r.from).sort((a, b) => a.from - b.from) : []; return { rule, value: pct ? Math.round(looseNum(x.value) * 100) / 100 : int(x.value), tiers, from: looseDate(x.from), detail: t(x.detail, 200) } }).filter(x => x.rule && (x.rule === 'tiered' ? x.tiers.length : x.value > 0 && x.value <= (COMM_RULES[x.rule].type === 'percent' ? 100 : 200000)) && !seen.has(x.rule) && seen.add(x.rule)) },
+    line: x => `💸 ${COMM_RULES[x.rule].name}: ${ruleText(x)}`,
+    col: () => 'commission_rules', page: () => '/finance/commission-rules',
+    data: x => { const r = COMM_RULES[x.rule]; return { key: r.key, name: r.name, type: r.type, ...(r.base ? { base: r.base } : {}), value: x.value, ...(x.tiers.length ? { tiers: x.tiers } : {}), detail: x.detail || ruleText(x), active: true, appliesTo: 'เซลส์ทุกคน' } },
+    same: (x, o) => (o.key || '') === COMM_RULES[x.rule].key || o.name === COMM_RULES[x.rule].name,
+    upd: (x, o) => { const tier = x.rule === 'tiered'; return o.active !== false && (tier ? JSON.stringify((o.tiers || []).map(r => [r.from, r.to, r.amt])) === JSON.stringify(x.tiers.map(r => [r.from, r.to, r.amt])) : Number(o.value) === x.value) ? {} : { ...(tier ? { tiers: x.tiers } : { value: x.value }), detail: x.detail || ruleText(x), active: true } },
+    notes: (x, c) => {
+      const old = (c.existing?.commission_rules || []).find(o => !o.deleted && DOC_LINKS.commission_rule.same(x, o)), was = old && old.active !== false && ruleText({ rule: x.rule, value: Number(old.value), tiers: old.tiers || [] }), now = ruleText(x)
+      return [was && was !== now ? `${COMM_RULES[x.rule].name}: ${was} → ${now}` : was ? `${COMM_RULES[x.rule].name}: ${now} (เท่าเดิม)` : `${COMM_RULES[x.rule].name}: เปิดใช้ ${now}`,
+        ...(x.from > c.today ? [`ในประกาศเริ่มใช้ ${dmy(x.from)} แต่กดบันทึกแล้วมีผลทันที — ถ้าเดือนนี้ยังใช้อัตราเดิม ให้รอบันทึกวันนั้น`] : [])]
+    },
+    more: (x, c, rows, i) => [...DOC_LINKS.commission_rule.notes(x, c).map(n => `💸 ${n}`), ...(!i && rows.some(r => r.rule === 'per_unit') && !rows.some(r => r.rule === 'tiered') && (c.existing?.commission_rules || []).some(o => !o.deleted && o.key === 'tiered_monthly' && o.active !== false) ? ['⚠️ ร้านยังเปิดแบบขั้นบันไดอยู่ ระบบจะใช้ขั้นบันไดก่อน — ถ้าเลิกใช้แล้ว ปิดที่หน้ากติกาค่าคอม'] : [])],
+  },
   shop_faq: { // (v1.0.2956) ฟอร์มคำถามที่ลูกค้าถามบ่อย (ดาวน์โหลดจากหน้า Knowledge Base) ตอบแล้วโยนกลับ
     icon: '🧠', label: 'คำถาม–คำตอบของร้าน (FAQ)', to: 'คำตอบของร้านในคลังความรู้ (ทีมถามใน LINE/LAMI ได้คำตอบเดียวกันทันที)', role: 'manager',
     ask: 'รายการคำถามที่ลูกค้าถามบ่อยพร้อมคำตอบ/เงื่อนไขของร้านเรา (มีหลายข้อ เป็นคู่คำถาม–คำตอบ) — คู่มือหรือประกาศที่เป็นเนื้อความยาวใช้ knowledge',
@@ -611,7 +668,7 @@ export function cleanLinks(category, raw) {
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
 export const linkCols = r => [...new Set((r?.links || []).map(x => DOC_LINKS[r.category].col(x)))].filter(c => c !== 'bookings') // ใบจองโหลดแยก (linkNeeds)
-export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log'].includes(r?.category), catalog: ['booking_change', 'discount_form'].includes(r?.category), bookings: ['red_plate', 'car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
+export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log'].includes(r?.category), catalog: ['booking_change', 'discount_form'].includes(r?.category), bookings: ['shop_receipt', 'red_plate', 'car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {
@@ -647,7 +704,12 @@ export function linkPlan(r, ctx = {}) {
     if (why) return out.blocked.push({ row: x, why })
     out.notes.push(...(d.notes?.(x, c) || []))
     const more = d.also?.(x, c) || []
-    out.updates.push(...more.map(u => ({ ...u, row: x })))
+    for (const u of more) {
+      // chain: หลายแถวแก้ใบเดียวกันต่อเนื่อง (ใบเสร็จ 2 ใบของคนเดียวกัน) → รวมเป็นครั้งเดียว ยกเลิกแล้วกลับเป็นค่าแรกสุด
+      const same = d.chain && out.updates.find(o => o.col === u.col && o.id === u.id)
+      if (same) { same.before = { ...u.before, ...same.before }; Object.assign(same.patch, u.patch); same.rows = (same.rows || 1) + 1 } else out.updates.push({ ...u, patch: { ...u.patch }, before: { ...u.before }, row: x })
+      if (d.chain) c[u.col] = c[u.col].map(o => o.id === u.id ? { ...o, ...u.patch } : o)
+    }
     const col = d.col(x)
     const old = (c.existing[col] || []).find(o => o && !o.deleted && !used.has(o) && d.same(x, o, c))
     if (old) {
@@ -675,14 +737,14 @@ export function linkDoneLines(r, plan, { failed = 0 } = {}) {
   const why = [...new Set(plan.blocked.map(b => b.why))]
   return [
     ...(n > 0 ? [`${d.icon} เพิ่มใน${d.to.split(' + ')[0].split(' (')[0]}แล้ว ${n} รายการ`] : []),
-    ...(plan.updates?.length ? [d.doneText?.(new Set(plan.updates.map(u => u.row)).size) || `🔄 อัปเดตของเดิม ${plan.updates.length} รายการ`] : []),
+    ...(plan.updates?.length ? [d.doneText?.(new Set(plan.updates.map(u => u.row)).size, plan.updates) || `🔄 อัปเดตของเดิม ${plan.updates.length} รายการ`] : []),
     ...(plan.dups ? [`ℹ️ มีอยู่แล้ว ${plan.dups} รายการ — ไม่เพิ่มซ้ำ`] : []),
     ...why.slice(0, 5).map(w => `⚠️ ${w}`), ...(why.length > 5 ? [`⚠️ และอีก ${why.length - 5} เรื่อง`] : []),
   ]
 }
 export const linkMore = (r, ctx = {}) => { const d = DOC_LINKS[r?.category]; return d?.more ? (r.links || []).flatMap((x, i, rows) => d.more(x, ctx, rows, i)).filter(Boolean) : [] }
 export const linkPage = r => { const d = DOC_LINKS[r?.category]; return d && r.links?.length ? d.page(r.links[0]) : '' }
-export const linkNotices = (r, plan, ctx = {}) => { const f = DOC_LINKS[r?.category]?.notify; return f ? plan.items.slice(0, 5).map(i => ({ ...f(i.row, ctx), ...(DOC_LINKS[r.category].approve && i.id ? { apprRef: `${i.col}/${i.id}` } : {}) })) : [] }
+export const linkNotices = (r, plan, ctx = {}) => { const f = DOC_LINKS[r?.category]?.notify, all = DOC_LINKS[r?.category]?.notifyAll; if (all) return [all(r.links || [], ctx)].filter(Boolean); return f ? plan.items.slice(0, 5).map(i => ({ ...f(i.row, ctx), ...(DOC_LINKS[r.category].approve && i.id ? { apprRef: `${i.col}/${i.id}` } : {}) })) : [] }
 /** ปุ่มทำงานต่อจากเอกสารนี้ { label, go, … } */
 export const linkNext = r => (r?.links?.length && DOC_LINKS[r.category]?.next?.(r.links)) || null
 /** แจ้งเซลส์รายคน [{ names, title, body, link }] */

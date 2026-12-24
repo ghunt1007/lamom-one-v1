@@ -169,6 +169,7 @@ import { parseServiceSet, serviceSetPlan, serviceSetText } from '../src/utils/se
 import { parseSelfRemind, remindTask, remindWhen, parseTaskDone, openTasksLike } from '../src/utils/selfRemind.js'
 import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
 import { docHelpText } from '../src/utils/docHelp.js'
+import { askedBy, askedQuestion, offerQuestion, offerMissing } from '../src/utils/askedBy.js'
 import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
 import { parseDraftAsk, draftFacts, lineDraft } from './lineDraft.js'
 import { mentionedCustomers } from '../src/utils/aiActions.js'
@@ -954,20 +955,21 @@ async function handleLineWebhook(request, env, cors) {
         handled = true
       } else cmd = { type: 'none' }
     }
-    // (v1.0.2913) "มานะถามว่าแบตประกันกี่ปี" → ตอบคำถามเลย (ไม่บอกรุ่น = ใช้รุ่นที่ลูกค้าสนใจ)
-    if (!handled && cmd.type === 'none' && ev.message?.type === 'text') {
-      const am = String(ev.message.text || '').trim().match(/^(?:คุณ\s*|ลูกค้า\s*)?([ก-๙]{2,20}?)\s*(?:ถามมา|ถาม|สงสัย|อยากรู้|อยากทราบ)ว่า\s*(.{4,100})$/)
-      if (am) {
-        let alt = parseLineCommand(am[2])
-        if (alt.type === 'none') {
-          const me = await readSalesTarget(env, accessToken, userId), owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken), boss = !!owner && owner === userId
-          if (me?.name || boss) {
-            const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'isLost', 'deleted']).catch(() => [])
-            const c = pickTouchTarget(boss ? cs : (cs || []).filter(x => normSalesName(x.assignedTo) === normSalesName(me.name)), am[1]).customer
-            if (c?.interestedModel) alt = parseLineCommand(`${c.interestedModel} ${am[2]}`)
-          }
+    // (v1.0.2913/2957) "มานะถามว่าแบตประกันกี่ปี" / "แนะนำรถให้มานะ" → ตอบคำถามเลย (ไม่บอกรุ่น = ใช้รุ่น/งบของลูกค้าคนนั้น)
+    const asked = !handled && ev.message?.type === 'text' ? askedBy(ev.message.text) : null
+    if (asked) {
+      const me = await readSalesTarget(env, accessToken, userId), owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken), boss = !!owner && owner === userId
+      if (me?.name || boss) {
+        const cs = await runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'nickname', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'budget', 'monthlyIncome', 'monthlyDebt', 'bookingId', 'stage', 'isLost', 'deleted']).catch(() => [])
+        const c = pickTouchTarget(boss ? cs : (cs || []).filter(x => normSalesName(x.assignedTo) === normSalesName(me.name)), asked.name).customer
+        const q = asked.offer ? (c ? offerQuestion(c) : '') : askedQuestion(asked.q, { model: c?.interestedModel, name: asked.name, booked: !!c?.bookingId && c.stage !== 'delivered' })
+        if (asked.offer && c && !q) { handled = true; reply = offerMissing(asked.name) }
+        else if (q) {
+          const faq = asked.offer ? '' : await lineFaq(env, accessToken, asked.q, { isOwner: boss, name: boss ? 'เจ้าของ' : me.name, runQuery, today: todayBangkok() }).catch(() => '')
+          const alt = parseLineCommand(q)
+          if (faq && !/^❓/.test(faq)) { handled = true; reply = faq }
+          else if (c || ['model', 'pay', 'promo', 'budget', 'howto', 'shoploc', 'leadtime', 'stock'].includes(alt.type)) { if (alt.type !== 'none') cmd = alt; else if (faq) { handled = true; reply = faq } }
         }
-        if (['model', 'pay', 'promo', 'budget', 'howto', 'shoploc', 'leadtime', 'stock'].includes(alt.type)) cmd = alt
       }
     }
     // (v1.0.2881) "วิภาขอคิดดูก่อน" แต่ยังไม่มีใบเสนอที่เปิดอยู่ → บันทึกเป็นผลโทร + นัดโทรกลับ (เดิมตอบแค่ "ไม่พบใบเสนอ")

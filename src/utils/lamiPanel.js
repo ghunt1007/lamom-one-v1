@@ -92,6 +92,13 @@ export function openLamiPanel({ navigate } = {}) {
         {
           if (!custPromise) custPromise = import('./lamiCommandCard.js').then(m => m.visibleCustomersForCommands()).catch(() => [])
           const card = await import('./lamiCommandCard.js')
+          const asked = await card.askedThrough(qRaw, custPromise).catch(() => null) // (v1.0.2957)
+          if (asked?.tb) {
+            history.push({ role: 'user', text: q }, { role: 'lami', text: asked.tb.text })
+            wait.outerHTML = `<div class="lp-a">${formatAiText(asked.tb.text)}</div>`
+            return
+          }
+          if (asked?.q) q = (await import('./queryNormalize.js')).normalizeQuery(asked.q)
           const bulk = await card.loadBulkCommands(q, custPromise).catch(() => null)
           if (bulk) {
             history.push({ role: 'user', text: q }, { role: 'lami', text: bulk.intro })
