@@ -34,11 +34,14 @@ export function holidayHeadsUp(holidays = [], today, { days = 3, includeToday = 
   if (!rows.length) return []
   const bankSoon = rows.some(r => r.bank && r.d !== today)
   const bankDays = new Set(rows.filter(r => r.bank).map(r => r.d))
+  const shutDays = new Set([...by].filter(([d, hs]) => rows.some(r => r.d === d) && hs.some(h => h.showroomOpen === false)).map(([d]) => d)) // (v1.0.2998)
+  const onShut = (bookings || []).filter(b => b && !b.deleted && isOpenBooking(b) && shutDays.has(String(b.deliveryDate || '').slice(0, 10)))
   const onHol = (bookings || []).filter(b => b && !b.deleted && isOpenBooking(b) && bankDays.has(String(b.deliveryDate || '').slice(0, 10)))
   return [
     `🎌 วันหยุด: ${rows.map(r => r.text).join(' · ')}`,
     ...(bankSoon ? ['   ธนาคาร/ไฟแนนซ์ปิด — เบิกเงิน ยื่นไฟแนนซ์ และส่งมอบที่ต้องรอเงินเข้า เคลียร์ให้จบก่อนวันหยุด'] : []),
     ...(onHol.length ? [`   ⚠️ นัดส่งมอบตรงวันหยุดธนาคาร ${onHol.length} ใบ: ${onHol.slice(0, 3).map(b => `${String(b.custName || 'ไม่ระบุชื่อ').trim()} (${label(String(b.deliveryDate).slice(0, 10))}${b.status ? ' · ' + b.status : ''})`).join(', ')}${onHol.length > 3 ? ` และอีก ${onHol.length - 3} ใบ` : ''} — เช็กเงินเข้าก่อนวันหยุด`] : []),
+    ...(onShut.length ? [`   🚪 นัดส่งมอบตรงวันที่โชว์รูมปิด ${onShut.length} ใบ: ${onShut.slice(0, 3).map(b => `${String(b.custName || 'ไม่ระบุชื่อ').trim()} (${label(String(b.deliveryDate).slice(0, 10))})`).join(', ')}${onShut.length > 3 ? ` และอีก ${onShut.length - 3} ใบ` : ''} — ควรโทรเลื่อน`] : []),
   ]
 }
 
