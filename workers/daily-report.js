@@ -187,7 +187,7 @@ import { storyTip, bargainOff } from '../src/utils/storyTips.js'
 import { nameJoinFix, salesPhraseRewrite, isAskingAbout, newCustToday, newCustText, isBankAccountAsk, bankAccountText, isShopLocationAsk, shopLocationText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
 import { parseBookingListSpec } from '../src/utils/bookingQuestions.js'
 import { docAskSpec } from '../src/utils/docAsk.js'
-import { closedDayAsk } from '../src/utils/closedDay.js'
+import { closedDayAsk, closedDays as shutDaysOf, closedClash, clashLine } from '../src/utils/closedDay.js'
 import { templateDraft } from '../src/utils/draftTemplates.js'
 import { carMatchLine } from '../src/utils/carMatch.js'
 import { parsePayChange, payChangeAnswer } from '../src/utils/payChange.js'
@@ -825,6 +825,13 @@ async function runMorningReminder(env, accessToken) {
       try { const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name))); const al = approvalLineForRole(data.approvals || [], u?.role, env.ALLOWED_ORIGIN || ''); if (al) deptLines = [...deptLines, al] } catch {}
       // (v1.0.1767) เรื่องที่คนนี้แจ้งฝ่ายไปแล้วยังไม่มีคนรับ
       try { const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name))); const sl = mySentPendingLine(data.bookings, { uid: u?.id || '', names: [t.name, ...(u ? userNames(u, staff) : [])] }); if (sl) deptLines = [...deptLines, sl] } catch {}
+      // (v1.0.3056) นัดของคนนี้ 3 วันข้างหน้าที่ตรงวันโชว์รูมปิด → โทรเลื่อนก่อนลูกค้ามาเก้อ
+      try {
+        const until = new Date(Date.parse(today + 'T00:00:00Z') + 3 * 864e5).toISOString().slice(0, 10)
+        const days = new Map([...shutDaysOf(data.holidays || [], today)].filter(([d]) => d <= until))
+        const mineClash = days.size ? closedClash(days, { bookings: data.bookings, drives: data.testDrives, appts: data.appointments }).filter(x => x.seller && notifyNorm(x.seller) === notifyNorm(t.name)) : []
+        if (mineClash.length) deptLines = [...deptLines, `🚪 นัดของคุณตรงวันที่โชว์รูมปิด ${mineClash.length} นัด — โทรเลื่อนด้วยครับ`, ...mineClash.slice(0, 5).map(clashLine)]
+      } catch {}
       const own = morningTasks(taskRows, { today, name: t.name }) // (v1.0.2927)
       if (own.text && (mine.length || deptLines.length || own.due)) deptLines = [...deptLines, own.text]
       if (!mine.length) {
