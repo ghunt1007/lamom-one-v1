@@ -664,6 +664,7 @@ export const PAGE_COLLECTIONS = {
   "maintenance_schedules"
  ],
  "/crm/referral": [
+  "bookings",
   "referrals",
   "staff"
  ],
@@ -821,7 +822,8 @@ export const PAGE_COLLECTIONS = {
  "/dms/tradein": [
   "customers",
   "documents",
-  "trade_ins"
+  "trade_ins",
+  "used_cars"
  ],
  "/hr/documents": [
   "staff",
@@ -1399,6 +1401,7 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/dms/used-car": [
+  "trade_ins",
   "used_cars"
  ],
  "/service/warranty-expiry": [

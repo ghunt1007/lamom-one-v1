@@ -5,9 +5,10 @@
 import { formatCurrency, formatDate, timeAgo } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, listAllDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
+import { referralProgress, referralReady } from '../../utils/referralProgress.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { numVal } from '../../utils/numInput.js'
 
@@ -43,13 +44,17 @@ export default async function ReferralProgramPage(container) {
   // (เฉพาะการเงิน/ผู้จัดการ) ตรงนี้แค่ซ่อนปุ่มเป็นชั้นป้องกันซ้อน
   const canApprove = APPROVER_ROLES.includes(getState('role') || me.role || 'staff')
 
-  let referrals = []
+  let referrals = [], bookings = []
   let statusFilter = 'all'
   let loading = true
 
   async function loadData() {
     loading = true
     try { referrals = await listDocs('referrals', companyScopeFilters(), 'submitDate', 'desc', 200) } catch (e) { referrals = [] }
+    referrals = referrals.filter(r => r && !r.deleted)
+    // (v1.0.2958) เพื่อนจอง/รับรถแล้วหรือยัง
+    try { bookings = referrals.some(r => ['pending', 'qualified'].includes(r.status)) ? await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc') : [] } catch { bookings = [] }
+    referrals.sort((a, b) => referralReady(b, bookings) - referralReady(a, bookings))
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -115,6 +120,7 @@ export default async function ReferralProgramPage(container) {
 
             <!-- Referral list -->
             <div style="display:flex;flex-direction:column;gap:8px">
+              ${(n => n ? `<div class="card" style="padding:10px 14px;--tone:var(--success);font-size:0.8rem">💰 เพื่อนรับรถแล้ว ${n} ราย ยังไม่ได้จ่ายค่าแนะนำ — อยู่บนสุดของรายการ</div>` : '')(referrals.filter(r => referralReady(r, bookings)).length)}
               ${list.map(r => {
                 const st = REF_STATUS[r.status]
                 return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color ?? 'secondary'})">
@@ -123,6 +129,7 @@ export default async function ReferralProgramPage(container) {
                       <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">ผู้แนะนำ → ผู้ถูกแนะนำ</div>
                       <div style="font-size:0.87rem;font-weight:700">${escHtml(r.referrer)} → ${escHtml(r.referee)}</div>
                       <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(r.model)} · ${timeAgo(r.submitDate)}</div>
+                      ${(p => p ? `<div class="ref-go" style="font-size:0.74rem;font-weight:700;margin-top:4px;color:var(--${p.state === 'delivered' ? 'success' : p.state === 'gone' ? 'danger' : 'primary'})">${escHtml(p.text)}${p.state === 'delivered' && r.status !== 'paid' ? ' → จ่ายค่าแนะนำได้' : ''}</div>` : '')(['pending', 'qualified'].includes(r.status) ? referralProgress(r, bookings) : null)}
                     </div>
                     <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
                       <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span>

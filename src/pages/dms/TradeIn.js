@@ -13,6 +13,7 @@ import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { sameUsed, usedFromTrade } from '../../utils/usedTrade.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
@@ -75,6 +76,18 @@ export default async function TradeInPage(container) {
 
   // (v1.0.2377) รถเทิร์นที่บันทึกผ่าน LAMI/LINE มีแค่ราคา (ไม่มีเลขไมล์/ทะเบียน/เกรด) — เดิมหน้านี้พังทั้งหน้า
   const has = v => v != null && !/^[\s—\-]*$/.test(String(v))
+
+  // (v1.0.2958) รับรถแล้ว → เข้าหน้ารถมือสองให้เลย ไม่ต้องกรอกซ้ำ
+  async function addUsedCar(t) {
+    try {
+      const rows = await listLive('used_cars', [], 'date', 'desc', 1000)
+      if (rows.some(u => sameUsed(t, u))) return ''
+      const data = usedFromTrade(t, todayBangkok())
+      if (!data) return ' · ยังไม่รู้รุ่นรถ เพิ่มเองที่หน้ารถมือสอง'
+      await createDoc('used_cars', { ...data, companyId: t.companyId ?? myEffectiveCompanyId() ?? null })
+      return ' · เข้าหน้ารถมือสองแล้ว รอตั้งราคาขาย'
+    } catch { return ' · เพิ่มเข้าหน้ารถมือสองไม่สำเร็จ เพิ่มเองได้' }
+  }
 
   function renderPage() {
     if (loading) {
@@ -155,7 +168,8 @@ export default async function TradeInPage(container) {
       const newStatus = NEXT[t.status]
       try {
         const how = await saveOrAsk('trade_ins', t.id, { status: newStatus }, { label: `รถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} → ${TRADEIN_STATUS[newStatus]?.label ?? newStatus}`, before: { status: t.status || '' } })
-        showToast(how === 'asked' ? ASKED_TEXT : `${TRADEIN_STATUS[newStatus]?.icon ?? ''} ${TRADEIN_STATUS[newStatus]?.label ?? '-'}`, 'success')
+        const used = newStatus === 'received' && how !== 'asked' ? await addUsedCar(t) : ''
+        showToast(how === 'asked' ? ASKED_TEXT : `${TRADEIN_STATUS[newStatus]?.icon ?? ''} ${TRADEIN_STATUS[newStatus]?.label ?? '-'}${used}`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))

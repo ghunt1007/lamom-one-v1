@@ -3,6 +3,7 @@
 // ประกาศเรียกคืน ใบลา ใบสมัครงาน ประกาศวันหยุด ตารางเวร รายการเดินบัญชีร้าน
 // 1 ชนิด = 1 ก้อนใน DOC_LINKS (คำสั่ง AI + ทำความสะอาด + แปลงเป็นข้อมูลของหน้านั้น + กันซ้ำ) — เพิ่มชนิดใหม่ = เพิ่มก้อนเดียว
 // ฟังก์ชันล้วน ใช้ทั้งเว็บ (DocReader.js) และ LINE (workers/lineDoc.js)
+import { openTradeOf, plateNo } from './usedTrade.js'
 import { receiptPlan, RECEIPT_FOR, PAY_BY } from './shopReceipt.js'
 import { faqRow, faqScore, faqOpen } from './shopFaq.js'
 import { POST_TYPES } from './dutyAsk.js'
@@ -84,6 +85,7 @@ const PLATFORMS = ['google', 'facebook', 'tiktok', 'internal']
  * icon/label/to   ชื่อที่ผู้ใช้เห็น      ask   บอก AI ว่าเอกสารแบบไหน      shape  ช่องที่ AI ต้องตอบ (link)
  * clean(raw,r)    คำตอบ AI → แถวที่ใช้ได้   line(x) สรุปหนึ่งบรรทัด
  * col(x)/page(x)  เก็บที่ไหน / เปิดดูหน้าไหน   data(x,ctx) ข้อมูลตามรูปแบบของหน้านั้น   same(x,old,ctx) มีอยู่แล้วไหม
+ * cols            ตารางอื่นที่ต้องโหลดมาเทียบด้วย (existing[col])
  * chain           หลายแถวแก้ใบเดียวกันได้ (คิดต่อจากแถวก่อน)   notifyAll(rows,ctx) แจ้งเตือนครั้งเดียวทั้งใบ
  * tasks(x,ctx)    งานที่ลงปฏิทินต่อให้      block(x,ctx) เหตุผลที่ยังบันทึกไม่ได้
  * also(x,ctx)     แก้แถวในตารางอื่นด้วย [{ col, id, patch, before }]   missing(x,ctx) = เอกสารนี้แก้ของเดิมอย่างเดียว ไม่เจอของเดิมให้บอกข้อความนี้ (ไม่สร้างใหม่)
@@ -398,9 +400,11 @@ export const DOC_LINKS = {
     line: x => join(`🚙 ${[x.brand, x.model, x.year || ''].filter(Boolean).join(' ')}`, x.plate, x.price > 0 && `รับซื้อ ${baht(x.price)}`, x.km > 0 && `${x.km.toLocaleString('en-US')} กม.`, x.seller && `จาก ${x.seller}`),
     block: x => x.price > 0 ? '' : `${x.brand} ${x.model} ${x.plate}: ไม่เห็นราคาที่รับซื้อ — ใส่ราคาก่อน กำไรรถมือสองจะได้ถูก`,
     col: () => 'used_cars', page: () => '/dms/used-car',
-    data: (x, c) => ({ plate: x.plate || '-', brand: x.brand, model: x.model, year: x.year || 0, km: x.km, appraisal: x.price, asking: x.asking, sold: 0, status: x.asking > x.price ? 'for_sale' : 'inspection', date: x.date || c.today, buyer: '', ...(x.vin ? { vin: x.vin } : {}), ...(x.color ? { color: x.color } : {}), ...(x.seller ? { seller: x.seller } : {}), ...(x.note ? { note: x.note } : {}) }),
-    same: (x, o) => o.status !== 'sold' && ((x.vin && o.vin && sameVin(x.vin, o.vin)) || (!!x.plate && plateOf(x.plate).slice(0, 6) === plateOf(o.plate).slice(0, 6))),
-    more: (x, c, rows, i) => i ? [] : [rows.some(r => !(r.asking > r.price)) ? '💡 ตั้งราคาขายที่หน้ารถมือสอง แล้วกดอนุมัติ รถจะขึ้นขายทันที' : '✅ มีราคาตั้งขายแล้ว ขึ้นขายได้เลย', ...(rows.some(r => /ติดไฟแนนซ์|ยอดปิด/.test(r.note)) ? ['⚠️ ในใบเขียนว่ารถยังติดไฟแนนซ์ — ปิดบัญชีและรับเล่มก่อนตั้งขาย'] : [])],
+    data: (x, c) => ({ plate: x.plate || '-', brand: x.brand, model: x.model, year: x.year || 0, km: x.km, appraisal: x.price, asking: x.asking, sold: 0, status: x.asking > x.price ? 'for_sale' : 'inspection', date: x.date || c.today, buyer: '', ...(o => o ? { tradeInId: o.id } : {})(openTradeOf(x, c.existing?.trade_ins)), ...(x.vin ? { vin: x.vin } : {}), ...(x.color ? { color: x.color } : {}), ...(x.seller ? { seller: x.seller } : {}), ...(x.note ? { note: x.note } : {}) }),
+    same: (x, o) => o.status !== 'sold' && ((x.vin && o.vin && sameVin(x.vin, o.vin)) || (!!plateNo(x.plate) && plateNo(x.plate) === plateNo(o.plate))),
+    cols: ['trade_ins'],
+    also: (x, c) => { const o = openTradeOf(x, c.existing.trade_ins); return o ? [{ col: 'trade_ins', id: o.id, patch: { status: 'received' }, before: { status: o.status } }] : [] },
+    more: (x, c, rows, i) => i ? [] : [...rows.filter(r => openTradeOf(r, c.existing?.trade_ins)).map(r => `🔄 รถเทิร์นทะเบียน ${r.plate} เปลี่ยนเป็น "รับรถแล้ว" ให้แล้ว`), rows.some(r => !(r.asking > r.price)) ? '💡 ตั้งราคาขายที่หน้ารถมือสอง แล้วกดอนุมัติ รถจะขึ้นขายทันที' : '✅ มีราคาตั้งขายแล้ว ขึ้นขายได้เลย', ...(rows.some(r => /ติดไฟแนนซ์|ยอดปิด/.test(r.note)) ? ['⚠️ ในใบเขียนว่ารถยังติดไฟแนนซ์ — ปิดบัญชีและรับเล่มก่อนตั้งขาย'] : [])],
   },
   commission_rule: { // (v1.0.2957) ประกาศอัตราค่าคอมของร้าน → กติกาที่ใช้คำนวณค่าคอมจริง
     icon: '💸', label: 'ประกาศอัตราค่าคอม / อินเซนทีฟเซลส์', to: 'หน้ากติกาค่าคอม (ใช้คำนวณค่าคอมทุกคน)', role: 'finance', secret: true,
@@ -667,7 +671,7 @@ export function cleanLinks(category, raw) {
 }
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
-export const linkCols = r => [...new Set((r?.links || []).map(x => DOC_LINKS[r.category].col(x)))].filter(c => c !== 'bookings') // ใบจองโหลดแยก (linkNeeds)
+export const linkCols = r => [...new Set([...(r?.links || []).map(x => DOC_LINKS[r.category].col(x)), ...(DOC_LINKS[r?.category]?.cols || [])])].filter(c => c !== 'bookings') // ใบจองโหลดแยก (linkNeeds)
 export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log'].includes(r?.category), catalog: ['booking_change', 'discount_form'].includes(r?.category), bookings: ['shop_receipt', 'red_plate', 'car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
