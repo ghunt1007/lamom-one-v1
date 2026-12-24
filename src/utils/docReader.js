@@ -80,6 +80,10 @@ export function namedByPhone(res = {}, customers = []) {
   if (hit.length !== 1 || !customerFullName(hit[0])) return res
   return { ...res, customer: { ...res.byPhone, name: customerFullName(hit[0]) } }
 }
+/** (v1.0.2978) เอกสารที่ยังไม่รู้เจ้าของ × ลูกค้าในระบบตอนนี้ → [{ doc, customer }] เฉพาะที่มั่นใจ (เกณฑ์เดียวกับตอนอ่าน) */
+export function lateDocMatches(docs = [], customers = []) {
+  return (docs || []).map(doc => { const c = namedByPhone({ customer: doc?.pending?.customer || null, byPhone: doc?.pending?.byPhone }, customers).customer, m = c ? pickCustomerForDoc(customers, c) : null; return m?.sure ? { doc, customer: m.best } : null }).filter(Boolean)
+}
 export const linkNoteText = d => ['📄 AI อ่านเอกสาร: ' + (d.title || d.fileName || 'เอกสาร'), d.summary, ...(Array.isArray(d.keyPoints) ? d.keyPoints : []).slice(0, 6).map(k => `• ${k}`)].filter(Boolean).join('\n').slice(0, 1500)
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
