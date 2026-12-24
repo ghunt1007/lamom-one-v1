@@ -72,7 +72,7 @@ export function unpaidLeaveForMonth({ name = '', base = 0, month = '', leaves = 
 }
 
 // ค่าเริ่มต้นของแถวเงินเดือนที่ยังไม่เคยบันทึก (ใส่ให้เอง ยังแก้ได้ใน ✏️)
-export function autoPayrollRow({ staff = {}, base = 0, month = '', otRecords = [], leaves = [], holidays = [], policy = {}, loans = [], exits = [], claims = [] } = {}) {
+export function autoPayrollRow({ staff = {}, base = 0, month = '', otRecords = [], leaves = [], holidays = [], policy = {}, loans = [], exits = [], claims = [], bonuses = [] } = {}) {
   const name = `${staff.firstName || ''} ${staff.lastName || ''}`.trim() || String(staff.name || '')
   const ot = otForMonth({ name, staffId: staff.id, base, month, records: otRecords })
   const lv = unpaidLeaveForMonth({ name, base, month, leaves, holidays, dept: staff.dept || '', weeklyOff: staff.weeklyOff || [], policy, startDate: staff.startDate || '' })
@@ -81,7 +81,18 @@ export function autoPayrollRow({ staff = {}, base = 0, month = '', otRecords = [
   const empDeduct = emp.active && emp.off ? Math.round(num(base) * emp.off / emp.dim) : 0
   const notes = [emp.note, ...lv.lines].filter(Boolean)
   const rb = claimsForMonth({ name, staffId: staff.id, month, claims })
-  return { ot: ot.pay, otHours: ot.hours, otCount: ot.count, deductions: lv.deduct + empDeduct, leaveDays: lv.days, leaveNote: notes.join(' · '), loan: ln.deduct, loanItems: ln.items, active: emp.active, empDeduct, reimburse: rb.total, reimburseItems: rb.items }
+  const bn = bonusForMonth({ staff, month, bonuses })
+  return { bonus: bn.total, bonusItems: bn.items, ot: ot.pay, otHours: ot.hours, otCount: ot.count, deductions: lv.deduct + empDeduct, leaveDays: lv.days, leaveNote: notes.join(' · '), loan: ln.deduct, loanItems: ln.items, active: emp.active, empDeduct, reimburse: rb.total, reimburseItems: rb.items }
+}
+
+// (v1.0.3030) โบนัสจากหน้า Bonus Pool ที่กด "จ่ายพร้อมเงินเดือน" เดือนนี้ (payrollMonth) → เป็นเงินได้ (รวมในช่องเบี้ยเลี้ยง/คอม)
+// จับคู่ด้วย staffId หรือชื่อเต็ม/ชื่อเล่น/ชื่อต้น (Bonus Pool เก็บแค่ชื่อ) · already = จ่ายไปแล้วกับรอบนี้
+export function bonusForMonth({ staff = {}, month = '', bonuses = [] } = {}) {
+  const keys = new Set([nk(`${staff.firstName || ''}${staff.lastName || ''}`), nk(staff.name), nk(staff.nickname)].filter(Boolean))
+  const items = (bonuses || []).filter(b => b && !b.deleted && b.kind !== 'settings' && b.payrollMonth === month && num(b.approvedBonus) > 0
+    && ((staff.id && b.staffId === staff.id) || keys.has(nk(b.name))))
+    .map(b => ({ id: b.id, amount: Math.round(num(b.approvedBonus) * 100) / 100, already: !!b.paid }))
+  return { total: Math.round(items.reduce((a, x) => a + x.amount, 0) * 100) / 100, items }
 }
 
 // (v1.0.3019) ใบเบิกค่าใช้จ่ายที่อนุมัติแล้วยังไม่จ่าย → คืนพร้อมเงินเดือน (ไม่ใช่เงินได้ ไม่คิดภาษี/ประกันสังคม)

@@ -16,3 +16,14 @@ describe('v1.0.2451 salary withholding estimate', () => {
     expect(monthlyWithholding({ income: 0 })).toBe(0)
   })
 })
+
+describe('withholdingWithBonus', () => {
+  it('taxes the bonus as the yearly difference, not ×12', async () => {
+    const { withholdingWithBonus, monthlyWithholding } = await import('./withholdingTax.js')
+    // 30,000/เดือน → ทั้งปี 360,000 − 100,000 − 60,000 = 200,000 → ภาษี 2,500/ปี
+    expect(monthlyWithholding({ income: 30000 })).toBe(208)
+    // + โบนัส 60,000 → 420,000 − 100,000 − 60,000 = 260,000 → 5,500 → โบนัสเสีย 3,000
+    expect(withholdingWithBonus({ income: 30000, bonus: 60000 })).toBe(208 + 3000)
+    expect(withholdingWithBonus({ income: 30000 })).toBe(208)
+  })
+})
