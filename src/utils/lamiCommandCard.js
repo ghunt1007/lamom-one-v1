@@ -1096,6 +1096,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.vipAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)))
   } else if (spec.kind === 'custbyseller') {
     res = oq.custBySellerAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
+  } else if (spec.kind === 'custincome') { // (v1.0.2986)
+    res = (await import('./custIncome.js')).custIncomeAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), spec)
   } else if (spec.kind === 'custbudget') { // (v1.0.2873)
     res = oq.custBudgetAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { min: spec.min, max: spec.max })
   } else if (spec.kind === 'oldcar') { // (v1.0.2918)
