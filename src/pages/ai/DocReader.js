@@ -10,6 +10,7 @@ import { withdrawFormCheck, withdrawCheckLines, withdrawPrefill, WITHDRAW_PREFIL
 import { isBookingSheetText } from '../../utils/bookingSheetFile.js'
 import { sellerView } from '../../utils/sellerView.js'
 import { docWorkRows } from '../../utils/docWork.js'
+import { docWorkGo, WORK_BTN } from '../../utils/docWorkGo.js'
 import { isProgramOwner, getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { commissionCheck, mergeCommission, commissionLines, commissionAskText, historySafe } from '../../utils/commissionDoc.js'
 import { bookingListCheck, bookingListLines, missingBookingsText } from '../../utils/bookingListDoc.js'
@@ -65,7 +66,7 @@ import { customerFullName, matchCustomers } from '../../utils/customerPick.js'
 import { isEmlFile, parseEml } from '../../utils/emlReader.js'
 import { decodeText } from '../../utils/textDecode.js'
 import { odfText, iworkPreview, vcfText } from '../../utils/otherFiles.js'
-import { finDocsGotApply, occupationFromText, finRetryHint, finNextBanks, finRetryPrefill, finAppPrefillFromDoc, finDocsMissingText } from '../../utils/finDocList.js'
+import { finDocsGotApply, occupationFromText, finRetryHint, finNextBanks, finRetryPrefill, finAppPrefillFromDoc } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, xlsxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, canLinkDoc, linkNoteText, defaultSavePlan, hasContact, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
@@ -2200,14 +2201,13 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     // เซลส์: ซ่อนเอกสารลูกค้าของเซลส์คนอื่น (ลิงก์ ?open= ของเอกสารตัวเองยังเปิดได้แม้ชื่อใน LINE สะกดต่างกัน)
     if (isSales) { const [see, cs] = await Promise.all([sellerView(), loadCustomers()]); const byId = new Map((cs || []).map(c => [c.id, c])); history = history.filter(h => h.id === openId || docSeen(h, see, id => byId.get(id))) }
     try { requests = await listLive(HANDOFF_COL, companyScopeFilters(), 'date', 'desc', 200) } catch { requests = [] }
-    if (alive()) { renderHistory(); renderConfirm(); loadWork().catch(() => {}) }
+    if (alive()) { renderHistory(); renderConfirm(); clearTimeout(workTimer); workTimer = setTimeout(() => { if (alive()) loadWork().catch(() => {}) }, 700) } // โยนหลายไฟล์ติดกัน = คิดครั้งเดียวตอนจบ
     if (!lateDone && !forcedCust) { lateDone = true; linkLate().catch(() => {}) }
     // (v1.0.2659) เปิดจาก My Day / ลิงก์ ?open=<id> → ดึงเอกสารที่ยังไม่บันทึกขึ้นมาให้กดบันทึก
     if (openId && alive()) { const h = history.find(x => x.id === openId); openId = ''; if (h && canReopenDoc(h)) reopenHistory(h); else showToast(h?.status === 'saved' ? 'เอกสารนี้บันทึกเข้าแฟ้มไปแล้ว — ดูได้ในประวัติด้านล่าง' : 'ไม่พบเอกสารนี้ (อาจเกิน 3 วันหรือถูกลบ) — โยนไฟล์ใหม่ได้เลย', 'info') }
   }
   // (v1.0.2988) 👉 ลูกค้าที่ส่งเอกสารแล้วยังไม่จอง → ปุ่มก้าวถัดไปปุ่มเดียวต่อคน (ชุดเดียวกับ LAMI/LINE "งานจากเอกสาร")
-  let workAll = false
-  const WORK_BTN = { book: '📝 ทำใบจอง', finance: '🏦 ยื่นไฟแนนซ์', retry: '🏦 ยื่นธนาคารอื่น', quote: '🧾 ทำใบเสนอ', docs: '📋 ข้อความขอเอกสาร', call: '📞 โทร' }
+  let workAll = false, workTimer = 0
   async function loadWork() {
     const box = $('#dr-work'); if (!box || forcedCust) return
     if (!history.some(h => h.status === 'saved' && h.savedTo?.customerId)) { box.hidden = true; return }
@@ -2225,18 +2225,11 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     draw()
   }
   function doWork(r) {
-    const c = r.c, put = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)) } catch { /* เปิดฟอร์มเปล่า */ } }
-    if (r.step === 'book') {
-      const vp = r.app ? null : r.fin ? finPlanFromCustomer(r.fin, c, { today }) : null
-      const pre = r.slip ? slipBookingPrefill(r.slip, c, bookOpts()) : finBookingPrefill(r.app || { ...vp?.app, ...vp?.data }, c, bookOpts())
-      if (!pre) { navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`); return }
-      put(PAPER_BOOKING_KEY, pre); navigate('/crm/bookings?fromDoc=1')
-    } else if (r.step === 'finance' || r.step === 'retry') {
-      put('lamom_finance_prefill', r.pre || finAppPrefillFromDoc(c, '', [])); navigate('/finance/application')
-    } else if (r.step === 'quote') goQuote({ kind: 'new', prefill: { customerId: c.id, customerName: customerFullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: carWanted(c) } })
-    else if (r.step === 'docs') copyText(finDocsMissingText(r.miss || [], c.firstName || ''), '📋 คัดลอกแล้ว วางใน LINE ส่งลูกค้าได้เลย')
-    else if (c.phone) callNow([{ c, why: r.text }])
-    else navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`)
+    const g = docWorkGo(r, bookOpts())
+    if (g.copy) { copyText(g.copy, '📋 คัดลอกแล้ว วางใน LINE ส่งลูกค้าได้เลย'); return }
+    if (g.call) { callNow([{ c: r.c, why: r.text }]); return }
+    if (g.key) { try { sessionStorage.setItem(g.key, JSON.stringify(g.prefill)) } catch { /* เปิดฟอร์มเปล่า */ } }
+    navigate(g.path)
   }
   // (v1.0.2752) ⏳ เรื่องจากทีมที่รอผู้จัดการยืนยัน — แตะครั้งเดียว (คิวเดียวกับศูนย์บัญชาการ/กระดิ่ง/LINE)
   let requests = []
