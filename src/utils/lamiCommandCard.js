@@ -1227,7 +1227,7 @@ export async function loadOpsAnswer(q, customersPromise) {
       const [lp, lf, staff] = await Promise.all([import('./leavePolicy.js'), import('./leaveForm.js'), listDocs('staff', f, 'firstName', 'asc', 500).catch(() => [])])
       const me = lf.findMe(staff.filter(x => !x.deleted))
       if (me) names.push(lp.staffName(me))
-      const totals = lp.leaveTotals(await lf.loadLeavePolicy(), me?.startDate || '', +today.slice(0, 4))
+      const totals = lp.leaveTotals(await lf.loadLeavePolicy(), me?.startDate || '', +today.slice(0, 4), { leaves: rows, names })
       res = { text: ln.myLeaveText(rows, names, today, { totals }) || '🏖 ปีนี้คุณยังไม่มีใบลา — ยื่นได้ที่หน้า การลา หรือพิมพ์ใน LINE "ขอลาป่วย วันนี้"' }
     } else {
       const [leave, expense, discount] = await Promise.all([listDocs('leave_requests', f, 'createdAt', 'desc', 300).catch(() => []), listDocs('expense_claims', f, 'date', 'desc', 300).catch(() => []), listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => [])])

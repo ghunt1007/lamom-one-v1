@@ -9,7 +9,7 @@
 //  • หักวันลา: ลาไม่รับค่าจ้างทุกวัน + วันลาที่เกินสิทธิ์ที่ได้ค่าจ้างในปีนั้น (ลาป่วยเกิน 30, ลากิจเกินสิทธิ์ ฯลฯ)
 //    ลาคลอด นายจ้างจ่ายไม่เกิน 60 วัน (ส่วนที่เหลือประกันสังคมจ่าย) · นับเฉพาะใบลาที่อนุมัติแล้ว
 //  • วันหยุดของฝ่าย และวันหยุดประจำสัปดาห์ของคนนั้นไม่นับเป็นวันลา (เหมือนหน้าใบลา)
-import { leaveCalendarDays, normalizePolicy, annualEntitlement, LEAVE_TYPES } from './leavePolicy.js'
+import { leaveCalendarDays, normalizePolicy, annualEntitlement, annualCarry, LEAVE_TYPES } from './leavePolicy.js'
 
 export const OT_MULT = 1.5
 export const EMPLOYER_PAID_MATERNITY = 60
@@ -33,10 +33,10 @@ export function otForMonth({ name = '', staffId = '', base = 0, month = '', reco
 }
 
 // วันลาที่ได้ค่าจ้างต่อปีของแต่ละประเภท
-export function paidCaps(policy, startDate, year) {
+export function paidCaps(policy, startDate, year, carry = 0) {
   const pol = normalizePolicy(policy)
   return {
-    sick: pol.sick, personal: pol.personal, annual: annualEntitlement(startDate, year, pol).days,
+    sick: pol.sick, personal: pol.personal, annual: annualEntitlement(startDate, year, pol).days + carry,
     maternity: Math.min(EMPLOYER_PAID_MATERNITY, pol.maternity), paternity: pol.paternity, military: pol.military,
     ordain: pol.ordain, unpaid: 0,
   }
@@ -44,7 +44,7 @@ export function paidCaps(policy, startDate, year) {
 
 export function unpaidLeaveForMonth({ name = '', base = 0, month = '', leaves = [], holidays = [], dept = '', weeklyOff = [], policy = {}, startDate = '' } = {}) {
   const year = month.slice(0, 4)
-  const caps = paidCaps(policy, startDate, +year)
+  const caps = paidCaps(policy, startDate, +year, annualCarry({ leaves, names: [name], year: +year, policy, startDate }))
   const key = nk(name)
   const days = []
   ;(leaves || []).filter(l => l && !l.deleted && l.status === 'approved' && nk(l.staff) === key && LEAVE_TYPES[l.type]).forEach(l => {

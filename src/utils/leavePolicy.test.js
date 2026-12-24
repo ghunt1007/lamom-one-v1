@@ -126,3 +126,25 @@ describe('v1.0.3001 weekly off / half day / 13 days', () => {
     expect(myLeaveText([{ staff: 'ก', type: 'sick', status: 'approved', from: '2026-03-01', days: 1 }], ['ก'], '2026-12-24')).toContain('ลาป่วย: ใช้ 1/30 วัน · เหลือ 29')
   })
 })
+
+import { annualCarry } from './leavePolicy.js'
+describe('ยกพักร้อนข้ามปี (v1.0.3004)', () => {
+  const leaves = [{ staff: 'เอ บี', type: 'annual', status: 'approved', from: '2026-03-02', to: '2026-03-03', days: 2 }]
+  it('ไม่ได้ตั้ง = ไม่ยก', () => {
+    expect(annualCarry({ leaves, names: ['เอ บี'], year: 2027, policy: {}, startDate: '2020-01-01' })).toBe(0)
+  })
+  it('ยกที่เหลือปีก่อนแต่ไม่เกินเพดาน และรวมในยอดปีนี้', () => {
+    const policy = { annualCarryMax: 3 }
+    expect(annualCarry({ leaves, names: ['เอ บี'], year: 2027, policy, startDate: '2020-01-01' })).toBe(3) // เหลือ 4 ยกได้ 3
+    const b = leaveBalance({ name: 'เอ บี', leaves, year: 2027, policy, startDate: '2020-01-01' })
+    expect(b.annual).toMatchObject({ total: 9, carry: 3, left: 9 })
+    expect(leaveTotals(policy, '2020-01-01', 2027, { leaves, names: ['เอบี'] })).toMatchObject({ annual: 9, annualCarry: 3 })
+  })
+  it('ปีก่อนยังไม่ครบ 1 ปี = ไม่มีให้ยก', () => {
+    expect(annualCarry({ leaves: [], names: ['เอ บี'], year: 2027, policy: { annualCarryMax: 5 }, startDate: '2026-06-01' })).toBe(0)
+  })
+  it('normalizePolicy เก็บ annualCarryMax 0..60', () => {
+    expect(normalizePolicy({ annualCarryMax: 99 }).annualCarryMax).toBe(60)
+    expect(normalizePolicy({ annualCarryMax: -2 }).annualCarryMax).toBe(0)
+  })
+})

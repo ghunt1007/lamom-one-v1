@@ -2436,7 +2436,7 @@ async function handleLineWebhook(request, env, cors) {
           const names = [me.name, ...(st ? [st.nickname, st.firstName, [st.firstName, st.lastName].filter(Boolean).join(' ')] : [])]
           // (v1.0.3001) สิทธิ์ตามกฎหมาย/บริษัท (settings/leave_policy) + ลาพักร้อนตามอายุงาน
           const policy = await readSettingsDoc(env, accessToken, 'leave_policy')
-          reply = clipLine(myLeaveText(rows, names, todayBangkok(), { totals: leaveTotals(policy, st?.startDate || '', +todayBangkok().slice(0, 4)) }))
+          reply = clipLine(myLeaveText(rows, names, todayBangkok(), { totals: leaveTotals(policy, st?.startDate || '', +todayBangkok().slice(0, 4), { leaves: rows, names }) }))
         } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else reply = 'ℹ️ ลงทะเบียนชื่อก่อนครับ พิมพ์ "ลงทะเบียน ชื่อของคุณ"'
     } else if (cmd.type === 'mydisc') {

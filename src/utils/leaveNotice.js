@@ -112,7 +112,7 @@ export function myLeaveText(rows = [], names = [], today = '', { totals = null }
   const tot = t => (totals && Number.isFinite(Number(totals[t])) ? Number(totals[t]) : LEAVE_MAX[t])
   for (const t of ['sick', 'annual', 'personal']) {
     if (t === 'annual' && totals && !tot(t) && totals.annualEligibleOn) { out.push(`• ${TYPE[t]}: ยังไม่ครบ 1 ปี ได้สิทธิ์ตั้งแต่ ${dmy(totals.annualEligibleOn)}${used[t] ? ` (ใช้ไป ${used[t]} วัน)` : ''}`); continue }
-    out.push(`• ${TYPE[t]}: ใช้ ${used[t] || 0}/${tot(t)} วัน · เหลือ ${Math.max(0, tot(t) - (used[t] || 0))}`)
+    out.push(`• ${TYPE[t]}: ใช้ ${used[t] || 0}/${tot(t)} วัน · เหลือ ${Math.max(0, tot(t) - (used[t] || 0))}${t === 'annual' && totals?.annualCarry ? ` (รวมยกมาจากปีก่อน ${totals.annualCarry} วัน)` : ''}`)
   }
   for (const t of Object.keys(used)) if (!['sick', 'personal', 'annual'].includes(t)) out.push(`• ${TYPE[t] || t}: ใช้ ${used[t]} วัน`)
   if (pend.length) out.push(`⏳ รออนุมัติ ${pend.length}:`, ...pend.slice(0, 5).map(l => `  - ${TYPE[l.type] || 'ลา'} ${span(l)} (${l.days || 1} วัน${HALF[l.half] ? ' ' + HALF[l.half] : ''})`))
