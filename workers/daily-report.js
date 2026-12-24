@@ -825,6 +825,12 @@ async function runMorningReminder(env, accessToken) {
       try { const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name))); const al = approvalLineForRole(data.approvals || [], u?.role, env.ALLOWED_ORIGIN || ''); if (al) deptLines = [...deptLines, al] } catch {}
       // (v1.0.1767) เรื่องที่คนนี้แจ้งฝ่ายไปแล้วยังไม่มีคนรับ
       try { const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name))); const sl = mySentPendingLine(data.bookings, { uid: u?.id || '', names: [t.name, ...(u ? userNames(u, staff) : [])] }); if (sl) deptLines = [...deptLines, sl] } catch {}
+      // (v1.0.3062) การเงิน/HR: เงินเดือนใกล้/เลยวันจ่าย · การเงิน: กำหนดยื่นภาษี 3 วัน (เหมือนบรรทัดของเจ้าของ)
+      try {
+        const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name)))
+        if (['finance', 'hr'].includes(u?.role)) { const pl = payDueText(data.payDue); if (pl) deptLines = [...deptLines, pl] }
+        if (u?.role === 'finance') { const tx = taxDueLine(today, new Set(data.complianceDone || [])); if (tx) deptLines = [...deptLines, tx] }
+      } catch {}
       // (v1.0.3056) นัดของคนนี้ 3 วันข้างหน้าที่ตรงวันโชว์รูมปิด → โทรเลื่อนก่อนลูกค้ามาเก้อ
       try {
         const until = new Date(Date.parse(today + 'T00:00:00Z') + 3 * 864e5).toISOString().slice(0, 10)
