@@ -1,6 +1,7 @@
 // (v1.0.2988) งานต่อจากเอกสาร: ลูกค้าที่โยนเอกสารเข้ามาแล้วแต่ยังไม่จอง → บอกก้าวถัดไปทีละคน
 // ใช้ชุดเดียวกันทั้งหน้าโยนเอกสาร LAMI และ LINE · ฟังก์ชันล้วน (customers/docs = ที่ผู้ถามมีสิทธิ์เห็นเท่านั้น)
 import { dmy } from './format.js'
+import { personKey } from './personKey.js'
 import { isCancelled } from './bookingStatus.js'
 import { quotesByCustomer } from './customerSalesLines.js'
 import { docsFor, docsProgress, finAppPrefillFromDoc, finDocsReady, pickFinApp } from './finDocList.js'
@@ -9,6 +10,8 @@ const full = c => [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || 
 const baht = v => '฿' + Math.round(Number(v) || 0).toLocaleString('en-US')
 const p9 = v => { const d = String(v ?? '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
 const dayOf = v => { const s = v?.toDate ? v.toDate().toISOString() : v?.seconds ? new Date(v.seconds * 1000).toISOString() : String(v || ''); const t = Date.parse(s); return /T/.test(s) && Number.isFinite(t) ? new Date(t + 7 * 36e5).toISOString().slice(0, 10) : s.slice(0, 10) }
+const longAgo = (end, at) => !!end && !!at && (Date.parse(at) - Date.parse(end)) / 864e5 > 30
+const BUY = ['customer_doc', 'payment_slip', 'finance_result', 'own_quote', 'rival_quote', 'trade_in', 'testdrive_form']
 const RANK = { book: 0, finance: 1, retry: 2, quote: 3, docs: 4, wait: 5, call: 6 }
 
 /** คำถาม → { kind:'docwork', m:'nobook'|'todo' } หรือ null */
@@ -35,13 +38,21 @@ export function docWorkRows({ docs = [], customers = [], bookings = [], apps = [
     if (since && at && at < since) continue
     by.set(id, [...(by.get(id) || []), { d, at }])
   }
-  const bkIds = new Set(), bkTels = new Set()
-  for (const b of bookings || []) if (b && !b.deleted && !isCancelled(b)) { if (b.customerId) bkIds.add(b.customerId); const t = p9(b.phone || b.custPhone); if (t) bkTels.add(t) }
+  // (v1.0.2992) ใบจองจับด้วยรหัส เบอร์ หรือชื่อเต็ม · ใบที่ส่งมอบไปนานแล้วไม่นับ (ลูกค้าเก่ากลับมาซื้อคันใหม่)
+  const has = new Map(), put = (k, end) => { if (k && !(has.get(k) === '' || has.get(k) >= end && end)) has.set(k, end) }
+  for (const b of bookings || []) if (b && !b.deleted && !isCancelled(b)) {
+    const end = b.status === 'ส่งมอบแล้ว' ? dayOf(b.deliveryDate || b.bookingDate) || '' : '' // '' = ยังไม่จบ หรือไม่รู้วัน → กันไว้ก่อน
+    put('i' + (b.customerId || ''), end); if (p9(b.phone || b.custPhone)) put('t' + p9(b.phone || b.custPhone), end)
+    if (/\S\s+\S/.test(String(b.custName || '').trim())) put('n' + personKey(b.custName), end)
+  }
+  const bookedOf = (c, at) => [c.id && 'i' + c.id, p9(c.phone) && 't' + p9(c.phone), c.firstName && c.lastName && 'n' + personKey(full(c))].some(k => k && has.has(k) && (has.get(k) === '' || !longAgo(has.get(k), at)))
   const quotesOf = quotesByCustomer(quotations), out = []
   for (const c of customers || []) {
     const l = c && by.get(c.id)
-    if (!l || c.deleted || c.isLost || c.bookingId || c.deliveryDate || c.deliveredAt || bkIds.has(c.id) || bkTels.has(p9(c.phone))) continue
+    if (!l || c.deleted || c.isLost) continue
     l.sort((a, b) => b.at.localeCompare(a.at))
+    const sent = dayOf(c.deliveryDate || c.deliveredAt), again = sent && longAgo(sent, l[0].at) && l.some(x => BUY.includes(x.d.category))
+    if ((sent && !again) || (c.bookingId && !again) || bookedOf(c, l[0].at)) continue
     const who = c.firstName || full(c), own = l.filter(x => x.d.category === 'customer_doc' && !x.d.savedTo.other)
     const fin = l.map(x => x.d.savedTo.waitBk?.finance || x.d.savedTo.finAns).find(Boolean), slip = l.map(x => x.d.savedTo.waitBk?.slip).find(Boolean)
     const hasQuote = l.some(x => x.d.category === 'own_quote')
