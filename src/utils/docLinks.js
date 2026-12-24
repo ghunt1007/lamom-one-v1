@@ -50,6 +50,17 @@ export function findStaff(name, staff = []) {
 }
 const task = (title, dueDate, assignedTo, desc) => ({ title: `📌 ${title}`, desc, priority: 'high', status: 'todo', dueDate, assignedTo: assignedTo || '' })
 
+// (v1.0.2953) ติ๊กในฟอร์ม: ไม่เห็น/ไม่ได้ติ๊ก = null (ไม่เดาแทนลูกค้า)
+const yesNo = v => v == null || looseText(v) === '' ? null : v === false || /^(?:false|no|0|ไม่|ถอน)/i.test(looseText(v)) ? false : looseYes(v) || /^ยินยอม|^รับ/.test(looseText(v)) ? true : null
+const consentsOf = (x, old = {}) => ({ service: true, ...Object.fromEntries([['marketing', x.marketing], ['analytics', x.analytics], ['third_party', x.thirdParty]].map(([k, v]) => [k, v == null ? !!old?.[k] : v])) })
+// ลูกค้าคนเดียวที่เบอร์ตรง หรือชื่อเต็มตรง (เบอร์ในใบกับในแฟ้มคนละเบอร์ = ไม่ใช่) · หลายคน = ไม่เดา
+function custOf(x, customers = []) {
+  const live = (customers || []).filter(c => c && !c.deleted), tel = c => loosePhones(c.phone).phone
+  const uniq = l => l.length === 1 ? l[0] : null
+  if (x.phone) { const h = live.filter(c => tel(c) === x.phone); if (h.length) return uniq(h) }
+  return x.name ? uniq(live.filter(c => c.lastName && key([c.firstName, c.lastName].join('')) === key(x.name) && !(x.phone && tel(c)))) : null
+}
+
 const platformOf = v => { const s = String(v || '').toLowerCase(); return /face|เฟส|\bfb\b|เพจ/.test(s) ? 'facebook' : /insta|ไอจี|\big\b/.test(s) ? 'instagram' : /tik|ติ๊ก|ติก/.test(s) ? 'tiktok' : /line|ไลน์/.test(s) ? 'line' : /you|ยูทูบ/.test(s) ? 'youtube' : /web|เว็บ/.test(s) ? 'website' : '' }
 const PO_CATS = ['vehicle', 'parts', 'supplies', 'service']
 const CONTRACT_TYPES = ['sale', 'service', 'lease', 'employment', 'supplier', 'nda']
@@ -315,6 +326,36 @@ export const DOC_LINKS = {
     sellers: (_, c, plan) => plan.updates.map(u => ({ b: c.bookings.find(b => b.id === u.id), u })).filter(m => m.b?.salesName).map(({ b, u }) => ({ names: [b.salesName], title: `🔁 แก้ใบจองของ ${bkName(b)} แล้ว`, body: bookingEdit(u.row, c).plan.rows.join(' · '), link: '/crm/bookings' })),
   },
   // (v1.0.2945) ใบเบิกของแถม/ของแต่ง → รายการของในใบจอง + งานเตรียมของก่อนวันส่งมอบ
+  referral_form: { // (v1.0.2953)
+    icon: '🤝', label: 'ใบแนะนำเพื่อน (ลูกค้าแนะนำลูกค้า)', to: 'หน้าโปรแกรมแนะนำเพื่อน (รอตรวจสอบ) + เพิ่มเพื่อนที่ถูกแนะนำเป็นลีด + นัดโทร',
+    ask: 'ใบแนะนำเพื่อนมาซื้อรถ แบบฟอร์ม Friend Get Friend หรือแคปข้อความที่ลูกค้าเก่า/คนรู้จักส่งชื่อเพื่อนที่สนใจรถมาให้ (ต้องมีทั้งผู้แนะนำและผู้ถูกแนะนำ) — ไม่มีผู้แนะนำให้เป็น lead_list',
+    shape: '[{"referrer":"ชื่อผู้แนะนำ","referrerPhone":"เบอร์ผู้แนะนำ","referee":"ชื่อเพื่อนที่ถูกแนะนำ","refereePhone":"เบอร์เพื่อน","model":"รุ่นที่เพื่อนสนใจ","reward":ค่าแนะนำเป็นบาทถ้าเขียนไว้ (ไม่เห็นใส่ 0),"note":"หมายเหตุ"}] 1 แถวต่อเพื่อน 1 คน',
+    clean: raw => rowsOf(raw, 30).map(x => ({ referrer: t(x.referrer), referrerPhone: loosePhones(x.referrerPhone).phone, referee: t(x.referee), refereePhone: loosePhones(x.refereePhone).phone, model: t(x.model, 60), reward: (n => n <= 100000 ? n : 0)(int(x.reward)), note: t(x.note, 200) })).filter(x => x.referrer && x.referee && (key(x.referrer) !== key(x.referee) || (x.referrerPhone && x.refereePhone && x.referrerPhone !== x.refereePhone))),
+    line: x => join(`🤝 ${x.referrer} แนะนำ ${x.referee}`, x.refereePhone, x.model, x.reward > 0 && `ค่าแนะนำ ${baht(x.reward)}`),
+    col: () => 'referrals', page: () => '/crm/referral',
+    data: (x, c) => ({ referrer: x.referrer, referrerPhone: x.referrerPhone, referee: x.referee, refereePhone: x.refereePhone, model: x.model, status: 'pending', reward: x.reward, submitDate: c.now || c.today, ...(x.note ? { note: x.note } : {}) }),
+    same: (x, o) => o.status !== 'rejected' && (x.refereePhone && o.refereePhone ? loosePhones(o.refereePhone).phone === x.refereePhone : key(o.referee) === key(x.referee) && key(o.referrer) === key(x.referrer)),
+    // เพื่อนที่ถูกแนะนำ → ลีด (กันซ้ำ + นัดติดตามแบบเดียวกับรายชื่อลูกค้า)
+    leads: rows => rows.map(x => ({ name: x.referee, phone: x.refereePhone, lineId: '', model: x.model, note: `แนะนำโดย ${x.referrer}${x.referrerPhone ? ` ${x.referrerPhone}` : ''}${x.note ? ` · ${x.note}` : ''}`.slice(0, 200) })),
+    leadSource: 'referral',
+    more: (x, c, rows, i) => [...(!x.refereePhone ? [`⚠️ ${x.referee} ไม่มีเบอร์ — ขอเบอร์จาก ${x.referrer} แล้วเพิ่มเป็นลีดเอง`] : []), ...(i === 0 && rows.some(r => !r.reward) ? ['💡 ในใบไม่ได้เขียนค่าแนะนำ ให้ผู้จัดการใส่ยอดก่อนจ่าย'] : [])],
+    copy: ([x]) => `ขอบคุณคุณ${x.referrer.replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '')}มากครับที่แนะนำเพื่อนมา ทางเราจะติดต่อไปดูแลให้อย่างดี แล้วจะแจ้งความคืบหน้าให้ทราบครับ`, copyLabel: '📋 คัดลอกข้อความขอบคุณผู้แนะนำ',
+  },
+  pdpa_form: { // (v1.0.2953)
+    icon: '🔏', label: 'ใบยินยอมข้อมูลส่วนบุคคล (PDPA)', to: 'ทะเบียนความยินยอม PDPA + ตั้งรับ/ไม่รับข่าวสารในแฟ้มลูกค้า',
+    ask: 'หนังสือ/แบบฟอร์มให้ความยินยอมเก็บใช้ข้อมูลส่วนบุคคล (PDPA consent) ที่ลูกค้าติ๊กและเซ็น หรือใบถอนความยินยอม — ใบสมัครของพนักงานไม่ใช่',
+    shape: '[{"name":"ชื่อลูกค้า","phone":"เบอร์","date":"YYYY-MM-DD","marketing":true ถ้ายินยอมรับข่าวสาร/โปรโมชั่น false ถ้าไม่ยินยอมหรือถอน null ถ้าไม่มีข้อนี้หรือไม่ได้ติ๊ก,"analytics":true/false/null การวิเคราะห์ข้อมูล,"thirdParty":true/false/null การส่งข้อมูลให้ไฟแนนซ์ ประกัน บริษัทในเครือ,"signed":true ถ้าเห็นลายเซ็น}] ห้ามใส่เลขบัตรประชาชน',
+    clean: raw => rowsOf(raw, 30).map(x => ({ name: t(x.name), phone: loosePhones(x.phone).phone, date: looseDate(x.date), marketing: yesNo(x.marketing), analytics: yesNo(x.analytics), thirdParty: yesNo(x.thirdParty), signed: x.signed == null ? null : looseYes(x.signed) })).filter(x => x.name || x.phone),
+    line: x => join(`🔏 ${x.name || x.phone}`, ...[['ข่าวสาร/โปร', x.marketing], ['วิเคราะห์ข้อมูล', x.analytics], ['ส่งให้ไฟแนนซ์/ประกัน', x.thirdParty]].filter(([, v]) => v != null).map(([n, v]) => `${v ? '✅' : '🚫'} ${n}`), x.signed === false && '⚠️ ไม่เห็นลายเซ็น'),
+    block: x => x.signed === false ? `ใบของ ${x.name || x.phone} ยังไม่เห็นลายเซ็น — ให้ลูกค้าเซ็นก่อน แล้วถ่ายใหม่` : '',
+    col: () => 'pdpa_consents', page: () => '/quality/pdpa',
+    data: (x, c) => ({ customer: x.name || x.phone, phone: x.phone, channel: 'หน้าร้าน', consents: consentsOf(x), ...(x.date && x.date <= c.today ? { consentDate: x.date } : {}) }),
+    same: (x, o) => x.phone && o.phone ? loosePhones(o.phone).phone === x.phone : !!x.name && key(o.customer) === key(x.name),
+    upd: (x, o) => { const n = consentsOf(x, o.consents); return Object.keys(n).some(k => !!n[k] !== !!o.consents?.[k]) ? { consents: n } : {} },
+    also: (x, c) => { const m = custOf(x, c.customers), v = x.marketing ? 'yes' : 'no'; return x.marketing == null || !m || m.marketingConsent === v ? [] : [{ col: 'customers', id: m.id, patch: { marketingConsent: v, marketingConsentAt: c.now, marketingConsentBy: c.by }, before: { marketingConsent: m.marketingConsent ?? null, marketingConsentAt: m.marketingConsentAt ?? null, marketingConsentBy: m.marketingConsentBy ?? null } }] },
+    notes: (x, c) => x.marketing == null || custOf(x, c.customers) ? [] : [`ยังหา ${x.name || x.phone} ในรายชื่อลูกค้าไม่เจอ (หรือเจอหลายคน) — เก็บในทะเบียน PDPA อย่างเดียว`],
+    more: (x, c) => { const m = custOf(x, c.customers); return x.marketing == null ? [] : m ? [x.marketing ? `📣 ${x.name || x.phone} รับข่าวสารได้` : `🚫 ${x.name || x.phone} ไม่รับข่าวสาร — ระบบจะไม่ใส่ชื่อในการส่งโปรโมชั่น`] : DOC_LINKS.pdpa_form.notes(x, c).map(n => `⚠️ ${n}`) },
+  },
   gift_form: {
     icon: '🎁', label: 'ใบเบิกของแถม / ของแต่งของลูกค้า', to: 'รายการของแถมและของแต่งในใบจองของลูกค้าคนนั้น + งานเตรียมของก่อนส่งมอบ',
     ask: 'ใบเบิกของแถม ใบสั่งติดตั้งของแต่ง หรือใบสรุปของแถมที่ตกลงกับลูกค้าซึ่งจองรถแล้ว (มีชื่อลูกค้าหรือเลขใบจอง และรายการของ) — ราคาของแต่งทั่วไปให้เป็น accessory_list ใบจองฉบับเต็มให้เป็น booking_form ใบรับประกันของแต่งให้เป็น gear_doc',
@@ -522,7 +563,7 @@ export function cleanLinks(category, raw) {
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
 export const linkCols = r => [...new Set((r?.links || []).map(x => DOC_LINKS[r.category].col(x)))].filter(c => c !== 'bookings') // ใบจองโหลดแยก (linkNeeds)
-export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form'].includes(r?.category), catalog: ['booking_change', 'discount_form'].includes(r?.category), bookings: ['car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
+export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form'].includes(r?.category), catalog: ['booking_change', 'discount_form'].includes(r?.category), bookings: ['car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {

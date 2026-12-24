@@ -2,7 +2,7 @@
 import { DOC_CATEGORIES, catFromWords } from './docReader.js'
 
 export const DOC_GROUPS = [
-  ['🧲 ลูกค้าและการขาย', ['chat_capture', 'lead_list', 'customer_doc', 'own_quote', 'rival_quote', 'rival_promo', 'testdrive_form', 'trade_in', 'discount_form', 'fleet_request']],
+  ['🧲 ลูกค้าและการขาย', ['chat_capture', 'lead_list', 'referral_form', 'customer_doc', 'pdpa_form', 'own_quote', 'rival_quote', 'rival_promo', 'testdrive_form', 'trade_in', 'discount_form', 'fleet_request']],
   ['📝 จองถึงส่งมอบ', ['booking_form', 'booking_change', 'gift_form', 'booking_list', 'withdraw_form', 'payment_slip', 'delivery_plan', 'delivery_form', 'plate_list', 'csat_form', 'gear_doc']],
   ['🏦 ไฟแนนซ์และประกัน', ['finance_result', 'finance_list', 'finance_payout', 'finance_rate', 'insurance_policy', 'ins_offer', 'accident_claim']],
   ['🎁 โปรและราคา', ['campaign', 'price_list', 'accessory_list', 'knowledge', 'sales_target', 'commission_list']],
