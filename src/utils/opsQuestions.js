@@ -2526,6 +2526,7 @@ export const OPS_LINKS = {
   leadmodel: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   custbudget: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   collectsum: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  shortloan: { path: '/finance/application', label: '🏦 เปิดหน้าไฟแนนซ์' },
   idexp: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   slipwait: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   findocswho: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' },

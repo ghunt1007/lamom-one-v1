@@ -108,6 +108,7 @@ export const LINE_OPS = {
   discount: { cols: { bookings: null }, ownerOnly: true, run: (d, o, today) => discountAnswer(d.bookings, { today }) }, // (v1.0.2974)
   discsum: { cols: B, run: (d, o, today) => boss.discSumAnswer(d.bookings, { ...o, today }) }, // (v1.0.2974)
   collectsum: { cols: B, run: (d, o, today) => boss.collectSumAnswer(d.bookings, { ...o, today }) },
+  shortloan: { cols: { ...B, finance_applications: 'salesperson' }, run: (d, o, today) => boss.shortLoanAnswer(d.finance_applications, d.bookings, { today }) }, // (v1.0.2981)
   modelsales: { cols: B, run: (d, o, today) => boss.modelSalesAnswer(d.bookings, { ...o, today }) },
   sellervs: { cols: { bookings: null, customers: null }, ownerOnly: true, run: (d, o, today) => boss.sellerVsAnswer(d.bookings, d.customers, { ...o, today }) },
   visitnobook: { cols: { walk_ins: 'staff', appointments: 'salesperson', test_drives: 'staff', bookings: null, customers: null }, run: (d, o, today) => look.visitNoBookAnswer({ walkIns: d.walk_ins, appointments: d.appointments, drives: d.test_drives, bookings: d.bookings, customers: d.customers }, { today }) }, // (v1.0.2973)
