@@ -70,7 +70,7 @@ export default async function PayrollPage(container) {
     autoCtx = null
     let baseList = DEMO_STAFF_PAY.map(s => ({ ...s, status: 'pending' }))
     try {
-      const [staffDocs, comms, salaryDocs, otDocs, leaveDocs, holidayDocs, leavePolicy, loanDocs] = await Promise.all([
+      const [staffDocs, comms, salaryDocs, otDocs, leaveDocs, holidayDocs, leavePolicy, loanDocs, exitDocs] = await Promise.all([
         listDocs('staff', companyScopeFilters(), 'startDate', 'asc', 500).catch(() => []),
         getCommissionData().catch(() => []),
         // เงินเดือนย้ายไปเก็บที่ staff_salaries แยกต่างหากแล้ว (v1.0.303) — หน้านี้ล็อกไว้เฉพาะการเงิน/
@@ -83,11 +83,13 @@ export default async function PayrollPage(container) {
         listDocs('holidays', [], 'date', 'asc', 500).catch(() => []),
         loadLeavePolicy().catch(() => ({})),
         listDocs('staff_loans', companyScopeFilters(), 'date', 'desc', 500).catch(() => []),
+        // (v1.0.3012) วันสุดท้ายของคนที่ออก (อ่านได้ HR/ผู้จัดการ)
+        listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 300).catch(() => []),
       ])
       if (container.__routerGen !== myGen) return
       usingDemoStaff = !staffDocs.length
       const salaryMap = Object.fromEntries(salaryDocs.map(d => [d.id, d.salary]))
-      autoCtx = { otRecords: otDocs, leaves: leaveDocs, holidays: holidayDocs, policy: leavePolicy, loans: loanDocs }
+      autoCtx = { otRecords: otDocs, leaves: leaveDocs, holidays: holidayDocs, policy: leavePolicy, loans: loanDocs, exits: exitDocs }
       if (staffDocs.length) {
         // (v1.0.453) การกรองตามบริษัทย้ายเข้า query จริงแล้ว (companyScopeFilters()) — ไม่ต้องกรองซ้ำที่นี่อีก
         // softDelete() ไม่ได้ลบเอกสารจริง แค่ตั้ง deleted:true — พนักงานที่ "ลบ" ไปแล้วต้องไม่เข้ารอบจ่ายเงินเดือนต่อ
@@ -142,6 +144,8 @@ export default async function PayrollPage(container) {
       if (payrollDocIds[s.id]) return { ...s, auto }
       return { ...s, auto, loan: auto.loan, loanItems: auto.loanItems, loanNote: loanNoteOf(auto.loanItems), ot: auto.ot, otHours: auto.otHours, deductions: auto.deductions, leaveDays: auto.leaveDays, leaveNote: auto.leaveNote, ssf: auto.deductions ? ssoEmployee(Math.max(0, s.base - auto.deductions), month.slice(0, 4)) : s.ssf }
     })
+    // (v1.0.3012) ยังไม่เริ่มงาน / ออกไปแล้วก่อนเดือนนี้ / สถานะพ้นสภาพ → ไม่อยู่ในรายการ (ยกเว้นเดือนที่มีบันทึกจ่ายไว้แล้ว)
+    baseList = baseList.filter(s => payrollDocIds[s.id] || !s._staff || (s.auto?.active !== false && s._staff.status !== 'inactive'))
     staffList = baseList
   }
 
@@ -252,7 +256,7 @@ export default async function PayrollPage(container) {
             ${summaryBox('OT', totals.ot, 'accent')}
             ${summaryBox('เบี้ยเลี้ยง', totals.allowance, 'accent')}
             ${summaryBox('หักภาษี', totals.deduction, 'danger')}
-            ${summaryBox('หักวันลา', totals.deductions, 'danger')}
+            ${summaryBox('หักวันลา/วันไม่ได้ทำงาน', totals.deductions, 'danger')}
             ${totals.loan ? summaryBox('หักเงินกู้/เบิก', totals.loan, 'danger') : ''}
             ${summaryBox('ประกันสังคม', totals.ssf, 'warning')}
           </div>
@@ -389,7 +393,7 @@ export default async function PayrollPage(container) {
       exportToExcel(filtered.map(s => ({
         'รหัส': s.id, 'ชื่อ': s.name, 'ตำแหน่ง': s.position, 'แผนก': s.dept,
         'เงินเดือนฐาน': s.base, 'OT': s.ot, 'เบี้ยเลี้ยง': s.allowance,
-        'OT (ชม.)': s.otHours ?? '', 'หักภาษี': s.deduction, 'หักวันลา': Number(s.deductions) || 0, 'วันลาที่หัก': Number(s.leaveDays) || 0, 'หักเงินกู้/เบิก': Number(s.loan) || 0, 'ประกันสังคม': s.ssf, 'สุทธิ': netPay(s), 'สถานะ': s.status
+        'OT (ชม.)': s.otHours ?? '', 'หักภาษี': s.deduction, 'หักวันลา/วันไม่ได้ทำงาน': Number(s.deductions) || 0, 'วันลาที่หัก': Number(s.leaveDays) || 0, 'หักเงินกู้/เบิก': Number(s.loan) || 0, 'ประกันสังคม': s.ssf, 'สุทธิ': netPay(s), 'สถานะ': s.status
       })), `Payroll_${selectedMonth}`)
     })
   }
@@ -571,7 +575,7 @@ export default async function PayrollPage(container) {
             <div class="input-group"><label class="input-label">เบี้ยเลี้ยง</label><input class="input" id="pf-allow" type="number" value="${__escA(s.allowance)}"></div>
             <div class="input-group"><label class="input-label">หักภาษี <button type="button" class="btn btn-xs btn-secondary" id="pf-tax-calc" title="ประมาณการตามวิธีสรรพากร: เงินได้เดือนนี้ × 12 หักค่าใช้จ่าย 50% (≤100,000) ลดหย่อนส่วนตัว 60,000 + ประกันสังคม">🧮 คำนวณให้</button></label><input class="input" id="pf-ded" type="number" value="${__escA(s.deduction)}"></div>
           </div>
-          <div class="input-group"><label class="input-label">หักวันลาไม่ได้ค่าจ้าง${s.leaveNote ? ` <span style="font-weight:400;color:var(--text-muted)">(${escHtml(s.leaveNote)})</span>` : ''}</label><input class="input" id="pf-lv" type="number" min="0" value="${__escA(Number(s.deductions) || 0)}"></div>
+          <div class="input-group"><label class="input-label">หักวันลา/วันไม่ได้ทำงาน${s.leaveNote ? ` <span style="font-weight:400;color:var(--text-muted)">(${escHtml(s.leaveNote)})</span>` : ''}</label><input class="input" id="pf-lv" type="number" min="0" value="${__escA(Number(s.deductions) || 0)}"></div>
           <div class="input-group"><label class="input-label">หักเงินกู้/เบิกล่วงหน้า${s.loanNote ? ` <span style="font-weight:400;color:var(--text-muted)">(${escHtml(s.loanNote)})</span>` : ''}</label><input class="input" id="pf-loan" type="number" min="0" value="${__escA(Number(s.loan) || 0)}"></div>
           <div class="input-group"><label class="input-label">ประกันสังคม (5% · สูงสุด ${ssoMax((s.month || selectedMonth || '').slice(0, 4)).toLocaleString('en-US')})</label><input class="input" id="pf-ssf" type="number" value="${__escA(s.ssf)}"></div>
           <div style="background:var(--surface-2);padding:12px;border-radius:var(--radius-md)">
