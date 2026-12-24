@@ -760,8 +760,11 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/finance/monthly-close": [
+  "compliance_events",
+  "expense_claims",
   "financial_closings",
-  "monthly_close_items"
+  "monthly_close_items",
+  "payroll_records"
  ],
  "/quality/audit-schedule": [
   "quality_audits"

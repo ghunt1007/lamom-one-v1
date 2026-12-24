@@ -405,7 +405,8 @@ export default async function VehicleDatabasePage(container) {
       input?.focus()
       input?.addEventListener('keydown', e => { if (e.key === 'Enter') runAiSearch() })
       document.querySelectorAll('.ai-chip').forEach(c => c.addEventListener('click', () => {
-        document.getElementById('ai-q').value = c.dataset.q
+        const q = document.getElementById('ai-q'); if (!q) return
+        q.value = c.dataset.q
         runAiSearch()
       }))
     }, 50)
@@ -416,7 +417,7 @@ export default async function VehicleDatabasePage(container) {
     const status = document.getElementById('ai-status')
     const q = input?.value?.trim()
     if (!q) { if (status) status.innerHTML = '<span style="color:var(--warning)">⚠️ กรุณาพิมพ์ชื่อรถ</span>'; return }
-    if (status) status.innerHTML = '⏳ กำลังค้นหา <strong>' + q + '</strong> ผ่าน AI...'
+    if (status) status.innerHTML = '⏳ กำลังค้นหา <strong>' + __escA(q) + '</strong> ผ่าน AI...'
     try {
       const v = await aiLookup(q)
       if (container.__routerGen !== myGen) return
@@ -681,7 +682,7 @@ export default async function VehicleDatabasePage(container) {
         downloadJSON('lamom-vehicles-' + todayBangkok() + '.json', exportUserData())
         const s = document.getElementById('dm-status'); if (s) s.innerHTML = '<span style="color:var(--success)">✅ ดาวน์โหลดไฟล์สำรองแล้ว</span>'
       })
-      document.getElementById('dm-import')?.addEventListener('click', () => document.getElementById('dm-file').click())
+      document.getElementById('dm-import')?.addEventListener('click', () => document.getElementById('dm-file')?.click())
       document.getElementById('dm-file')?.addEventListener('change', e => {
         const file = e.target.files && e.target.files[0]; if (!file) return
         const reader = new FileReader()

@@ -1,0 +1,16 @@
+import { describe, it, expect } from 'vitest'
+import { monthCloseChecks } from './monthCloseChecks.js'
+
+describe('monthCloseChecks', () => {
+  it('reads payroll, pending claims and filed taxes', () => {
+    const r = monthCloseChecks({ month: '2026-11', payroll: [{ month: '2026-11', status: 'paid' }, { month: '2026-11', status: 'pending' }], claims: [{ status: 'pending', date: '2026-11-03' }, { status: 'pending', date: '2026-12-01' }], done: ['pnd1-2026-11', 'pp30-2026-11'] })
+    const by = Object.fromEntries(r.items.map(x => [x.key, x]))
+    expect(by.payroll).toMatchObject({ ok: false, detail: 'จ่ายแล้ว 1/2 คน' })
+    expect(by.claims).toMatchObject({ ok: false, detail: 'ค้าง 1 ใบ' })
+    expect(by.pnd1.ok).toBe(true); expect(by.pnd3.ok).toBe(false); expect(by.pp30.ok).toBe(true)
+    expect(r.okCount).toBe(2)
+  })
+  it('no payroll yet is not ok', () => {
+    expect(monthCloseChecks({ month: '2026-11' }).items[0]).toMatchObject({ ok: false, detail: 'ยังไม่ได้บันทึกเงินเดือนเดือนนี้' })
+  })
+})

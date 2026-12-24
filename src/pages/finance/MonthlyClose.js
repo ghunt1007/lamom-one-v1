@@ -11,6 +11,8 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
+import { monthCloseChecks } from '../../utils/monthCloseChecks.js'
+import { navigate } from '../../core/router.js'
 
 
 const addMonths = n => monthBangkok(n)
@@ -39,6 +41,31 @@ export default async function MonthlyClosePage(container) {
     } catch (e) { allItems = []; closings = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
+  }
+
+  // (v1.0.3031) เช็กอัตโนมัติจากระบบ: เงินเดือน ใบเบิกค้าง และภาษีที่กด "ยื่นแล้ว" — โหลดต่อเดือน (อ่านไม่ได้ตามสิทธิ์ = ข้าม)
+  const autoCache = {}
+  async function paintAuto() {
+    const m = currentMonth
+    if (!autoCache[m]) {
+      const [payroll, claims, ev] = await Promise.all([
+        listDocs('payroll_records', [['month', '==', m]], 'createdAt', 'asc', 500).catch(() => null),
+        listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 500).catch(() => null),
+        listDocs('compliance_events', companyScopeFilters(), 'dueDate', 'asc', 500).catch(() => []),
+      ])
+      autoCache[m] = { payroll, claims, done: (ev || []).filter(e => e && !e.deleted && e.status === 'done' && e.key).map(e => e.key) }
+    }
+    const box = document.getElementById('mc-auto')
+    if (!box || m !== currentMonth || container.__routerGen !== myGen) return
+    const c = autoCache[m]
+    const r = monthCloseChecks({ month: m, payroll: c.payroll || [], claims: c.claims || [], done: c.done })
+    const items = r.items.filter(x => (x.key !== 'payroll' || c.payroll) && (x.key !== 'claims' || c.claims))
+    box.innerHTML = `<div class="card" style="padding:12px 14px">
+      <div style="font-size:0.8rem;font-weight:700;margin-bottom:8px">🤖 เช็กจากระบบ ${items.filter(x => x.ok).length}/${items.length}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px">
+        ${items.map(x => `<div class="mc-go" data-go="${x.link}" style="cursor:pointer;padding:7px 10px;border-radius:var(--radius-sm);background:var(--surface-2);font-size:0.8rem">${x.ok ? '✅' : '⏳'} <b>${escHtml(x.label)}</b><div style="font-size:0.72rem;color:var(--${x.ok ? 'text-muted' : 'warning'})">${escHtml(x.detail)}</div></div>`).join('')}
+      </div></div>`
+    box.querySelectorAll('.mc-go').forEach(el => el.addEventListener('click', () => navigate(el.dataset.go)))
   }
 
   function renderPage() {
@@ -83,6 +110,8 @@ export default async function MonthlyClosePage(container) {
           </div>
         </div>
         </section>
+
+        <div id="mc-auto" style="margin-bottom:14px"></div>
 
         <!-- Progress bar -->
         <div style="margin-bottom:16px">
@@ -148,6 +177,7 @@ export default async function MonthlyClosePage(container) {
     }))
     document.getElementById('prev-month-btn')?.addEventListener('click', () => { const d = new Date(currentMonth + '-01'); d.setMonth(d.getMonth()-1); currentMonth = d.toISOString().slice(0,7); renderPage() })
     document.getElementById('curr-month-btn')?.addEventListener('click', () => { currentMonth = addMonths(0); renderPage() })
+    paintAuto()
     document.getElementById('add-item-btn')?.addEventListener('click', () => {
       openModal({
         title: '➕ เพิ่มรายการปิดงบ — ' + currentMonth,
