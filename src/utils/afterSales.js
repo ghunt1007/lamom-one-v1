@@ -5,7 +5,7 @@ import { carOf } from './carLabel.js'
 // ที่ใบจอง กันสร้างซ้ำเมื่อแก้ใบจองเดิม ส่งมอบเก่าเกิน 14 วัน (เช่น แก้ข้อมูลย้อนหลัง) จะไม่สร้างนัดย้อนหลังให้
 import { createDoc, updateDocData, listDocs, softDelete } from '../core/db.js'
 import { myEffectiveCompanyId, companyScopeFilters } from '../core/companyScope.js'
-import { todayBangkok } from './format.js'
+import { todayBangkok, dmy } from './format.js'
 import { addDaysTo } from './leadFollowups.js'
 
 export const AFTER_SALES_PLAN = [
@@ -33,12 +33,15 @@ export function buildAfterSalesFollowups(booking, today = todayBangkok()) {
   if (!booking?.id || booking.afterSalesScheduled || booking.deleted) return []
   const delivered = /^\d{4}-\d{2}-\d{2}/.test(booking.actualDeliveryDate || '') ? booking.actualDeliveryDate.slice(0, 10) : today
   if (delivered > today || addDaysTo(delivered, MAX_BACKDATE_DAYS) < today) return []
-  return AFTER_SALES_PLAN.map(p => ({
+  // (v1.0.2954) รู้วันงวดแรกจากสัญญาเช่าซื้อ → เตือนลูกค้าก่อนครบกำหนด 3 วัน
+  const first = String(booking.firstDueDate || '').slice(0, 10), warn = /^\d{4}-\d{2}-\d{2}$/.test(first) ? addDaysTo(first, -3) : ''
+  const plan = warn > today ? [...AFTER_SALES_PLAN, { due: warn, type: 'line', purpose: 'เตือนงวดแรก', note: `ค่างวดงวดแรกครบกำหนด ${dmy(first)}${Number(booking.monthly) > 0 ? ` (${Number(booking.monthly).toLocaleString('en-US')} บาท)` : ''}${booking.financeCo ? ` กับ ${booking.financeCo}` : ''} — ทักเตือนลูกค้า ถามว่าได้ใบแจ้งยอด/ช่องทางจ่ายแล้วหรือยัง` }] : AFTER_SALES_PLAN
+  return plan.map(p => ({
     customerId: booking.customerId || '', sourceBookingId: booking.id,
     customerName: booking.custName || 'ลูกค้า', phone: booking.phone || booking.custPhone || '',
     vehicleModel: carOf(booking),
     salesperson: booking.salesName || '', type: p.type, purpose: p.purpose, note: p.note,
-    dueDate: addDaysTo(delivered, p.days), status: 'pending', result: '', afterSales: true,
+    dueDate: p.due || addDaysTo(delivered, p.days), status: 'pending', result: '', afterSales: true,
   }))
 }
 

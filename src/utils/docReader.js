@@ -354,7 +354,7 @@ ${FOLLOW_LOG_PROMPT}
 8.1) ถ้า category เป็น accessory_list ให้ใส่ accs = [{"name":"ชื่อของแต่งตามเอกสาร","price":ราคาขาย (บาท),"cost":ราคาทุนถ้ามี,"cat":"charging" (ที่ชาร์จ/สายชาร์จ) | "protect" (ฟิล์ม เคลือบ กันชน พรม) | "comfort" (ความสะดวก ภายใน) | "exterior" (ภายนอก ล้อ สปอยเลอร์),"model":"รุ่นรถที่ใช้ได้ถ้าระบุ"}] ทุกแถวที่มีราคา (สูงสุด 60)
 8) ถ้า category เป็น price_list ให้ใส่ prices = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อยตามที่เขียนในเอกสาร","price":ราคาขายปลีกแนะนำ (บาท)}] ทุกแถวที่มีราคา (สูงสุด 60) ใช้ราคาปกติก่อนหักส่วนลด
 9) ถ้า category เป็น finance_result ให้ใส่ finance:
-{"result":"approved" | "rejected" | "conditional" (อนุมัติแต่ขอเพิ่มดาวน์/ผู้ค้ำ/เอกสาร) | "pending","bank":"ชื่อธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"down":เงินดาวน์บาท,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"conditions":"เงื่อนไขที่ต้องทำเพิ่ม สั้นๆ","reason":"เหตุผลที่ไม่ผ่านถ้าระบุ","car":"รุ่นรถถ้ามี","stage":"signed" ถ้าเป็นสัญญาเช่าซื้อที่ลูกค้าเซ็นแล้ว | "po" ถ้าเป็นใบสั่งซื้อรถ (PO)/หนังสือแจ้งให้ส่งมอบรถที่ไฟแนนซ์ออกให้โชว์รูม | "" ถ้าเป็นแค่ผลพิจารณา,"signDate":"YYYY-MM-DD วันที่เซ็นสัญญา ถ้ามี"}
+{"result":"approved" | "rejected" | "conditional" (อนุมัติแต่ขอเพิ่มดาวน์/ผู้ค้ำ/เอกสาร) | "pending","bank":"ชื่อธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"down":เงินดาวน์บาท,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"conditions":"เงื่อนไขที่ต้องทำเพิ่ม สั้นๆ","reason":"เหตุผลที่ไม่ผ่านถ้าระบุ","car":"รุ่นรถถ้ามี","stage":"signed" ถ้าเป็นสัญญาเช่าซื้อที่ลูกค้าเซ็นแล้ว | "po" ถ้าเป็นใบสั่งซื้อรถ (PO)/หนังสือแจ้งให้ส่งมอบรถที่ไฟแนนซ์ออกให้โชว์รูม | "" ถ้าเป็นแค่ผลพิจารณา,"signDate":"YYYY-MM-DD วันที่เซ็นสัญญา ถ้ามี","contractNo":"เลขที่สัญญาเช่าซื้อ ถ้ามี","firstDue":"YYYY-MM-DD วันครบกำหนดงวดแรก ถ้าเขียนไว้ในสัญญา/ตารางผ่อน"}
 และ customer = {"name":"ชื่อผู้กู้/ผู้เช่าซื้อ","phone":"เบอร์ถ้ามี","docTypes":["ผลพิจารณาไฟแนนซ์"]}
 10) ถ้า category เป็น payment_slip ให้ใส่ slip:
 {"amount":ยอดเงินบาท,"paidAt":"YYYY-MM-DDTHH:mm (ค.ศ. เวลาไทย)","bank":"ธนาคารผู้โอน","toName":"ชื่อบัญชีผู้รับ","ref":"เลขอ้างอิงรายการ เฉพาะ 4 ตัวท้าย","purpose":"เงินจอง/ดาวน์/ค่ารถ ถ้าเขียนไว้"}
@@ -533,6 +533,8 @@ export function parseDocReply(text, { shop = '' } = {}) {
     const v = raw.finance || {}, st = str(v.stage).toLowerCase()
     const stage = /^po$|ใบสั่งซื้อ|purchase/.test(st) ? 'po' : /sign|เซ็น/.test(st) && !/ยังไม่|not/.test(st) ? 'signed' : ''
     if (stage && ['approved', 'pending'].includes(finance.result)) { finance.result = 'approved'; finance.stage = stage; if (ymd(v.signDate)) finance.signDate = ymd(v.signDate) }
+    // (v1.0.2954) เลขที่สัญญา + วันครบกำหนดงวดแรก
+    if (finance.result === 'approved') { if (str(v.contractNo)) finance.contractNo = str(v.contractNo).slice(0, 40); if (ymd(v.firstDue)) finance.firstDue = ymd(v.firstDue) }
   }
   let slip = null
   if (category === 'payment_slip') {
@@ -801,6 +803,7 @@ export function catHintText(key = '') {
 }
 // (v1.0.2749) คำที่คนพิมพ์ → หมวด (LINE "อ่านใหม่ CODE เป็น ใบส่งมอบ") — คำยาว/เฉพาะก่อน
 const CAT_WORDS = [
+  ['visit_log', /สมุด(?:เยี่ยม|ลงชื่อ|ลงทะเบียน)|เยี่ยมชม|walk.?in|วอล์?คอิน|ลูกค้าเข้าร้าน/i],
   ['referral_form', /แนะนำเพื่อน|เพื่อนแนะนำ|ใบแนะนำ|friend\s*get/i], ['pdpa_form', /pdpa|พีดีพีเอ|ความยินยอม|ใบยินยอม(?!ทดลองขับ)|ข้อมูลส่วนบุคคล/i],
   ['gift_form', /(?:ใบ)?เบิก\s*(?:ของแถม|ของแต่ง|อุปกรณ์)|ใบ\s*(?:สรุป)?\s*ของแถม|สั่งติดตั้งของแต่ง/],
   ['booking_change', /(?:เปลี่ยน(?:แปลง)?|แก้ไข?)\s*(?:การ|ใบ|สี|รุ่น)?\s*(?:ใบ)?\s*จอง|เปลี่ยน\s*(?:สี|รุ่น)/], ['discount_form', /(?:ขอ|อนุมัติ)\s*(?:อนุมัติ)?\s*(?:ส่วนลด|ราคาพิเศษ)/],
@@ -809,7 +812,7 @@ const CAT_WORDS = [
   ['finance_payout', /(?:ไฟแนนซ์|ธนาคาร|แบงก์)\s*โอน|โอน\s*(?:เงิน)?\s*ค่ารถ|จ่าย\s*(?:เงิน)?\s*ค่ารถ/], ['commission_list', /ค่าคอม|คอมมิช/], ['finance_list', /ผล\s*ไฟแนนซ์\s*(?:หลาย|ทุก|รวม)|สรุป\s*ผล\s*(?:ไฟแนนซ์|สินเชื่อ)/],
   ['gear_doc', /ใบรับประกัน|การ์ดรับประกัน|ใบติดตั้ง|รับประกัน(?:ฟิล์ม|เคลือบ|ของแต่ง)/],
   ['content_plan', /(?:แผน|ตาราง|ปฏิทิน)\s*(?:คอนเทนต์|content|โพสต์|ลงเพจ)/i],
-  ['vendor_bill', /บิลรอจ่าย|ใบวางบิล|ใบแจ้งหนี้|ใบเสนอราคาผู้ขาย|ซัพพลายเออร์/], ['fleet_request', /ขอราคา|ลูกค้าองค์กร|ลูกค้าบริษัท|ประกวดราคา|ประมูล|\btor\b|fleet/i], ['event_plan', /บูธ|อีเวนต์|อีเว้นท์|แผนงาน\s*(?:บูธ|อีเวนต์)|เช่าพื้นที่/],
+  ['vendor_bill', /บิลรอจ่าย|ใบวางบิล|ใบแจ้งหนี้|ใบเสนอราคาผู้ขาย|ซัพพลายเออร์/], ['fleet_request', /ขอราคา|ลูกค้าองค์กร|ลูกค้าบริษัท|ประกวดราคา|ประมูล|\btor\b|fleet/i], ['lead_list', /(?:รายชื่อ|ลีด|ลูกค้า)\S{0,12}\s*(?:จาก|ที่)?\s*(?:งาน)?\s*(?:บูธ|อีเวนต์)/], ['event_plan', /บูธ|อีเวนต์|อีเว้นท์|แผนงาน\s*(?:บูธ|อีเวนต์)|เช่าพื้นที่/],
   ['review_capture', /รีวิว|review/i], ['meeting_notes', /ประชุม/], ['license_doc', /ใบอนุญาต/], ['accident_claim', /ใบเคลม|อุบัติเหตุ|แจ้งเคลม/], ['recall_notice', /recall|เรียกคืน/i], ['service_doc', /ใบนัดศูนย์|เข้าศูนย์|ใบรับรถเข้าซ่อม|ใบซ่อม/],
   ['leave_form', /ใบลา|ใบรับรองแพทย์/], ['resume', /ใบสมัคร|เรซูเม่|resume|\bcv\b/i], ['holiday_notice', /วันหยุด/], ['shift_schedule', /ตารางเวร|ตารางกะ/], ['bank_statement', /เดินบัญชี\s*(?:ของ)?\s*(?:ร้าน|บริษัท)|กระทบยอด/], ['car_order', /ใบสั่งรถ|สั่งซื้อรถ/],
   ['booking_list', /รายการ\s*(?:ใบ)?\s*จอง|รายงาน\s*(?:ยอด)?\s*จอง|ตาราง\s*จอง/],
@@ -829,6 +832,7 @@ export function catFromWords(t = '') {
 }
 // (v1.0.2750) คำถามที่ถามบ่อยของแต่ละประเภท → แตะถามได้เลย ไม่ต้องพิมพ์
 const ASK_SUGGEST = {
+  visit_log: ['ใครสนใจมากที่สุด', 'มีกี่คนได้ลองขับ', 'ใครยังไม่ได้คุยต่อ'],
   referral_form: ['ใครแนะนำใครบ้าง', 'เพื่อนสนใจรุ่นไหน', 'ร่างข้อความขอบคุณผู้แนะนำ'],
   pdpa_form: ['ลูกค้ายินยอมเรื่องอะไรบ้าง', 'รับข่าวสารไหม', 'เซ็นครบไหม'],
   gift_form: ['มีของแถมอะไรบ้าง', 'ลูกค้าต้องจ่ายเพิ่มเท่าไร', 'ร่างข้อความสรุปของแถมให้ลูกค้า'],
@@ -1382,7 +1386,7 @@ export function quotesHitRateLine(hits = [], max = 8) {
 export const FIN_RESULT_LABEL = { approved: '✅ อนุมัติ', rejected: '⛔ ไม่ผ่าน', conditional: '📝 อนุมัติแบบมีเงื่อนไข', pending: '⏳ ยังรอผล' }
 export const FIN_STAGE_LABEL = { signed: '✍️ เซ็นสัญญาแล้ว', po: '📃 ออกใบสั่งซื้อ (PO) แล้ว' }
 export function finResultLine(f = {}) {
-  const nums = [f.loanAmount > 0 && `ยอดจัด ${baht(f.loanAmount)}`, f.down > 0 && `ดาวน์ ${baht(f.down)}`, f.monthly > 0 && `งวดละ ${baht(f.monthly)}${f.months > 0 ? ` × ${f.months}` : ''}`, !(f.monthly > 0) && f.months > 0 && `${f.months} งวด`, f.rate > 0 && `ดอกเบี้ย ${f.rate}%`].filter(Boolean)
+  const nums = [f.loanAmount > 0 && `ยอดจัด ${baht(f.loanAmount)}`, f.down > 0 && `ดาวน์ ${baht(f.down)}`, f.monthly > 0 && `งวดละ ${baht(f.monthly)}${f.months > 0 ? ` × ${f.months}` : ''}`, !(f.monthly > 0) && f.months > 0 && `${f.months} งวด`, f.contractNo && `สัญญา ${f.contractNo}`, f.firstDue && `งวดแรก ${dmy(f.firstDue)}`, f.rate > 0 && `ดอกเบี้ย ${f.rate}%`].filter(Boolean)
   return [`🏦 ${f.stage ? 'ไฟแนนซ์' : 'ผลไฟแนนซ์'}${f.bank ? ` ${f.bank}` : ''}: ${f.stage ? `${FIN_STAGE_LABEL[f.stage]}${f.signDate ? ` ${dmy(f.signDate)}` : ''}` : FIN_RESULT_LABEL[f.result] || FIN_RESULT_LABEL.pending}`, nums.join(' · '), f.conditions && `เงื่อนไข: ${f.conditions}`, f.result === 'rejected' && f.reason && `เหตุผล: ${f.reason}`].filter(Boolean).join('\n')
 }
 // หาใบยื่นที่ผลนี้ตอบ: ลูกค้าคนนี้ + ธนาคารเดียวกัน (ถ้าเอกสารบอกธนาคาร) · ไม่เจอ = app null (ไม่เดาใบของธนาคารอื่น)
@@ -1408,6 +1412,8 @@ export function finResultPlan(fin, c, apps = [], { today = '' } = {}) {
     if (fin.months > 0) data.tenure = fin.months
     if (fin.rate > 0) data.rate = fin.rate
     if (fin.down > 0) data.downPayment = fin.down
+    if (fin.contractNo) data.contractNo = fin.contractNo
+    if (fin.firstDue) data.firstDueDate = fin.firstDue
     Object.assign(data, shortLoan(fin, app) || {})
   }
   const extra = [fin.conditions && `เงื่อนไขไฟแนนซ์: ${fin.conditions}`, fin.result === 'rejected' && fin.reason && `ไม่ผ่านเพราะ: ${fin.reason}`].filter(Boolean).join(' · ')

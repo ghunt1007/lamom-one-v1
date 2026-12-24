@@ -76,5 +76,5 @@ export function bookingFinanceLine(b) {
   const co = String(b.financeCo || '').trim(), fs = String(b.finStatus || '').trim()
   if (/สด/.test(co + fs)) return '💵 ซื้อสด'
   if (!co && !fs) return ''
-  return `🏦 ไฟแนนซ์${co && co !== '-' ? ' ' + co : ''}${fs ? ' · ' + (fs === 'ผ่าน' ? '✅ ผ่านแล้ว' : fs === 'ไม่ผ่าน' ? '⛔ ไม่ผ่าน' : fs) : ''}${isD(b.submitDate) ? ' · ยื่น ' + dmyD(b.submitDate) : ''}${isD(b.approveDate) ? ' · อนุมัติ ' + dmyD(b.approveDate) : ''}`
+  return `🏦 ไฟแนนซ์${co && co !== '-' ? ' ' + co : ''}${fs ? ' · ' + (fs === 'ผ่าน' ? '✅ ผ่านแล้ว' : fs === 'ไม่ผ่าน' ? '⛔ ไม่ผ่าน' : fs) : ''}${isD(b.submitDate) ? ' · ยื่น ' + dmyD(b.submitDate) : ''}${isD(b.approveDate) ? ' · อนุมัติ ' + dmyD(b.approveDate) : ''}${b.contractNo ? ' · สัญญา ' + b.contractNo : ''}${isD(b.firstDueDate) ? ' · งวดแรก ' + dmyD(b.firstDueDate) : ''}`
 }

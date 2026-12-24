@@ -50,6 +50,8 @@ export function findStaff(name, staff = []) {
 }
 const task = (title, dueDate, assignedTo, desc) => ({ title: `📌 ${title}`, desc, priority: 'high', status: 'todo', dueDate, assignedTo: assignedTo || '' })
 
+const VISIT_OUT = { test_drive: 'ทดลองขับแล้ว', quotation: 'รับใบเสนอราคาแล้ว', book: 'จองแล้ว', follow_up: 'นัดคุยต่อ', leave: '' }
+const visitAt = (x, c) => new Date(`${x.date || c.today}T${x.time || '12:00'}:00+07:00`).toISOString()
 // (v1.0.2953) ติ๊กในฟอร์ม: ไม่เห็น/ไม่ได้ติ๊ก = null (ไม่เดาแทนลูกค้า)
 const yesNo = v => v == null || looseText(v) === '' ? null : v === false || /^(?:false|no|0|ไม่|ถอน)/i.test(looseText(v)) ? false : looseYes(v) || /^ยินยอม|^รับ/.test(looseText(v)) ? true : null
 const consentsOf = (x, old = {}) => ({ service: true, ...Object.fromEntries([['marketing', x.marketing], ['analytics', x.analytics], ['third_party', x.thirdParty]].map(([k, v]) => [k, v == null ? !!old?.[k] : v])) })
@@ -341,6 +343,20 @@ export const DOC_LINKS = {
     more: (x, c, rows, i) => [...(!x.refereePhone ? [`⚠️ ${x.referee} ไม่มีเบอร์ — ขอเบอร์จาก ${x.referrer} แล้วเพิ่มเป็นลีดเอง`] : []), ...(i === 0 && rows.some(r => !r.reward) ? ['💡 ในใบไม่ได้เขียนค่าแนะนำ ให้ผู้จัดการใส่ยอดก่อนจ่าย'] : [])],
     copy: ([x]) => `ขอบคุณคุณ${x.referrer.replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '')}มากครับที่แนะนำเพื่อนมา ทางเราจะติดต่อไปดูแลให้อย่างดี แล้วจะแจ้งความคืบหน้าให้ทราบครับ`, copyLabel: '📋 คัดลอกข้อความขอบคุณผู้แนะนำ',
   },
+  visit_log: { // (v1.0.2954) สมุดเยี่ยมชม/ใบลงทะเบียนหน้าร้าน → หน้าลูกค้า Walk-in + เป็นลีด
+    icon: '🚶', label: 'สมุดเยี่ยมชมโชว์รูม (ลูกค้า Walk-in)', to: 'หน้าลูกค้า Walk-in (นับยอดเข้าร้านตามวันจริง) + เพิ่มคนที่มีเบอร์เป็นลีด + นัดโทร',
+    ask: 'สมุดลงชื่อ/ใบลงทะเบียนลูกค้าที่เดินเข้ามาที่โชว์รูมเรา มีวันที่หรือเวลาที่มา — ถ้าเป็นรายชื่อจากบูธ/งานนอกสถานที่ หรือสมุดที่เซลส์จดติดตามลูกค้า ใช้ lead_list',
+    shape: '[{"name":"ชื่อลูกค้า","phone":"เบอร์","lineId":"LINE ID","date":"YYYY-MM-DD วันที่มา (วันที่หัวหน้ากระดาษใช้กับทุกแถว)","time":"HH:MM","model":"รุ่นที่สนใจ","interest":"hot" | "warm" | "cold" ถ้าเขียนไว้,"staff":"เซลส์ที่รับ","outcome":"test_drive" ทดลองขับ | "quotation" ได้ใบเสนอราคา | "book" จอง | "follow_up" นัดคุยต่อ | "leave" กลับไปก่อน/ไม่ได้เขียน,"note":"อื่นๆ ที่เขียนไว้"}] ทุกแถวที่อ่านออก',
+    clean: raw => rowsOf(raw, 100).map(x => ({ name: t(x.name), phone: loosePhones(x.phone).phone, lineId: t(x.lineId, 40), date: looseDate(x.date), time: looseTime(x.time), model: t(x.model, 60), interest: oneOf(x.interest, ['hot', 'warm', 'cold'], 'warm'), staff: t(x.staff, 40), outcome: oneOf(x.outcome, ['test_drive', 'quotation', 'book', 'follow_up', 'leave'], 'leave'), note: t(x.note, 200) })).filter(x => x.name || x.phone),
+    line: x => join(`🚶 ${x.name || x.phone}`, x.name && x.phone, x.date && `${dmy(x.date)}${x.time ? ` ${x.time} น.` : ''}`, x.model, VISIT_OUT[x.outcome], x.staff && `👤 ${x.staff}`),
+    block: (x, c) => x.date && x.date > c.today ? `${x.name || x.phone}: วันที่ ${dmy(x.date)} ยังมาไม่ถึง — ตรวจวันที่ในสมุด` : '',
+    col: () => 'walk_ins', page: () => '/crm/walkin',
+    data: (x, c) => { const m = custOf(x, c.customers); return { name: x.name || x.phone, phone: x.phone, interestedIn: x.model || 'ยังไม่แน่ใจ', interest: x.interest, staff: staffName(findStaff(x.staff, c.staff)) || x.staff || 'ยังไม่ระบุ', outcome: x.outcome, visitTime: visitAt(x, c), notes: x.note, ...(m ? { customerId: m.id } : {}) } },
+    same: (x, o, c) => String(o.visitTime || '').slice(0, 10) === visitAt(x, c).slice(0, 10) && (x.phone && o.phone ? loosePhones(o.phone).phone === x.phone : !!x.name && key(o.name) === key(x.name)),
+    leads: rows => rows.map(x => ({ name: x.name, phone: x.phone, lineId: x.lineId, model: x.model, note: join(`มาโชว์รูม${x.date ? ` ${dmy(x.date)}` : ''}`, x.interest === 'hot' && 'สนใจมาก', x.outcome !== 'leave' && VISIT_OUT[x.outcome], x.staff && `คุยกับ ${x.staff}`, x.note).slice(0, 200) })),
+    leadSource: 'walk-in',
+    more: (x, c, rows, i) => { if (i) return []; const no = rows.filter(r => !r.phone && !r.lineId).length, d = rows.filter(r => !r.date).length; return [...(no ? [`⚠️ ${no} คนไม่มีเบอร์/LINE — นับยอดเข้าร้านแล้ว แต่ตามต่อไม่ได้`] : []), ...(d ? [`💡 ${d} แถวไม่มีวันที่ ลงเป็นวันนี้`] : [])] },
+  },
   pdpa_form: { // (v1.0.2953)
     icon: '🔏', label: 'ใบยินยอมข้อมูลส่วนบุคคล (PDPA)', to: 'ทะเบียนความยินยอม PDPA + ตั้งรับ/ไม่รับข่าวสารในแฟ้มลูกค้า',
     ask: 'หนังสือ/แบบฟอร์มให้ความยินยอมเก็บใช้ข้อมูลส่วนบุคคล (PDPA consent) ที่ลูกค้าติ๊กและเซ็น หรือใบถอนความยินยอม — ใบสมัครของพนักงานไม่ใช่',
@@ -563,7 +579,7 @@ export function cleanLinks(category, raw) {
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
 export const linkCols = r => [...new Set((r?.links || []).map(x => DOC_LINKS[r.category].col(x)))].filter(c => c !== 'bookings') // ใบจองโหลดแยก (linkNeeds)
-export const linkNeeds = r => ({ staff: ['leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form'].includes(r?.category), catalog: ['booking_change', 'discount_form'].includes(r?.category), bookings: ['car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
+export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log'].includes(r?.category), catalog: ['booking_change', 'discount_form'].includes(r?.category), bookings: ['car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {
