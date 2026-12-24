@@ -3,6 +3,9 @@
 import { dmy } from './format.js'
 import { finDocsPending, finDocsReady } from './finDocList.js'
 
+// คำอังกฤษเว้นวรรคหัวท้าย ("ส่ง Statement ผ่าน AI")
+const gap = w => /^[A-Za-z]/.test(w) ? ` ${w} ` : w
+
 const TOPIC = { campaign: /แคมเปญ|โปร/, finance_rate: /ดอกเบี้ย|เรท/, price_list: /ราคา|สเปค/, sales_target: /เป้า/, stock_list: /รถเข้า|ใบส่งรถ/, knowledge: /ประกาศ|หนังสือเวียน|นโยบาย|คู่มือ/ }
 /** ใครขาดเอกสาร(ไฟแนนซ์)บ้าง */
 export const isFinDocsWho = q => /^(?:มี)?(?:ใคร|ลูกค้าคนไหน|คนไหน|ลูกค้า)(?:ที่)?(?:ยัง)?(?:ขาดเอกสาร(?:ไฟแนนซ์)?|(?:ส่ง)?เอกสาร(?:ไฟแนนซ์)?(?:ยัง)?ไม่ครบ|(?:ยัง)?ส่งเอกสารไม่ครบ)$|^(?:เอกสารไฟแนนซ์(?:ของ)?ใคร(?:ยัง)?(?:ขาด|ไม่ครบ)|ใบยื่นไฟแนนซ์(?:ไหน|ที่)(?:ยัง)?(?:ขาดเอกสาร|เอกสารไม่ครบ))$/.test(String(q || '').replace(/\s+/g, '').replace(/[?？]+$/, '').replace(/(?:ครับ|ค่ะ|คะ|บ้าง|อยู่)+$/, ''))
@@ -100,7 +103,7 @@ export function docAskAnswer({ docs = [], tasks = [], cats = {} } = {}, spec = {
     const re = DOC_WORD[spec.word] || new RegExp(spec.word), seen = new Set()
     const l = live.filter(x => x.d.status === 'saved' && x.d.category === 'customer_doc' && mine(x.d) && (x.d.savedTo?.docTypes || []).some(t => re.test(t)))
       .map(x => ({ x, name: x.d.savedTo?.customerName || x.d.customerName || '' })).filter(o => o.name && !seen.has(o.name) && seen.add(o.name))
-    if (!l.length) return { n: 0, text: `📄 ยังไม่มีลูกค้าที่ส่ง${spec.word}ผ่าน AI\n💡 ถาม "ใครยังขาด${spec.word}" ดูใบยื่นไฟแนนซ์ที่ยังไม่ครบ` }
+    if (!l.length) return { n: 0, text: `📄 ยังไม่มีลูกค้าที่ส่ง${gap(spec.word)}ผ่าน AI\n💡 ถาม "ใครยังขาด${spec.word}" ดูใบยื่นไฟแนนซ์ที่ยังไม่ครบ` }
     return { n: l.length, text: [`📄 ส่ง${spec.word}มาแล้ว ${l.length} คน (จากเอกสารที่บันทึกแล้ว)`, ...l.slice(0, max).map(o => `• ${cut(o.name, 40)} · ${dmy(o.x.day)}`), ...more(l.length)].join('\n') }
   }
   if (spec.mode === 'next') {
