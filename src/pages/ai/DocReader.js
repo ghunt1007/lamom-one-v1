@@ -74,7 +74,7 @@ import {
   stockListPlan, stockListLines, receivingRows, stockMatchNotice, targetPlan, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText,
   docOwnerNotice,
   chatFollowup,
-  docPending, docSeen, canReopenDoc, stalePendingIds, stalePatch, isLooseDoc, resultFromHistory,
+  docPending, docSeen, canReopenDoc, stalePendingIds, stalePatch, isLooseDoc, recentDocCustomers, resultFromHistory,
   audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accDiffLines, accMasterNext, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
@@ -1347,7 +1347,7 @@ export default async function DocReaderPage(container) {
       if (saved.failed.length) saved.lines.push(`<span style="color:var(--warning);font-weight:700">⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')}</span> ${asked.length ? ' — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้' : ' <button class="btn btn-secondary btn-sm" data-act="retry-save">🔁 บันทึกใหม่ทั้งใบ</button>'}`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       if (r.links?.length && !it.plan.links && !saved.links?.length) for (const w of [...new Set((it.lplan?.blocked || []).map(b => b.why))].slice(0, 3)) saved.lines.push(`⚠️ ยังไม่ได้เข้าหน้างาน: ${esc(w)}`) // (v1.0.2937)
-      if (PERSON_CATEGORIES.includes(r.category) && !saved.customerId && !saved.needOk.length) saved.lines.push('👤 ยังไม่รู้ว่าเป็นของลูกค้าคนไหน — แตะเอกสารนี้ในประวัติด้านล่าง ใส่ชื่อหรือเบอร์แล้วกด 🔗 ใส่แฟ้ม ระบบลงข้อมูลให้ครบทุกที่')
+      if (PERSON_CATEGORIES.includes(r.category) && !saved.customerId && !saved.needOk.length) saved.loose = !!it.histId, saved.lines.push(`👤 ยังไม่รู้ว่าเป็นของลูกค้าคนไหน${it.histId ? ' — บอกตรงนี้ได้เลย ระบบลงข้อมูลให้ครบทุกที่' : ''}`)
       // (v1.0.2921) ขายต่อได้ทันที: รถเทิร์น/ทดลองขับ/เอกสารลูกค้า → ใบเสนอราคา (มีใบจองค้างอยู่แล้ว = ไม่ชวน)
       if (saved.customerId && QUOTE_NEXT_CATS.includes(r.category) && !saved.other) {
         try { saved.quoteNext = await quoteNextFor(r, saved.customerId, tiRows) } catch { /* แค่ไม่มีปุ่มลัด */ }
@@ -1681,7 +1681,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         ${priceBox(it)}
         ${accBox(it)}
         ${r.rival ? `<div class="dr-rival">${esc(rivalLine(r.rival))}${it.cmp?.lines?.length ? `<br>${it.cmp.lines.map(esc).join('<br>')}` : ''}<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="rival-quote">📄 ทำใบเสนอราคาสู้</button>${it.cmp?.gap > 0 && r.rival.discount > 0 ? `<button class="btn btn-ghost btn-sm" data-act="rival-ask">🙏 ขอส่วนลดเพิ่ม ${Math.round(it.cmp.gap).toLocaleString('en-US')}</button>` : ''}</div></div>` : ''}
-        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${(it.saved.finCopies || []).length ? `<div class="dr-acts" style="margin-top:6px">${it.saved.finCopies.slice(0, 20).map((x, i) => `<button class="btn btn-secondary btn-sm" data-act="flcopy-${i}">📋 ข้อความถึง ${esc(x.name)}</button>`).join('')}</div>` : ''}${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.finRetry ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-retry">🏦 ยื่นต่อที่${it.saved.finRetry.bank ? ` ${esc(it.saved.finRetry.label)}` : 'ธนาคารอื่น'} (ใช้ข้อมูลเดิม)</button></div>` : ''}${it.saved.tell?.length ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="tell-call">📞 โทรบอกโปรเลย (${it.saved.tell.length} คน)</button></div>` : ''}${callable(it.saved).length ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="lead-call">📞 เริ่มโทรเลย (${callable(it.saved).length} คน)</button></div>` : ''}${it.saved.quoteNext ? `<div class="dr-acts" style="margin-top:6px"><button class="btn ${it.saved.finNew ? 'btn-secondary' : 'btn-primary'} btn-sm" data-act="q-next">${esc(it.saved.quoteNext.label)}</button></div>` : ''}${it.saved.bookQuote || it.saved.bookPre ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-next">📝 ทำใบจองเลย (เติมให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}${(a => a ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-ghost btn-sm" data-act="ask-next" title="${esc(a.text)}">${esc(a.label)} <small>ถาม LAMI</small></button></div>` : '')(nextAskOf(it))}` : saveBox(it)}
+        ${it.saved ? `<div class="dr-done">${it.saved.lines.join('<br>')}</div>${it.saved.loose ? looseBox(it) : ''}${(it.saved.finCopies || []).length ? `<div class="dr-acts" style="margin-top:6px">${it.saved.finCopies.slice(0, 20).map((x, i) => `<button class="btn btn-secondary btn-sm" data-act="flcopy-${i}">📋 ข้อความถึง ${esc(x.name)}</button>`).join('')}</div>` : ''}${it.saved.finCopy ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="fin-copy">📋 คัดลอกข้อความแจ้งลูกค้า</button></div>' : ''}${it.saved.finNew ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-new">🏦 เปิดใบยื่นไฟแนนซ์ (ติ๊กเอกสารให้)</button></div>' : ''}${it.saved.finRetry ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="fin-retry">🏦 ยื่นต่อที่${it.saved.finRetry.bank ? ` ${esc(it.saved.finRetry.label)}` : 'ธนาคารอื่น'} (ใช้ข้อมูลเดิม)</button></div>` : ''}${it.saved.tell?.length ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="tell-call">📞 โทรบอกโปรเลย (${it.saved.tell.length} คน)</button></div>` : ''}${callable(it.saved).length ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="lead-call">📞 เริ่มโทรเลย (${callable(it.saved).length} คน)</button></div>` : ''}${it.saved.quoteNext ? `<div class="dr-acts" style="margin-top:6px"><button class="btn ${it.saved.finNew ? 'btn-secondary' : 'btn-primary'} btn-sm" data-act="q-next">${esc(it.saved.quoteNext.label)}</button></div>` : ''}${it.saved.bookQuote || it.saved.bookPre ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="bk-next">📝 ทำใบจองเลย (เติมให้)</button></div>' : ''}${r.category === 'testdrive_form' && !it.saved.tdForm ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-primary btn-sm" data-act="chat-td">🚗 ลงทดลองขับ (เติมให้)</button></div>' : ''}${it.saved.promoCopy ? `<details class="dr-reply-box" style="margin-top:6px"><summary>💬 ข้อความโปรส่งลูกค้า</summary><div class="dr-reply">${esc(it.saved.promoCopy).replace(/\n/g, '<br>')}</div><div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="promo-copy">📋 คัดลอกข้อความโปร</button></div></details>` : ''}${closeBox(it.saved)}${isManager && announceNote(r) && !it.saved.announced ? '<div class="dr-acts" style="margin-top:6px"><button class="btn btn-secondary btn-sm" data-act="announce">📢 ประกาศทีมขาย</button></div>' : it.saved.announced ? '<div class="dr-done">📢 ประกาศทีมขายแล้ว</div>' : ''}${(a => a ? `<div class="dr-acts" style="margin-top:6px"><button class="btn btn-ghost btn-sm" data-act="ask-next" title="${esc(a.text)}">${esc(a.label)} <small>ถาม LAMI</small></button></div>` : '')(nextAskOf(it))}` : saveBox(it)}
         <div class="dr-acts">
           ${it.saved ? '<button class="btn btn-ghost btn-sm" data-act="undo">↩️ ยกเลิกการบันทึก</button>' : `<button class="btn btn-primary btn-sm" data-act="save" ${it.saving ? 'disabled' : ''}>✅ บันทึก</button>`}
           <button class="btn btn-secondary btn-sm" data-act="copy">📋 คัดลอกสรุป</button>
@@ -1695,6 +1695,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => act(it, b.dataset.act)))
     el.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', () => navigate(a.dataset.go)))
     el.querySelectorAll('[data-askq]').forEach(b => b.addEventListener('click', () => { it.askOpen = true; askIt(it, b.dataset.askq) })) // (v1.0.2750)
+    if (it.saved?.loose) bindLoose(it, el)
     el.querySelector('.dr-ask-in')?.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); askIt(it) } })
     el.querySelector('.dr-askbox')?.addEventListener('toggle', e => { it.askOpen = e.target.open })
     el.querySelectorAll('[data-plan]').forEach(c => c.addEventListener('change', () => { it.plan[c.dataset.plan] = c.checked }))
@@ -2248,11 +2249,34 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     }))
     box.querySelectorAll('[data-link]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); linkHistory(history.find(h => h.id === b.dataset.link), b.parentElement.querySelector('[data-linkq]')?.value || '', b) }))
   }
-  async function linkHistory(h, q, btn) {
+  // (v1.0.2976) บอกเจ้าของเอกสารในการ์ดผลอ่านได้เลย: ลูกค้าที่เพิ่งโยนเอกสารไป = แตะเดียว · คนอื่น = พิมพ์ชื่อ/เบอร์
+  const recentCusts = () => recentDocCustomers(history, { by: me || '' })
+  function looseBox(it) {
+    const rc = recentCusts()
+    return `<div class="dr-loose">${rc.length ? `<div class="dr-acts" style="margin-top:8px">${rc.map(c => `<button class="btn btn-secondary btn-sm" data-loosec="${esc(c.id)}">👤 ${esc(c.name)}</button>`).join('')}</div>` : ''}
+      <div class="dr-link"><input class="input" list="dr-link-list" data-linkq="${esc(it.histId)}" aria-label="เป็นของลูกค้าคนไหน" placeholder="พิมพ์ชื่อหรือเบอร์ลูกค้า"><button class="btn btn-primary btn-sm" data-loose="1">🔗 ใส่แฟ้ม</button></div></div>`
+  }
+  function bindLoose(it, el) {
+    const box = el.querySelector('.dr-loose')
+    if (!box) return
+    bindLinkRows(box)
+    const go = async (btn, cid) => {
+      if (btn.disabled) return
+      let h = history.find(x => x.id === it.histId)
+      if (!h || h.status !== 'saved') { await loadHistory(); h = history.find(x => x.id === it.histId) }
+      if (!h) { showToast('⏳ กำลังเก็บเอกสาร ลองแตะอีกครั้ง', 'info'); return }
+      await linkHistory(h, box.querySelector('[data-linkq]').value, btn, cid)
+    }
+    const b = box.querySelector('[data-loose]')
+    b.addEventListener('click', () => go(b))
+    box.querySelectorAll('[data-loosec]').forEach(x => x.addEventListener('click', () => go(x, x.dataset.loosec)))
+    box.querySelector('[data-linkq]').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(b) } })
+  }
+  async function linkHistory(h, q, btn, cid = '') {
     const k = String(q).replace(/\s+/g, '').toLowerCase(), dg = k.replace(/\D/g, '')
-    if (!h || k.length < 2) { showToast('❗ พิมพ์ชื่อหรือเบอร์ลูกค้าก่อน', 'error'); return }
+    if (!h || (k.length < 2 && !cid)) { showToast('❗ พิมพ์ชื่อหรือเบอร์ลูกค้าก่อน', 'error'); return }
     const all = await loadCustomers(), flat = c => custLine(c).replace(/\s+/g, '').toLowerCase()
-    const hit = all.filter(c => flat(c) === k), some = hit.length ? hit : all.filter(c => (dg.length >= 6 ? String(c.phone || '').replace(/\D/g, '').includes(dg) : flat(c).includes(k)))
+    const hit = all.filter(c => (cid ? c.id === cid : flat(c) === k)), some = hit.length ? hit : all.filter(c => (dg.length >= 6 ? String(c.phone || '').replace(/\D/g, '').includes(dg) : flat(c).includes(k)))
     if (some.length !== 1) { showToast(some.length ? `มี ${some.length} คนที่ตรง เลือกจากรายการหรือพิมพ์เบอร์` : '🔍 ไม่พบลูกค้าคนนี้', 'error'); return }
     const c = some[0], name = [c.firstName, c.lastName].filter(Boolean).join(' ')
     if (btn) btn.disabled = true
@@ -2275,6 +2299,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
       const savedTo = { ...(h.savedTo || {}), customerId: c.id, customerName: name, noteId }
       await updateDocData(COL, h.id, { savedTo, customerName: name })
       Object.assign(h, { savedTo, customerName: name })
+      items.filter(x => x.histId === h.id && x.saved?.loose).forEach(x => { Object.assign(x.saved, { loose: false, customerId: c.id, customerName: name, noteId, lines: x.saved.lines.filter(l => !l.startsWith('👤 ยังไม่รู้')).concat(`🔗 ใส่แฟ้ม ${esc(name)} แล้ว`) }); renderItem(x) })
       renderHistory()
       showToast(`🔗 ใส่แฟ้ม ${name} แล้ว`, 'success')
     } catch { showToast('❗ บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); if (btn) btn.disabled = false }

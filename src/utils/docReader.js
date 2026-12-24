@@ -63,7 +63,15 @@ export const PERSON_CATEGORIES = ['customer_doc', 'booking_form', 'withdraw_form
 export const canLinkDoc = d => !!d && !d.deleted && d.status === 'saved' && PERSON_CATEGORIES.includes(d.category) && !d.savedTo?.customerId
 /** (v1.0.2919) เอกสารลูกค้าที่บันทึกโดยยังไม่รู้เจ้าของ และยังไม่ได้ลงข้อมูลที่ไหน → เก็บผลอ่านไว้ก่อน (ลบเองใน 3 วันเหมือนเอกสารที่ยังไม่บันทึก)
  *  พอบอกชื่อลูกค้า จะลงใบจอง/การเงิน/รถเทิร์น/ไฟแนนซ์ให้ครบเหมือนบันทึกครั้งแรก */
-export const isLooseDoc = (category, savedTo = {}) => PERSON_CATEGORIES.includes(category) && !Object.values(savedTo || {}).some(v => v && (typeof v !== 'object' || Object.keys(v).length))
+export const isLooseDoc = (category, savedTo = {}) => PERSON_CATEGORIES.includes(category) && !Object.entries(savedTo || {}).some(([k, v]) => k !== 'docTypes' && v && (typeof v !== 'object' || Object.keys(v).length)) // docTypes = แค่ชนิดเอกสาร ยังไม่ใช่การลงข้อมูล (v1.0.2976)
+/** (v1.0.2976) ลูกค้าที่เพิ่งผูกเอกสารไปใน 3 วันนี้ (ใหม่สุดก่อน ไม่ซ้ำ) — เซลส์มักส่งเอกสารของคนเดียวกันต่อเนื่อง */
+export function recentDocCustomers(docs = [], { by = '', now = Date.now(), max = 3 } = {}) {
+  const seen = new Set(), ms = v => (v?.toDate ? v.toDate().getTime() : v?.seconds ? v.seconds * 1000 : Date.parse(v || '') || 0)
+  return (docs || []).filter(d => d && !d.deleted && d.savedTo?.customerId && d.savedTo.customerName && (!by || d.byName === by) && ms(d.createdAt) >= now - 3 * 864e5)
+    .sort((a, b) => ms(b.createdAt) - ms(a.createdAt))
+    .filter(d => !seen.has(d.savedTo.customerId) && seen.add(d.savedTo.customerId)).slice(0, max)
+    .map(d => ({ id: d.savedTo.customerId, name: d.savedTo.customerName }))
+}
 export const linkNoteText = d => ['📄 AI อ่านเอกสาร: ' + (d.title || d.fileName || 'เอกสาร'), d.summary, ...(Array.isArray(d.keyPoints) ? d.keyPoints : []).slice(0, 6).map(k => `• ${k}`)].filter(Boolean).join('\n').slice(0, 1500)
 
 // ขนาดไฟล์ที่ส่งให้ AI ได้ (ตัวกลาง AI รับคำขอที่มีไฟล์ได้ 10MB หลังแปลง base64 → ไฟล์จริง ~7MB)
