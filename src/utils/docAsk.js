@@ -32,6 +32,10 @@ export function docAskSpec(q) {
   { const m = z.match(/^(?:มี)?(?:ใคร|ลูกค้าคนไหน|คนไหน|ลูกค้า)(?:ที่)?(?:ยัง)?(?:ขาด|ไม่มี|ไม่(?:ได้)?ส่ง|ค้างส่ง)(?:สำเนา)?(บัตรประชาชน|ทะเบียนบ้าน|สลิปเงินเดือน|สเตทเม้?น(?:ท์|ต์)|statement|รายการเดินบัญชี)(?:มา)?$/i)
     if (m) return { kind: 'findocswho', doc: docWord(m[1]) } }
   if (isFinDocsWho(q) || /^(?:มี)?(?:ใคร|ลูกค้าคนไหน|คนไหน)(?:ที่)?ยังไม่(?:ได้)?ส่ง(?:สำเนา)?(?:บัตรประชาชน|ทะเบียนบ้าน|สลิปเงินเดือน|สเตทเม้?นท์|statement|เอกสารไฟแนนซ์)(?:มา)?$/i.test(z)) return { kind: 'findocswho' }
+  // (v1.0.2964) "ใครส่งสลิปเงินเดือนมาแล้ว" → จากเอกสารที่ AI อ่านและบันทึกแล้ว
+  { const m = z.match(/^(?:มี)?(?:ใคร|ลูกค้าคนไหน|คนไหน|ลูกค้า)(?:ที่)?(?:ส่ง|มี|ให้)(?:สำเนา)?(บัตรประชาชน|ทะเบียนบ้าน|สลิปเงินเดือน|หนังสือรับรองเงินเดือน|สเตทเมนท์|statement)(?:เข้า)?(?:มา)?แล้ว/i)
+    if (m) return { kind: 'docask', mode: 'hasdoc', word: /รับรอง/.test(m[1]) ? 'รับรองเงินเดือน' : docWord(m[1]) } }
+  if (/รูป(?:เบลอ|มืด|ไม่ชัด|เอียง).*(?:อ่าน|ได้)/.test(z)) return { kind: 'docask', mode: 'failed' }
   // (v1.0.2887) หาเอกสารจากคำ · ลบ/ยกเลิกเอกสารล่าสุด · อ่านไม่ออก · ช่วงสัปดาห์/เดือน · โปรที่โยนบันทึกหรือยัง · ราคาใหม่
   { const m = z.match(/^(?:ช่วย|ขอ)?(?:หา|ค้นหา|ค้น)(?:เอกสาร|ประกาศ|ไฟล์|หนังสือเวียน)(?:ที่)?(?:เรื่อง|เกี่ยวกับ|พูดถึง)?(.{2,30})$/) || z.match(/^(?:มี)?(?:เอกสาร|ประกาศ|หนังสือเวียน)(?:ที่)?(?:เรื่อง|เกี่ยวกับ|พูดถึง)(.{2,30}?)(?:ไหม|มั้ย|อยู่ไหน|ว่ายังไง|ว่าไง)?$/)
     if (m && !/^(?:ของ|ลูกค้า|ล่าสุด|วันนี้|เมื่อวาน)/.test(m[1])) return { kind: 'docask', mode: 'find', word: m[1].replace(/(?:หน่อย|ให้หน่อย|ให้ที)$/, '') } }
@@ -87,6 +91,13 @@ export function docAskAnswer({ docs = [], tasks = [], cats = {} } = {}, spec = {
     const l = live.filter(x => x.d.status !== 'error').map(x => { const kp = Array.isArray(x.d.keyPoints) ? x.d.keyPoints : [], hit = kp.find(k => n(k).includes(w)); return { x, hit, s: n(x.d.title).includes(w) ? 2 : hit || n(x.d.summary).includes(w) || n(x.d.models).includes(w) || n(x.d.memory).includes(w) ? 1 : 0 } }).filter(y => y.s).sort((a, b) => b.s - a.s)
     if (!l.length) return { n: 0, text: `🔍 ไม่พบเอกสารที่พูดถึง "${spec.word}"\n💡 ลองคำสั้นลง หรือโยนเอกสารนั้นให้ AI อ่านก่อน` }
     return { n: l.length, text: [`🔍 เอกสารที่พูดถึง "${spec.word}" ${l.length} รายการ`, ...l.slice(0, 5).map(({ x, hit }) => `${row(x)} · ${dmy(x.day)}${hit || x.d.summary ? `\n   ${cut(hit || x.d.summary, 130)}` : ''}`), ...(l.length > 5 ? [`…และอีก ${l.length - 5} รายการ`] : [])].join('\n') }
+  }
+  if (spec.mode === 'hasdoc') {
+    const re = DOC_WORD[spec.word] || new RegExp(spec.word), seen = new Set()
+    const l = live.filter(x => x.d.status === 'saved' && x.d.category === 'customer_doc' && mine(x.d) && (x.d.savedTo?.docTypes || []).some(t => re.test(t)))
+      .map(x => ({ x, name: x.d.savedTo?.customerName || x.d.customerName || '' })).filter(o => o.name && !seen.has(o.name) && seen.add(o.name))
+    if (!l.length) return { n: 0, text: `📄 ยังไม่มีลูกค้าที่ส่ง${spec.word}ผ่าน AI\n💡 ถาม "ใครยังขาด${spec.word}" ดูใบยื่นไฟแนนซ์ที่ยังไม่ครบ` }
+    return { n: l.length, text: [`📄 ส่ง${spec.word}มาแล้ว ${l.length} คน (จากเอกสารที่บันทึกแล้ว)`, ...l.slice(0, max).map(o => `• ${cut(o.name, 40)} · ${dmy(o.x.day)}`), ...more(l.length)].join('\n') }
   }
   if (spec.mode === 'undo') {
     const x = live.find(y => mine(y.d))
