@@ -6,6 +6,7 @@ export const PAGE_COLLECTIONS = {
   "finance_applications",
   "holidays",
   "job_cards",
+  "payroll_records",
   "pdi",
   "price_negotiations",
   "quotations",
