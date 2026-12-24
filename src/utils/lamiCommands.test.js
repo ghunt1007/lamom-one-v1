@@ -107,7 +107,7 @@ describe('LAMI สั่งงาน: โทรตอนไหน', () => {
     expect(parseLamiCommand('สมชาย ไม่ต้องโทรแล้ว', cs, T).map(c => c.kind)).toEqual(['unfu'])
     expect(parseLamiCommand('เลื่อนนัดสมชาย', cs, T)).toEqual([])
     expect(parseLamiCommand('ยกเลิกนัดลองขับสมชาย', cs, T)[0]).toMatchObject({ kind: 'appt', act: 'cancel', apptKind: 'td' }) // (v1.0.2929) ยกเลิกนัดที่ลงไว้ (ไม่สร้างนัดใหม่)
-    expect(parseLamiCommand('เลื่อนส่งมอบสมชายไปศุกร์', cs, T)).toEqual([])
+    expect(parseLamiCommand('เลื่อนส่งมอบสมชายไปศุกร์', cs, T)).toMatchObject([{ kind: 'note' }]) // (v1.0.2973) ยังไม่มีใบจอง → จดไว้ ไม่สร้างนัด
     expect(parseLamiCommand('ยกเลิกสมชาย', cs, T)).toEqual([])
   })
   it('run move / unfu', async () => {

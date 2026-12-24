@@ -2551,6 +2551,7 @@ export const OPS_LINKS = {
   signday: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   finday: { path: '/finance/application', label: '🏦 เปิดใบยื่นไฟแนนซ์' },
   giftprep: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  visitnobook: { path: '/crm/walkin', label: '🚶 เปิดหน้า Walk-in' },
   licexp: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   insured: { path: '/insurance/renewal', label: '🛡️ เปิดหน้าต่อประกัน' },
   redplates: { path: '/dms/plates', label: '🪪 เปิดหน้าป้ายทะเบียน' },

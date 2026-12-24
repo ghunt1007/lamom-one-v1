@@ -103,6 +103,7 @@ export const LINE_OPS = {
   greeting: { cols: { company_profile: null }, run: (d, o, today) => festivalAnswer(o, d.company_profile, today) }, // (v1.0.2939)
   signday: { cols: B, run: (d, o, today) => signDayAnswer(o, d.bookings, today) }, // (v1.0.2942)
   finday: { cols: { ...B, ...C, finance_applications: 'salesperson', ai_documents: null }, limit: { ai_documents: 300 }, run: (d, o, today) => finDayAnswer(o, { bookings: d.bookings, apps: d.finance_applications, waits: waitFins(d.ai_documents, d.customers) }, today) }, // (v1.0.2938)
+  visitnobook: { cols: { walk_ins: 'staff', appointments: 'salesperson', test_drives: 'staff', bookings: null, customers: null }, run: (d, o, today) => look.visitNoBookAnswer({ walkIns: d.walk_ins, appointments: d.appointments, drives: d.test_drives, bookings: d.bookings, customers: d.customers }, { today }) }, // (v1.0.2973)
   licexp: { cols: C, run: (d, o, today) => look.licExpAnswer(d.customers, { today }) }, // (v1.0.2972)
   insured: { cols: { insurance_renewals: null, insurance_policies: null }, run: (d, o, today) => look.insuredAnswer(d.insurance_renewals, d.insurance_policies, { today }) },
   redplates: { cols: { bookings: null }, run: (d, o, today) => look.redPlatesAnswer(d.bookings, { today }) },
