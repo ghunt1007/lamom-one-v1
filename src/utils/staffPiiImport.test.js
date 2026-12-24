@@ -32,3 +32,14 @@ describe('staffPiiImport', () => {
     expect(plan.invalid).toEqual(['กมล ลองดู: เลขบัตรไม่ถูกต้อง'])
   })
 })
+
+describe('salary column (v1.0.3065)', () => {
+  it('template adds salary only when allowed; plan picks changed salary, rejects text', () => {
+    const staff = [{ id: 's1', firstName: 'เอ', lastName: 'บี', salary: 15000 }, { id: 's2', firstName: 'ซี', lastName: 'ดี' }]
+    expect(piiTemplateRows(staff, {})[0]).not.toHaveProperty('เงินเดือน')
+    expect(piiTemplateRows(staff, {}, { withSalary: true })[0]['เงินเดือน']).toBe(15000)
+    const plan = piiImportPlan([{ 'รหัส': 's1', 'เงินเดือน': '15,000' }, { 'รหัส': 's2', 'เงินเดือน': '18,500 บาท' }, { 'รหัส': 's1', 'เงินเดือน': 'สองหมื่น' }], staff, {})
+    expect(plan.updates).toEqual([{ id: 's2', name: 'ซี ดี', pii: {}, startDate: '', companyId: null, salary: 18500 }])
+    expect(plan.invalid).toEqual(['เอ บี: เงินเดือนไม่ใช่ตัวเลข'])
+  })
+})
