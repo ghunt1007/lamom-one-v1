@@ -146,6 +146,8 @@ const PII_VIEW_ROLES = ['owner', 'admin', 'manager', 'hr', 'finance']
 
 import { DEPARTMENTS } from '../../data/departments.js'
 import { WEEKDAYS_SHORT, weeklyOffOf, weeklyOffLabel } from '../../utils/leavePolicy.js'
+import { employmentCertBody, employmentCertTitle } from '../../utils/hrDocs.js'
+import { printDocument, docHeader, docFooter, bahtText, getOrgInfo } from '../../utils/print.js'
 // (v1.0.473) เพิ่ม finance/hr ให้ตรงกับ LOGIN_ROLES ด้านล่าง — เดิมสองระบบ (staff.role กับ users.role) มี
 // คำศัพท์ไม่ตรงกัน (ที่นี่ขาด finance/hr) พอรวมเป็นฟอร์มเดียวกันแล้วต้องใช้ค่าเดียวกันได้กับทั้งคู่เสมอ
 export const ROLES = { owner:'เจ้าของ', admin:'แอดมิน', manager:'ผู้จัดการ', finance:'การเงิน', hr:'HR', sales:'เซลส์', service:'ช่าง/บริการ', staff:'พนักงาน' }
@@ -408,6 +410,7 @@ export default async function StaffPage(container) {
       footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button>
                ${canViewHistory ? `<button class="btn btn-secondary" id="s-hist">🕐 ประวัติการแก้ไข</button>` : ''}
                <button class="btn btn-secondary" id="s-docs">📎 เอกสาร/เรซูเม่</button>
+               ${canViewPII ? `<button class="btn btn-secondary" id="s-cert">📄 หนังสือรับรอง</button>` : ''}
                <button class="btn btn-primary" id="s-edit">✏️ แก้ไข</button>
                <button class="btn btn-danger" id="s-del">🗑️ ลบ</button>`
     })
@@ -415,6 +418,35 @@ export default async function StaffPage(container) {
     document.getElementById('s-del')?.addEventListener('click', () => deleteStaff(s))
     document.getElementById('s-hist')?.addEventListener('click', () => openHistory(s))
     document.getElementById('s-docs')?.addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); navigate('/hr/documents') })
+    document.getElementById('s-cert')?.addEventListener('click', () => openCert(s))
+  }
+
+  // (v1.0.3022) หนังสือรับรองการทำงาน (และเงินเดือน) — พิมพ์ได้ทันที ลงชื่อผู้มีอำนาจเอง
+  function openCert(s) {
+    const me = getState('user') || {}
+    const { el, close } = openModal({ title: '📄 หนังสือรับรอง — ' + escHtml(s.firstName) + ' ' + escHtml(s.lastName), size: 'sm',
+      body: `<div style="display:flex;flex-direction:column;gap:10px">
+        <div class="input-group"><label class="input-label">แบบ</label><select class="input" id="ct-kind"><option value="work">รับรองการทำงาน</option>${canViewSalary && s.salary ? '<option value="salary">รับรองการทำงานและเงินเดือน</option>' : ''}</select></div>
+        <div class="input-group"><label class="input-label">ออกให้เพื่อ</label><input class="input" id="ct-purpose" placeholder="เช่น ยื่นขอสินเชื่อกับธนาคาร"></div>
+        <div class="input-group"><label class="input-label">ผู้ลงนาม *</label><input class="input" id="ct-signer" value="${__escA(me.displayName || '')}"></div>
+        <div class="input-group"><label class="input-label">ตำแหน่งผู้ลงนาม</label><input class="input" id="ct-title" placeholder="เช่น ผู้จัดการฝ่ายบุคคล"></div>
+        ${s.nationalId ? '' : '<div style="font-size:0.75rem;color:var(--warning)">⚠️ ยังไม่มีเลขบัตรประชาชน — ธนาคารมักขอ (กรอกที่ ✏️ แก้ไข)</div>'}
+      </div>`,
+      footer: '<button class="btn btn-secondary" id="ct-no">ยกเลิก</button><button class="btn btn-primary" id="ct-ok">🖨 พิมพ์</button>' })
+    el.querySelector('#ct-no')?.addEventListener('click', close)
+    el.querySelector('#ct-ok')?.addEventListener('click', () => {
+      const signer = el.querySelector('#ct-signer').value.trim()
+      if (!signer) { showToast('❗ กรอกชื่อผู้ลงนาม', 'error'); return }
+      const withSalary = el.querySelector('#ct-kind').value === 'salary'
+      const org = getOrgInfo()
+      const title = employmentCertTitle(withSalary)
+      const html = '<div class="doc">' + docHeader(title, '', formatDate(todayBangkok())) +
+        employmentCertBody({ org, staff: { ...s, position: s.position || ROLES[s.role] || "" }, withSalary, salary: s.salary, bahtText, purpose: el.querySelector('#ct-purpose').value.trim(), today: todayBangkok() }) +
+        `<div class="sign-row" style="margin-top:40px"><div class="sign-box"><div class="sign-line"></div><div class="sign-cap">(${escHtml(signer)})</div><div class="sign-cap">${escHtml(el.querySelector('#ct-title').value.trim())}</div><div class="sign-cap">${escHtml(org.name || '')}</div></div></div>` +
+        docFooter() + '</div>'
+      printDocument(html, { title: title + ' ' + s.firstName })
+      close()
+    })
   }
 
   // (v1.0.430) เดิมไม่มีวิธีดูประวัติการแก้ไขข้อมูลพนักงานคนหนึ่งๆเลย ทั้งที่ audit_log บันทึกทุก
