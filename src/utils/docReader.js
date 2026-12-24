@@ -1,6 +1,6 @@
 import { vinK, vinOdd, vinNear } from './vin.js'
 import { stripTitle } from '../../workers/greetName.js'
-import { knownRate, quoteRate } from './installment.js'
+import { ratesFromPays, knownRate, quoteRate } from './installment.js'
 import { shortLoan, shortLoanLine } from './shortLoan.js'
 import { withdrawNoteLine } from './withdrawDoc.js'
 import { bookingColor, bookingDiscount } from './bookingFields.js'
@@ -293,7 +293,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 
 1) category เลือก 1 อย่าง:
 - "campaign" ประกาศ/บูโรติน/โปสเตอร์แคมเปญ โปรโมชั่น ส่วนลด ของแถม เงินรางวัล มาร์จิ้น ค่าบริหาร
-- "finance_rate" ตารางดอกเบี้ย/เงื่อนไขไฟแนนซ์ (ดาวน์ งวด ดอกเบี้ย ซับซิดี้ คอมไฟแนนซ์)
+- "finance_rate" ตารางดอกเบี้ย/เงื่อนไขไฟแนนซ์ (ดาวน์ งวด ดอกเบี้ย ซับซิดี้ คอมไฟแนนซ์) รวมตารางค่างวดสำเร็จรูปของรุ่นรถ (ราคา ดาวน์ กี่งวด ผ่อนเดือนละเท่าไร) ที่ไม่ใช่ของลูกค้าคนใดคนหนึ่ง
 - "customer_doc" เอกสารของลูกค้าคนหนึ่ง (บัตรประชาชน ทะเบียนบ้าน สลิปเงินเดือน หนังสือรับรองเงินเดือน Statement หนังสือรับรองบริษัท ใบขับขี่ ทะเบียนสมรส รายงานเครดิตบูโร ใบจอง/สัญญา)
 - "price_list" ราคารถ สเปครถ ตารางรุ่น/สี
 - "accessory_list" ราคาของแต่ง/อุปกรณ์เสริม/แพ็กเกจของแต่ง (ฟิล์ม เคลือบแก้ว ที่ชาร์จ พรม ฯลฯ) — ไม่ใช่ราคารถ
@@ -335,7 +335,7 @@ ${OTHERS_PROMPT}
 3) ถ้า category เป็น campaign หรือ finance_rate ให้ใส่ programs = รายการแคมเปญ 1 รายการต่อ 1 แคมเปญ ฟิลด์:
 type ("finance" ดอกเบี้ย/ไฟแนนซ์ · "brand" จากแบรนด์/มอเตอร์ · "showroom" จากโชว์รูม/ดีลเลอร์ · "team" ทีมขาย · "sales" เซลส์ · "margin" มาร์จิ้นโชว์รูม · "mgmtfee" ค่าบริหารผู้จัดการ · "bonus" เงินรางวัล/อินเซนทีฟ),
 title, brand, models (คั่น , ว่าง=ทุกรุ่น), dateFrom, dateTo (YYYY-MM-DD ค.ศ.), amount (บาท/คัน), gift, conditions,
-financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี}], financeCommission, subsidy (type finance), percent (margin), role ("teamManager"|"salesManager"), targetUnits (bonus)
+financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"price":ราคารถ,"monthly":ค่างวด}] (ตารางค่างวดสำเร็จรูปที่ไม่ได้เขียนดอกเบี้ย ให้ rate = null แล้วใส่ price กับ monthly ของแต่ละช่องแทน ห้ามคิดดอกเบี้ยเอง), financeCommission, subsidy (type finance), percent (margin), role ("teamManager"|"salesManager"), targetUnits (bonus)
 ดอกเบี้ยหลายแบบของไฟแนนซ์เดียวกันในแคมเปญเดียวกัน = 1 รายการที่มีหลายแถวใน rates
 
 4) ถ้า category เป็น customer_doc ให้ใส่ customer:
@@ -470,7 +470,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   if (shopReceipt) { category = 'customer_doc'; raw = { ...raw, customer: { ...raw.customer, docTypes: [SHOP_RECEIPT_DOC], income: 0 } } }
   const keyPoints = (Array.isArray(raw.keyPoints) ? raw.keyPoints : []).map(str).filter(Boolean).slice(0, 12)
   const programs = PROGRAM_CATEGORIES.includes(category) && Array.isArray(raw.programs)
-    ? raw.programs.filter(p => p && typeof p === 'object').map(p => ({ ...p, title: str(p.title), models: str(p.models), financeCo: str(p.financeCo), gift: str(p.gift), conditions: str(p.conditions), note: str(p.note), type: p.type || (category === 'finance_rate' ? 'finance' : 'brand') }))
+    ? raw.programs.filter(p => p && typeof p === 'object').map(p => ({ ...p, title: str(p.title), models: str(p.models), financeCo: str(p.financeCo), gift: str(p.gift), conditions: str(p.conditions), note: str(p.note), type: p.type || (category === 'finance_rate' ? 'finance' : 'brand'), ...ratesFromPays(p) }))
     : []
   if (shopReceipt && num(rcpt.amount) > 0) keyPoints.unshift(`ร้านออกใบเสร็จให้ลูกค้า ${num(rcpt.amount).toLocaleString('en-US')} บาท${ymd(rcpt.date) ? ` วันที่ ${dmy(ymd(rcpt.date))}` : ''}${str(rcpt.what) ? ` (${str(rcpt.what).slice(0, 60)})` : ''}`)
   let customer = null
@@ -821,7 +821,7 @@ const CAT_WORDS = [
   ['withdraw_form', /ถอนจอง|ยกเลิก\s*(?:การ)?\s*(?:สั่ง)?จอง|คืนเงินจอง/], ['booking_form', /ใบจอง|สัญญาจอง/], ['payment_slip', /สลิป|โอนเงิน/], ['finance_result', /ผล\s*ไฟแนนซ์|อนุมัติ|ผลพิจารณา|สัญญาเช่าซื้อ/], ['insurance_policy', /กรมธรรม์|ประกันรถ|ประกันภัย/],
   ['rival_promo', /โปร\s*คู่แข่ง|โปร\s*ร้านอื่น|โปร\s*ยี่ห้ออื่น/], ['rival_quote', /ใบเสนอ\s*(?:ร้านอื่น|คู่แข่ง)|คู่แข่ง/], ['own_quote', /ใบเสนอ\s*(?:ของ)?\s*(?:เรา|ร้านเรา)|ใบเสนอราคา/],
   ['trade_in', /ยอดปิด|ปิดบัญชี|เล่มทะเบียน|รถเทิร์น|เทิร์น|รถเก่า/], ['chat_capture', /แชต|แชท|chat|โน้ตลูกค้า|จดเรื่องลูกค้า/i], ['lead_list', /ลีด|นามบัตร|รายชื่อ/], ['stock_list', /รถเข้า|ใบแจ้งรถ|สต็อก|สต๊อก/],
-  ['sales_target', /เป้า/], ['receipt', /ใบเสร็จ|บิล/], ['accessory_list', /ของแต่ง|อุปกรณ์/], ['price_list', /ราคารถ|สเปค|ใบราคา/], ['finance_rate', /ดอกเบี้ย/],
+  ['sales_target', /เป้า/], ['receipt', /ใบเสร็จ|บิล/], ['accessory_list', /ของแต่ง|อุปกรณ์/], ['price_list', /ราคารถ|สเปค|ใบราคา/], ['finance_rate', /ดอกเบี้ย|ตาราง\s*(?:ค่างวด|ผ่อน)/],
   ['contract_doc', /สัญญาเช่า(?!ซื้อ)|สัญญาบริการ|สัญญาของร้าน/],
   ['campaign', /แคมเปญ|โปร/], ['customer_doc', /เอกสารลูกค้า|บัตร|ทะเบียนบ้าน|สเตทเมนท์|statement|สลิปเงินเดือน/i], ['knowledge', /ประกาศ|คู่มือ|ความรู้/],
 ]

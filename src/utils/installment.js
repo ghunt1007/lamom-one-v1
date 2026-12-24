@@ -47,6 +47,33 @@ export function inferRate(loan, months, monthly) {
 export function knownRate({ rate, loan, months, monthly } = {}) {
   return Number(rate) > 0 ? Number(rate) : inferRate(loan, months, monthly)
 }
+// (v1.0.2955) ตารางค่างวดสำเร็จรูป (ราคา × ดาวน์ × งวด = ค่างวด ไม่เขียนดอกเบี้ย) → ดอกเบี้ยต่อปีของแต่ละช่อง ใช้คำนวณใบเสนอได้ทันที
+// ช่องเดียวกันจากหลายราคา (ปัดเศษต่างกันนิดหน่อย) = ค่ากลาง · ต่างกันจริง = ใช้ตัวสูงกว่า แล้วบอกในหมายเหตุ · คืน {} ถ้าไม่มีอะไรต้องแก้
+export function ratesFromPays(p = {}) {
+  const N = v => Number(String(v ?? '').replace(/[,%฿\s]|บาท/g, '')) || 0
+  const rows = Array.isArray(p.rates) ? p.rates.filter(r => r && typeof r === 'object') : []
+  // เขียน 0% ไว้และไม่มีราคาให้คิดย้อน = เชื่อว่า 0% จริง · มีราคา = คิดย้อนตรวจ (ผู้อ่านอาจใส่ 0 แทน "ไม่ได้เขียน")
+  const zero = r => String(r.rate ?? '').trim() !== '' && N(r.rate) === 0 && !(N(r.price) || N(p.price))
+  if (!rows.some(r => N(r.monthly) > 0 && !(N(r.rate) > 0) && !zero(r))) return {}
+  const g = new Map(), keep = [], bad = []
+  for (const r of rows) {
+    const price = N(r.price) || N(p.price), pct = N(r.down) > 100 ? (price > 0 ? Math.round(N(r.down) / price * 1000) / 10 : 0) : N(r.down), months = Math.round(N(r.months))
+    if (N(r.rate) > 0 || zero(r) || !(N(r.monthly) > 0)) { keep.push({ down: pct, months, rate: r.rate }); continue }
+    const rate = price > 0 && months > 0 ? inferRate(price - price * pct / 100, months, N(r.monthly)) : null
+    if (rate == null) { bad.push(months); continue }
+    const k = `${pct}|${months}`
+    g.set(k, [...(g.get(k) || []), rate])
+  }
+  let mixed = false
+  for (const [k, l] of g) {
+    l.sort((a, b) => a - b)
+    const wide = l[l.length - 1] - l[0] > 0.1, [down, months] = k.split('|').map(Number)
+    mixed = mixed || wide
+    keep.push({ down, months, rate: wide ? l[l.length - 1] : l[Math.floor(l.length / 2)] })
+  }
+  const note = [p.note, g.size && 'ดอกเบี้ยคิดย้อนจากค่างวดในตาราง (ปัดเศษ) — เทียบกับไฟแนนซ์ก่อนใช้', mixed && 'บางรุ่นดอกเบี้ยต่ำกว่านี้', bad.length && `อ่านดอกเบี้ยไม่ได้ ${bad.length} ช่อง`].filter(Boolean).join(' · ')
+  return { rates: keep, note }
+}
 export const bookingRate = (b = {}) => knownRate({ rate: b.interestRate, loan: b.financeAmount, months: b.installments, monthly: b.monthly })
 export const quoteRate = (q = {}) => knownRate({ rate: q.rate, loan: (Number(q.finalPrice) || 0) - (Number(q.downPayment) || 0), months: q.term, monthly: q.monthlyPayment })
 

@@ -2768,13 +2768,20 @@ export function collectAnswer(bookings, { today = '', day = '' } = {}) {
 
 // (v1.0.1808) ลีดที่สนใจรุ่นที่ถาม — โทรบอกโปร/รถเข้า/ชวนทดลองขับ
 export function leadModelSpec(s) {
+  // (v1.0.2955) "ใครไม่รับข่าวสาร" / "ลูกค้าที่ไม่ให้ส่งโปร"
+  if (/^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ที่)?)(?:บ้าง)?(?:ที่)?(?:ไม่(?:ยินยอม|อยาก|ต้องการ|ยอม)?(?:ให้)?(?:รับ|ส่ง)|เลิกรับ|ห้ามส่ง)(?:ข่าว(?:สาร)?|โปร(?:โมชั่น)?|โฆษณา)(?:บ้าง|มีใคร|มีใครบ้าง|กี่คน)*$/.test(String(s || '').replace(/\s+/g, ''))) return { kind: 'leadmodel', model: '', optout: true }
   const m = String(s || '').match(/^(?:มี)?\s*(?:ใคร|ลูกค้า\s*(?:คน)?\s*(?:ไหน|ที่)?|ลีด\s*(?:ที่)?)\s*(?:บ้าง)?\s*(?:ที่)?\s*สนใจ\s*(?:รถ)?\s*(?:รุ่น)?\s*([A-Za-z][A-Za-z0-9 -]{0,20}?\d[A-Za-z0-9]*|[A-Za-z]{3,}(?:\s+[A-Za-z0-9]+)?)\s*(?:บ้าง|มี(?:ใคร)?(?:บ้าง)?|กี่คน|ไหม|มั้ย)?\s*(?:ครับ|คะ|ค่ะ)?$/)
   if (m) return { kind: 'leadmodel', model: m[1].trim() }
   // (v1.0.2095) สี: "ใครสนใจ S07 สีขาว" / "ใครอยากได้สีขาว" / "ลูกค้าที่อยากได้ S07 สีเทา"
   const c = String(s || '').match(/^(?:มี)?\s*(?:ใคร|ลูกค้า\s*(?:คน)?\s*(?:ไหน|ที่)?|ลีด\s*(?:ที่)?)\s*(?:บ้าง)?\s*(?:ที่)?\s*(?:สนใจ|อยากได้|ชอบ|เอา)\s*(?:รถ)?\s*(?:รุ่น)?\s*([A-Za-z][A-Za-z0-9 -]{0,20}?)?\s*สี\s*([ก-๙A-Za-z]{2,15}?)\s*(?:บ้าง|มี(?:ใคร)?(?:บ้าง)?|กี่คน|ไหม|มั้ย)?\s*(?:ครับ|คะ|ค่ะ)?$/)
   return c ? { kind: 'leadmodel', model: (c[1] || '').trim(), color: c[2] } : null
 }
-export function leadModelAnswer(customers, { model = '', color = '' } = {}) {
+export function leadModelAnswer(customers, { model = '', color = '', optout = false } = {}) {
+  if (optout) {
+    const list = alive(customers).filter(c => c.marketingConsent === 'no')
+    if (!list.length) return { n: 0, text: '📣 ยังไม่มีลูกค้าที่บันทึกว่าไม่รับข่าวสาร\n💡 ลูกค้าขอไม่รับ พิมพ์: วิภาไม่รับข่าวสาร' }
+    return { n: list.length, text: [`🚫 ลูกค้าที่ไม่รับข่าวสาร/โปรโมชั่น ${list.length} คน (ระบบไม่ใส่ชื่อตอนส่งโปร)`, ...list.slice(0, MAX).map(c => `• ${nm(c)}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}`), ...more(list.length), '💡 เปลี่ยนใจรับแล้ว พิมพ์: วิภารับข่าวสารได้'].join('\n') }
+  }
   const key = modelKey({ model })
   if (color) {
     // (v1.0.2095) ลีดที่อยากได้สีนี้ (+ รุ่น ถ้าระบุ) — สีบันทึกได้จาก LINE "วิภาอยากได้สีขาว"

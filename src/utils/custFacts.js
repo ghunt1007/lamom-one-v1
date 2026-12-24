@@ -56,6 +56,8 @@ export function factsIn(text = '') {
   // (v1.0.2923) ภาระผ่อนเดิม → ใช้หักตอนดูว่าผ่อนรถไหวไหม
   const db = s.match(DEBT), debt = db ? Number(db[1].replace(/[^\d.]/g, '')) * (/หมื่น/.test(db[1]) ? 1e4 : /พัน|k/i.test(db[1]) ? 1e3 : 1) : 0
   if (debt >= 500 && debt < 500000) out.monthlyDebt = Math.round(debt)
+  // (v1.0.2955) ลูกค้าขอไม่รับข่าวสาร/โปร (PDPA) → ระบบไม่ใส่ชื่อตอนส่งโปร
+  if (OPT_NO.test(s)) out.marketingConsent = 'no'; else if (OPT_YES.test(s)) out.marketingConsent = 'yes'
   const src = s.match(/^(?:เป็น)?(?:(?:เพื่อน|ญาติ|พี่|น้อง|แฟน|ลูกค้าเก่า|คนรู้จัก)\S{0,12}\s*แนะนำมา|(?:มาจาก|เห็นจาก|เข้ามาทาง|รู้จัก(?:เรา|ร้าน)?จาก)\s*(?:เพจ|โฆษณา|ช่องทาง)?\s*(\S{2,20}))/)
   if (src) { const k = src[1] ? SRC.find(([re]) => re.test(src[1]))?.[1] : 'referral'; if (k) out.source = k }
   const tr = s.match(reTrade)?.[0]
@@ -64,11 +66,14 @@ export function factsIn(text = '') {
   return out
 }
 
+const NEWS = '(?:ข่าวสาร|ข่าว|โปรโมชั่น|โปร|โฆษณา)(?![ก-๙A-Za-z0-9])'
+const OPT = `(?:ขอ)?(?:(?:ไม่(?:ยินยอม|อยาก|ต้องการ|ยอม)?(?:ให้)?(?:รับ|ส่ง)|เลิกรับ|ห้ามส่ง|ไม่ต้องส่ง|อย่าส่ง)\\s*${NEWS}|(?:ยินยอม|กลับมา)?รับข่าว(?:สาร)?(?:ได้|อีก|เหมือนเดิม))`
+const OPT_NO = new RegExp(`(?:ไม่(?:ยินยอม|อยาก|ต้องการ|ยอม)?(?:ให้)?(?:รับ|ส่ง)|เลิกรับ|ห้ามส่ง|ไม่ต้องส่ง|อย่าส่ง)\\s*${NEWS}`), OPT_YES = /(?<!ไม่)(?:ยินยอม|กลับมา)?รับข่าว(?:สาร)?(?:ได้|อีก|เหมือนเดิม)/
 const SRC = [[/facebook|\bfb\b|เฟส|เฟซ/i, 'facebook'], [/tiktok|ติ๊?กต[็๊]?อ[กค]/i, 'tiktok'], [/instagram|ไอจี|\big\b/i, 'instagram'], [/google|กูเกิ/i, 'google'], [/^(?:เพื่อน|ญาติ|ลูกค้าเก่า|คนรู้จัก)/, 'referral'], [/line|ไลน์/i, 'line'], [/เว็บ|web/i, 'website']]
 export const SOURCE_TH = { facebook: 'Facebook', tiktok: 'TikTok', instagram: 'Instagram', google: 'Google', referral: 'มีคนแนะนำ', line: 'LINE', website: 'เว็บไซต์' }
-export const PROFILE = ['birthDate', 'lineId', 'email', 'source', 'monthlyDebt', 'address']
+export const PROFILE = ['birthDate', 'lineId', 'email', 'source', 'monthlyDebt', 'address', 'marketingConsent']
 const NOT_NAME = /^(?:ลูกค้า|ลีด|ใคร|คน|วัน$|วันนี้|ปี|เดือน|ร้าน|ที่|ยัง|มี|เขา|เค้า|ผม|ฉัน|หนู|เรา|พี่$|น้อง$|โทร|ทัก|คุยกับ|ไม่|ทุก|เบอร์|ส่วนใหญ่|หลาย|รุ่น|รถ|นัด|งบ|สี|เอา|เป็น|ดาวน์|ผ่อน|ราคา|เซลส์|หา|เพิ่ม|จด|โน้ต|ใบ|ออก|ขอ|ส่ง|จอง|ยื่น|แจ้ง|เตือน|ช่วย|บันทึก|เลื่อน|ยกเลิก|วันนี้|พรุ่งนี้|โปร|แนะนำ|ถ้า)|แล้ว$/
-const reName = new RegExp(`^(?:คุณ\\s*)?([ก-๙][^\\s\\d]{1,19}?)\\s*(?=(?:${WANT}|งบ|เป็น|อาชีพ|ทำงาน|เงินเดือน|รายได้|มีรถ|จะเทิร์น|เอารถ|${OWES}|(?:บ้าน)?ที่อยู่|(?:อยู่)?บ้านเลขที่|วันเกิด|เกิด|(?:ไลน์|line)\\s*(?:ไอดี|id)?\\s*(?:คือ|[:=])?\\s*@?[a-z]|อีเมล|email|(?:เพื่อน|ญาติ|พี่|น้อง|แฟน|ลูกค้าเก่า|คนรู้จัก)\\S{0,12}\\s*แนะนำมา|มาจาก|เห็นจาก|เข้ามาทาง|รู้จัก(?:เรา|ร้าน)?จาก))`, 'i')
+const reName = new RegExp(`^(?:คุณ\\s*)?([ก-๙][^\\s\\d]{1,19}?)\\s*(?=(?:${WANT}|${OPT}|งบ|เป็น|อาชีพ|ทำงาน|เงินเดือน|รายได้|มีรถ|จะเทิร์น|เอารถ|${OWES}|(?:บ้าน)?ที่อยู่|(?:อยู่)?บ้านเลขที่|วันเกิด|เกิด|(?:ไลน์|line)\\s*(?:ไอดี|id)?\\s*(?:คือ|[:=])?\\s*@?[a-z]|อีเมล|email|(?:เพื่อน|ญาติ|พี่|น้อง|แฟน|ลูกค้าเก่า|คนรู้จัก)\\S{0,12}\\s*แนะนำมา|มาจาก|เห็นจาก|เข้ามาทาง|รู้จัก(?:เรา|ร้าน)?จาก))`, 'i')
 
 /** ประโยคเล่าลูกค้า 1 คน ที่มีตั้งแต่ 2 เรื่องขึ้นไป → { q, rest, facts, when } · ไม่ใช่ = null (ใช้ตัวแยกเดิม) */
 export function parseCustFacts(t = '') {
@@ -89,6 +94,6 @@ const n = v => Number(v).toLocaleString('en-US')
 /** บรรทัดสรุปสิ่งที่บันทึก */
 export function factsLabel(f = {}) {
   return [f.model && `🚗 ${f.model}`, f.color && `สี${f.color}`, f.budget && `งบ ${n(f.budget)}`, f.occupation && `อาชีพ ${f.occupation}`, f.monthlyIncome && `รายได้ ${n(f.monthlyIncome)}/เดือน`,
-    f.birthDate && `🎂 เกิด ${dmy(f.birthDate)}`, f.lineId && `💚 ไลน์ ${f.lineId}`, f.email && `📧 ${f.email}`, f.monthlyDebt && `➖ ผ่อนอยู่เดิม ${n(f.monthlyDebt)}/เดือน`, f.address && `🏠 ${f.address}`, f.source && `📣 ช่องทาง ${SOURCE_TH[f.source] || f.source}`,
+    f.birthDate && `🎂 เกิด ${dmy(f.birthDate)}`, f.lineId && `💚 ไลน์ ${f.lineId}`, f.email && `📧 ${f.email}`, f.monthlyDebt && `➖ ผ่อนอยู่เดิม ${n(f.monthlyDebt)}/เดือน`, f.address && `🏠 ${f.address}`, f.marketingConsent && (f.marketingConsent === 'no' ? '🚫 ไม่รับข่าวสาร/โปร' : '📣 รับข่าวสารได้'), f.source && `📣 ช่องทาง ${SOURCE_TH[f.source] || f.source}`,
     f.trade && `รถเทิร์น${f.trade.car ? ' ' + f.trade.car : ''}${f.trade.year ? ' ' + f.trade.year : ''}`].filter(Boolean).join(' · ')
 }
