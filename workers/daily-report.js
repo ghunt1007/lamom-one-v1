@@ -60,6 +60,7 @@ import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { taxDueLine } from '../src/utils/taxDeadlines.js'
 import { ssoRegList, ssoDueLine } from '../src/utils/ssoReg.js'
 import { probationList, probationLine } from '../src/utils/probation.js'
+import { payrollDue, payDueText } from '../src/utils/payDue.js'
 import { isTaxDueAsk, taxDueText, isAnnualLeftAsk, annualLeftText, isHrDueAsk, hrDueText } from '../src/utils/hrAsk.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
@@ -3906,7 +3907,7 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.3006) กำหนดยื่นภาษี/ประกันสังคมที่กด "ยื่นแล้ว" ในหน้าปฏิทินยื่นภาษี — อ่านไม่ได้ = เตือนตามกำหนดทั้งหมด
   const complianceDone = (await runQuery(env, accessToken, 'compliance_events', null, null, 500, ['key', 'status', 'deleted']).catch(() => [])).filter(e => e && e.key && !e.deleted && e.status === 'done').map(e => e.key)
   // (v1.0.3011) แจ้งเข้า/ออกประกันสังคมที่ใกล้ครบกำหนด
-  let ssoReg = [], probation = []
+  let ssoReg = [], probation = [], payDue = null
   try {
     const [ssoStaff, ssoOff] = await Promise.all([
       runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'startDate', 'status', 'ssoInAt', 'deleted']).catch(() => []),
@@ -3914,8 +3915,19 @@ async function buildMorningData(env, accessToken) {
     ])
     ssoReg = ssoRegList({ staff: ssoStaff || [], offboard: ssoOff || [], today })
     probation = probationList(ssoStaff || [], today)
+    // (v1.0.3025) ใกล้/เลยวันจ่ายเงินเดือน แต่ยังไม่กดจ่ายครบ (อ่านไม่ได้ = ไม่ใส่บรรทัด)
+    try {
+      const ym = today.slice(0, 7), [yy, mm] = ym.split('-').map(Number)
+      const pm = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, '0')}`
+      const [r1, r2, cfg] = await Promise.all([
+        runQuery(env, accessToken, 'payroll_records', null, null, 1000, ['staffId', 'month', 'status', 'deleted'], ['month', pm]),
+        runQuery(env, accessToken, 'payroll_records', null, null, 1000, ['staffId', 'month', 'status', 'deleted'], ['month', ym]),
+        readSettingsDoc(env, accessToken, 'payroll').catch(() => null),
+      ])
+      payDue = payrollDue({ staff: ssoStaff || [], records: [...(r1 || []), ...(r2 || [])], today, payDay: cfg?.payDay || 'last' })
+    } catch {}
   } catch {}
-  const data = { ssoReg, probation, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
+  const data = { ssoReg, probation, payDue, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {
     const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => [])))
@@ -4380,6 +4392,7 @@ export function buildMorningReminder(data, opts) {
   try { const tx = taxDueLine(today, new Set(data.complianceDone || [])); if (tx) cmdLine = cmdLine ? cmdLine + '\n' + tx : tx } catch {} // (v1.0.3006)
   try { const sl = ssoDueLine(data.ssoReg); if (sl) cmdLine = cmdLine ? cmdLine + '\n' + sl : sl } catch {} // (v1.0.3011)
   try { const pl = probationLine(data.probation); if (pl) cmdLine = cmdLine ? cmdLine + '\n' + pl : pl } catch {} // (v1.0.3015)
+  try { const yl = payDueText(data.payDue); if (yl) cmdLine = cmdLine ? cmdLine + '\n' + yl : yl } catch {} // (v1.0.3025)
   try { const ap = data.approvals || []; if (ap.length) { const l = `📥 รออนุมัติ ${ap.reduce((a, c) => a + c.n, 0)}: ${ap.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')} (ใน LINE แตะปุ่ม รออนุมัติ แล้วแตะ ✅/❌ ได้เลย)`; cmdLine = cmdLine ? cmdLine + '\n' + l : l } } catch {}
 
   // (v1.0.1618) ข้อความ LINE ยาวได้ ~5,000 ตัวอักษร — ร้านที่มีเซลส์หลายคน รายชื่อรายคนยาวจนส่วนรวมทั้งร้าน
