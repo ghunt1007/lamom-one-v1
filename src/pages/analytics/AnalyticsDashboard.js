@@ -237,7 +237,7 @@ export default async function AnalyticsDashboard(container) {
       <div style="display:flex;flex-direction:column;gap:16px">
         <!-- Sales chart -->
         <div class="card" style="padding:20px">
-          <div class="dash-h" style="font-weight:700;margin-bottom:16px"><span class="fx-chip fx-chip-sm">💰</span> รายได้รายเดือน ${YEAR}</div>
+          <div class="dash-h" style="font-weight:700;margin-bottom:16px"><span class="fx-chip fx-chip-sm">💰</span> รายได้รายเดือน ${Number(YEAR) + 543}</div>
           <div style="display:flex;align-items:flex-end;gap:4px;height:180px;border-bottom:1px solid var(--border);padding-bottom:8px">
             ${MONTHLY_DATA.map(d => {
               const h = Math.round(d.sales / maxSales * 160)

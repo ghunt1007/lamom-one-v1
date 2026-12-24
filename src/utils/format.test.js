@@ -157,3 +157,13 @@ describe('monthBangkok', () => {
     expect(monthBangkok(2, '2026-11-30')).toBe('2027-01')
   })
 })
+
+describe('beYears', () => {
+  it('shows stored CE period labels in BE', async () => {
+    const { beYears } = await import('./format.js')
+    expect(beYears('Q1 2026')).toBe('Q1 2569')
+    expect(beYears('ประจำปี 2025')).toBe('ประจำปี 2568')
+    expect(beYears('2026-Q1')).toBe('2569-Q1')
+    expect(beYears('12026')).toBe('12026')
+  })
+})

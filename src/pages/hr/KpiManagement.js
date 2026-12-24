@@ -1,3 +1,4 @@
+import { beYears } from '../../utils/format.js'
 import { formatCurrency } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -145,7 +146,7 @@ export default async function KpiManagementPage(container) {
           </div>
           <div class="page-actions">
             <select class="input" id="period-sel" style="width:140px">
-              ${KPI_PERIODS.map(p => `<option value="${__escA(p)}" ${period===p?'selected':''}>${p}</option>`).join('')}
+              ${KPI_PERIODS.map(p => `<option value="${__escA(p)}" ${period===p?'selected':''}>${beYears(p)}</option>`).join('')}
             </select>
             <button class="btn btn-secondary" id="kpi-export">📥 ส่งออก</button>
           </div>
