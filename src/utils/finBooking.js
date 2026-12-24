@@ -9,7 +9,7 @@ import { openBookingsOf, bestCar } from './bookingMatch.js'
 
 const DAY = /^\d{4}-\d{2}-\d{2}/
 const EARLY = ['', 'รอส่ง', 'รอผล']
-export const FIN_BOOKING_FIELDS = ['bookingNo', 'custName', 'customerId', 'phone', 'custPhone', 'status', 'finStatus', 'financeCo', 'approveDate', 'signDate', 'submitDate', 'financeAmount', 'installments', 'interestRate', 'monthly', 'brand', 'model', 'variant', 'finRecheck', 'rightsOnly', 'deleted']
+export const FIN_BOOKING_FIELDS = ['bookingNo', 'custName', 'customerId', 'phone', 'custPhone', 'status', 'finStatus', 'financeCo', 'approveDate', 'signDate', 'submitDate', 'financeAmount', 'installments', 'interestRate', 'monthly', 'contractNo', 'firstDueDate', 'brand', 'model', 'variant', 'finRecheck', 'rightsOnly', 'deleted']
 const sameBank = (a, b) => !a || !b || String(a).trim() === String(b).trim() || !!matchBankOption(a, [b]) || !!matchBankOption(b, [a])
 const tel = v => { const d = String(v || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
 const sameCust = (a, b) => (a.customerId && b.customerId) ? a.customerId === b.customerId : !!tel(a.phone) && tel(a.phone) === tel(b.phone)
@@ -49,6 +49,7 @@ export function finBookingPlan(result, app = {}, { c = {}, bookings = [], apps =
     if (sameBank(b.financeCo, bank)) {
       const fill = { financeAmount: app?.approvedLoan || app?.loanAmount, installments: app?.tenure, interestRate: app?.rate, monthly: app?.monthlyPayment }
       for (const [k, v] of Object.entries(fill)) if (!(Number(b[k]) > 0) && Number(v) > 0) patch[k] = Number(v)
+      for (const k of ['contractNo', 'firstDueDate']) if (app?.[k] && b[k] !== app[k]) patch[k] = app[k] // (v1.0.2954)
     }
   } else if (FIN_PASSED_STATUSES.includes(b.status) || fin === 'ผ่าน') return null
   else if (result === 'rejected') {

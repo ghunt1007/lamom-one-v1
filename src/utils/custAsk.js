@@ -17,6 +17,12 @@ const WHEN = '(?:วันไหน|เมื่อไหร่|เมื่อ�
 const YET = '(?:แล้ว)?\\s*(?:หรือ|รึ)?\\s*(?:ยัง|ไหม|มั้ย)'
 const R = (s, topic) => [new RegExp(`^${s}$`), topic]
 const RULES = [
+  // (v1.0.2954) งวดแรก/เลขสัญญา (จากสัญญาเช่าซื้อที่โยนให้อ่าน)
+  R(`(?:ค่างวด|ผ่อน)?\\s*งวดแรก\\s*(?:ของ)?\\s*${LAZY}\\s*(?:จ่าย|ครบกำหนด|เริ่ม)?\\s*${WHEN}`, 'firstdue'),
+  R(`${LAZY}\\s*(?:จ่าย|ผ่อน|เริ่ม)*\\s*(?:ค่า)?งวดแรก\\s*${WHEN}`, 'firstdue'),
+  R(`${LAZY}\\s*(?:ต้อง)?\\s*เริ่ม(?:ผ่อน|จ่าย(?:ค่างวด)?)\\s*${WHEN}`, 'firstdue'),
+  R(`(?:เลข(?:ที่)?|หมายเลข)\\s*สัญญา\\s*(?:ของ)?\\s*${LAZY}\\s*(?:คือ)?\\s*(?:อะไร|เลขอะไร)?`, 'contract'),
+  R(`${LAZY}\\s*(?:เลข(?:ที่)?|หมายเลข)\\s*สัญญา\\s*(?:คือ)?\\s*(?:อะไร|เลขอะไร|ที่เท่าไหร่)`, 'contract'),
   // (v1.0.2942) เทียบกับร้านไหน / ร้านอื่นเสนอเท่าไหร่
   R(`${LAZY}\\s*(?:กำลัง)?\\s*(?:เอา|เทียบ|เปรียบเทียบ|ดู|ไปดู|ได้)\\s*(?:ราคา|ใบเสนอ(?:ราคา)?)?\\s*(?:กับ|ของ|จาก|อยู่)*\\s*(?:ร้าน|ยี่ห้อ|เจ้า|ที่|ศูนย์|โชว์รูม|คู่แข่ง)\\s*(?:ไหน|อะไร|อื่น(?:มา)?\\s*${MUCH})(?:มา|อยู่|บ้าง)*`, 'rival'),
   R(`(?:ร้านอื่น|คู่แข่ง)\\s*(?:เสนอ|ให้|ลด(?:ให้)?)\\s*(?:ราคา)?\\s*${LAZY}\\s*(?:มา)?\\s*${MUCH}`, 'rival'),
@@ -235,6 +241,13 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   if (!bk || gone) { const f = fromQuote(topic === 'left' ? 'loan' : topic, quotes); if (f) return f }
   if (!bk) return topic === 'gift' ? none + giftTip(c) : none
   if (topic === 'vin') return filled(bk.vin) ? `🔢 เลขตัวถัง ${bk.vin}${carOf(bk) ? ` · ${carOf(bk)}` : ''}${filled(bk.engineNo) ? `\n⚙️ เลขเครื่อง ${bk.engineNo}` : ''}${gone}` : `🔢 ยังไม่ได้เลขตัวถัง${bk.status ? ` (ตอนนี้ ${bk.status})` : ''}`
+  if (topic === 'firstdue' || topic === 'contract') { // (v1.0.2954)
+    if (isCashBooking(bk)) return '💵 ซื้อสด ไม่มีค่างวด/สัญญาไฟแนนซ์'
+    const d = day(bk.firstDueDate), no = String(bk.contractNo || '').trim()
+    const all = [d && `📅 งวดแรก ${dmy(d)}${n(bk.monthly) ? ` · งวดละ ${baht(bk.monthly)}` : ''}`, no && `🧾 เลขที่สัญญา ${no}${bk.financeCo ? ` (${bk.financeCo})` : ''}`].filter(Boolean)
+    if (topic === 'contract') all.reverse()
+    return (topic === 'firstdue' ? d : no) ? all.join('\n') : `${all.length ? all.join('\n') + '\n' : ''}ℹ️ ยังไม่มี${topic === 'firstdue' ? 'วันครบกำหนดงวดแรก' : 'เลขที่สัญญา'}ในระบบ — โยนรูปสัญญาเช่าซื้อหรือตารางผ่อนให้ AI อ่าน แล้วระบบเก็บให้`
+  }
   if (topic === 'sign') {
     if (gone) return `ℹ️ ใบจอง${bk.status}แล้ว`
     if (isCashBooking(bk)) return '💵 ซื้อสด ไม่ต้องเซ็นสัญญาไฟแนนซ์'
@@ -293,4 +306,4 @@ export const actualPayLine = b => b && !b.deleted && !GONE.includes(b.status) &&
 /** ลูกค้าคนนี้ในรายการทดลองขับ: รหัส → เบอร์ → ชื่อเต็ม */
 export const drivesOf = (rows, c) => { const p = v => String(v || '').replace(/\D/g, '').slice(-9), k = v => String(v || '').replace(/\s+/g, ''), nm = k([c?.firstName, c?.lastName].filter(Boolean).join('')); return (rows || []).filter(x => x && !x.deleted && (x.customerId ? x.customerId === c?.id : (p(x.phone).length === 9 && p(x.phone) === p(c?.phone)) || (nm && c?.lastName && k(x.customerName) === nm))) }
 /** ช่องใบจองที่คำตอบใช้ (LINE ดึงเฉพาะช่องที่ขอ) */
-export const CUST_ASK_FIELDS = ['colorOut', 'color', 'colorIn', 'variant', 'deliveryTime', 'deliveryWish', 'monthly', 'installments', 'interestRate', 'discount', 'whitePlate', 'redPlate', 'whitePlateReceived', 'registration', 'phone', 'address', 'source', 'signDate', 'finRecheck', 'payType', 'finPaidDate', 'finPaidAmount']
+export const CUST_ASK_FIELDS = ['contractNo', 'firstDueDate', 'colorOut', 'color', 'colorIn', 'variant', 'deliveryTime', 'deliveryWish', 'monthly', 'installments', 'interestRate', 'discount', 'whitePlate', 'redPlate', 'whitePlateReceived', 'registration', 'phone', 'address', 'source', 'signDate', 'finRecheck', 'payType', 'finPaidDate', 'finPaidAmount']

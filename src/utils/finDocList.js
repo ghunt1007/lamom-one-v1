@@ -1,3 +1,4 @@
+import { dmy } from './format.js'
 // (v1.0.2076) เอกสารยื่นไฟแนนซ์รถยนต์ แยกตามอาชีพลูกค้า — ใช้ทั้งหน้า "ยื่นไฟแนนซ์" (ติ๊กว่าได้อะไรแล้ว),
 // LINE ("เอกสารไฟแนนซ์ เจ้าของกิจการ") และ LAMI · ไฟล์นี้ pure (ไม่แตะ db) worker import ได้
 // รายการคือชุดที่ไฟแนนซ์ส่วนใหญ่ขอ — แต่ละแห่งอาจขอเพิ่ม (ข้อความบอกลูกค้าตรงๆ)
@@ -372,7 +373,7 @@ export function finApprovedText(a = {}) {
 // (v1.0.2864) เซ็นสัญญาแล้ว / ไฟแนนซ์ออก PO แล้ว → ไม่ส่ง "ข่าวดี อนุมัติแล้ว นัดเซ็น" ซ้ำ
 export function finSignedText(a = {}, stage = 'signed') {
   const who = whoOf(a.custName)
-  return `${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} 😊 ${stage === 'po' ? `ไฟแนนซ์${a.bank ? ` ${a.bank}` : ''} เรียบร้อยครบทุกขั้นแล้วครับ` : `ได้รับสัญญาไฟแนนซ์${a.bank ? ` ${a.bank} ` : ''}ที่เซ็นเรียบร้อยแล้วครับ`}${a.vehicle ? `\nรถ ${a.vehicle}` : ''}\n\nขั้นต่อไป: เตรียมรถและนัดวันรับรถ สะดวกวันไหนแจ้งผมได้เลยครับ 🙏`
+  return `${who ? `สวัสดีครับคุณ${who}` : 'สวัสดีครับ'} 😊 ${stage === 'po' ? `ไฟแนนซ์${a.bank ? ` ${a.bank}` : ''} เรียบร้อยครบทุกขั้นแล้วครับ` : `ได้รับสัญญาไฟแนนซ์${a.bank ? ` ${a.bank} ` : ''}ที่เซ็นเรียบร้อยแล้วครับ`}${a.vehicle ? `\nรถ ${a.vehicle}` : ''}${a.firstDueDate ? `\nงวดแรก ${dmy(a.firstDueDate)}${Number(a.monthlyPayment) > 0 ? ` งวดละ ${Number(a.monthlyPayment).toLocaleString('en-US')} บาท` : ''}` : ''}\n\nขั้นต่อไป: เตรียมรถและนัดวันรับรถ สะดวกวันไหนแจ้งผมได้เลยครับ 🙏`
 }
 export function finRejectedText(a = {}) {
   const who = whoOf(a.custName)
