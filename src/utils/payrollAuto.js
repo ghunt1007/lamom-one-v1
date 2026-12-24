@@ -72,7 +72,7 @@ export function unpaidLeaveForMonth({ name = '', base = 0, month = '', leaves = 
 }
 
 // ค่าเริ่มต้นของแถวเงินเดือนที่ยังไม่เคยบันทึก (ใส่ให้เอง ยังแก้ได้ใน ✏️)
-export function autoPayrollRow({ staff = {}, base = 0, month = '', otRecords = [], leaves = [], holidays = [], policy = {}, loans = [], exits = [] } = {}) {
+export function autoPayrollRow({ staff = {}, base = 0, month = '', otRecords = [], leaves = [], holidays = [], policy = {}, loans = [], exits = [], claims = [] } = {}) {
   const name = `${staff.firstName || ''} ${staff.lastName || ''}`.trim() || String(staff.name || '')
   const ot = otForMonth({ name, staffId: staff.id, base, month, records: otRecords })
   const lv = unpaidLeaveForMonth({ name, base, month, leaves, holidays, dept: staff.dept || '', weeklyOff: staff.weeklyOff || [], policy, startDate: staff.startDate || '' })
@@ -80,7 +80,19 @@ export function autoPayrollRow({ staff = {}, base = 0, month = '', otRecords = [
   const emp = employmentForMonth({ startDate: staff.startDate || '', lastDay: exitDayOf(staff, exits), month })
   const empDeduct = emp.active && emp.off ? Math.round(num(base) * emp.off / emp.dim) : 0
   const notes = [emp.note, ...lv.lines].filter(Boolean)
-  return { ot: ot.pay, otHours: ot.hours, otCount: ot.count, deductions: lv.deduct + empDeduct, leaveDays: lv.days, leaveNote: notes.join(' · '), loan: ln.deduct, loanItems: ln.items, active: emp.active, empDeduct }
+  const rb = claimsForMonth({ name, staffId: staff.id, month, claims })
+  return { ot: ot.pay, otHours: ot.hours, otCount: ot.count, deductions: lv.deduct + empDeduct, leaveDays: lv.days, leaveNote: notes.join(' · '), loan: ln.deduct, loanItems: ln.items, active: emp.active, empDeduct, reimburse: rb.total, reimburseItems: rb.items }
+}
+
+// (v1.0.3019) ใบเบิกค่าใช้จ่ายที่อนุมัติแล้วยังไม่จ่าย → คืนพร้อมเงินเดือน (ไม่ใช่เงินได้ ไม่คิดภาษี/ประกันสังคม)
+// รวมใบที่จ่ายผ่านเงินเดือนเดือนนี้ไปแล้ว (payrollMonth = เดือนนี้) ให้ยอดคงเดิมหลังกดจ่าย · ใบที่ลงวันที่หลังสิ้นเดือนยังไม่รวม
+export function claimsForMonth({ name = '', staffId = '', month = '', claims = [] } = {}) {
+  const key = nk(name)
+  const end = month + '-31'
+  const items = (claims || []).filter(c => c && !c.deleted && ((staffId && c.staffId === staffId) || (key && nk(c.staffName) === key))
+    && ((c.status === 'approved' && String(c.date || '').slice(0, 10) <= end) || (c.status === 'paid' && c.payrollMonth === month)))
+    .map(c => ({ id: c.id, amount: Math.round(num(c.amount) * 100) / 100, already: c.status === 'paid' }))
+  return { total: Math.round(items.reduce((a, x) => a + x.amount, 0) * 100) / 100, items }
 }
 
 // (v1.0.3012) วันสุดท้ายจาก offboarding_staff (ชื่อเต็ม หรือชื่อเล่น) — เดิมคนที่ออกแล้วยังโผล่ในเงินเดือนทุกเดือน

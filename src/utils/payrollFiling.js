@@ -28,7 +28,7 @@ export function buildMonthlyFiling({ rows = [], pii = {}, month = '' } = {}) {
     const inc = n(r.base) + n(r.ot) + n(r.allowance) - n(r.deductions)
     const wage = Math.max(0, n(r.base) - n(r.deductions))
     const t = n(r.deduction), e = n(r.ssf)
-    const nt = inc - t - e - n(r.loan)
+    const nt = inc - t - e - n(r.loan) + n(r.reimburse)
     income += inc; tax += t; net += nt
     pnd1.push({ 'ลำดับ': i + 1, 'เลขประจำตัวผู้เสียภาษี': id, 'ชื่อ-สกุล': r.name, 'วันที่จ่าย': dmy(r.paidAt), 'เงินได้ที่จ่าย': inc, 'ภาษีที่หัก': t, 'เงื่อนไข': 1 })
     if (e > 0) {

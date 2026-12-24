@@ -15,7 +15,8 @@ export function printPayslip(s, period = '') {
   const tax = s.tax || 0, sso = s.sso || 0, other = s.deductions || 0, loan = s.loan || 0
   const gross = base + commission + bonus + ot
   const totalDeduct = tax + sso + other + loan
-  const net = gross - totalDeduct
+  const reimburse = s.reimburse || 0 // (v1.0.3019) เบิกค่าใช้จ่ายคืน (ไม่ใช่รายได้)
+  const net = gross - totalDeduct + reimburse
 
   const html =
     '<div class="doc">' +
@@ -47,6 +48,7 @@ export function printPayslip(s, period = '') {
       '</div>' +
     '</div>' +
     '<table class="grid" style="margin-top:14px"><tbody>' +
+      (reimburse ? '<tr><td>คืนเงินเบิกค่าใช้จ่าย (ไม่ใช่รายได้)</td><td class="num">+' + money(reimburse) + '</td></tr>' : '') +
       '<tr class="total-row"><td>เงินได้สุทธิ (Net Pay)</td><td class="num slip-net">' + money(net) + ' บาท</td></tr>' +
     '</tbody></table>' +
     '<div class="baht-text">จำนวนเงิน (ตัวอักษร): ' + esc(bahtText(net)) + '</div>' +

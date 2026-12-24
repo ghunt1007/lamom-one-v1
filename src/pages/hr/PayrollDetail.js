@@ -225,6 +225,7 @@ export default async function PayrollDetailPage(container) {
           ${s.deductions > 0 ? row(s.leaveNote ? 'หักวันไม่ได้ค่าจ้าง (' + escHtml(s.leaveNote) + ')' : 'หักวันลา/อื่นๆ', formatCurrency(s.deductions)) : ''}
           ${s.loan > 0 ? row(s.loanNote ? 'หักเงินกู้ (' + escHtml(s.loanNote) + ')' : 'หักเงินกู้/เบิกล่วงหน้า', formatCurrency(s.loan)) : ''}
         </div>
+        ${s.reimburse > 0 ? `<div style="border-top:1px solid var(--border);padding-top:10px;margin-top:6px">${row('+ คืนเงินเบิกค่าใช้จ่าย (ไม่ใช่รายได้)', formatCurrency(s.reimburse))}</div>` : ''}
         <div style="border-top:2px solid var(--border);padding-top:10px;margin-top:6px;display:flex;justify-content:space-between;font-size:1rem;font-weight:900">
           <span>สุทธิ</span><span style="color:var(--success)">${formatCurrency(net)}</span>
         </div>
