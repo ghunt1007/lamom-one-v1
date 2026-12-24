@@ -1,0 +1,121 @@
+// (v1.0.2997) สิทธิ์ลาตามกฎหมายแรงงาน + นับวันลาที่ใช้/คงเหลือ + วันหยุดแยกตามฝ่าย — ฟังก์ชันล้วน มีเทสใน leavePolicy.test.js
+// อ้างอิง พ.ร.บ.คุ้มครองแรงงาน พ.ศ. 2541 แก้ไขล่าสุดฉบับที่ 9 พ.ศ. 2568 (มีผล 7 ธ.ค. 2568):
+//  • ลาป่วย: ลาได้เท่าที่ป่วยจริง ได้ค่าจ้างปีละไม่เกิน 30 วันทำงาน (ม.32, 57)
+//  • ลากิจธุระอันจำเป็น: ปีละไม่น้อยกว่า 3 วันทำงาน ได้ค่าจ้าง (ม.34, 57/1)
+//  • ลาพักร้อน (วันหยุดพักผ่อนประจำปี): ทำงานครบ 1 ปี ได้ปีละไม่น้อยกว่า 6 วันทำงาน (ม.30)
+//  • ลาคลอด: 120 วันต่อครรภ์ นายจ้างจ่ายไม่เกิน 60 วัน (ฉบับที่ 9)
+//  • ลาช่วยภรรยาคลอด: 15 วันทำงาน ใช้ภายใน 90 วันหลังคลอด ได้ค่าจ้าง (ฉบับที่ 9)
+//  • ลารับราชการทหาร (ฝึก/ตรวจสอบพล): ได้ค่าจ้างปีละไม่เกิน 60 วัน (ม.35, 58)
+//  • ลาบวช: กฎหมายไม่บังคับ — เป็นสวัสดิการบริษัท (ตั้งค่าเองได้)
+// บริษัทให้มากกว่ากฎหมายได้ (เจ้าของแก้ใน ⚙ ตั้งสิทธิ์ลา) แต่ห้ามน้อยกว่า — normalizePolicy บังคับขั้นต่ำให้
+
+import { leaveDaysInYear } from './leaveNotice.js'
+export { leaveDaysInYear }
+
+export const LEAVE_TYPES = {
+  sick:      { label: '🤒 ลาป่วย', short: 'ลาป่วย', badge: 'warning' },
+  personal:  { label: '📋 ลากิจ', short: 'ลากิจ', badge: 'primary' },
+  annual:    { label: '🏖 ลาพักร้อน', short: 'ลาพักร้อน', badge: 'success' },
+  maternity: { label: '👶 ลาคลอด', short: 'ลาคลอด', badge: 'accent' },
+  paternity: { label: '👨‍🍼 ลาช่วยภรรยาคลอด', short: 'ลาช่วยภรรยาคลอด', badge: 'accent' },
+  military:  { label: '🎖 ลารับราชการทหาร', short: 'ลารับราชการทหาร', badge: 'secondary' },
+  ordain:    { label: '🧡 ลาบวช', short: 'ลาบวช', badge: 'warning' },
+  unpaid:    { label: '💔 ลาไม่รับค่าจ้าง', short: 'ลาไม่รับค่าจ้าง', badge: 'danger' },
+}
+
+// ขั้นต่ำตามกฎหมาย (วัน/ปี; ลาคลอด = ต่อครรภ์)
+export const LAW_MIN = { sick: 30, personal: 3, annual: 6, maternity: 120, paternity: 15, military: 60 }
+export const DEFAULT_POLICY = { ...LAW_MIN, ordain: 15 }
+export const LAW_NOTE = 'ตาม พ.ร.บ.คุ้มครองแรงงาน (แก้ไขฉบับที่ 9 พ.ศ. 2568): ลาป่วยได้ค่าจ้าง 30 วัน · ลากิจ 3 วัน · ลาพักร้อน 6 วัน (ทำงานครบ 1 ปี) · ลาคลอด 120 วัน · ลาช่วยภรรยาคลอด 15 วัน'
+// 3 ประเภทหลักที่โชว์ยอดใช้/เหลือทุกคน
+export const MAIN_TYPES = ['sick', 'annual', 'personal']
+
+export function normalizePolicy(p = {}) {
+  const out = { ...DEFAULT_POLICY }
+  Object.keys(DEFAULT_POLICY).forEach(k => {
+    const v = Math.round(Number(p?.[k]))
+    if (Number.isFinite(v) && v >= 0 && v <= 365) out[k] = Math.max(v, LAW_MIN[k] || 0)
+  })
+  return out
+}
+
+const isYmd = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''))
+const addDays = (ymd, n) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10) }
+
+// ── วันหยุดแยกตามฝ่าย ──
+// holiday.departments = รายชื่อฝ่ายที่หยุด · ว่าง/ไม่มี = ทุกฝ่ายหยุด
+export function holidayDepts(h) { return Array.isArray(h?.departments) ? h.departments.filter(Boolean) : [] }
+export function holidayAppliesTo(h, dept) {
+  const ds = holidayDepts(h)
+  return !ds.length || !dept || ds.includes(String(dept).trim())
+}
+export function holidayDeptLabel(h) { const ds = holidayDepts(h); return ds.length ? ds.join(', ') : 'ทุกฝ่าย' }
+
+// จำนวนวันลา: นับวันปฏิทิน from..to ไม่นับวันหยุดที่ฝ่ายของพนักงานหยุดอยู่แล้ว (ลาตรงวันหยุดไม่เสียสิทธิ์)
+export function countLeaveDays(from, to, holidays = [], dept = '') {
+  if (!isYmd(from)) return { days: 0, skipped: [] }
+  const end = isYmd(to) && to >= from ? to : from
+  const off = new Map()
+  ;(holidays || []).forEach(h => { if (h && !h.deleted && isYmd(String(h.date || '').slice(0, 10)) && holidayAppliesTo(h, dept)) off.set(String(h.date).slice(0, 10), h.name || 'วันหยุด') })
+  let days = 0; const skipped = []
+  for (let d = from, i = 0; d <= end && i < 400; d = addDays(d, 1), i++) {
+    if (off.has(d)) skipped.push({ date: d, name: off.get(d) }); else days++
+  }
+  return { days, skipped }
+}
+
+// ── สิทธิ์ลาพักร้อนตามอายุงาน ──
+// ครบ 1 ปีภายในปีนั้น → ได้เต็มสิทธิ์ · ยังไม่ครบ → 0 (บอกวันที่ครบ) · ไม่มีวันเริ่มงาน → ให้เต็มสิทธิ์ไว้ก่อน
+export function annualEntitlement(startDate, year, policy = DEFAULT_POLICY) {
+  const full = normalizePolicy(policy).annual
+  if (!isYmd(startDate)) return { days: full, eligibleOn: '', unknownStart: true }
+  const [y, m, d] = startDate.split('-').map(Number)
+  const anniv = new Date(Date.UTC(y + 1, m - 1, d)).toISOString().slice(0, 10)
+  if (anniv <= `${year}-12-31`) return { days: full, eligibleOn: anniv > `${year}-01-01` ? anniv : '' }
+  return { days: 0, eligibleOn: anniv }
+}
+
+const nk = s => String(s || '').replace(/\s+/g, '').toLowerCase()
+export const staffName = s => `${s?.firstName || ''} ${s?.lastName || ''}`.trim() || String(s?.name || '').trim()
+
+// ยอดลาของพนักงาน 1 คนในปี year: { [type]: { used, pending, total, left, over } }
+// used = อนุมัติแล้ว · pending = รออนุมัติ · left = total − used (ไม่ติดลบ) · over = ใช้เกินสิทธิ์กี่วัน (ป่วยเกิน 30 = ไม่ได้ค่าจ้างส่วนเกิน)
+export function leaveBalance({ name = '', leaves = [], year, policy = DEFAULT_POLICY, startDate = '' } = {}) {
+  const pol = normalizePolicy(policy)
+  const key = nk(name)
+  const mine = (leaves || []).filter(l => l && !l.deleted && nk(l.staff) === key)
+  const ann = annualEntitlement(startDate, year, pol)
+  const out = {}
+  Object.keys(LEAVE_TYPES).forEach(t => {
+    const sum = st => mine.filter(l => l.type === t && l.status === st).reduce((a, l) => a + leaveDaysInYear(l, year), 0)
+    const used = sum('approved'), pending = sum('pending')
+    const total = t === 'annual' ? ann.days : t === 'unpaid' ? null : (pol[t] ?? null)
+    out[t] = { used, pending, total, left: total == null ? null : Math.max(0, total - used), over: total == null ? 0 : Math.max(0, used - total) }
+  })
+  out.annual.eligibleOn = ann.eligibleOn
+  out.annual.unknownStart = !!ann.unknownStart
+  return out
+}
+
+// ข้อความสั้นสำหรับช่องยื่นลา: "ลาป่วย ใช้แล้ว 4 · เหลือ 26 จาก 30 วัน (รออนุมัติ 1)"
+export function balanceLine(type, b) {
+  const t = LEAVE_TYPES[type]
+  if (!t || !b) return ''
+  if (b.total == null) return `${t.short} ใช้แล้ว ${b.used} วัน${b.pending ? ` (รออนุมัติ ${b.pending})` : ''}`
+  if (type === 'annual' && !b.total && b.eligibleOn) return `${t.short}: ยังไม่ครบ 1 ปี ได้สิทธิ์ตั้งแต่ ${dmyTh(b.eligibleOn)}`
+  return `${t.short} ใช้แล้ว ${b.used} · เหลือ ${b.left} จาก ${b.total} วัน${b.pending ? ` (รออนุมัติ ${b.pending})` : ''}`
+}
+export const dmyTh = d => (isYmd(d) ? `${d.slice(8)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}` : '-')
+
+// ใบลา → รายการบนปฏิทิน (1 รายการต่อวัน ไม่ลงวันหยุดของฝ่ายนั้น) · เฉพาะอนุมัติแล้ว/รออนุมัติ
+export function leaveCalendarDays(l, holidays = [], dept = '') {
+  if (!l || l.deleted || !['approved', 'pending'].includes(l.status)) return []
+  const from = String(l.from || '').slice(0, 10)
+  if (!isYmd(from)) return []
+  const to = isYmd(String(l.to || '').slice(0, 10)) && l.to >= from ? String(l.to).slice(0, 10) : from
+  const { skipped } = countLeaveDays(from, to, holidays, dept)
+  const skip = new Set(skipped.map(s => s.date))
+  const out = []
+  for (let d = from, i = 0; d <= to && i < 120; d = addDays(d, 1), i++) if (!skip.has(d)) out.push(d)
+  return out
+}

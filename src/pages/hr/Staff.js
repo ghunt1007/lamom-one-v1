@@ -144,7 +144,7 @@ const MIGRATION_ROLES = ['owner', 'admin']
 // รวม 'finance' เข้ามาด้วย (บัญชีธนาคารใช้จ่ายเงินเดือนจริงเป็นข้อมูลที่ฝ่ายการเงินต้องใช้)
 const PII_VIEW_ROLES = ['owner', 'admin', 'manager', 'hr', 'finance']
 
-const DEPARTMENTS = ['ฝ่ายขาย','ฝ่ายบริการ','ฝ่ายการเงิน','ฝ่าย HR','ฝ่าย IT','ผู้บริหาร','อื่นๆ']
+import { DEPARTMENTS } from '../../data/departments.js'
 // (v1.0.473) เพิ่ม finance/hr ให้ตรงกับ LOGIN_ROLES ด้านล่าง — เดิมสองระบบ (staff.role กับ users.role) มี
 // คำศัพท์ไม่ตรงกัน (ที่นี่ขาด finance/hr) พอรวมเป็นฟอร์มเดียวกันแล้วต้องใช้ค่าเดียวกันได้กับทั้งคู่เสมอ
 export const ROLES = { owner:'เจ้าของ', admin:'แอดมิน', manager:'ผู้จัดการ', finance:'การเงิน', hr:'HR', sales:'เซลส์', service:'ช่าง/บริการ', staff:'พนักงาน' }

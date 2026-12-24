@@ -2,13 +2,16 @@ import { showToast, getState } from '../../core/store.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, listDocs, updateDocData, setDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
-import { leaveNotice, leaveDaysInYear } from '../../utils/leaveNotice.js'
+import { leaveNotice } from '../../utils/leaveNotice.js'
+import { LEAVE_TYPES, MAIN_TYPES, LAW_NOTE, LAW_MIN, DEFAULT_POLICY, leaveBalance, leaveDaysInYear, staffName, dmyTh } from '../../utils/leavePolicy.js'
+import { openLeaveRequestForm, loadLeavePolicy, resetLeavePolicy, findMe } from '../../utils/leaveForm.js'
+import { isProgramOwner } from '../../core/hierarchy.js'
 
 // (v1.0.339) เดิม DEMO_QUOTA ด้านบนหน้าเป็นตัวเลข hardcode ของพนักงานสมมติ ไม่เกี่ยวกับข้อมูลลาจริงเลย
 // (ต่างจากแท็บ "สิทธิ์ลา" ที่คำนวณจากข้อมูลจริงอยู่แล้ว) และ dropdown "พนักงาน" ในฟอร์มยื่นลาเป็นชื่อปลอม
@@ -16,15 +19,6 @@ import { leaveNotice, leaveDaysInYear } from '../../utils/leaveNotice.js'
 // dropdown ใช้พนักงานจริง และ Quota Summary รวมทั้งบริษัทคำนวณจากวันลาจริงที่อนุมัติแล้วปีนี้ เทียบกับสิทธิ์
 // จริง (จำนวนพนักงานจริง × maxDays ต่อคนตามประเภทการลา)
 
-
-const LEAVE_TYPES = {
-  sick:     { label: '🤒 ลาป่วย', badge: 'warning', maxDays: 30, paid: true },
-  personal: { label: '📋 ลากิจ', badge: 'primary', maxDays: 15, paid: true },
-  annual:   { label: '🏖 ลาพักร้อน', badge: 'success', maxDays: 10, paid: true },
-  maternity:{ label: '👶 ลาคลอด', badge: 'accent', maxDays: 90, paid: true },
-  ordain:   { label: '🧡 ลาบวช', badge: 'warning', maxDays: 15, paid: true },
-  unpaid:   { label: '💔 ลาไม่รับค่าจ้าง', badge: 'danger', maxDays: 999, paid: false },
-}
 
 // (v1.0.1849) ปุ่ม ✅/❌ เฉพาะคนที่กฎฐานข้อมูลให้อนุมัติได้ (HR/ผู้จัดการ/เจ้าของ/แอดมิน) และไม่ใช่ใบของตัวเอง
 // เดิมพนักงานทุกคนเห็นปุ่ม กดแล้วขึ้น "บันทึกไม่สำเร็จ" · HR อนุมัติใบลาของตัวเองได้
@@ -53,6 +47,8 @@ export default async function LeavePage(container) {
   let quotaYear = curYear
   let filterStatus = 'all'
   let loading = true
+  let holidays = []
+  let policy = { ...DEFAULT_POLICY }
 
   async function loadData() {
     loading = true
@@ -61,21 +57,34 @@ export default async function LeavePage(container) {
       const docs = await listLive('staff', companyScopeFilters(), 'firstName', 'asc', 500)
       staffList = docs.filter(s => !s.deleted)
     } catch (e) { staffList = [] }
+    try { holidays = (await listDocs('holidays', [], 'date', 'asc', 500)).filter(h => !h.deleted) } catch { holidays = [] }
+    policy = await loadLeavePolicy()
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
 
-  function companyQuota() {
-    const thisYear = curYear
-    const staffCount = staffList.length
-    const quota = {}
-    ;['sick', 'personal', 'annual'].forEach(type => {
-      const used = leaves
-        .filter(l => l.type === type && l.status === 'approved')
-        .reduce((a, l) => a + leaveDaysInYear(l, thisYear), 0)
-      quota[type] = { used, total: staffCount * LEAVE_TYPES[type].maxDays }
-    })
-    return quota
+  // (v1.0.2997) ยอดลาของฉันปีนี้ (ใช้แล้ว/คงเหลือ ตามสิทธิ์กฎหมายแรงงาน) — ไม่เจอชื่อในรายชื่อพนักงาน = ไม่โชว์
+  function myBalanceCards() {
+    const me = findMe(staffList)
+    if (!me) return ''
+    const bal = leaveBalance({ name: staffName(me), leaves, year: curYear, policy, startDate: me.startDate || '' })
+    return `<div style="font-size:0.78rem;color:var(--text-muted);margin:0 0 8px">วันลาของฉันปี ${curYear + 543} · ${escHtml(staffName(me))}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:8px">
+        ${MAIN_TYPES.map(t => balCard(t, bal[t])).join('')}
+      </div>`
+  }
+  function balCard(t, b) {
+    const lt = LEAVE_TYPES[t]
+    const pct = b.total ? Math.min(100, Math.round(b.used / b.total * 100)) : (b.used ? 100 : 0)
+    const sub = t === 'annual' && !b.total && b.eligibleOn ? `ได้สิทธิ์ ${dmyTh(b.eligibleOn)}` : `ใช้ ${b.used} จาก ${b.total} วัน${b.pending ? ` · รอ ${b.pending}` : ''}`
+    return `<div class="card" style="padding:12px">
+      <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:4px;white-space:nowrap">${lt.label}</div>
+      <div style="font-size:1.15rem;font-weight:700">เหลือ ${b.left ?? '-'} วัน</div>
+      <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">${sub}${b.over ? ` · <b style="color:var(--danger)">เกิน ${b.over}</b>` : ''}</div>
+      <div style="background:var(--surface-3);border-radius:99px;height:6px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:var(--${pct>=80?'danger':pct>=50?'warning':'success'});border-radius:99px"></div>
+      </div>
+    </div>`
   }
 
   function renderPage() {
@@ -100,23 +109,8 @@ export default async function LeavePage(container) {
         </div>
         </section>
 
-        <!-- Quota Summary (รวมทั้งบริษัท จากข้อมูลลาจริงปีนี้ ${staffList.length} คน) -->
-        <!-- (v1.0.2415) หัวข้อ "รวมทั้งบริษัท" บอกครั้งเดียว + ยังไม่มีรายชื่อพนักงาน = บอกตรงๆ แทน "เหลือ 0 วัน" -->
-        <div style="font-size:0.78rem;color:var(--text-muted);margin:0 0 8px">วันลาปีนี้ รวมทั้งบริษัท${staffList.length ? ` (${staffList.length} คน)` : ''}</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px;margin-bottom:20px">
-          ${Object.entries(companyQuota()).map(([type, q]) => {
-            const t = LEAVE_TYPES[type]
-            const pct = q.total > 0 ? Math.round(q.used / q.total * 100) : 0
-            return `<div class="card" style="padding:12px">
-              <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:4px;white-space:nowrap">${t?.label ?? type}</div>
-              <div style="font-size:1.05rem;font-weight:700">ใช้ ${q.used} วัน</div>
-              <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px">${q.total > 0 ? `เหลือ ${Math.max(0, q.total - q.used)} วัน` : 'ยังไม่มีรายชื่อพนักงาน'}</div>
-              <div style="background:var(--surface-3);border-radius:99px;height:6px;overflow:hidden">
-                <div style="height:100%;width:${pct}%;background:var(--${pct>=80?'danger':pct>=50?'warning':'success'});border-radius:99px"></div>
-              </div>
-            </div>`
-          }).join('')}
-        </div>
+        ${myBalanceCards()}
+        <div style="font-size:0.72rem;color:var(--text-muted);margin:0 0 16px">⚖️ ${escHtml(LAW_NOTE)}${isProgramOwner() ? ' · <button class="btn btn-ghost btn-xs" id="lv-policy">⚙ ตั้งสิทธิ์ลาบริษัท</button>' : ''}</div>
 
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:12px">
@@ -143,9 +137,10 @@ export default async function LeavePage(container) {
     document.querySelectorAll('.lv-tab').forEach(b => b.addEventListener('click', () => { activeTab = b.dataset.t; renderPage() }))
     document.querySelectorAll('.lv-qy').forEach(b => b.addEventListener('click', () => { quotaYear = +b.dataset.y; renderPage() }))
     document.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { filterStatus = b.dataset.s; renderPage() }))
-    document.getElementById('new-leave-btn')?.addEventListener('click', openLeaveForm)
+    document.getElementById('new-leave-btn')?.addEventListener('click', () => openLeaveRequestForm({ staffList, leaves, holidays, onSaved: () => loadData() }))
+    document.getElementById('lv-policy')?.addEventListener('click', openPolicyForm)
     document.getElementById('lv-export')?.addEventListener('click', () => {
-      exportToExcel(leaves.map(l => ({ รหัส:l.id, พนักงาน:l.staff, ประเภท:LEAVE_TYPES[l.type]?.label, จาก:l.from, ถึง:l.to, วัน:l.days, เหตุผล:l.reason, สถานะ:LEAVE_STATUS[l.status]?.label })), 'Leave_Report')
+      exportToExcel(leaves.map(l => ({ รหัส:l.id, พนักงาน:l.staff, ประเภท:LEAVE_TYPES[l.type]?.label, ฝ่าย:l.dept||'', จาก:l.from, ถึง:l.to, วัน:l.days, เหตุผล:l.reason, สถานะ:LEAVE_STATUS[l.status]?.label })), 'Leave_Report')
     })
     bindTableEvents()
   }
@@ -191,35 +186,58 @@ export default async function LeavePage(container) {
     `
   }
 
+  // (v1.0.2997) สิทธิ์ลารายคน: ใช้แล้ว / คงเหลือ ของลาป่วย ลาพักร้อน ลากิจ (ตามกฎหมาย + อายุงาน) + ประเภทอื่นที่ใช้จริง
   function renderQuota() {
     const y = quotaYear
-    const nm = s => `${s.firstName || ''} ${s.lastName || ''}`.trim()
-    const inYear = leaves.filter(l => l.status === 'approved' && !l.deleted && leaveDaysInYear(l, y) > 0)
-    const staffNames = [...new Set([...staffList.map(nm), ...inYear.map(l => String(l.staff || '').trim())].filter(Boolean))]
-    const types = Object.entries(LEAVE_TYPES).slice(0, 4)
+    const inYear = leaves.filter(l => ['approved', 'pending'].includes(l.status) && !l.deleted && leaveDaysInYear(l, y) > 0)
+    const people = [...staffList.map(s => ({ name: staffName(s), dept: s.dept || '', startDate: s.startDate || '' }))]
+    inYear.forEach(l => { const n = String(l.staff || '').trim(); if (n && !people.some(p => p.name === n)) people.push({ name: n, dept: l.dept || '', startDate: '' }) })
+    const extra = Object.keys(LEAVE_TYPES).filter(t => !MAIN_TYPES.includes(t) && inYear.some(l => l.type === t && l.status === 'approved'))
     const chips = [curYear - 1, curYear].map(yy => `<button class="btn btn-sm ${yy === y ? 'btn-primary' : 'btn-secondary'} lv-qy" data-y="${yy}" aria-pressed="${yy === y}">ปี ${yy + 543}</button>`).join('')
-    const head = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px">${chips}<span style="font-size:0.78rem;color:var(--text-muted)">นับเฉพาะวันลาที่อนุมัติในปี ${y + 543} · ใบที่คร่อมปีแบ่งวันตามปีจริง</span></div>`
-    if (!staffNames.length) return head + `<div class="empty-state"><div class="empty-icon">🏖</div><div class="empty-title">ยังไม่มีรายชื่อพนักงาน</div></div>`
+    const head = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px">${chips}<span style="font-size:0.78rem;color:var(--text-muted)">ใช้แล้ว/สิทธิ์ · เหลือ — นับใบที่อนุมัติแล้ว ไม่นับวันหยุดของฝ่าย · ลาพักร้อนได้เมื่อทำงานครบ 1 ปี</span></div>`
+    if (!people.length) return head + `<div class="empty-state"><div class="empty-icon">🏖</div><div class="empty-title">ยังไม่มีรายชื่อพนักงาน</div></div>`
+    const cell = (t, b) => {
+      if (t === 'annual' && !b.total && b.eligibleOn) return `<td class="text-center" style="font-size:0.78rem;color:var(--text-muted)">${b.used ? b.used + ' วัน · ' : ''}ได้สิทธิ์ ${dmyTh(b.eligibleOn)}</td>`
+      const tone = b.over ? 'danger' : b.left <= 1 ? 'warning' : 'success'
+      return `<td class="text-center" style="font-size:0.85rem;white-space:nowrap">${b.used}/${b.total} <span class="badge badge-${tone}" style="font-size:0.66rem">เหลือ ${b.left}</span>${b.pending ? `<div style="font-size:0.68rem;color:var(--text-muted)">รออนุมัติ ${b.pending}</div>` : ''}${b.over ? `<div style="font-size:0.68rem;color:var(--danger);font-weight:700">เกิน ${b.over}</div>` : ''}</td>`
+    }
     return head + `
       <div class="card" style="padding:0;overflow:hidden">
         <div class="table-wrap"><table class="table">
-          <thead><tr><th>พนักงาน</th>${types.map(([,v]) => `<th class="text-center">${v.label}</th>`).join('')}<th class="text-center">รวมที่ใช้</th></tr></thead>
+          <thead><tr><th>พนักงาน</th>${MAIN_TYPES.map(t => `<th class="text-center">${LEAVE_TYPES[t].label}</th>`).join('')}${extra.map(t => `<th class="text-center">${LEAVE_TYPES[t].label}</th>`).join('')}</tr></thead>
           <tbody>
-            ${staffNames.map(name => {
-              const myLeaves = inYear.filter(l => String(l.staff || '').trim() === name)
-              const byType = {}
-              Object.keys(LEAVE_TYPES).forEach(t => { byType[t] = myLeaves.filter(l => l.type === t).reduce((a, l) => a + leaveDaysInYear(l, y), 0) })
-              const total = Object.values(byType).reduce((a, v) => a + v, 0)
+            ${people.map(p => {
+              const bal = leaveBalance({ name: p.name, leaves: inYear, year: y, policy, startDate: p.startDate })
               return `<tr>
-                <td style="font-weight:600">${escHtml(name)}</td>
-                ${types.map(([k, v]) => { const u = byType[k] || 0, over = v.maxDays < 999 && u > v.maxDays; return `<td class="text-center" style="font-size:0.85rem${over ? ';color:var(--danger);font-weight:700' : ''}">${u}${v.maxDays < 999 ? `/${v.maxDays}` : ''} วัน</td>` }).join('')}
-                <td class="text-center"><span class="badge badge-primary">${total} วัน</span></td>
+                <td style="font-weight:600">${escHtml(p.name)}${p.dept ? `<div style="font-size:0.7rem;color:var(--text-muted);font-weight:400">${escHtml(p.dept)}</div>` : ''}</td>
+                ${MAIN_TYPES.map(t => cell(t, bal[t])).join('')}
+                ${extra.map(t => `<td class="text-center" style="font-size:0.85rem">${bal[t].used}${bal[t].total != null ? '/' + bal[t].total : ''} วัน</td>`).join('')}
               </tr>`
             }).join('')}
           </tbody>
         </table></div>
       </div>
     `
+  }
+
+  // เจ้าของตั้งสิทธิ์ลาบริษัท (ให้มากกว่ากฎหมายได้ ต่ำกว่าขั้นต่ำไม่ได้)
+  function openPolicyForm() {
+    const rows = Object.keys(DEFAULT_POLICY)
+    const { el, close } = openModal({
+      title: '⚙ สิทธิ์ลาของบริษัท (วัน/ปี)', size: 'sm',
+      body: `<div style="display:grid;gap:8px">
+        ${rows.map(k => `<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.85rem">${LEAVE_TYPES[k].label}${LAW_MIN[k] ? ` <span style="font-size:0.7rem;color:var(--text-muted)">(กฎหมาย ≥ ${LAW_MIN[k]})</span>` : ' <span style="font-size:0.7rem;color:var(--text-muted)">(สวัสดิการบริษัท)</span>'}<input class="input" type="number" min="${LAW_MIN[k] || 0}" max="365" id="lp-${k}" value="${policy[k]}" style="width:80px"></label>`).join('')}
+        <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(LAW_NOTE)}</div>
+      </div>`,
+      footer: `<button class="btn btn-secondary" id="lpc">ยกเลิก</button><button class="btn btn-primary" id="lps">💾 บันทึก</button>`,
+    })
+    el.querySelector('#lpc').addEventListener('click', close)
+    el.querySelector('#lps').addEventListener('click', async () => {
+      const data = {}
+      rows.forEach(k => { data[k] = Math.max(LAW_MIN[k] || 0, Math.round(Number(el.querySelector('#lp-' + k).value) || 0)) })
+      try { await setDocData('settings', 'leave_policy', data); resetLeavePolicy(); showToast('✅ บันทึกสิทธิ์ลาแล้ว', 'success'); close(); await loadData() }
+      catch { showToast('บันทึกไม่สำเร็จ (เฉพาะเจ้าของโปรแกรม)', 'error') }
+    })
   }
 
   function renderCalendar() {
@@ -282,52 +300,6 @@ export default async function LeavePage(container) {
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       })
-    })
-  }
-
-  function openLeaveForm() {
-    if (!staffList.length) { showToast('❗ ยังไม่มีข้อมูลพนักงาน', 'error'); return }
-    const today = todayBangkok()
-    const { el, close } = openModal({
-      title: '➕ ยื่นคำขอลา', size:'md',
-      body: `<div style="display:flex;flex-direction:column;gap:12px">
-        <div class="input-group"><label class="input-label">พนักงาน *</label>
-          <select class="input" id="lf-staff">
-            ${staffList.map(s => `<option>${escHtml(`${s.firstName||''} ${s.lastName||''}`.trim() || '—')}</option>`).join('')}
-          </select>
-        </div>
-        <div class="input-group"><label class="input-label">ประเภทการลา</label>
-          <select class="input" id="lf-type">
-            ${Object.entries(LEAVE_TYPES).map(([k,v]) => `<option value="${__escA(k)}">${v.label}</option>`).join('')}
-          </select>
-        </div>
-        <div class="grid-2">
-          <div class="input-group"><label class="input-label">วันที่เริ่ม</label><input class="input" type="date" id="lf-from" value="${__escA(today)}"></div>
-          <div class="input-group"><label class="input-label">วันที่สิ้นสุด</label><input class="input" type="date" id="lf-to" value="${__escA(today)}"></div>
-        </div>
-        <div class="input-group"><label class="input-label">เหตุผล *</label><textarea class="input" id="lf-reason" rows="2"></textarea></div>
-      </div>`,
-      footer: `<button class="btn btn-secondary" id="lfc">ยกเลิก</button><button class="btn btn-primary" id="lfs">📤 ยื่นคำขอ</button>`
-    })
-    el.querySelector('#lfc').addEventListener('click', close)
-    el.querySelector('#lfs').addEventListener('click', async () => {
-      const reason = el.querySelector('#lf-reason').value.trim()
-      if (!reason) return
-      const from = el.querySelector('#lf-from').value
-      const to = el.querySelector('#lf-to').value
-      try {
-        const rec = {
-          staff: el.querySelector('#lf-staff').value,
-          type: el.querySelector('#lf-type').value,
-          from, to, days: calcDays(from, to),
-          reason, status: 'pending', approvedBy: null,
-          byUid: getState('user')?.uid || '',
-          companyId: myEffectiveCompanyId(),
-        }
-        const newId = await createDoc('leave_requests', rec)
-        notifyTeam({ ...leaveNotice(rec), apprRef: newId ? 'leave_requests/' + newId : '' }).catch(() => {})
-        showToast('📤 ยื่นคำขอลาแล้ว', 'success'); close(); await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
   }
 
