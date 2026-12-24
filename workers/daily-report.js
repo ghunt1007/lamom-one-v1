@@ -147,7 +147,7 @@ import { normalizeProgram, programEarnings, myBonusProgress, programsForCar, car
 import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { thaiMoney } from '../src/utils/thaiNumerals.js'
 import { FIN_PAY_FIELDS, isFinPayQuestion, finPayAnswer, finPayMorningLine } from '../src/utils/finPayDoc.js'
-import { financeQueue, financeWaitAnswer, financeFailAnswer, bookingFinanceLine } from '../src/utils/financeQueue.js'
+import { financeQueue, financeWaitAnswer, financeFailAnswer, failedAppsLines, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
 import { normalizeQuery } from '../src/utils/queryNormalize.js'
 import { yearTargetProgress } from '../src/utils/yearSummary.js'
@@ -2086,9 +2086,11 @@ async function handleLineWebhook(request, env, cors) {
       const isOwner = !!owner && owner === userId
       if (me?.name || isOwner) {
         try {
-          const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'finStatus', 'financeCo', 'custName', 'model', 'salesName', 'deleted'])
+          const rows = await runQuery(env, accessToken, 'bookings', null, null, 5000, ['status', 'finStatus', 'financeCo', 'custName', 'model', 'salesName', 'customerId', 'phone', 'bookingDate', 'deleted'])
           const mine = isOwner ? () => true : b => normSalesName(b.salesName) === normSalesName(me.name)
-          reply = clipLine(financeFailAnswer(rows, { mine, showSeller: isOwner }))
+          const apps = await runQuery(env, accessToken, 'finance_applications', null, null, 2000, ['customerId', 'custName', 'phone', 'status', 'bank', 'vehicle', 'salesperson', 'submittedDate', 'rejectedDate', 'bookingId', 'deleted']).catch(() => [])
+          const no = failedAppsLines(apps, rows, { today: todayBangkok(), showSeller: isOwner, mine: a => isOwner || normSalesName(a.salesperson) === normSalesName(me.name) })
+          reply = clipLine([financeFailAnswer(rows, { mine, showSeller: isOwner }), ...(no.length ? ['', ...no] : [])].join('\n'))
         } catch { reply = '⚠️ ดึงข้อมูลไฟแนนซ์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'deliveries') {

@@ -162,6 +162,14 @@ export async function loadBookingListCommands(q, customersPromise) {
       if (ok.length) intro = `${intro}\n\n${ok.join('\n')}`
     } catch {}
   }
+  if (spec.finFail) { // (v1.0.2982) + ใบยื่นที่ไม่ผ่านแต่ยังไม่มีใบจอง
+    try {
+      const [fq, fd, { listDocs }] = await Promise.all([import('./financeQueue.js'), import('./finDocList.js'), import('../core/db.js')])
+      const apps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => [])
+      const no = fq.failedAppsLines(apps, bookings, { today: todayBangkok(), mine: a => (customers || []).some(c => fd.pickFinApp([a], c, { withRejected: true })) })
+      if (no.length) intro = `${intro}\n\n${no.join('\n')}`
+    } catch {}
+  }
   return { cmds: bq.bookingListCommands(res.list), intro }
 }
 

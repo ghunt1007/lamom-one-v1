@@ -68,6 +68,24 @@ export function financeFailAnswer(bookings = [], { mine = () => true, max = 10, 
   return lines.join('\n')
 }
 
+// (v1.0.2982) ใบยื่นที่ไม่ผ่านใน 30 วัน แต่ยังไม่มีใบจอง หรือใบจองยังไม่ลงผล (เดิมคำถาม "ใครไฟแนนซ์ไม่ผ่าน" ตอบว่าไม่มี ทั้งที่มี)
+// ไม่นับคนที่มีใบยื่นอื่นกำลังรอผลหรือผ่านแล้ว · คนละ 1 บรรทัด (ใบล่าสุด)
+export function failedAppsLines(apps = [], bookings = [], { mine = () => true, max = 10, showSeller = false, today = '' } = {}) {
+  const live = (apps || []).filter(a => a && !a.deleted), tel = v => String(v || '').replace(/\D/g, '').slice(-9)
+  const day = a => String(a.rejectedDate || a.submittedDate || '').slice(0, 10), from = new Date(Date.parse(today) - 30 * 864e5).toISOString().slice(0, 10)
+  const same = (a, b) => (a.customerId && a.customerId === b.customerId) || (tel(a.phone).length === 9 && tel(a.phone) === tel(b.phone)) || (!!String(a.custName || '').trim() && String(a.custName).trim() === String(b.custName || '').trim())
+  const rows = []
+  for (const a of live.filter(x => x.status === 'rejected' && day(x) >= from && mine(x)).sort((x, y) => day(y).localeCompare(day(x)))) {
+    if (rows.some(r => same(r, a)) || live.some(x => ['draft', 'submitted', 'pending', 'approved'].includes(x.status) && same(x, a))) continue
+    // มีใบจองแล้ว: ข้ามเมื่อรับรถแล้ว/ผลในใบจองสรุปแล้ว/กำลังยื่นแบงก์อื่น — ใบจองที่ยังไม่อัปเดตผลต้องโชว์
+    const settled = b => b.status === 'ส่งมอบแล้ว' || CLOSED.includes(b.status) || (b.finStatus && !['รอส่ง', 'รอผล'].includes(b.finStatus)) || (b.financeCo && a.bank && b.financeCo !== a.bank)
+    if ((bookings || []).some(b => b && !b.deleted && b.status !== 'ถอนจอง' && settled(b) && ((a.bookingId && b.id === a.bookingId) || (same(a, b) && String(b.bookingDate || '9').slice(0, 10) >= from)))) continue
+    rows.push(a)
+  }
+  if (!rows.length) return []
+  return [`⛔ ใบยื่นไฟแนนซ์ที่ไม่ผ่านใน 30 วัน ${rows.length} ราย (ยังไม่ได้ลงผลในใบจอง หรือยังไม่จอง)`, ...rows.slice(0, max).map(a => [`• ${String(a.custName || '').trim() || 'ไม่ระบุชื่อ'}`, a.vehicle, a.bank, showSeller && a.salesperson ? `👤 ${a.salesperson}` : ''].filter(Boolean).join(' · ')), ...(rows.length > max ? [`…และอีก ${rows.length - max} ราย`] : []), '💡 ลองยื่นแบงก์อื่น หาคนค้ำ หรือเพิ่มดาวน์']
+}
+
 // (v1.0.1634/1635) บรรทัดไฟแนนซ์ของใบจอง 1 ใบ — ใช้ร่วมใน LAMI สรุปลูกค้า และ LINE "หา" · ไม่มีข้อมูล = ''
 const isD = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || ''))
 const dmyD = d => { const [y, m, x] = String(d).slice(0, 10).split('-'); return `${x}/${m}/${+y + 543}` }
