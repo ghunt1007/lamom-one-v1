@@ -800,7 +800,8 @@ export const PAGE_COLLECTIONS = {
  "/analytics/monthly": [],
  "/hr/salary-scale": [
   "salary_scale_staff",
-  "staff"
+  "staff",
+  "staff_salaries"
  ],
  "/migration/export": [
   "customers",

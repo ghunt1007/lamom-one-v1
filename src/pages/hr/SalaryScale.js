@@ -5,7 +5,8 @@
 import { formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, setDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { todayBangkok } from '../../utils/format.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -56,8 +57,13 @@ export default async function SalaryScalePage(container) {
   let activeTab = 'structure'
   let loading = true
 
+  let regStaff = []
+  const nk = v => String(v || '').replace(/\s+/g, '').toLowerCase()
+  const matchStaff = s => { const k = nk(s.name); if (!k) return null; const hit = regStaff.filter(x => nk(`${x.firstName || ''}${x.lastName || ''}`) === k || (x.nickname && nk(x.nickname) === k)); return hit.length === 1 ? hit[0] : null }
   async function loadData() {
     loading = true
+    // (v1.0.3040) ทะเบียนพนักงานจริง — จับคู่ชื่อเพื่อปรับเงินเดือนจริง (staff_salaries) ได้จากหน้านี้
+    try { regStaff = (await listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500)).filter(x => !x.deleted && x.status !== 'inactive') } catch { regStaff = [] }
     try { staff = (await listDocs('salary_scale_staff', companyScopeFilters(), 'name', 'asc', 200)).filter(s => !s.deleted) } catch (e) { staff = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
@@ -183,14 +189,19 @@ export default async function SalaryScalePage(container) {
           ${row('เงินเดือนปัจจุบัน', formatCurrency(s.salary))}
           ${row('อ้างอิงตลาด', formatCurrency(s.market))}
           <div class="input-group"><label class="input-label">เงินเดือนใหม่</label><input class="input" type="number" id="new-sal" value="${__escA(s.salary)}"></div>
+          ${(m => m ? `<label style="display:flex;gap:8px;align-items:flex-start;font-size:0.8rem"><input type="checkbox" id="new-sal-real" checked> <span>ใช้เป็นเงินเดือนจริงของ <b>${escHtml(m.firstName || '')} ${escHtml(m.lastName || '')}</b> ในทะเบียนพนักงาน (มีผลกับรอบเงินเดือนที่ยังไม่ได้บันทึก)</span></label>` : '<div style="font-size:0.75rem;color:var(--text-muted)">ไม่พบชื่อนี้ในทะเบียนพนักงาน — ปรับเฉพาะตารางนี้</div>')(matchStaff(s))}
         </div>`,
         async onConfirm() {
           const newSalary = parseInt(document.getElementById('new-sal')?.value)||s.salary
+          const real = document.getElementById('new-sal-real')?.checked ? matchStaff(s) : null
+          const old = s.salary
           s.salary = newSalary
           renderPage()
           try {
             await updateDocData('salary_scale_staff', s.id, { salary: newSalary })
-            showToast('✅ อัปเดตเงินเดือนแล้ว','success')
+            // (v1.0.3040) ปรับเงินเดือนจริงด้วย (staff_salaries) + เก็บประวัติการปรับ
+            if (real && newSalary !== old) await setDocData('staff_salaries', real.id, { salary: newSalary, lastRaise: { date: todayBangkok(), from: old, to: newSalary } })
+            showToast(real ? '✅ อัปเดตเงินเดือนแล้ว (รวมทะเบียนพนักงาน)' : '✅ อัปเดตเงินเดือนแล้ว','success')
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
         }
       })
