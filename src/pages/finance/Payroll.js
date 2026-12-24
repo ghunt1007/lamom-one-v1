@@ -11,6 +11,8 @@ import { payrollYearSummary, payrollYearDefault } from '../../utils/payrollYear.
 import { todayBangkok } from '../../utils/format.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { autoPayrollRow } from '../../utils/payrollAuto.js'
+import { loadLeavePolicy } from '../../utils/leaveForm.js'
 
 const DEMO_STAFF_PAY = [] // (2026-11-02) เอาข้อมูลสมมติออก — ไม่มีข้อมูลจริงให้โชว์ว่าง ไม่ใช่ตัวเลขปลอม
 
@@ -24,7 +26,7 @@ const MONTHS_TH = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.',
 const PAYROLL_VIEW_ROLES = ['owner', 'admin', 'manager', 'finance']
 
 function netPay(s) {
-  return s.base + s.ot + s.allowance - s.deduction - s.ssf
+  return s.base + s.ot + s.allowance - s.deduction - (Number(s.deductions) || 0) - s.ssf
 }
 
 export default async function PayrollPage(container) {
@@ -59,20 +61,28 @@ export default async function PayrollPage(container) {
   // สร้างรายชื่อพนักงาน+เงินเดือนพื้นฐานของเดือนนั้น (จาก staff จริง+คอมมิชชั่น หรือ demo ถ้ายังไม่มี staff จริง)
   // แล้ว "ทับ" ด้วยค่าที่เคยบันทึกจริงไว้ใน payroll_records ของเดือนนั้น (ถ้ามี) — ฐานะจ่ายแล้ว/แก้ไขเงินเดือน
   // ต้องคงอยู่จริงข้ามการรีเฟรชและข้ามเครื่อง ไม่ใช่แค่ mutate ตัวแปรในหน่วยความจำเหมือนเดิม
+  let autoCtx = null
   async function loadPayrollForMonth(month) {
+    autoCtx = null
     let baseList = DEMO_STAFF_PAY.map(s => ({ ...s, status: 'pending' }))
     try {
-      const [staffDocs, comms, salaryDocs] = await Promise.all([
+      const [staffDocs, comms, salaryDocs, otDocs, leaveDocs, holidayDocs, leavePolicy] = await Promise.all([
         listDocs('staff', companyScopeFilters(), 'startDate', 'asc', 500).catch(() => []),
         getCommissionData().catch(() => []),
         // เงินเดือนย้ายไปเก็บที่ staff_salaries แยกต่างหากแล้ว (v1.0.303) — หน้านี้ล็อกไว้เฉพาะการเงิน/
         // ผู้จัดการขึ้นไปแล้วตั้งแต่ v1.0.302 จึงเรียกอ่านตรงได้เลย เอกสารเก่าที่ยังไม่ได้ย้ายข้อมูลออกจะ
         // fallback ไปใช้ค่าเดิมที่ฝังใน staff doc ต่อไป
         listDocs('staff_salaries', [], 'updatedAt', 'desc', 500).catch(() => []),
+        // (v1.0.3002) OT ที่อนุมัติ + ใบลา → ค่าเริ่มต้นของ OT และยอดหักลาไม่รับค่าจ้าง (อ่านไม่ได้ตามสิทธิ์ = ไม่ดึง)
+        listDocs('overtime_records', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []),
+        listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => []),
+        listDocs('holidays', [], 'date', 'asc', 500).catch(() => []),
+        loadLeavePolicy().catch(() => ({})),
       ])
       if (container.__routerGen !== myGen) return
       usingDemoStaff = !staffDocs.length
       const salaryMap = Object.fromEntries(salaryDocs.map(d => [d.id, d.salary]))
+      autoCtx = { otRecords: otDocs, leaves: leaveDocs, holidays: holidayDocs, policy: leavePolicy }
       if (staffDocs.length) {
         // (v1.0.453) การกรองตามบริษัทย้ายเข้า query จริงแล้ว (companyScopeFilters()) — ไม่ต้องกรองซ้ำที่นี่อีก
         // softDelete() ไม่ได้ลบเอกสารจริง แค่ตั้ง deleted:true — พนักงานที่ "ลบ" ไปแล้วต้องไม่เข้ารอบจ่ายเงินเดือนต่อ
@@ -90,7 +100,7 @@ export default async function PayrollPage(container) {
           const base = salaryMap[s.id] != null ? salaryMap[s.id] : (s.salary || 0)
           const ssf = ssoEmployee(base, month.slice(0, 4)) // (v1.0.2447) เพดานตามปี — 2569+ สูงสุด 875 (เดิมตายตัว 750)
           const commission = commBySales[name] || 0
-          return { id: s.id, name, position: s.role || '-', dept: deptMap[s.role] || s.dept || '-', base, ot: 0, allowance: commission, deduction: 0, ssf, status: 'pending', commission }
+          return { id: s.id, name, position: s.role || '-', dept: deptMap[s.role] || s.dept || '-', base, ot: 0, allowance: commission, deduction: 0, deductions: 0, ssf, status: 'pending', commission, _staff: s }
         })
       }
     } catch {}
@@ -105,17 +115,24 @@ export default async function PayrollPage(container) {
         const rec = byStaffId[s.id]
         if (!rec) return s
         payrollDocIds[s.id] = rec.id
-        return { ...s, base: rec.base ?? s.base, ot: rec.ot ?? s.ot, allowance: rec.allowance ?? s.allowance, deduction: rec.deduction ?? s.deduction, ssf: rec.ssf ?? s.ssf, status: rec.status || s.status, paidAt: rec.paidAt || null }
+        return { ...s, base: rec.base ?? s.base, ot: rec.ot ?? s.ot, allowance: rec.allowance ?? s.allowance, deduction: rec.deduction ?? s.deduction, deductions: rec.deductions ?? 0, otHours: rec.otHours ?? null, leaveDays: rec.leaveDays ?? 0, leaveNote: rec.leaveNote || '', ssf: rec.ssf ?? s.ssf, status: rec.status || s.status, paidAt: rec.paidAt || null }
       })
     } catch {}
 
+    // (v1.0.3002) OT/วันลาคิดจากเงินเดือนฐานสุดท้าย (รวมที่แก้ไว้ใน payroll_records) · แถวที่ยังไม่บันทึกใส่ให้เลย
+    baseList = baseList.map(s => {
+      if (!s._staff || !autoCtx) return s
+      const auto = autoPayrollRow({ staff: s._staff, base: s.base, month, ...autoCtx })
+      if (payrollDocIds[s.id]) return { ...s, auto }
+      return { ...s, auto, ot: auto.ot, otHours: auto.otHours, deductions: auto.deductions, leaveDays: auto.leaveDays, leaveNote: auto.leaveNote, ssf: auto.deductions ? ssoEmployee(Math.max(0, s.base - auto.deductions), month.slice(0, 4)) : s.ssf }
+    })
     staffList = baseList
   }
 
   // บันทึกค่าเงินเดือน/สถานะจ่ายของพนักงาน 1 คนสำหรับเดือนที่กำลังดูอยู่ลง Firestore จริง
   // คืน true/false ให้ผู้เรียกรู้ผลจริง — ไม่ swallow error แล้วแสร้งว่าสำเร็จเหมือนเดิม
   async function savePayrollRecord(s) {
-    const data = { staffId: s.id, staffName: s.name, month: selectedMonth, base: s.base, ot: s.ot, allowance: s.allowance, deduction: s.deduction, ssf: s.ssf, status: s.status, paidAt: s.status === 'paid' ? (s.paidAt || new Date().toISOString()) : null }
+    const data = { staffId: s.id, staffName: s.name, month: selectedMonth, base: s.base, ot: s.ot, allowance: s.allowance, deduction: s.deduction, deductions: Number(s.deductions) || 0, otHours: s.otHours ?? null, leaveDays: Number(s.leaveDays) || 0, leaveNote: s.leaveNote || '', ssf: s.ssf, status: s.status, paidAt: s.status === 'paid' ? (s.paidAt || new Date().toISOString()) : null }
     try {
       if (payrollDocIds[s.id]) await updateDocData('payroll_records', payrollDocIds[s.id], data)
       else payrollDocIds[s.id] = await createDoc('payroll_records', data)
@@ -127,6 +144,11 @@ export default async function PayrollPage(container) {
   function ssoStale() {
     const y = selectedMonth.slice(0, 4)
     return staffList.filter(s => s.status !== 'paid' && Number(s.ssf) === Math.min(Math.round((Number(s.base) || 0) * 0.05), 750) && Number(s.ssf) !== ssoEmployee(s.base, y) && (Number(s.base) || 0) > 15000)
+  }
+
+  // (v1.0.3002) แถวที่บันทึกไว้แล้วแต่ยังไม่จ่าย และ OT/วันลาเปลี่ยนไปหลังบันทึก (อนุมัติ OT/ใบลาเพิ่มทีหลัง)
+  function autoStale() {
+    return staffList.filter(s => s.status !== 'paid' && payrollDocIds[s.id] && s.auto && (s.auto.ot !== (Number(s.ot) || 0) || s.auto.deductions !== (Number(s.deductions) || 0)))
   }
 
   function getFiltered() {
@@ -144,9 +166,10 @@ export default async function PayrollPage(container) {
       ot: a.ot + s.ot,
       allowance: a.allowance + s.allowance,
       deduction: a.deduction + s.deduction,
+      deductions: a.deductions + (Number(s.deductions) || 0),
       ssf: a.ssf + s.ssf,
       net: a.net + netPay(s),
-    }), { base: 0, ot: 0, allowance: 0, deduction: 0, ssf: 0, net: 0 })
+    }), { base: 0, ot: 0, allowance: 0, deduction: 0, deductions: 0, ssf: 0, net: 0 })
   }
 
   function renderPage() {
@@ -178,6 +201,9 @@ export default async function PayrollPage(container) {
         ${ssoStale().length ? `<div class="card" id="pay-sso-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--warning) 45%,transparent)">
           <span style="flex:1;min-width:200px;font-size:0.85rem">⚠️ ประกันสังคม ${ssoStale().length} คนยังคิดเพดานเก่า (สูงสุด 750) · ปี ${+y + 543} เพดานใหม่สูงสุด ${ssoMax(y).toLocaleString('en-US')} บาท/เดือน</span>
           <button class="btn btn-sm btn-primary" id="pay-sso-fix">ปรับเป็นอัตราใหม่</button></div>` : ''}
+        ${autoStale().length ? `<div class="card" id="pay-auto-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--primary) 45%,transparent)">
+          <span style="flex:1;min-width:200px;font-size:0.85rem">🔄 OT หรือวันลาของ ${autoStale().length} คนเปลี่ยนหลังบันทึกเงินเดือนไว้ (${autoStale().map(s => escHtml(s.name)).slice(0, 3).join(', ')}${autoStale().length > 3 ? ' …' : ''})</span>
+          <button class="btn btn-sm btn-primary" id="pay-auto-fix">ดึงยอดล่าสุด</button></div>` : ''}
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
           ${kpi('👥 พนักงาน', `${filtered.length} คน`, 'primary')}
@@ -189,11 +215,12 @@ export default async function PayrollPage(container) {
         <!-- Summary Breakdown -->
         <div class="card" style="padding:20px;margin-bottom:16px">
           <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">📊</span> สรุปค่าใช้จ่ายพนักงาน</div>
-          <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;text-align:center">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;text-align:center">
             ${summaryBox('เงินเดือนฐาน', totals.base, 'primary')}
             ${summaryBox('OT', totals.ot, 'accent')}
             ${summaryBox('เบี้ยเลี้ยง', totals.allowance, 'accent')}
             ${summaryBox('หักภาษี', totals.deduction, 'danger')}
+            ${summaryBox('หักวันลา', totals.deductions, 'danger')}
             ${summaryBox('ประกันสังคม', totals.ssf, 'warning')}
           </div>
           <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
@@ -234,7 +261,7 @@ export default async function PayrollPage(container) {
                 <td class="text-right">${formatCurrency(totals.base)}</td>
                 <td class="text-right">${formatCurrency(totals.ot)}</td>
                 <td class="text-right">${formatCurrency(totals.allowance)}</td>
-                <td class="text-right" style="color:var(--danger)">-${formatCurrency(totals.deduction)}</td>
+                <td class="text-right" style="color:var(--danger)">-${formatCurrency(totals.deduction + totals.deductions)}</td>
                 <td class="text-right" style="color:var(--danger)">-${formatCurrency(totals.ssf)}</td>
                 <td class="text-right" style="color:var(--success)">${formatCurrency(totals.net)}</td>
                 <td colspan="2"></td>
@@ -299,6 +326,16 @@ export default async function PayrollPage(container) {
     })
 
     document.getElementById('pay-year')?.addEventListener('click', () => openYearSummary())
+    document.getElementById('pay-auto-fix')?.addEventListener('click', async e => {
+      const rows = autoStale(); e.currentTarget.disabled = true
+      let ok = 0
+      for (const s of rows) {
+        Object.assign(s, { ot: s.auto.ot, otHours: s.auto.otHours, deductions: s.auto.deductions, leaveDays: s.auto.leaveDays, leaveNote: s.auto.leaveNote, ssf: ssoEmployee(Math.max(0, s.base - s.auto.deductions), selectedMonth.slice(0, 4)) })
+        if (await savePayrollRecord(s)) ok++
+      }
+      showToast(ok === rows.length ? `✅ อัปเดต OT/วันลา ${ok} คนแล้ว` : `อัปเดตได้ ${ok}/${rows.length} คน ลองใหม่อีกครั้ง`, ok === rows.length ? 'success' : 'error')
+      renderPage()
+    })
     document.getElementById('pay-sso-fix')?.addEventListener('click', async e => {
       const rows = ssoStale(); e.currentTarget.disabled = true
       let ok = 0
@@ -311,7 +348,7 @@ export default async function PayrollPage(container) {
       exportToExcel(filtered.map(s => ({
         'รหัส': s.id, 'ชื่อ': s.name, 'ตำแหน่ง': s.position, 'แผนก': s.dept,
         'เงินเดือนฐาน': s.base, 'OT': s.ot, 'เบี้ยเลี้ยง': s.allowance,
-        'หักภาษี': s.deduction, 'ประกันสังคม': s.ssf, 'สุทธิ': netPay(s), 'สถานะ': s.status
+        'OT (ชม.)': s.otHours ?? '', 'หักภาษี': s.deduction, 'หักวันลา': Number(s.deductions) || 0, 'วันลาที่หัก': Number(s.leaveDays) || 0, 'ประกันสังคม': s.ssf, 'สุทธิ': netPay(s), 'สถานะ': s.status
       })), `Payroll_${selectedMonth}`)
     })
   }
@@ -381,9 +418,9 @@ export default async function PayrollPage(container) {
       </td>
       <td style="font-size:0.83rem;color:var(--text-muted)">${escHtml(s.position)}</td>
       <td class="text-right">${formatCurrency(s.base)}</td>
-      <td class="text-right" style="color:var(--accent)">${s.ot > 0 ? '+'+formatCurrency(s.ot) : '-'}</td>
+      <td class="text-right" style="color:var(--accent)">${s.ot > 0 ? '+'+formatCurrency(s.ot) : '-'}${s.otHours ? `<div style="font-size:0.7rem;color:var(--text-muted)">${s.otHours} ชม.</div>` : ''}</td>
       <td class="text-right" style="color:var(--accent)">${s.allowance > 0 ? '+'+formatCurrency(s.allowance) : '-'}</td>
-      <td class="text-right" style="color:var(--danger)">${s.deduction > 0 ? '-'+formatCurrency(s.deduction) : '-'}</td>
+      <td class="text-right" style="color:var(--danger)">${(s.deduction + (Number(s.deductions) || 0)) > 0 ? '-'+formatCurrency(s.deduction + (Number(s.deductions) || 0)) : '-'}${s.leaveNote ? `<div style="font-size:0.7rem;color:var(--text-muted)" title="หักวันลา ${formatCurrency(s.deductions || 0)}">${escHtml(s.leaveNote)}</div>` : ''}</td>
       <td class="text-right" style="color:var(--danger)">${s.ssf > 0 ? '-'+formatCurrency(s.ssf) : '-'}</td>
       <td class="text-right" style="font-weight:700;color:var(--success)">${formatCurrency(net)}</td>
       <td>
@@ -411,6 +448,7 @@ export default async function PayrollPage(container) {
             <div class="input-group"><label class="input-label">เบี้ยเลี้ยง</label><input class="input" id="pf-allow" type="number" value="${__escA(s.allowance)}"></div>
             <div class="input-group"><label class="input-label">หักภาษี <button type="button" class="btn btn-xs btn-secondary" id="pf-tax-calc" title="ประมาณการตามวิธีสรรพากร: เงินได้เดือนนี้ × 12 หักค่าใช้จ่าย 50% (≤100,000) ลดหย่อนส่วนตัว 60,000 + ประกันสังคม">🧮 คำนวณให้</button></label><input class="input" id="pf-ded" type="number" value="${__escA(s.deduction)}"></div>
           </div>
+          <div class="input-group"><label class="input-label">หักวันลาไม่ได้ค่าจ้าง${s.leaveNote ? ` <span style="font-weight:400;color:var(--text-muted)">(${escHtml(s.leaveNote)})</span>` : ''}</label><input class="input" id="pf-lv" type="number" min="0" value="${__escA(Number(s.deductions) || 0)}"></div>
           <div class="input-group"><label class="input-label">ประกันสังคม (5% · สูงสุด ${ssoMax((s.month || selectedMonth || '').slice(0, 4)).toLocaleString('en-US')})</label><input class="input" id="pf-ssf" type="number" value="${__escA(s.ssf)}"></div>
           <div style="background:var(--surface-2);padding:12px;border-radius:var(--radius-md)">
             <div style="display:flex;justify-content:space-between">
@@ -428,12 +466,12 @@ export default async function PayrollPage(container) {
     // (v1.0.2451) 🧮 ประมาณภาษีหัก ณ ที่จ่ายจากเงินได้เดือนนี้ (ลดหย่อนพื้นฐาน) — บัญชีปรับตัวเลขต่อได้
     el.querySelector('#pf-tax-calc')?.addEventListener('click', () => {
       const v = id => +el.querySelector('#' + id).value || 0
-      const tax = monthlyWithholding({ income: v('pf-base') + v('pf-ot') + v('pf-allow'), ssf: v('pf-ssf') })
+      const tax = monthlyWithholding({ income: v('pf-base') + v('pf-ot') + v('pf-allow') - v('pf-lv'), ssf: v('pf-ssf') })
       el.querySelector('#pf-ded').value = tax
       el.querySelector('#pf-ded').dispatchEvent(new Event('input'))
       showToast(tax ? `🧮 ภาษีประมาณ ${tax.toLocaleString('en-US')} บาท/เดือน (ลดหย่อนพื้นฐาน — มีลดหย่อนอื่นแก้ได้)` : '🧮 เงินได้ระดับนี้ทั้งปียังไม่ถึงเกณฑ์เสียภาษี', 'primary')
     })
-    const inputs = ['pf-base','pf-ot','pf-allow','pf-ded','pf-ssf']
+    const inputs = ['pf-base','pf-ot','pf-allow','pf-ded','pf-lv','pf-ssf']
     inputs.forEach(id => {
       el.querySelector('#'+id)?.addEventListener('input', () => {
         const b = +el.querySelector('#pf-base').value || 0
@@ -445,7 +483,8 @@ export default async function PayrollPage(container) {
         if (id === 'pf-ssf') ssfTouched = true
         const f = +el.querySelector('#pf-ssf').value || 0
         const n = el.querySelector('#pf-net-preview')
-        if (n) n.textContent = formatCurrency(b + o + a - d - f)
+        const lv = +el.querySelector('#pf-lv').value || 0
+        if (n) n.textContent = formatCurrency(b + o + a - d - lv - f)
       })
     })
 
@@ -457,6 +496,7 @@ export default async function PayrollPage(container) {
         ot: +el.querySelector('#pf-ot').value || 0,
         allowance: +el.querySelector('#pf-allow').value || 0,
         deduction: +el.querySelector('#pf-ded').value || 0,
+        deductions: Math.max(0, +el.querySelector('#pf-lv').value || 0),
         ssf: +el.querySelector('#pf-ssf').value || 0,
       }
       const ok = await savePayrollRecord(updated)

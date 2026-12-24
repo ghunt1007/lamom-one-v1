@@ -222,7 +222,7 @@ export default async function PayrollDetailPage(container) {
           <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">- หัก</div>
           ${row('ภาษี', formatCurrency(s.tax))}
           ${row('ประกันสังคม', formatCurrency(s.sso))}
-          ${s.deductions > 0 ? row('หักอื่นๆ', formatCurrency(s.deductions)) : ''}
+          ${s.deductions > 0 ? row(s.leaveNote ? 'หักวันลา (' + escHtml(s.leaveNote) + ')' : 'หักวันลา/อื่นๆ', formatCurrency(s.deductions)) : ''}
         </div>
         <div style="border-top:2px solid var(--border);padding-top:10px;margin-top:6px;display:flex;justify-content:space-between;font-size:1rem;font-weight:900">
           <span>สุทธิ</span><span style="color:var(--success)">${formatCurrency(net)}</span>

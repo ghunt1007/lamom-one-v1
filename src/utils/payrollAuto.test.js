@@ -1,0 +1,75 @@
+import { describe, it, expect } from 'vitest'
+import { otForMonth, unpaidLeaveForMonth, autoPayrollRow, hourlyRate } from './payrollAuto.js'
+
+describe('otForMonth', () => {
+  const recs = [
+    { staff: 'สมชาย ใจดี', date: '2026-12-05', hours: 2, hourlyRate: 100, status: 'approved' },
+    { staff: 'สมชาย  ใจดี', date: '2026-12-10', hours: 3, status: 'paid' }, // จาก LINE ไม่มีค่าแรง
+    { staff: 'สมชาย ใจดี', date: '2026-12-11', hours: 4, status: 'pending' },
+    { staff: 'สมชาย ใจดี', date: '2026-11-30', hours: 4, status: 'approved' },
+    { staff: 'สมหญิง', date: '2026-12-05', hours: 4, status: 'approved' },
+    { staff: 'สมชาย ใจดี', date: '2026-12-12', hours: 1, status: 'approved', deleted: true },
+  ]
+  it('นับเฉพาะอนุมัติ/จ่ายแล้วของเดือนนั้น ใช้ค่าแรงจากเงินเดือนเมื่อใบ OT ไม่มี', () => {
+    const r = otForMonth({ name: 'สมชาย ใจดี', base: 24000, month: '2026-12', records: recs })
+    expect(hourlyRate(24000)).toBe(100)
+    expect(r).toEqual({ hours: 5, pay: 2 * 100 * 1.5 + 3 * 100 * 1.5, count: 2 })
+  })
+  it('ไม่มี OT = 0', () => {
+    expect(otForMonth({ name: 'ไม่มี', base: 15000, month: '2026-12', records: recs }).pay).toBe(0)
+  })
+})
+
+describe('unpaidLeaveForMonth', () => {
+  const name = 'เอ บี'
+  it('ลาไม่รับค่าจ้างหักทุกวัน ข้ามวันหยุดประจำสัปดาห์', () => {
+    // 2026-12-06 = อาทิตย์
+    const leaves = [{ staff: name, type: 'unpaid', from: '2026-12-05', to: '2026-12-07', status: 'approved' }]
+    const r = unpaidLeaveForMonth({ name, base: 30000, month: '2026-12', leaves, weeklyOff: [0] })
+    expect(r.days).toBe(2)
+    expect(r.deduct).toBe(2000)
+    expect(r.lines).toEqual(['ลาไม่รับค่าจ้าง 2 วัน'])
+  })
+  it('ลาป่วยเกิน 30 วัน — หักเฉพาะวันที่เกิน และเฉพาะเดือนที่ดู', () => {
+    const leaves = [
+      { staff: name, type: 'sick', from: '2026-11-01', to: '2026-11-29', status: 'approved' }, // 29 วัน
+      { staff: name, type: 'sick', from: '2026-12-01', to: '2026-12-03', status: 'approved' }, // วันที่ 30 ได้ค่าจ้าง เกิน 2
+      { staff: name, type: 'sick', from: '2026-12-10', to: '2026-12-10', status: 'pending' },
+    ]
+    expect(unpaidLeaveForMonth({ name, base: 30000, month: '2026-12', leaves }).days).toBe(2)
+    expect(unpaidLeaveForMonth({ name, base: 30000, month: '2026-11', leaves }).days).toBe(0)
+  })
+  it('ลากิจครึ่งวันนับ 0.5 และใช้สิทธิ์บริษัทที่มากกว่ากฎหมาย', () => {
+    const leaves = [
+      { staff: name, type: 'personal', from: '2026-12-01', to: '2026-12-03', status: 'approved' },
+      { staff: name, type: 'personal', from: '2026-12-08', to: '2026-12-08', half: 'am', status: 'approved' },
+    ]
+    expect(unpaidLeaveForMonth({ name, base: 30000, month: '2026-12', leaves }).days).toBe(0.5)
+    expect(unpaidLeaveForMonth({ name, base: 30000, month: '2026-12', leaves, policy: { personal: 5 } }).days).toBe(0)
+  })
+  it('วันหยุดของฝ่ายไม่นับ', () => {
+    const leaves = [{ staff: name, type: 'unpaid', from: '2026-12-30', to: '2026-12-31', status: 'approved' }]
+    const holidays = [{ date: '2026-12-31', name: 'สิ้นปี', departments: ['ขาย'] }]
+    expect(unpaidLeaveForMonth({ name, base: 30000, month: '2026-12', leaves, holidays, dept: 'ขาย' }).days).toBe(1)
+    expect(unpaidLeaveForMonth({ name, base: 30000, month: '2026-12', leaves, holidays, dept: 'บริการ' }).days).toBe(2)
+  })
+})
+
+describe('autoPayrollRow', () => {
+  it('รวมเป็นค่าเริ่มต้นของแถว', () => {
+    const staff = { id: 's1', firstName: 'เอ', lastName: 'บี', dept: 'ขาย' }
+    const r = autoPayrollRow({ staff, base: 24000, month: '2026-12',
+      otRecords: [{ staffId: 's1', staff: 'ชื่ออื่น', date: '2026-12-02', hours: 2, status: 'approved' }],
+      leaves: [{ staff: 'เอ บี', type: 'unpaid', from: '2026-12-02', to: '2026-12-02', status: 'approved' }] })
+    expect(r).toMatchObject({ ot: 300, otHours: 2, deductions: 800, leaveDays: 1, leaveNote: 'ลาไม่รับค่าจ้าง 1 วัน' })
+  })
+})
+
+import { payrollYearSummary } from './payrollYear.js'
+describe('payrollYearSummary กับหักวันลา', () => {
+  it('หักวันลาไม่ได้ค่าจ้างลดเงินได้ทั้งปี', () => {
+    const r = payrollYearSummary([{ staffId: 'a', staffName: 'เอ', month: '2026-12', base: 30000, ot: 0, allowance: 0, deduction: 0, deductions: 2000, ssf: 875, status: 'paid' }], 2026)
+    expect(r.rows[0].income).toBe(28000)
+    expect(r.rows[0].net).toBe(28000 - 875)
+  })
+})

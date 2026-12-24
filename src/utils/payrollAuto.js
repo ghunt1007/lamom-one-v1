@@ -1,0 +1,76 @@
+// (v1.0.3002) ดึง OT ที่อนุมัติ และวันลาที่ไม่ได้ค่าจ้าง เข้าหน้าเงินเดือนเอง — ฟังก์ชันล้วน มีเทสใน payrollAuto.test.js
+// เดิมหน้า Payroll ตั้ง OT = 0 ทุกคนเสมอ ทั้งที่หน้า OT มีปุ่ม "💸 จ่ายพร้อมเงินเดือน" — ยอด OT ไม่เคยถึงสลิปจริง
+// และใบลาไม่รับค่าจ้าง / ลาป่วยเกิน 30 วัน ก็ไม่ถูกหักเลย
+//
+// กติกาที่ใช้ (บอกไว้ให้แก้ง่าย):
+//  • ค่าแรงต่อวัน = เงินเดือน ÷ 30 · ต่อชั่วโมง = ÷ 30 ÷ 8 (ฐานเดียวกับหน้า OT)
+//  • OT = ชั่วโมง × ค่าแรงต่อชั่วโมง × 1.5 · ใช้ hourlyRate ที่บันทึกไว้ในใบ OT ก่อน (OT จาก LINE ไม่มี → คิดจากเงินเดือน)
+//  • นับเฉพาะ OT ที่ "อนุมัติแล้ว" หรือ "ส่งเข้ารอบเงินเดือนแล้ว" ของเดือนนั้น
+//  • หักวันลา: ลาไม่รับค่าจ้างทุกวัน + วันลาที่เกินสิทธิ์ที่ได้ค่าจ้างในปีนั้น (ลาป่วยเกิน 30, ลากิจเกินสิทธิ์ ฯลฯ)
+//    ลาคลอด นายจ้างจ่ายไม่เกิน 60 วัน (ส่วนที่เหลือประกันสังคมจ่าย) · นับเฉพาะใบลาที่อนุมัติแล้ว
+//  • วันหยุดของฝ่าย และวันหยุดประจำสัปดาห์ของคนนั้นไม่นับเป็นวันลา (เหมือนหน้าใบลา)
+import { leaveCalendarDays, normalizePolicy, annualEntitlement, LEAVE_TYPES } from './leavePolicy.js'
+
+export const OT_MULT = 1.5
+export const EMPLOYER_PAID_MATERNITY = 60
+const nk = s => String(s || '').replace(/\s+/g, '').toLowerCase()
+const num = v => Number(v) || 0
+export const dailyRate = base => num(base) / 30
+export const hourlyRate = base => Math.round(num(base) / 30 / 8)
+
+export function otForMonth({ name = '', staffId = '', base = 0, month = '', records = [] } = {}) {
+  const key = nk(name)
+  const rows = (records || []).filter(o => o && !o.deleted && ['approved', 'paid'].includes(o.status)
+    && String(o.date || '').startsWith(month) && ((staffId && o.staffId === staffId) || (key && nk(o.staff) === key)))
+  let hours = 0, pay = 0
+  rows.forEach(o => {
+    const h = num(o.hours)
+    const rate = num(o.hourlyRate) || hourlyRate(base)
+    hours += h
+    pay += h * rate * OT_MULT
+  })
+  return { hours: Math.round(hours * 10) / 10, pay: Math.round(pay), count: rows.length }
+}
+
+// วันลาที่ได้ค่าจ้างต่อปีของแต่ละประเภท
+export function paidCaps(policy, startDate, year) {
+  const pol = normalizePolicy(policy)
+  return {
+    sick: pol.sick, personal: pol.personal, annual: annualEntitlement(startDate, year, pol).days,
+    maternity: Math.min(EMPLOYER_PAID_MATERNITY, pol.maternity), paternity: pol.paternity, military: pol.military,
+    ordain: pol.ordain, unpaid: 0,
+  }
+}
+
+export function unpaidLeaveForMonth({ name = '', base = 0, month = '', leaves = [], holidays = [], dept = '', weeklyOff = [], policy = {}, startDate = '' } = {}) {
+  const year = month.slice(0, 4)
+  const caps = paidCaps(policy, startDate, +year)
+  const key = nk(name)
+  const days = []
+  ;(leaves || []).filter(l => l && !l.deleted && l.status === 'approved' && nk(l.staff) === key && LEAVE_TYPES[l.type]).forEach(l => {
+    const ds = leaveCalendarDays(l, holidays, dept, weeklyOff).filter(d => d.startsWith(year + '-'))
+    const w = l.half && ds.length === 1 ? 0.5 : 1
+    ds.forEach(d => days.push({ d, type: l.type, w }))
+  })
+  days.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0))
+  const used = {}
+  const byType = {}
+  let total = 0
+  for (const x of days) {
+    const cap = caps[x.type] ?? 0
+    const before = used[x.type] || 0
+    used[x.type] = before + x.w
+    const over = Math.max(0, Math.min(x.w, before + x.w - cap))
+    if (over > 0 && x.d.startsWith(month)) { total += over; byType[x.type] = (byType[x.type] || 0) + over }
+  }
+  const lines = Object.entries(byType).map(([t, n]) => `${LEAVE_TYPES[t].short}${t === 'unpaid' ? '' : 'เกินสิทธิ์'} ${n} วัน`)
+  return { days: total, deduct: Math.round(total * dailyRate(base)), byType, lines }
+}
+
+// ค่าเริ่มต้นของแถวเงินเดือนที่ยังไม่เคยบันทึก (ใส่ให้เอง ยังแก้ได้ใน ✏️)
+export function autoPayrollRow({ staff = {}, base = 0, month = '', otRecords = [], leaves = [], holidays = [], policy = {} } = {}) {
+  const name = `${staff.firstName || ''} ${staff.lastName || ''}`.trim() || String(staff.name || '')
+  const ot = otForMonth({ name, staffId: staff.id, base, month, records: otRecords })
+  const lv = unpaidLeaveForMonth({ name, base, month, leaves, holidays, dept: staff.dept || '', weeklyOff: staff.weeklyOff || [], policy, startDate: staff.startDate || '' })
+  return { ot: ot.pay, otHours: ot.hours, otCount: ot.count, deductions: lv.deduct, leaveDays: lv.days, leaveNote: lv.lines.join(' · ') }
+}
