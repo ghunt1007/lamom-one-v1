@@ -203,6 +203,7 @@ export const PAGE_COLLECTIONS = {
   "offboarding_staff",
   "payroll_records",
   "staff",
+  "staff_documents",
   "staff_salaries"
  ],
  "/hr/staff": [
