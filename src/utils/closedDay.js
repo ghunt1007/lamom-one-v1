@@ -35,16 +35,33 @@ export function clashSellers(l) {
   return [...by].slice(0, 20).map(([n, xs]) => ({ names: [n], type: 'calendar', title: `🚪 ร้านปิดตรงกับนัดลูกค้าของคุณ ${xs.length} นัด`, body: [...xs.slice(0, 5).map(clashLine), 'โทรเลื่อนนัดให้ลูกค้าก่อนครับ'].join('\n'), link: '/calendar' }))
 }
 
+/** วันปิดติดกัน → ช่วงเดียว ("31/12/2569 – 03/01/2570") */
+export function closedSpans(days) {
+  const out = []
+  for (const [d, name] of [...days].sort((a, b) => a[0].localeCompare(b[0]))) {
+    const last = out[out.length - 1]
+    if (last && Date.parse(d) - Date.parse(last.to) === 864e5) { last.to = d; if (!last.names.includes(name)) last.names.push(name) } else out.push({ from: d, to: d, names: [name] })
+  }
+  return out
+}
+const spanText = s => `${dmy(s.from)}${s.to !== s.from ? ` – ${dmy(s.to)}` : ''}`
+/** (v1.0.3000) ข้อความแจ้งลูกค้า */
+export const closedNotice = days => ['เรียนลูกค้าทุกท่านครับ 🙏', 'โชว์รูมปิดทำการวันที่', ...closedSpans(days).slice(0, 4).map(s => `• ${spanText(s)} (${s.names.join(' / ')})`), 'ทักแชทฝากเรื่องไว้ได้เลยครับ เปิดทำการแล้วจะรีบติดต่อกลับครับ'].join('\n')
+export const moveNotice = days => `สวัสดีครับ วันที่นัดกันไว้โชว์รูมปิดทำการพอดี (${closedSpans(days).slice(0, 3).map(spanText).join(', ')}) ขออนุญาตเลื่อนนัดนะครับ 🙏 สะดวกเป็นวันไหน ช่วงเช้าหรือบ่ายครับ`
+
 /** "ใครนัดวันร้านปิด" · "นัดที่ตรงวันหยุดร้าน" */
 export function closedDayAsk(q = '') {
   const s = String(q).replace(/\s+/g, '').replace(/[?？]+$/, '').replace(/(?:ครับ|คับ|ค่ะ|คะ|บ้าง|หน่อย|นะ)+$/, '')
   if (s.length < 8 || s.length > 45) return null
+  if (/^(?:ช่วย|ขอ)*(?:เขียน|ร่าง|คิด)?(?:ข้อความ|คำ)(?:แจ้ง|บอก|ประกาศ)?(?:ลูกค้า)?(?:เรื่อง|ว่า)?(?:วัน)?(?:ที่)?(?:ปีใหม่|สงกรานต์)?(?:ร้าน|โชว์รูม)?(?:วัน)?(?:หยุด|ปิด)(?:ของ)?(?:ร้าน|โชว์รูม)?(?:ช่วง)?(?:ปีใหม่|สงกรานต์)?$/.test(s)
+    || /^ลูกค้าถาม(?:ว่า|มาว่า)?(?:ช่วง)?(?:ปีใหม่|สงกรานต์|วันหยุด)(?:นี้)?(?:ร้าน|โชว์รูม|เรา)?(?:เปิด|หยุด|ปิด)(?:ไหม|มั้ย|หรือเปล่า|วันไหน|กี่วัน)$/.test(s)) return { kind: 'closedday', m: 'notice' }
   const SHUT = '(?:วัน)?(?:ที่)?(?:ร้าน|โชว์รูม|เรา)(?:ปิด|หยุด)', HOL = 'วันหยุด(?:ของ)?(?:ร้าน|โชว์รูม)'
   return new RegExp(`^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน)?|นัด(?:ลูกค้า|ส่งมอบ)?(?:ไหน|ใคร)?)(?:ที่)?(?:มี)?(?:นัด(?:ส่งมอบ|ลูกค้า)?|รับรถ)?(?:ไว้)?(?:ตรง|ชน)?(?:กับ)?(?:ใน)?(?:${SHUT}|${HOL})(?:ไหม|มั้ย)?$`).test(s) ? { kind: 'closedday' } : null
 }
-export function closedDayAnswer({ holidays = [], bookings = [], drives = [], appts = [] } = {}, today = '') {
+export function closedDayAnswer({ holidays = [], bookings = [], drives = [], appts = [], m = '' } = {}, today = '') {
   const days = closedDays(holidays, today)
+  if (m === 'notice') return days.size ? { n: days.size, text: `💬 ก๊อปส่งลูกค้าได้เลย\n${closedNotice(days)}` } : { n: 0, text: '🚪 ยังไม่มีวันที่ตั้งว่าโชว์รูมปิด จึงยังไม่มีข้อความให้ส่ง\n💡 โยนรูปประกาศวันหยุดให้ AI หรือตั้งที่หน้าวันหยุด แล้วถามอีกครั้ง' }
   if (!days.size) return { n: 0, text: '🚪 ยังไม่มีวันที่ตั้งว่าโชว์รูมปิด\n💡 โยนรูปประกาศวันหยุดให้ AI ระบบลงให้เอง' }
   const l = closedClash(days, { bookings, drives, appts }), next = [...days].sort((a, b) => a[0].localeCompare(b[0])).slice(0, 5).map(([d, n]) => `${dmy(d)} ${n}`).join(' · ')
-  return { n: l.length, text: [l.length ? `🚪 นัดลูกค้าตรงวันที่ร้านปิด ${l.length} นัด — ควรโทรเลื่อน` : '✅ ไม่มีนัดลูกค้าตรงวันที่ร้านปิด', ...cut(l, 15), `📅 วันปิด: ${next}`].join('\n') }
+  return { n: l.length, text: [l.length ? `🚪 นัดลูกค้าตรงวันที่ร้านปิด ${l.length} นัด — ควรโทรเลื่อน` : '✅ ไม่มีนัดลูกค้าตรงวันที่ร้านปิด', ...cut(l, 15), `📅 วันปิด: ${next}`, ...(l.length ? ['', '💬 ข้อความส่งลูกค้า:', moveNotice(new Map([...days].filter(([d]) => l.some(x => x.date === d))))] : [])].join('\n') }
 }

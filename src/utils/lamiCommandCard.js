@@ -1099,7 +1099,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.custBySellerAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'closedday') { // (v1.0.2998)
     const [m, holidays, bks, drives, appts] = await Promise.all([import('./closedDay.js'), listDocs('holidays', [], 'date', 'desc', 500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('test_drives', f, 'date', 'desc', 1000).catch(() => []), listDocs('appointments', f, 'date', 'desc', 1000).catch(() => [])])
-    res = m.closedDayAnswer({ holidays, bookings: bks.filter(b => mine(b.salesName, b)), drives: drives.filter(t => mine(t.staff, t)), appts: appts.filter(a => mine(a.salesperson, a)) }, today)
+    res = m.closedDayAnswer({ holidays, bookings: bks.filter(b => mine(b.salesName, b)), drives: drives.filter(t => mine(t.staff, t)), appts: appts.filter(a => mine(a.salesperson, a)), m: spec.m }, today)
   } else if (spec.kind === 'docwork') { // (v1.0.2988)
     const [m, { PERSON_CATEGORIES }, { getState }, cs, docs, bks, apps, quotes] = await Promise.all([import('./docWork.js'), import('./docReader.js'), import('../core/store.js'), customersPromise || visibleCustomersForCommands(), listDocs('ai_documents', f, 'createdAt', 'desc', 500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('finance_applications', f, 'createdAt', 'desc', 1500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => [])])
     const u = getState('user') || {}, boss = vis.unrestricted || vis.companyOnly
