@@ -144,7 +144,7 @@ export default async function HrDashboard(container) {
     { const r = staffDocsDue(staffDocs, staff, todayBangkok(), 30)
       if (r.expired.length || r.soon.length) alerts.push({ type: r.expired.length ? 'danger' : 'warning', icon: '📁', nav: '/hr/documents', msg: `เอกสารพนักงาน${r.expired.length ? ` หมดอายุแล้ว ${r.expired.length} ฉบับ` : ''}${r.expired.length && r.soon.length ? ' ·' : ''}${r.soon.length ? ` ใกล้หมดใน 30 วัน ${r.soon.length} ฉบับ` : ''} — ${escHtml(r.labels.slice(0, 3).join(', '))}` }) }
     // (v1.0.3027) ข้อมูลพนักงานไม่ครบ (staff_pii อ่านได้เฉพาะ HR/การเงิน/ผู้จัดการ — อ่านไม่ได้ = ตรวจแค่วันเริ่มงาน)
-    if (gapInfo?.list.length) alerts.push({ type: 'warning', icon: '🪪', nav: '/hr/staff', msg: `ข้อมูลพนักงานไม่ครบ ${gapInfo.list.length} คน — ${Object.entries(gapInfo.counts).map(([k, n]) => `ไม่มี${k} ${n}`).join(' · ')} (ใช้ยื่นภาษี/ประกันสังคม/โอนเงินเดือน)` })
+    if (gapInfo?.list.length) alerts.push({ type: 'warning', icon: '🪪', nav: '/hr/staff', msg: `ข้อมูลพนักงานไม่ครบ ${gapInfo.list.length} คน — ${Object.entries(gapInfo.counts).map(([k, n]) => `ไม่มี${k} ${n}`).join(' · ')} (ใช้ยื่นภาษี/ประกันสังคม/โอนเงินเดือน) · กรอกทีเดียวทุกคนได้ที่ 📥 กรอกจาก Excel ในหน้าพนักงาน` })
     // (v1.0.3039) ธันวาคม: ใครยังเหลือพักร้อนปีนี้ (ใช้ก่อน 31/12 หรือยกไปตามนโยบาย)
     if (todayBangkok().slice(5, 7) === '12') {
       try {
