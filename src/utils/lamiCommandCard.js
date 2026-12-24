@@ -1009,6 +1009,10 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.hotBySellerAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'finpay') { // (v1.0.2909)
     res = (await import('./finPayDoc.js')).finPayAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), today)
+  } else if (['usedcars', 'commrule', 'referpay', 'referrank'].includes(spec.kind)) { // (v1.0.2959)
+    const m = await import('./moreAsk.js'), [col, by] = { usedcars: ['used_cars', 'date'], commrule: ['commission_rules', 'name'] }[spec.kind] || ['referrals', 'submitDate'], rows = await listDocs(col, f, by, 'desc', 1000).catch(() => [])
+    res = spec.kind === 'usedcars' ? m.usedCarsAnswer(rows, { today, month: !!spec.month }) : spec.kind === 'commrule' ? m.commRuleAnswer(rows, { units: spec.units || 0 })
+      : spec.kind === 'referrank' ? m.referRankAnswer(rows) : m.referPayAnswer(rows, await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []))
   } else if (spec.kind === 'pdi') {
     res = oq.pdiAnswer(await listDocs('pdi', f, 'startDate', 'desc', 300).catch(() => []), { today })
   } else if (spec.kind === 'stale') {
@@ -1403,7 +1407,7 @@ export async function loadTeamBrief(q, customersPromise) {
 // (v1.0.1513) คำสั่งที่เอ่ยชื่อลูกค้าชัดเจน ("มานะไม่สนใจแล้ว" / "มานะเป็น hot" / "ย้ายมานะให้วิภา") ต้องได้ปุ่ม ✅ ทำเลย
 // ก่อนคำตอบสรุป (เดิมไปตอบรายการเสียดีล / รายชื่อ hot ทั้งร้าน) · คืน [] ถ้าไม่ใช่
 // (v1.0.1528) + log: "มานะมาโชว์รูมแล้ว" / "มานะทดลองขับแล้ว" / "โทรหามานะแล้ว" (เดิมไปตอบรายการนัดโชว์รูม/ลองขับวันนี้)
-const PRIORITY_CMDS = new Set(['claimreq', 'handoff', 'svcset', 'bkcar', 'bkgift', 'remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive'])
+const PRIORITY_CMDS = new Set(['claimreq', 'handoff', 'svcset', 'bkcar', 'bkgift', 'remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive', 'deliv'])
 // (v1.0.2942) ถามเรื่องเดียวของลูกค้าที่มีจริง ("มาลีรายได้เท่าไหร่" / "ประกันมาลีหมดเมื่อไหร่") → ตอบเรื่องลูกค้าก่อนคำตอบภาพรวมร้าน
 const CUST_FIRST = new Set(['job', 'insurance', 'td', 'service', 'budget', 'address', 'email', 'birthday', 'line', 'source', 'rival', 'discreq', 'match', 'idexp', 'price', 'plate'])
 export async function askedOfCustomer(q, customersPromise) {

@@ -161,7 +161,7 @@ function storyNote(s, hits) {
   // (v1.0.2915) "มาลีเปลี่ยนเป็นตัวท็อป" → เปลี่ยนรุ่นย่อยที่สนใจ
   const vw = variantWord(st.rest), was = String(st.c.interestedModel || '').trim()
   if (was && /ท็อป|ทอป|เริ่มต้น|ล่าง|ถูกสุด|แพงสุด|max|plus|lite|pro|long|premium|ultra|standard/i.test(vw)) return [{ kind: 'model', customer: st.c, model: `${was} ${vw}`, label: `🚗 ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')} สนใจ ${was} ${vw}`, desc: `เดิม ${carWanted(st.c)}` }]
-  const slip = /(?:โอน|จ่าย|วาง|ชำระ)\S{0,12}แล้ว/.test(st.rest) && !/ไม่/.test(st.rest)
+  const slip = /(?:โอน|จ่าย|วาง|ชำระ)\S{0,12}แล้ว|(?:วาง|โอน|จ่าย)(?:เงิน)?(?:จอง|มัดจำ|ดาวน์)\s*[\d,]{3,}/.test(st.rest) && !/ไม่/.test(st.rest)
   const cpl = complaintFromStory(st.rest) // (v1.0.2874) เรื่องร้องเรียน → เปิดในหน้าเรื่องร้องเรียนด้วย
   return [{ kind: 'note', story: true, ...(cpl ? { complaint: cpl } : {}), customer: st.c, text: st.rest.slice(0, 300), type: 'internal', label: `📝 จดไว้ที่ ${[st.c.firstName, st.c.lastName].filter(Boolean).join(' ')}`, desc: st.rest.slice(0, 60) + (cpl ? ' · 📢 เปิดเรื่องร้องเรียนให้ด้วย' : slip ? ' · 📸 มีรูปสลิป โยนให้ AI ระบบใส่ในใบจองให้' : /ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ/.test(st.rest) ? ' · ⚠️ โทรดูแลลูกค้าภายในวันนี้' : '') }]
 }

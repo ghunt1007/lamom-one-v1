@@ -12,6 +12,7 @@ import { reviewAskAnswer } from '../src/utils/reviewAsk.js'
 import { custWorkAnswer } from '../src/utils/custWork.js'
 import { stockCountAnswer, demoCarAnswer } from '../src/utils/stockCountAsk.js'
 import { bookingTargets, bookingListIntro, bookingListCommands } from '../src/utils/bookingQuestions.js'
+import * as more from '../src/utils/moreAsk.js'
 import * as oq from '../src/utils/opsQuestions.js'
 import { custGroupAnswer } from '../src/utils/custGroupAsk.js'
 import { oldCarAnswer } from '../src/utils/oldCarAsk.js'
@@ -155,6 +156,11 @@ export const LINE_OPS = {
   tdmodel: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.tdModelAnswer(d.test_drives, { today }) },
   deposits: { cols: B, run: d => oq.depositsAnswer(d.bookings) },
   upgrade: { cols: B, run: (d, o, today) => oq.upgradeAnswer(d.bookings, { today }) },
+  // (v1.0.2959)
+  usedcars: { cols: { used_cars: null }, run: (d, o, today) => more.usedCarsAnswer(d.used_cars, { today, month: !!o.month }) },
+  commrule: { cols: { commission_rules: null }, run: (d, o) => more.commRuleAnswer(d.commission_rules, { units: o.units || 0 }) },
+  referpay: { cols: { referrals: null, bookings: null }, run: d => more.referPayAnswer(d.referrals, d.bookings) },
+  referrank: { cols: { referrals: null }, run: d => more.referRankAnswer(d.referrals) },
   referask: { cols: { ...B, complaints: null }, run: (d, o, today) => oq.referAskAnswer(d.bookings, { today, complainedNames: new Set(d.complaints.map(c => String(c.customerName || c.customer || c.name || '').replace(/\s+/g, '')).filter(Boolean)) }) },
   campaignbest: { cols: B, run: (d, o, today) => oq.campaignBestAnswer(d.bookings, { today }) },
   bookmodel: { cols: B, run: (d, o, today) => oq.bookingsByModelAnswer(d.bookings, { today, model: o.model, period: o.period, color: o.color }) },
