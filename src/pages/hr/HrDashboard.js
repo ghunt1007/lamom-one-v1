@@ -1,6 +1,7 @@
 import { listLive, seedDemoData, updateDocData, readDoc } from '../../core/db.js'
 import { payrollDue, payDueText } from '../../utils/payDue.js'
 import { staffGaps } from '../../utils/staffGaps.js'
+import { staffDocsDue } from '../../utils/staffDocsDue.js'
 import { ssoRegList } from '../../utils/ssoReg.js'
 import { probationList } from '../../utils/probation.js'
 import { showToast } from '../../core/store.js'
@@ -135,11 +136,8 @@ export default async function HrDashboard(container) {
     const due = payrollDue({ staff, records: payrollRecs, today: todayBangkok(), payDay: payCfg?.payDay || 'last' })
     if (due) alerts.unshift({ type: due.daysLeft < 0 ? 'danger' : 'warning', icon: '💰', nav: '/finance/payroll', msg: escHtml(payDueText(due).replace(/^💰 /, '')) + (due.unpaid.length <= 4 ? ` — ${escHtml(due.unpaid.join(', '))}` : '') })
     // (v1.0.3035) เอกสารพนักงานหมดอายุ/ใกล้หมด (30 วัน) — ใบอนุญาตทำงาน ใบขับขี่ สัญญา ฯลฯ
-    { const t = todayBangkok(), lim = new Date(Date.parse(t + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10)
-      const gone = new Set(staff.filter(x => x.status === 'inactive').map(x => `${x.firstName || ''} ${x.lastName || ''}`.trim()))
-      staffDocs = staffDocs.filter(d => !gone.has(String(d.staff || '').trim()))
-      const exp = staffDocs.filter(d => d.expiry && String(d.expiry).slice(0, 10) < t), soon = staffDocs.filter(d => d.expiry && String(d.expiry).slice(0, 10) >= t && String(d.expiry).slice(0, 10) <= lim)
-      if (exp.length || soon.length) alerts.push({ type: exp.length ? 'danger' : 'warning', icon: '📁', nav: '/hr/documents', msg: `เอกสารพนักงาน${exp.length ? ` หมดอายุแล้ว ${exp.length} ฉบับ` : ''}${exp.length && soon.length ? ' ·' : ''}${soon.length ? ` ใกล้หมดใน 30 วัน ${soon.length} ฉบับ` : ''} — ${escHtml([...exp, ...soon].slice(0, 3).map(d => `${d.staff || d.staffName || ''} ${d.name || d.title || ''}`.trim()).join(', '))}` }) }
+    { const r = staffDocsDue(staffDocs, staff, todayBangkok(), 30)
+      if (r.expired.length || r.soon.length) alerts.push({ type: r.expired.length ? 'danger' : 'warning', icon: '📁', nav: '/hr/documents', msg: `เอกสารพนักงาน${r.expired.length ? ` หมดอายุแล้ว ${r.expired.length} ฉบับ` : ''}${r.expired.length && r.soon.length ? ' ·' : ''}${r.soon.length ? ` ใกล้หมดใน 30 วัน ${r.soon.length} ฉบับ` : ''} — ${escHtml(r.labels.slice(0, 3).join(', '))}` }) }
     // (v1.0.3027) ข้อมูลพนักงานไม่ครบ (staff_pii อ่านได้เฉพาะ HR/การเงิน/ผู้จัดการ — อ่านไม่ได้ = ตรวจแค่วันเริ่มงาน)
     if (gapInfo?.list.length) alerts.push({ type: 'warning', icon: '🪪', nav: '/hr/staff', msg: `ข้อมูลพนักงานไม่ครบ ${gapInfo.list.length} คน — ${Object.entries(gapInfo.counts).map(([k, n]) => `ไม่มี${k} ${n}`).join(' · ')} (ใช้ยื่นภาษี/ประกันสังคม/โอนเงินเดือน)` })
     if (activeStaffCount > 0 && paidThisMonth >= activeStaffCount) alerts.push({ type: 'success', icon: '✅', nav: '/finance/payroll', msg: 'จ่ายเงินเดือนเดือนนี้เสร็จแล้ว' })
