@@ -1308,9 +1308,22 @@ export default async function CustomersPage(container) {
         if (miss) { missLine = miss; pre = fd.finAppPrefillFromDoc(c, '', docs.filter(d => d && !d.deleted && d.category === 'customer_doc' && d.status === 'saved' && !d.savedTo?.other).map(d => `${d.title || ''} ${d.summary || ''}`)) }
       }
     } catch { missLine = '' }
+    // (v1.0.2990) ปุ่มก้าวถัดไปปุ่มเดียว (ใบจอง/ใบเสนอ/ยื่นไฟแนนซ์/ขอเอกสาร) จากเอกสารที่ได้แล้ว
+    let work = null, workBtn = ''
+    try {
+      const [{ docWorkRows }, go, apps, quotations, bks] = await Promise.all([import('../../utils/docWork.js'), import('../../utils/docWorkGo.js'), listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300), listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 300), listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000)])
+      const r = docWorkRows({ docs, customers: [c], bookings: bks, apps, quotations }, { today: todayBangkok(), days: 90 })[0]
+      if (r && r.step !== 'wait' && r.step !== 'call') { work = { r, go }; workBtn = go.WORK_BTN[r.step] }
+    } catch { work = null }
     if (!document.getElementById('wk-aidocs')) return
-    box.innerHTML = `${csatLine ? `<div style="color:${csatLow ? 'var(--danger)' : 'var(--text-muted)'};margin-bottom:2px">${escHtml(csatLine)}</div>` : ''}📂 เอกสารที่ได้แล้ว (AI อ่านเข้าแฟ้ม): ${had.map(x => `<span style="display:inline-block;max-width:100%">${escHtml(x.icon)} ${escHtml(x.what)}${x.date ? ` <small>${escHtml(x.date)}</small>` : ''}</span>`).join(' · ')}${missLine ? `<div style="margin-top:4px">${escHtml(missLine)} <button class="btn btn-ghost btn-xs" type="button" id="wk-aidocs-fin">🏦 เปิดใบยื่นไฟแนนซ์</button></div>` : ''}`
+    box.innerHTML = `${csatLine ? `<div style="color:${csatLow ? 'var(--danger)' : 'var(--text-muted)'};margin-bottom:2px">${escHtml(csatLine)}</div>` : ''}📂 เอกสารที่ได้แล้ว (AI อ่านเข้าแฟ้ม): ${had.map(x => `<span style="display:inline-block;max-width:100%">${escHtml(x.icon)} ${escHtml(x.what)}${x.date ? ` <small>${escHtml(x.date)}</small>` : ''}</span>`).join(' · ')}${missLine && work?.r.step !== 'finance' ? `<div style="margin-top:4px">${escHtml(missLine)}${work ? '' : ' <button class="btn btn-ghost btn-xs" type="button" id="wk-aidocs-fin">🏦 เปิดใบยื่นไฟแนนซ์</button>'}</div>` : ''}${work ? `<div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span>👉 ${escHtml(missLine ? work.r.text.replace(/ · เอกสารยังขาด.*$/, '') : work.r.text)}</span><button class="btn btn-primary btn-xs" type="button" id="wk-aidocs-next">${workBtn}</button></div>` : ''}`
     box.style.display = ''
+    document.getElementById('wk-aidocs-next')?.addEventListener('click', () => {
+      const g = work.go.docWorkGo(work.r, { today: todayBangkok(), vehicles: getVehicles(), staff: getSalesStaff(), me: getState('user')?.role === 'sales' ? myName() : '' })
+      if (g.copy) { copyText(g.copy, '📋 คัดลอกแล้ว วางใน LINE ส่งลูกค้าได้เลย'); return }
+      if (g.key) { try { sessionStorage.setItem(g.key, JSON.stringify(g.prefill)) } catch { /* เปิดฟอร์มเปล่า */ } }
+      document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate(g.path)
+    })
     document.getElementById('wk-aidocs-fin')?.addEventListener('click', () => { try { sessionStorage.setItem('lamom_finance_prefill', JSON.stringify(pre || {})) } catch {} document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/finance/application') })
   }
 
