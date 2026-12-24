@@ -2,6 +2,7 @@
 // รวมทุกอย่างที่มี "วันที่ต้องทำ" ในแอปไว้ในปฏิทินเดียว: นัดลูกค้า · ทดลองขับ · ตามลูกค้า · ส่งมอบรถ · ตรวจรถก่อนส่งมอบ ·
 // ไฟแนนซ์ (ส่งเคส/ตามผล/เซ็นสัญญา/หาใหม่) · นัดเข้าศูนย์ · งาน · นัดหมายอื่นๆ — กดรายการเพื่อจดโน้ต/บันทึกการติดตาม/นัดต่อ
 // ข้อมูลอ่านสด (watchDocs) ไม่สร้างข้อมูลซ้ำ ยกเว้น "นัดหมายอื่นๆ" ที่เพิ่มเองในหน้านี้ (calendar_events)
+import { leaveOverlap, overlapText } from '../../utils/leaveOverlap.js'
 import './calendar.css'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { watchDocs, createDoc, updateDocData, softDelete, readDoc } from '../../core/db.js'
@@ -335,6 +336,7 @@ export default async function CalendarPage(container) {
             ${tel.length >= 9 ? `<a class="btn btn-sm btn-secondary" href="tel:${escHtml(tel)}">📞 โทร ${escHtml(it.phone)}</a>` : ''}
             <button type="button" class="btn btn-sm btn-secondary" id="ws-next">📅 นัดต่อ</button>
             ${it.kind === 'event' ? '<button type="button" class="btn btn-sm btn-secondary" id="ws-edit">✏️ แก้ไขนัด</button>' : ''}
+            ${it.kind === 'leave' && it.rec.status === 'pending' && canApproveLeave(it.rec.staff) ? (() => { const deptOf = x => x?.dept || (data.staff || []).find(st => `${st.firstName || ''} ${st.lastName || ''}`.trim() === String(x?.staff || '').trim())?.dept || ''; const t = overlapText(leaveOverlap(it.rec, data.leaves || [], deptOf), deptOf(it.rec)); return t ? `<div style="flex-basis:100%;font-size:0.75rem;color:var(--warning)">${escHtml(t)}</div>` : '' })() : ''}
             ${it.kind === 'leave' && it.rec.status === 'pending' && canApproveLeave(it.rec.staff) ? '<button type="button" class="btn btn-sm btn-success" id="ws-lv-ok">✅ อนุมัติ</button><button type="button" class="btn btn-sm btn-ghost" id="ws-lv-no" style="color:var(--danger)">❌ ไม่อนุมัติ</button>' : ''}
             ${it.nav ? `<button type="button" class="btn btn-sm btn-secondary" id="ws-go">${NAV_LABEL(it.nav)} ›</button>` : ''}
           </div>
