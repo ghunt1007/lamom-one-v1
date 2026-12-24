@@ -1112,7 +1112,8 @@ export const PAGE_COLLECTIONS = {
   "leave_requests",
   "offboarding_staff",
   "staff",
-  "staff_salaries"
+  "staff_salaries",
+  "users"
  ],
  "/b2b/gov-bidding": [
   "gov_bids"
