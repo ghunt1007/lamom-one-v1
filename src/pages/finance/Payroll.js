@@ -482,7 +482,7 @@ export default async function PayrollPage(container) {
       </div>
       ${f.pending ? `<div style="font-size:0.8rem;color:var(--text-muted)">ยังไม่กดจ่าย ${f.pending} คน (ไม่อยู่ในไฟล์)</div>` : ''}
       ${piiOk ? warn(f.missingId, 'เลขบัตรประชาชน') + warn(f.missingBank, 'เลขบัญชี') : '<div style="font-size:0.8rem;color:var(--warning);margin-top:6px">⚠️ ไม่มีสิทธิ์อ่านเลขบัตร/บัญชีพนักงาน — ไฟล์จะมีแค่ชื่อและตัวเลข</div>'}
-      <div style="font-size:0.74rem;color:var(--text-muted);margin-top:8px">ไฟล์ช่วยกรอกเท่านั้น ให้นักบัญชีตรวจก่อนยื่นทุกครั้ง · ยื่นได้ที่ efiling.rd.go.th และ e-service ประกันสังคม</div>`
+      <div style="font-size:0.74rem;color:var(--text-muted);margin-top:8px">ในไฟล์มีแผ่น “บันทึกบัญชี” (เดบิต/เครดิตสรุปเงินเดือน) ด้วย · ไฟล์ช่วยกรอกเท่านั้น ให้นักบัญชีตรวจก่อนยื่นทุกครั้ง · ยื่นได้ที่ efiling.rd.go.th และ e-service ประกันสังคม</div>`
     const foot = document.createElement('div')
     foot.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;margin-top:12px'
     foot.innerHTML = '<button class="btn btn-secondary" id="pf-close">ปิด</button><button class="btn btn-primary" id="pf-dl">📥 ดาวน์โหลด Excel</button>'
@@ -492,6 +492,7 @@ export default async function PayrollPage(container) {
       { name: 'ภ.ง.ด.1', data: f.pnd1 },
       ...(f.sso.length ? [{ name: 'สปส.1-10', data: f.sso }] : []),
       { name: 'โอนเงินเดือน', data: f.bank },
+      { name: 'บันทึกบัญชี', data: f.journal }, // (v1.0.3043) สมุดรายวันสรุปเงินเดือน
     ], `ยื่นรายเดือน_${selectedMonth}.xlsx`))
   }
 

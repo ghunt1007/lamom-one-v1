@@ -26,3 +26,16 @@ describe('buildMonthlyFiling', () => {
     expect(dueDates('2026-12')).toEqual({ pnd1: '07/01/2570', pnd1Online: '15/01/2570', sso: '15/01/2570' })
   })
 })
+
+describe('payroll journal', () => {
+  it('debits equal credits incl. loan and reimbursement', async () => {
+    const { buildMonthlyFiling } = await import('./payrollFiling.js')
+    const f = buildMonthlyFiling({ month: '2026-12', rows: [
+      { id: 'a', name: 'เอ', status: 'paid', base: 30000, ot: 1500, allowance: 5000, deductions: 1000, deduction: 700, ssf: 875, loan: 2000, reimburse: 450 },
+      { id: 'b', name: 'บี', status: 'paid', base: 15000, ssf: 750 },
+    ] })
+    expect(f.balanced).toBe(true)
+    const tot = f.journal[f.journal.length - 1]
+    expect(tot['เดบิต']).toBe(35500 + 15000 + 1625 + 450)
+  })
+})
