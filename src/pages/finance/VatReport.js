@@ -8,7 +8,8 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { getSalesData, listAllDocs } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
-import { exportToExcel } from '../../utils/importExport.js'
+import { exportMultiSheet } from '../../utils/importExport.js'
+import { dueDates } from '../../utils/payrollFiling.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
@@ -47,7 +48,7 @@ const DEMO_INVOICES_IN = [] // (2026-11-02) เอาข้อมูลสมม
 export default async function VatReportPage(container) {
   const myGen = container.__routerGen
   let viewMonth = addMonths(0)
-  let activeTab = 'summary'
+  let activeTab = 'out'
   let allInvoicesOut = []
   let allInvoicesIn = []
   let dataSource = 'demo'
@@ -95,6 +96,8 @@ export default async function VatReportPage(container) {
     const netVat = vatOut - vatIn
     const salesTotal = invoicesOut.reduce((a, i) => a + i.amount, 0)
     const purchaseTotal = invoicesIn.reduce((a, i) => a + i.amount, 0)
+    // (v1.0.3028) ภ.พ.30 ยื่นภายในวันที่ 15 ของเดือนถัดไป (ออนไลน์ถึงวันที่ 23)
+    const vatDue = (() => { const d = dueDates(viewMonth); return { paper: d.sso, online: d.sso.replace(/^15/, '23') } })()
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -107,6 +110,7 @@ export default async function VatReportPage(container) {
           <div class="page-actions">
             <button class="btn btn-secondary btn-xs" id="prev-m-btn">◀</button>
             <button class="btn btn-secondary btn-xs" id="curr-m-btn">เดือนนี้</button>
+            <button class="btn btn-secondary btn-xs" id="next-m-btn" ${viewMonth >= addMonths(0) ? 'disabled' : ''}>▶</button>
             <button class="btn btn-primary" id="export-btn">📤 ส่ง สรรพากร</button>
           </div>
         </div>
@@ -116,7 +120,7 @@ export default async function VatReportPage(container) {
           ${kpi('💰 ภาษีขาออก', formatCurrency(vatOut), 'warning')}
           ${kpi('💸 ภาษีขาเข้า', formatCurrency(vatIn), 'primary')}
           ${kpi('📊 ภาษีสุทธิ', formatCurrency(netVat), netVat >= 0 ? 'danger' : 'success')}
-          ${kpi('📅 กำหนดนำส่ง', '15 เดือนหน้า', 'secondary')}
+          ${kpi('📅 ยื่น ภ.พ.30 ภายใน', `${vatDue.paper}<div style="font-size:0.7rem;font-weight:400;color:var(--text-muted)">ออนไลน์ถึง ${vatDue.online}</div>`, 'secondary')}
         </div>
 
         <!-- VAT summary card -->
@@ -147,8 +151,8 @@ export default async function VatReportPage(container) {
         </div>
 
         ${activeTab === 'out' ? `
-          <div class="card" style="overflow-x:auto">
-            <table style="width:100%;border-collapse:collapse">
+          <div class="card tbl-cards-wrap" style="overflow-x:auto">
+            <table class="tbl-cards" style="width:100%;border-collapse:collapse">
               <thead>
                 <tr style="border-bottom:1px solid var(--border);font-size:0.73rem;color:var(--text-muted)">
                   <th style="padding:8px 14px;text-align:left">เลขที่</th>
@@ -161,11 +165,11 @@ export default async function VatReportPage(container) {
               <tbody>
                 ${invoicesOut.map(i => `
                   <tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
-                    <td style="padding:8px 14px">${i.id}</td>
+                    <td style="padding:8px 14px;font-size:0.74rem;color:var(--text-muted)">${formatDate(i.date)} · ${escHtml(i.id)}</td>
                     <td style="padding:8px 10px">${escHtml(i.customer)}</td>
                     <td style="padding:8px 10px;text-align:center"><span class="badge badge-secondary" style="font-size:0.6rem">${escHtml(i.category)}</span></td>
-                    <td style="padding:8px 10px;text-align:right">${formatCurrency(i.amount)}</td>
-                    <td style="padding:8px 14px;text-align:right;font-weight:700;color:var(--warning)">${formatCurrency(i.vat)}</td>
+                    <td style="padding:8px 10px;text-align:right" data-l="ก่อน VAT">${formatCurrency(i.amount)}</td>
+                    <td style="padding:8px 14px;text-align:right;font-weight:700;color:var(--warning)" data-l="VAT">${formatCurrency(i.vat)}</td>
                   </tr>
                 `).join('')}
                 <tr style="background:var(--surface-2);font-weight:700;font-size:0.82rem">
@@ -176,8 +180,8 @@ export default async function VatReportPage(container) {
             </table>
           </div>
         ` : `
-          <div class="card" style="overflow-x:auto">
-            <table style="width:100%;border-collapse:collapse">
+          <div class="card tbl-cards-wrap" style="overflow-x:auto">
+            <table class="tbl-cards" style="width:100%;border-collapse:collapse">
               <thead>
                 <tr style="border-bottom:1px solid var(--border);font-size:0.73rem;color:var(--text-muted)">
                   <th style="padding:8px 14px;text-align:left">เลขที่</th>
@@ -190,11 +194,11 @@ export default async function VatReportPage(container) {
               <tbody>
                 ${invoicesIn.map(i => `
                   <tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
-                    <td style="padding:8px 14px">${i.id}</td>
+                    <td style="padding:8px 14px;font-size:0.74rem;color:var(--text-muted)">${formatDate(i.date)} · ${escHtml(i.id)}</td>
                     <td style="padding:8px 10px">${escHtml(i.supplier)}</td>
                     <td style="padding:8px 10px;text-align:center"><span class="badge badge-secondary" style="font-size:0.6rem">${escHtml(i.category)}</span></td>
-                    <td style="padding:8px 10px;text-align:right">${formatCurrency(i.amount)}</td>
-                    <td style="padding:8px 14px;text-align:right;font-weight:700;color:var(--primary)">${formatCurrency(i.vat)}</td>
+                    <td style="padding:8px 10px;text-align:right" data-l="ก่อน VAT">${formatCurrency(i.amount)}</td>
+                    <td style="padding:8px 14px;text-align:right;font-weight:700;color:var(--primary)" data-l="VAT">${formatCurrency(i.vat)}</td>
                   </tr>
                 `).join('')}
                 <tr style="background:var(--surface-2);font-weight:700;font-size:0.82rem">
@@ -211,10 +215,22 @@ export default async function VatReportPage(container) {
     container.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { activeTab = b.dataset.t; renderPage() }))
     document.getElementById('prev-m-btn')?.addEventListener('click', () => { const d = new Date(viewMonth+'-01'); d.setUTCMonth(d.getUTCMonth()-1); viewMonth = d.toISOString().slice(0,7); renderPage() })
     document.getElementById('curr-m-btn')?.addEventListener('click', () => { viewMonth = addMonths(0); renderPage() })
+    document.getElementById('next-m-btn')?.addEventListener('click', () => { const d = new Date(viewMonth+'-01'); d.setUTCMonth(d.getUTCMonth()+1); const n = d.toISOString().slice(0,7); if (n <= addMonths(0)) { viewMonth = n; renderPage() } })
     document.getElementById('export-btn')?.addEventListener('click', () => {
-      const outRows = invoicesOut.map(i => ({ 'ประเภท':'ขาออก (ภาษีขาย)', 'เลขที่ใบกำกับ':i.id, 'วันที่':i.date, 'ชื่อผู้ซื้อ':i.customer, 'หมวดหมู่':i.category, 'มูลค่า (บาท)':i.amount, 'VAT 7% (บาท)':i.vat }))
-      const inRows  = invoicesIn.map(i  => ({ 'ประเภท':'ขาเข้า (ภาษีซื้อ)',  'เลขที่ใบกำกับ':i.id, 'วันที่':i.date, 'ชื่อผู้ขาย':i.supplier,  'หมวดหมู่':i.category, 'มูลค่า (บาท)':i.amount, 'VAT 7% (บาท)':i.vat }))
-      exportToExcel([...outRows, ...inRows], `VAT_Report_${viewMonth}.xlsx`, `VAT ${viewMonth}`)
+      // (v1.0.3028) แยกแผ่นแบบรายงานภาษีขาย/ภาษีซื้อ + สรุป ภ.พ.30 · วันที่ DD/MM/YYYY (พ.ศ.) · ตัวเลขจากใบจอง/ใบสั่งซื้อ ให้นักบัญชีเทียบกับใบกำกับภาษีจริง
+      const dmy = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
+      const sorted = a => [...a].sort((x, y) => x.date.localeCompare(y.date))
+      const outRows = sorted(invoicesOut).map((i, n) => ({ 'ลำดับ': n + 1, 'วันที่': dmy(i.date), 'อ้างอิง': i.id, 'ชื่อผู้ซื้อ': i.customer, 'รายการ': i.category, 'มูลค่าสินค้า/บริการ': i.amount, 'ภาษีมูลค่าเพิ่ม': i.vat }))
+      const inRows = sorted(invoicesIn).map((i, n) => ({ 'ลำดับ': n + 1, 'วันที่': dmy(i.date), 'อ้างอิง': i.id, 'ชื่อผู้ขาย': i.supplier, 'รายการ': i.category, 'มูลค่าสินค้า/บริการ': i.amount, 'ภาษีมูลค่าเพิ่ม': i.vat }))
+      const tot = (rows, nameKey) => rows.length ? [...rows, { 'ลำดับ': '', 'วันที่': '', 'อ้างอิง': '', [nameKey]: 'รวม', 'รายการ': '', 'มูลค่าสินค้า/บริการ': rows.reduce((a, r) => a + r['มูลค่าสินค้า/บริการ'], 0), 'ภาษีมูลค่าเพิ่ม': rows.reduce((a, r) => a + r['ภาษีมูลค่าเพิ่ม'], 0) }] : []
+      const summary = [
+        { 'รายการ': 'ยอดขาย (ก่อน VAT)', 'บาท': salesTotal }, { 'รายการ': 'ภาษีขาย', 'บาท': vatOut },
+        { 'รายการ': 'ยอดซื้อ (ก่อน VAT)', 'บาท': purchaseTotal }, { 'รายการ': 'ภาษีซื้อ', 'บาท': vatIn },
+        { 'รายการ': netVat >= 0 ? 'ภาษีที่ต้องชำระ' : 'ภาษีที่ชำระเกิน (ขอคืน/ยกไป)', 'บาท': Math.abs(netVat) },
+        { 'รายการ': `ยื่นภายใน ${vatDue.paper} (ออนไลน์ ${vatDue.online})`, 'บาท': '' },
+        { 'รายการ': 'ตัวเลขจากใบจอง/ใบสั่งซื้อในระบบ — เทียบกับใบกำกับภาษีจริงก่อนยื่น', 'บาท': '' },
+      ]
+      exportMultiSheet([{ name: 'สรุป ภ.พ.30', data: summary }, { name: 'รายงานภาษีขาย', data: tot(outRows, 'ชื่อผู้ซื้อ') }, { name: 'รายงานภาษีซื้อ', data: tot(inRows, 'ชื่อผู้ขาย') }], `VAT_${viewMonth}.xlsx`)
       showToast(`📥 Export VAT Report ${viewMonth} แล้ว`, 'success')
     })
   }
