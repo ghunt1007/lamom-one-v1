@@ -129,6 +129,7 @@ export default async function VehicleReceivingPage(container) {
         <span>💰 ต้นทุน: <strong>${formatCurrency(v.cost)}</strong></span>
         <span>🏢 ${escHtml(v.branch)}</span>
       </div>
+      ${v.damage?.length && v.status !== 'stocked' ? `<div style="font-size:0.78rem;color:var(--danger);margin-bottom:6px;overflow-wrap:anywhere">⚠️ ${escHtml(v.damage.join(', '))}</div>` : ''}
       ${v.status === 'transit' ? `<div style="font-size:0.78rem;color:${isOverdue?'var(--danger)':'var(--text-muted)'}">🚚 ETA: ${formatDate(v.eta)} ${isOverdue?'(เกินกำหนด!)':''}</div>` : ''}
       ${v.status !== 'transit' && v.status !== 'stocked' ? `
         <div style="margin-bottom:8px">
@@ -156,6 +157,7 @@ export default async function VehicleReceivingPage(container) {
         <div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;margin-bottom:12px">
           <strong>${escHtml(carOf(v, true))}</strong> · ${escHtml(v.color)} · ${escHtml(v.vin)}
         </div>
+        ${v.damage?.length ? `<div style="padding:10px;background:var(--danger-dim);border-radius:var(--radius-sm);font-size:0.82rem;margin-bottom:12px;overflow-wrap:anywhere">⚠️ รอย/ของขาดจากใบส่งรถ: ${escHtml(v.damage.join(', '))}</div>` : ''}
         <div style="font-size:0.8rem;font-weight:700;margin-bottom:8px">ตรวจสอบรายการ</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
           ${checkItems.map(([key, label]) => `

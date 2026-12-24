@@ -72,7 +72,7 @@ import {
   docHistMatch,
   mergeImageGroups, mergedName,
   receiptClaim, receiptClaimDup, receiptLine,
-  stockListPlan, stockListLines, receivingRows, stockMatchNotice, targetPlan, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText,
+  stockListPlan, stockListLines, damagePlan, receivingRows, stockMatchNotice, targetPlan, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText,
   docOwnerNotice,
   chatFollowup,
   docPending, docSeen, canReopenDoc, stalePendingIds, stalePatch, isLooseDoc, namedByPhone, lateDocMatches, recentDocCustomers, resultFromHistory,
@@ -1292,6 +1292,15 @@ export default async function DocReaderPage(container) {
           saved.recvIds = []
           for (const row of receivingRows(sp.fresh, { today })) { try { saved.recvIds.push(await createDoc('vehicle_receiving', { ...row, companyId: myEffectiveCompanyId() ?? null })) } catch {} }
           if (saved.recvIds.length) saved.lines.push(`🚚 เพิ่มในรายการรถเข้าแล้ว ${saved.recvIds.length} คัน (รอตรวจ PDI ก่อนเข้าสต็อกขาย) <a data-go="/dms/receiving">เปิดดู</a>`)
+        }
+        // (v1.0.2984) รอย/ของขาดในใบส่งรถ → ใบตรวจ PDI ของคันนั้น
+        if (r.cars.some(c => c.damage?.length)) {
+          try {
+            const dp = damagePlan(r.cars, await listLive('pdi', companyScopeFilters(), 'startDate', 'desc', 300), { today })
+            for (const row of dp.add) (saved.links = saved.links || []).push({ col: 'pdi', id: await createDoc('pdi', { ...row, companyId: myEffectiveCompanyId() ?? null, source: 'ai-doc' }) })
+            for (const u of dp.upd) { await updateDocData('pdi', u.id, { defects: u.defects }); (saved.links = saved.links || []).push({ col: 'pdi', id: u.id, before: { defects: u.before }, patch: { defects: u.defects } }) }
+            if (dp.add.length + dp.upd.length) saved.lines.push(`🔍 จดรอย/ของขาดลงใบตรวจรถแล้ว ${dp.add.length + dp.upd.length} คัน <a data-go="/dms/pdi">เปิดหน้า PDI</a>`)
+          } catch { saved.failed.push('รอยรถในใบตรวจ PDI') }
         }
         let told = 0
         for (const m of sp.matches) {
