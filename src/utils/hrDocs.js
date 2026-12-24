@@ -33,3 +33,31 @@ export function employmentCertBody({ org = {}, staff = {}, withSalary = false, s
 }
 
 export function employmentCertTitle(withSalary) { return withSalary ? 'หนังสือรับรองการทำงานและเงินเดือน' : 'หนังสือรับรองการทำงาน' }
+
+// (v1.0.3075) ประกาศวันหยุดตามประเพณีประจำปี (ม.29 นายจ้างต้องประกาศให้ลูกจ้างทราบล่วงหน้า ≥ 13 วัน/ปี รวมวันแรงงาน)
+// holidays: [{ date, name, type, departments }] เฉพาะปีที่ประกาศ · ไม่นับ type 'special' (กิจกรรม)
+const WD = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์']
+export function holidayNoticeRows(holidays = [], year) {
+  const y = String(year), seen = new Set()
+  return (holidays || [])
+    .filter(h => h && !h.deleted && h.type !== 'special' && String(h.date || '').startsWith(y + '-'))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .filter(h => { const k = String(h.date).slice(0, 10) + '|' + h.name; if (seen.has(k)) return false; seen.add(k); return true })
+    .map(h => {
+      const d = String(h.date).slice(0, 10)
+      const ds = Array.isArray(h.departments) ? h.departments.filter(Boolean) : []
+      return { date: d, weekday: WD[new Date(d + 'T00:00:00Z').getUTCDay()], name: String(h.name || '-'), depts: ds.length ? ds.join(', ') : 'ทุกฝ่าย' }
+    })
+}
+export function holidayNoticeBody({ org = {}, holidays = [], year, today = '' } = {}) {
+  const rows = holidayNoticeRows(holidays, year)
+  const anyDept = rows.some(r => r.depts !== 'ทุกฝ่าย')
+  const tbl = rows.map((r, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${r.weekday} ${thDate(r.date)}</td><td>${escH(r.name)}</td>${anyDept ? `<td>${escH(r.depts)}</td>` : ''}</tr>`).join('')
+  return `<p style="text-indent:2.5em;line-height:1.9;font-size:15px;margin:16px 0">${escH(org.name || 'บริษัท')} ขอประกาศวันหยุดตามประเพณีประจำปี พ.ศ. ${+year + 543} รวม ${rows.length} วัน ดังนี้</p>
+    <table class="doc-table" style="width:100%;border-collapse:collapse;font-size:14px" border="1" cellpadding="6">
+      <thead><tr><th style="width:44px">ลำดับ</th><th>วันที่</th><th>วันหยุด</th>${anyDept ? '<th>ฝ่ายที่หยุด</th>' : ''}</tr></thead>
+      <tbody>${tbl || `<tr><td colspan="${anyDept ? 4 : 3}" style="text-align:center">-</td></tr>`}</tbody>
+    </table>
+    <p style="text-indent:2.5em;line-height:1.9;font-size:15px;margin-top:14px">หากวันหยุดตามประเพณีตรงกับวันหยุดประจำสัปดาห์ของพนักงาน ให้หยุดชดเชยในวันทำงานถัดไป จึงประกาศมาให้ทราบโดยทั่วกัน</p>
+    <p style="text-indent:2.5em;font-size:15px">ประกาศ ณ วันที่ ${thDate(today)}</p>`
+}

@@ -20,3 +20,29 @@ describe('employment certificate (v1.0.3022)', () => {
     expect(h).toContain('ตามคำร้องขอของพนักงาน')
   })
 })
+
+import { holidayNoticeRows, holidayNoticeBody } from './hrDocs.js'
+describe('holiday notice (v1.0.3075)', () => {
+  const H = [
+    { date: '2027-04-13', name: 'วันสงกรานต์', type: 'national' },
+    { date: '2027-01-01', name: 'วันขึ้นปีใหม่', type: 'national' },
+    { date: '2027-01-01', name: 'วันขึ้นปีใหม่', type: 'national' },
+    { date: '2027-02-02', name: 'งานบูธ', type: 'special' },
+    { date: '2027-05-01', name: 'วันแรงงาน', type: 'company', departments: ['ฝ่ายขาย'] },
+    { date: '2026-12-31', name: 'สิ้นปี', type: 'national' },
+  ]
+  it('rows: year only, sorted, no duplicates, no special', () => {
+    const r = holidayNoticeRows(H, 2027)
+    expect(r.map(x => x.name)).toEqual(['วันขึ้นปีใหม่', 'วันสงกรานต์', 'วันแรงงาน'])
+    expect(r[0].weekday).toBe('ศุกร์')
+    expect(r[2].depts).toBe('ฝ่ายขาย')
+  })
+  it('body: BE year, count, dept column only when needed, escapes', () => {
+    const b = holidayNoticeBody({ org: { name: 'บริษัท <ทดสอบ>' }, holidays: H, year: 2027, today: '2026-12-25' })
+    expect(b).toContain('พ.ศ. 2570 รวม 3 วัน')
+    expect(b).toContain('ฝ่ายที่หยุด')
+    expect(b).toContain('&lt;ทดสอบ&gt;')
+    expect(b).toContain('1 มกราคม 2570')
+    expect(holidayNoticeBody({ holidays: H.slice(0, 2), year: 2027 })).not.toContain('ฝ่ายที่หยุด')
+  })
+})

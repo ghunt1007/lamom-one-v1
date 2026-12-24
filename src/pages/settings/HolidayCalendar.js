@@ -14,6 +14,8 @@ import { invalidateHolidays } from '../../utils/holidayCache.js'
 import { HOLIDAY_TYPES, openHolidayForm, deptCheckboxes, bindDeptCheckboxes } from '../../utils/holidayForm.js'
 import { holidayDepts, holidayDeptLabel, traditionalByDept, traditionalCount, TRADITIONAL_MIN } from '../../utils/leavePolicy.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
+import { holidayNoticeRows, holidayNoticeBody } from '../../utils/hrDocs.js'
+import { printDocument, docHeader, docFooter, getOrgInfo } from '../../utils/print.js'
 
 export default async function HolidayCalendarPage(container) {
   const myGen = container.__routerGen
@@ -75,6 +77,7 @@ export default async function HolidayCalendarPage(container) {
             <div class="page-subtitle">ปฏิทินวันหยุด ${year + 543} — โชว์รูม + บริษัท</div>
           </div>
           <div class="page-actions">
+            <button class="btn btn-secondary" id="hol-notice">🖨 ประกาศวันหยุดปี ${year + 543}</button>
             <button class="btn btn-primary" id="add-holiday-btn">+ เพิ่มวันหยุด</button>
           </div>
         </div>
@@ -169,6 +172,17 @@ export default async function HolidayCalendarPage(container) {
         await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
     }))
+    // (v1.0.3075) พิมพ์ประกาศวันหยุดตามประเพณีประจำปี ติดบอร์ด/ส่งพนักงาน
+    document.getElementById('hol-notice')?.addEventListener('click', () => {
+      const nRows = holidayNoticeRows(holidays, year).length
+      if (!nRows) { showToast(`ยังไม่มีวันหยุดปี ${year + 543} — เพิ่มก่อนแล้วค่อยพิมพ์`, 'warning'); return }
+      if (nRows < TRADITIONAL_MIN) showToast(`⚠️ ปี ${year + 543} มี ${nRows} วัน — กฎหมายกำหนดอย่างน้อย ${TRADITIONAL_MIN} วัน (รวมวันแรงงาน)`, 'warning')
+      const html = '<div class="doc">' + docHeader(`ประกาศ เรื่อง วันหยุดตามประเพณี ประจำปี ${year + 543}`, '', formatDate(todayBangkok())) +
+        holidayNoticeBody({ org: getOrgInfo(), holidays, year, today: todayBangkok() }) +
+        '<div class="sign-row" style="margin-top:40px"><div class="sign-box"><div class="sign-line"></div><div class="sign-cap">ผู้มีอำนาจลงนาม</div></div></div>' +
+        docFooter() + '</div>'
+      printDocument(html, { title: `ประกาศวันหยุด ${year + 543}` })
+    })
     document.getElementById('add-holiday-btn')?.addEventListener('click', () => openHolidayForm({ staff, onSaved: loadData }))
     container.querySelectorAll('.edit-btn').forEach(b => b.addEventListener('click', () => {
       const h = holidays.find(x => x.id === b.dataset.id)
