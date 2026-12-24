@@ -61,3 +61,22 @@ export function yearSalaryCert(row, year, pii = {}, existing = null) {
     months: (row.months || []).length,
   }
 }
+
+// (v1.0.3024) ใบแนบ ภ.ง.ด.1ก (สรุปเงินได้ ม.40(1) ทั้งปีรายคน) — ยื่นภายในสิ้น ก.พ. ของปีถัดไป
+// pii = { [staffId]: staff_pii } · คนที่ไม่มีเลขบัตร 13 หลักอยู่ใน missingId · ไฟล์ช่วยกรอก นักบัญชีตรวจก่อนยื่น
+export function buildPnd1Kor(rows, pii = {}, year) {
+  const y = Number(year)
+  const missingId = []
+  const list = (rows || []).filter(r => (Number(r.income) || 0) > 0 || (Number(r.tax) || 0) > 0).map((r, i) => {
+    const p = (pii || {})[r.staffId] || {}
+    const id = String(p.nationalId || '').replace(/\D/g, '')
+    if (id.length !== 13) missingId.push(r.name)
+    return { 'ลำดับ': i + 1, 'เลขประจำตัวผู้เสียภาษี': id, 'ชื่อ-สกุล': r.name, 'ที่อยู่': p.address || '', 'เงินได้ทั้งปี': Math.round((Number(r.income) || 0) * 100) / 100, 'ภาษีที่หักทั้งปี': Math.round((Number(r.tax) || 0) * 100) / 100, 'เงื่อนไข': 1 }
+  })
+  const feb = (y + 1) % 4 === 0 ? 29 : 28
+  return {
+    list, missingId,
+    totals: { income: list.reduce((a, r) => a + r['เงินได้ทั้งปี'], 0), tax: list.reduce((a, r) => a + r['ภาษีที่หักทั้งปี'], 0) },
+    due: `${feb}/02/${y + 1 + 543}`,
+  }
+}

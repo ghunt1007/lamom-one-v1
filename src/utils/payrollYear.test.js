@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { payrollYearSummary, payrollYearDefault, yearSalaryCert } from './payrollYear.js'
+import { payrollYearSummary, payrollYearDefault, yearSalaryCert, buildPnd1Kor } from './payrollYear.js'
 
 describe('payrollYearSummary', () => {
   const recs = [
@@ -37,5 +37,17 @@ describe('yearSalaryCert (v1.0.3010)', () => {
   it('keeps the number and id of a certificate issued before', () => {
     const c = yearSalaryCert(row, 2026, null, { id: 'x9', certNo: 'WHT-2026-0007' })
     expect(c.id).toBe('x9'); expect(c.certNo).toBe('WHT-2026-0007'); expect(c.payeeTaxId).toBe('')
+  })
+})
+
+describe('buildPnd1Kor', () => {
+  it('lists yearly income per person, flags missing ids, due end of Feb next year', () => {
+    const r = buildPnd1Kor([{ staffId: 'a', name: 'เอ', income: 300000, tax: 1200 }, { staffId: 'b', name: 'บี', income: 120000, tax: 0 }, { staffId: 'c', name: 'ซี', income: 0, tax: 0 }], { a: { nationalId: '1-2345-67890-12-3', address: 'กทม' } }, 2026)
+    expect(r.list).toHaveLength(2)
+    expect(r.list[0]['เลขประจำตัวผู้เสียภาษี']).toBe('1234567890123')
+    expect(r.missingId).toEqual(['บี'])
+    expect(r.totals).toEqual({ income: 420000, tax: 1200 })
+    expect(r.due).toBe('28/02/2570')
+    expect(buildPnd1Kor([], {}, 2027).due).toBe('29/02/2571')
   })
 })
