@@ -15,6 +15,7 @@ import { isProgramOwner } from '../../core/hierarchy.js'
 import { genPassword } from '../../utils/secureRandom.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
+import { leftButActive } from '../../utils/leftActive.js'
 import { kpi } from '../../utils/kpiCard.js'
 
 const ROLES = {
@@ -106,6 +107,10 @@ export default async function UserManagementPage(container) {
           </div>
         </div>
         </section>
+        ${(() => { const L = leftButActive(staffList, users); return L.length ? `<div class="card" style="padding:10px 14px;margin:0 0 12px;border:1px solid color-mix(in srgb,var(--danger) 50%,transparent);font-size:0.8rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+          <span>⛔ <b>พนักงานพ้นสภาพแล้ว แต่ยังเข้าระบบได้ ${L.length} คน</b> — ${esc(L.slice(0, 4).map(x => x.name).join(', '))}${L.length > 4 ? ` และอีก ${L.length - 4} คน` : ''} · ควรระงับกันข้อมูลลูกค้า/เงินเดือนรั่ว</span>
+          <button class="btn btn-danger btn-sm" id="left-active-off">⛔ ระงับทั้งหมด</button>
+        </div>` : '' })()}
 
         <div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--primary);font-size:0.78rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
           <span>💡 <b>ทำที่เดียวจบ:</b> จัดการชื่อ/ตำแหน่ง/บริษัท/สิทธิ์ login พร้อมกันได้ในหน้าเดียวที่ <b>Settings &gt; พนักงาน</b> แล้ว (แผง "🔐 สิทธิ์การเข้าใช้งาน" ในฟอร์มแก้ไขพนักงาน) — หน้านี้ยังใช้ดูรายชื่อบัญชีทั้งหมด/เติม companyIds บัญชีเก่าได้ตามปกติ</span>
@@ -229,6 +234,16 @@ export default async function UserManagementPage(container) {
     container.querySelectorAll('.setrole-btn').forEach(b => b.addEventListener('click', () => openAssignRoleForm(b.dataset.uid, b.dataset.name)))
     container.querySelectorAll('.renew-btn').forEach(b => b.addEventListener('click', () => openRenewForm(b.dataset.uid, b.dataset.name)))
     container.querySelectorAll('.resetpw-btn').forEach(b => b.addEventListener('click', () => confirmResetPw(b.dataset.email)))
+    // (v1.0.3079) ระงับบัญชีพนักงานที่พ้นสภาพแล้วทีเดียว
+    document.getElementById('left-active-off')?.addEventListener('click', async e => {
+      const L = leftButActive(staffList, users)
+      if (!L.length || !await confirmDialog({ title: 'ระงับบัญชี', message: `ระงับบัญชีเข้าระบบของ <b>${L.length}</b> คนที่พ้นสภาพแล้ว?<br>${L.map(x => esc(x.name)).join('<br>')}`, confirmText: '⛔ ระงับ', danger: true })) return
+      e.currentTarget.disabled = true
+      let ok = 0
+      for (const x of L) { try { await updateDocData('users', x.uid, { active: false }); ok++ } catch {} }
+      showToast(ok === L.length ? `⛔ ระงับแล้ว ${ok} บัญชี — จะบล็อกการ login ครั้งถัดไป` : `ระงับได้ ${ok}/${L.length} บัญชี (บางบัญชีไม่มีสิทธิ์แก้)`, ok === L.length ? 'success' : 'warning')
+      await loadData()
+    })
     container.querySelectorAll('.toggle-btn').forEach(b => b.addEventListener('click', async () => {
       const nowActive = b.dataset.active !== 'true'
       try {
