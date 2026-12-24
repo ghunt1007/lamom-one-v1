@@ -1,6 +1,8 @@
 import { monthlyWithholding } from '../../utils/withholdingTax.js'
 import { ssoEmployee, ssoMax } from '../../utils/socialSecurity.js'
-import { listDocs, createDoc, updateDocData, setDocData, seedDemoData, getCommissionData, incrementField } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, setDocData, seedDemoData, getCommissionData, incrementField, readDoc } from '../../core/db.js'
+import { isProgramOwner } from '../../core/hierarchy.js'
+import { payDateOf } from '../../utils/payDue.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
@@ -53,6 +55,9 @@ export default async function PayrollPage(container) {
   let selectedMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
   let staffList = DEMO_STAFF_PAY.map(s => ({ ...s }))
   let filterDept = 'all'
+  // (v1.0.3025) วันจ่ายเงินเดือน (settings/payroll.payDay) — ใช้เตือนในหน้า HR และ LINE 09:00
+  let payDay = 'last'
+  try { payDay = (await readDoc('settings', 'payroll'))?.payDay || 'last' } catch {}
   // staffId → Firestore doc id ของ payroll_records เดือนที่กำลังดูอยู่ (มีก็ต่อเมื่อเคยจ่าย/แก้ไขเดือนนี้มาก่อน)
   let payrollDocIds = {}
   // เดิมตอน staff collection ว่าง (ยังไม่มีพนักงานจริง) หน้านี้ fallback ไป DEMO_STAFF_PAY (ST001-ST005 ปลอม)
@@ -228,7 +233,7 @@ export default async function PayrollPage(container) {
     const paidCount = filtered.filter(s => s.status === 'paid').length
     const pendingCount = filtered.filter(s => s.status === 'pending').length
     const [y, m] = selectedMonth.split('-')
-    const monthLabel = `${MONTHS_TH[parseInt(m) - 1]} ${y}`
+    const monthLabel = `${MONTHS_TH[parseInt(m) - 1]} ${Number(y) + 543}`
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -236,7 +241,7 @@ export default async function PayrollPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">💳 Payroll</div>
-            <div class="page-subtitle">รอบเงินเดือน ${monthLabel}${usingDemoStaff ? ' <span style="color:var(--warning);font-size:0.72rem;margin-left:8px">⚠️ ข้อมูลตัวอย่าง — ยังไม่มีพนักงานจริงในระบบ (ปิดปุ่มจ่ายเงินไว้)</span>' : ''}</div>
+            <div class="page-subtitle">รอบเงินเดือน ${monthLabel} · <span title="ใช้เตือนเมื่อใกล้วันจ่ายแต่ยังไม่กดจ่าย">วันจ่าย ${(d => `${d.slice(8, 10)}/${d.slice(5, 7)}`)(payDateOf(selectedMonth, payDay))}</span>${isProgramOwner() ? ' <button class="btn btn-ghost btn-xs" id="pay-day" title="ตั้งวันจ่ายเงินเดือน">✏️</button>' : ''}${usingDemoStaff ? ' <span style="color:var(--warning);font-size:0.72rem;margin-left:8px">⚠️ ข้อมูลตัวอย่าง — ยังไม่มีพนักงานจริงในระบบ (ปิดปุ่มจ่ายเงินไว้)</span>' : ''}</div>
           </div>
           <div class="page-actions">
             <input type="month" class="input" id="pay-month" value="${__escA(selectedMonth)}" style="width:160px">
@@ -388,6 +393,17 @@ export default async function PayrollPage(container) {
     })
 
     document.getElementById('pay-year')?.addEventListener('click', () => openYearSummary())
+    document.getElementById('pay-day')?.addEventListener('click', () => {
+      const { el, close } = openModal({ title: '📅 วันจ่ายเงินเดือน', size: 'sm',
+        body: `<div class="input-group"><label class="input-label">จ่ายทุกเดือนวันที่</label><select class="input" id="pd-day"><option value="last" ${payDay === 'last' ? 'selected' : ''}>วันสุดท้ายของเดือน</option>${Array.from({ length: 31 }, (_, i) => i + 1).map(d => `<option value="${d}" ${String(payDay) === String(d) ? 'selected' : ''}>${d}</option>`).join('')}</select></div><div style="font-size:0.76rem;color:var(--text-muted);margin-top:6px">เดือนที่ไม่มีวันนั้นจะใช้วันสุดท้ายของเดือน · ระบบเตือนในหน้า HR และ LINE 09:00 ตั้งแต่ 3 วันก่อนวันจ่าย ถ้ายังกดจ่ายไม่ครบ</div>`,
+        footer: '<button class="btn btn-secondary" id="pd-no">ยกเลิก</button><button class="btn btn-primary" id="pd-ok">บันทึก</button>' })
+      el.querySelector('#pd-no').addEventListener('click', close)
+      el.querySelector('#pd-ok').addEventListener('click', async () => {
+        const v = el.querySelector('#pd-day').value
+        try { await setDocData('settings', 'payroll', { payDay: v === 'last' ? 'last' : Number(v) }); payDay = v === 'last' ? 'last' : Number(v); showToast('✅ บันทึกวันจ่ายแล้ว', 'success'); close(); renderPage() }
+        catch { showToast('บันทึกไม่สำเร็จ (เฉพาะเจ้าของโปรแกรม)', 'error') }
+      })
+    })
     document.getElementById('pay-filing')?.addEventListener('click', () => openFiling())
     document.getElementById('pay-tax-fix')?.addEventListener('click', async e => {
       const rows = taxMissing(); e.currentTarget.disabled = true

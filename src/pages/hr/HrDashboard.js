@@ -1,4 +1,5 @@
-import { listLive, seedDemoData, updateDocData } from '../../core/db.js'
+import { listLive, seedDemoData, updateDocData, readDoc } from '../../core/db.js'
+import { payrollDue, payDueText } from '../../utils/payDue.js'
 import { ssoRegList } from '../../utils/ssoReg.js'
 import { probationList } from '../../utils/probation.js'
 import { showToast } from '../../core/store.js'
@@ -79,14 +80,16 @@ export default async function HrDashboard(container) {
 
   if (container.__routerGen !== myGen) return
 
-  let staff = [], leaves = [], payrollRecs = [], offboard = []
+  let staff = [], leaves = [], payrollRecs = [], offboard = [], payCfg = null
   const thisMonth = todayBangkok().slice(0, 7)
+  const lastMonth = (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(thisMonth.split('-').map(Number))
   try {
     ;[staff, leaves, payrollRecs] = await Promise.all([
       listLive('staff', companyScopeFilters(), 'startDate', 'asc', 500).catch(() => []),
       listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
-      listLive('payroll_records', [['month', '==', thisMonth]], 'createdAt', 'asc', 500).catch(() => []),
+      listLive('payroll_records', [['month', 'in', [lastMonth, thisMonth]]], 'createdAt', 'asc', 1000).catch(() => []),
     ])
+    payCfg = await readDoc('settings', 'payroll').catch(() => null)
     offboard = await listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200).catch(() => [])
     // softDelete() ไม่ลบเอกสารจริง แค่ตั้ง deleted:true — กรองออกกันพนักงานที่ลบไปแล้วปนในสถิติ HR
     staff = staff.filter(x => !x.deleted)
@@ -121,6 +124,9 @@ export default async function HrDashboard(container) {
     probationList(staff, todayBangkok()).forEach(x => alerts.push(x.passed120
       ? { type: 'warning', icon: '⏳', nav: '/hr/staff', msg: `${escHtml(x.name)} ทำงานครบ 120 วันแล้ว (${dmy(x.day120)}) แต่ยังเป็น "ทดลองงาน" — บรรจุ/อัปเดตสถานะ · ถ้าเลิกจ้างตอนนี้ต้องจ่ายค่าชดเชย 30 วัน` }
       : { type: x.leftDecide < 0 ? 'danger' : 'warning', icon: '⏳', nav: '/hr/staff', msg: `${escHtml(x.name)} ทดลองงานครบ 120 วัน ${dmy(x.day120)} (อีก ${x.left120} วัน) — ${x.leftDecide < 0 ? 'เลยเวลาบอกล่วงหน้า 1 รอบจ่ายแล้ว' : `ควรตัดสินใจภายใน ${dmy(x.decideBy)}`} · ไม่ผ่านต้องแจ้งก่อนครบ 120 วัน ไม่งั้นต้องจ่ายค่าชดเชย` }))
+    // (v1.0.3025) ใกล้/เลยวันจ่ายเงินเดือน แต่ยังไม่กดจ่ายครบ
+    const due = payrollDue({ staff, records: payrollRecs, today: todayBangkok(), payDay: payCfg?.payDay || 'last' })
+    if (due) alerts.unshift({ type: due.daysLeft < 0 ? 'danger' : 'warning', icon: '💰', nav: '/finance/payroll', msg: escHtml(payDueText(due).replace(/^💰 /, '')) + (due.unpaid.length <= 4 ? ` — ${escHtml(due.unpaid.join(', '))}` : '') })
     if (activeStaffCount > 0 && paidThisMonth >= activeStaffCount) alerts.push({ type: 'success', icon: '✅', nav: '/finance/payroll', msg: 'จ่ายเงินเดือนเดือนนี้เสร็จแล้ว' })
     alertsEl.innerHTML = alerts.length
       ? alerts.map(a => `<div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">${a.icon} ${a.msg}</div>`).join('')
