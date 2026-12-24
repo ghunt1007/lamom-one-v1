@@ -242,7 +242,7 @@ describe('LAMI เจาะขั้นเลขตัวถัง/ป้าย�
     expect(parseOpsSpec('คันไหนยังไม่ทำป้ายแดง')).toEqual({ kind: 'prep', focus: 'ทำป้ายแดง' })
     expect(parseOpsSpec('ทำป้ายแดงครบหรือยัง')).toEqual({ kind: 'prep', focus: 'ทำป้ายแดง' })
     expect(parseOpsSpec('ป้ายแดงยังไม่คืนกี่ป้าย')).toEqual({ kind: 'plate' })
-    expect(parseOpsSpec('ป้ายแดงเหลือกี่ป้าย')).toEqual({ kind: 'plate' })
+    expect(parseOpsSpec('ป้ายแดงเหลือกี่ป้าย')).toEqual({ kind: 'redplates' }) // (v1.0.2972) ตอบจำนวนแผ่นที่ว่างจริง
   })
   it('vin focus answer', () => {
     const bk = [...bookings, { id: 'x', status: 'รอส่งมอบ', custName: 'ซ', deliveryDate: '2026-11-30', allocated: 'Y', vin: '' }]

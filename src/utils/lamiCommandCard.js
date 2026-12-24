@@ -666,6 +666,12 @@ export async function loadOpsAnswer(q, customersPromise) {
     const [cs, docs] = await Promise.all([customersPromise || visibleCustomersForCommands(), listDocs('ai_documents', f, 'createdAt', 'desc', 300).catch(() => [])])
     const waits = (await import('./docWait.js')).waitFins(docs, (cs || []).filter(c => mine(c.assignedTo, c)))
     res = finDayAnswer(spec, { bookings: bks.filter(b => mine(b.salesName, b)), apps: apps.filter(a => mine(a.salesperson, a)), waits }, today)
+  } else if (['licexp', 'insured', 'redplates', 'nocost'].includes(spec.kind)) { // (v1.0.2972)
+    const m = await import('./shopLook.js')
+    if (spec.kind === 'licexp') res = m.licExpAnswer((await (customersPromise || visibleCustomersForCommands()) || []).filter(c => mine(c.assignedTo, c)), { today })
+    else if (spec.kind === 'insured') res = m.insuredAnswer(...(await Promise.all([listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => []), listDocs('insurance_policies', [], 'endDate', 'desc', 1000).catch(() => [])])), { today })
+    else if (spec.kind === 'nocost' && !(await import('./managerRole.js')).isManagerRole()) res = { n: 0, text: '🔒 เรื่องต้นทุนรถดูได้เฉพาะเจ้าของหรือผู้จัดการครับ' }
+    else res = m[spec.kind === 'nocost' ? 'noCostAnswer' : 'redPlatesAnswer'](await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), { today })
   } else if (spec.kind === 'giftprep') {
     res = (await import('./giftPrep.js')).giftPrepAnswer(spec, (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), today)
   } else if (spec.kind === 'insoffer') {
