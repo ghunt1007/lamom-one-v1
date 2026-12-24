@@ -17,6 +17,23 @@ const WHEN = '(?:วันไหน|เมื่อไหร่|เมื่อ�
 const YET = '(?:แล้ว)?\\s*(?:หรือ|รึ)?\\s*(?:ยัง|ไหม|มั้ย)'
 const R = (s, topic) => [new RegExp(`^${s}$`), topic]
 const RULES = [
+  // (v1.0.2967) ทำไมยังไม่จอง / ติดอะไรอยู่ / โอกาสปิด / คุ้มไหมที่จะตาม / ควรเสนออะไร → สรุปจากข้อมูลที่มี + สิ่งที่ควรทำก่อน
+  R(`(?:ทำไม|เพราะอะไร)\\s*${LAZY}\\s*(?:ถึง)?\\s*(?:ยัง)?\\s*ไม่\\s*(?:จอง|ซื้อ|ตัดสินใจ|ปิด|เอา)(?:ซักที|สักที|รถ|อีก)*`, 'why'),
+  R(`${LAZY}\\s*(?:ทำไม|เพราะอะไร)\\s*(?:ถึง)?\\s*(?:ยัง)?\\s*ไม่\\s*(?:จอง|ซื้อ|ตัดสินใจ|ปิด|เอา)(?:ซักที|สักที|รถ|อีก)*`, 'why'),
+  R(`${LAZY}\\s*(?:ยัง)?\\s*(?:ติด|ลังเล|กังวล|ห่วง)\\s*(?:เรื่อง|ที่|ตรง)?\\s*(?:อะไร|ไหน|ตรงไหน)(?:อยู่|บ้าง)*`, 'why'),
+  R(`(?:โอกาส|เปอร์เซ็นต์)\\s*(?:ปิด|ซื้อ|จอง|ปิดการขาย)(?:ได้)?\\s*(?:ของ)?\\s*${LAZY}\\s*(?:มี)?\\s*(?:กี่\\s*(?:%|เปอร์เซ็นต์|เปอร์เซนต์)|แค่ไหน|เท่าไหร่|เท่าไร|มากไหม|เยอะไหม)`, 'why'),
+  R(`${LAZY}\\s*(?:มี)?\\s*(?:โอกาส|แนวโน้ม)\\s*(?:จะ)?\\s*(?:ปิด|ซื้อ|จอง|ปิดการขาย)?(?:ได้)?\\s*(?:ไหม|มั้ย|แค่ไหน|กี่\\s*(?:%|เปอร์เซ็นต์|เปอร์เซนต์)|เท่าไหร่)`, 'why'),
+  R(`${LAZY}\\s*(?:จะ|น่า)\\s*(?:ซื้อ|จอง|ปิด)\\s*(?:จริง|ได้)?\\s*(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า)`, 'why'),
+  R(`${LAZY}\\s*(?:คุ้ม|น่า|ควร)\\s*(?:ค่า)?\\s*(?:ไหม|มั้ย)?\\s*(?:ที่)?\\s*(?:จะ)?\\s*ตาม\\s*(?:ต่อ)?\\s*(?:ไหม|มั้ย|หรือเปล่า)?`, 'why'),
+  R(`(?:ควร|ต้อง|จะ)?\\s*(?:เสนอ|ปิดการขาย|ปิด)\\s*(?:อะไร|ยังไง|อย่างไร|ไง)\\s*(?:ดี)?\\s*(?:ให้|กับ)?\\s*${LAZY}\\s*(?:ดี)?`, 'why'),
+  R(`${LAZY}\\s*(?:ควร|จะ|ต้อง)\\s*(?:ปิดการขาย|ปิด|เสนอ)\\s*(?:อะไร|ยังไง|อย่างไร|ไง)\\s*(?:ดี|ต่อ)*`, 'why'),
+  // ซื้อสดหรือผ่อน · มากับใคร/สะดวกกี่โมง/ตัดสินใจเมื่อไหร่ (อยู่ในโน้ต) · เทียบรุ่นไหน · มีรถกี่คัน
+  R(`${LAZY}\\s*(?:จะ)?\\s*(?:ซื้อ|เอา|ออก)?\\s*(?:เงิน)?สด\\s*(?:หรือ|รึ)\\s*(?:จะ)?\\s*(?:ผ่อน|จัด|ไฟแนนซ์|เปล่า)`, 'paytype'),
+  R(`${LAZY}\\s*(?:จะ)?\\s*(?:ผ่อน|จัดไฟแนนซ์)\\s*(?:หรือ|รึ)\\s*(?:จะ)?\\s*(?:ซื้อ)?(?:เงิน)?สด`, 'paytype'),
+  R(`${LAZY}\\s*(?:จะ)?\\s*ซื้อ(?:เงิน)?สด\\s*(?:ไหม|มั้ย|ใช่ไหม)`, 'paytype'),
+  R(`${LAZY}\\s*(?:มากับใคร|มากี่คน|(?:สะดวก|ว่าง|รับสาย)\\s*(?:คุย|โทร|รับสาย|ให้โทร)?\\s*(?:กี่โมง|ตอนไหน|ช่วงไหน|เวลาไหน|เมื่อไหร่|วันไหน)|(?:จะ)?\\s*ตัดสินใจ\\s*(?:ได้)?\\s*(?:เมื่อไหร่|วันไหน|ตอนไหน)|ขออะไรเพิ่ม(?:บ้าง)?)`, 'notes'),
+  R(`${LAZY}\\s*(?:กำลัง)?\\s*(?:เทียบ|เปรียบเทียบ)\\s*(?:อยู่)?\\s*(?:กับ)?\\s*(?:รถ)?\\s*(?:รุ่น|ยี่ห้อ|คัน|ตัว)\\s*(?:ไหน|อะไร)(?:อยู่|บ้าง)*`, 'rival'),
+  R(`${LAZY}\\s*(?:ตอนนี้)?\\s*มีรถ\\s*(?:อยู่|แล้ว|เก่า|เดิม)*\\s*(?:กี่คัน|หรือยัง|ไหม)`, 'old'),
   // (v1.0.2954) งวดแรก/เลขสัญญา (จากสัญญาเช่าซื้อที่โยนให้อ่าน)
   R(`(?:ค่างวด|ผ่อน)?\\s*งวดแรก\\s*(?:ของ)?\\s*${LAZY}\\s*(?:จ่าย|ครบกำหนด|เริ่ม)?\\s*${WHEN}`, 'firstdue'),
   R(`${LAZY}\\s*(?:จ่าย|ผ่อน|เริ่ม)*\\s*(?:ค่า)?งวดแรก\\s*${WHEN}`, 'firstdue'),
@@ -185,6 +202,30 @@ function fromQuote(topic, quotes) {
   return ''
 }
 
+/** (v1.0.2967) ลูกค้าคนนี้ติดอะไรอยู่ → สรุปจากข้อมูลจริงในระบบ (ไม่เดาเปอร์เซ็นต์) + สิ่งที่ควรทำก่อน 1 อย่าง */
+function whyLine({ c, bk, quotes, drives, notes, neg, rivalText, today }) {
+  const who = String(c.firstName || 'ชื่อ').trim()
+  if (bk) { const nx = bookingNextStep(bk, today); return `📝 จองแล้ว ${carOf(bk) || ''}${bk.status ? ` · ${bk.status}` : ''}${nx?.text ? `\n👉 ขั้นต่อไป: ${nx.text}` : ''}`.replace(/ {2,}/g, ' ') }
+  const car = String(c.interestedModel || '').match(/[SLE]\d{2}/i)?.[0]?.toUpperCase() || ''
+  const q = (quotes || []).filter(x => x && !x.deleted).sort((x, y) => day(y.createdDate).localeCompare(day(x.createdDate)))[0]
+  const drove = (drives || []).filter(x => ['done', 'completed'].includes(x.status)), soon = (drives || []).find(x => ['scheduled', 'confirmed'].includes(x.status) && day(x.date) >= today)
+  const d = day(c.lastContactAt), ago = d && today ? Math.round((Date.parse(today) - Date.parse(d)) / 864e5) : null
+  const note = (notes || []).filter(x => x && !x.deleted && String(x.text || '').trim()).sort((x, y) => String(y.time || '').localeCompare(String(x.time || '')))[0]
+  const cut = t => { const x = String(t).replace(/\s+/g, ' ').trim(); return x.length > 90 ? x.slice(0, 90) + '…' : x }
+  const facts = [
+    q ? quoteStatusLine(quotes) : '🧾 ยังไม่เคยได้ใบเสนอราคา',
+    drove.length ? '🚗 ลองขับแล้ว' : soon ? `🚗 นัดลองขับ ${dmy(day(soon.date))}` : '🚗 ยังไม่เคยลองขับ',
+    negLine(neg), rivalText && `🥊 ${String(rivalText).replace(/^🥊\s*/, '')}`,
+    note ? `📝 จดล่าสุด: ${cut(note.text)}` : '',
+    ago == null ? '📞 ยังไม่เคยบันทึกการคุย' : ago > 0 ? `📞 คุยล่าสุด ${ago} วันก่อน` : '📞 คุยล่าสุดวันนี้',
+  ].filter(Boolean)
+  const act = !q || q.status === 'rejected' ? `ทำใบเสนอให้เห็นตัวเลขจริง พิมพ์: ทำใบเสนอให้ ${who}${car ? ` ${car}` : ''}`
+    : q.status === 'draft' ? `ใบเสนอยังไม่ได้ส่งให้ลูกค้า พิมพ์: ลิงก์ใบเสนอ ${who}`
+      : ago == null || ago >= 3 ? `โทรถามเรื่องใบเสนอที่ส่งไป แล้วจดผล พิมพ์: จด ${who} ตามด้วยสิ่งที่ลูกค้าบอก`
+        : !drove.length && !soon ? `ชวนมาลองขับ พิมพ์: นัดลองขับ ${who} พรุ่งนี้ 10:00`
+          : rivalText ? 'เทียบใบเสนอร้านอื่นให้ลูกค้าดูทีละข้อ' : `ถามตรงๆ ว่ายังติดเรื่องอะไร แล้วจดไว้ พิมพ์: จด ${who} ตามด้วยสิ่งที่ลูกค้าบอก`
+  return ['🧭 ยังไม่จอง เท่าที่มีในระบบ', ...facts.map(f => `• ${f}`), `👉 ทำก่อน: ${act}`].join('\n')
+}
 /** บรรทัดคำตอบตรงคำถาม · c = ลูกค้า · b = ใบจองล่าสุด · quotes = ใบเสนอราคาของลูกค้า · policies = ประกันของลูกค้า ('' = ไม่มีอะไรจะตอบเพิ่ม) */
 // (v1.0.2944) ยังไม่มีของแถมในใบ → ชี้ไปดูว่าโปรของรุ่นนั้นให้อะไรได้
 const giftTip = (c, bk) => { const m = String(bk?.model || c?.interestedModel || '').match(/[SLE]\d{2}/i)?.[0]; return m ? `\n🎯 ดูว่าให้อะไรได้: โปร ${m.toUpperCase()}` : '' }
@@ -194,6 +235,13 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   const gone = bk && GONE.includes(bk.status) ? ` (ใบนี้${bk.status}แล้ว)` : ''
   if (topic === 'seller') return `👤 ผู้ดูแล: ${String(c.assignedTo || '').trim() || 'ยังไม่มี'}${bk?.salesName && String(bk.salesName).trim() !== String(c.assignedTo || '').trim() ? ` · เซลส์ในใบจอง: ${bk.salesName}` : ''}`
   if (topic === 'match') return matchText
+  if (topic === 'why') return whyLine({ c, bk: gone ? null : bk, quotes, drives, notes, neg, rivalText, today })
+  if (topic === 'paytype') { // (v1.0.2967)
+    if (bk && !gone) return isCashBooking(bk) ? '💵 ซื้อสด (ตามใบจอง)' : `🏦 ผ่อน${bk.financeCo ? ` · ${bk.financeCo}` : ''} (ตามใบจอง)`
+    const q = (quotes || []).filter(x => x && !x.deleted && x.status !== 'rejected').sort((x, y) => day(y.createdDate).localeCompare(day(x.createdDate)))[0]
+    if (!q) return '💵 ยังไม่รู้ว่าซื้อสดหรือผ่อน — ลูกค้าบอกแล้วจดได้ พิมพ์: จด ชื่อ ซื้อสด'
+    return `${/cash|สด/i.test(String(q.payType || '')) ? '💵 ขอราคาแบบซื้อสด' : `🏦 ขอราคาแบบผ่อน${n(q.monthlyPayment) ? ` ${baht(q.monthlyPayment)}/เดือน` : ''}`} (ตามใบเสนอล่าสุด · ยังไม่จอง)`
+  }
   if (topic === 'budget') return n(c.budget) ? `💵 งบ ${baht(c.budget)}` : '💵 ยังไม่มีงบในระบบ — พิมพ์บอกได้ เช่น "วิภางบ 8 แสน"'
   if (topic === 'want') { const w = [c.interestedVariant || c.interestedModel, c.interestedColor && `สี${String(c.interestedColor).replace(/^สี/, '')}`].filter(Boolean).join(' · '); return w ? `🚗 สนใจ ${w}${bk && !gone && carOf(bk) ? ` · จองแล้ว ${carOf(bk)}` : ''}` : bk && !gone && carOf(bk) ? `🚗 จอง ${carOf(bk)}` : '🚗 ยังไม่ระบุรุ่นที่สนใจ' }
   if (topic === 'job') { const w = [String(c.occupation || '').trim(), n(c.monthlyIncome) ? `รายได้ ${baht(c.monthlyIncome)}/เดือน` : '', n(c.monthlyDebt) ? `ผ่อนอย่างอื่นอยู่ ${baht(c.monthlyDebt)}/เดือน` : ''].filter(Boolean).join(' · '); return w ? `💼 ${w}` : '💼 ยังไม่มีอาชีพ/รายได้ในระบบ — โยนรูปสลิปเงินเดือนให้ AI ระบบเติมให้เอง' }
