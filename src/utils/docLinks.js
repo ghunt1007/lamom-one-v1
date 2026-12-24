@@ -110,6 +110,8 @@ export const DOC_LINKS = {
     data: (x, c) => x.kind === 'gov'
       ? { project: x.project || `${x.company} จัดซื้อ ${x.model || 'รถ'} ${x.units} คัน`, agency: x.company, budget: x.budget || x.unitPrice * x.units, deadline: x.due || addDays(c.today, 30), status: 'watching', docs: [false, false, false, false, false, false], ourBid: 0, note: join(x.need, x.contact && `ติดต่อ ${x.contact} ${x.phone}`) }
       : { company: x.company, contact: x.contact, phone: x.phone, units: x.units, model: x.model || 'ยังไม่ระบุรุ่น', unitPrice: x.unitPrice || (x.budget ? Math.round(x.budget / x.units) : 0), discount: 0, status: 'prospect', delivery: x.delivery, sales: c.by || 'ทีมขาย', notes: join(x.project, x.need, x.due && `ส่งใบเสนอภายใน ${dmy(x.due)}`) },
+    // (v1.0.2999) เอกสารฉบับแก้ไข → แก้ของเดิม (เดิมข้ามเพราะซ้ำ)
+    upd: (x, o) => x.kind === 'gov' ? (o.status === 'watching' ? onlyNew({ deadline: x.due, budget: x.budget }, o) : {}) : { ...onlyNew({ delivery: x.delivery, unitPrice: x.unitPrice }, o), ...blanks({ contact: x.contact, phone: x.phone }, o) },
     same: (x, o) => x.kind === 'gov' ? key(o.project) === key(x.project) || (!!o.agency && key(o.agency) === key(x.company) && o.deadline === x.due) : key(o.company) === key(x.company) && key(o.model) === key(x.model) && Number(o.units) === x.units && !['won', 'lost'].includes(o.status),
     next: ([x]) => x.kind === 'gov' ? null : { label: '📄 ออกใบเสนอราคาองค์กร', corp: true, go: '/b2b/quotes?new=1' },
     tasks: (x, c) => [task(`ส่งใบเสนอราคา ${x.company} (${x.model || 'รถ'} ${x.units} คัน)`, x.due && x.due >= c.today ? x.due : addDays(c.today, 1), c.by, join(x.contact, x.phone, x.need))],
@@ -139,6 +141,7 @@ export const DOC_LINKS = {
     next: rows => ({ label: '✍️ เขียนโพสต์ชวนมางาน', social: eventInvite(rows[0]), go: '/marketing/social' }),
     copy: rows => eventInvite(rows[0]), copyLabel: '📋 คัดลอกข้อความชวนลูกค้า',
     tasks: (x, c) => { const d = addDays(x.startDate, -3); return (x.endDate || x.startDate) < c.today ? [] : [task(`เตรียมงาน ${x.title} (รถโชว์ ป้าย โบรชัวร์ QR ลีด)`, d > c.today ? d : c.today, c.by, join(x.venue, x.models && `รถ ${x.models}`, x.staff.length && `ทีม ${x.staff.join(', ')}`))] },
+    upd: (x, o) => ['done', 'cancelled'].includes(o.status) ? {} : { ...onlyNew({ endDate: x.endDate, startTime: x.startTime, endTime: x.endTime, venue: x.venue, budget: x.budget, models: x.models }, o), ...(x.staff.some(n => !(o.staff || []).includes(n)) ? { staff: [...new Set([...(o.staff || []), ...x.staff])] } : {}) },
     same: (x, o) => o.startDate === x.startDate && (key(o.title) === key(x.title) || (!!x.venue && key(o.venue) === key(x.venue))),
   },
   content_plan: {
@@ -150,6 +153,7 @@ export const DOC_LINKS = {
     block: x => x.date ? '' : `${x.title}: ไม่เห็นวันที่จะโพสต์`,
     col: () => 'content_calendar', page: () => '/marketing/content',
     data: x => ({ title: x.title, type: x.type, platforms: x.platforms.length ? x.platforms : [x.type === 'reel' ? 'tiktok' : 'facebook'], status: x.done ? 'published' : 'planned', publishDate: x.date, time: x.time, author: x.author || 'ทีมการตลาด', caption: x.caption, tags: x.tags, views: 0, likes: 0, shares: 0 }),
+    upd: (x, o) => o.status === 'published' ? {} : { ...onlyNew({ time: x.time }, o), ...blanks({ caption: x.caption }, o), ...(x.done ? { status: 'published' } : {}) },
     same: (x, o) => o.publishDate === x.date && key(o.title) === key(x.title),
     more: (x, c, rows, i) => i ? '' : '💬 ถามได้เลย: วันนี้ต้องโพสต์อะไร',
   },
@@ -196,7 +200,10 @@ export const DOC_LINKS = {
     block: x => x.expiry ? '' : 'ไม่เห็นวันหมดอายุ — เพิ่มเองในหน้าใบอนุญาต',
     col: () => 'licenses', page: () => '/dms/licenses',
     data: (x, c) => ({ name: x.name, issuer: x.issuer, no: x.no, issue: x.issue || c.today, expiry: x.expiry, renewDays: 60, status: 'ok', dept: x.dept || '-' }),
-    same: (x, o) => o.expiry === x.expiry && (key(o.name) === key(x.name) || (!!x.no && key(o.no) === key(x.no))),
+    // ใบต่ออายุ = แก้วันหมดของใบเดิม (เดิมเพิ่มใบใหม่ ใบเก่าจึงยังเตือนว่าใกล้หมด)
+    upd: (x, o) => x.expiry > String(o.expiry || '') ? { expiry: x.expiry, status: 'ok', ...onlyNew({ issue: x.issue, no: x.no, issuer: x.issuer }, o) } : {},
+    doneText: n => `🔄 ต่ออายุใบอนุญาตที่มีอยู่แล้ว ${n} ใบ`,
+    same: (x, o) => (!!x.no && key(o.no) === key(x.no)) || (key(o.name) === key(x.name) && (o.expiry === x.expiry || !x.no || !o.no)),
   },
   vendor_bill: {
     icon: '🧮', label: 'บิลรอจ่าย / ใบเสนอราคาจากผู้ขาย', to: 'หน้าใบสั่งซื้อ PO (รออนุมัติ) + เตือนวันครบกำหนดจ่าย',
@@ -220,6 +227,7 @@ export const DOC_LINKS = {
     col: () => 'service_appointments', page: x => '/service/appointment' + (x.date ? '?date=' + x.date : ''),
     copy: (rows, c) => rows.length === 1 && rows[0].date >= (c.today || '') ? serviceConfirm(rows[0]) : '', copyLabel: '📋 คัดลอกข้อความยืนยันนัด',
     data: x => ({ custName: x.custName, date: x.date, time: x.time || '09:00', phone: x.phone, model: x.model, plate: x.plate, type: x.type, tech: '', km: x.km, note: x.note, status: 'scheduled' }),
+    upd: (x, o) => ['done', 'completed'].includes(o.status) ? {} : { ...onlyNew({ time: x.time, km: x.km }, o), ...blanks({ phone: x.phone, plate: x.plate, model: x.model }, o) },
     same: (x, o) => o.date === x.date && !['cancelled'].includes(o.status) && (key(o.custName) === key(x.custName) || (!!x.plate && plateOf(o.plate) === plateOf(x.plate))),
   },
   accident_claim: {
@@ -230,6 +238,7 @@ export const DOC_LINKS = {
     line: x => join(`🚨 ${x.customer || x.plate}`, [x.model, x.customer && x.plate].filter(Boolean).join(' '), x.insurer, x.claimNo && `เลขเคลม ${x.claimNo}`, x.note),
     col: () => 'insurance_claims', page: () => '/insurance/claims',
     data: (x, c) => ({ customer: x.customer || x.plate, plate: x.plate || '—', model: x.model || '—', type: x.type, insurer: x.insurer || '—', claimNo: x.claimNo, status: 'reported', estimate: x.estimate, approved: 0, reported: x.date || c.today, note: join(x.note, x.claimNo && `เลขเคลม ${x.claimNo}`) }),
+    upd: (x, o) => ['approved', 'paid', 'closed', 'rejected'].includes(o.status) ? {} : { ...onlyNew({ estimate: x.estimate }, o), ...blanks({ claimNo: x.claimNo, insurer: x.insurer, plate: x.plate, model: x.model }, o) },
     same: (x, o, c) => x.claimNo ? key(o.claimNo) === key(x.claimNo) || key(o.note).includes(key(x.claimNo)) : o.reported === (x.date || c.today) && ((!!x.plate && plateOf(o.plate) === plateOf(x.plate)) || key(o.customer) === key(x.customer)),
   },
   recall_notice: {
@@ -255,6 +264,8 @@ export const DOC_LINKS = {
     cols: ['holidays'], // (v1.0.2998) ไม่นับวันที่ฝ่ายนั้นหยุดอยู่แล้ว
     col: () => 'leave_requests', page: () => '/hr/leave',
     data: (x, c) => ({ staff: staffName(findStaff(x.staff, c.staff)), type: x.type, from: x.from, to: x.to, days: leaveDays(x, c), dept: String(findStaff(x.staff, c.staff).dept || '').trim(), reason: x.reason || (x.medical ? 'ลาป่วย (มีใบรับรองแพทย์)' : LEAVE_LABEL[x.type]), status: 'pending', approvedBy: null, byUid: c.byUid || '', viaDoc: true }),
+    // แก้ใบลาได้เฉพาะ HR/ผู้จัดการ → บอกให้รู้ว่าวันไม่ตรงกับใบที่ยื่นไว้
+    more: (x, c) => { const o = (c.existing?.leave_requests || []).find(l => l && !l.deleted && DOC_LINKS.leave_form.same(x, l, c)); return o && (o.from !== x.from || (o.to || o.from) !== x.to) ? [`ℹ️ มีใบลา ${dmy(o.from)}${o.to && o.to !== o.from ? ` – ${dmy(o.to)}` : ''} อยู่แล้ว — วันในเอกสารไม่ตรงกัน ให้ HR หรือผู้จัดการแก้ในหน้าใบลา`] : [] },
     same: (x, o, c) => key(o.staff) === key(staffName(findStaff(x.staff, c.staff))) && o.from <= x.to && o.to >= x.from && !['rejected', 'cancelled'].includes(o.status),
     notify: (x, c) => ({ type: 'hr', title: `🏖️ ใบลารออนุมัติ: ${staffName(findStaff(x.staff, c.staff)) || x.staff}`, body: join(LEAVE_LABEL[x.type], `${dmy(x.from)}${x.to !== x.from ? ` – ${dmy(x.to)}` : ''}`, `${leaveDays(x, c)} วัน`, `ปีนี้${LEAVE_LABEL[x.type]}ไปแล้ว ${leaveUsed(x, c)} วัน`), link: '/hr/leave', roles: ['hr', 'manager'] }),
   },
@@ -295,6 +306,8 @@ export const DOC_LINKS = {
     block: (x, c) => findStaff(x.staff, c.staff) ? '' : `ไม่พบพนักงานชื่อ "${x.staff}"`,
     col: () => 'shift_schedules', page: () => '/hr/shift',
     data: (x, c) => ({ staffId: findStaff(x.staff, c.staff).id, date: x.date, shift: x.shift }),
+    upd: (x, o) => o.shift === x.shift ? {} : { shift: x.shift },
+    doneText: n => `🔄 เปลี่ยนกะที่ลงไว้ให้ตรงตารางใหม่ ${n} ช่อง`,
     same: (x, o, c) => o.date === x.date && o.staffId === findStaff(x.staff, c.staff)?.id,
   },
   // (v1.0.2904)
@@ -644,6 +657,8 @@ function taxWho(x, c) {
 }
 const carByVin = (v, list = []) => (list || []).find(b => b && !b.deleted && vin(b.vin).length >= 8 && vin(b.vin).endsWith(v.slice(-8))) || null
 // เฉพาะช่องที่ค่าใหม่ใช้ได้และต่างจากเดิม
+const NIL = ['', '-', '—']
+const blanks = (next, old) => Object.fromEntries(Object.entries(next).filter(([k, v]) => v && NIL.includes(String(old[k] ?? '').trim())))
 const onlyNew = (next, old, ok = (a, b) => a !== b) => Object.fromEntries(Object.entries(next).filter(([k, v]) => v && ok(v, old[k] || (typeof v === 'number' ? 0 : ''))))
 const carName = x => `${[x.model, x.variant].filter(Boolean).join(' ')}${x.color ? ` สี${x.color}` : ''}`
 const bkName = b => String(b.custName || b.customerName || 'ลูกค้า').trim()
