@@ -60,7 +60,7 @@ import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { taxDueLine } from '../src/utils/taxDeadlines.js'
 import { ssoRegList, ssoDueLine } from '../src/utils/ssoReg.js'
 import { probationList, probationLine } from '../src/utils/probation.js'
-import { isTaxDueAsk, taxDueText, isAnnualLeftAsk, annualLeftText } from '../src/utils/hrAsk.js'
+import { isTaxDueAsk, taxDueText, isAnnualLeftAsk, annualLeftText, isHrDueAsk, hrDueText } from '../src/utils/hrAsk.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
 import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
@@ -1609,7 +1609,7 @@ async function handleLineWebhook(request, env, cors) {
         // (v1.0.1637) เจ้าของ (ไม่ได้ลงทะเบียนเป็นเซลส์) พิมพ์ "ยอด" → ยอดทั้งโชว์รูม + อันดับเซลส์ (เหมือน "ยอดทีม")
         try { reply = await teamBoardReply(env, accessToken) } catch { reply = '⚠️ ดึงยอดเดือนนี้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
-    } else if (cmd.type === 'taxdue' || cmd.type === 'annualleft') {
+    } else if (cmd.type === 'taxdue' || cmd.type === 'annualleft' || cmd.type === 'hrdue') {
       // (v1.0.3007) ข้อมูลบริษัท/พนักงาน — เฉพาะเจ้าของ (บัญชีที่รับรายงาน)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (owner && owner === userId) {
@@ -1618,6 +1618,12 @@ async function handleLineWebhook(request, env, cors) {
           if (cmd.type === 'taxdue') {
             const done = (await runQuery(env, accessToken, 'compliance_events', null, null, 500, ['key', 'status', 'deleted']).catch(() => [])).filter(e => e && e.key && !e.deleted && e.status === 'done').map(e => e.key)
             reply = clipLine(taxDueText(today, done) + appPageLine(env, '/finance/compliance-calendar', 'ดูในแอป'))
+          } else if (cmd.type === 'hrdue') {
+            const [staff, offboard] = await Promise.all([
+              runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'startDate', 'status', 'ssoInAt', 'deleted']).catch(() => []),
+              runQuery(env, accessToken, 'offboarding_staff', null, null, 300, ['name', 'lastDay', 'ssoOutAt', 'deleted']).catch(() => []),
+            ])
+            reply = clipLine(hrDueText({ staff: staff || [], offboard: offboard || [], today }) + appPageLine(env, '/hr', 'ดูในแอป'))
           } else {
             const [staff, leaves, policy] = await Promise.all([
               runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'startDate', 'status', 'deleted']),
@@ -1627,7 +1633,7 @@ async function handleLineWebhook(request, env, cors) {
             reply = clipLine(annualLeftText({ staff, leaves, policy: policy || {}, today }) + appPageLine(env, '/hr/leave', 'ดูในแอป'))
           }
         } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
-      } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = cmd.type === 'taxdue' ? 'ℹ️ กำหนดยื่นภาษีดูได้เฉพาะเจ้าของ' : 'ℹ️ วันพักร้อนของทุกคนดูได้เฉพาะเจ้าของ — ดูของคุณเอง พิมพ์ "เหลือวันลากี่วัน"'
+      } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = cmd.type === 'taxdue' ? 'ℹ️ กำหนดยื่นภาษีดูได้เฉพาะเจ้าของ' : cmd.type === 'hrdue' ? 'ℹ️ งาน HR ดูได้เฉพาะเจ้าของ' : 'ℹ️ วันพักร้อนของทุกคนดูได้เฉพาะเจ้าของ — ดูของคุณเอง พิมพ์ "เหลือวันลากี่วัน"'
       else otherMessage = true
     } else if (cmd.type === 'otsum') {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -2781,6 +2787,7 @@ export function parseLineCommand(text) {
   // (v1.0.3007) เจ้าของ: กำหนดยื่นภาษี/ประกันสังคม · ใครยังเหลือพักร้อน
   if (isTaxDueAsk(t)) return { type: 'taxdue' }
   if (isAnnualLeftAsk(t)) return { type: 'annualleft' }
+  if (isHrDueAsk(t)) return { type: 'hrdue' } // (v1.0.3017)
   // (v1.0.1823) ใบลา/วันลาของฉัน
   if (isMyLeaveQuestion(t)) return { type: 'myleave' }
   // (v1.0.1837) คำขอทาง LINE พิมพ์ลงท้าย ครับ/ค่ะ ได้ · ขึ้นต้น ขอลา/ขอ OT/ขอเบิก แต่รูปแบบไม่ครบ = ตอบวิธีพิมพ์ (ไม่เงียบ)

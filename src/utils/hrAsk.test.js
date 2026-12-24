@@ -36,3 +36,20 @@ describe('ต่อเข้า LINE และ LAMI', () => {
     expect(parseOpsSpec('ใครยังเหลือพักร้อน')).toEqual({ kind: 'annualleft' })
   })
 })
+
+import { isHrDueAsk, hrDueText } from './hrAsk.js'
+describe('hrdue (v1.0.3017)', () => {
+  it('phrases', () => {
+    for (const t of ['งาน HR ที่ต้องทำ', 'มีงานฝ่ายบุคคลค้างอะไรบ้าง', 'ใครต้องแจ้งประกันสังคม', 'ใครยังไม่ได้แจ้งเข้าประกันสังคมบ้าง', 'ใครใกล้ครบทดลองงาน', 'มีใครครบโปรบ้างครับ']) expect(isHrDueAsk(t)).toBe(true)
+    for (const t of ['ประกันสังคมยื่นวันไหน', 'ใครยังเหลือพักร้อน', 'แจ้งประกันสังคมยังไง']) expect(isHrDueAsk(t)).toBe(false)
+    expect(parseLineCommand('ใครต้องแจ้งประกันสังคม')).toEqual({ type: 'hrdue' })
+    expect(parseOpsSpec('ใครใกล้ครบทดลองงาน')).toEqual({ kind: 'hrdue' })
+  })
+  it('text', () => {
+    const t = hrDueText({ staff: [{ id: 'a', firstName: 'ใหม่', startDate: '2026-12-10' }, { id: 'b', firstName: 'โปร', status: 'probation', startDate: '2026-09-01' }], offboard: [{ id: 'o', name: 'ออก', lastDay: '2026-12-20' }], today: '2026-12-25' })
+    expect(t).toContain('แจ้งเข้า สปส.1-03 ใหม่ — ภายใน 09/01/2570')
+    expect(t).toContain('แจ้งออก สปส.6-09 ออก — ภายใน 15/01/2570')
+    expect(t).toContain('โปร — ครบ 120 วัน 29/12/2569 (เลยเวลาบอกล่วงหน้าแล้ว)')
+    expect(hrDueText({ today: '2026-12-25' })).toMatch(/^✅/)
+  })
+})
