@@ -9,6 +9,11 @@ import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { upcomingDeadlines, dmyTh } from '../../utils/taxDeadlines.js'
+import { navigate } from '../../core/router.js'
+
+// (v1.0.3006) วันที่แบบ DD/MM/YYYY (พ.ศ.) — เดิมโชว์ YYYY-MM-DD ดิบ
+const dmyDate = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? dmyTh(String(d).slice(0, 10)) : escHtml(String(d || '-'))
 
 const CATEGORIES = ['ใบอนุญาต','ภาษี','แรงงาน','สัญญา']
 
@@ -54,8 +59,8 @@ export default async function ComplianceCalendarPage(container) {
         '<div style="font-weight:600;font-size:0.78rem;margin-bottom:2px">'+escHtml(e.title)+'</div>' +
         '<div style="font-size:0.66rem;color:var(--text-muted)">ผู้รับผิดชอบ: '+escHtml(e.responsible)+'</div>' +
       '</td>' +
-      '<td style="padding:9px 10px"><span style="font-size:0.62rem;background:'+(catColors[e.category]||'var(--surface-2)')+';color:#fff;padding:2px 8px;border-radius:8px">'+e.category+'</span></td>' +
-      '<td style="padding:9px 10px;font-size:0.74rem">'+e.dueDate+'</td>' +
+      '<td style="padding:9px 10px"><span style="font-size:0.62rem;background:'+(catColors[e.category]||'var(--surface-2)')+';color:#fff;padding:2px 8px;border-radius:8px">'+escHtml(e.category)+'</span></td>' +
+      '<td style="padding:9px 10px;font-size:0.74rem;white-space:nowrap">'+dmyDate(e.dueDate)+'</td>' +
       '<td style="padding:9px 10px;font-size:0.74rem;font-weight:700;color:'+uc+'">'+dl+'</td>' +
       '<td style="padding:9px 10px">' +
         (e.status==='done'
@@ -63,6 +68,22 @@ export default async function ComplianceCalendarPage(container) {
           : '<button class="btn btn-sm btn-primary done-btn" data-id="'+e.id+'">ทำเสร็จ</button>') +
       '</td>' +
     '</tr>'
+  }
+
+  // (v1.0.3006) กำหนดยื่นภาษี/ประกันสังคมประจำ 45 วันข้างหน้า (คิดให้เอง) · กด ✓ ยื่นแล้ว = เก็บเป็นรายการเสร็จ ไม่เตือนซ้ำ
+  function autoCard() {
+    const done = new Set(EVENTS.filter(e => e.key && !e.deleted).map(e => e.key))
+    const list = upcomingDeadlines(todayBangkok(), 45, done)
+    if (!list.length) return ''
+    return `<div class="card" id="cc-auto" style="padding:12px 14px;margin-bottom:14px">
+      <div style="font-weight:700;margin-bottom:2px">🧾 กำหนดยื่นประจำ (คิดให้เอง)</div>
+      <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px">รอบบัญชี ม.ค.–ธ.ค. · ตรงวันหยุดไม่เลื่อนให้ ยื่นก่อนกำหนดเสมอ</div>
+      ${list.map(x => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--border)">
+        <span style="flex:1;min-width:180px;font-size:0.84rem"><a href="${x.link}" class="cc-go" data-go="${x.link}" style="color:inherit;font-weight:600">${escHtml(x.title)}</a>
+          <div style="font-size:0.72rem;color:var(--text-muted)">${dmyTh(x.date)}${x.online ? ` · ออนไลน์ถึง ${dmyTh(x.online)}` : ''}</div></span>
+        <span style="font-size:0.78rem;font-weight:700;color:${x.daysLeft < 0 ? 'var(--danger)' : x.daysLeft <= 3 ? 'var(--warning)' : 'var(--text-muted)'}">${x.daysLeft < 0 ? 'เลยวันยื่นกระดาษ' : x.daysLeft === 0 ? 'วันนี้' : 'อีก ' + x.daysLeft + ' วัน'}</span>
+        <button class="btn btn-xs btn-secondary auto-done" data-k="${x.key}">✓ ยื่นแล้ว</button></div>`).join('')}
+    </div>`
   }
 
   function render() {
@@ -103,7 +124,8 @@ export default async function ComplianceCalendarPage(container) {
           ${sc('📋 ทั้งหมด', EVENTS.length+' รายการ', 'var(--primary)')}
         </div>
 
-        <div style="display:flex;gap:6px;margin-bottom:14px">${catBtns}</div>
+        ${autoCard()}
+        <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">${catBtns}</div>
 
         <div class="card" style="padding:0;overflow-x:auto">
           <table style="width:100%;border-collapse:collapse;font-size:0.78rem">
@@ -123,6 +145,16 @@ export default async function ComplianceCalendarPage(container) {
         </div>
       </div>`
 
+    container.querySelectorAll('.cc-go').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); navigate(a.dataset.go) }))
+    container.querySelectorAll('.auto-done').forEach(b => b.addEventListener('click', async () => {
+      const x = upcomingDeadlines(todayBangkok(), 60).find(i => i.key === b.dataset.k)
+      if (!x) return
+      b.disabled = true
+      try {
+        await createDoc('compliance_events', { title: x.title, category: x.category, dueDate: x.date, responsible: 'ฝ่ายบัญชี', status: 'done', key: x.key, auto: true, desc: 'ยื่นแล้ว (จากกำหนดยื่นประจำ)', companyId: myEffectiveCompanyId() })
+        showToast('✅ บันทึกว่ายื่นแล้ว: ' + x.title, 'success'); await loadData()
+      } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
     container.querySelectorAll('.cat-btn').forEach(b=>b.addEventListener('click',()=>{filterCat=b.dataset.c;render()}))
     container.querySelectorAll('.done-btn').forEach(b=>b.addEventListener('click', async ()=>{
       const e = EVENTS.find(x=>x.id===b.dataset.id)
@@ -138,7 +170,7 @@ export default async function ComplianceCalendarPage(container) {
       const e = EVENTS.find(x=>x.id===r.dataset.id)
       if(!e) return
       openModal({ title:'📅 '+escHtml(e.title), size:'sm',
-        body:'<div style="font-size:0.84rem;line-height:2"><div><b>ประเภท:</b> '+escHtml(e.category)+'</div><div><b>กำหนด:</b> '+escHtml(e.dueDate)+'</div><div><b>ผู้รับผิดชอบ:</b> '+escHtml(e.responsible)+'</div><div><b>รายละเอียด:</b> '+escHtml(e.desc)+'</div></div>',
+        body:'<div style="font-size:0.84rem;line-height:2"><div><b>ประเภท:</b> '+escHtml(e.category)+'</div><div><b>กำหนด:</b> '+dmyDate(e.dueDate)+'</div><div><b>ผู้รับผิดชอบ:</b> '+escHtml(e.responsible)+'</div><div><b>รายละเอียด:</b> '+escHtml(e.desc)+'</div></div>',
         confirmText:'รับทราบ', onConfirm:()=>true })
     }))
     document.getElementById('add-event-btn')?.addEventListener('click', openAddEventModal)
