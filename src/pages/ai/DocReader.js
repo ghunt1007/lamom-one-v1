@@ -1237,8 +1237,8 @@ export default async function DocReaderPage(container) {
           // (v1.0.2531) ผู้จัดการเลือกเซลส์ผู้ดูแลได้ (เช่น เซลส์ที่อยู่บูธ) → ลีดเข้าบริษัทของเซลส์คนนั้น + นัดติดตาม 3 ครั้งให้
           const owner = isManager ? (it.leadTo || '') : (me || '')
           const cid = (owner && findStaffCompany(staffList || [], owner)) || myEffectiveCompanyId() || null
-          const ev = leadEvents.find(e => e.id === leadEvOf(it)) || null
-          const lp = planLeadImport(leadRowsFromDoc(r, ev ? 'event' : 'walk-in'), await loadCustomers(), { assignedTo: owner })
+          const lsrc = DOC_LINKS[r.category]?.leadSource || '', ev = lsrc ? null : leadEvents.find(e => e.id === leadEvOf(it)) || null
+          const lp = planLeadImport(leadRowsFromDoc(r, lsrc || (ev ? 'event' : 'walk-in')), await loadCustomers(), { assignedTo: owner })
           saved.leadIds = []
           let fu = 0
           for (const d of lp.creates) { try { const doc = { ...d, ...(ev ? { source: 'event', eventId: ev.id, eventName: ev.title || '' } : {}), stageChangedAt: new Date().toISOString(), companyId: cid }; const id = await createDoc('customers', doc); saved.leadIds.push(id); customers?.push({ ...doc, id }); if (owner) fu += await scheduleLeadFollowups(doc, id).catch(() => 0) } catch (e) { miss(e, `ลีด ${d.firstName || d.phone || ''}`) } }
@@ -1762,10 +1762,10 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
         <div class="dr-cust"><input class="input" data-custq type="search" placeholder="🔎 หาลูกค้า: ชื่อ ชื่อเล่น หรือเบอร์" aria-label="ค้นหาลูกค้าในระบบ"><div class="dr-custhits" data-custhits></div></div>
         <div class="dr-cust"${it.newCust ? ' style="display:none"' : ''}><button class="btn btn-secondary btn-sm" data-act="new-cust" type="button">➕ เพิ่ม${c.name ? ` ${esc(c.name)}` : ''} เป็นลูกค้าใหม่</button></div>`}`)
     }
-    if (r.category === 'lead_list' && r.leads?.length) {
+    if ((r.category === 'lead_list' || (plan.leads !== undefined && DOC_LINKS[r.category]?.leads)) && r.leads?.length) {
       opts.push(`<label class="dr-opt"><input type="checkbox" data-plan="leads" ${plan.leads ? 'checked' : ''}><span>👥 ${it.flog?.hits.length ? `บันทึกรายชื่อ ${r.leads.length} คน — คนใหม่เพิ่มเป็นลีด คนที่มีอยู่แล้วจดผลคุย + นัดให้` : `เพิ่มเป็นลีดใหม่ ${r.leads.filter(hasContact).length} คน${isManager ? '' : ' (ผู้ดูแล = คุณ)'} — คนที่มีเบอร์/LINE อยู่แล้วไม่เพิ่มซ้ำ`}</span></label>${it.flog ? `<div class="dr-progs">${followLogLines(it.flog).map(x => `<div>${esc(x)}</div>`).join('')}</div>` : ''}
         ${isManager ? `<div class="dr-cust"><select class="input" data-leadto aria-label="เซลส์ผู้ดูแลลีด"><option value="">— ยังไม่มีผู้ดูแล (แจกทีหลัง) —</option>${(staffList || []).map(x => `<option value="${esc(x.name)}" ${x.name === it.leadTo ? 'selected' : ''}>${esc(x.name)}${x.nickname ? ` (${esc(x.nickname)})` : ''}</option>`).join('')}</select></div>` : ''}
-        ${leadEvents.length ? `<div class="dr-cust"><select class="input" data-leadev aria-label="ลีดจากงาน/บูธไหน"><option value="">— ไม่ได้มาจากงาน/บูธ (walk-in) —</option>${leadEvents.map(e => `<option value="${esc(e.id)}" ${e.id === leadEvOf(it) ? 'selected' : ''}>🎪 ${esc(String(e.title || 'งาน/บูธ').slice(0, 40))}</option>`).join('')}</select></div>` : ''}
+        ${leadEvents.length && r.category === 'lead_list' ? `<div class="dr-cust"><select class="input" data-leadev aria-label="ลีดจากงาน/บูธไหน"><option value="">— ไม่ได้มาจากงาน/บูธ (walk-in) —</option>${leadEvents.map(e => `<option value="${esc(e.id)}" ${e.id === leadEvOf(it) ? 'selected' : ''}>🎪 ${esc(String(e.title || 'งาน/บูธ').slice(0, 40))}</option>`).join('')}</select></div>` : ''}
         <div class="dr-progs">${r.leads.slice(0, 50).map(x => `<div>• ${esc(x.name)} ${hasContact(x) ? ` · ${esc(x.phone || x.lineId)}` : ''}${x.model ? ` · ${esc(x.model)}` : ''}${x.next ? ` · 📅 ${esc(dmy(x.next))}` : ''}</div>`).join('')}${r.leads.length > 50 ? `<div>…และอีก ${r.leads.length - 50} คน</div>` : ''}</div>`)
     }
     if (r.category === 'stock_list' && it.stockPlan) {

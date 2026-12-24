@@ -7039,7 +7039,7 @@ export async function lineCancelRequest(env, accessToken, code, myName) {
 }
 
 // (v1.0.1831) เพิ่มลีดจาก LINE — เบอร์/LINE ซ้ำ = ไม่เพิ่ม บอกผู้ดูแลเดิม · ใหม่ = customers + followups +1/+3/+7 วัน
-export async function lineAddLead(env, accessToken, text, seller, { event = null } = {}) {
+export async function lineAddLead(env, accessToken, text, seller, { event = null, from = null } = {}) {
   const catalog = await lineCatalog(env, accessToken).catch(() => [])
   const models = [...new Set((catalog || []).map(v => String(v.model || '').trim()).filter(Boolean))]
   const lead = parseLineLead(text, models)
@@ -7064,6 +7064,7 @@ export async function lineAddLead(env, accessToken, text, seller, { event = null
   if (lead.hot) f.temperature = { stringValue: 'hot' }
   // (v1.0.2646) ลีดจากใบลงทะเบียนบูธ (โยนเอกสารให้ AI ทาง LINE) → นับเป็นลีดของงานนั้น
   if (event?.id) { f.source = { stringValue: 'event' }; f.eventId = { stringValue: String(event.id) }; f.eventName = { stringValue: String(event.title || '') } }
+  if (from?.source) { f.source = { stringValue: from.source }; if (from.note) f.notes = { stringValue: `เพิ่มทาง LINE: ${from.note}` } } // (v1.0.2953) ใบแนะนำเพื่อน
   const id = crypto.randomUUID().replace(/-/g, '').slice(0, 20)
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
   const res = await fetch(`${base}/customers?documentId=${id}`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: f }) })

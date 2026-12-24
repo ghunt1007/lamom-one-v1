@@ -423,7 +423,7 @@ function parseCustomerCommand(q, customers = [], today) {
     else if (isTemp && !isFu) out.push({ kind: 'temp', customer: c, temp: tempHit[1], label: `ปรับความสนใจ ${name} → ${tempHit[2]}`, desc: c.temperature ? `เดิม ${({ hot: '🔴 Hot', warm: '🟡 Warm', cold: '🔵 Cold' })[c.temperature] || c.temperature}` : '' })
     else if (isFu) {
       // (v1.0.2926) "ให้โทรกลับบ่าย 3" (บอกแต่เวลา) = วันนี้/พรุ่งนี้ ไม่ใช่อีก 3 วัน
-      const cb = isCallback(s, time), due = cb ? { dueDate: callbackDay(time, today), why: 'ลูกค้านัดเวลาให้โทร' } : suggestNextDue(askCall ? 'พรุ่งนี้' : s, today)
+      const cb = isCallback(s, time), due = cb ? { dueDate: /วันนี้|บ่ายนี้|เย็นนี้/.test(s) ? today : callbackDay(time, today) /* (v1.0.2953) พูดว่า "วันนี้" ชัดเจน = วันนี้ แม้เลยเวลา */, why: 'ลูกค้านัดเวลาให้โทร' } : suggestNextDue(askCall ? 'พรุ่งนี้' : s, today)
       if (due.skip) continue
       const type = /ไลน์|line/i.test(s) ? 'line' : /เข้าโชว์รูม|มาโชว์รูม|นัดพบ|เจอ|มาที่|ไปหา|เยี่ยม|มาดูรถ|มาร้าน|มาเซ็นสัญญา/.test(s) ? 'visit' : 'call'
       const note = s.slice(0, 120)

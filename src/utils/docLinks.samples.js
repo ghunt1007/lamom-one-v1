@@ -2,6 +2,8 @@
 const T = '2026-12-24'
 export const LINK_SAMPLES = {
   booking_change: { bookingNo: 'BK-9', custName: 'สมศรี ทดสอบ', phone: '081 234 5678', oldModel: 'S05', color: 'ดำ', deliveryDate: '15/01/2570', signed: true },
+  referral_form: [{ referrer: 'คุณสมศรี ทดสอบ', referrerPhone: '081 234 5678', referee: 'ก้อง ใจกล้า', refereePhone: '0899998888', model: 'S05', reward: '3,000' }],
+  pdpa_form: [{ name: 'นางสมศรี ทดสอบ', phone: '0812345678', date: '20/12/2569', marketing: false, analytics: true, thirdParty: null, signed: true }],
   gift_form: { bookingNo: 'BK-9', custName: 'สมศรี ทดสอบ', phone: '081 234 5678', items: [{ name: 'ฟิล์มกรองแสง', detail: 'รอบคัน', price: '8,000', free: true }, { name: 'ชุดแต่งรอบคัน', price: 15000, free: false }] },
   discount_form: [{ custName: 'สมศรี ทดสอบ', phone: '0812345678', model: 'S07', listPrice: '1,299,000', offerPrice: '1,269,000', reason: 'เทียบร้านอื่น' }],
   fleet_request: { kind: 'company', company: 'บริษัท เอบีซี จำกัด', contact: 'คุณนก', phone: '02-123-4567', model: 'S05', units: '5 คัน', budget: '4,500,000', due: '30/12/2569', need: 'ส่งที่ระยอง' },

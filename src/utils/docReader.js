@@ -501,7 +501,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   const leads = category === 'lead_list' && Array.isArray(raw.leads)
     ? raw.leads.filter(x => x && typeof x === 'object').map(x => ({ x, tel: loosePhones(x.phone) })).map(({ x, tel }) => ({ name: stripTitle(str(x.name)), phone: tel.phone, lineId: str(x.lineId), model: str(x.model), note: withSparePhone(str(x.note), tel.others).slice(0, 200), ...cleanFollowRow(x) }))
         .filter(x => x.name && (hasContact(x) || x.next || x.note)).slice(0, raw.table === true ? 500 : 50)
-    : []
+    : DOC_LINKS[category]?.leads ? DOC_LINKS[category].leads(cleanLinks(category, raw.link ?? raw.links)) : [] // (v1.0.2953) ใบแนะนำเพื่อน
   // (v1.0.2718) 🧩 ราคาของแต่ง
   const ACC_CAT_KEYS = ['charging', 'protect', 'comfort', 'exterior']
   const accs = category === 'accessory_list' && Array.isArray(raw.accs)
@@ -751,7 +751,7 @@ export function defaultSavePlan(r = {}) {
     programs: PROGRAM_CATEGORIES.includes(r.category) && (r.programs || []).length > 0,
     knowledge: !NO_KB_CATEGORIES.includes(r.category) && r.category !== 'other' && !!(r.summary || r.memory),
     customer: PERSON_CATEGORIES.includes(r.category) && !!r.customer,
-    ...(r.category === 'lead_list' ? { leads: (r.leads || []).length > 0 } : {}),
+    ...(r.category === 'lead_list' ? { leads: (r.leads || []).length > 0 } : DOC_LINKS[r.category]?.leads ? { leads: (r.leads || []).some(hasContact) } : {}),
     ...(r.category === 'stock_list' ? { stock: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'delivery_plan' ? { dplan: (r.cars || []).length > 0 } : {}),
     ...(r.category === 'finance_list' ? { finlist: (r.cars || []).length > 0 } : {}),
@@ -801,6 +801,7 @@ export function catHintText(key = '') {
 }
 // (v1.0.2749) คำที่คนพิมพ์ → หมวด (LINE "อ่านใหม่ CODE เป็น ใบส่งมอบ") — คำยาว/เฉพาะก่อน
 const CAT_WORDS = [
+  ['referral_form', /แนะนำเพื่อน|เพื่อนแนะนำ|ใบแนะนำ|friend\s*get/i], ['pdpa_form', /pdpa|พีดีพีเอ|ความยินยอม|ใบยินยอม(?!ทดลองขับ)|ข้อมูลส่วนบุคคล/i],
   ['gift_form', /(?:ใบ)?เบิก\s*(?:ของแถม|ของแต่ง|อุปกรณ์)|ใบ\s*(?:สรุป)?\s*ของแถม|สั่งติดตั้งของแต่ง/],
   ['booking_change', /(?:เปลี่ยน(?:แปลง)?|แก้ไข?)\s*(?:การ|ใบ|สี|รุ่น)?\s*(?:ใบ)?\s*จอง|เปลี่ยน\s*(?:สี|รุ่น)/], ['discount_form', /(?:ขอ|อนุมัติ)\s*(?:อนุมัติ)?\s*(?:ส่วนลด|ราคาพิเศษ)/],
   ['ins_offer', /(?:ตาราง|เรท|เทียบ|รวม)\s*(?:ราคา)?\s*(?:เบี้ย|ประกัน)/],
@@ -828,6 +829,8 @@ export function catFromWords(t = '') {
 }
 // (v1.0.2750) คำถามที่ถามบ่อยของแต่ละประเภท → แตะถามได้เลย ไม่ต้องพิมพ์
 const ASK_SUGGEST = {
+  referral_form: ['ใครแนะนำใครบ้าง', 'เพื่อนสนใจรุ่นไหน', 'ร่างข้อความขอบคุณผู้แนะนำ'],
+  pdpa_form: ['ลูกค้ายินยอมเรื่องอะไรบ้าง', 'รับข่าวสารไหม', 'เซ็นครบไหม'],
   gift_form: ['มีของแถมอะไรบ้าง', 'ลูกค้าต้องจ่ายเพิ่มเท่าไร', 'ร่างข้อความสรุปของแถมให้ลูกค้า'],
   booking_change: ['ลูกค้าขอเปลี่ยนอะไรบ้าง', 'มีค่าใช้จ่ายเพิ่มไหม', 'ร่างข้อความยืนยันกับลูกค้า'],
   discount_form: ['ขอลดเท่าไร เพราะอะไร', 'คิดเป็นกี่เปอร์เซ็นต์', 'ใครอนุมัติแล้วบ้าง'],

@@ -397,7 +397,7 @@ async function lineSaveLinks(env, token, res, { deps, d, wCreate, savedTo, lines
   const ctx = { today, now, by: who.name || '', existing,
     staff: need.staff ? await runQuery(env, token, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'name', 'deleted']).catch(() => []) : [],
     bookings: need.bookings ? await runQuery(env, token, 'bookings', null, null, 5000, ['vin', 'custName', 'customerName', 'phone', 'whitePlate', 'redPlate', 'deleted', 'status', 'brand', 'model', 'variant', 'car', 'color', 'colorOut', 'salesName', 'bookingDate', 'createdAt', 'deliveryDate', 'cost', 'price', 'customerId', 'bookingNo', 'colorIn', 'down', 'financeAmount', 'installments', 'interestRate', 'monthly', 'sale', 'finStatus', 'approveDate', 'financeCo', 'finRecheck']).catch(() => []) : [],
-    customers: need.customers ? await runQuery(env, token, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'bookingId', 'deleted']).catch(() => []) : [],
+    customers: need.customers ? await runQuery(env, token, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'bookingId', 'marketingConsent', 'marketingConsentAt', 'marketingConsentBy', 'deleted']).catch(() => []) : [],
     catalog: need.catalog && deps.catalog ? await deps.catalog(env, token).catch(() => []) : [],
     vehicles: need.vehicles ? await runQuery(env, token, 'vehicles', null, null, 3000, ['vin', 'brand', 'model', 'variant', 'color', 'status', 'location', 'deleted']).catch(() => []) : [] }
   const plan = linkPlan(res, ctx), companyId = d.companyId || null
@@ -1378,12 +1378,13 @@ export async function lineDocCommand(env, token, cmd, deps) {
   if (plan.leads && deps.addLead) {
     let added = 0, dup = 0, fail = 0
     // (v1.0.2646) ใบลงทะเบียนที่บูธ → ผูกกับงาน/บูธที่จัดอยู่ (คนส่งอยู่บูธวันนี้ หรือมีงานเดียว)
-    const evs = eventsForLeadTag(await runQuery(env, token, 'marketing_events', 'startDate', 'DESCENDING', 60, ['title', 'type', 'startDate', 'endDate', 'days', 'status', 'deleted', 'shifts', 'staff']).catch(() => []), today)
+    const lsrc = DOC_LINKS[res.category]?.leadSource || '' // (v1.0.2953) ใบแนะนำเพื่อน
+    const evs = lsrc ? [] : eventsForLeadTag(await runQuery(env, token, 'marketing_events', 'startDate', 'DESCENDING', 60, ['title', 'type', 'startDate', 'endDate', 'days', 'status', 'deleted', 'shifts', 'staff']).catch(() => []), today)
     const ev = evs.find(e => onBoothToday(e, who.isOwner ? leadTo : who.name, today)) || (evs.length === 1 ? evs[0] : null)
     for (const x of (res.leads || []).slice(0, 50)) {
       const t = leadLineCommand(x)
       if (!t) continue
-      const out = await deps.addLead(env, token, t, who.isOwner ? leadTo : who.name, ev ? { event: { id: ev.id, title: ev.title || '' } } : {}).catch(() => '⚠️')
+      const out = await deps.addLead(env, token, t, who.isOwner ? leadTo : who.name, ev ? { event: { id: ev.id, title: ev.title || '' } } : lsrc ? { from: { source: lsrc, note: x.note || '' } } : {}).catch(() => '⚠️')
       if (/มีอยู่แล้ว/.test(out)) dup++; else if (/^⚠️|✍️/.test(out)) fail++; else added++
     }
     // (v1.0.2876) 📒 สมุดติดตาม: คนที่มีอยู่แล้ว → จดผลคุย + นัดตามวันที่เขียน
