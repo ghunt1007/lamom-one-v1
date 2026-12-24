@@ -333,6 +333,8 @@ export const PAGE_COLLECTIONS = {
  ],
  "/hr/attendance": [
   "attendance",
+  "holidays",
+  "leave_requests",
   "staff"
  ],
  "/hr/kpi": [
