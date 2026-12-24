@@ -13,6 +13,7 @@ import { formatCurrency } from '../../utils/format.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { isManagerRole } from '../../utils/managerRole.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
 // ป้องกัน XSS — เหตุผลลาออก (reason) เป็นข้อความที่ผู้ใช้พิมพ์เอง ต้อง escape ก่อนแสดงผลเสมอ
@@ -168,7 +169,10 @@ export default async function OffboardingPage(container) {
       try {
         await updateDocData('staff', b.dataset.sid, { status: 'inactive', endDate: b.dataset.ld })
         const st = pay.staff.find(x => x.id === b.dataset.sid); if (st) { st.status = 'inactive'; st.endDate = b.dataset.ld }
-        showToast('✅ ปิดสถานะพนักงานแล้ว — ไม่อยู่ในรายการเงินเดือนเดือนถัดไป', 'success'); renderPage()
+        // (v1.0.3080) ระงับบัญชีเข้าระบบที่ผูกไว้ด้วย (ผู้จัดการขึ้นไปแก้ users ได้) — HR ไม่มีสิทธิ์ ให้ไปเตือนที่หน้าผู้ใช้แทน
+        let off = false
+        if (st?.uid && isManagerRole()) { try { await updateDocData('users', st.uid, { active: false }); off = true } catch {} }
+        showToast(`✅ ปิดสถานะพนักงานแล้ว — ไม่อยู่ในรายการเงินเดือนเดือนถัดไป${off ? ' · ระงับบัญชีเข้าระบบแล้ว' : st?.uid ? ' · บัญชีเข้าระบบยังใช้ได้ ให้ผู้จัดการระงับที่หน้าผู้ใช้' : ''}`, 'success', 7000); renderPage()
       } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ (ต้องเป็น HR)', 'error') }
     }))
     container.querySelectorAll('.ob-tab').forEach(b => b.addEventListener('click', () => { selected = b.dataset.id; renderPage() }))
