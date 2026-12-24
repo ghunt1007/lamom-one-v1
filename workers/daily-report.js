@@ -35,6 +35,7 @@ import { dutyAsk } from '../src/utils/dutyAsk.js'
 import { programRates, bestProgramRate } from '../src/utils/liveRates.js'
 import { festivalAsk } from '../src/utils/festivalTemplates.js'
 import { waitSlipLine } from '../src/utils/docWait.js'
+import { docWorkRows } from '../src/utils/docWork.js'
 import { signDayAsk } from '../src/utils/signDay.js'
 import { finDayAsk } from '../src/utils/finDay.js'
 import { insOfferAsk } from '../src/utils/insOffer.js'
@@ -1026,7 +1027,7 @@ async function handleLineWebhook(request, env, cors) {
         else {
           try {
             const [customers, followups, bookings] = await Promise.all([
-              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'interestedVariant', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'interestedColor', 'budget', 'occupation', 'monthlyIncome', 'birthDate', 'idExpiry', 'email', 'address', 'source', 'deleted']),
+              runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'stage', 'assignedTo', 'interestedModel', 'interestedVariant', 'temperature', 'isLost', 'lostReason', 'lastContactAt', 'bookingId', 'interestedColor', 'budget', 'occupation', 'monthlyIncome', 'birthDate', 'idExpiry', 'email', 'address', 'source', 'notes', 'deleted']),
               runQuery(env, accessToken, 'followups', null, null, 5000, ['dueDate', 'status', 'customerId', 'deleted'], ['status', 'pending']),
               // (v1.0.1583) ใบจองของลูกค้าที่เจอ → ถึงขั้นไหนแล้ว + ขั้นเตรียมส่งมอบ
               runQuery(env, accessToken, 'bookings', null, null, 5000, [...new Set([...PREP_BOOKING_FIELDS, ...JOURNEY_STEPS.map(x => x.f), 'finStatus', 'financeCo', 'bookingNo', 'submitDate', 'approveDate', 'lastHandoff', 'ccUrgent', 'bookingDeposit', 'rightsOnly', 'paymentVerifyStatus', 'payReject', 'paymentVerifyRequestedAt', 'paymentVerifiedAt', 'paymentSlip', 'paidSlips', 'price', 'down', 'financeAmount', 'sale', 'customerId', 'bookingDate', ...CUST_ASK_FIELDS])]).catch(() => []),
@@ -3929,7 +3930,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   const alive = rows => (rows || []).filter(r => r && !r.deleted)
   const dayNum = d => { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd) / 86400000 }
   const people = {}
-  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fready: [], fdocs: [], tiw: [], tip: [], rivq: [], docq: [], qview: [], dwish: [], tqask: [], tdqa: [], bday: [], fnew: [] })
+  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fready: [], fdocs: [], tiw: [], tip: [], rivq: [], docq: [], qview: [], dwish: [], tqask: [], tdqa: [], bday: [], fnew: [], dbook: [] })
 
   alive(data.customers)
     .filter(c => (c.stage === 'lead' || c.stage === 'pp') && !c.isLost)
@@ -4070,6 +4071,10 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   try {
     aiDocsReadyNoApp(alive(data.customers), alive(data.rivalDocs), alive(data.finApps), { today }).forEach(({ c }) => person(c.assignedTo).fnew.push({ name: [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || 'ลูกค้า', first: String(c.firstName || '').trim() }))
   } catch (e) { console.error('fnew', e) }
+  // (v1.0.2991) ส่งสลิป/ไฟแนนซ์ผ่าน (จากเอกสารที่โยน) แต่ยังไม่มีใบจอง
+  try {
+    docWorkRows({ docs: alive(data.rivalDocs), customers: alive(data.customers), bookings: alive(data.bookings) }, { today }).filter(r => r.step === 'book').forEach(r => person(r.c.assignedTo).dbook.push(r))
+  } catch (e) { console.error('dbook', e) }
   // (v1.0.2143) เอกสารไฟแนนซ์ที่ลูกค้ายังส่งไม่ครบ → เซลส์ผู้ดูแล (เดิมขึ้นเฉพาะภาพรวมท้ายข้อความ)
   try {
     const custs = alive(data.customers)
@@ -4129,7 +4134,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
     return shown
   }
   return Object.entries(people)
-    .map(([n, p]) => ({ n, p, total: p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + (p.hotq || []).length + p.disc.length + p.finok.length + (p.fready || []).length + p.fdocs.length + (p.tip || []).length + p.tiw.length + (p.rivq || []).length + (p.docq || []).length + (p.qview || []).length + (p.dwish || []).length + (p.tqask || []).length + (p.tdqa || []).length + (p.bday || []).length + (p.fnew || []).length }))
+    .map(([n, p]) => ({ n, p, total: (p.dbook || []).length + p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + (p.hotq || []).length + p.disc.length + p.finok.length + (p.fready || []).length + p.fdocs.length + (p.tip || []).length + p.tiw.length + (p.rivq || []).length + (p.docq || []).length + (p.qview || []).length + (p.dwish || []).length + (p.tqask || []).length + (p.tdqa || []).length + (p.bday || []).length + (p.fnew || []).length }))
     .filter(x => x.total)
     .sort((a, b) => b.total - a.total || a.n.localeCompare(b.n))
     .map(({ n, p }) => {
@@ -4164,6 +4169,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       if (p.tip?.length) out.push(`  🏦 ยอดปิดบัญชีรถเก่าใกล้หมดอายุ: ${p.tip.length} ราย · ขอยอดใหม่จากไฟแนนซ์เดิม`, ...list(p.tip.map(x => `${x.name} · ${payoffLeftText(x.left)}`)))
       if (p.tiw.length) out.push(`  🚘 รถเทิร์นยังไม่ได้ให้ราคา: ${p.tiw.length} ราย · ได้ราคาแล้วพิมพ์: รถเทิร์น<ชื่อ> 3 แสน`, ...list(p.tiw.map(x => `${x.name}${x.car ? ` (${x.car})` : ''} · รอ ${x.days} วัน`)))
       if ((p.bday || []).length) out.push(`  🎂 วันเกิดลูกค้าวันนี้: ${p.bday.length} ราย · ส่งคำอวยพรสั้นๆ ทางไลน์/โทรหา`, ...list(p.bday.map(x => `${x.name}${x.age ? ` (${x.age} ปี)` : ''}`)))
+      if ((p.dbook || []).length) out.push(`  📝 ส่งสลิปหรือไฟแนนซ์ผ่านแล้ว ยังไม่มีใบจอง: ${p.dbook.length} ราย · พิมพ์: ทำใบจองให้ <ชื่อ>`, ...list(p.dbook.map(r => `${r.name} · ${r.slip ? `สลิป ฿${Math.round(r.slip.amount || 0).toLocaleString('en-US')}` : 'ไฟแนนซ์ผ่าน'}`)))
       if ((p.fnew || []).length) out.push(`  🏦 เอกสารครบแล้ว (ส่งให้ AI อ่าน) ยังไม่เปิดใบยื่นไฟแนนซ์: ${p.fnew.length} ราย · พิมพ์: ยื่นไฟแนนซ์ <ชื่อ> <ธนาคาร>`, ...list(p.fnew.map(x => x.name)))
       if ((p.fready || []).length) out.push(`  📨 เอกสารไฟแนนซ์ครบแล้ว ยังไม่ส่งธนาคาร: ${p.fready.length} ราย · ส่งวันนี้`, ...list(p.fready.map(x => `${x.name}${x.bank ? ` (${x.bank})` : ''}${x.days ? ` · ร่างไว้ ${x.days} วัน` : ''}`)))
       if (p.fdocs.length) out.push(`  📄 เอกสารไฟแนนซ์ยังไม่ครบ: ${p.fdocs.length} ราย · ได้แล้วพิมพ์: <ชื่อ>ได้บัตรประชาชนแล้ว`, ...list(p.fdocs.map(x => `${x.name} ขาด ${x.missing.slice(0, 2).join(', ')}${x.missing.length > 2 ? ' …' : ''}`)))
@@ -4239,6 +4245,7 @@ export function focusLines(p, limit = 3) {
   ;(p.tip || []).forEach(x => push(57, `ขอยอดปิดบัญชีรถเก่าใหม่ ${x.name} (${payoffLeftText(x.left)})`, x.name))
   ;(p.tiw || []).forEach(x => push(58, `ให้ราคารถเทิร์น ${x.name} (รอ ${x.days} วัน)`, x.name))
   ;(p.bday || []).forEach(x => push(40, `อวยพรวันเกิด ${x.name}`, x.name))
+  ;(p.dbook || []).forEach(r => push(92, `ทำใบจอง ${r.name} — ${r.slip ? 'ส่งสลิปแล้ว' : 'ไฟแนนซ์ผ่านแล้ว'}`, r.name))
   ;(p.fnew || []).forEach(x => push(84, `เปิดใบยื่นไฟแนนซ์ ${x.name} — เอกสารครบแล้ว`, x.name))
   ;(p.fready || []).forEach(x => push(x.days >= 2 ? 88 : 82, `ส่งไฟแนนซ์ ${x.name}${x.bank ? ` (${x.bank})` : ''} — เอกสารครบแล้ว`, x.name))
   ;(p.fdocs || []).forEach(x => push(62, `ตามเอกสารไฟแนนซ์ ${x.name} (ขาด ${x.missing.length} อย่าง)`, x.name))

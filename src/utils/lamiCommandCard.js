@@ -272,7 +272,7 @@ export async function loadCustomerBrief(q, customersPromise) {
     else if (ask) { // (v1.0.2867) ถามเจาะเรื่องเดียว → คำตอบขึ้นบรรทัดแรก
       const tel = v => String(v || '').replace(/\D/g, '').slice(-9)
       const policies = ask === 'insurance' ? (await listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c.id) || (tel(p.phone).length === 9 && tel(p.phone) === tel(c.phone)))) : null
-      const notes = ask === 'notes' || ask === 'why' ? await listDocs('customer_notes', [['customerId', '==', c.id]], 'time', 'desc', 30).catch(() => []) : null
+      const notes = ['notes', 'why', 'source'].includes(ask) ? await listDocs('customer_notes', [['customerId', '==', c.id]], 'time', 'desc', 30).catch(() => []) : null
       const drives = ask === 'td' || ask === 'why' ? ca.drivesOf(await listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 1500).catch(() => []), c) : null
       const visits = ask === 'visits' ? ca.visitsOf(Object.fromEntries(await Promise.all([['appts', 'appointments', 'date'], ['walkins', 'walk_ins', 'visitTime'], ['drives', 'test_drives', 'date']].map(async ([k, col, by]) => [k, await listDocs(col, companyScopeFilters(), by, 'desc', 1500).catch(() => [])]))), c) : null // (v1.0.2987)
       const appts = ask === 'service' ? await listDocs('service_appointments', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []) : null
