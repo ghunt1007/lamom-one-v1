@@ -22,6 +22,7 @@ import { shopLookAsk } from './shopLook.js'
 import { bossAsk } from './bossAsk.js'
 import { condFinAsk } from './finCond.js'
 import { monthVsAsk } from './monthVs.js'
+import { custIncomeAsk } from './custIncome.js'
 import { oldCarAsk } from './oldCarAsk.js'
 import { calledWhoAsk } from './calledWho.js'
 import { bookingColor } from './bookingFields.js'
@@ -143,7 +144,7 @@ export function parseOpsSpec(q) {
   { const o = festivalAsk(q); if (o) return { kind: 'greeting', ...o } } // (v1.0.2939)
   { const o = signDayAsk(q); if (o) return { kind: 'signday', ...o } } // (v1.0.2942)
   { const o = finDayAsk(q); if (o) return { kind: 'finday', ...o } } // (v1.0.2938)
-  { const o = shopLookAsk(q) || bossAsk(q) || condFinAsk(q) || monthVsAsk(q); if (o) return o } // (v1.0.2972, 2974)
+  { const o = shopLookAsk(q) || bossAsk(q) || condFinAsk(q) || monthVsAsk(q) || custIncomeAsk(q); if (o) return o } // (v1.0.2972, 2974)
   { const o = giftPrepAsk(q); if (o) return { kind: 'giftprep', ...o } } // (v1.0.2970)
   { const o = insOfferAsk(q); if (o) return { kind: 'insoffer', ...o } } // (v1.0.2938)
   { const c = carQueueAsk(q); if (c) return { kind: 'carqueue', ...c } } // (v1.0.2937)
@@ -2528,6 +2529,7 @@ export const OPS_LINKS = {
   leadmodel: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   custbudget: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   collectsum: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  custincome: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   cartax: { path: '/crm/followup', label: '📞 เปิดหน้าติดตามลูกค้า' },
   cardamage: { path: '/dms/pdi', label: '🔍 เปิดหน้าตรวจรถ (PDI)' },
   monthvs: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
