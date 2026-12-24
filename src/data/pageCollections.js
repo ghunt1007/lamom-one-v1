@@ -202,6 +202,7 @@ export const PAGE_COLLECTIONS = {
   "commissions"
  ],
  "/hr": [
+  "holidays",
   "leave_requests",
   "offboarding_staff",
   "payroll_records",
