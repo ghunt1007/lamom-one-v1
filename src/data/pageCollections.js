@@ -397,6 +397,8 @@ export const PAGE_COLLECTIONS = {
   "social_threads"
  ],
  "/hr/shift": [
+  "holidays",
+  "leave_requests",
   "shift_schedules",
   "staff"
  ],
