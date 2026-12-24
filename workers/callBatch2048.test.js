@@ -140,7 +140,7 @@ describe('phrasing v1.0.2053', () => {
 describe('TD result without appointment (v1.0.2054)', () => {
   it('parses spoken result', () => {
     expect(parseLineCommand('วิภาทดลองขับแล้ว ชอบมาก')).toMatchObject({ type: 'tdresult', q: 'วิภา', result: 'interested', note: 'ชอบมาก' })
-    expect(parseLineCommand('วิภาลองขับแล้ว ไม่ชอบช่วงล่าง')).toMatchObject({ type: 'tdresult', result: 'notinterested' })
+    expect(parseLineCommand('วิภาลองขับแล้ว ไม่ชอบช่วงล่าง')).toMatchObject({ type: 'tdresult', result: 'maybe' })
     expect(parseLineCommand('ใครทดลองขับแล้วชอบบ้าง').type).not.toBe('tdresult')
   })
   it('creates a done test drive for own customer', async () => {

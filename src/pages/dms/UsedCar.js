@@ -174,7 +174,7 @@ export default async function UsedCarPage(container) {
         if (!buyer) { showToast('❗ กรอกชื่อผู้ซื้อ', 'error'); return false }
         if (!price) { showToast('❗ กรอกราคาขายจริง', 'error'); return false }
         try {
-          await updateDocData('used_cars', c.id, { status:'sold', sold:price, buyer })
+          await updateDocData('used_cars', c.id, { status:'sold', sold:price, buyer, soldDate: todayBangkok() })
           if (c.tradeInId) await updateDocData('trade_ins', c.tradeInId, { status:'sold' }).catch(() => {}) // (v1.0.2958) รถเทิร์นต้นทาง = ขายต่อแล้ว
           showToast('🏁 บันทึกขาย '+c.brand+' '+c.model+' แล้ว','success')
           await loadData()
