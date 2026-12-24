@@ -126,7 +126,7 @@ import { runJobReady } from './jobReadyLine.js'
 import { matchReadyCars, etaForBookings, needsBooking, ORDER_LIVE, orderNeeds as orderNeedsRows } from '../src/utils/orderNeeds.js'
 import { waitEtaAnswer, forecastAnswer, refundAnswer, testDriveAnswer, serviceAnswer, leaveAnswer, lateAnswer, lateMonthAnswer, noBookSellerAnswer, boothShiftAnswer, plateAnswer, plateNotifyAnswer, accAnswer, parseOpsSpec, silentSpec, isTopModelQuestion, isTopColorQuestion, isMyLinkQuestion, myLinkAnswer } from '../src/utils/opsQuestions.js'
 import { sellerCardUrl } from '../src/utils/publicLinks.js'
-import { parseQuoteSpec, quoteStats, quoteBriefText, quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, rivalNeedQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
+import { parseQuoteSpec, quoteStats, quoteBriefText, oldPriceText, quoteFollowItems, tdNeedQuote, hotNeedQuote, hasRecentQuote, rivalNeedQuote, markBooked, quoteShortAsk, quotePromoLeft } from '../src/utils/quoteQuestions.js'
 import { greetFirst } from './greetName.js'
 import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
@@ -1971,7 +1971,7 @@ async function handleLineWebhook(request, env, cors) {
           const rows = markBooked((await runQuery(env, accessToken, 'quotations', null, null, 3000, null)).filter(r => r && !r.deleted), { bookings: bks })
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(r => r.salesperson)) : me.name
           const mineRows = seller ? rows.filter(r => normSalesName(r.salesperson) === normSalesName(seller)) : rows
-          reply = clipLine((isOwner && seller ? `👤 ${seller}\n` : '') + quoteBriefText(quoteStats({ quotes: mineRows, today: todayBangkok() }), cmd.spec || {}) + appPageLine(env, '/crm/quotation' + (cmd.spec?.focus === 'all' || !cmd.spec ? '?status=chase' : ''), 'เปิดหน้าใบเสนอราคา'))
+          reply = clipLine((isOwner && seller ? `👤 ${seller}\n` : '') + (cmd.spec?.focus === 'oldprice' ? oldPriceText(quoteStats({ quotes: mineRows, today: todayBangkok() }), await lineCatalog(env, accessToken)) : quoteBriefText(quoteStats({ quotes: mineRows, today: todayBangkok() }), cmd.spec || {})) + appPageLine(env, '/crm/quotation' + (cmd.spec?.focus === 'all' || !cmd.spec ? '?status=chase' : ''), 'เปิดหน้าใบเสนอราคา'))
         } catch { reply = '⚠️ ดึงใบเสนอราคาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'mylink') {
