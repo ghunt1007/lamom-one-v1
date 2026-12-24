@@ -13,3 +13,21 @@ export function opexEntries(claims = [], petty = []) {
   petty.filter(p => p && !p.deleted && p.type === 'out' && p.status === 'approved').forEach(p => add(p.time, p.cat, p.amount, p.by && p.by !== '—' ? p.by : ''))
   return out
 }
+
+// (v1.0.3060) เงินเดือนที่กดจ่ายแล้ว (ค่าจ้าง + ประกันสังคมส่วนบริษัท) เป็นค่าใช้จ่ายรายเดือน — รูปแบบเดียวกับ opexEntries
+export const PAYROLL_LABEL = '👥 เงินเดือน + ประกันสังคมบริษัท'
+export function payrollOpexEntries(records = []) {
+  const n = v => Number(v) || 0
+  const out = []
+  for (const r of records || []) {
+    if (!r || r.deleted || r.status !== 'paid') continue
+    const month = String(r.month || '').slice(0, 7)
+    if (!/^\d{4}-\d{2}$/.test(month)) continue
+    // หน้า Payroll: allowance รวมคอม/โบนัสแล้ว · deduction = ภาษี (ไม่ใช่ค่าใช้จ่ายบริษัท) · deductions = หักวันลา/อื่นๆ
+    const amt = r.commission != null
+      ? n(r.base) + n(r.commission) + n(r.bonus) + n(r.ot) - n(r.deductions) + n(r.sso ?? r.ssf)
+      : n(r.base) + n(r.allowance) + n(r.ot) - n(r.deductions) + n(r.ssf)
+    if (amt > 0) out.push({ month, cat: 'payroll', label: PAYROLL_LABEL, amt, who: '' })
+  }
+  return out
+}

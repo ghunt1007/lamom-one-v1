@@ -1,10 +1,9 @@
 import { listDocs, seedDemoData, getSalesData } from '../../core/db.js'
-import { normPayroll } from '../../utils/payrollRecord.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { opexEntries } from '../../utils/opex.js'
+import { opexEntries, payrollOpexEntries } from '../../utils/opex.js'
 
 const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
 
@@ -255,12 +254,10 @@ export default async function PLPage(container) {
     // (v1.0.3057) + เงินเดือนที่กดจ่ายแล้ว (ค่าจ้าง + ประกันสังคมส่วนบริษัท) — อ่านไม่ได้ (ไม่มีสิทธิ์) = ข้าม
     try {
       const pay = await listDocs('payroll_records', [['month', '>=', `${selectedYear}-01`], ['month', '<=', `${selectedYear}-12`]], 'month', 'asc', 3000)
-      for (const r of pay.filter(x => x && !x.deleted && x.status === 'paid').map(normPayroll)) {
-        if (!r.month.startsWith(selectedYear + '-')) continue
-        const amt = r.base + r.commission + r.bonus + r.ot - r.deductions + r.sso
-        if (!(amt > 0)) continue
-        opexByMonth[r.month] = (opexByMonth[r.month] || 0) + amt
-        byCat['เงินเดือน + ประกันสังคมบริษัท'] = (byCat['เงินเดือน + ประกันสังคมบริษัท'] || 0) + amt
+      for (const e of payrollOpexEntries(pay)) {
+        if (!e.month.startsWith(selectedYear + '-')) continue
+        opexByMonth[e.month] = (opexByMonth[e.month] || 0) + e.amt
+        byCat[e.label] = (byCat[e.label] || 0) + e.amt
       }
     } catch {}
     const catTotal = Object.values(byCat).reduce((a, v) => a + v, 0)
