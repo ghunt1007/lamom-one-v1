@@ -1,6 +1,6 @@
 import { monthlyWithholding } from '../../utils/withholdingTax.js'
 import { ssoEmployee, ssoMax } from '../../utils/socialSecurity.js'
-import { listDocs, createDoc, updateDocData, seedDemoData, getCommissionData, incrementField } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, setDocData, seedDemoData, getCommissionData, incrementField } from '../../core/db.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
@@ -89,6 +89,7 @@ export default async function PayrollPage(container) {
       if (container.__routerGen !== myGen) return
       usingDemoStaff = !staffDocs.length
       const salaryMap = Object.fromEntries(salaryDocs.map(d => [d.id, d.salary]))
+      const taxAllowMap = Object.fromEntries(salaryDocs.filter(d => Number(d.taxAllowance) > 0).map(d => [d.id, Number(d.taxAllowance)])) // (v1.0.3016) ลดหย่อนเพิ่มทั้งปี
       autoCtx = { otRecords: otDocs, leaves: leaveDocs, holidays: holidayDocs, policy: leavePolicy, loans: loanDocs, exits: exitDocs }
       if (staffDocs.length) {
         // (v1.0.453) การกรองตามบริษัทย้ายเข้า query จริงแล้ว (companyScopeFilters()) — ไม่ต้องกรองซ้ำที่นี่อีก
@@ -118,7 +119,7 @@ export default async function PayrollPage(container) {
           const base = salaryMap[s.id] != null ? salaryMap[s.id] : (s.salary || 0)
           const ssf = ssoEmployee(base, month.slice(0, 4)) // (v1.0.2447) เพดานตามปี — 2569+ สูงสุด 875 (เดิมตายตัว 750)
           const commission = commOf(s)
-          return { id: s.id, name, position: s.role || '-', dept: deptMap[s.role] || s.dept || '-', base, ot: 0, allowance: commission, deduction: 0, deductions: 0, ssf, status: 'pending', commission, _staff: s }
+          return { id: s.id, name, position: s.role || '-', dept: deptMap[s.role] || s.dept || '-', base, ot: 0, allowance: commission, deduction: 0, deductions: 0, ssf, status: 'pending', commission, taxAllowance: taxAllowMap[s.id] || 0, _staff: s }
         })
       }
     } catch {}
@@ -163,7 +164,7 @@ export default async function PayrollPage(container) {
   // (v1.0.3013) ยังไม่จ่าย + ยังไม่ได้ใส่ภาษีหัก ณ ที่จ่าย ทั้งที่เงินได้เดือนนี้ (คิดเป็นทั้งปี) ถึงเกณฑ์ต้องเสียภาษี
   const taxIncome = s => (Number(s.base) || 0) + (Number(s.ot) || 0) + (Number(s.allowance) || 0) - (Number(s.deductions) || 0)
   function taxMissing() {
-    return staffList.filter(s => s.status !== 'paid' && !(Number(s.deduction) > 0) && monthlyWithholding({ income: taxIncome(s), ssf: s.ssf }) > 0)
+    return staffList.filter(s => s.status !== 'paid' && !(Number(s.deduction) > 0) && monthlyWithholding({ income: taxIncome(s), ssf: s.ssf, personal: 60000 + (Number(s.taxAllowance) || 0) }) > 0)
   }
 
   // (v1.0.2447) รายการที่ยังไม่จ่าย และประกันสังคมยังเป็นค่าตามเพดานเก่า (≤750) ทั้งที่อัตราปีนี้ต่างไป
@@ -244,7 +245,7 @@ export default async function PayrollPage(container) {
           <span style="flex:1;min-width:200px;font-size:0.85rem">⚠️ ประกันสังคม ${ssoStale().length} คนยังคิดเพดานเก่า (สูงสุด 750) · ปี ${+y + 543} เพดานใหม่สูงสุด ${ssoMax(y).toLocaleString('en-US')} บาท/เดือน</span>
           <button class="btn btn-sm btn-primary" id="pay-sso-fix">ปรับเป็นอัตราใหม่</button></div>` : ''}
         ${!usingDemoStaff && taxMissing().length ? `<div class="card" id="pay-tax-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--warning) 45%,transparent)">
-          <span style="flex:1;min-width:200px;font-size:0.85rem">🧾 ${taxMissing().length} คนเงินได้ถึงเกณฑ์ภาษี แต่ยังไม่ได้หักภาษี ณ ที่จ่าย (${taxMissing().map(s => escHtml(s.name)).slice(0, 3).join(', ')}${taxMissing().length > 3 ? ' …' : ''}) <span style="color:var(--text-muted);font-size:0.75rem">· ประมาณจากลดหย่อนพื้นฐาน แก้รายคนได้ที่ ✏️</span></span>
+          <span style="flex:1;min-width:200px;font-size:0.85rem">🧾 ${taxMissing().length} คนเงินได้ถึงเกณฑ์ภาษี แต่ยังไม่ได้หักภาษี ณ ที่จ่าย (${taxMissing().map(s => escHtml(s.name)).slice(0, 3).join(', ')}${taxMissing().length > 3 ? ' …' : ''}) <span style="color:var(--text-muted);font-size:0.75rem">· ประมาณจากลดหย่อนส่วนตัว + ลดหย่อนเพิ่มที่กรอกไว้ (✏️ รายคน)</span></span>
           <button class="btn btn-sm btn-warning" id="pay-tax-fix">🧮 ใส่ภาษีประมาณ</button></div>` : ''}
         ${autoStale().length ? `<div class="card" id="pay-auto-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--primary) 45%,transparent)">
           <span style="flex:1;min-width:200px;font-size:0.85rem">🔄 OT วันลา หรืองวดเงินกู้ของ ${autoStale().length} คนเปลี่ยนหลังบันทึกเงินเดือนไว้ (${autoStale().map(s => escHtml(s.name)).slice(0, 3).join(', ')}${autoStale().length > 3 ? ' …' : ''})</span>
@@ -384,7 +385,7 @@ export default async function PayrollPage(container) {
       const rows = taxMissing(); e.currentTarget.disabled = true
       let ok = 0
       for (const s of rows) {
-        s.deduction = monthlyWithholding({ income: taxIncome(s), ssf: s.ssf })
+        s.deduction = monthlyWithholding({ income: taxIncome(s), ssf: s.ssf, personal: 60000 + (Number(s.taxAllowance) || 0) })
         if (await savePayrollRecord(s)) ok++
       }
       showToast(ok === rows.length ? `✅ ใส่ภาษีประมาณ ${ok} คนแล้ว — ใครมีลดหย่อนเพิ่ม (ประกันชีวิต บุตร ฯลฯ) แก้ที่ ✏️` : `บันทึกได้ ${ok}/${rows.length} คน ลองใหม่อีกครั้ง`, ok === rows.length ? 'success' : 'error')
@@ -592,10 +593,11 @@ export default async function PayrollPage(container) {
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">เบี้ยเลี้ยง</label><input class="input" id="pf-allow" type="number" value="${__escA(s.allowance)}"></div>
-            <div class="input-group"><label class="input-label">หักภาษี <button type="button" class="btn btn-xs btn-secondary" id="pf-tax-calc" title="ประมาณการตามวิธีสรรพากร: เงินได้เดือนนี้ × 12 หักค่าใช้จ่าย 50% (≤100,000) ลดหย่อนส่วนตัว 60,000 + ประกันสังคม">🧮 คำนวณให้</button></label><input class="input" id="pf-ded" type="number" value="${__escA(s.deduction)}"></div>
+            <div class="input-group"><label class="input-label">หักภาษี <button type="button" class="btn btn-xs btn-secondary" id="pf-tax-calc" title="ประมาณการตามวิธีสรรพากร: เงินได้เดือนนี้ × 12 หักค่าใช้จ่าย 50% (≤100,000) ลดหย่อนส่วนตัว 60,000 + ลดหย่อนเพิ่ม + ประกันสังคม">🧮 คำนวณให้</button></label><input class="input" id="pf-ded" type="number" value="${__escA(s.deduction)}"></div>
           </div>
           <div class="input-group"><label class="input-label">หักวันลา/วันไม่ได้ทำงาน${s.leaveNote ? ` <span style="font-weight:400;color:var(--text-muted)">(${escHtml(s.leaveNote)})</span>` : ''}</label><input class="input" id="pf-lv" type="number" min="0" value="${__escA(Number(s.deductions) || 0)}"></div>
           <div class="input-group"><label class="input-label">หักเงินกู้/เบิกล่วงหน้า${s.loanNote ? ` <span style="font-weight:400;color:var(--text-muted)">(${escHtml(s.loanNote)})</span>` : ''}</label><input class="input" id="pf-loan" type="number" min="0" value="${__escA(Number(s.loan) || 0)}"></div>
+          <div class="input-group"><label class="input-label">ลดหย่อนเพิ่มทั้งปี <span style="font-weight:400;color:var(--text-muted)">(ตามแบบ ล.ย.01: คู่สมรส บุตร ประกันชีวิต ฯลฯ ไม่รวมส่วนตัว 60,000)</span></label><input class="input" id="pf-taxallow" type="number" min="0" value="${__escA(Number(s.taxAllowance) || 0)}"></div>
           <div class="input-group"><label class="input-label">ประกันสังคม (5% · สูงสุด ${ssoMax((s.month || selectedMonth || '').slice(0, 4)).toLocaleString('en-US')})</label><input class="input" id="pf-ssf" type="number" value="${__escA(s.ssf)}"></div>
           <div style="background:var(--surface-2);padding:12px;border-radius:var(--radius-md)">
             <div style="display:flex;justify-content:space-between">
@@ -613,7 +615,7 @@ export default async function PayrollPage(container) {
     // (v1.0.2451) 🧮 ประมาณภาษีหัก ณ ที่จ่ายจากเงินได้เดือนนี้ (ลดหย่อนพื้นฐาน) — บัญชีปรับตัวเลขต่อได้
     el.querySelector('#pf-tax-calc')?.addEventListener('click', () => {
       const v = id => +el.querySelector('#' + id).value || 0
-      const tax = monthlyWithholding({ income: v('pf-base') + v('pf-ot') + v('pf-allow') - v('pf-lv'), ssf: v('pf-ssf') })
+      const tax = monthlyWithholding({ income: v('pf-base') + v('pf-ot') + v('pf-allow') - v('pf-lv'), ssf: v('pf-ssf'), personal: 60000 + Math.max(0, v('pf-taxallow')) })
       el.querySelector('#pf-ded').value = tax
       el.querySelector('#pf-ded').dispatchEvent(new Event('input'))
       showToast(tax ? `🧮 ภาษีประมาณ ${tax.toLocaleString('en-US')} บาท/เดือน (ลดหย่อนพื้นฐาน — มีลดหย่อนอื่นแก้ได้)` : '🧮 เงินได้ระดับนี้ทั้งปียังไม่ถึงเกณฑ์เสียภาษี', 'primary')
@@ -647,6 +649,10 @@ export default async function PayrollPage(container) {
         deductions: Math.max(0, +el.querySelector('#pf-lv').value || 0),
         loan: Math.max(0, +el.querySelector('#pf-loan').value || 0),
         ssf: +el.querySelector('#pf-ssf').value || 0,
+      }
+      const ta = Math.max(0, +el.querySelector('#pf-taxallow').value || 0)
+      if (ta !== (Number(s.taxAllowance) || 0) && s._staff) {
+        try { await setDocData('staff_salaries', s.id, { taxAllowance: ta }); updated.taxAllowance = ta } catch { showToast('บันทึกลดหย่อนไม่สำเร็จ (ต้องเป็น HR/การเงิน)', 'warning') }
       }
       const ok = await savePayrollRecord(updated)
       if (!ok) { showToast('บันทึกไม่สำเร็จ', 'error'); return }
