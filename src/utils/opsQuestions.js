@@ -211,6 +211,7 @@ function parseOpsSpecBase(q) {
   { const o = otSummarySpec(s); if (o) return { kind: 'otsum', ...o } }
   // (v1.0.1808) "ใครสนใจ S07 บ้าง" · "ลูกค้าที่สนใจ L07" · "ลีดสนใจ DEEPAL S05" → รายชื่อลีดที่สนใจรุ่นนั้น (ต้องมีชื่อรุ่นเป็นตัวอักษร/ตัวเลข)
   { const lm = leadModelSpec(s); if (lm) return lm }
+  { const no = plateOwnerAsk(s); if (no) return { kind: 'plate', no } } // (v1.0.2956)
   // (v1.0.1808) "ตารางวันนี้" / "ตารางนัดพรุ่งนี้" = นัดวันนั้น · "รถเข้าวันนี้" = รถเข้าสต็อกวันนี้
   if (/^ตาราง\s*(?:งาน|นัด)?\s*(?:วันนี้|พรุ่งนี้)\s*(?:มี)?\s*(?:อะไร)?\s*(?:บ้าง)?$/.test(s)) return { kind: 'apptday', day: /พรุ่งนี้/.test(s) ? 'tomorrow' : 'today' }
   if (/^รถ\s*(?:เข้า|มา)\s*(?:ใหม่)?\s*(?:วันนี้|เมื่อวาน)\s*(?:กี่คัน|มี(?:อะไร|ไหม|มั้ย)?|อะไรบ้าง|บ้าง)?$/.test(s)) return { kind: 'arrived', days: /เมื่อวาน/.test(s) ? 'yesterday' : 1 }
@@ -1382,7 +1383,20 @@ export function accAnswer(list = [], spec = {}, { car = '' } = {}) {
   const line = a => { const pv = a.priceByVehicle && Object.keys(a.priceByVehicle).length; return `• ${a.name} — ${b(a.price)} บาท${pv ? ' (บางรุ่นราคาต่าง ดูในใบเสนอราคา)' : ''}` }
   return { n: list2.length, text: [hit.length ? `🧩 ราคาของแต่ง${spec.all ? 'ทั้งหมด' : ''} ${list2.length} รายการ` : near.length ? `🧩 ไม่มีชื่อ "${(spec.words || []).join(' ')}" ตรงตัว — ที่ใกล้เคียง ${near.length} รายการ` : `🧩 ไม่เจอ "${(spec.words || []).join(' ')}" — รายการของแต่งที่มี ${items.length} รายการ`, ...list2.slice(0, MAX).map(line), list2.length > MAX ? `…อีก ${list2.length - MAX} รายการ` : '', '💡 ใส่ในใบเสนอราคาได้ที่ช่อง "อุปกรณ์เสริม"'].filter(Boolean).join('\n') }
 }
-export function plateAnswer(bookings, { today, days = 180 }) {
+// (v1.0.2956) "ป้ายแดง ก-0041 อยู่กับใคร" / "ทะเบียน 1กข 1234 ของใคร" → เลขป้าย
+export function plateOwnerAsk(s) {
+  const P = '((?:\\d{1,2}\\s*)?[ก-ฮ]{1,3}\\s*-?\\s*\\d{1,5})'
+  const m = String(s || '').trim().match(new RegExp(`^(?:รถ)?\\s*(?:ป้ายแดง|ป้ายขาว|ป้ายทะเบียน|ป้าย|เลขทะเบียน|ทะเบียน)\\s*(?:รถ)?\\s*${P}\\s*(?:คือ|เป็น)?\\s*(?:ของ|อยู่\\s*(?:กับ|ที่)|รถ)?\\s*(?:ใคร|คันไหน|ลูกค้าคนไหน)`))
+    || String(s || '').trim().match(new RegExp(`^ใคร\\s*(?:ใช้|ถือ|ได้|เป็นเจ้าของ)\\s*(?:รถ)?\\s*(?:ป้ายแดง|ป้ายขาว|ป้ายทะเบียน|ป้าย|ทะเบียน)\\s*${P}`))
+  return m ? m[1].replace(/\s+/g, ' ').trim() : ''
+}
+export function plateAnswer(bookings, { today, days = 180, no = '' }) {
+  if (no) {
+    const k = v => String(v || '').replace(/[^0-9ก-๙a-z]/gi, ''), hit = alive(bookings).filter(b => !/ถอน|ยกเลิก/.test(b.status || '') && [b.redPlate, b.whitePlate].some(p => k(p) && k(p) === k(no)))
+      .sort((a, b) => (k(a.whitePlate) ? 1 : 0) - (k(b.whitePlate) ? 1 : 0) || String(deliveredOn(b)).localeCompare(String(deliveredOn(a))))
+    if (!hit.length) return { n: 0, text: `🪪 ไม่พบป้าย ${no} ในใบจอง\n💡 มีสมุดคุมป้ายแดง ถ่ายรูปโยนให้ AI อ่านได้ ระบบใส่เลขป้ายในใบจองให้` }
+    return { n: hit.length, text: [`🪪 ป้าย ${no}`, ...hit.slice(0, MAX).map(b => { const red = k(b.redPlate) === k(no), white = k(b.whitePlate); return `• ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${deliveredOn(b) ? ` · ${b.status === 'ส่งมอบแล้ว' ? '' : 'นัด'}รับรถ ${dmy(deliveredOn(b))}` : ''}${red ? (white ? ` · ได้ป้ายขาว ${b.whitePlate} แล้ว ป้ายแดงควรคืนแล้ว` : ' · 🟥 ใช้ป้ายแดงนี้อยู่') : ' · ป้ายขาว'}${b.phone ? ' · 📞 ' + b.phone : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}` })].join('\n') }
+  }
   const list = plateRows(bookings, { today, days }).filter(r => !r.white)
   if (!list.length) return { n: 0, text: `✅ ลูกค้าที่รับรถใน ${days} วันนี้ได้ป้ายขาวครบแล้ว (หรือยังไม่มีใครรับรถ)` }
   const late = list.filter(x => x.late).length

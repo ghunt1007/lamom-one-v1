@@ -3,6 +3,7 @@
 // ประกาศเรียกคืน ใบลา ใบสมัครงาน ประกาศวันหยุด ตารางเวร รายการเดินบัญชีร้าน
 // 1 ชนิด = 1 ก้อนใน DOC_LINKS (คำสั่ง AI + ทำความสะอาด + แปลงเป็นข้อมูลของหน้านั้น + กันซ้ำ) — เพิ่มชนิดใหม่ = เพิ่มก้อนเดียว
 // ฟังก์ชันล้วน ใช้ทั้งเว็บ (DocReader.js) และ LINE (workers/lineDoc.js)
+import { faqRow, faqScore, faqOpen } from './shopFaq.js'
 import { POST_TYPES } from './dutyAsk.js'
 import { insTypeOf, offerLine, offerDoc, sameOffer, offerCopy } from './insOffer.js'
 import { vinK } from './vin.js'
@@ -343,6 +344,36 @@ export const DOC_LINKS = {
     more: (x, c, rows, i) => [...(!x.refereePhone ? [`⚠️ ${x.referee} ไม่มีเบอร์ — ขอเบอร์จาก ${x.referrer} แล้วเพิ่มเป็นลีดเอง`] : []), ...(i === 0 && rows.some(r => !r.reward) ? ['💡 ในใบไม่ได้เขียนค่าแนะนำ ให้ผู้จัดการใส่ยอดก่อนจ่าย'] : [])],
     copy: ([x]) => `ขอบคุณคุณ${x.referrer.replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '')}มากครับที่แนะนำเพื่อนมา ทางเราจะติดต่อไปดูแลให้อย่างดี แล้วจะแจ้งความคืบหน้าให้ทราบครับ`, copyLabel: '📋 คัดลอกข้อความขอบคุณผู้แนะนำ',
   },
+  red_plate: { // (v1.0.2956) ทะเบียนคุมป้ายแดง → ใบจอง
+    icon: '🟥', label: 'ทะเบียนคุมป้ายแดง / ใบรับป้ายแดง', to: 'ป้ายแดงในใบจองของลูกค้าคนนั้น (หน้าติดตามป้ายทะเบียน)',
+    ask: 'สมุด/ตารางคุมป้ายแดงของโชว์รูม หรือใบรับป้ายแดงที่ลูกค้าเซ็น (ป้ายแดงแผ่นไหนอยู่กับลูกค้าคนไหน) — ป้ายขาวที่จดเสร็จแล้วใช้ plate_list',
+    shape: '[{"plate":"เลขป้ายแดง เช่น ก-0041","custName":"ชื่อลูกค้า","phone":"เบอร์","bookingNo":"เลขใบจอง","vin":"เลขตัวถัง","out":"YYYY-MM-DD วันที่จ่ายป้าย","back":"YYYY-MM-DD วันที่คืนป้าย ถ้าคืนแล้ว","deposit":ค่ามัดจำป้าย}] ทุกแถวที่มีเลขป้าย',
+    clean: raw => rowsOf(raw, 200).map(x => ({ plate: t(x.plate, 20), custName: t(x.custName), phone: loosePhones(x.phone).phone, bookingNo: t(x.bookingNo, 40), vin: vin(x.vin), out: looseDate(x.out), back: looseDate(x.back), deposit: int(x.deposit) })).filter(x => /\d/.test(x.plate) && (x.custName || x.phone || x.bookingNo || x.vin)),
+    line: x => join(`🟥 ${x.plate}`, x.custName || x.bookingNo || x.phone, x.out && `จ่าย ${dmy(x.out)}`, x.back ? `คืนแล้ว ${dmy(x.back)}` : x.deposit > 0 && `มัดจำ ${baht(x.deposit)}`),
+    col: () => 'bookings', page: () => '/dms/plates', doneText: n => `🟥 ใส่ป้ายแดงในใบจองแล้ว ${n} คัน`,
+    same: () => false,
+    also: (x, c) => { const b = redCar(x, c); return x.back || !b?.id || String(b.redPlate || '').trim() ? [] : [{ col: 'bookings', id: b.id, patch: { redPlate: x.plate }, before: { redPlate: b.redPlate ?? null } }] },
+    missing: (x, c) => x.back || redCar(x, c) ? '' : `ไม่พบใบจองของ ${x.custName || x.bookingNo || x.phone || x.vin} (ป้าย ${x.plate}) หรือชื่อตรงหลายใบ`,
+    block: (x, c) => { const b = x.back ? null : redCar(x, c), was = String(b?.redPlate || '').trim(); return was && plateOf(was) !== plateOf(x.plate) ? `${bkName(b)} ในระบบเป็นป้าย ${was} แต่ในสมุดเป็น ${x.plate} — ไม่แก้ทับให้` : '' },
+    more: (x, c) => {
+      if (x.back) return []
+      const b = redCar(x, c), p = plateOf(x.plate), other = (c.bookings || []).find(o => o && !o.deleted && o.id !== b?.id && !['ถอนจอง', 'ยกเลิก'].includes(o.status) && plateOf(o.redPlate) === p && !String(o.whitePlate || '').trim())
+      const days = x.out ? Math.round((Date.parse(c.today) - Date.parse(x.out)) / 864e5) : 0
+      return [...(other ? [`⚠️ ป้าย ${x.plate} ในระบบยังอยู่กับ ${bkName(other)} ด้วย — ตรวจว่าคืนแล้วหรือยัง`] : []), ...(String(b?.whitePlate || '').trim() ? [`🔁 ${bkName(b)} ได้ป้ายขาวแล้ว (${b.whitePlate}) — ตามป้ายแดง ${x.plate} คืน${x.deposit > 0 ? ` แล้วคืนมัดจำ ${baht(x.deposit)}` : ''}`] : days > 30 ? [`⏰ ${x.custName || bkName(b || {})} ใช้ป้ายแดง ${x.plate} มา ${days} วันแล้ว`] : [])]
+    },
+  },
+  shop_faq: { // (v1.0.2956) ฟอร์มคำถามที่ลูกค้าถามบ่อย (ดาวน์โหลดจากหน้า Knowledge Base) ตอบแล้วโยนกลับ
+    icon: '🧠', label: 'คำถาม–คำตอบของร้าน (FAQ)', to: 'คำตอบของร้านในคลังความรู้ (ทีมถามใน LINE/LAMI ได้คำตอบเดียวกันทันที)', role: 'manager',
+    ask: 'รายการคำถามที่ลูกค้าถามบ่อยพร้อมคำตอบ/เงื่อนไขของร้านเรา (มีหลายข้อ เป็นคู่คำถาม–คำตอบ) — คู่มือหรือประกาศที่เป็นเนื้อความยาวใช้ knowledge',
+    shape: '[{"q":"คำถามตามที่เขียน","a":"คำตอบครบตามที่เขียน ห้ามแต่งเพิ่ม ถ้าช่องคำตอบว่างให้ใส่ \"\""}] ทุกข้อ',
+    clean: raw => rowsOf(raw, 100).map(x => ({ q: t(x.q, 150), a: looseText(x.a).trim().slice(0, 1500) })).filter(x => x.q.length >= 4 && x.a && !/^(?:-+|\.+|n\/?a|ไม่ระบุ|ว่าง)$/i.test(x.a)),
+    line: x => `🧠 ${x.q} → ${x.a.length > 80 ? x.a.slice(0, 80) + '…' : x.a}`,
+    col: () => 'kb_articles', page: () => '/training/knowledge',
+    data: (x, c) => faqRow(x.q, x.a, c.by || 'เจ้าของ', c.now),
+    same: (x, o) => faqScore(o.title, x.q) >= 0.9,
+    upd: (x, o, c) => { const n = faqRow(x.q, x.a, '', c.now); return key(o.content) === key(n.content) ? {} : { content: n.content, excerpt: n.excerpt, updated: n.updated } },
+    more: (x, c, rows, i) => { if (i) return []; const left = faqOpen([...(c.existing?.kb_articles || []), ...rows.map(r => ({ title: r.q, content: r.a }))]).length; return [left ? `💡 ยังเหลือคำถามที่ลูกค้าถามบ่อยอีก ${left} ข้อที่ร้านยังไม่ได้ตอบ` : '✅ คำถามที่ลูกค้าถามบ่อย ตอบครบทุกข้อแล้ว', 'ทีมลองถามใน LINE หรือ LAMI ได้เลย'] },
+  },
   visit_log: { // (v1.0.2954) สมุดเยี่ยมชม/ใบลงทะเบียนหน้าร้าน → หน้าลูกค้า Walk-in + เป็นลีด
     icon: '🚶', label: 'สมุดเยี่ยมชมโชว์รูม (ลูกค้า Walk-in)', to: 'หน้าลูกค้า Walk-in (นับยอดเข้าร้านตามวันจริง) + เพิ่มคนที่มีเบอร์เป็นลีด + นัดโทร',
     ask: 'สมุดลงชื่อ/ใบลงทะเบียนลูกค้าที่เดินเข้ามาที่โชว์รูมเรา มีวันที่หรือเวลาที่มา — ถ้าเป็นรายชื่อจากบูธ/งานนอกสถานที่ หรือสมุดที่เซลส์จดติดตามลูกค้า ใช้ lead_list',
@@ -490,6 +521,7 @@ const discountCar = (x, c) => {
 }
 const addMonths = (d, n) => { const x = new Date(d + 'T00:00:00Z'), day = x.getUTCDate(); x.setUTCDate(1); x.setUTCMonth(x.getUTCMonth() + n); x.setUTCDate(Math.min(day, new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate())); return x.toISOString().slice(0, 10) }
 /** ใบจองของรถคันนี้: เลขถัง → ทะเบียน → เบอร์ → ชื่อเต็ม (ตรงใบเดียวเท่านั้น) */
+const redCar = (x, c) => (x.bookingNo && (c.bookings || []).find(b => b && !b.deleted && key(b.bookingNo) === key(x.bookingNo))) || gearCar({ ...x, vin: x.vin || '', plate: '' }, c.bookings) // ไม่จับด้วยเลขป้าย (แผ่นเดียวกันเคยอยู่กับหลายคัน)
 const gearCar = (x, list = []) => {
   const live = (list || []).filter(b => b && !b.deleted && !['ถอนจอง', 'ยกเลิก'].includes(b.status)), one = f => { const h = live.filter(f); return h.length === 1 ? h[0] : null }
   const tel = String(x.phone || '').replace(/\D/g, '').slice(-9), n = key(x.custName), p = plateOf(x.plate)
@@ -579,7 +611,7 @@ export function cleanLinks(category, raw) {
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
 export const linkCols = r => [...new Set((r?.links || []).map(x => DOC_LINKS[r.category].col(x)))].filter(c => c !== 'bookings') // ใบจองโหลดแยก (linkNeeds)
-export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log'].includes(r?.category), catalog: ['booking_change', 'discount_form'].includes(r?.category), bookings: ['car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
+export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log'].includes(r?.category), catalog: ['booking_change', 'discount_form'].includes(r?.category), bookings: ['red_plate', 'car_order', 'pdi_form', 'gear_doc', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {
@@ -587,7 +619,7 @@ export function linkAllowed(category, role = '', grants = []) {
   if (!need || ['owner', 'admin', 'manager'].includes(role)) return true
   return role === need || (grants || []).includes(need)
 }
-export const linkDenyText = category => `🔒 ${DOC_LINKS[category].label} — ให้${DOC_LINKS[category].role === 'finance' ? 'ฝ่ายการเงิน' : ' HR '}หรือผู้จัดการเป็นคนโยนเอกสารนี้`
+export const linkDenyText = category => `🔒 ${DOC_LINKS[category].label} — ให้${DOC_LINKS[category].role === 'manager' ? '' : DOC_LINKS[category].role === 'finance' ? 'ฝ่ายการเงินหรือ' : ' HR หรือ'}ผู้จัดการเป็นคนโยนเอกสารนี้`
 
 /** (v1.0.2937) ชื่อพนักงานในเอกสารที่ยังไม่รู้ว่าเป็นใคร → ให้เลือกจากรายชื่อทีม */
 const STAFF_KINDS = { leave_form: x => [x.staff], shift_schedule: x => [x.staff], meeting_notes: x => (x.actions || []).map(a => a.who) }
