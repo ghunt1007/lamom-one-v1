@@ -139,3 +139,12 @@ describe('expense claims with salary (v1.0.3019)', () => {
     expect(claimsForMonth({ name: 'วิภา ทดสอบ', month: '2026-12', claims })).toEqual({ total: 950, items: [{ id: 'a', amount: 850, already: false }, { id: 'c', amount: 100, already: true }] })
   })
 })
+
+describe('bonusForMonth', () => {
+  it('matches by name/nickname for the chosen payroll month', async () => {
+    const { bonusForMonth, autoPayrollRow } = await import('./payrollAuto.js')
+    const bonuses = [{ id: 'b1', name: 'สมชาย ใจดี', payrollMonth: '2026-12', approvedBonus: 20000 }, { id: 'b2', name: 'ต้น', payrollMonth: '2026-12', approvedBonus: 5000, paid: true }, { id: 'b3', name: 'สมชาย ใจดี', payrollMonth: '2027-01', approvedBonus: 1 }, { id: 's', kind: 'settings', payrollMonth: '2026-12', approvedBonus: 9 }]
+    expect(bonusForMonth({ staff: { firstName: 'สมชาย', lastName: 'ใจดี', nickname: 'ต้น' }, month: '2026-12', bonuses })).toEqual({ total: 25000, items: [{ id: 'b1', amount: 20000, already: false }, { id: 'b2', amount: 5000, already: true }] })
+    expect(autoPayrollRow({ staff: { firstName: 'สมชาย', lastName: 'ใจดี' }, base: 20000, month: '2026-12', bonuses }).bonus).toBe(20000)
+  })
+})

@@ -2,7 +2,7 @@
  * Staff Bonus Pool — คำนวณ Bonus รายปีตาม KPI
  * Route: /hr/bonus-pool
  */
-import { formatCurrency } from '../../utils/format.js'
+import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, setDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -46,6 +46,27 @@ export default async function BonusPoolPage(container) {
     staff.forEach(s => s.bonus = calcBonus(s))
     loading = false
     if (container.__routerGen === myGen) render()
+  }
+
+  const mlabel = m => `${String(m).slice(5, 7)}/${+String(m).slice(0, 4) + 543}`
+  // (v1.0.3030) จ่ายโบนัส: (1) พร้อมเงินเดือนเดือนที่เลือก → เข้าหน้าเงินเดือน คิดภาษีโบนัส ออกใบ 50 ทวิ ประจำปีให้เอง
+  // (2) จ่ายแยกไปแล้ว (นอกระบบเงินเดือน) — แบบเดิม ไม่เข้าเงินเดือน/ภาษี
+  function openPay(list) {
+    const now = todayBangkok().slice(0, 7)
+    const next = (([y, m]) => m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`)(now.split('-').map(Number))
+    const total = list.reduce((a, s) => a + (s.bonus || 0), 0)
+    const { el, close } = openModal({ title: `💸 จ่ายโบนัส ${list.length === 1 ? list[0].name : list.length + ' คน'}`, size: 'sm',
+      body: `<div style="font-size:0.85rem;margin-bottom:10px">รวม <b>${formatCurrency(total)}</b></div>
+        <div class="input-group"><label class="input-label">จ่ายพร้อมเงินเดือนเดือน</label><select class="input" id="bp-month"><option value="${now}">${mlabel(now)} (เดือนนี้)</option><option value="${next}">${mlabel(next)}</option></select></div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px">โบนัสจะไปอยู่ในหน้าเงินเดือน (ช่องเบี้ยเลี้ยง/คอม) คิดภาษีโบนัสแบบเงินได้ไม่ประจำ และรวมในใบ 50 ทวิ ประจำปีให้เอง · พอกด 💳 จ่ายในหน้าเงินเดือน ที่นี่จะเป็น “จ่ายแล้ว” เอง</div>`,
+      footer: '<button class="btn btn-secondary" id="bp-sep">จ่ายแยกไปแล้ว</button><button class="btn btn-primary" id="bp-ok">💳 จ่ายพร้อมเงินเดือน</button>' })
+    const run = async patch => {
+      let fail = 0
+      for (const s of list) { try { await updateDocData('bonus_pool_staff', s.id, patch(s)) } catch { fail++ } }
+      showToast(fail ? `บันทึกไม่สำเร็จ ${fail} คน` : '✅ บันทึกแล้ว', fail ? 'error' : 'success'); close(); await loadData()
+    }
+    el.querySelector('#bp-ok').addEventListener('click', () => { const m = el.querySelector('#bp-month').value; run(s => ({ payrollMonth: m, approvedBonus: s.bonus || 0, paid: false })) })
+    el.querySelector('#bp-sep').addEventListener('click', () => run(() => ({ paid: true, payrollMonth: null, paidMonth: null })))
   }
 
   function render() {
@@ -111,7 +132,7 @@ export default async function BonusPoolPage(container) {
                   <div style="display:flex;align-items:center;gap:8px">
                     <span style="font-weight:700;font-size:0.86rem">${escHtml(s.name)}</span>
                     <span style="font-size:0.68rem;color:var(--text-muted)">${escHtml(s.role)} · ${escHtml(s.dept)}</span>
-                    ${s.paid?`<span style="font-size:0.6rem;background:var(--success-solid);color:#fff;padding:1px 6px;border-radius:8px">✅ จ่ายแล้ว</span>`:''}
+                    ${s.paid?`<span style="font-size:0.6rem;background:var(--success-solid);color:#fff;padding:1px 6px;border-radius:8px">✅ จ่ายแล้ว${s.paidMonth ? ' (เงินเดือน ' + mlabel(s.paidMonth) + ')' : ''}</span>`:s.payrollMonth?`<span style="font-size:0.6rem;background:var(--warning-solid, var(--warning));color:#fff;padding:1px 6px;border-radius:8px">⏳ จ่ายพร้อมเงินเดือน ${mlabel(s.payrollMonth)} · ${formatCurrency(s.approvedBonus)}</span>`:''}
                   </div>
                   <div style="display:flex;gap:12px;margin-top:5px">
                     <div>
@@ -137,7 +158,7 @@ export default async function BonusPoolPage(container) {
                   </div>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px">
-                  ${!s.paid?`<button class="btn btn-xs btn-primary pay-btn" data-id="${s.id}" style="font-size:0.7rem">💸 จ่าย</button>`:''}
+                  ${!s.paid?`<button class="btn btn-xs btn-primary pay-btn" data-id="${s.id}" style="font-size:0.7rem">${s.payrollMonth ? '🔁 เปลี่ยนรอบจ่าย' : '💸 จ่าย'}</button>`:''}
                   <button class="btn btn-xs btn-secondary edit-btn" data-id="${s.id}" style="font-size:0.7rem">✏️ แก้ไข</button>
                   <button class="btn btn-xs btn-secondary del-staff-btn" data-id="${s.id}" style="font-size:0.7rem;color:var(--danger)">🗑 ลบ</button>
                 </div>
@@ -169,19 +190,16 @@ export default async function BonusPoolPage(container) {
         confirmText:'✅ ยืนยันอนุมัติ',
         async onConfirm() {
           try {
-            for (const s of staff) { if (!s.paid) await updateDocData('bonus_pool_staff', s.id, { paid: true }) }
-            showToast('✅ อนุมัติ Bonus ทั้งหมดแล้ว', 'success'); await loadData()
+            const todo = staff.filter(s => !s.paid && !s.payrollMonth)
+            if (todo.length) setTimeout(() => openPay(todo), 0)
+            else showToast('ทุกคนจ่ายแล้วหรือกำหนดรอบจ่ายแล้ว', 'info')
           } catch (e) { showToast('บันทึกไม่สำเร็จ — บางรายการอาจอนุมัติไปแล้ว', 'error'); await loadData(); return false }
         }
       })
     })
-    container.querySelectorAll('.pay-btn').forEach(b => b.addEventListener('click', async () => {
+    container.querySelectorAll('.pay-btn').forEach(b => b.addEventListener('click', () => {
       const s = staff.find(x => x.id === b.dataset.id)
-      if (!s) return
-      try {
-        await updateDocData('bonus_pool_staff', s.id, { paid: true })
-        showToast(`💸 จ่าย Bonus ${s.name} ${formatCurrency(s.bonus)} แล้ว`, 'success'); await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+      if (s) openPay([s])
     }))
     container.querySelectorAll('.edit-btn').forEach(b => b.addEventListener('click', () => {
       const s = staff.find(x => x.id === b.dataset.id)

@@ -17,3 +17,14 @@ export function monthlyWithholding({ income = 0, ssf = 0, personal = 60000 } = {
   const net = Math.max(0, yearly - expense - personal - Math.max(0, Number(ssf) || 0) * 12)
   return Math.round(annualPit(net) / 12)
 }
+
+// (v1.0.3030) ภาษีหักของโบนัส (เงินได้ไม่ประจำ) วิธีสรรพากร: ภาษีทั้งปีของ (เงินเดือนประจำ × 12 + โบนัส) − ภาษีทั้งปีของเงินเดือนประจำ × 12
+// income = เงินได้ประจำต่อเดือน (ไม่รวมโบนัส) → คืนภาษีเดือนนี้ = ภาษีประจำเดือน + ภาษีโบนัสทั้งก้อน
+export function withholdingWithBonus({ income = 0, bonus = 0, ssf = 0, personal = 60000 } = {}) {
+  const regular = monthlyWithholding({ income, ssf, personal })
+  const b = Math.max(0, Number(bonus) || 0)
+  if (!b) return regular
+  const tax = y => { const expense = Math.min(y * 0.5, 100000); return annualPit(Math.max(0, y - expense - personal - Math.max(0, Number(ssf) || 0) * 12)) }
+  const yearly = Math.max(0, Number(income) || 0) * 12
+  return regular + Math.round(tax(yearly + b) - tax(yearly))
+}
