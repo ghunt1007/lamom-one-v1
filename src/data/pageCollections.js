@@ -268,8 +268,10 @@ export const PAGE_COLLECTIONS = {
   "customers",
   "followups",
   "holidays",
+  "leave_requests",
   "marketing_events",
   "service_appointments",
+  "staff",
   "tasks",
   "test_drives"
  ],
@@ -310,6 +312,7 @@ export const PAGE_COLLECTIONS = {
   "compliance_audits"
  ],
  "/hr/leave": [
+  "holidays",
   "leave_requests",
   "staff"
  ],
@@ -886,7 +889,8 @@ export const PAGE_COLLECTIONS = {
   "commission_rules"
  ],
  "/settings/holidays": [
-  "holidays"
+  "holidays",
+  "staff"
  ],
  "/b2b/partner-commission": [
   "partner_commissions"

@@ -7,6 +7,7 @@ import { isFinancePassed, isCashBooking } from './finance.js'
 import { FINANCE_WAIT_DAYS } from './myDay.js'
 import { eventCalendarItems } from './marketingEvents.js'
 import { usedSteps, PREP_STEPS } from './deliveryPrep.js'
+import { LEAVE_TYPES, leaveCalendarDays } from './leavePolicy.js'
 
 export const KINDS = {
   appt:      { icon: '🤝', label: 'นัดลูกค้า' },
@@ -20,10 +21,11 @@ export const KINDS = {
   task:      { icon: '✅', label: 'งาน' },
   event:     { icon: '📌', label: 'นัดหมายอื่นๆ' },
   booth:     { icon: '🎪', label: 'บูธ/อีเวนต์' },
+  leave:     { icon: '🏖', label: 'วันลา' },
 }
 // ประเภทที่กด ✓ "ทำแล้ว" จากปฏิทินได้เลย (ส่งมอบ/ตรวจรถ/ไฟแนนซ์ ต้องทำในหน้าของมัน เพราะมีขั้นตอน/เอกสาร)
 export const CHECKABLE = ['appt', 'testdrive', 'followup', 'service', 'task', 'event']
-export const KIND_ORDER = ['appt', 'testdrive', 'followup', 'delivery', 'pdi', 'prep', 'finance', 'service', 'task', 'event', 'booth']
+export const KIND_ORDER = ['appt', 'testdrive', 'followup', 'delivery', 'pdi', 'prep', 'finance', 'service', 'task', 'event', 'booth', 'leave']
 
 // งานที่ค้างนานกว่านี้ไม่นับเป็น "เลยกำหนด" (ข้อมูลเก่าจาก Excel ที่ไม่มีใครอัปเดต จะท่วมรายการค้างจนดูไม่ออก)
 export const OVERDUE_LOOKBACK_DAYS = 60
@@ -166,6 +168,19 @@ export function buildWorkItems(src = {}, today) {
   // (v1.0.972) ตารางออกบูธ/อีเวนต์ (/marketing/events) — 1 รายการต่อวันของงาน ทุกคนเห็น
   eventCalendarItems(live(src.marketingEvents), today).forEach(add)
 
+  // (v1.0.2997) วันลาพนักงาน (อนุมัติแล้ว + รออนุมัติ) — 1 รายการต่อวัน ไม่ลงวันที่ฝ่ายนั้นหยุดอยู่แล้ว · ทุกคนเห็นว่าใครไม่อยู่
+  const deptOf = new Map((src.staff || []).map(s => [String(`${s.firstName || ''} ${s.lastName || ''}`).replace(/\s+/g, ''), s.dept || '']))
+  live(src.leaves).forEach(l => {
+    const dept = l.dept || deptOf.get(String(l.staff || '').replace(/\s+/g, '')) || ''
+    const t = LEAVE_TYPES[l.type]
+    const pend = l.status === 'pending'
+    leaveCalendarDays(l, src.holidays || [], dept).forEach(d => add({
+      key: 'lv:' + l.id + ':' + d, kind: 'leave', date: d, time: '',
+      title: `${l.staff || 'พนักงาน'} ${t ? t.short : 'ลา'}`, tag: pend ? '⏳ รออนุมัติ' : '',
+      sub: [dept, l.days ? `${l.days} วัน` : '', l.reason].filter(Boolean).join(' · '),
+      owner: '', phone: '', done: false, shared: true, nav: '/hr/leave', rec: l }))
+  })
+
   out.forEach(it => { it.canCheck = CHECKABLE.includes(it.kind); it.ref = refOf(it) })
   out.forEach(it => {
     const d = today ? daysFromToday(it.date, today) : 0
@@ -183,6 +198,7 @@ export function refOf(it) {
   if ((it.kind === 'followup' || it.kind === 'testdrive') && r.customerId) return 'customers:' + r.customerId
   if (it.kind === 'event' && r.refCol && r.refId) return r.refCol + ':' + r.refId
   if (it.kind === 'booth') return 'marketing_events:' + r.id
+  if (it.kind === 'leave') return 'leave_requests:' + r.id
   const col = { appt: 'appointments', testdrive: 'test_drives', followup: 'followups', service: 'service_appointments', task: 'tasks', event: 'calendar_events' }[it.kind]
   return col + ':' + r.id
 }
@@ -207,6 +223,7 @@ export function summarize(items, today) {
   const week = addDays(today, 6)
   let todayN = 0, weekN = 0, overdueN = 0
   items.forEach(it => {
+    if (it.kind === 'leave') return // วันลาไม่ใช่งานที่ต้องทำ
     if (it.overdue) overdueN++
     if (it.done) return
     if (it.date === today) todayN++

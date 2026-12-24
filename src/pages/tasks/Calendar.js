@@ -20,9 +20,14 @@ import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
 import { pickTomorrowConfirms, confirmPatch } from '../../utils/tomorrowConfirm.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
+import { openHolidayForm } from '../../utils/holidayForm.js'
+import { openLeaveRequestForm } from '../../utils/leaveForm.js'
+import { holidayDepts } from '../../utils/leavePolicy.js'
 
 const EVENT_TYPES = {
   customer: '🤝 นัดลูกค้า',
+  event:    '🎪 อีเว้นต์',
+  activity: '🎉 กิจกรรม',
   call:     '📞 นัดโทร/ติดตาม',
   meeting:  '👥 ประชุม',
   reminder: '⏰ แจ้งเตือน',
@@ -63,7 +68,7 @@ export default async function CalendarPage(container) {
   // มือถือ: ย่อกล่องงานค้างไว้เหลือแถบเดียว ไม่ให้ดันปฏิทินลงไปไกล — แตะเพื่อเปิด
   let lateOpen = window.innerWidth >= 760
 
-  const data = { appointments: [], testDrives: [], followups: [], bookings: [], serviceAppts: [], tasks: [], events: [], marketingEvents: [] }
+  const data = { appointments: [], testDrives: [], followups: [], bookings: [], serviceAppts: [], tasks: [], events: [], marketingEvents: [], leaves: [], staff: [], holidays: [] }
   // (v1.0.970) โน้ต/บันทึกการติดตาม ผูกกับ "เรื่อง" (it.ref เช่น bookings:<id>, customers:<id>) — ใหม่สุดก่อน
   let notes = []
   let notesByRef = new Map()
@@ -79,7 +84,7 @@ export default async function CalendarPage(container) {
           <div class="page-title">📅 ปฏิทินงาน</div>
           <div class="page-subtitle">นัดลูกค้า · ส่งมอบ · ตรวจรถ · ไฟแนนซ์ · ตามลูกค้า · งาน — รวมไว้ที่เดียว กดรายการเพื่อจดโน้ต บันทึกการติดตาม หรือนัดต่อ</div>
         </div>
-        <div class="page-actions"><button class="btn btn-success" id="wc-confirm" style="display:none">💬 ยืนยันนัดพรุ่งนี้</button><button class="btn btn-primary" id="wc-add">+ เพิ่มนัดหมาย</button></div>
+        <div class="page-actions"><button class="btn btn-success" id="wc-confirm" style="display:none">💬 ยืนยันนัดพรุ่งนี้</button><button class="btn btn-primary" id="wc-add">+ เพิ่ม</button></div>
       </div>
       </section>
       <div class="wc-sum" id="wc-sum"></div>
@@ -125,10 +130,15 @@ export default async function CalendarPage(container) {
     w('tasks', cs, 'dueDate', 'desc', 1000, 'tasks')
     w('calendar_events', [], 'date', 'desc', 1000, 'events')
     w('marketing_events', [], 'startDate', 'desc', 300, 'marketingEvents')
+    // (v1.0.2997) วันลาพนักงานบนปฏิทิน + ฝ่ายของพนักงาน (ไม่ลงวันลาในวันที่ฝ่ายนั้นหยุด)
+    w('leave_requests', cs, 'createdAt', 'desc', 500, 'leaves')
+    w('staff', cs, 'firstName', 'asc', 500, 'staff')
     // (v1.0.2418) วันหยุด (หน้าปฏิทินวันหยุด) — โชว์บนวัน ไม่ใช่งาน
     unsubs.push(watchDocs('holidays', [], 'date', 'asc', 500, rows => {
       if (!alive()) { stop(); return }
-      hols = new Map(rows.filter(h => h && !h.deleted && h.date).map(h => [String(h.date).slice(0, 10), (h.name || 'วันหยุด') + (h.showroomOpen === false ? ' · โชว์รูมปิด' : '')]))
+      data.holidays = rows.filter(h => h && !h.deleted && h.date)
+      // (v1.0.2997) บอกฝ่ายที่หยุด (ไม่ระบุ = ทุกฝ่าย)
+      hols = new Map(data.holidays.map(h => { const ds = holidayDepts(h); return [String(h.date).slice(0, 10), (h.name || 'วันหยุด') + (ds.length ? ' · หยุด: ' + ds.join(', ') : '') + (h.showroomOpen === false ? ' · โชว์รูมปิด' : '')] }))
       schedule()
     }))
     unsubs.push(watchDocs('work_notes', cs, 'at', 'desc', 3000, rows => {
@@ -247,7 +257,7 @@ export default async function CalendarPage(container) {
     if (!days.length) return `<div class="empty-state wc-empty"><div class="empty-icon">🗓️</div><div class="empty-title">ไม่มีงานในช่วงนี้</div><div class="empty-desc">กด › เพื่อดูช่วงถัดไป หรือ ➕ เพิ่มนัดหมาย</div></div>`
     return days.map(d => `
       <section class="wc-day${d === today ? ' is-today' : ''}">
-        <div class="wc-day-h"><span>${dayLabel(d, today)}${holTag(d)}</span><b>${(byDate[d] || []).length}</b><button type="button" class="wc-add-day" data-add="${d}" aria-label="เพิ่มนัดหมายวันนี้">＋</button></div>
+        <div class="wc-day-h"><span>${dayLabel(d, today)}${holTag(d)}</span><b>${(byDate[d] || []).length}</b><button type="button" class="wc-add-day" data-add="${d}" aria-label="เพิ่มนัดหมาย วันหยุด หรือวันลา วันนี้">＋</button></div>
         ${byDate[d]?.length ? `<div class="card wc-day-list">${byDate[d].map(it => itemRow(it)).join('')}</div>` : ''}
       </section>`).join('')
   }
@@ -265,7 +275,7 @@ export default async function CalendarPage(container) {
       const cls = ['wc-cell', hols.has(key) ? 'is-hol' : '', key === today ? 'is-today' : '', key === selected ? 'is-sel' : '', its.some(it => it.overdue) ? 'has-late' : '', its.length ? '' : 'is-empty'].filter(Boolean).join(' ')
       cells.push(`<button type="button" class="${cls}" data-date="${key}" aria-label="${d} ${MONTH_NAMES[viewMonth]} ${its.length} รายการ">
         <span class="wc-dn"${hols.has(key) ? ` title="🎌 ${escHtml(hols.get(key))}"` : ''}>${d}${hols.has(key) ? ' 🎌' : ''}</span>
-        <span class="wc-pills">${its.slice(0, 3).map(it => `<span class="wc-pill k-${it.kind}${it.done ? ' is-done' : ''}">${it.tag ? '✂️' : (KINDS[it.kind] || UNKNOWN_STATUS).icon} ${escHtml(it.title)}</span>`).join('')}${its.length > 3 ? `<span class="wc-pill-more">+${its.length - 3}</span>` : ''}</span>
+        <span class="wc-pills">${its.slice(0, 3).map(it => `<span class="wc-pill k-${it.kind}${it.done ? ' is-done' : ''}">${it.tag && it.kind !== 'leave' ? '✂️' : (KINDS[it.kind] || UNKNOWN_STATUS).icon} ${escHtml(it.title)}</span>`).join('')}${its.length > 3 ? `<span class="wc-pill-more">+${its.length - 3}</span>` : ''}</span>
         <span class="wc-dots">${its.slice(0, 5).map(it => `<i class="k-${it.kind}${it.done ? ' is-done' : ''}"></i>`).join('')}</span>
         ${open.length ? `<span class="wc-n">${open.length}</span>` : ''}
       </button>`)
@@ -278,8 +288,8 @@ export default async function CalendarPage(container) {
         <div class="wc-grid">${cells.join('')}</div>
       </div>
       <section class="wc-day${selected === today ? ' is-today' : ''}">
-        <div class="wc-day-h"><span>${dayLabel(selected, today)}${holTag(selected)}</span><b>${dayItems.length}</b><button type="button" class="wc-add-day" data-add="${selected}" aria-label="เพิ่มนัดหมายวันนี้">＋</button></div>
-        <div class="card wc-day-list">${dayItems.length ? dayItems.map(it => itemRow(it)).join('') : '<div class="wc-none">ไม่มีงานวันนี้ — กด ＋ เพื่อเพิ่มนัดหมาย</div>'}</div>
+        <div class="wc-day-h"><span>${dayLabel(selected, today)}${holTag(selected)}</span><b>${dayItems.length}</b><button type="button" class="wc-add-day" data-add="${selected}" aria-label="เพิ่มนัดหมาย วันหยุด หรือวันลา วันนี้">＋</button></div>
+        <div class="card wc-day-list">${dayItems.length ? dayItems.map(it => itemRow(it)).join('') : '<div class="wc-none">ไม่มีงานวันนี้ — กด ＋ เพื่อเพิ่มนัดหมาย วันหยุด หรือวันลา</div>'}</div>
       </section>`
   }
 
@@ -292,7 +302,7 @@ export default async function CalendarPage(container) {
   // ── แผ่นรายละเอียดรายการ: บันทึกการติดตาม/โน้ต · ✓ ทำแล้ว · โทร · นัดต่อ · เปิดหน้าเต็ม ──
   const NAV_LABEL = p => p.startsWith('/crm/bookings') ? '📄 เปิดใบจอง' : p.startsWith('/crm/customers') ? '👤 เปิดแฟ้มลูกค้า'
     : p === '/crm/predelivery' ? '🔍 ไปหน้าตรวจรถ' : p === '/crm/showroom' ? '🤝 ไปหน้านัดโชว์รูม' : p === '/crm/followup' ? '📞 ไปหน้าติดตาม'
-    : p === '/crm/testdrive' ? '🚙 ไปหน้าทดลองขับ' : p === '/service/appointment' ? '🔧 ไปหน้านัดเข้าศูนย์' : p === '/tasks' ? '✅ ไปหน้างาน' : p.startsWith('/marketing/events') ? '🎪 เปิดงานนี้ (ผลงาน/ทีม)' : '↗ เปิดหน้า'
+    : p === '/crm/testdrive' ? '🚙 ไปหน้าทดลองขับ' : p === '/service/appointment' ? '🔧 ไปหน้านัดเข้าศูนย์' : p === '/tasks' ? '✅ ไปหน้างาน' : p === '/hr/leave' ? '🏖 ไปหน้าวันลา (อนุมัติ/ดูสิทธิ์)' : p.startsWith('/marketing/events') ? '🎪 เปิดงานนี้ (ผลงาน/ทีม)' : '↗ เปิดหน้า'
   let sheet = null // { key, el, close }
   function refreshSheet() {
     if (!sheet || !sheet.el.isConnected) { sheet = null; return }
@@ -457,7 +467,7 @@ export default async function CalendarPage(container) {
     const row = e.target.closest('.wc-item')
     if (row) { openItem(row.dataset.key); return }
     const add = e.target.closest('[data-add]')
-    if (add) { openEventForm(null, add.dataset.add); return }
+    if (add) { openAddMenu(add.dataset.add); return }
     const cell = e.target.closest('.wc-cell[data-date]')
     if (cell) { selected = cell.dataset.date; render(); container.querySelector('.wc-day')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return }
     const chip = e.target.closest('.wc-chip')
@@ -478,7 +488,7 @@ export default async function CalendarPage(container) {
     if (e.target.closest('#wc-prev')) return shift(-1)
     if (e.target.closest('#wc-next')) return shift(1)
     if (e.target.closest('#wc-today')) return goToday(view)
-    if (e.target.closest('#wc-add')) return openEventForm(null, view === 'month' ? selected : today)
+    if (e.target.closest('#wc-add')) return openAddMenu(view === 'month' ? selected : today)
     if (e.target.closest('#wc-confirm')) return openTomorrowConfirm()
   })
   container.addEventListener('keydown', e => {
@@ -496,6 +506,31 @@ export default async function CalendarPage(container) {
     listStart = today; selected = today
     viewYear = +today.slice(0, 4); viewMonth = +today.slice(5, 7) - 1
     render()
+  }
+
+  // (v1.0.2997) ปุ่ม ＋ เลือกว่าจะเพิ่มอะไร: นัดหมาย · อีเว้นต์ · กิจกรรม · วันหยุด · วันลา
+  function openAddMenu(date) {
+    const opts = [
+      ['customer', '🤝', 'นัดหมาย', 'นัดลูกค้า นัดโทร ประชุม'],
+      ['event', '🎪', 'อีเว้นต์', 'งานโชว์รถ ออกบูธ เปิดตัวรุ่นใหม่'],
+      ['activity', '🎉', 'กิจกรรม', 'กิจกรรมบริษัท ทำบุญ สัมมนา'],
+      ['holiday', '🎌', 'วันหยุด', 'นักขัตฤกษ์/วันหยุดบริษัท เลือกฝ่ายที่หยุด'],
+      ['leave', '🏖', 'วันลา', 'ลาป่วย ลากิจ ลาพักร้อน ดูสิทธิ์คงเหลือ'],
+    ]
+    const { el, close } = openModal({
+      title: `➕ เพิ่มในปฏิทิน · ${escHtml(dayLabel(date, today))}`, size: 'sm',
+      body: `<div style="display:grid;gap:8px">${opts.map(([k, ic, l, d]) => `<button type="button" class="btn btn-secondary wc-addopt" data-k="${k}" style="display:flex;align-items:center;gap:12px;justify-content:flex-start;text-align:left;padding:12px 14px;min-height:56px;white-space:normal">
+        <span style="font-size:1.5rem" aria-hidden="true">${ic}</span><span><b style="display:block">${l}</b><span style="font-size:0.75rem;color:var(--text-muted);font-weight:400">${d}</span></span></button>`).join('')}</div>`,
+      footer: '<button class="btn btn-secondary" id="wc-addc">ปิด</button>',
+    })
+    el.querySelector('#wc-addc').addEventListener('click', close)
+    el.querySelectorAll('.wc-addopt').forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.k
+      close()
+      if (k === 'holiday') openHolidayForm({ defaultDate: date, staff: data.staff, onSaved: r => { if (r?.date) selected = r.date } })
+      else if (k === 'leave') openLeaveRequestForm({ staffList: data.staff.filter(x => !x.deleted), leaves: data.leaves.filter(x => !x.deleted), holidays: data.holidays, defaultDate: date, onSaved: r => { if (r?.from) selected = r.from } })
+      else openEventForm(null, date, null, k)
+    }))
   }
 
   // ── นัดหมายที่เพิ่มเอง (calendar_events) ──
@@ -547,12 +582,12 @@ export default async function CalendarPage(container) {
     })
   }
 
-  function openEventForm(existing, defaultDate, link = null) {
+  function openEventForm(existing, defaultDate, link = null, presetType = '') {
     const isEdit = !!existing
     const user = getState('user')
-    const pre = existing || link || {}
+    const pre = existing || link || (presetType ? { type: presetType } : {})
     const { el, close } = openModal({
-      title: isEdit ? '✏️ แก้ไขนัดหมาย' : '➕ นัดหมายใหม่', size: 'md',
+      title: isEdit ? '✏️ แก้ไขนัดหมาย' : presetType === 'event' ? '🎪 อีเว้นต์ใหม่' : presetType === 'activity' ? '🎉 กิจกรรมใหม่' : '➕ นัดหมายใหม่', size: 'md',
       body: `
         <div style="display:flex;flex-direction:column;gap:12px">
           <div class="input-group"><label class="input-label">หัวข้อ *</label><input class="input" id="ef-title" value="${escHtml(pre.title || '')}" placeholder="เช่น นัดคุณสมชายดูรถ, ประชุมทีมขาย"><span class="input-error" id="ef-title-e"></span></div>

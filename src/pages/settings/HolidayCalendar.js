@@ -11,19 +11,16 @@ import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { THAI_HOLIDAYS, missingHolidays } from '../../data/thaiHolidays.js'
 import { invalidateHolidays } from '../../utils/holidayCache.js'
-
-const HOLIDAY_TYPES = {
-  national: { label: 'วันหยุดราชการ', color: 'danger', icon: '🇹🇭' },
-  company:  { label: 'วันหยุดบริษัท', color: 'primary', icon: '🏢' },
-  special:  { label: 'กิจกรรมพิเศษ', color: 'warning', icon: '🎉' },
-}
-
+import { HOLIDAY_TYPES, openHolidayForm, deptCheckboxes, bindDeptCheckboxes } from '../../utils/holidayForm.js'
+import { holidayDepts, holidayDeptLabel } from '../../utils/leavePolicy.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
 
 export default async function HolidayCalendarPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
   let holidays = []
+  let staff = []
   let typeFilter = 'all'
   // (v1.0.2418) แยกดูทีละปี (เดิมรวมทุกปีในตารางเดียว นับ "วันหยุดทั้งปี" ปนกัน) · ธ.ค. เห็นปีหน้าด้วย
   const thisYear = Number(todayBangkok().slice(0, 4))
@@ -34,6 +31,7 @@ export default async function HolidayCalendarPage(container) {
     loading = true
     invalidateHolidays() // ปฏิทินเลือกวันที่ทั้งแอปโหลดวันหยุดใหม่หลังแก้
     try { holidays = (await listDocs('holidays', [], 'date', 'asc', 500)).filter(h => !h.deleted) } catch (e) { holidays = [] }
+    if (!staff.length) { try { staff = (await listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500)).filter(s => !s.deleted) } catch { staff = [] } }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -96,6 +94,7 @@ export default async function HolidayCalendarPage(container) {
                 <th style="padding:8px 14px;text-align:left">วันที่</th>
                 <th style="padding:8px 10px;text-align:left">วันหยุด</th>
                 <th style="padding:8px 10px">ประเภท</th>
+                <th style="padding:8px 10px">ฝ่ายที่หยุด</th>
                 <th style="padding:8px 10px">โชว์รูม</th>
                 <th style="padding:8px 14px"></th>
               </tr>
@@ -109,18 +108,20 @@ export default async function HolidayCalendarPage(container) {
                   <td style="padding:8px 14px;font-weight:${isNext?700:400}">${formatDate(h.date)}${isNext?' ⏭':''}</td>
                   <td style="padding:8px 10px">${esc(h.name)}</td>
                   <td style="padding:8px 10px;text-align:center"><span class="badge badge-${ht?.color ?? 'secondary'}" style="font-size:0.6rem">${ht?.icon ?? ''} ${ht?.label ?? '-'}</span></td>
+                  <td style="padding:8px 10px;text-align:center"><button class="btn btn-xs btn-secondary dept-btn" data-id="${h.id}" title="กดเพื่อเลือกฝ่ายที่หยุด" style="white-space:normal;max-width:180px">${holidayDepts(h).length ? '👥 ' : '🏢 '}${esc(holidayDeptLabel(h))}</button></td>
                   <td style="padding:8px 10px;text-align:center">
                     <button class="btn btn-xs ${h.showroomOpen?'btn-success':'btn-danger'} open-toggle" data-id="${h.id}">${h.showroomOpen?'🟢 เปิด':'🔴 ปิด'}</button>
                   </td>
                   <td style="padding:8px 14px;text-align:right">
-                    ${h.type !== 'national' ? `<button class="btn btn-xs btn-secondary del-btn" data-id="${h.id}">🗑</button>` : ''}
+                    <button class="btn btn-xs btn-secondary edit-btn" data-id="${h.id}" aria-label="แก้ไข">✏️</button>
+                    ${h.type !== 'national' ? `<button class="btn btn-xs btn-secondary del-btn" data-id="${h.id}" aria-label="ลบ">🗑</button>` : ''}
                   </td>
                 </tr>`
-              }).join('') || `<tr><td colspan="5" style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.85rem">ยังไม่มีวันหยุดปี ${year + 543}${missing.length ? ' — กด 📥 ด้านบนเพื่อเพิ่มวันหยุดที่ประกาศแล้ว' : ' — กด + เพิ่มวันหยุด'}</td></tr>`}
+              }).join('') || `<tr><td colspan="6" style="padding:24px;text-align:center;color:var(--text-muted);font-size:0.85rem">ยังไม่มีวันหยุดปี ${year + 543}${missing.length ? ' — กด 📥 ด้านบนเพื่อเพิ่มวันหยุดที่ประกาศแล้ว' : ' — กด + เพิ่มวันหยุด'}</td></tr>`}
             </tbody>
           </table>
         </div>
-        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 วันหยุดขึ้นในปฏิทินงาน และเตือนตอนนัดลูกค้า/นัดส่งมอบตรงวันหยุด</p>
+        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 วันหยุดขึ้นในปฏิทินงาน เตือนตอนนัดลูกค้า/นัดส่งมอบตรงวันหยุด · พนักงานลาตรงวันที่ฝ่ายตัวเองหยุด ไม่ถูกหักวันลา</p>
       </div>
     `
 
@@ -129,7 +130,7 @@ export default async function HolidayCalendarPage(container) {
       const btn = e.currentTarget; btn.disabled = true; btn.textContent = '⏳ กำลังเพิ่ม...'
       let ok = 0
       for (const h of missingHolidays(year, holidays)) {
-        try { await createDoc('holidays', { name: h.name, date: h.date, type: 'national', showroomOpen: true, source: 'bot-' + (year + 543) }); ok++ } catch {}
+        try { await createDoc('holidays', { name: h.name, date: h.date, type: 'national', departments: [], showroomOpen: true, source: 'bot-' + (year + 543) }); ok++ } catch {}
       }
       showToast(ok ? `✅ เพิ่มวันหยุดปี ${year + 543} แล้ว ${ok} วัน` : 'เพิ่มไม่สำเร็จ', ok ? 'success' : 'error')
       await loadData()
@@ -154,31 +155,26 @@ export default async function HolidayCalendarPage(container) {
         await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
     }))
-    document.getElementById('add-holiday-btn')?.addEventListener('click', () => {
-      openModal({
-        title: '+ เพิ่มวันหยุด',
-        size: 'sm',
-        body: `<div style="display:grid;gap:10px">
-          <div class="input-group"><label class="input-label">ชื่อ *</label><input class="input" id="hd-name"></div>
-          <div class="input-group"><label class="input-label">วันที่</label><input class="input" type="date" id="hd-date" value="${__escA(today)}"></div>
-          <div class="input-group"><label class="input-label">ประเภท</label>
-            <select class="input" id="hd-type"><option value="company">🏢 วันหยุดบริษัท</option><option value="special">🎉 กิจกรรมพิเศษ</option></select>
-          </div>
-          <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;cursor:pointer">
-            <input type="checkbox" id="hd-open" checked style="accent-color:var(--primary)"> โชว์รูมยังเปิดทำการ
-          </label>
-        </div>`,
-        async onConfirm() {
-          const name = document.getElementById('hd-name')?.value?.trim()
-          if (!name) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
-          try {
-            await createDoc('holidays', { name, date:document.getElementById('hd-date')?.value||today, type:document.getElementById('hd-type')?.value||'company', showroomOpen:document.getElementById('hd-open')?.checked??true })
-            showToast('✅ เพิ่มวันหยุดแล้ว', 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
+    document.getElementById('add-holiday-btn')?.addEventListener('click', () => openHolidayForm({ staff, onSaved: loadData }))
+    container.querySelectorAll('.edit-btn').forEach(b => b.addEventListener('click', () => {
+      const h = holidays.find(x => x.id === b.dataset.id)
+      if (h) openHolidayForm({ existing: h, staff, onSaved: loadData })
+    }))
+    container.querySelectorAll('.dept-btn').forEach(b => b.addEventListener('click', () => {
+      const h = holidays.find(x => x.id === b.dataset.id)
+      if (!h) return
+      const { el, close } = openModal({
+        title: `👥 ฝ่ายที่หยุด · ${esc(h.name)}`, size: 'sm',
+        body: deptCheckboxes(holidayDepts(h), staff, 'hdq'),
+        footer: '<button class="btn btn-secondary" id="hdq-c">ยกเลิก</button><button class="btn btn-primary" id="hdq-s">💾 บันทึก</button>',
       })
-    })
+      const get = bindDeptCheckboxes(el, 'hdq')
+      el.querySelector('#hdq-c').addEventListener('click', close)
+      el.querySelector('#hdq-s').addEventListener('click', async () => {
+        try { await updateDocData('holidays', h.id, { departments: get() }); showToast('✅ บันทึกฝ่ายที่หยุดแล้ว', 'success'); close(); await loadData() }
+        catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+      })
+    }))
   }
 
   await loadData()
