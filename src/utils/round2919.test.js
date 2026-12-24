@@ -17,17 +17,18 @@ describe('เอกสารที่บันทึกก่อนรู้ว�
   it('LINE: บันทึกสลิปไม่มีชื่อ → บอกชื่อทีหลัง → ลงใบจองและแจ้งการเงินครบ', async () => {
     const custs = [{ id: 'c1', firstName: 'มานะ', lastName: 'ใจดี', phone: '0811111111', assignedTo: 'วิภา' }]
     const bk = { id: 'b1', customerId: 'c1', custName: 'มานะ ใจดี', phone: '0811111111', status: 'ยอดจองคงค้าง', bookingDeposit: 5000, bookingNo: 'BK1', salesName: 'วิภา', bookingDate: '2026-12-20' }
-    let doc = { id: 'd1', code: 'abcde', status: 'read', category: 'payment_slip', title: 'สลิปโอน', summary: '5,000 บาท', lineUserId: 'U1', savedTo: {}, createdAt: '2026-12-24T00:50:00Z', pending: { slip: { amount: 5000, date: '2026-12-23', bank: 'SCB', ref: 'R1' } } }
+    let doc = { id: 'd1', code: 'abcde', status: 'read', category: 'payment_slip', title: 'สลิปโอน', summary: '5,000 บาท', lineUserId: 'U1', byName: 'วิภา', savedTo: {}, createdAt: '2026-12-24T00:50:00Z', pending: { slip: { amount: 5000, date: '2026-12-23', bank: 'SCB', ref: 'R1' } } }
     const w = []
     const dec = v => 'mapValue' in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, dec(x)])) : 'arrayValue' in v ? (v.arrayValue.values || []).map(dec) : 'integerValue' in v ? Number(v.integerValue) : 'nullValue' in v ? null : Object.values(v)[0]
     vi.stubGlobal('fetch', async (u, o = {}) => {
       if (o.body && (o.method === 'POST' || o.method === 'PATCH')) { const f = dec({ mapValue: { fields: JSON.parse(o.body).fields || {} } }); w.push([o.method, String(u), f]); if (/ai_documents\/d1/.test(u)) doc = { ...doc, ...f } }
       return { ok: true, status: 200, json: async () => ({ name: 'x/y/n1', fields: /customers\/c1/.test(u) ? { firstName: { stringValue: 'มานะ' }, lastName: { stringValue: 'ใจดี' }, phone: { stringValue: '0811111111' } } : {} }) }
     })
-    const deps = { decode: dec, runQuery: async (_e, _t, c) => c === 'ai_documents' ? [doc] : c === 'customers' ? custs : c === 'bookings' ? [bk] : [], now: '2026-12-24T01:00:00Z', today: '2026-12-24', who: { userId: 'U1', name: 'วิภา', isOwner: false }, notify: async () => {} }
+    const deps = { decode: dec, runQuery: async (_e, _t, c) => c === 'ai_documents' ? [doc, { id: 'd0', byName: 'วิภา', status: 'saved', category: 'customer_doc', createdAt: new Date().toISOString(), savedTo: { customerId: 'c1', customerName: 'มานะ ใจดี' } }] : c === 'customers' ? custs : c === 'bookings' ? [bk] : [], now: '2026-12-24T01:00:00Z', today: '2026-12-24', who: { userId: 'U1', name: 'วิภา', isOwner: false }, notify: async () => {} }
     const say = q => lineDocCommand({ FIREBASE_PROJECT_ID: 'p' }, 't', parseDocCmd(q), deps)
     const a = await say('บันทึกเอกสาร abcde')
     expect(a.text).toContain('ยังไม่รู้ว่าเป็นของลูกค้าคนไหน')
+    expect(a.quick).toContainEqual({ label: '👤 มานะ ใจดี', text: 'บันทึกเอกสาร abcde ของ มานะ ใจดี' }) // (v1.0.2976)
     expect(doc.status).toBe('saved'); expect(doc.pending?.slip?.amount).toBe(5000); expect(canLinkDoc(doc)).toBe(true)
     w.length = 0
     const b = await say('บันทึกเอกสาร abcde ของ มานะ')
