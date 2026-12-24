@@ -913,18 +913,18 @@ export default async function StaffPage(container) {
     const { el, close } = openModal({ title: '📥 กรอกข้อมูลพนักงานจาก Excel', size: 'sm', body: `
       <ol style="font-size:0.85rem;padding-left:18px;margin:0 0 10px;line-height:1.7">
         <li>โหลดแบบฟอร์ม (มีรายชื่อพนักงานทุกคนให้แล้ว)</li>
-        <li>กรอกเลขบัตรประชาชน ธนาคาร เลขบัญชี วันเริ่มงาน — ช่องที่เว้นว่างจะไม่แก้ของเดิม · เลขบัญชีที่ขึ้นต้นด้วย 0 ให้ใส่ขีดด้วย (เช่น 012-3-45678-9) กัน Excel ตัด 0 ทิ้ง</li>
+        <li>กรอกเลขบัตรประชาชน ธนาคาร เลขบัญชี วันเริ่มงาน${canViewSalary ? ' เงินเดือน' : ''} — ช่องที่เว้นว่างจะไม่แก้ของเดิม · เลขบัญชีที่ขึ้นต้นด้วย 0 ให้ใส่ขีดด้วย (เช่น 012-3-45678-9) กัน Excel ตัด 0 ทิ้ง</li>
         <li>อัปโหลดไฟล์กลับมา ตรวจแล้วกดบันทึก</li>
       </ol>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary btn-sm" id="px-dl">⬇️ โหลดแบบฟอร์ม</button>
       <label class="btn btn-primary btn-sm" style="cursor:pointer">⬆️ อัปโหลดไฟล์<input type="file" id="px-file" accept=".xlsx,.xls,.csv" style="display:none"></label></div>
       <div id="px-out" style="margin-top:10px;font-size:0.82rem"></div>` })
-    el.querySelector('#px-dl').addEventListener('click', () => exportToExcel(piiTemplateRows(staff, piiOf), `ข้อมูลพนักงาน_${todayBangkok()}.xlsx`, 'พนักงาน'))
+    el.querySelector('#px-dl').addEventListener('click', () => exportToExcel(piiTemplateRows(staff, piiOf, { withSalary: canViewSalary }), `ข้อมูลพนักงาน_${todayBangkok()}.xlsx`, 'พนักงาน'))
     el.querySelector('#px-file').addEventListener('change', async e => {
       const f = e.target.files?.[0]; if (!f) return
       const out = el.querySelector('#px-out')
       let plan
-      try { const { importFile } = await import('../../utils/importExport.js'); plan = piiImportPlan((await importFile(f)).rows, staff, piiOf) } catch (err) { out.innerHTML = `<div style="color:var(--danger)">${escHtml(err?.message || 'อ่านไฟล์ไม่ได้')}</div>`; return }
+      try { const { importFile } = await import('../../utils/importExport.js'); plan = piiImportPlan((await importFile(f)).rows.map(r => canViewSalary ? r : { ...r, 'เงินเดือน': '' }), staff, piiOf) } catch (err) { out.innerHTML = `<div style="color:var(--danger)">${escHtml(err?.message || 'อ่านไฟล์ไม่ได้')}</div>`; return }
       const li = (t, arr) => arr.length ? `<div style="margin-top:6px"><b>${t}</b><div style="color:var(--text-muted)">${arr.slice(0, 8).map(escHtml).join('<br>')}${arr.length > 8 ? `<br>…และอีก ${arr.length - 8}` : ''}</div></div>` : ''
       out.innerHTML = `<div>✅ จะอัปเดต <b>${plan.updates.length}</b> คน</div>${li('⚠️ ข้าม (ข้อมูลผิด):', plan.invalid)}${li('❓ ไม่พบชื่อในทะเบียน:', plan.unknown)}
         ${plan.updates.length ? `<button class="btn btn-success btn-sm" id="px-save" style="margin-top:10px">💾 บันทึก ${plan.updates.length} คน</button>` : '<div style="color:var(--text-muted);margin-top:6px">ไม่มีอะไรต้องอัปเดต (ข้อมูลตรงกับในระบบแล้ว)</div>'}`
@@ -935,7 +935,8 @@ export default async function StaffPage(container) {
           try {
             if (Object.keys(u.pii).length) await setDocData('staff_pii', u.id, { ...u.pii, companyId: u.companyId ?? myEffectiveCompanyId() })
             if (u.startDate) await updateDocData('staff', u.id, { startDate: u.startDate })
-            const rec = staff.find(x => x.id === u.id); if (rec) Object.assign(rec, u.pii, u.startDate ? { startDate: u.startDate } : {})
+            if (u.salary && canViewSalary) await setDocData('staff_salaries', u.id, { salary: u.salary })
+            const rec = staff.find(x => x.id === u.id); if (rec) Object.assign(rec, u.pii, u.startDate ? { startDate: u.startDate } : {}, u.salary && canViewSalary ? { salary: u.salary } : {})
             ok++
           } catch {}
         }

@@ -6,11 +6,12 @@ export const PII_COLS = ['รหัส', 'ชื่อ', 'นามสกุล'
 const full = s => `${s?.firstName || ''} ${s?.lastName || ''}`.replace(/\s+/g, ' ').trim()
 const dmy = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}` : ''
 
-export function piiTemplateRows(staff = [], pii = {}) {
+export function piiTemplateRows(staff = [], pii = {}, { withSalary = false } = {}) {
   return (staff || []).filter(s => s && !s.deleted && s.status !== 'inactive').map(s => ({
     'รหัส': s.id, 'ชื่อ': s.firstName || '', 'นามสกุล': s.lastName || '', 'ชื่อเล่น': s.nickname || '',
     'เลขบัตรประชาชน': pii[s.id]?.nationalId || '', 'ธนาคาร': pii[s.id]?.bankName || '', 'เลขบัญชี': pii[s.id]?.bankAccount || '',
     'วันเริ่มงาน (วว/ดด/ปปปป)': dmy(s.startDate),
+    ...(withSalary ? { 'เงินเดือน': Number(s.salary) > 0 ? Number(s.salary) : '' } : {}), // (v1.0.3065)
   }))
 }
 
@@ -46,6 +47,9 @@ export function piiImportPlan(rows = [], staff = [], pii = {}) {
     const bad = []
     if (nid && !validateThaiId(nid).valid) bad.push('เลขบัตรไม่ถูกต้อง')
     if (sd === null) bad.push('วันเริ่มงานอ่านไม่ออก')
+    const salRaw = String(r['เงินเดือน'] ?? '').replace(/[,\s฿บาท]/g, '')
+    const sal = salRaw ? Number(salRaw) : 0
+    if (salRaw && !(sal > 0 && sal < 10000000)) bad.push('เงินเดือนไม่ใช่ตัวเลข')
     if (bad.length) { invalid.push(`${who}: ${bad.join(', ')}`); continue }
     const cur = pii[s.id] || {}
     const p = {}
@@ -53,7 +57,8 @@ export function piiImportPlan(rows = [], staff = [], pii = {}) {
     if (bank && bank !== cur.bankName) p.bankName = bank
     if (acc && acc !== cur.bankAccount) p.bankAccount = acc
     const start = sd && sd !== String(s.startDate || '').slice(0, 10) ? sd : ''
-    if (Object.keys(p).length || start) updates.push({ id: s.id, name: who, pii: p, startDate: start, companyId: s.companyId ?? null })
+    const salary = sal > 0 && sal !== Number(s.salary || 0) ? sal : 0
+    if (Object.keys(p).length || start || salary) updates.push({ id: s.id, name: who, pii: p, startDate: start, companyId: s.companyId ?? null, ...(salary ? { salary } : {}) })
   }
   return { updates, unknown, invalid }
 }
