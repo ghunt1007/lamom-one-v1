@@ -74,7 +74,7 @@ import {
   stockListPlan, stockListLines, receivingRows, stockMatchNotice, targetPlan, targetLines, ownQuoteRecord, ownQuoteLine, affordForDoc, customerPromoText,
   docOwnerNotice,
   chatFollowup,
-  docPending, docSeen, canReopenDoc, stalePendingIds, stalePatch, isLooseDoc, namedByPhone, recentDocCustomers, resultFromHistory,
+  docPending, docSeen, canReopenDoc, stalePendingIds, stalePatch, isLooseDoc, namedByPhone, lateDocMatches, recentDocCustomers, resultFromHistory,
   audioDirectMime, wavPlan, wavBytes, chatQuotePrefill, licensePlan, licenseLine, chatTdPrefill, ourBrandsFrom, rivalPromoFix, undoRivalPromo, rivalPromoList, bookingFormCheck, bookingCheckLines, deliveryFormCheck, deliveryCheckLines, owedFollowup, surveyLine, csatRecord, csatFollowup, deliveryPlanCheck, deliveryPlanLines, deliveryPlanNotice, ownSoldCar, ownSoldCarLines, plateReadyMsg, carPhotoLines, idExpiryLine, accListDiff, accDiffLines, accMasterNext, tdFormMatch, DOC_ASK_MAX, docAskContext, docAskPrompt, parseAskReply,
   RETAKE_HINT, otherPersonDoc, otherPersonLine, lastNameFill, slipKey, slipDupOf, slipDupLine,
 } from '../../utils/docReader.js'
@@ -2162,6 +2162,16 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
   }
   let qTimer = 0
   $('#dr-q')?.addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(() => { if (alive()) renderHistory() }, 200) })
+  // (v1.0.2978) เอกสารมาก่อนลูกค้า: บันทึกไว้โดยยังไม่รู้เจ้าของ พอลูกค้าเข้าระบบแล้ว (เพิ่มเอง/ซิงก์ Sheet) → ใส่แฟ้มให้เอง
+  // ใช้เกณฑ์เดียวกับตอนอ่าน: เบอร์หรือชื่อเต็มตรงคนเดียวเท่านั้น · เฉพาะเอกสารที่ตัวเองโยน
+  let lateDone = false
+  async function linkLate() {
+    const wait = history.filter(h => canLinkDoc(h) && h.pending && me && h.byName === me)
+    if (!wait.length) return
+    const hits = lateDocMatches(wait, await loadCustomers()).slice(0, 5)
+    for (const { doc, customer } of hits) { if (!alive()) return; await linkHistory(doc, '', null, customer.id) }
+    if (hits.length && alive()) showToast(`🔗 ใส่แฟ้มให้แล้ว ${hits.length} เอกสาร — ลูกค้าเพิ่งเข้าระบบ`, 'success')
+  }
   async function loadHistory() {
     try { history = (await listLive(COL, companyScopeFilters(), 'createdAt', 'desc', 300)).filter(d => !d.deleted) } catch { history = [] }
     // (v1.0.2658) ผลอ่านที่ไม่ได้บันทึกเกิน 3 วัน → ล้างข้อมูลลูกค้าทิ้ง
@@ -2173,6 +2183,7 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (isSales) { const [see, cs] = await Promise.all([sellerView(), loadCustomers()]); const byId = new Map((cs || []).map(c => [c.id, c])); history = history.filter(h => h.id === openId || docSeen(h, see, id => byId.get(id))) }
     try { requests = await listLive(HANDOFF_COL, companyScopeFilters(), 'date', 'desc', 200) } catch { requests = [] }
     if (alive()) { renderHistory(); renderConfirm() }
+    if (!lateDone && !forcedCust) { lateDone = true; linkLate().catch(() => {}) }
     // (v1.0.2659) เปิดจาก My Day / ลิงก์ ?open=<id> → ดึงเอกสารที่ยังไม่บันทึกขึ้นมาให้กดบันทึก
     if (openId && alive()) { const h = history.find(x => x.id === openId); openId = ''; if (h && canReopenDoc(h)) reopenHistory(h); else showToast(h?.status === 'saved' ? 'เอกสารนี้บันทึกเข้าแฟ้มไปแล้ว — ดูได้ในประวัติด้านล่าง' : 'ไม่พบเอกสารนี้ (อาจเกิน 3 วันหรือถูกลบ) — โยนไฟล์ใหม่ได้เลย', 'info') }
   }
