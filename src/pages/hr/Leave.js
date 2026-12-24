@@ -221,7 +221,7 @@ export default async function LeavePage(container) {
     `
   }
 
-  // (v1.0.3000) ตั้งวันหยุดประจำสัปดาห์รายคนจากแท็บสิทธิ์ลาได้เลย (ไม่ต้องไปหน้าพนักงาน)
+  // (v1.0.3001) ตั้งวันหยุดประจำสัปดาห์รายคนจากแท็บสิทธิ์ลาได้เลย (ไม่ต้องไปหน้าพนักงาน)
   function openWeeklyOff(id) {
     const s = staffList.find(x => x.id === id)
     if (!s) return

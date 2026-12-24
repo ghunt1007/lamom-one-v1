@@ -180,6 +180,7 @@ import { storyTip, bargainOff } from '../src/utils/storyTips.js'
 import { nameJoinFix, salesPhraseRewrite, isAskingAbout, newCustToday, newCustText, isBankAccountAsk, bankAccountText, isShopLocationAsk, shopLocationText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
 import { parseBookingListSpec } from '../src/utils/bookingQuestions.js'
 import { docAskSpec } from '../src/utils/docAsk.js'
+import { closedDayAsk } from '../src/utils/closedDay.js'
 import { templateDraft } from '../src/utils/draftTemplates.js'
 import { carMatchLine } from '../src/utils/carMatch.js'
 import { parsePayChange, payChangeAnswer } from '../src/utils/payChange.js'
@@ -2433,7 +2434,7 @@ async function handleLineWebhook(request, env, cors) {
           const key = notifyNorm(me.name)
           const st = (staff || []).find(x => x && !x.deleted && [x.nickname, x.firstName, [x.firstName, x.lastName].filter(Boolean).join(' ')].some(n => n && notifyNorm(n) === key))
           const names = [me.name, ...(st ? [st.nickname, st.firstName, [st.firstName, st.lastName].filter(Boolean).join(' ')] : [])]
-          // (v1.0.3000) สิทธิ์ตามกฎหมาย/บริษัท (settings/leave_policy) + ลาพักร้อนตามอายุงาน
+          // (v1.0.3001) สิทธิ์ตามกฎหมาย/บริษัท (settings/leave_policy) + ลาพักร้อนตามอายุงาน
           const policy = await readSettingsDoc(env, accessToken, 'leave_policy')
           reply = clipLine(myLeaveText(rows, names, todayBangkok(), { totals: leaveTotals(policy, st?.startDate || '', +todayBangkok().slice(0, 4)) }))
         } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
@@ -2685,6 +2686,7 @@ export function parseLineCommand(text) {
   // (v1.0.2867) ประโยคที่เซลส์พิมพ์จริง → คำสั่งที่มีอยู่แล้ว + คำถามใหม่
   if (!/\n/.test(t)) {
     { const a = custAsk(t); if (['last', 'td', 'delivery', 'visits'].includes(a?.topic)) return { type: 'find', q: a.who, ask: a.topic } } // (v1.0.2880) ก่อนคำสั่ง "โทรหา" / "ทดลองขับ"
+    { const o = closedDayAsk(t); if (o) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } } // (v1.0.2998)
     { const d = parseDraftAsk(t); if (d) return { type: 'draft', ...d } } // (v1.0.2868) ให้ AI ร่างข้อความ/คำตอบลูกค้า
     if (isBankAccountAsk(t)) return { type: 'bankacct' }
     { const h = howtoAsk(t); if (h) return { type: 'howto', what: h } } // (v1.0.2884) ขั้นตอนจอง/เอกสารซื้อสด/วันรับรถ
@@ -7207,7 +7209,7 @@ async function lineRequestOt(env, accessToken, cmd, name) {
 }
 
 // (v1.0.1822) ยื่นใบลาจาก LINE — ชื่อพนักงานตามทะเบียน (ถ้าหาเจอ) ไม่งั้นใช้ชื่อที่ลงทะเบียน LINE
-// (v1.0.3000) settings/<id> ของเจ้าของ (อ่านไม่ได้ = {} → ใช้ค่าตามกฎหมาย)
+// (v1.0.3001) settings/<id> ของเจ้าของ (อ่านไม่ได้ = {} → ใช้ค่าตามกฎหมาย)
 async function readSettingsDoc(env, accessToken, id) {
   try {
     const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/settings/${id}`, { headers: { Authorization: `Bearer ${accessToken}` } })
@@ -7226,7 +7228,7 @@ async function lineRequestLeave(env, accessToken, cmd, name) {
   const st = (staff || []).find(x => x && !x.deleted && [x.nickname, x.firstName, [x.firstName, x.lastName].filter(Boolean).join(' ')].some(n => n && notifyNorm(n) === key))
   const staffName = st ? [st.firstName, st.lastName].filter(Boolean).join(' ').trim() || name : name
   const companyId = staffCompanyFor(staff, name)
-  // (v1.0.3000) ไม่นับวันหยุดของฝ่ายตัวเอง + วันหยุดประจำสัปดาห์ (ลาครึ่งวัน = 0.5 ตามที่พิมพ์)
+  // (v1.0.3001) ไม่นับวันหยุดของฝ่ายตัวเอง + วันหยุดประจำสัปดาห์ (ลาครึ่งวัน = 0.5 ตามที่พิมพ์)
   const dept = st?.dept || ''
   if (!cmd.half) {
     const c = countLeaveDays(cmd.from, cmd.to, holidays || [], dept, weeklyOffOf(st))

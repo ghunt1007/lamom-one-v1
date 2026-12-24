@@ -93,7 +93,7 @@ describe('workCalendar leave items', () => {
 import { traditionalCount, traditionalByDept, leaveTotals, daysLabel, weeklyOffLabel } from './leavePolicy.js'
 import { parseLeaveRequest, myLeaveText, leaveNotice } from './leaveNotice.js'
 
-describe('v1.0.3000 weekly off / half day / 13 days', () => {
+describe('v1.0.3001 weekly off / half day / 13 days', () => {
   it('ไม่นับวันหยุดประจำสัปดาห์', () => {
     // 2027-01-03 = อาทิตย์
     const r = countLeaveDays('2027-01-02', '2027-01-04', [], 'ฝ่ายขาย', [0])

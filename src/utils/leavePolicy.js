@@ -51,7 +51,7 @@ export function holidayAppliesTo(h, dept) {
 }
 export function holidayDeptLabel(h) { const ds = holidayDepts(h); return ds.length ? ds.join(', ') : 'ทุกฝ่าย' }
 
-// (v1.0.3000) วันหยุดประจำสัปดาห์รายคน: staff.weeklyOff = [0..6] (0 = อาทิตย์) — โชว์รูมหยุดไม่ตรงกันทุกคน
+// (v1.0.3001) วันหยุดประจำสัปดาห์รายคน: staff.weeklyOff = [0..6] (0 = อาทิตย์) — โชว์รูมหยุดไม่ตรงกันทุกคน
 export const WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์']
 export const WEEKDAYS_SHORT = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
 export function weeklyOffOf(s) { return Array.isArray(s?.weeklyOff) ? [...new Set(s.weeklyOff.map(Number).filter(n => n >= 0 && n <= 6))].sort() : [] }
@@ -134,13 +134,13 @@ export function leaveCalendarDays(l, holidays = [], dept = '', weeklyOff = []) {
   return out
 }
 
-// (v1.0.3000) สิทธิ์ 3 ประเภทหลักของคนหนึ่ง (ใช้กับคำตอบ LINE/LAMI "เหลือวันลากี่วัน")
+// (v1.0.3001) สิทธิ์ 3 ประเภทหลักของคนหนึ่ง (ใช้กับคำตอบ LINE/LAMI "เหลือวันลากี่วัน")
 export function leaveTotals(policy = DEFAULT_POLICY, startDate = '', year) {
   const pol = normalizePolicy(policy), ann = annualEntitlement(startDate, year, pol)
   return { sick: pol.sick, personal: pol.personal, annual: ann.days, annualEligibleOn: ann.eligibleOn }
 }
 
-// (v1.0.3000) วันหยุดตามประเพณี: กฎหมาย (ม.29) ให้ไม่น้อยกว่าปีละ 13 วัน รวมวันแรงงาน — ถ้าตรงวันหยุดประจำสัปดาห์ต้องให้หยุดชดเชย
+// (v1.0.3001) วันหยุดตามประเพณี: กฎหมาย (ม.29) ให้ไม่น้อยกว่าปีละ 13 วัน รวมวันแรงงาน — ถ้าตรงวันหยุดประจำสัปดาห์ต้องให้หยุดชดเชย
 // นับวันหยุดนักขัตฤกษ์ + วันหยุดบริษัท (ไม่นับ "กิจกรรมพิเศษ") ที่ฝ่ายนั้นได้หยุด ในปีที่ดู
 export const TRADITIONAL_MIN = 13
 export function traditionalCount(holidays = [], year, dept = '') {

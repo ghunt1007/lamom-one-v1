@@ -68,7 +68,7 @@ export function parseLeaveRequest(t = '', today = '') {
   let days = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1
   if (days > 30) return null
   const type = LTYPE[m[1] || 'กิจ']
-  // (v1.0.3000) ลาครึ่งวัน: "ขอลากิจ พรุ่งนี้ ครึ่งเช้า ไปธนาคาร" · "ขอลาป่วย วันนี้ ครึ่งวันบ่าย"
+  // (v1.0.3001) ลาครึ่งวัน: "ขอลากิจ พรุ่งนี้ ครึ่งเช้า ไปธนาคาร" · "ขอลาป่วย วันนี้ ครึ่งวันบ่าย"
   let reason = String(m[4] || '').trim(), half = ''
   const hm = from === to && reason.match(/^ครึ่ง\s*(?:วัน)?\s*(เช้า|บ่าย)?\s*/)
   if (hm) { half = hm[1] === 'บ่าย' ? 'pm' : 'am'; days = 0.5; reason = reason.slice(hm[0].length).trim() }
@@ -76,7 +76,7 @@ export function parseLeaveRequest(t = '', today = '') {
 }
 
 // (v1.0.1823) "ใบลาของฉัน" / "เหลือวันลากี่วัน" — ใบลาปีนี้ของคนนั้น: รออนุมัติ · ใช้ไปกี่วัน/สิทธิ์ (ตามหน้า ลางาน) · ลาที่จะถึง
-// (v1.0.3000) ตามกฎหมายแรงงานฉบับที่ 9 พ.ศ. 2568 (สิทธิ์จริงของแต่ละคนส่งเข้ามาทาง opts.totals)
+// (v1.0.3001) ตามกฎหมายแรงงานฉบับที่ 9 พ.ศ. 2568 (สิทธิ์จริงของแต่ละคนส่งเข้ามาทาง opts.totals)
 export const LEAVE_MAX = { sick: 30, personal: 3, annual: 6, maternity: 120, paternity: 15, ordain: 15 }
 export function isMyLeaveQuestion(t = '') {
   const s = String(t).replace(/\s+/g, '')

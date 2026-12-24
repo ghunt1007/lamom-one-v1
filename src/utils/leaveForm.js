@@ -114,7 +114,7 @@ export async function openLeaveRequestForm({ staffList = [], leaves = [], holida
   })
 }
 
-// (v1.0.3000) อนุมัติ/ไม่อนุมัติใบลา ใช้ร่วมกัน (หน้าวันลา + แผ่นรายการในปฏิทินงาน)
+// (v1.0.3001) อนุมัติ/ไม่อนุมัติใบลา ใช้ร่วมกัน (หน้าวันลา + แผ่นรายการในปฏิทินงาน)
 // สิทธิ์ตามกฎฐานข้อมูล: HR/ผู้จัดการ/เจ้าของ/แอดมิน และไม่ใช่ใบของตัวเอง
 const APPROVER_ROLES = ['hr', 'manager', 'owner', 'admin']
 export function canApproveLeave(staff) {

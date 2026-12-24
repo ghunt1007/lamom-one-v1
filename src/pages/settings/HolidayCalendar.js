@@ -36,7 +36,7 @@ export default async function HolidayCalendarPage(container) {
     if (container.__routerGen === myGen) renderPage()
   }
 
-  // (v1.0.3000) กฎหมาย (ม.29) ให้วันหยุดตามประเพณีไม่น้อยกว่าปีละ 13 วัน (รวมวันแรงงาน) — เช็กแยกตามฝ่ายที่มีพนักงานจริง
+  // (v1.0.3001) กฎหมาย (ม.29) ให้วันหยุดตามประเพณีไม่น้อยกว่าปีละ 13 วัน (รวมวันแรงงาน) — เช็กแยกตามฝ่ายที่มีพนักงานจริง
   function tradCard() {
     const depts = [...new Set(staff.map(s => String(s.dept || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'))
     const rows = depts.length ? traditionalByDept(holidays, year, depts) : [{ dept: 'ทุกฝ่าย', n: traditionalCount(holidays, year, '') }]
