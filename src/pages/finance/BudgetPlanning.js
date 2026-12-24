@@ -1,4 +1,5 @@
-import { formatCurrency } from '../../utils/format.js'
+import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { navigate } from '../../core/router.js'
 import { openModal, promptDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -78,7 +79,10 @@ export default async function BudgetPlanningPage(container) {
   let viewMode = 'annual' // annual | monthly
   let selectedMonth = new Date().getMonth() // 0-based
   let catView = 'all'
-  const currentYear = new Date().getFullYear()
+  // (v1.0.3051) เลือกปีได้ (?y=) ปีก่อน / ปีนี้ / ปีหน้า — ปลายปีวางงบปีหน้าล่วงหน้าได้ · ปีแสดงเป็น พ.ศ.
+  const nowYear = Number(todayBangkok().slice(0, 4))
+  const qy = Number(new URLSearchParams(location.search).get('y'))
+  const currentYear = qy >= nowYear - 1 && qy <= nowYear + 1 ? qy : nowYear
   let budgetDocId = null
   let budget = { year: currentYear, ...buildCategoriesFromDefaults(true) }
   let dataSource = 'demo'
@@ -158,10 +162,13 @@ export default async function BudgetPlanningPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📊 Budget Planning ${budget.year}</div>
+            <div class="page-title">📊 Budget Planning ${budget.year + 543}</div>
             <div class="page-subtitle">วางแผนงบประมาณและเปรียบเทียบ Actual vs Budget${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ยอดขายจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">
+            <div style="display:flex;gap:6px">
+              ${[nowYear - 1, nowYear, nowYear + 1].map(yy => `<button class="btn btn-sm ${yy === budget.year ? 'btn-primary' : 'btn-secondary'} bp-year" data-y="${yy}" aria-pressed="${yy === budget.year}">ปี ${yy + 543}</button>`).join('')}
+            </div>
             <div style="display:flex;gap:6px">
               <button class="btn btn-sm ${viewMode==='annual'?'btn-primary':'btn-secondary'}" id="view-annual">📅 รายปี</button>
               <button class="btn btn-sm ${viewMode==='monthly'?'btn-primary':'btn-secondary'}" id="view-monthly">📆 รายเดือน</button>
@@ -183,6 +190,7 @@ export default async function BudgetPlanningPage(container) {
       </div>
     `
 
+    container.querySelectorAll('.bp-year').forEach(b => b.addEventListener('click', () => { if (+b.dataset.y !== budget.year) navigate('/finance/budget?y=' + b.dataset.y) }))
     document.getElementById('view-annual')?.addEventListener('click', () => { viewMode = 'annual'; renderPage() })
     document.getElementById('view-monthly')?.addEventListener('click', () => { viewMode = 'monthly'; renderPage() })
     document.getElementById('export-btn')?.addEventListener('click', exportBudget)
@@ -302,7 +310,7 @@ export default async function BudgetPlanningPage(container) {
       <div>
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px">
           <select class="input" id="month-select" style="width:140px">
-            ${MONTHS.map((mo, i) => `<option value="${__escA(i)}" ${i===m?'selected':''}>${mo} ${budget.year}</option>`).join('')}
+            ${MONTHS.map((mo, i) => `<option value="${__escA(i)}" ${i===m?'selected':''}>${mo} ${budget.year + 543}</option>`).join('')}
           </select>
           <div style="font-size:0.85rem;color:var(--text-muted)">Actual vs Budget เดือน ${MONTHS[m]}</div>
         </div>
