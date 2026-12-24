@@ -3,6 +3,8 @@
 //  • "ใครยังเหลือพักร้อน" · "พักร้อนเหลือใครบ้าง" → พนักงานที่ยังมีวันพักร้อนปีนี้
 import { upcomingDeadlines, dmyTh } from './taxDeadlines.js'
 import { leaveBalance, staffName } from './leavePolicy.js'
+import { ssoRegList } from './ssoReg.js'
+import { probationList } from './probation.js'
 
 const z = t => String(t || '').replace(/\s+/g, '').replace(/(?:ครับ|ค่ะ|คะ|จ้า|นะ)+$/, '')
 
@@ -39,4 +41,24 @@ export function annualLeftText({ staff = [], leaves = [], policy = {}, today = '
     ...rows.slice(0, 25).map(r => `• ${r.name} เหลือ ${r.b.left} จาก ${r.b.total} วัน${cm ? ` (ยกไปได้ ${Math.min(cm, r.b.left)})` : ''}`),
     ...(rows.length > 25 ? [`… และอีก ${rows.length - 25} คน`] : []),
     cm ? `ยกไปปีหน้าได้คนละไม่เกิน ${cm} วัน ที่เหลือควรให้ใช้ก่อน 31/12 หรือจ่ายเป็นเงิน` : 'บริษัทยังไม่ได้ตั้งให้ยกวันพักร้อน — ที่เหลือควรให้ใช้ก่อน 31/12 หรือจ่ายเป็นเงิน'].join('\n')
+}
+
+// (v1.0.3017) "งาน HR ที่ต้องทำ" · "ใครต้องแจ้งประกันสังคม" · "ใครใกล้ครบทดลองงาน" → แจ้งเข้า/ออกประกันสังคม + ทดลองงานใกล้ 120 วัน
+export function isHrDueAsk(t = '') {
+  const s = z(t)
+  if (s.length > 40) return false
+  return /^(?:มี)?งาน(?:ฝ่าย)?(?:HR|hr|บุคคล)(?:ที่)?(?:ต้องทำ|ค้าง)(?:อะไร)?(?:บ้าง)?$/.test(s)
+    || /^(?:ใคร|มีใคร)(?:ยัง)?(?:ต้อง|ไม่ได้)?แจ้ง(?:เข้า|ออก)?(?:\/(?:เข้า|ออก))?ประกันสังคม(?:บ้าง)?$/.test(s)
+    || /^(?:ใคร|มีใคร)(?:ใกล้)?(?:ครบ|หมด)(?:ทดลองงาน|โปร)(?:บ้าง)?$/.test(s)
+}
+
+export function hrDueText({ staff = [], offboard = [], today = '' } = {}) {
+  const dmy = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
+  const sso = ssoRegList({ staff, offboard, today })
+  const pro = probationList(staff, today, 45)
+  if (!sso.length && !pro.length) return '✅ ตอนนี้ไม่มีงานแจ้งประกันสังคม และไม่มีพนักงานทดลองงานใกล้ครบ 120 วัน'
+  const out = ['👥 งาน HR ที่ต้องทำ']
+  if (sso.length) out.push('🛡 แจ้งประกันสังคม', ...sso.map(x => `• ${x.kind === 'in' ? 'แจ้งเข้า สปส.1-03' : 'แจ้งออก สปส.6-09'} ${x.name} — ${x.daysLeft < 0 ? `เลยกำหนด ${-x.daysLeft} วัน` : `ภายใน ${dmy(x.due)}`}`))
+  if (pro.length) out.push('⏳ ทดลองงาน (เลิกจ้างหลังครบ 120 วันต้องจ่ายค่าชดเชย)', ...pro.map(x => `• ${x.name} — ครบ 120 วัน ${dmy(x.day120)}${x.passed120 ? ' (ครบแล้ว ยังไม่บรรจุ)' : x.leftDecide < 0 ? ' (เลยเวลาบอกล่วงหน้าแล้ว)' : ` · ตัดสินใจภายใน ${dmy(x.decideBy)}`}`))
+  return out.join('\n')
 }

@@ -1249,6 +1249,16 @@ export async function loadOpsAnswer(q, customersPromise) {
         res = { text: ha.annualLeftText({ staff, leaves, policy: await lf.loadLeavePolicy(), today }), go: '/hr/leave' }
       }
     }
+  } else if (spec.kind === 'hrdue') {
+    // (v1.0.3017) แจ้งประกันสังคม + ทดลองงานใกล้ 120 วัน (HR/ผู้จัดการ — ทะเบียนคนออกอ่านได้เฉพาะ HR/ผู้จัดการ)
+    const { getState } = await import('../core/store.js')
+    const role = getState('role') || getState('user')?.role || ''
+    if (!['hr', 'manager', 'owner', 'admin'].includes(role)) res = { n: 0, locked: true, text: '👥 งาน HR ดูได้เฉพาะ HR และผู้จัดการ' }
+    else {
+      const ha = await import('./hrAsk.js')
+      const [staff, offboard] = await Promise.all([listDocs('staff', f, 'firstName', 'asc', 500).catch(() => []), listDocs('offboarding_staff', f, 'lastDay', 'desc', 200).catch(() => [])])
+      res = { text: ha.hrDueText({ staff, offboard, today }), go: '/hr' }
+    }
   } else if (spec.kind === 'otsum') {
     // (v1.0.1856) OT รายเดือน — อ่าน overtime_records ได้เฉพาะ HR/ผู้จัดการขึ้นไป (กฎฐานข้อมูล)
     const { getState } = await import('../core/store.js')

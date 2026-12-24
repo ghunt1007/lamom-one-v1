@@ -59,7 +59,7 @@ import { isStockCountAsk } from './stockCountAsk.js'
 import { parseDiscRequest } from './discountApproval.js'
 import { isMyRequestsQuestion, otSummarySpec } from './approvals.js'
 import { isMyLeaveQuestion } from './leaveNotice.js'
-import { isTaxDueAsk, isAnnualLeftAsk } from './hrAsk.js'
+import { isTaxDueAsk, isAnnualLeftAsk, isHrDueAsk } from './hrAsk.js'
 import { bookingDataIssues, issueCount, rowLabel } from './bookingDataCheck.js'
 import { bookingYnColumn } from './bookingYn.js'
 import { thaiNumerals } from './thaiNumerals.js'
@@ -223,6 +223,7 @@ function parseOpsSpecBase(q) {
   if (isMyRequestsQuestion(s)) return { kind: 'myreq' }
   if (isTaxDueAsk(s)) return { kind: 'taxdue' } // (v1.0.3007)
   if (isAnnualLeftAsk(s)) return { kind: 'annualleft' }
+  if (isHrDueAsk(s)) return { kind: 'hrdue' } // (v1.0.3017)
   if (isMyLeaveQuestion(s)) return { kind: 'myleave' }
   { const o = otSummarySpec(s); if (o) return { kind: 'otsum', ...o } }
   // (v1.0.1808) "ใครสนใจ S07 บ้าง" · "ลูกค้าที่สนใจ L07" · "ลีดสนใจ DEEPAL S05" → รายชื่อลีดที่สนใจรุ่นนั้น (ต้องมีชื่อรุ่นเป็นตัวอักษร/ตัวเลข)
