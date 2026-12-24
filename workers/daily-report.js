@@ -48,6 +48,7 @@ import { healStage } from '../src/utils/customerStage.js'
 import { officeAsk, officeAnswer, officeDeny, OFFICE_TOPICS } from '../src/utils/officeAsk.js'
 import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor } from './holidayHeadsUp.js'
 import { otWeekHours, otWeekWarn } from '../src/utils/otWeek.js'
+import { leaveOverlap, overlapText } from '../src/utils/leaveOverlap.js'
 import { countLeaveDays, leaveTotals, weeklyOffOf, HALF_LABEL, leaveBalance, afterRequestLine } from '../src/utils/leavePolicy.js'
 import { yearReviewText, yearEndPushLine, sellerYearLine, stockCountLine, oldYearStockLine } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
@@ -7339,14 +7340,16 @@ async function lineRequestLeave(env, accessToken, cmd, name) {
   const msg = leaveNotice(rec)
   const code = leaveCode(id)
   // (v1.0.3047) สิทธิ์ที่เหลือหลังใบนี้ + เตือนถ้าเกินสิทธิ์ (ส่วนเกินระบบเงินเดือนหักให้เอง)
-  let bal = ''
+  let bal = '', overlap = ''
   try {
     const [leaves, policy] = await Promise.all([
-      runQuery(env, accessToken, 'leave_requests', null, null, 1000, ['staff', 'type', 'from', 'to', 'days', 'status', 'deleted']),
+      runQuery(env, accessToken, 'leave_requests', null, null, 1000, ['staff', 'type', 'from', 'to', 'days', 'status', 'deleted', 'dept']),
       readSettingsDoc(env, accessToken, 'leave_policy'),
     ])
     const all = (leaves || []).some(l => l && l.staff === rec.staff && l.from === rec.from && l.type === rec.type && l.status === 'pending') ? leaves : [...(leaves || []), rec]
     bal = afterRequestLine(cmd.leaveType, leaveBalance({ name: staffName, leaves: all, year: +String(cmd.from).slice(0, 4), policy, startDate: st?.startDate || '' })[cmd.leaveType])
+    // (v1.0.3071) ผู้อนุมัติเห็นว่าฝ่ายเดียวกันมีใครลาช่วงเดียวกันอยู่แล้ว
+    if (dept) overlap = overlapText(leaveOverlap({ ...rec, id }, leaves || []), dept)
   } catch {}
   try {
     const nowIso = new Date().toISOString()
@@ -7356,7 +7359,7 @@ async function lineRequestLeave(env, accessToken, cmd, name) {
       const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       // (v1.0.1846) รหัสตอบใน LINE ใช้ได้เฉพาะเจ้าของ (มีปุ่มกดตอบ) · ผู้จัดการ/HR/การเงิน ได้ลิงก์ไปอนุมัติในแอป
-      const text = [msg.title, msg.body, bal].filter(Boolean).join('\n') // (v1.0.3049) ผู้อนุมัติเห็นสิทธิ์ที่เหลือด้วย
+      const text = [msg.title, msg.body, bal, overlap].filter(Boolean).join('\n') // (v1.0.3049) ผู้อนุมัติเห็นสิทธิ์ที่เหลือด้วย
       const sent = new Set()
       if (owner) { sent.add(owner); await pushLine(env, owner, `${text}\n↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`, { quick: true }).catch(() => null) }
       for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text + appPageLine(env, msg.link || '', 'อนุมัติในแอป')).catch(() => null) }
