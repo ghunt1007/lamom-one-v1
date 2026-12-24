@@ -2640,6 +2640,10 @@ export function parseLineCommand(text) {
   const t = nameJoinFix(raw.replace(tail, '').replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|(?<!มา|ถา|[ชธฒต])นะ))+$/, '').replace(tail, '').trim() || raw, { line: true })
   // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
   if (!/\n/.test(t) && isHolidayQuestion(t)) return { type: 'holiday' }
+  // (v1.0.2968) ลีดที่ยังไม่ได้โทร · คะแนนต่ำ · ป้ายใครมาแล้ว (LAMI ตอบเองอยู่แล้ว)
+  if (t !== 'ลีดที่ยังไม่ได้โทร' && /^(?:มี)?(?:ใคร|ลีด(?:ใหม่)?(?:ไหน|คนไหน)?|ลูกค้า(?:ใหม่|คนไหน)?)(?:ที่)?ยังไม่(?:ได้|เคย|มีใคร)*(?:โทร(?:หา|ไป)?|ติดต่อ(?:กลับ)?|ทัก)(?:เลย|บ้าง|มีใคร)*$/.test(t.replace(/\s+/g, ''))) return parseLineCommand('ลีดที่ยังไม่ได้โทร')
+  if (/^คะแนน(?:ลูกค้า|ความพึงพอใจ)?ต่ำ(?:มีใคร|ใคร)?(?:บ้าง)?$/.test(t.replace(/\s+/g, ''))) return parseLineCommand('ลูกค้าให้คะแนนต่ำ')
+  if (/^ป้าย(?:ขาว|ทะเบียน)?(?:ของ)?(?:ใคร|คนไหน)(?:บ้าง)?(?:ที่)?มา(?:ถึง)?แล้ว(?:บ้าง)?$/.test(t.replace(/\s+/g, ''))) return parseLineCommand('ป้ายที่ยังไม่มารับ')
   if (!/\n/.test(t)) { const r = parseDeliverySet(t, todayBangkok()); if (r) return { type: 'dlvset', ...r } } // (v1.0.2928)
   if (!/\n/.test(t)) { const r = parseServiceSet(t, todayBangkok()); if (r) { const { type: job, ...x } = r; return { type: 'svcset', ...x, job } } } // (v1.0.2934)
   // (v1.0.2927) เตือนงานส่วนตัว / ปิดงานส่วนตัว

@@ -3,6 +3,7 @@
 // 📥 โยนเอกสารให้ AI ในแอป (src/pages/ai/DocReader.js): แคมเปญ → ศูนย์แคมเปญ · ความรู้ → LAMI จำ · เอกสารลูกค้า → แฟ้มลูกค้า
 // ลูกค้าที่ส่งรูปมา (ไม่ใช่ทีม) ทำงานแบบเดิม (เก็บเข้ากล่องแชตในแอป) — ไฟล์นี้ไม่ยุ่ง
 // ไม่เก็บไฟล์ต้นฉบับ · เลขบัตรประชาชน/เลขบัญชีถูกปิดก่อนเก็บ (maskSensitive)
+import { docNextAsk } from '../src/utils/docNextAsk.js'
 import { renewalCopy } from '../src/utils/insuranceRenewal.js'
 import { offersFromInsurance, offerDoc, sameOffer } from '../src/utils/insOffer.js'
 import { docQuoteNext, QUOTE_NEXT_CATS } from '../src/utils/docQuoteNext.js'
@@ -1445,6 +1446,10 @@ export async function lineDocCommand(env, token, cmd, deps) {
   // (v1.0.2509) เจ้าของบันทึกโปร/เรท/ราคาใหม่ → แตะเดียวประกาศให้ทีมขายรู้ (ใช้คำสั่ง "ประกาศ" เดิม)
   const ann = who.isOwner ? announceDraft(res) : ''
   if (ann) { lines.push('', '📢 แตะ "📢 ประกาศทีมขาย" ให้เซลส์รู้โปรนี้ทาง LINE/แอป'); quick.push({ label: '📢 ประกาศทีมขาย', text: ann }) }
+  { // (v1.0.2968) ปุ่มถามต่อของเอกสารแต่ละแบบ
+    const na = failed.size ? null : docNextAsk(d.category, savedTo.customerId && !savedTo.other && !quick.length ? savedTo.customerName : '')
+    if (na && quick.length < 4) quick.push(na)
+  }
   lines.push('', '↩️ ยกเลิกได้ในแอป หน้า 📥 โยนเอกสารให้ AI')
   return { text: `${failed.size ? '⚠️ บันทึกได้บางส่วน' : '✅ บันทึกแล้ว'}: ${res.title}\n${lines.join('\n')}${finCopy ? `${SPLIT}💬 ${promoBox ? 'ข้อความโปรส่งลูกค้า' : 'ข้อความแจ้งลูกค้า'} (กดค้างที่กล่องถัดไป → คัดลอก)${SPLIT}${finCopy}` : ''}`, quick }
 }
