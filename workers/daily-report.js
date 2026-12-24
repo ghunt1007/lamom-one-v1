@@ -5949,11 +5949,11 @@ export async function lineNameNote(env, accessToken, text, myName, staff, facts 
   if (/ไม่(?:ค่อย)?พอใจ|ร้องเรียน|บ่น|โวย|โกรธ|ตำหนิ|ฟ้อง|โพสต์/.test(rest)) lines.push('⚠️ โทรดูแลลูกค้าภายในวันนี้ แล้วแจ้งผู้จัดการด้วยครับ')
   let worry = ''
   // (v1.0.2056) ลูกค้าบอกแพง/ต่อราคา/ขอลด → ชี้ไปคำสั่งขอส่วนลด (ส่งเจ้าของอนุมัติ) แทนคำแนะนำทั่วไป
-  if (/แพง|ต่อ(?:รอง)?ราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม|ต่อเหลือ/.test(rest) && !/ดอก(?:เบี้ย)?\S{0,8}(?:แพง|สูง)/.test(rest)) {
+  if (/แพง|ต่อ(?:รอง)?ราคา|ขอลด|ลดอีก|ลดได้|ส่วนลด|ของแถม|แถม|ต่อเหลือ/.test(rest) && !/(?:ดอก(?:เบี้ย)?|ประกัน(?:ภัย)?|เบี้ย)\S{0,8}(?:แพง|สูง)/.test(rest)) {
     // (v1.0.2915) บอกราคาที่อยากได้ → คิดส่วนลดจากราคาตั้งให้
     const wp = /เหลือ|ที่|เป็น|ต่อรองราคา/.test(rest) ? wantedPrice(c, await lineCatalog(env, accessToken).catch(() => [])) : null, off = bargainOff(rest, wp?.price)
     if (off) lines.push(`🧮 ราคาตั้ง ${wp.car} ฿${wp.price.toLocaleString('en-US')} → ต้องลด ฿${off.toLocaleString('en-US')} (${Math.round(off / wp.price * 1000) / 10}%)`)
-    if (!/แถม/.test(rest) || /แพง|ต่อ|ลด/.test(rest)) lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด ${(m => m && !/เหลือ/.test(m[0]) ? m[1].replace(/,/g, '') : off || '10000 (ใส่ยอดจริง)')(rest.match(/(?:(?:ลด|ส่วนลด)\S*?\s*(?:อีก\s*)?|ต่อ(?:รอง)?(?:ราคา)?\s*อีก\s*)(\d[\d,]{3,})/))}`)
+    if (!/แถม/.test(rest) || /แพง|ต่อ|ลด/.test(rest)) lines.push(`💰 ขออนุมัติส่วนลดให้: ${first}ขอส่วนลด ${(m => m && !/เหลือ/.test(m[0]) ? m[1].replace(/,/g, '') : off || '10000 (ใส่ยอดจริง)')(rest.match(/(?:แพงกว่า\D{0,20}|(?:ลด|ส่วนลด)\S*?\s*(?:อีก\s*)?|ต่อ(?:รอง)?(?:ราคา)?\s*อีก\s*)(\d[\d,]{3,})/))}`)
     if (/แถม/.test(rest)) lines.push(storyTip(rest, { first, model: c.interestedModel }))
   }
   // (v1.0.2073) เล่าผลไฟแนนซ์/สัญญา → ใบจองยังแก้ที่ Google Sheet (แหล่งข้อมูลหลัก)

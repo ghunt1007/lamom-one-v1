@@ -15,6 +15,7 @@ import { finBookingPlan, finBookingLine, FIN_BOOKING_FIELDS } from '../src/utils
 import { withdrawFormCheck, withdrawCheckLines } from '../src/utils/withdrawDoc.js'
 import { partHint, partLabel, pagesHint, othersLine } from '../src/utils/multiDoc.js'
 import { apprCode } from '../src/utils/approvals.js'
+import { chatWorryLines } from '../src/utils/chatWorry.js'
 import { DOC_LINKS, SECRET_LINKS, LEAVE_LABEL, linkCols, linkNeeds, linkPlan, linkLines, linkDoneLines, linkMore, linkNotices, linkCopy, linkNext, linkPage, linkSellerNotices, unknownStaff } from '../src/utils/docLinks.js'
 import { slipPayeeWarn } from '../src/utils/paySlips.js'
 import { isBookingSheetText, BOOKING_SHEET_LINE } from '../src/utils/bookingSheetFile.js'
@@ -225,7 +226,7 @@ const CLAIM_HINT = { fuel: 'ค่าน้ำมัน', meals: 'ค่าอ�
 const custName = c => [c?.firstName, c?.lastName].filter(Boolean).join(' ').trim() || c?.nickname || c?.name || 'ลูกค้า'
 
 // ข้อความตอบในแชตหลัง AI อ่าน + ปุ่ม
-export function docReadReply(res, { code, match = null, fileName = '', cmp = null, prices = null, isOwner = false, today = '', bk = null, dplan = null, plates = null, flist = null, fpay = null, blist = null, comm = null, openUrl = '' } = {}) {
+export function docReadReply(res, { code, match = null, fileName = '', cmp = null, prices = null, isOwner = false, today = '', bk = null, dplan = null, plates = null, flist = null, fpay = null, blist = null, comm = null, openUrl = '', catalog = [] } = {}) {
   const cat = DOC_CATEGORIES[res.category] || DOC_CATEGORIES.other
   const lines = [`📥 อ่านแล้ว: ${cat.icon} ${cat.label}${fileName && !/^รูปจาก LINE/.test(fileName) ? ` (${fileName})` : /^รูปจาก LINE (\d+) หน้า/.test(fileName) ? ` (รวม ${fileName.match(/(\d+) หน้า/)[1]} หน้า)` : ''}`, `📌 ${res.title}`]
   const meta = [res.brand || res.models ? `🚗 ${[res.brand, res.models].filter(Boolean).join(' ')}` : '', res.validFrom || res.validTo ? `📅 ${dmy(res.validFrom) || '-'} – ${dmy(res.validTo) || '-'}` : ''].filter(Boolean).join(' · ')
@@ -306,7 +307,11 @@ export function docReadReply(res, { code, match = null, fileName = '', cmp = nul
   // (v1.0.2667) ใบขับขี่ → วันหมดอายุ (ก่อนพาลูกค้าทดลองขับ)
   if (idExpiryLine(res.customer, today)) lines.push('', idExpiryLine(res.customer, today)) // (v1.0.2715)
   if (res.customer?.licenseExpiry) lines.push('', today && res.customer.licenseExpiry < today ? `⚠️ ใบขับขี่หมดอายุแล้ว (${dmy(res.customer.licenseExpiry)}) — ให้คนที่มีใบขับขี่ขับแทน` : `🪪 ใบขับขี่ใช้ได้ถึง ${dmy(res.customer.licenseExpiry)}`)
-  if (res.chat) lines.push('', ...chatLines(res.chat))
+  if (res.chat) {
+    lines.push('', ...chatLines(res.chat))
+    const wl = chatWorryLines(res.chat, { name: match?.best ? custName(match.best) : '', model: match?.best?.interestedModel, vehicles: catalog }) // (v1.0.2971)
+    if (wl.length) lines.push('', '🧭 ตอบข้อกังวลได้เลย', ...wl)
+  }
   if (res.accs?.length) lines.push('', `🧩 ของแต่ง ${res.accs.length} รายการ: ${res.accs.slice(0, 6).map(x => `${x.name} ${Number(x.price).toLocaleString('en-US')}`).join(' · ')}${res.accs.length > 6 ? ' …' : ''}`, isOwner && code ? `👉 อัปเดตรายการของแต่งในแอป: พิมพ์ "อัปเดตของแต่ง ${code}" (หรือแตะปุ่มด้านล่าง)` : '👉 ให้เจ้าของ/ผู้จัดการอัปเดตรายการของแต่งในแอป') // (v1.0.2718/2729)
   if (code && (plates?.fill?.length || res.car?.own?.whiteMissing)) quick.push({ label: '🪪 ใส่ป้ายขาว', text: `ใส่ป้ายขาว ${code}` })
   if (dplan && Object.keys(dplan.bySeller || {}).length && code) quick.push({ label: '🔔 แจ้งเซลส์', text: `แจ้งเซลส์ส่งมอบ ${code}` }) // (v1.0.2738)
@@ -868,7 +873,7 @@ async function processOne(env, token, { info, hash, input, pages = 0, msgIds = [
   let blist = null
   if (res.category === 'booking_list' && res.cars?.length) blist = await cmpWith(runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'dealerPortalNo', 'custName', 'customerName', 'phone', 'vin', 'model', 'status', 'price', 'deliveryDate', 'bookingDate', 'rightsOnly', 'deleted']), l => bookingListCheck(res.cars, l))
   const comm = res.category === 'commission_list' && res.cars?.length ? await cmpWith(runQuery(env, token, 'bookings', null, null, 5000, ['bookingNo', 'dealerPortalNo', 'custName', 'customerName', 'phone', 'vin', 'model', 'status', 'totalIncome', 'comPaid', 'cutDate', 'actualDeliveryDate', 'bookingDate', 'salesName', 'rightsOnly', 'deleted']), l => commissionCheck(res.cars, who.isOwner ? l : l.filter(b => String(b.salesName || '').trim() === String(who.name || '').trim()), { whole: !res.cut && !res.partial })) : null
-  const out = docReadReply(res, { plates, flist, fpay, blist, comm, code, match, fileName: info.name, cmp, prices, isOwner: who.isOwner, today, bk, openUrl: docRef ? `${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/ai/doc-reader?open=${docRef}` : '', dplan })
+  const out = docReadReply(res, { plates, flist, fpay, blist, comm, code, match, catalog: res.chat && deps.catalog ? await deps.catalog(env, token).catch(() => []) : [], fileName: info.name, cmp, prices, isOwner: who.isOwner, today, bk, openUrl: docRef ? `${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/ai/doc-reader?open=${docRef}` : '', dplan })
   return { ...out, others: res.others || [] }
 }
 
