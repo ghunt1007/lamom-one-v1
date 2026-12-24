@@ -1,4 +1,5 @@
 import { monthlyWithholding, withholdingWithBonus } from '../../utils/withholdingTax.js'
+import { payrollVariance, varianceWhy } from '../../utils/payrollVariance.js'
 import { ssoEmployee, ssoMax } from '../../utils/socialSecurity.js'
 import { listDocs, createDoc, updateDocData, setDocData, seedDemoData, getCommissionData, incrementField, readDoc } from '../../core/db.js'
 import { isProgramOwner } from '../../core/hierarchy.js'
@@ -62,6 +63,7 @@ export default async function PayrollPage(container) {
   try { payDay = (await readDoc('settings', 'payroll'))?.payDay || 'last' } catch {}
   // staffId → Firestore doc id ของ payroll_records เดือนที่กำลังดูอยู่ (มีก็ต่อเมื่อเคยจ่าย/แก้ไขเดือนนี้มาก่อน)
   let payrollDocIds = {}
+  let prevRecords = [] // (v1.0.3046) payroll_records เดือนก่อน — ตรวจยอดต่างก่อนจ่าย
   // เดิมตอน staff collection ว่าง (ยังไม่มีพนักงานจริง) หน้านี้ fallback ไป DEMO_STAFF_PAY (ST001-ST005 ปลอม)
   // โดยไม่มีสัญญาณอะไรบอกผู้ใช้เลย และปุ่ม "จ่าย"/"จ่ายทั้งหมด" ยังกดได้ปกติ — จะเขียน payroll_records จริงให้
   // คนปลอมเหล่านี้ทันที ตั้ง flag นี้ไว้บอกสถานะ + ใช้ปิดปุ่มจ่ายเงินตอนกำลังโชว์ข้อมูลตัวอย่าง
@@ -137,8 +139,14 @@ export default async function PayrollPage(container) {
 
     payrollDocIds = {}
     try {
-      const records = await listDocs('payroll_records', [['month', '==', month]], 'createdAt', 'asc', 500)
+      const [py, pm] = month.split('-').map(Number)
+      const prevMonth = pm === 1 ? `${py - 1}-12` : `${py}-${String(pm - 1).padStart(2, '0')}`
+      const [records, prevRecs] = await Promise.all([
+        listDocs('payroll_records', [['month', '==', month]], 'createdAt', 'asc', 500),
+        listDocs('payroll_records', [['month', '==', prevMonth]], 'createdAt', 'asc', 500).catch(() => []),
+      ])
       if (container.__routerGen !== myGen) return
+      prevRecords = (prevRecs || []).filter(r => r && r.month === prevMonth)
       const byStaffId = {}
       records.forEach(r => { byStaffId[r.staffId] = r })
       baseList = baseList.map(s => {
@@ -187,6 +195,7 @@ export default async function PayrollPage(container) {
   }
 
   // (v1.0.3002) แถวที่บันทึกไว้แล้วแต่ยังไม่จ่าย และ OT/วันลาเปลี่ยนไปหลังบันทึก (อนุมัติ OT/ใบลาเพิ่มทีหลัง)
+  function variance() { return payrollVariance(staffList, prevRecords, netPay) }
   function autoStale() {
     return staffList.filter(s => s.status !== 'paid' && payrollDocIds[s.id] && s.auto && (s.auto.ot !== (Number(s.ot) || 0) || s.auto.deductions !== (Number(s.deductions) || 0) || s.auto.loan !== (Number(s.loan) || 0) || s.auto.reimburse !== (Number(s.reimburse) || 0) || (s.auto.bonus || 0) !== (Number(s.bonus) || 0)))
   }
@@ -273,6 +282,9 @@ export default async function PayrollPage(container) {
         ${autoStale().length ? `<div class="card" id="pay-auto-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--primary) 45%,transparent)">
           <span style="flex:1;min-width:200px;font-size:0.85rem">🔄 OT วันลา งวดเงินกู้ ใบเบิก หรือโบนัสของ ${autoStale().length} คนเปลี่ยนหลังบันทึกเงินเดือนไว้ (${autoStale().map(s => escHtml(s.name)).slice(0, 3).join(', ')}${autoStale().length > 3 ? ' …' : ''})</span>
           <button class="btn btn-sm btn-primary" id="pay-auto-fix">ดึงยอดล่าสุด</button></div>` : ''}
+        ${!usingDemoStaff && variance().length ? `<div class="card" id="pay-var-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--info, var(--primary)) 45%,transparent)">
+          <span style="flex:1;min-width:200px;font-size:0.85rem">🔍 ตรวจก่อนจ่าย: ${variance().length} คนยอดสุทธิต่างจากเดือนก่อนเกิน 20% (${variance().map(v => escHtml(v.name)).slice(0, 3).join(', ')}${variance().length > 3 ? ' …' : ''})</span>
+          <button class="btn btn-sm btn-secondary" id="pay-var-open">ดูว่าต่างเพราะอะไร</button></div>` : ''}
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
           ${kpi('👥 พนักงาน', `${filtered.length} คน`, 'primary')}
@@ -434,6 +446,13 @@ export default async function PayrollPage(container) {
       }
       showToast(ok === rows.length ? `✅ ใส่ภาษีประมาณ ${ok} คนแล้ว — ใครมีลดหย่อนเพิ่ม (ประกันชีวิต บุตร ฯลฯ) แก้ที่ ✏️` : `บันทึกได้ ${ok}/${rows.length} คน ลองใหม่อีกครั้ง`, ok === rows.length ? 'success' : 'error')
       renderPage()
+    })
+    document.getElementById('pay-var-open')?.addEventListener('click', () => {
+      const list = variance(), m = selectedMonth.split('-')
+      openModal({ title: `🔍 ยอดต่างจากเดือนก่อน · ${MONTHS_TH[+m[1] - 1]} ${+m[0] + 543}`, size: 'md',
+        body: `<div class="table-wrap"><table class="table tbl-cards"><thead><tr><th>พนักงาน</th><th class="text-right">เดือนก่อน</th><th class="text-right">เดือนนี้</th><th>ต่างเพราะ</th></tr></thead><tbody>
+          ${list.map(v => `<tr><td data-l="พนักงาน"><b>${escHtml(v.name)}</b></td><td data-l="เดือนก่อน" class="text-right">${formatCurrency(v.before)}</td><td data-l="เดือนนี้" class="text-right" style="color:var(--${v.diff > 0 ? 'success' : 'danger'})">${formatCurrency(v.now)} (${v.diff > 0 ? '+' : '−'}${formatCurrency(Math.abs(v.diff))})</td><td data-l="ต่างเพราะ" style="font-size:0.8rem">${escHtml(varianceWhy(v))}</td></tr>`).join('')}
+        </tbody></table></div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">เทียบกับเดือนก่อนที่กดจ่ายแล้ว · ถ้าถูกต้องอยู่แล้วจ่ายต่อได้เลย ถ้าผิดกด ✏️ แก้รายคน</div>` })
     })
     document.getElementById('pay-auto-fix')?.addEventListener('click', async e => {
       const rows = autoStale(); e.currentTarget.disabled = true

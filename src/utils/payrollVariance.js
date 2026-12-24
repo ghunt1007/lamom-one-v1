@@ -1,0 +1,27 @@
+// (v1.0.3046) ตรวจก่อนจ่าย: ใครยอดสุทธิต่างจากเดือนก่อนมาก (เกิน pct และเกิน min บาท) พร้อมบอกว่าต่างเพราะอะไร
+// rows = แถวเงินเดือนเดือนนี้ (ยังไม่จ่าย) · prev = payroll_records เดือนก่อน · netOf = สูตรเงินสุทธิของหน้าเงินเดือน
+export const VAR_PARTS = [
+  ['base', 'เงินเดือน', 1], ['ot', 'OT', 1], ['allowance', 'ค่าคอม/เบี้ยเลี้ยง/โบนัส', 1], ['reimburse', 'เบิกคืน', 1],
+  ['deduction', 'ภาษี', -1], ['deductions', 'หักวันลา/อื่นๆ', -1], ['loan', 'หักเงินกู้', -1], ['ssf', 'ประกันสังคม', -1],
+]
+const n = v => Number(v) || 0
+
+export function payrollVariance(rows = [], prev = [], netOf, { pct = 0.2, min = 1000 } = {}) {
+  const last = {}
+  for (const r of prev || []) if (r && !r.deleted && r.staffId && r.status === 'paid') last[r.staffId] = r
+  const out = []
+  for (const s of rows || []) {
+    if (!s || s.status === 'paid') continue
+    const p = last[s.id]
+    if (!p) continue
+    const now = n(netOf(s)), before = n(netOf({ ...p, base: n(p.base), ot: n(p.ot), allowance: n(p.allowance), deduction: n(p.deduction), ssf: n(p.ssf) }))
+    const diff = now - before
+    if (Math.abs(diff) < min || (before > 0 && Math.abs(diff) / before < pct)) continue
+    const why = VAR_PARTS.map(([k, label, sign]) => ({ label, d: (n(s[k]) - n(p[k])) * sign })).filter(x => Math.abs(x.d) >= 1)
+      .sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 3)
+    out.push({ id: s.id, name: s.name, before, now, diff, pct: before > 0 ? diff / before : null, why })
+  }
+  return out.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))
+}
+
+export const varianceWhy = v => v.why.map(x => `${x.label} ${x.d > 0 ? '+' : '−'}${Math.abs(Math.round(x.d)).toLocaleString('en-US')}`).join(' · ') || 'ไม่มีรายการไหนเปลี่ยนชัด'
