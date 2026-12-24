@@ -13,3 +13,12 @@ describe('normPayroll', () => {
     expect(normPayroll({}).status).toBe('pending')
   })
 })
+
+describe('normPayroll bonus inside allowance', () => {
+  it('does not count a payroll-page bonus twice', async () => {
+    const { normPayroll, netOf } = await import('./payrollRecord.js')
+    const s = normPayroll({ staffName: 'เอ', base: 20000, allowance: 15000, bonus: 10000, deduction: 0, ssf: 750 })
+    expect(s.commission).toBe(5000); expect(s.bonus).toBe(10000)
+    expect(netOf(s)).toBe(20000 + 15000 - 750)
+  })
+})
