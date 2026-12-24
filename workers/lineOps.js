@@ -7,7 +7,7 @@ import { waitFins, waitSlipList } from '../src/utils/docWait.js'
 import { signDayAnswer } from '../src/utils/signDay.js'
 import { finDayAnswer } from '../src/utils/finDay.js'
 import { discountAnswer } from '../src/utils/discountWatch.js'
-import { carDamageAnswer, monthVsAnswer, depSumAnswer } from '../src/utils/monthVs.js'
+import { carTaxAnswer, carDamageAnswer, monthVsAnswer, depSumAnswer } from '../src/utils/monthVs.js'
 import { condFinAnswer } from '../src/utils/finCond.js'
 import * as boss from '../src/utils/bossAsk.js'
 import * as look from '../src/utils/shopLook.js'
@@ -110,6 +110,7 @@ export const LINE_OPS = {
   discount: { cols: { bookings: null }, ownerOnly: true, run: (d, o, today) => discountAnswer(d.bookings, { today }) }, // (v1.0.2974)
   discsum: { cols: B, run: (d, o, today) => boss.discSumAnswer(d.bookings, { ...o, today }) }, // (v1.0.2974)
   collectsum: { cols: B, run: (d, o, today) => boss.collectSumAnswer(d.bookings, { ...o, today }) },
+  cartax: { cols: { followups: 'salesperson' }, run: (d, o, today) => carTaxAnswer(d.followups, { today }) }, // (v1.0.2985)
   cardamage: { cols: { ...B, pdi: null }, limit: { pdi: 300 }, run: d => carDamageAnswer(d.pdi, d.bookings) }, // (v1.0.2984)
   monthvs: { cols: { ...B, ...C }, run: (d, o, today) => monthVsAnswer(d.bookings, d.customers, { today }) },
   depsum: { cols: B, run: (d, o, today) => depSumAnswer(d.bookings, { ...o, today }) },

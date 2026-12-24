@@ -6,7 +6,7 @@ export const DOC_GROUPS = [
   ['📝 จองถึงส่งมอบ', ['booking_form', 'booking_change', 'gift_form', 'booking_list', 'withdraw_form', 'payment_slip', 'shop_receipt', 'delivery_plan', 'delivery_form', 'plate_list', 'red_plate', 'csat_form', 'gear_doc']],
   ['🏦 ไฟแนนซ์และประกัน', ['loan_form', 'finance_result', 'finance_list', 'finance_payout', 'finance_rate', 'insurance_policy', 'ins_offer', 'accident_claim']],
   ['🎁 โปรและราคา', ['campaign', 'price_list', 'accessory_list', 'knowledge', 'shop_faq', 'sales_target', 'commission_list', 'commission_rule']],
-  ['🚗 รถและศูนย์บริการ', ['used_buy', 'stock_list', 'car_order', 'car_invoice', 'stock_count', 'pdi_form', 'service_doc', 'recall_notice']],
+  ['🚗 รถและศูนย์บริการ', ['used_buy', 'stock_list', 'car_order', 'car_invoice', 'stock_count', 'pdi_form', 'service_doc', 'car_tax', 'recall_notice']],
   ['📣 การตลาด', ['event_plan', 'content_plan', 'ad_result', 'review_capture', 'complaint_letter']],
   ['🗂 งานร้าน', ['meeting_notes', 'vendor_bill', 'receipt', 'bank_statement', 'contract_doc', 'license_doc', 'leave_form', 'shift_schedule', 'holiday_notice', 'resume']],
 ]
