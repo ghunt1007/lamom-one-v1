@@ -133,6 +133,7 @@ const RULES = [
   R(`${LAZY}\\s*(?:มี|ตั้ง)?\\s*งบ(?:ประมาณ)?\\s*(?:ไว้|มี|อยู่)*\\s*(?:ที่)?\\s*${MUCH}`, 'budget'),
   R(`งบ(?:ประมาณ)?\\s*(?:ของ)?\\s*${LAZY}\\s*${MUCH}`, 'budget'),
   R(`${LAZY}\\s*(?:สนใจ|อยากได้|ชอบ|เล็ง|ดู|จะเอา)\\s*(?:รถ)?\\s*(?:รุ่น|สี|คัน|ตัว)\\s*(?:อะไร|ไหน)(?:อยู่|ไว้|บ้าง)*`, 'want'),
+  R(`${LAZY}\\s*(?:ต้อง|จำเป็นต้อง)\\s*(?:ใช้|มี|หา)?\\s*(?:คน|ผู้)(?:ค้ำ(?:ประกัน)?|กู้ร่วม)\\s*(?:ด้วย)?\\s*(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า)`, 'guar'), // (v1.0.2961)
   R(`${LAZY}\\s*(?:ทำงาน|ทำอาชีพ|อาชีพ|ประกอบอาชีพ)\\s*(?:อะไร|ที่ไหน)(?:อยู่)?`, 'job'),
   R(`(?:อาชีพ|รายได้)\\s*(?:ของ)?\\s*(?:ลูกค้า)?\\s*${LAZY}\\s*(?:คือ)?\\s*(?:อะไร|${MUCH})`, 'job'),
   R(`${LAZY}\\s*(?:ได้|มี)?\\s*เงินเดือน\\s*${MUCH}`, 'job'),
@@ -159,6 +160,7 @@ export function custAsk(q) {
   if (s.length < 7 || s.length > 80) return null
   for (const [rx, topic] of RULES) {
     const who = s.match(rx)?.[1]?.replace(/\s*(?:จะ|นัด|ได้|ติด|ควร|ต้อง)$/, '').trim()
+    if (topic === 'guar' && /^(?:ค้าขาย|ฟรีแลนซ์|พนักงาน|ข้าราชการ|เจ้าของ|อาชีพ|อาชีพอิสระ|ออกรถ|ซื้อรถ|ผ่อน|ถ้า|กู้|ยื่น)/.test(who || '')) continue
     if (who && who.length >= 2 && !/^(?:ทด(?:ลอง)?$|ที่|วันนี้|เมื่อวาน|ล่าสุด|เมื่อกี้)/.test(who) && !OTHER.test(who)) return { who, topic }
   }
   return null
@@ -195,6 +197,11 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
   if (topic === 'budget') return n(c.budget) ? `💵 งบ ${baht(c.budget)}` : '💵 ยังไม่มีงบในระบบ — พิมพ์บอกได้ เช่น "วิภางบ 8 แสน"'
   if (topic === 'want') { const w = [c.interestedVariant || c.interestedModel, c.interestedColor && `สี${String(c.interestedColor).replace(/^สี/, '')}`].filter(Boolean).join(' · '); return w ? `🚗 สนใจ ${w}${bk && !gone && carOf(bk) ? ` · จองแล้ว ${carOf(bk)}` : ''}` : bk && !gone && carOf(bk) ? `🚗 จอง ${carOf(bk)}` : '🚗 ยังไม่ระบุรุ่นที่สนใจ' }
   if (topic === 'job') { const w = [String(c.occupation || '').trim(), n(c.monthlyIncome) ? `รายได้ ${baht(c.monthlyIncome)}/เดือน` : '', n(c.monthlyDebt) ? `ผ่อนอย่างอื่นอยู่ ${baht(c.monthlyDebt)}/เดือน` : ''].filter(Boolean).join(' · '); return w ? `💼 ${w}` : '💼 ยังไม่มีอาชีพ/รายได้ในระบบ — โยนรูปสลิปเงินเดือนให้ AI ระบบเติมให้เอง' }
+  if (topic === 'guar') {
+    const w = custAskLine('job', { c })
+    const why = [!n(c.monthlyIncome) && 'ยังไม่รู้รายได้', /อิสระ|ฟรีแลนซ์|รับจ้าง|ค้าขาย/.test(String(c.occupation || '')) && 'รายได้ไม่ประจำ', n(c.monthlyIncome) && n(c.monthlyDebt) > n(c.monthlyIncome) * 0.4 && 'ผ่อนอย่างอื่นเกิน 40% ของรายได้แล้ว'].filter(Boolean)
+    return `🤝 เรื่องคนค้ำ ธนาคารเป็นคนตัดสินครับ${why.length ? `\n⚠️ เตรียมคนค้ำเผื่อไว้: ${why.join(' · ')}` : '\n👉 ยื่นไปก่อนได้ ถ้าธนาคารขอค่อยเพิ่ม'}\n${w}`
+  }
   if (topic === 'email') return String(c.email || '').trim() ? `✉️ ${c.email}` : '✉️ ยังไม่มีอีเมลในระบบ'
   if (topic === 'birthday') return day(c.birthDate) ? `🎂 วันเกิด ${dmy(day(c.birthDate))}${ageOf(day(c.birthDate), today)}` : '🎂 ยังไม่มีวันเกิดในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง'
   if (topic === 'idexp') { const e = day(c.idExpiry); return !e ? '🪪 ยังไม่มีวันหมดอายุบัตรในระบบ — โยนรูปบัตรประชาชนให้ AI ระบบเติมให้เอง' : today && e < today ? `⚠️ บัตรประชาชนหมดอายุแล้ว ตั้งแต่ ${dmy(e)} — ขอบัตรใหม่ก่อนยื่นไฟแนนซ์` : `🪪 บัตรประชาชนใช้ได้ถึง ${dmy(e)}` }
