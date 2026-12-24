@@ -1,3 +1,4 @@
+import { navigate } from '../../core/router.js'
 import { monthlyWithholding, withholdingWithBonus } from '../../utils/withholdingTax.js'
 import { payrollVariance, varianceWhy } from '../../utils/payrollVariance.js'
 import { ssoEmployee, ssoMax } from '../../utils/socialSecurity.js'
@@ -282,6 +283,9 @@ export default async function PayrollPage(container) {
         ${autoStale().length ? `<div class="card" id="pay-auto-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--primary) 45%,transparent)">
           <span style="flex:1;min-width:200px;font-size:0.85rem">🔄 OT วันลา งวดเงินกู้ ใบเบิก หรือโบนัสของ ${autoStale().length} คนเปลี่ยนหลังบันทึกเงินเดือนไว้ (${autoStale().map(s => escHtml(s.name)).slice(0, 3).join(', ')}${autoStale().length > 3 ? ' …' : ''})</span>
           <button class="btn btn-sm btn-primary" id="pay-auto-fix">ดึงยอดล่าสุด</button></div>` : ''}
+        ${(z => !usingDemoStaff && z.length ? `<div class="card" id="pay-nosal-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--warning) 45%,transparent)">
+          <span style="flex:1;min-width:200px;font-size:0.85rem">💼 ${z.length} คนยังไม่มีเงินเดือนในระบบ (${z.slice(0, 3).map(x => escHtml(x.name)).join(', ')}${z.length > 3 ? ' …' : ''}) — กด ✏️ ใส่รายคน หรือกรอกทีเดียวทุกคนที่หน้าพนักงาน › 📥 กรอกจาก Excel</span>
+          <button class="btn btn-sm btn-secondary" id="pay-nosal-go">ไปหน้าพนักงาน</button></div>` : '')(staffList.filter(x => x.status !== 'paid' && !(Number(x.base) > 0)))}
         ${!usingDemoStaff && variance().length ? `<div class="card" id="pay-var-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--info, var(--primary)) 45%,transparent)">
           <span style="flex:1;min-width:200px;font-size:0.85rem">🔍 ตรวจก่อนจ่าย: ${variance().length} คนยอดสุทธิต่างจากเดือนก่อนเกิน 20% (${variance().map(v => escHtml(v.name)).slice(0, 3).join(', ')}${variance().length > 3 ? ' …' : ''})</span>
           <button class="btn btn-sm btn-secondary" id="pay-var-open">ดูว่าต่างเพราะอะไร</button></div>` : ''}
@@ -447,6 +451,7 @@ export default async function PayrollPage(container) {
       showToast(ok === rows.length ? `✅ ใส่ภาษีประมาณ ${ok} คนแล้ว — ใครมีลดหย่อนเพิ่ม (ประกันชีวิต บุตร ฯลฯ) แก้ที่ ✏️` : `บันทึกได้ ${ok}/${rows.length} คน ลองใหม่อีกครั้ง`, ok === rows.length ? 'success' : 'error')
       renderPage()
     })
+    document.getElementById('pay-nosal-go')?.addEventListener('click', () => navigate('/hr/staff'))
     document.getElementById('pay-var-open')?.addEventListener('click', () => {
       const list = variance(), m = selectedMonth.split('-')
       openModal({ title: `🔍 ยอดต่างจากเดือนก่อน · ${MONTHS_TH[+m[1] - 1]} ${+m[0] + 543}`, size: 'md',
