@@ -1363,6 +1363,27 @@ export default async function DashboardPage(container) {
     // (v1.0.1933) งานขายค้าง (ใบเสนอที่ต้องตาม · ทดลองขับแล้วยังไม่มีใบเสนอ · ส่วนลดอนุมัติแล้วยังไม่ออกใบ) — โหลดแยก ไม่ให้หน้าแรกช้า
     let dashSalesAlerts = []
     let yearAlerts = []
+    let closedAlerts = [] // (v1.0.3055) นัดลูกค้า 7 วันข้างหน้าที่ตรงวันโชว์รูมปิด (ของตัวเอง/ทีมตามสิทธิ์เห็น)
+    ;(async () => {
+      try {
+        const today = todayBangkok()
+        const hols = await listDocs('holidays', [], 'date', 'asc', 500)
+        const { closedDays, closedClash } = await import('../utils/closedDay.js')
+        const until = new Date(Date.parse(today + 'T00:00:00Z') + 7 * 864e5).toISOString().slice(0, 10)
+        const days = new Map([...closedDays(hols, today)].filter(([d]) => d <= until))
+        if (!days.size) return
+        const f = companyScopeFilters()
+        const [drives, appts] = await Promise.all([
+          listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []),
+          listDocs('appointments', f, 'date', 'desc', 500).catch(() => []),
+        ])
+        const list = closedClash(days, { bookings, drives, appts }).filter(x => seeMine(x.seller, x))
+        if (!list.length) return
+        const dm = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`
+        closedAlerts = [{ icon: '🚪', sev: 'danger', nav: '/calendar', text: escHtml(`นัดลูกค้าตรงวันที่โชว์รูมปิด ${list.length} นัด — ควรโทรเลื่อน: ${list.slice(0, 3).map(x => `${x.what} ${x.name} (${dm(x.date)})`).join(', ')}${list.length > 3 ? ' …' : ''}`), age: null }]
+        renderAlerts()
+      } catch {}
+    })()
     let payAlerts = [] // (v1.0.3044) เงินเดือนใกล้/เลยวันจ่ายแต่ยังไม่กดจ่าย — ผู้บริหารเห็นบนหน้าแรกด้วย ไม่ต้องเข้าหน้า HR
     ;(async () => {
       try {
@@ -1451,7 +1472,7 @@ export default async function DashboardPage(container) {
       // ได้ Invalid Date เงียบๆ (NaN) เทียบกับตัวเลขได้ false เสมอ ทำให้แจ้งเตือนงานค้าง/Lead ค้าง/รถค้างสต็อก
       // ไม่เคยขึ้นเลยแม้จะค้างจริง ใช้ toDate() แทนเพื่อรองรับทั้ง Timestamp/string/Date ให้ถูกต้อง
       const daysSince = d => { const dt = toDate(d); return dt ? Math.floor((now - dt.getTime()) / 86400000) : -Infinity }
-      const alerts = [...payAlerts, ...yearAlerts] // เงินเดือนค้างจ่าย + เป้าปีใหม่ขึ้นบนสุด
+      const alerts = [...closedAlerts, ...payAlerts, ...yearAlerts] // เงินเดือนค้างจ่าย + เป้าปีใหม่ขึ้นบนสุด
 
       // ใบจองค้างสถานะเกิน 14 วัน (ยังไม่ส่งมอบ/ไม่ถอน)
       // ใบที่ตัดตัวเลขแล้ว/ยกเลิก ไม่ใช่งานค้าง (เดิมนับรวม)
