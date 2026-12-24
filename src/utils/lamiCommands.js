@@ -228,7 +228,7 @@ function parseCustomerCommand(q, customers = [], today) {
     return [{ kind: 'lead', text: lead.text, name: lead.name, label: `➕ เพิ่ม Lead ใหม่${lead.name ? ' ' + lead.name : ''}`, desc: lead.text.length > 60 ? lead.text.slice(0, 60) + '…' : lead.text }]
   }
   if (!hits.length) return []
-  if (['last', 'notes', 'docs', 'old', 'quote'].includes(custAsk(s)?.topic)) return [] // (v1.0.2873) "โน้ตวิภามีอะไรบ้าง" = ถาม ไม่ใช่สั่งจด
+  if (['last', 'notes', 'docs', 'old', 'quote', 'why', 'paytype', 'rival'].includes(custAsk(s)?.topic)) return [] // (v1.0.2873) "โน้ตวิภามีอะไรบ้าง" = ถาม ไม่ใช่สั่งจด
   // (v1.0.2912) "มานะสนใจ S05 สีขาว งบ 8 แสน โทรกลับพรุ่งนี้" → การ์ดเดียว กด ✅ ครั้งเดียวเก็บครบ (เหมือน LINE)
   { const cf = /ทดลองขับ|ลองขับ/.test(s) ? null : parseCustFacts(s), st = cf && splitNameFirst(s, hits)
     if (st && !st.many) {

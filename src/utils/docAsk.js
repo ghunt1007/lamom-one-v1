@@ -36,6 +36,10 @@ export function docAskSpec(q) {
   { const m = z.match(/^(?:มี)?(?:ใคร|ลูกค้าคนไหน|คนไหน|ลูกค้า)(?:ที่)?(?:ส่ง|มี|ให้)(?:สำเนา)?(บัตรประชาชน|ทะเบียนบ้าน|สลิปเงินเดือน|หนังสือรับรองเงินเดือน|สเตทเมนท์|statement)(?:เข้า)?(?:มา)?แล้ว/i)
     if (m) return { kind: 'docask', mode: 'hasdoc', word: /รับรอง/.test(m[1]) ? 'รับรองเงินเดือน' : docWord(m[1]) } }
   if (/รูป(?:เบลอ|มืด|ไม่ชัด|เอียง).*(?:อ่าน|ได้)/.test(z)) return { kind: 'docask', mode: 'failed' }
+  // (v1.0.2967) "ทำใบเสนอ/ใบจอง/ยื่นไฟแนนซ์จากเอกสารล่าสุด" · "บันทึกแล้วทำอะไรต่อ" → ใบล่าสุดของฉัน + คำสั่งถัดไป
+  { const m = z.match(/^(?:ช่วย|ขอ)?(?:ทำ|ออก|เปิด|สร้าง)?(ใบเสนอ(?:ราคา)?|ใบจอง|จอง|ยื่นไฟแนนซ์|ใบยื่นไฟแนนซ์|นัดลองขับ|นัดทดลองขับ)(?:จาก|ตาม)(?:ข้อมูล(?:ใน)?)?(?:เอกสาร|ไฟล์|รูป|บัตร|ใบ|สลิป)(?:ล่าสุด|เมื่อกี้|นี้|ที่(?:เพิ่ง)?(?:โยน|ส่ง)(?:ไป|มา)?)(?:ให้|เลย)?$/)
+    if (m) return { kind: 'docask', mode: 'next', want: /เสนอ/.test(m[1]) ? 'quote' : /ไฟแนนซ์/.test(m[1]) ? 'finance' : /ลองขับ/.test(m[1]) ? 'drive' : 'booking' } }
+  if (/^(?:โยน|ส่ง|บันทึก|อ่าน)(?:เอกสาร|ไฟล์|รูป)?(?:เสร็จ)?แล้ว(?:ให้|จะ|ต้อง|ควร)?ทำ(?:อะไร|ยังไง|ไง)ต่อ(?:ดี|ได้)?$|^(?:เอกสาร|ไฟล์)(?:ล่าสุด|เมื่อกี้)(?:ต้อง|ควร|ให้)?ทำ(?:อะไร|ยังไง|ไง)ต่อ(?:ดี|ได้)?$/.test(z)) return { kind: 'docask', mode: 'next', want: '' }
   // (v1.0.2887) หาเอกสารจากคำ · ลบ/ยกเลิกเอกสารล่าสุด · อ่านไม่ออก · ช่วงสัปดาห์/เดือน · โปรที่โยนบันทึกหรือยัง · ราคาใหม่
   { const m = z.match(/^(?:ช่วย|ขอ)?(?:หา|ค้นหา|ค้น)(?:เอกสาร|ประกาศ|ไฟล์|หนังสือเวียน)(?:ที่)?(?:เรื่อง|เกี่ยวกับ|พูดถึง)?(.{2,30})$/) || z.match(/^(?:มี)?(?:เอกสาร|ประกาศ|หนังสือเวียน)(?:ที่)?(?:เรื่อง|เกี่ยวกับ|พูดถึง)(.{2,30}?)(?:ไหม|มั้ย|อยู่ไหน|ว่ายังไง|ว่าไง)?$/)
     if (m && !/^(?:ของ|ลูกค้า|ล่าสุด|วันนี้|เมื่อวาน)/.test(m[1])) return { kind: 'docask', mode: 'find', word: m[1].replace(/(?:หน่อย|ให้หน่อย|ให้ที)$/, '') } }
@@ -63,7 +67,7 @@ export function docAskSpec(q) {
   if (/^(?:สรุป|อ่าน|ขอ|ดู|เปิด)?(?:ประกาศ|หนังสือเวียน|นโยบาย|คู่มือ)(?:จาก\S{1,12})?(?:ล่าสุด|ใหม่ล่าสุด|ฉบับล่าสุด)/.test(z)) return { kind: 'docask', mode: 'latest', cat: 'knowledge' }
   if (/^ล่าสุดส่งเอกสาร/.test(z)) return { kind: 'docask', mode: 'latest', cat: '' }
   if (/(?:อัปโหลด|อัพโหลด|โยน|ที่อ่าน|เอกสาร).*ล่าสุด/.test(z) && !/ของ|ใบเสนอ|ใบจอง/.test(z)) return { kind: 'docask', mode: 'latest', cat: Object.keys(TOPIC).find(k => TOPIC[k].test(z)) || '' }
-  if (/^(?:สรุป)?(?:เอกสาร|ไฟล์)(?:ที่)?(?:ทีม|เรา|ฉัน)?(?:อ่าน|โยน|ส่งให้AI|ให้AIอ่าน|AIอ่าน)/i.test(z) || /^(?:วันนี้|เมื่อวาน)?AIอ่านเอกสาร/i.test(z)) return { kind: 'docask', mode: 'list', day: /เมื่อวาน/.test(z) ? 'yesterday' : /สัปดาห์|อาทิตย์|7วัน/.test(z) ? 'week' : 'today' }
+  if (/^(?:สรุป)?(?:เอกสาร|ไฟล์)(?:ที่)?(?:ทีม|เรา|ฉัน)?(?:อ่าน|โยน|ส่งให้AI|ให้AIอ่าน|AIอ่าน)/i.test(z) || /^(?:วันนี้|เมื่อวาน)?AIอ่านเอกสาร/i.test(z)) return { kind: 'docask', mode: 'list', day }
   return null
 }
 
@@ -98,6 +102,16 @@ export function docAskAnswer({ docs = [], tasks = [], cats = {} } = {}, spec = {
       .map(x => ({ x, name: x.d.savedTo?.customerName || x.d.customerName || '' })).filter(o => o.name && !seen.has(o.name) && seen.add(o.name))
     if (!l.length) return { n: 0, text: `📄 ยังไม่มีลูกค้าที่ส่ง${spec.word}ผ่าน AI\n💡 ถาม "ใครยังขาด${spec.word}" ดูใบยื่นไฟแนนซ์ที่ยังไม่ครบ` }
     return { n: l.length, text: [`📄 ส่ง${spec.word}มาแล้ว ${l.length} คน (จากเอกสารที่บันทึกแล้ว)`, ...l.slice(0, max).map(o => `• ${cut(o.name, 40)} · ${dmy(o.x.day)}`), ...more(l.length)].join('\n') }
+  }
+  if (spec.mode === 'next') {
+    const x = live.find(y => mine(y.d) && y.d.status !== 'error'), d = x?.d
+    if (!d) return { n: 0, text: '📄 ยังไม่มีเอกสารที่คุณโยนไว้\n📸 โยนรูปหรือไฟล์ให้ AI อ่านก่อน แล้วพิมพ์คำนี้อีกครั้ง' }
+    const name = String(d.savedTo?.customerName || d.customerName || '').trim(), who = name.split(/\s+/)[0]
+    if (DRAFT.includes(d.status)) return { n: 1, text: `${row(x)} · ${dmy(x.day)}\n⏳ ยังไม่บันทึก กดบันทึกก่อนครับ แล้วปุ่มทำต่อ (ใบเสนอ ใบจอง ไฟแนนซ์) จะขึ้นให้เอง\n💡 ใน LINE พิมพ์: บันทึกเอกสารล่าสุด` }
+    if (!name || !PERSON.has(d.category)) return { n: 1, text: `${row(x)} · ${dmy(x.day)}\n${PERSON.has(d.category) ? 'ℹ️ เอกสารนี้ยังไม่ได้ผูกกับลูกค้า\n💡 พิมพ์: เอกสารล่าสุดเป็นของ ชื่อลูกค้า' : 'ℹ️ เป็นเอกสารของร้าน ข้อมูลไปอยู่หน้างานที่เกี่ยวข้องแล้ว ไม่ต้องทำต่อครับ'}` }
+    const CMD = { quote: ['📝 ออกใบเสนอ', `ทำใบเสนอให้ ${who}`], booking: ['🧾 ทำใบจอง', `ทำใบจองให้ ${who}`], finance: ['🏦 ยื่นไฟแนนซ์', `ยื่นไฟแนนซ์ให้ ${who}`], drive: ['🚗 นัดลองขับ', `นัดลองขับ ${who} พรุ่งนี้ 10:00`] }
+    const l = spec.want ? [CMD[spec.want]] : [...({ own_quote: ['booking', 'finance'], booking_form: ['finance'], finance_result: ['booking'], payment_slip: [], insurance_policy: [], delivery_form: [], withdraw_form: [], csat_form: [], testdrive_form: ['quote', 'booking'] }[d.category] || ['quote', 'finance', 'drive']).map(k => CMD[k])]
+    return { n: 1, text: [`${row(x)} · ${dmy(x.day)} · ✅ บันทึกแล้ว`, l.length ? `👉 ทำต่อของ ${cut(name, 40)} พิมพ์:` : `👉 ดูเรื่องที่ต้องทำต่อ พิมพ์: ${who}ต้องทำอะไรต่อ`, ...l.map(([k, c]) => `${k}: ${c}`)].join('\n') }
   }
   if (spec.mode === 'undo') {
     const x = live.find(y => mine(y.d))

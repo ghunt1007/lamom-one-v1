@@ -229,7 +229,7 @@ export function parsePayCustomer(t = '') {
   if (/[A-Za-z]/.test(q) && /\d|^(?:BYD|MG|AION|DEEPAL|NETA|ORA|GWM|ZEEKR|TESLA|ATTO|DOLPHIN|SEAL)/i.test(q)) return null
   const rest = String(m[2] || '').replace(/เดือนละ|เท่าไหร่|เท่าไร|กี่บาท|ต่อเดือน|ไหม|มั้ย|ยังไง|[?？]/g, ' ').replace(/\s+/g, ' ').trim()
   // (v1.0.2923) "วิภาผ่อนได้เดือนละ 8000" = คิดย้อนว่าต้องดาวน์เท่าไหร่
-  const can = rest.match(/^(?:ได้|ไหว|แค่|ไม่เกิน|ประมาณ|ราว|\s)*([\d,]{4,7}|(?:\d(?:\.\d+)?)?\s*หมื่น)\s*(?:บาท|ได้|ไหว|\s)*$/)
+  const can = rest.match(/^(?:ได้|ไหว|แค่|ไม่เกิน|ประมาณ|ราว|\s)*([\d,]{4,7}|(?:\d(?:\.\d+)?)?\s*หมื่น)\s*(?:บาท|ได้|ไหว|(?:ต้อง|ควร)?\s*(?:วาง)?ดาวน์|\s)*$/)
   if (can) return { q, rest: `ผ่อนได้ ${/^\s*หมื่น/.test(can[1]) ? '10000' : can[1].trim()} ต้องดาวน์เท่าไหร่` }
   return { q, rest }
 }
