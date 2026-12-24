@@ -2,6 +2,7 @@
  * Overtime Tracking — ติดตาม OT
  * Route: /hr/overtime
  */
+import { otWeekHours, otWeekWarn } from '../../utils/otWeek.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -157,6 +158,7 @@ export default async function OvertimeTrackingPage(container) {
                   <div style="font-size:0.72rem;color:var(--text-muted)">📅 ${formatDate(o.date)} · ⏱ ${o.hours} ชม. × ${rateOf(o) ? formatCurrency(rateOf(o)) : '(ยังไม่มีเงินเดือน)'} × ${otMult(o)}${o.otKind && o.otKind !== 'ot' ? ` · ${OT_KINDS[o.otKind]?.label || ''}` : ''}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted);font-style:italic">📌 ${escHtml(o.reason)}</div>
                   ${(() => { if ((o.otKind || 'ot') !== 'ot') return ''; const st = staffList.find(x => x.name === o.staff); const off = countLeaveDays(String(o.date || '').slice(0, 10), String(o.date || '').slice(0, 10), holidays, st?.dept || o.dept || '', st?.weeklyOff || []).skipped[0]; return off ? `<div style="font-size:0.7rem;color:var(--warning)">⚠️ ตรง${escHtml(off.name)} — ชั่วโมงปกติเลือก "ทำงานวันหยุด" · เกินเวลาเลือก "ล่วงเวลาวันหยุด" (× 3)</div>` : '' })()}
+                  ${['pending', 'approved'].includes(o.status) ? (w => w ? `<div style="font-size:0.7rem;color:var(--danger);font-weight:600">${escHtml(w)}</div>` : '')(otWeekWarn(otWeekHours(records, o.staff, o.date))) : ''}
                   ${canManage && ['pending', 'approved'].includes(o.status) ? `<select class="input ot-kind-sel" data-id="${__escA(o.id)}" aria-label="ประเภท OT" style="margin-top:4px;max-width:220px;padding:2px 6px;font-size:0.72rem">${Object.entries(OT_KINDS).map(([k, v]) => `<option value="${k}" ${(o.otKind || 'ot') === k ? 'selected' : ''}>${v.label} (× ${v.mult})</option>`).join('')}</select>` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">

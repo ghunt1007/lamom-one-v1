@@ -47,6 +47,7 @@ import { FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { healStage } from '../src/utils/customerStage.js'
 import { officeAsk, officeAnswer, officeDeny, OFFICE_TOPICS } from '../src/utils/officeAsk.js'
 import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor } from './holidayHeadsUp.js'
+import { otWeekHours, otWeekWarn } from '../src/utils/otWeek.js'
 import { countLeaveDays, leaveTotals, weeklyOffOf, HALF_LABEL, leaveBalance, afterRequestLine } from '../src/utils/leavePolicy.js'
 import { yearReviewText, yearEndPushLine, sellerYearLine, stockCountLine, oldYearStockLine } from './yearReview.js'
 import { BACKUP_CRON, runNightlyBackup, handleLatestBackup, isProgramOwnerUser, backupDecodeValue } from './nightly-backup.js'
@@ -7265,6 +7266,13 @@ async function lineRequestOt(env, accessToken, cmd, name) {
   const dm = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4)
   const msg = requestNotice({ what: `OT ${cmd.hours} ชม. วันที่ ${dm(cmd.date)}`, staff: staffName, link: '/hr/overtime', detail: cmd.reason })
   const code = leaveCode(id)
+  // (v1.0.3050) รวม OT/ทำงานวันหยุดสัปดาห์นี้เกิน 36 ชม. (กฎกระทรวงฉบับที่ 3) → เตือนทั้งคนขอและผู้อนุมัติ
+  let weekWarn = ''
+  try {
+    const ots = await runQuery(env, accessToken, 'overtime_records', null, null, 1000, ['staff', 'date', 'hours', 'status', 'deleted'])
+    const all = (ots || []).some(o => o && o.id === id) ? ots : [...(ots || []), rec]
+    weekWarn = otWeekWarn(otWeekHours(all, staffName, cmd.date))
+  } catch {}
   try {
     const nowIso = new Date().toISOString()
     const uids = notifyTargets(users, staff, { roles: ['hr', 'manager'], names: [] }, st.uid || '')
@@ -7273,13 +7281,13 @@ async function lineRequestOt(env, accessToken, cmd, name) {
       const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       // (v1.0.1846) รหัสตอบใน LINE ใช้ได้เฉพาะเจ้าของ (มีปุ่มกดตอบ) · ผู้จัดการ/HR/การเงิน ได้ลิงก์ไปอนุมัติในแอป
-      const text = [msg.title, msg.body].filter(Boolean).join('\n')
+      const text = [msg.title, msg.body, weekWarn].filter(Boolean).join('\n')
       const sent = new Set()
       if (owner) { sent.add(owner); await pushLine(env, owner, `${text}\n↳ ตอบ: อนุมัติ ${code} / ไม่อนุมัติ ${code}`, { quick: true }).catch(() => null) }
       for (const to of handoffLineTargets(uids, users, staff, targets, [])) if (!sent.has(to)) { sent.add(to); await pushLine(env, to, text + appPageLine(env, msg.link || '', 'อนุมัติในแอป')).catch(() => null) }
     }
   } catch {}
-  return `📤 ขอ OT แล้ว: ${staffName} · ${cmd.hours} ชม. วันที่ ${dm(cmd.date)}\nอนุมัติแล้วจะแจ้งกลับทาง LINE นี้`
+  return `📤 ขอ OT แล้ว: ${staffName} · ${cmd.hours} ชม. วันที่ ${dm(cmd.date)}${weekWarn ? '\n' + weekWarn : ''}\nอนุมัติแล้วจะแจ้งกลับทาง LINE นี้`
 }
 
 // (v1.0.1822) ยื่นใบลาจาก LINE — ชื่อพนักงานตามทะเบียน (ถ้าหาเจอ) ไม่งั้นใช้ชื่อที่ลงทะเบียน LINE
