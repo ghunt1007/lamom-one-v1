@@ -12,6 +12,8 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { nextDocNo } from '../../utils/nextDocNo.js'
+import { buildWhtFiling } from '../../utils/whtFiling.js'
+import { exportMultiSheet } from '../../utils/importExport.js'
 
 function today() { return todayBangkok() }
 function myName() {
@@ -63,6 +65,7 @@ export default async function WithholdingTaxPage(container) {
             <div class="page-subtitle">Withholding Tax Certificate (ใบ 50 ทวิ) — ตามมาตรา 50 ทวิ ประมวลรัษฎากร</div>
           </div>
           <div class="page-actions">
+            <button class="btn btn-secondary" id="wt-filing-btn">🧾 ยื่น ภ.ง.ด.3/53</button>
             <button class="btn btn-primary" id="new-cert-btn">+ ออกหนังสือรับรอง</button>
           </div>
         </div>
@@ -80,18 +83,18 @@ export default async function WithholdingTaxPage(container) {
           ${Object.entries(INCOME_TYPES).map(([k,v]) => `<button class="btn btn-xs ${typeFilter===k?'btn-primary':'btn-secondary'} tf-btn" data-t="${k}">${v.label.split(' (')[0]}</button>`).join('')}
         </div>
 
-        <div class="card" style="padding:0;overflow:hidden">
-          <div class="table-wrap"><table class="table">
+        <div class="card tbl-cards-wrap" style="padding:0;overflow:hidden">
+          <div class="table-wrap"><table class="table tbl-cards">
             <thead><tr><th>เลขที่</th><th>ผู้รับเงิน</th><th>ประเภทเงินได้</th><th>วันที่จ่าย</th><th class="text-right">จำนวนเงิน</th><th class="text-right">อัตรา</th><th class="text-right">ภาษีหัก</th><th></th></tr></thead>
             <tbody>
               ${list.map(c => `<tr>
                 <td style="font-family:monospace;font-size:0.8rem">${esc(c.certNo)}</td>
-                <td style="font-size:0.83rem">${esc(c.payeeName)}</td>
+                <td style="font-size:0.83rem;font-weight:600">${esc(c.payeeName)}</td>
                 <td style="font-size:0.78rem">${esc((INCOME_TYPES[c.incomeType]||{}).label || c.incomeTypeLabel)}</td>
-                <td style="font-size:0.8rem">${formatDate(c.paymentDate)}</td>
-                <td class="text-right" style="font-size:0.83rem">${formatCurrency(c.amountPaid)}</td>
-                <td class="text-right" style="font-size:0.83rem">${c.taxRate}%</td>
-                <td class="text-right" style="font-weight:700;color:var(--warning)">${formatCurrency(c.taxWithheld)}</td>
+                <td style="font-size:0.8rem" data-l="จ่าย">${c.year != null ? 'ปี ' + (Number(c.year) + 543) : formatDate(c.paymentDate)}</td>
+                <td class="text-right" style="font-size:0.83rem" data-l="ยอด">${formatCurrency(c.amountPaid)}</td>
+                <td class="text-right" style="font-size:0.83rem">${c.taxRate == null || c.taxRate === '' ? '-' : c.taxRate + '%'}</td>
+                <td class="text-right" style="font-weight:700;color:var(--warning)" data-l="ภาษี">${formatCurrency(c.taxWithheld)}</td>
                 <td><button class="btn btn-xs btn-secondary print-btn" data-id="${c.id}">🖨 พิมพ์</button></td>
               </tr>`).join('')}
               ${!list.length ? `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text-muted)">ไม่พบรายการ</td></tr>` : ''}
@@ -103,9 +106,39 @@ export default async function WithholdingTaxPage(container) {
 
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; render() }))
     document.getElementById('new-cert-btn')?.addEventListener('click', openNewCertModal)
+    document.getElementById('wt-filing-btn')?.addEventListener('click', openFiling)
     container.querySelectorAll('.print-btn').forEach(b => b.addEventListener('click', () => {
       const c = certs.find(x => x.id === b.dataset.id); if (c) printWithholdingTaxCert(c)
     }))
+  }
+
+  // (v1.0.3023) ใบแนบ ภ.ง.ด.3 / ภ.ง.ด.53 ของเดือน (ค่าเริ่มต้น = เดือนก่อน เพราะยื่นภายในวันที่ 7 เดือนถัดไป)
+  function openFiling() {
+    const t = today()
+    const prev = (() => { const [y, m] = t.slice(0, 7).split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}` })()
+    const months = [...new Set([prev, t.slice(0, 7), ...certs.map(c => String(c.paymentDate || '').slice(0, 7)).filter(Boolean)])].sort().reverse().slice(0, 12)
+    const { el, close } = openModal({ title: '🧾 ยื่น ภ.ง.ด.3 / ภ.ง.ด.53', size: 'md',
+      body: `<div class="input-group"><label class="input-label">เดือนที่จ่ายเงิน</label><select class="input" id="wf-month">${months.map(m => `<option value="${m}" ${m === prev ? 'selected' : ''}>${m.slice(5, 7)}/${+m.slice(0, 4) + 543}</option>`).join('')}</select></div><div id="wf-body" style="margin-top:10px"></div>`,
+      footer: '<button class="btn btn-secondary" id="wf-close">ปิด</button><button class="btn btn-primary" id="wf-dl">📥 ดาวน์โหลด Excel</button>' })
+    const paint = () => {
+      const f = buildWhtFiling(certs, el.querySelector('#wf-month').value)
+      const box = el.querySelector('#wf-body')
+      box.innerHTML = !f.count ? '<div class="empty-state" style="padding:18px"><div class="empty-desc">เดือนนี้ยังไม่มีหนังสือรับรองหัก ณ ที่จ่าย (นอกจากเงินเดือน)</div></div>' : `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+          <div class="card" style="padding:10px"><div style="font-size:0.75rem;color:var(--text-muted)">ภ.ง.ด.3 · บุคคลธรรมดา ${f.pnd3.length} ราย</div><div style="font-weight:700">ภาษี ${formatCurrency(f.totals.pnd3.tax)}</div><div style="font-size:0.75rem;color:var(--text-muted)">ยอดจ่าย ${formatCurrency(f.totals.pnd3.paid)}</div></div>
+          <div class="card" style="padding:10px"><div style="font-size:0.75rem;color:var(--text-muted)">ภ.ง.ด.53 · นิติบุคคล ${f.pnd53.length} ราย</div><div style="font-weight:700">ภาษี ${formatCurrency(f.totals.pnd53.tax)}</div><div style="font-size:0.75rem;color:var(--text-muted)">ยอดจ่าย ${formatCurrency(f.totals.pnd53.paid)}</div></div>
+        </div>
+        <div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">ยื่นภายใน ${f.due} (ออนไลน์ถึง ${f.dueOnline}) · ไฟล์ช่วยกรอก ให้นักบัญชีตรวจก่อนยื่น</div>
+        ${f.missingId.length ? `<div style="font-size:0.8rem;color:var(--warning);margin-top:6px">⚠️ ยังไม่มีเลขผู้เสียภาษี ${f.missingId.length} ราย: ${f.missingId.slice(0, 5).map(esc).join(', ')}${f.missingId.length > 5 ? ' …' : ''} (ถือเป็นบุคคลธรรมดาไว้ก่อน)</div>` : ''}`
+      return f
+    }
+    let f = paint()
+    el.querySelector('#wf-month').addEventListener('change', () => { f = paint() })
+    el.querySelector('#wf-close').addEventListener('click', close)
+    el.querySelector('#wf-dl').addEventListener('click', () => {
+      if (!f.count) { showToast('เดือนนี้ไม่มีรายการ', 'warning'); return }
+      exportMultiSheet([...(f.pnd3.length ? [{ name: 'ภ.ง.ด.3', data: f.pnd3 }] : []), ...(f.pnd53.length ? [{ name: 'ภ.ง.ด.53', data: f.pnd53 }] : [])], `ภงด3_53_${el.querySelector('#wf-month').value}.xlsx`)
+    })
   }
 
   function openNewCertModal() {
