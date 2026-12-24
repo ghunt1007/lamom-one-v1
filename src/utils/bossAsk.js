@@ -22,6 +22,8 @@ export function bossAsk(q = '') {
   const prev = /เดือน(?:ก่อน|ที่แล้ว)/.test(s)
   if (/^(?:เดือน(?:นี้|ก่อน|ที่แล้ว))(?:เรา|ร้าน|ทีม)?(?:ให้)?(?:ส่วน)?ลด(?:ราคา)?(?:ให้ลูกค้า)?(?:ไป)?(?:แล้ว)?(?:รวม)?(?:เท่าไหร่|เท่าไร|กี่บาท)$|^(?:ยอด|รวม|สรุป)?ส่วนลด(?:ที่ให้)?(?:ไป)?เดือน(?:นี้|ก่อน|ที่แล้ว)(?:รวม)?(?:ให้ไป)?(?:เท่าไหร่|เท่าไร|กี่บาท)?$/.test(s)) return { kind: 'discsum', ...(prev ? { prev } : {}) }
   if (/^(?:(วันนี้|พรุ่งนี้|อาทิตย์นี้|สัปดาห์นี้|เดือนนี้)?(?:มี)?(?:เงิน|ยอด)(?:ที่)?ต้อง(?:เก็บ|รับ)(?:จาก)?(?:ลูกค้า)?|(วันนี้|พรุ่งนี้|อาทิตย์นี้|สัปดาห์นี้|เดือนนี้)?ต้องเก็บเงิน(?:ลูกค้า|ใคร)?)(?:อีก)?(?:วันนี้|พรุ่งนี้|อาทิตย์นี้|สัปดาห์นี้|เดือนนี้)?(?:เท่าไหร่|เท่าไร|กี่บาท|ใคร|มี(?:ใคร|อะไร))?$/.test(s)) return /พรุ่งนี้/.test(s) ? { kind: 'collect', day: 'tomorrow' } : /วันนี้/.test(s) ? { kind: 'collect', day: 'today' } : /อาทิตย์|สัปดาห์/.test(s) ? { kind: 'collectsum', range: 'week' } : /เดือนนี้/.test(s) ? { kind: 'collectsum', range: 'month' } : null // วันนี้/พรุ่งนี้ = kind collect เดิม (opsQuestions.js)
+  // (v1.0.2981) ไฟแนนซ์อนุมัติแล้วแต่ให้ยอดไม่เต็ม → ต้องเก็บดาวน์เพิ่ม
+  if (/^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ที่)?|คนไหน)(?:ที่)?(?:ต้อง)?(?:(?:เพิ่ม|เติม)(?:เงิน)?ดาวน์|(?:วาง|จ่าย)?(?:เงิน)?ดาวน์(?:เพิ่ม|ไม่(?:พอ|ถึง|ครบยอด)))$|^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ที่)?|คนไหน|เคสไหน)(?:ที่)?(?:ไฟแนนซ์|แบงก์|ธนาคาร)?(?:อนุมัติ|ให้ยอด|ได้ยอด|ผ่าน)(?:มา)?(?:แต่)?(?:ยอด|วงเงิน)?(?:จัด)?(?:ได้)?ไม่(?:เต็ม|ครบ)(?:ยอด|วงเงิน|จำนวน)?$/.test(s)) return { kind: 'shortloan' }
   let m = s.match(/^(?:เปรียบ)?เทียบ(?:ยอด|ผลงาน)?(?:ของ)?(?:เซลส์?)?([ก-๙]{2,15}?)(?:กับ|และ|vs)([ก-๙]{2,15}?)(?:เดือนนี้|ใครดีกว่า|เป็นไง|ยังไง)?$/i)
   if (m && !/รถ|รุ่น|ราคา|ดอก|เบี้ย|ค่าไฟ|น้ำมัน|เดือน|ปี|โปร|ไฟแนนซ์|ประกัน|ดาวน์|งวด|คู่แข่ง|สด|ใบ/.test(m[1] + m[2])) return { kind: 'sellervs', a: m[1], b: m[2] }
   m = s.match(/^(?:รถ|รุ่น)?((?:deepal|changan|aion|jaecoo|omoda|byd|mg)?[a-z]*\d{1,3}[a-z]{0,3})(?:เรา)?(?:ขาย|ส่งมอบ|จอง|ออก)(?:ได้|ไป)?(?:แล้ว)?(?:ทั้งหมด|รวม)?กี่คัน(?:แล้ว)?(?:เดือนนี้|ปีนี้)?$|^(?:เดือนนี้|ปีนี้)(?:ขาย|ส่งมอบ|จอง)([a-z]*\d{1,3}[a-z]{0,3})(?:ได้|ไป)?(?:แล้ว)?กี่คัน$/i)
@@ -54,6 +56,17 @@ export function collectSumAnswer(bookings, { today = '', range = 'month' } = {})
   const tail = [...(noPrice ? [`⚠️ อีก ${noPrice} คันยังไม่ได้ใส่ราคารถในใบจอง จึงยังไม่รวม`] : []), ...(vague ? [`⚠️ อีก ${vague} คันยังไม่ได้ระบุว่าผ่อนหรือซื้อสด จึงยังไม่รวม`] : []), ...(late ? [`⚠️ เลยวันส่งมอบแล้วยังไม่ปิด ${late} คัน ไม่รวมในยอดนี้`] : [])]
   if (!rows.length) return { n: 0, text: [`💵 ${label}ไม่มีเงินที่ต้องเก็บจากลูกค้าในวันรับรถ`, ...tail].join('\n') }
   return { n: rows.length, text: [`💵 เงินที่ต้องเก็บวันรับรถ ${label}: ${baht(rows.reduce((t, x) => t + x.v, 0))} · ${rows.length} คัน`, ...rows.slice(0, MAX).map(({ b, v }) => `• ${dmy(day(b.deliveryDate)).slice(0, 5)} ${who(b)} · ${b.model || ''} · ${baht(v)}`), ...more(rows.length), ...tail, 'ℹ️ หักเงินจองและยอดที่การเงินยืนยันแล้ว'].join('\n') }
+}
+
+/** ไฟแนนซ์อนุมัติต่ำกว่าที่ขอ และลูกค้ายังไม่รับรถ/ไม่ถอนจอง → ต้องดาวน์เพิ่มคนละเท่าไหร่ */
+export function shortLoanAnswer(apps, bookings, { today = '' } = {}) {
+  const done = alive(bookings).filter(b => isDelivered(b) || isCancelled(b)), tel = v => String(v || '').replace(/\D/g, '')
+  const from = add(today, -120)
+  const rows = alive(apps).filter(a => a.status === 'approved' && num(a.approvedLoan) > 0 && num(a.askedLoan) - num(a.approvedLoan) >= 1000 && (day(a.approvedDate) || day(a.submittedDate) || today) >= from)
+    .filter(a => !done.some(b => (a.bookingId ? b.id === a.bookingId : (a.customerId && b.customerId === a.customerId) || (tel(a.phone).length >= 9 && tel(b.phone) === tel(a.phone))) && (a.bookingId || day(b.bookingDate) >= (day(a.submittedDate) || from))))
+    .map(a => ({ a, v: num(a.askedLoan) - num(a.approvedLoan) })).sort((x, y) => y.v - x.v)
+  if (!rows.length) return { n: 0, text: '🏦 ตอนนี้ไม่มีลูกค้าที่ไฟแนนซ์ให้ยอดต่ำกว่าที่ขอครับ\n(นับจากใบยื่นไฟแนนซ์ที่มีทั้งยอดที่ขอและยอดที่อนุมัติ — ถ่ายผลอนุมัติส่งมา AI ใส่ยอดให้เอง)' }
+  return { n: rows.length, text: [`🏦 ไฟแนนซ์ให้ยอดไม่เต็ม ต้องดาวน์เพิ่ม ${rows.length} ราย`, ...rows.slice(0, MAX).map(({ a, v }) => `• ${a.custName || 'ลูกค้า'}${a.bank ? ` · ${a.bank}` : ''} · ขาด ${baht(v)}${num(a.downPayment) > 0 ? ` (ดาวน์รวม ${baht(num(a.downPayment))})` : ''}`), ...(rows.length > MAX ? [`…และอีก ${rows.length - MAX} ราย`] : []), '💡 คุยได้ 3 ทาง: เพิ่มดาวน์ · หาคนค้ำ · ลองยื่นอีกไฟแนนซ์'].join('\n') }
 }
 
 // ส่งมอบ/ตัดตัวเลขแล้ว นับแบบเดียวกับยอดเดือนของทั้งแอป (bookingStatus.js)
