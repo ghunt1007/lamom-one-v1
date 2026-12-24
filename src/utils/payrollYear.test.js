@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { payrollYearSummary, payrollYearDefault } from './payrollYear.js'
+import { payrollYearSummary, payrollYearDefault, yearSalaryCert } from './payrollYear.js'
 
 describe('payrollYearSummary', () => {
   const recs = [
@@ -25,5 +25,17 @@ describe('payrollYearSummary', () => {
     expect(payrollYearDefault('2027-02-28')).toBe(2026)
     expect(payrollYearDefault('2027-03-01')).toBe(2027)
     expect(payrollYearDefault('2026-12-20')).toBe(2026)
+  })
+})
+
+describe('yearSalaryCert (v1.0.3010)', () => {
+  const row = { staffId: 's1', name: 'วิภา ทดสอบ', months: ['2026-01', '2026-02'], income: 36000, tax: 120, ssf: 1500 }
+  it('builds a yearly 40(1) certificate from the year row and staff_pii', () => {
+    const c = yearSalaryCert(row, 2026, { nationalId: '1-2345-67890-12-3', address: 'บางบัวทอง' })
+    expect(c).toMatchObject({ yearKey: 's1-2026', payeeName: 'วิภา ทดสอบ', payeeTaxId: '1234567890123', payeeAddress: 'บางบัวทอง', incomeType: 'salary', year: 2026, paymentDate: '2026-12-31', amountPaid: 36000, taxWithheld: 120, sso: 1500, taxRate: null, months: 2, certNo: '' })
+  })
+  it('keeps the number and id of a certificate issued before', () => {
+    const c = yearSalaryCert(row, 2026, null, { id: 'x9', certNo: 'WHT-2026-0007' })
+    expect(c.id).toBe('x9'); expect(c.certNo).toBe('WHT-2026-0007'); expect(c.payeeTaxId).toBe('')
   })
 })
