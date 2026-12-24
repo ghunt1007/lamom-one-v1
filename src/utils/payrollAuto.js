@@ -68,12 +68,45 @@ export function unpaidLeaveForMonth({ name = '', base = 0, month = '', leaves = 
 }
 
 // ค่าเริ่มต้นของแถวเงินเดือนที่ยังไม่เคยบันทึก (ใส่ให้เอง ยังแก้ได้ใน ✏️)
-export function autoPayrollRow({ staff = {}, base = 0, month = '', otRecords = [], leaves = [], holidays = [], policy = {}, loans = [] } = {}) {
+export function autoPayrollRow({ staff = {}, base = 0, month = '', otRecords = [], leaves = [], holidays = [], policy = {}, loans = [], exits = [] } = {}) {
   const name = `${staff.firstName || ''} ${staff.lastName || ''}`.trim() || String(staff.name || '')
   const ot = otForMonth({ name, staffId: staff.id, base, month, records: otRecords })
   const lv = unpaidLeaveForMonth({ name, base, month, leaves, holidays, dept: staff.dept || '', weeklyOff: staff.weeklyOff || [], policy, startDate: staff.startDate || '' })
   const ln = loansForMonth({ name, month, loans })
-  return { ot: ot.pay, otHours: ot.hours, otCount: ot.count, deductions: lv.deduct, leaveDays: lv.days, leaveNote: lv.lines.join(' · '), loan: ln.deduct, loanItems: ln.items }
+  const emp = employmentForMonth({ startDate: staff.startDate || '', lastDay: exitDayOf(staff, exits), month })
+  const empDeduct = emp.active && emp.off ? Math.round(num(base) * emp.off / emp.dim) : 0
+  const notes = [emp.note, ...lv.lines].filter(Boolean)
+  return { ot: ot.pay, otHours: ot.hours, otCount: ot.count, deductions: lv.deduct + empDeduct, leaveDays: lv.days, leaveNote: notes.join(' · '), loan: ln.deduct, loanItems: ln.items, active: emp.active, empDeduct }
+}
+
+// (v1.0.3012) วันสุดท้ายจาก offboarding_staff (ชื่อเต็ม หรือชื่อเล่น) — เดิมคนที่ออกแล้วยังโผล่ในเงินเดือนทุกเดือน
+export function exitDayOf(staff = {}, exits = []) {
+  const full = nk(`${staff.firstName || ''}${staff.lastName || ''}`) || nk(staff.name)
+  const nick = nk(staff.nickname)
+  const hit = (exits || []).filter(o => o && !o.deleted && o.lastDay && (nk(o.name) === full || (nick && nk(o.name) === nick)))
+    .sort((a, b) => String(b.lastDay).localeCompare(String(a.lastDay)))[0]
+  return hit ? String(hit.lastDay).slice(0, 10) : ''
+}
+
+// (v1.0.3012) เดือนแรก/เดือนสุดท้ายของการทำงาน: วันก่อนเริ่มงาน/หลังวันสุดท้ายไม่จ่าย (เงินเดือน × วันที่ไม่ได้ทำ ÷ วันในเดือน)
+// ยังไม่เริ่มงาน หรือออกไปก่อนเดือนนี้ → active:false (ไม่ต้องอยู่ในรายการเงินเดือน)
+export function employmentForMonth({ startDate = '', lastDay = '', month = '' } = {}) {
+  const [y, m] = String(month).split('-').map(Number)
+  if (!y || !m) return { active: true, off: 0, dim: 30, note: '' }
+  const dim = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  const first = `${month}-01`, last = `${month}-${String(dim).padStart(2, '0')}`
+  const sd = String(startDate || '').slice(0, 10), ld = String(lastDay || '').slice(0, 10)
+  if (sd && /^\d{4}-\d{2}-\d{2}$/.test(sd) && sd > last) return { active: false, off: 0, dim, note: '' }
+  if (ld && /^\d{4}-\d{2}-\d{2}$/.test(ld) && ld < first) return { active: false, off: 0, dim, note: '' }
+  const dm = d => `${d.slice(8, 10)}/${d.slice(5, 7)}`
+  let from = 1, to = dim
+  const notes = []
+  if (sd && sd >= first && sd <= last) from = +sd.slice(8, 10)
+  if (ld && ld >= first && ld <= last) to = +ld.slice(8, 10)
+  if (from > 1) notes.push(`เริ่มงาน ${dm(sd)}`)
+  if (to < dim) notes.push(`วันสุดท้าย ${dm(ld)}`)
+  const off = Math.min(dim, (from - 1) + (dim - to))
+  return { active: true, off, dim, note: off ? `${notes.join(' · ')} (ไม่นับ ${off} วัน)` : '' }
 }
 
 // (v1.0.3003) เงินกู้/เบิกล่วงหน้าพนักงาน (staff_loans) — หน้าเงินกู้บอก "หักจากเงินเดือน" แต่เดิมไม่เคยถึงหน้าเงินเดือน

@@ -222,7 +222,7 @@ export default async function PayrollDetailPage(container) {
           <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">- หัก</div>
           ${row('ภาษี', formatCurrency(s.tax))}
           ${row('ประกันสังคม', formatCurrency(s.sso))}
-          ${s.deductions > 0 ? row(s.leaveNote ? 'หักวันลา (' + escHtml(s.leaveNote) + ')' : 'หักวันลา/อื่นๆ', formatCurrency(s.deductions)) : ''}
+          ${s.deductions > 0 ? row(s.leaveNote ? 'หักวันไม่ได้ค่าจ้าง (' + escHtml(s.leaveNote) + ')' : 'หักวันลา/อื่นๆ', formatCurrency(s.deductions)) : ''}
           ${s.loan > 0 ? row(s.loanNote ? 'หักเงินกู้ (' + escHtml(s.loanNote) + ')' : 'หักเงินกู้/เบิกล่วงหน้า', formatCurrency(s.loan)) : ''}
         </div>
         <div style="border-top:2px solid var(--border);padding-top:10px;margin-top:6px;display:flex;justify-content:space-between;font-size:1rem;font-weight:900">

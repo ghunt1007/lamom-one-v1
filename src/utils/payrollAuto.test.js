@@ -92,3 +92,26 @@ describe('loansForMonth', () => {
     expect(r.items).toEqual([{ id: 'l1', amount: 3334, no: 3, of: 3, already: true }])
   })
 })
+
+import { employmentForMonth, exitDayOf, autoPayrollRow as apr } from './payrollAuto.js'
+describe('employment in month (v1.0.3012)', () => {
+  it('start mid-month / last day mid-month / outside month', () => {
+    expect(employmentForMonth({ startDate: '2026-12-10', month: '2026-12' })).toMatchObject({ active: true, off: 9, dim: 31, note: 'เริ่มงาน 10/12 (ไม่นับ 9 วัน)' })
+    expect(employmentForMonth({ lastDay: '2026-11-15', month: '2026-11' })).toMatchObject({ active: true, off: 15, dim: 30 })
+    expect(employmentForMonth({ lastDay: '2026-11-30', month: '2026-11' })).toMatchObject({ active: true, off: 0, note: '' })
+    expect(employmentForMonth({ startDate: '2027-01-05', month: '2026-12' }).active).toBe(false)
+    expect(employmentForMonth({ lastDay: '2026-11-30', month: '2026-12' }).active).toBe(false)
+    expect(employmentForMonth({ month: '2026-12' })).toMatchObject({ active: true, off: 0 })
+  })
+  it('exit day matched by full name or nickname, latest wins', () => {
+    const exits = [{ name: 'กมล ทดสอบ', lastDay: '2026-12-15' }, { name: 'ต้น', lastDay: '2026-10-01' }, { name: 'ต้น', lastDay: '2026-11-20' }]
+    expect(exitDayOf({ firstName: 'กมล', lastName: 'ทดสอบ' }, exits)).toBe('2026-12-15')
+    expect(exitDayOf({ firstName: 'สมชาย', nickname: 'ต้น' }, exits)).toBe('2026-11-20')
+    expect(exitDayOf({ firstName: 'ใคร' }, exits)).toBe('')
+  })
+  it('autoPayrollRow deducts unworked days and flags inactive months', () => {
+    const r = apr({ staff: { firstName: 'กมล', lastName: 'ทดสอบ' }, base: 31000, month: '2026-12', exits: [{ name: 'กมล ทดสอบ', lastDay: '2026-12-15' }] })
+    expect(r.empDeduct).toBe(16000); expect(r.deductions).toBe(16000); expect(r.active).toBe(true); expect(r.leaveNote).toContain('วันสุดท้าย 15/12')
+    expect(apr({ staff: { firstName: 'กมล', lastName: 'ทดสอบ' }, base: 31000, month: '2027-01', exits: [{ name: 'กมล ทดสอบ', lastDay: '2026-12-15' }] }).active).toBe(false)
+  })
+})

@@ -61,8 +61,12 @@ export default async function OffboardingPage(container) {
     const s = pay.staff.find(x => k(`${x.firstName || ''}${x.lastName || ''}`) === k(o.name) || (x.nickname && k(x.nickname) === k(o.name)))
     const type = o.exitType || 'resign'
     const sel = `<select class="input ob-exit" data-oid="${o.id}" style="max-width:240px;padding:4px 8px;font-size:0.8rem">${Object.entries(EXIT_TYPES).map(([v, l]) => `<option value="${v}" ${v === type ? 'selected' : ''}>${l}</option>`).join('')}</select>`
-    const head = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b style="font-size:0.85rem">💰 เงินที่ต้องจ่ายตอนออก</b>${sel}</div>`
-    if (!s) return `<div class="card" style="padding:10px 12px;margin-bottom:12px;background:var(--surface-2)">${head}<div style="font-size:0.78rem;color:var(--text-muted)">ไม่พบชื่อ "${esc(o.name)}" ในทะเบียนพนักงาน — พิมพ์ชื่อให้ตรงกับหน้าพนักงานเพื่อคิดอายุงานและค่าชดเชย</div></div>`
+    const head0 = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><b style="font-size:0.85rem">💰 เงินที่ต้องจ่ายตอนออก</b>${sel}</div>`
+    if (!s) return `<div class="card" style="padding:10px 12px;margin-bottom:12px;background:var(--surface-2)">${head0}<div style="font-size:0.78rem;color:var(--text-muted)">ไม่พบชื่อ "${esc(o.name)}" ในทะเบียนพนักงาน — พิมพ์ชื่อให้ตรงกับหน้าพนักงานเพื่อคิดอายุงานและค่าชดเชย</div></div>`
+    // (v1.0.3012) พ้นวันสุดท้ายแล้วแต่ทะเบียนยังเป็นพนักงาน → ปุ่มปิดสถานะ (หน้าเงินเดือนจะไม่ดึงชื่อนี้อีก)
+    const head = head0 + (o.lastDay && String(o.lastDay).slice(0, 10) <= todayBangkok() && s.status !== 'inactive'
+      ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:0.78rem;margin-bottom:6px;color:var(--warning)">⚠️ เลยวันสุดท้ายแล้ว แต่ทะเบียนพนักงานยังเป็นพนักงานอยู่<button class="btn btn-warning btn-xs ob-deact" data-sid="${esc(s.id)}" data-ld="${esc(String(o.lastDay).slice(0, 10))}">ปิดสถานะ (พ้นสภาพ)</button></div>`
+      : s.status === 'inactive' ? '<div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:6px">✓ ทะเบียนพนักงานปิดสถานะแล้ว</div>' : '')
     if (!pay.salaries) return `<div class="card" style="padding:10px 12px;margin-bottom:12px;background:var(--surface-2)">${head}<div style="font-size:0.78rem;color:var(--text-muted)">ดูยอดเงินได้เฉพาะ HR/การเงิน/ผู้จัดการ</div></div>`
     const salary = pay.salaries[s.id] != null ? pay.salaries[s.id] : (s.salary || 0)
     const r = exitPay({ exitType: type, startDate: s.startDate || '', lastDay: o.lastDay, salary, name: `${s.firstName || ''} ${s.lastName || ''}`.trim(), leaves: pay.leaves, policy: pay.policy })
@@ -158,6 +162,14 @@ export default async function OffboardingPage(container) {
     container.querySelectorAll('.ob-exit').forEach(sl => sl.addEventListener('change', async () => {
       const x = list.find(z => z.id === sl.dataset.oid); if (!x) return
       try { await updateDocData('offboarding_staff', x.id, { exitType: sl.value }); x.exitType = sl.value; renderPage() } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
+    container.querySelectorAll('.ob-deact').forEach(b => b.addEventListener('click', async () => {
+      b.disabled = true
+      try {
+        await updateDocData('staff', b.dataset.sid, { status: 'inactive', endDate: b.dataset.ld })
+        const st = pay.staff.find(x => x.id === b.dataset.sid); if (st) { st.status = 'inactive'; st.endDate = b.dataset.ld }
+        showToast('✅ ปิดสถานะพนักงานแล้ว — ไม่อยู่ในรายการเงินเดือนเดือนถัดไป', 'success'); renderPage()
+      } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ (ต้องเป็น HR)', 'error') }
     }))
     container.querySelectorAll('.ob-tab').forEach(b => b.addEventListener('click', () => { selected = b.dataset.id; renderPage() }))
     container.querySelectorAll('.ob-check').forEach(cb => cb.addEventListener('change', async () => {

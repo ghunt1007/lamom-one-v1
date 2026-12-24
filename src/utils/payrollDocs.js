@@ -40,7 +40,7 @@ export function printPayslip(s, period = '') {
         '<table style="width:100%;border-collapse:collapse"><tbody>' +
           line('ภาษีหัก ณ ที่จ่าย', tax, { danger: true }) +
           line('ประกันสังคม', sso, { danger: true }) +
-          (other ? line(s.leaveNote ? 'หักวันลา (' + s.leaveNote + ')' : 'หักอื่น ๆ', other, { danger: true }) : '') +
+          (other ? line(s.leaveNote ? 'หักวันไม่ได้ค่าจ้าง (' + s.leaveNote + ')' : 'หักอื่น ๆ', other, { danger: true }) : '') +
           (loan ? line(s.loanNote ? 'หักเงินกู้ (' + s.loanNote + ')' : 'หักเงินกู้/เบิกล่วงหน้า', loan, { danger: true }) : '') +
           '<tr style="border-top:1px solid #cbd5e1"><td style="padding:4px 6px;font-weight:700">รวมรายการหัก</td><td class="num" style="padding:4px 6px;text-align:right;font-weight:800;color:#dc2626">-' + money(totalDeduct) + '</td></tr>' +
         '</tbody></table>' +

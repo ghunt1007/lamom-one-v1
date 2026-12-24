@@ -286,6 +286,7 @@ export const PAGE_COLLECTIONS = {
  "/finance/payroll": [
   "holidays",
   "leave_requests",
+  "offboarding_staff",
   "overtime_records",
   "payroll_records",
   "staff",
