@@ -1,4 +1,4 @@
-import { isManagerRole } from '../utils/managerRole.js'
+import { isManagerRole, isFinanceRole } from '../utils/managerRole.js'
 import { carOf } from '../utils/carLabel.js'
 import { getState, on } from '../core/store.js'
 import { sellerView } from '../utils/sellerView.js'
@@ -1387,7 +1387,7 @@ export default async function DashboardPage(container) {
     let payAlerts = [] // (v1.0.3044) เงินเดือนใกล้/เลยวันจ่ายแต่ยังไม่กดจ่าย — ผู้บริหารเห็นบนหน้าแรกด้วย ไม่ต้องเข้าหน้า HR
     ;(async () => {
       try {
-        if (!isManagerRole()) return
+        if (!isFinanceRole()) return // (v1.0.3061) การเงินเห็นด้วย (อ่านเงินเดือนได้ตามกฎ)
         const today = todayBangkok(), ym = today.slice(0, 7)
         // (v1.0.3045) ภาษี/ประกันสังคมที่ครบกำหนดภายใน 3 วันและยังไม่กด "✓ ยื่นแล้ว" ในปฏิทินภาษี
         try {
