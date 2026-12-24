@@ -32,6 +32,12 @@ export function renewalNoticeText(p, today) {
   return `${n ? `สวัสดีครับคุณ${n}` : 'สวัสดีครับ'} ${kind}${car ? ` ของรถ ${car}` : ''} ${when} ครับ\nถ้าต้องการให้เราเช็กเบี้ยและต่อประกันให้ ตอบกลับข้อความนี้ได้เลยครับ 🛡`
 }
 
+// (v1.0.2966) โยนกรมธรรม์ที่ใกล้หมด/เพิ่งหมด (±60 วัน) → ได้ข้อความชวนต่อทันที
+export function renewalCopy(p, today) {
+  const d = daysToExpiry(p?.expiryDate, today)
+  return d != null && d <= RENEW_WARN_DAYS && d >= -60 && p?.status !== 'cancelled' ? renewalNoticeText(p, today) : ''
+}
+
 // (v1.0.2232) คิวโทรตามต่อประกัน — ใกล้หมด (ภายใน 60 วัน) หรือหมดไม่เกิน 60 วัน, มีเบอร์ · หมดแล้วก่อน (ใกล้วันหมดสุดก่อน) แล้วใกล้หมดตามวัน
 export function insCallQueue(policies, today, { lateMax = 60 } = {}) {
   return (policies || [])
