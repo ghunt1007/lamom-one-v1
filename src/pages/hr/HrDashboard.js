@@ -3,7 +3,7 @@ import { payrollDue, payDueText } from '../../utils/payDue.js'
 import { staffGaps } from '../../utils/staffGaps.js'
 import { staffDocsDue } from '../../utils/staffDocsDue.js'
 import { staffDates, staffDateText } from '../../utils/staffDates.js'
-import { leaveBalance, staffName } from '../../utils/leavePolicy.js'
+import { leaveBalance, staffName, traditionalByDept, traditionalCount, TRADITIONAL_MIN } from '../../utils/leavePolicy.js'
 import { loadLeavePolicy } from '../../utils/leaveForm.js'
 import { ssoRegList } from '../../utils/ssoReg.js'
 import { probationList } from '../../utils/probation.js'
@@ -159,6 +159,17 @@ export default async function HrDashboard(container) {
         const policy = await loadLeavePolicy(), y = +todayBangkok().slice(0, 4)
         const left = staff.filter(x => x.status !== 'inactive').map(x => ({ n: staffName(x), b: leaveBalance({ name: staffName(x), leaves, year: y, policy, startDate: x.startDate || '' }).annual })).filter(r => r.n && r.b.total && r.b.left > 0)
         if (left.length) alerts.push({ type: 'primary', icon: '🏖', nav: '/hr/leave', msg: `พักร้อนปี ${y + 543} ยังเหลือ ${left.length} คน รวม ${left.reduce((a, r) => a + r.b.left, 0)} วัน — ${escHtml(left.slice(0, 3).map(r => `${r.n} ${r.b.left}`).join(', '))}${left.length > 3 ? ' …' : ''} · ใช้ก่อน 31/12${Number(policy?.annualCarryMax) ? ` หรือยกไปได้คนละ ${policy.annualCarryMax} วัน` : ''}` })
+      } catch {}
+    }
+    // (v1.0.3070) พ.ย.–ธ.ค.: วันหยุดตามประเพณีปีหน้ายังไม่ครบ 13 วัน (ม.29 ต้องประกาศให้ลูกจ้างรู้ล่วงหน้า)
+    if (+todayBangkok().slice(5, 7) >= 11) {
+      try {
+        const ny = +todayBangkok().slice(0, 4) + 1
+        const hols = (await listLive('holidays', [], 'date', 'asc', 500).catch(() => [])).filter(h => !h.deleted)
+        const depts = [...new Set(staff.filter(x => x.status !== 'inactive').map(x => String(x.dept || '').trim()).filter(Boolean))]
+        const rows = depts.length ? traditionalByDept(hols, ny, depts) : [{ dept: 'ทุกฝ่าย', n: traditionalCount(hols, ny, '') }]
+        const short = rows.filter(r => r.n < TRADITIONAL_MIN)
+        if (short.length) alerts.push({ type: 'warning', icon: '📅', nav: '/settings/holidays', msg: `วันหยุดตามประเพณีปี ${ny + 543} ยังไม่ครบ ${TRADITIONAL_MIN} วัน — ${escHtml(short.slice(0, 4).map(r => `${r.dept} ${r.n} วัน`).join(', '))}${short.length > 4 ? ` และอีก ${short.length - 4} ฝ่าย` : ''} · ควรประกาศให้พนักงานรู้ก่อนขึ้นปีใหม่` })
       } catch {}
     }
     // (v1.0.3037) วันเกิด/ครบรอบทำงาน 7 วันข้างหน้า (วันเกิดเห็นเฉพาะคนที่มีสิทธิ์ดู PII)
