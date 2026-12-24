@@ -8,7 +8,8 @@ export function normPayroll(r = {}) {
     dept: r.dept || r.department || '-',
     month: String(r.month || '').slice(0, 7),
     base: n(r.base),
-    commission: n(r.commission ?? r.allowance),
+    // (v1.0.3032) หน้า Payroll รวมโบนัสไว้ใน allowance แล้ว (มี bonus แยกไว้บอก) — หักออกไม่ให้นับซ้ำ
+    commission: r.commission != null ? n(r.commission) : n(r.allowance) - (r.allowance != null ? n(r.bonus) : 0),
     bonus: n(r.bonus),
     ot: n(r.ot),
     tax: n(r.tax ?? r.deduction),
