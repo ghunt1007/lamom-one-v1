@@ -274,13 +274,14 @@ export async function loadCustomerBrief(q, customersPromise) {
       const policies = ask === 'insurance' ? (await listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c.id) || (tel(p.phone).length === 9 && tel(p.phone) === tel(c.phone)))) : null
       const notes = ask === 'notes' || ask === 'why' ? await listDocs('customer_notes', [['customerId', '==', c.id]], 'time', 'desc', 30).catch(() => []) : null
       const drives = ask === 'td' || ask === 'why' ? ca.drivesOf(await listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 1500).catch(() => []), c) : null
+      const visits = ask === 'visits' ? ca.visitsOf(Object.fromEntries(await Promise.all([['appts', 'appointments', 'date'], ['walkins', 'walk_ins', 'visitTime'], ['drives', 'test_drives', 'date']].map(async ([k, col, by]) => [k, await listDocs(col, companyScopeFilters(), by, 'desc', 1500).catch(() => [])]))), c) : null // (v1.0.2987)
       const appts = ask === 'service' ? await listDocs('service_appointments', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []) : null
       let matchText = ''
       if (ask === 'match') {
         const [{ carMatchLine }, bookings, vehicles, orders] = await Promise.all([import('./carMatch.js'), listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 5000), listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 3000), listDocs('vehicle_orders', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => [])])
         matchText = carMatchLine({ c, b: bk, data: { bookings, vehicles, orders } })
       }
-      payTop = ca.custAskLine(ask, { matchText, drives, appts, rivalText: rv ? dr.rivalLine(rv.rival) : '', neg: ask === 'discreq' || ask === 'why' ? (await import('./customerSalesLines.js')).latestNegFor(negs || await listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []), c, today) : null, reminders: ask === 'service' ? await listDocs('service_reminders', [], 'dueDate', 'asc', 2000).catch(() => []) : null, c, b: bk, quotes, policies, notes, docs: ask === 'docs' ? dr.customerDocsHad(aiDocs, c.id, 10) : null, tradeLine: ask === 'old' && tradeInRows ? (await import('./tradeInQuote.js')).tradeInLine(tradeInRows, c) : '', today })
+      payTop = ca.custAskLine(ask, { matchText, visits, drives, appts, rivalText: rv ? dr.rivalLine(rv.rival) : '', neg: ask === 'discreq' || ask === 'why' ? (await import('./customerSalesLines.js')).latestNegFor(negs || await listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []), c, today) : null, reminders: ask === 'service' ? await listDocs('service_reminders', [], 'dueDate', 'asc', 2000).catch(() => []) : null, c, b: bk, quotes, policies, notes, docs: ask === 'docs' ? dr.customerDocsHad(aiDocs, c.id, 10) : null, tradeLine: ask === 'old' && tradeInRows ? (await import('./tradeInQuote.js')).tradeInLine(tradeInRows, c) : '', today })
     }
     docText = [rv && dr.rivalLine(rv.rival), ask !== 'pay' && payLine, had.length && `📂 เอกสารที่ได้แล้ว: ${had.map(x => `${x.icon} ${x.what}`).join(' · ')}`].filter(Boolean).join('\n')
   } catch { docText = '' }
@@ -1469,7 +1470,7 @@ export async function loadTeamBrief(q, customersPromise) {
 // (v1.0.1528) + log: "มานะมาโชว์รูมแล้ว" / "มานะทดลองขับแล้ว" / "โทรหามานะแล้ว" (เดิมไปตอบรายการนัดโชว์รูม/ลองขับวันนี้)
 const PRIORITY_CMDS = new Set(['claimreq', 'handoff', 'svcset', 'bkcar', 'bkgift', 'remind', 'appt', 'td', 'facts', 'lost', 'temp', 'assign', 'log', 'quote', 'linechat', 'tradein', 'open', 'revive', 'deliv'])
 // (v1.0.2942) ถามเรื่องเดียวของลูกค้าที่มีจริง ("มาลีรายได้เท่าไหร่" / "ประกันมาลีหมดเมื่อไหร่") → ตอบเรื่องลูกค้าก่อนคำตอบภาพรวมร้าน
-const CUST_FIRST = new Set(['job', 'nick', 'guar', 'insurance', 'td', 'service', 'budget', 'address', 'email', 'birthday', 'line', 'source', 'rival', 'discreq', 'match', 'idexp', 'price', 'plate'])
+const CUST_FIRST = new Set(['job', 'nick', 'guar', 'insurance', 'td', 'visits', 'service', 'budget', 'address', 'email', 'birthday', 'line', 'source', 'rival', 'discreq', 'match', 'idexp', 'price', 'plate'])
 export async function askedOfCustomer(q, customersPromise) {
   const ask = (await import('./custAsk.js')).custAsk(q)
   if (!ask || !CUST_FIRST.has(ask.topic)) return false

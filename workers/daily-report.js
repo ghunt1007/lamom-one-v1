@@ -181,7 +181,7 @@ import { docAskSpec } from '../src/utils/docAsk.js'
 import { templateDraft } from '../src/utils/draftTemplates.js'
 import { carMatchLine } from '../src/utils/carMatch.js'
 import { parsePayChange, payChangeAnswer } from '../src/utils/payChange.js'
-import { custAsk, custAskLine, CUST_ASK_FIELDS, actualPayLine, drivesOf } from '../src/utils/custAsk.js'
+import { custAsk, custAskLine, CUST_ASK_FIELDS, actualPayLine, drivesOf, visitsOf } from '../src/utils/custAsk.js'
 import { prepForQuestion, prepNamedMiss, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
 // (v1.0.1557) ช่องขั้นเตรียมส่งมอบ/หลังส่งมอบ (Allocate, แจ้งประกัน, เลขรับแจ้ง …)
 export const PREP_FIELDS = [...PREP_STEPS, ...AFTER_STEPS].map(s => s.f).filter(f => f !== 'vin')
@@ -1039,7 +1039,7 @@ async function handleLineWebhook(request, env, cors) {
               const all = matchCustomers(mine, cmd.q), exact = all.filter(c => String(c.firstName || '').trim() === cmd.q)
               if (all.length > 1 && exact.length === 1) cmd.q = custFullName(exact[0])
               const many = matchCustomers(mine, cmd.q)
-              if (many.length > 1 && !['quote', 'insurance', 'notes', 'docs', 'old', 'td', 'service', 'rival', 'why', 'paytype'].includes(cmd.ask)) cmd.askMany = many.slice(0, 5).map(c => `• ${custFullName(c)}: ${custAskLine(cmd.ask, { c, b: latestBookingOf(c, bookings), today: todayBangkok() })}`).join('\n')
+              if (many.length > 1 && !['quote', 'insurance', 'notes', 'docs', 'old', 'td', 'visits', 'service', 'rival', 'why', 'paytype'].includes(cmd.ask)) cmd.askMany = many.slice(0, 5).map(c => `• ${custFullName(c)}: ${custAskLine(cmd.ask, { c, b: latestBookingOf(c, bookings), today: todayBangkok() })}`).join('\n')
             }
             reply = cmd.askMany || findCustomersText(mine, followups, cmd.q, todayBangkok(), bookings)
             // (v1.0.1858) เจอคนเดียว → ต่อท้ายโน้ตล่าสุด 2 รายการ (จดจาก LINE/LAMI/แอป) ให้เห็นก่อนโทร
@@ -1094,9 +1094,10 @@ async function handleLineWebhook(request, env, cors) {
                   const p9 = v => String(v || '').replace(/\D/g, '').slice(-9)
                   const policies = cmd.ask === 'insurance' ? (await runQuery(env, accessToken, 'insurance_renewals', null, null, 3000, ['customerId', 'phone', 'insurer', 'expiryDate', 'status', 'deleted']).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c1.id) || (p9(p.phone).length === 9 && p9(p.phone) === p9(c1.phone)))) : null
                   const drives = cmd.ask === 'td' || cmd.ask === 'why' ? drivesOf(await runQuery(env, accessToken, 'test_drives', null, null, 3000, ['customerId', 'customerName', 'phone', 'model', 'date', 'time', 'status', 'result', 'deleted']).catch(() => []), c1) : null
+                  const visits = cmd.ask === 'visits' ? visitsOf(Object.fromEntries(await Promise.all([['appts', 'appointments', ['date', 'time', 'status', 'custName', 'purpose']], ['walkins', 'walk_ins', ['name', 'visitTime', 'interestedIn']], ['drives', 'test_drives', ['customerName', 'date', 'time', 'status', 'model']]].map(async ([k, col, f]) => [k, await runQuery(env, accessToken, col, null, null, 3000, ['customerId', 'phone', 'deleted', ...f]).catch(() => [])]))), c1) : null // (v1.0.2987)
                   const appts = cmd.ask === 'service' ? await runQuery(env, accessToken, 'service_appointments', null, null, 3000, ['date', 'time', 'status', 'custName', 'customerId', 'phone', 'type', 'plate', 'deleted']).catch(() => []) : null
                   const matchText = cmd.ask === 'match' ? carMatchLine({ c: c1, b: latestBookingOf(c1, bookings), data: await carMatchData(env, accessToken) }) : ''
-                  const al = custAskLine(cmd.ask, { matchText, drives, appts, rivalText: askRival, neg: ng, reminders: cmd.ask === 'service' ? await runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['phone', 'plate', 'detail', 'dueDate', 'booked', 'bookedDate', 'bookedTime', 'contacted', 'deleted']).catch(() => []) : null, c: c1, b: latestBookingOf(c1, bookings), quotes: askQuotes, policies, notes, docs: askDocs, tradeLine: askTrade, today: todayBangkok() })
+                  const al = custAskLine(cmd.ask, { matchText, visits, drives, appts, rivalText: askRival, neg: ng, reminders: cmd.ask === 'service' ? await runQuery(env, accessToken, 'service_reminders', null, null, 3000, ['phone', 'plate', 'detail', 'dueDate', 'booked', 'bookedDate', 'bookedTime', 'contacted', 'deleted']).catch(() => []) : null, c: c1, b: latestBookingOf(c1, bookings), quotes: askQuotes, policies, notes, docs: askDocs, tradeLine: askTrade, today: todayBangkok() })
                   if (al) reply = clipLine(al + '\n\n' + reply)
                 }
               }
@@ -2679,7 +2680,7 @@ export function parseLineCommand(text) {
   // (v1.0.2072) "พรุ่งนี้โทรหาวิภา" / "เตือนฉันโทรวิภาเสาร์นี้ บ่าย 2" / "อย่าลืมโทรวิภา" → นัดติดตาม
   // (v1.0.2867) ประโยคที่เซลส์พิมพ์จริง → คำสั่งที่มีอยู่แล้ว + คำถามใหม่
   if (!/\n/.test(t)) {
-    { const a = custAsk(t); if (['last', 'td', 'delivery'].includes(a?.topic)) return { type: 'find', q: a.who, ask: a.topic } } // (v1.0.2880) ก่อนคำสั่ง "โทรหา" / "ทดลองขับ"
+    { const a = custAsk(t); if (['last', 'td', 'delivery', 'visits'].includes(a?.topic)) return { type: 'find', q: a.who, ask: a.topic } } // (v1.0.2880) ก่อนคำสั่ง "โทรหา" / "ทดลองขับ"
     { const d = parseDraftAsk(t); if (d) return { type: 'draft', ...d } } // (v1.0.2868) ให้ AI ร่างข้อความ/คำตอบลูกค้า
     if (isBankAccountAsk(t)) return { type: 'bankacct' }
     { const h = howtoAsk(t); if (h) return { type: 'howto', what: h } } // (v1.0.2884) ขั้นตอนจอง/เอกสารซื้อสด/วันรับรถ

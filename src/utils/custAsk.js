@@ -27,6 +27,10 @@ const RULES = [
   R(`${LAZY}\\s*(?:คุ้ม|น่า|ควร)\\s*(?:ค่า)?\\s*(?:ไหม|มั้ย)?\\s*(?:ที่)?\\s*(?:จะ)?\\s*ตาม\\s*(?:ต่อ)?\\s*(?:ไหม|มั้ย|หรือเปล่า)?`, 'why'),
   R(`(?:ควร|ต้อง|จะ)?\\s*(?:เสนอ|ปิดการขาย|ปิด)\\s*(?:อะไร|ยังไง|อย่างไร|ไง)\\s*(?:ดี)?\\s*(?:ให้|กับ)?\\s*${LAZY}\\s*(?:ดี)?`, 'why'),
   R(`${LAZY}\\s*(?:ควร|จะ|ต้อง)\\s*(?:ปิดการขาย|ปิด|เสนอ)\\s*(?:อะไร|ยังไง|อย่างไร|ไง)\\s*(?:ดี|ต่อ)*`, 'why'),
+  // (v1.0.2987) เคยมาโชว์รูมไหม มากี่ครั้ง
+  R(`${LAZY}\\s*(?:เคย)?\\s*(?:มา|เข้ามา|เข้า)\\s*(?:ที่|ดูรถที่)?\\s*(?:โชว์รูม|ร้าน)\\s*(?:แล้ว|มา)?\\s*(?:${WHEN}|กี่(?:ครั้ง|รอบ)(?:แล้ว)?|${YET})`, 'visits'),
+  R(`${LAZY}\\s*(?:เคย)?\\s*มา\\s*(?:แล้ว)?\\s*กี่(?:ครั้ง|รอบ)\\s*(?:แล้ว)?`, 'visits'),
+  R(`${LAZY}\\s*(?:เข้า)?มา(?:โชว์รูม|ร้าน|หาเรา)?\\s*(?:ครั้ง)?(?:ล่าสุด|สุดท้าย)\\s*(?:${WHEN})?`, 'visits'),
   // (v1.0.2986)
   R(`(?:วิธี|แผน)\\s*(?:ปิด(?:การขาย|ดีล)?|คุย)\\s*(?:ของ|กับ)?\\s*${LAZY}`, 'why'),
   R(`${LAZY}\\s*ปิด\\s*(?:ยังไง|อย่างไร|ไง)\\s*ดี`, 'why'),
@@ -236,7 +240,7 @@ function whyLine({ c, bk, quotes, drives, notes, neg, rivalText, today }) {
 /** บรรทัดคำตอบตรงคำถาม · c = ลูกค้า · b = ใบจองล่าสุด · quotes = ใบเสนอราคาของลูกค้า · policies = ประกันของลูกค้า ('' = ไม่มีอะไรจะตอบเพิ่ม) */
 // (v1.0.2944) ยังไม่มีของแถมในใบ → ชี้ไปดูว่าโปรของรุ่นนั้นให้อะไรได้
 const giftTip = (c, bk) => { const m = String(bk?.model || c?.interestedModel || '').match(/[SLE]\d{2}/i)?.[0]; return m ? `\n🎯 ดูว่าให้อะไรได้: โปร ${m.toUpperCase()}` : '' }
-export function custAskLine(topic, { c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, drives = null, tradeLine = '', reminders = null, appts = null, rivalText = '', neg = null, matchText = '', today = '' } = {}) {
+export function custAskLine(topic, { visits = null, c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, drives = null, tradeLine = '', reminders = null, appts = null, rivalText = '', neg = null, matchText = '', today = '' } = {}) {
   const none = 'ℹ️ ยังไม่มีใบจอง'
   const bk = b && !b.deleted ? b : null
   const gone = bk && GONE.includes(bk.status) ? ` (ใบนี้${bk.status}แล้ว)` : ''
@@ -281,6 +285,12 @@ export function custAskLine(topic, { c = {}, b = null, quotes = null, policies =
     const RS = { hot: 'สนใจมาก', warm: 'สนใจ', cold: 'ยังไม่สนใจ' }
     const rows = (drives || []).filter(x => x && !x.deleted && day(x.date)).sort((x, y) => (day(y.date) + (y.time || '')).localeCompare(day(x.date) + (x.time || ''))).slice(0, 3)
     return rows.length ? rows.map(x => `🚗 ${T[x.status] || 'ทดลองขับ'} ${x.model || ''} ${dmy(day(x.date))}${x.time ? ` ${x.time} น.` : ''}${x.result ? ` · ผล: ${RS[x.result] || x.result}` : ''}`.replace(/ {2,}/g, ' ')).join('\n') : `🚗 ยังไม่เคยทดลองขับ — นัดได้เลย พิมพ์: นัดทดลองขับ ${c.firstName || ''} พรุ่งนี้ 10:00`
+  }
+  if (topic === 'visits') {
+    if (!visits) return ''
+    const came = visits.filter(v => v.came), next = visits.filter(v => !v.came && v.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0]
+    const tail = next ? `\n📅 นัดไว้ ${dmy(next.date)}${next.time ? ` ${next.time} น.` : ''} · ${next.what}` : ''
+    return came.length ? `🏬 มาโชว์รูมแล้ว ${came.length} ครั้ง ล่าสุด ${dmy(came[0].date)}\n${came.slice(0, 3).map(v => `• ${dmy(v.date)} ${v.what}`).join('\n')}${tail}` : `🏬 ยังไม่มีบันทึกว่าเคยมาโชว์รูม${tail || ` — นัดได้เลย พิมพ์: นัด ${c.firstName || ''} มาโชว์รูม พรุ่งนี้ 10:00`}`
   }
   if (topic === 'old') return tradeLine || '🔄 ยังไม่มีรถเก่าของลูกค้าคนนี้ในระบบ — โยนรูปเล่มทะเบียนหรือรูปรถให้ AI ได้เลย'
   if (topic === 'quote') return quotes == null ? '' : quoteStatusLine(quotes) || '🧾 ยังไม่เคยทำใบเสนอราคา'
@@ -371,3 +381,17 @@ export const actualPayLine = b => b && !b.deleted && !GONE.includes(b.status) &&
 export const drivesOf = (rows, c) => { const p = v => String(v || '').replace(/\D/g, '').slice(-9), k = v => String(v || '').replace(/\s+/g, ''), nm = k([c?.firstName, c?.lastName].filter(Boolean).join('')); return (rows || []).filter(x => x && !x.deleted && (x.customerId ? x.customerId === c?.id : (p(x.phone).length === 9 && p(x.phone) === p(c?.phone)) || (nm && c?.lastName && k(x.customerName) === nm))) }
 /** ช่องใบจองที่คำตอบใช้ (LINE ดึงเฉพาะช่องที่ขอ) */
 export const CUST_ASK_FIELDS = ['contractNo', 'firstDueDate', 'colorOut', 'color', 'colorIn', 'variant', 'deliveryTime', 'deliveryWish', 'monthly', 'installments', 'interestRate', 'discount', 'whitePlate', 'redPlate', 'whitePlateReceived', 'registration', 'phone', 'address', 'source', 'signDate', 'finRecheck', 'payType', 'finPaidDate', 'finPaidAmount']
+
+/** (v1.0.2987) วันที่ลูกค้ามาโชว์รูม = นัดที่มาจริง + สมุดผู้มาเยือน + ทดลองขับแล้ว (วันเดียวกันนับครั้งเดียว) ใหม่สุดก่อน */
+export function visitsOf({ appts = [], walkins = [], drives = [] } = {}, c) {
+  const th = v => { const d = new Date(v); return Number.isNaN(+d) ? '' : new Date(+d + 7 * 36e5).toISOString().slice(0, 10) }, d10 = v => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : ''
+  const own = (rows, name) => drivesOf((rows || []).map(x => ({ ...x, customerName: x[name] })), c)
+  const all = [
+    ...own(appts, 'custName').filter(a => !['cancelled', 'noshow', 'no_show'].includes(a.status)).map(a => ({ date: d10(a.date), time: a.time || '', came: ['arrived', 'done', 'completed'].includes(a.status), what: a.purpose || 'นัดเข้าโชว์รูม' })),
+    ...own(walkins, 'name').map(w => ({ date: th(w.visitTime), came: true, what: ['เข้ามาดูรถ', w.interestedIn !== 'ยังไม่แน่ใจ' && w.interestedIn].filter(Boolean).join(' ') })),
+    ...own(drives, 'customerName').filter(t => !['cancelled', 'noshow', 'no_show'].includes(t.status)).map(t => ({ date: d10(t.date), time: t.time || '', came: ['done', 'completed'].includes(t.status), what: `ทดลองขับ ${t.model || ''}`.trim() })),
+  ].filter(v => v.date).sort((a, b) => b.date.localeCompare(a.date))
+  const out = []
+  for (const v of all) { const o = out.find(x => x.date === v.date && x.came === v.came); if (o) { if (!o.what.includes(v.what)) o.what += ` · ${v.what}` } else out.push({ ...v }) }
+  return out
+}
