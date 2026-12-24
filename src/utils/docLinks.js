@@ -17,6 +17,9 @@ import { giftPlan } from './giftForm.js'
 import { discountNotice } from './discountApproval.js'
 import { splitInterest } from './carWanted.js'
 import { pickVehicle } from './quoteCopy.js'
+import { closedClash, clashLines, clashSellers } from './closedDay.js'
+import { countLeaveDays, leaveDaysInYear } from './leavePolicy.js'
+import { departmentOptions } from '../data/departments.js'
 import { looseText, looseNum, looseDate, looseTime, looseYes, loosePhones } from './looseRead.js'
 import { modelKey, needsBooking } from './orderNeeds.js'
 import { colorMatch } from './stockLeads.js'
@@ -80,7 +83,7 @@ const platformOf = v => { const s = String(v || '').toLowerCase(); return /face|
 const PO_CATS = ['vehicle', 'parts', 'supplies', 'service']
 const CONTRACT_TYPES = ['sale', 'service', 'lease', 'employment', 'supplier', 'nda']
 const CLAIM_TYPES = ['collision', 'object', 'theft', 'flood', 'glass', 'other']
-export const LEAVE_LABEL = { sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', maternity: 'ลาคลอด', ordain: 'ลาบวช', unpaid: 'ลาไม่รับค่าจ้าง' }
+export const LEAVE_LABEL = { sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', maternity: 'ลาคลอด', paternity: 'ลาช่วยภรรยาคลอด', military: 'ลารับราชการทหาร', ordain: 'ลาบวช', unpaid: 'ลาไม่รับค่าจ้าง' }
 const SHIFT_LABEL = { morning: 'เช้า', day: 'กลางวัน', afternoon: 'บ่าย', off: 'หยุด' }
 const SERVICE_TYPES = ['เช็กระยะ 10,000 km', 'เช็กระยะ 20,000 km', 'เปลี่ยนถ่ายน้ำมัน', 'ตรวจสภาพรถ', 'แก้ไขปัญหา / ซ่อม', 'ติดตั้งอุปกรณ์', 'รับประกัน (Warranty)', 'อื่นๆ']
 const PLATFORMS = ['google', 'facebook', 'tiktok', 'internal']
@@ -245,14 +248,15 @@ export const DOC_LINKS = {
   leave_form: {
     icon: '🏖️', label: 'ใบลา / ใบรับรองแพทย์ของพนักงาน', to: 'หน้าใบลา (รอ HR/ผู้จัดการอนุมัติ)', secret: true,
     ask: 'ใบลาของพนักงานร้านเรา หรือใบรับรองแพทย์ที่ใช้ประกอบการลา — ห้ามใส่ชื่อโรค/อาการใน summary, keyPoints, title',
-    shape: '{"staff":"ชื่อพนักงานที่ลา","type":"sick" (ป่วย) | "personal" (กิจ) | "annual" (พักร้อน) | "maternity" | "ordain" | "unpaid","from":"YYYY-MM-DD","to":"YYYY-MM-DD","medical":true ถ้าเป็นใบรับรองแพทย์,"reason":"เหตุผลสั้นๆ (ลาป่วยไม่ต้องบอกโรค)"}',
+    shape: '{"staff":"ชื่อพนักงานที่ลา","type":"sick" (ป่วย) | "personal" (กิจ) | "annual" (พักร้อน) | "maternity" (คลอด) | "paternity" (ช่วยภรรยาคลอด) | "military" (ฝึก/ตรวจเลือกทหาร) | "ordain" (บวช) | "unpaid","from":"YYYY-MM-DD","to":"YYYY-MM-DD","medical":true ถ้าเป็นใบรับรองแพทย์,"reason":"เหตุผลสั้นๆ (ลาป่วยไม่ต้องบอกโรค)"}',
     clean: raw => rowsOf(raw, 1).map(x => { const from = looseDate(x.from), to = looseDate(x.to) || from, type = oneOf(x.type, Object.keys(LEAVE_LABEL), looseYes(x.medical) ? 'sick' : 'personal'); return { staff: t(x.staff), type, from: from && to < from ? to : from, to: from && to < from ? from : to, medical: looseYes(x.medical), reason: type === 'sick' ? '' : t(x.reason, 160) } }).filter(x => x.staff || x.from),
     line: x => join(`🏖️ ${x.staff || 'พนักงาน'}`, LEAVE_LABEL[x.type], x.from && `${dmy(x.from)}${x.to !== x.from ? ` – ${dmy(x.to)}` : ''}`, x.medical && 'มีใบรับรองแพทย์'),
-    block: (x, c) => !x.from ? 'ไม่เห็นวันที่ลา' : !findStaff(x.staff, c.staff) ? `ไม่พบพนักงานชื่อ "${x.staff || '-'}" ในระบบ` : '',
+    block: (x, c) => !x.from ? 'ไม่เห็นวันที่ลา' : !findStaff(x.staff, c.staff) ? `ไม่พบพนักงานชื่อ "${x.staff || '-'}" ในระบบ` : !leaveDays(x, c) ? 'ช่วงที่ลาเป็นวันหยุดของฝ่ายนี้อยู่แล้ว ไม่ต้องยื่นลา' : '',
+    cols: ['holidays'], // (v1.0.2998) ไม่นับวันที่ฝ่ายนั้นหยุดอยู่แล้ว
     col: () => 'leave_requests', page: () => '/hr/leave',
-    data: (x, c) => ({ staff: staffName(findStaff(x.staff, c.staff)), type: x.type, from: x.from, to: x.to, days: Math.max(1, Math.round((Date.parse(x.to) - Date.parse(x.from)) / 86400000) + 1), reason: x.reason || (x.medical ? 'ลาป่วย (มีใบรับรองแพทย์)' : LEAVE_LABEL[x.type]), status: 'pending', approvedBy: null, byUid: c.byUid || '', viaDoc: true }),
+    data: (x, c) => ({ staff: staffName(findStaff(x.staff, c.staff)), type: x.type, from: x.from, to: x.to, days: leaveDays(x, c), dept: String(findStaff(x.staff, c.staff).dept || '').trim(), reason: x.reason || (x.medical ? 'ลาป่วย (มีใบรับรองแพทย์)' : LEAVE_LABEL[x.type]), status: 'pending', approvedBy: null, byUid: c.byUid || '', viaDoc: true }),
     same: (x, o, c) => key(o.staff) === key(staffName(findStaff(x.staff, c.staff))) && o.from <= x.to && o.to >= x.from && !['rejected', 'cancelled'].includes(o.status),
-    notify: (x, c) => ({ type: 'hr', title: `🏖️ ใบลารออนุมัติ: ${staffName(findStaff(x.staff, c.staff)) || x.staff}`, body: join(LEAVE_LABEL[x.type], `${dmy(x.from)}${x.to !== x.from ? ` – ${dmy(x.to)}` : ''}`), link: '/hr/leave', roles: ['hr', 'manager'] }),
+    notify: (x, c) => ({ type: 'hr', title: `🏖️ ใบลารออนุมัติ: ${staffName(findStaff(x.staff, c.staff)) || x.staff}`, body: join(LEAVE_LABEL[x.type], `${dmy(x.from)}${x.to !== x.from ? ` – ${dmy(x.to)}` : ''}`, `${leaveDays(x, c)} วัน`, `ปีนี้${LEAVE_LABEL[x.type]}ไปแล้ว ${leaveUsed(x, c)} วัน`), link: '/hr/leave', roles: ['hr', 'manager'] }),
   },
   resume: {
     icon: '🙋', label: 'ใบสมัครงาน / เรซูเม่', to: 'หน้ารับสมัครงาน (ผู้สมัครใหม่)', role: 'hr', secret: true,
@@ -268,12 +272,18 @@ export const DOC_LINKS = {
   holiday_notice: {
     icon: '📆', label: 'ประกาศวันหยุดของร้าน', to: 'หน้าวันหยุด (เตือนตอนนัดลูกค้า/นัดส่งมอบ)', kb: true,
     ask: 'ประกาศวันหยุดประจำปี/วันหยุดพิเศษของบริษัทหรือโชว์รูมเรา (รายการวันที่หยุด)',
-    shape: '[{"name":"ชื่อวันหยุด","date":"YYYY-MM-DD","open":true ถ้าโชว์รูมยังเปิดวันนั้น}] ทุกวัน (หยุดหลายวันติดกัน = แยกวันละแถว)',
-    clean: raw => rowsOf(raw, 60).map(x => ({ name: t(x.name), date: looseDate(x.date), open: looseYes(x.open) })).filter(x => x.name && x.date),
-    line: x => `📆 ${dmy(x.date)} ${x.name}${x.open ? ' (ร้านเปิด)' : ''}`,
+    shape: '[{"name":"ชื่อวันหยุด","date":"YYYY-MM-DD","open":true ถ้าเขียนว่าโชว์รูมยังเปิดวันนั้น / false ถ้าเขียนว่าร้านปิด (ไม่ได้เขียน = เว้นไว้),"departments":["ฝ่ายที่หยุด"] เฉพาะเมื่อระบุว่าหยุดแค่บางฝ่าย}] ทุกวัน (หยุดหลายวันติดกัน = แยกวันละแถว)',
+    clean: raw => rowsOf(raw, 60).map(x => ({ name: t(x.name), date: looseDate(x.date), open: looseYes(x.open), shut: x.open === false || /^(?:false|no|ปิด)$/i.test(String(x.open ?? '').trim()), departments: list(x.departments) })).filter(x => x.name && x.date),
+    line: x => `📆 ${dmy(x.date)} ${x.name}${x.open ? ' (ร้านเปิด)' : x.shut ? ' (ร้านปิด)' : ''}${x.departments?.length ? ` · หยุดเฉพาะ ${x.departments.join(', ')}` : ''}`,
     col: () => 'holidays', page: () => '/settings/holidays',
     copy: (rows, c) => holidayText(rows, c.today), copyLabel: '📋 คัดลอกประกาศแจ้งลูกค้า',
-    data: x => ({ name: x.name, date: x.date, type: 'company', showroomOpen: x.open, source: 'ai-doc' }),
+    data: x => ({ name: x.name, date: x.date, type: 'company', showroomOpen: isOpen(x), departments: holDepts(x), source: 'ai-doc' }),
+    // (v1.0.2998) วันหยุดราชการที่ลงไว้ก่อนแล้ว (ค่าเริ่มต้น = ร้านเปิด) → ประกาศบอกว่าปิด/หยุดบางฝ่าย ต้องแก้ตาม
+    upd: (x, o) => ({ ...((x.shut || x.open) && (o.showroomOpen !== false) !== isOpen(x) ? { showroomOpen: isOpen(x) } : {}), ...(holDepts(x).length && holDepts(x).join() !== (o.departments || []).join() ? { departments: holDepts(x) } : {}) }),
+    doneText: n => `🔄 แก้วันหยุดที่ลงไว้แล้วให้ตรงประกาศ ${n} วัน`,
+    cols: ['test_drives', 'appointments'],
+    more: (x, c, rows, i) => i ? [] : clashLines(closedFor(rows, c)),
+    sellers: (_, c, plan) => clashSellers(closedFor([...plan.items, ...plan.updates].map(i => i.row), c)),
     same: (x, o) => o.date === x.date,
   },
   shift_schedule: {
@@ -684,7 +694,13 @@ const span = x => `${dmy(x.startDate)}${x.endDate && x.endDate !== x.startDate ?
 const eventInvite = x => [`🎪 ${x.title}`, `📅 ${span(x)}${x.startTime ? ` เวลา ${x.startTime}${x.endTime ? `–${x.endTime}` : ''} น.` : ''}`, x.venue && `📍 ${x.venue}`, x.models && `🚗 พบกับ ${x.models}`, 'แวะมาชมรถคันจริงและคุยข้อเสนอในงานได้เลยครับ'].filter(Boolean).join('\n')
 const serviceConfirm = x => [`เรียนคุณ${x.custName.replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '')}`, `ยืนยันนัดเข้าศูนย์ วันที่ ${dmy(x.date)}${x.time ? ` เวลา ${x.time} น.` : ''}`, join(x.type !== 'อื่นๆ' && x.type, [x.model, x.plate].filter(Boolean).join(' ')), 'หากต้องการเลื่อนนัด แจ้งได้เลยครับ'].filter(Boolean).join('\n')
 const recallText = x => [`เรียนลูกค้าผู้ใช้รถ ${[x.brand, x.model].filter(Boolean).join(' ')}`, `ทางผู้ผลิตแจ้งให้นำรถเข้าศูนย์เรื่อง "${x.title}"${x.fix ? ` (${x.fix})` : ''}`, x.deadline ? `กรุณาเข้ารับบริการภายใน ${dmy(x.deadline)}` : '', 'สะดวกวันและเวลาไหน แจ้งทางเราเพื่อจองคิวให้ได้เลยครับ'].filter(Boolean).join('\n')
-const holidayText = (rows, today = '') => { const l = rows.filter(x => !x.open && x.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10); return l.length ? ['📢 แจ้งวันหยุดโชว์รูม', ...l.map(x => `• ${dmy(x.date)} ${x.name}`), 'ฝากข้อความไว้ได้ตลอด ทีมงานจะติดต่อกลับในวันทำการครับ'].join('\n') : '' }
+// ประกาศหยุดบางฝ่าย = ร้านยังเปิด นอกจากเขียนว่าปิด
+const isOpen = x => x.open || (!x.shut && !!x.departments?.length)
+const holDepts = x => { const all = departmentOptions(), k = v => key(v).replace(/^ฝ่าย|^แผนก/, ''); return [...new Set((x.departments || []).map(d => all.find(a => k(a) === k(d)) || t(d, 40)))] }
+const closedFor = (rows, c) => closedClash(new Map(rows.filter(x => !isOpen(x) && x.date >= c.today && (x.shut || !(c.existing?.holidays || []).some(h => h && !h.deleted && h.date === x.date && h.showroomOpen !== false))).map(x => [x.date, x.name])), { bookings: c.bookings, drives: c.existing?.test_drives, appts: c.existing?.appointments })
+const leaveDays = (x, c) => countLeaveDays(x.from, x.to, c.existing?.holidays, String(findStaff(x.staff, c.staff)?.dept || '').trim()).days
+const leaveUsed = (x, c) => { const n = key(staffName(findStaff(x.staff, c.staff)) || x.staff), y = +x.from.slice(0, 4); return (c.existing?.leave_requests || []).filter(l => l && !l.deleted && l.status === 'approved' && l.type === x.type && key(l.staff) === n).reduce((a, l) => a + leaveDaysInYear(l, y), 0) }
+const holidayText = (rows, today = '') => { const l = rows.filter(x => !isOpen(x) && x.date >= today).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 10); return l.length ? ['📢 แจ้งวันหยุดโชว์รูม', ...l.map(x => `• ${dmy(x.date)} ${x.name}`), 'ฝากข้อความไว้ได้ตลอด ทีมงานจะติดต่อกลับในวันทำการครับ'].join('\n') : '' }
 
 const jobFor = (pos, jobs = []) => { const k = key(pos), open = (jobs || []).filter(j => j && !j.deleted && j.status === 'open'); return (k && open.find(j => key(j.title) === k)) || (k.length >= 4 && open.find(j => key(j.title).includes(k) || k.includes(key(j.title)))) || null }
 // รถที่เราขายและเลขถังอยู่ในประกาศ (เทียบเต็ม หรือท้าย 8 หลักถ้าประกาศให้มาไม่ครบ)
@@ -716,7 +732,7 @@ export function cleanLinks(category, raw) {
 
 /** หน้าไหน/ตารางไหนต้องโหลดมาเทียบก่อนบันทึก */
 export const linkCols = r => [...new Set([...(r?.links || []).map(x => DOC_LINKS[r.category].col(x)), ...(DOC_LINKS[r?.category]?.cols || [])])].filter(c => c !== 'bookings') // ใบจองโหลดแยก (linkNeeds)
-export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log', 'loan_form', 'car_tax'].includes(r?.category), catalog: ['booking_change', 'loan_form', 'discount_form'].includes(r?.category), bookings: ['shop_receipt', 'red_plate', 'car_order', 'pdi_form', 'gear_doc', 'car_tax', 'car_invoice', 'booking_change', 'gift_form'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
+export const linkNeeds = r => ({ staff: ['visit_log', 'leave_form', 'shift_schedule', 'meeting_notes', 'discount_form'].includes(r?.category), jobs: r?.category === 'resume', vehicles: ['pdi_form', 'stock_count'].includes(r?.category), customers: ['booking_change', 'gift_form', 'pdpa_form', 'visit_log', 'loan_form', 'car_tax'].includes(r?.category), catalog: ['booking_change', 'loan_form', 'discount_form'].includes(r?.category), bookings: ['shop_receipt', 'red_plate', 'car_order', 'pdi_form', 'gear_doc', 'car_tax', 'car_invoice', 'booking_change', 'gift_form', 'holiday_notice'].includes(r?.category) || (r?.category === 'recall_notice' && !!r.links?.[0]?.vins?.length) })
 
 /** สิทธิ์ (เท่ากับ firestore.rules) — LINE เขียนด้วยสิทธิ์ระบบ จึงต้องเช็กเองเสมอ */
 export function linkAllowed(category, role = '', grants = []) {
