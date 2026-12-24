@@ -2027,7 +2027,7 @@ async function handleLineWebhook(request, env, cors) {
           rows.forEach(cleanBookingDates)
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : ''
           const mine = seller ? rows.filter(b => normSalesName(b.salesName) === normSalesName(seller)) : isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
-          reply = clipLine(incomeBriefText(incomeStats({ bookings: mine, today: todayBangkok(), month: cmd.ym }), { scope: seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ' }))
+          reply = clipLine(incomeBriefText(incomeStats({ bookings: mine, today: todayBangkok(), month: cmd.ym < todayBangkok().slice(0, 7) ? cmd.ym : '' }), { scope: seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ' }))
         } catch { reply = '⚠️ ดึงรายได้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'yoy') {
@@ -3068,11 +3068,13 @@ export function parseLineCommand(text) {
     const who = nm && (nm[1] || nm[2])
     if (who && !/^(?:เดือน|วันนี้|เมื่อวาน|พรุ่งนี้|สัปดาห์|อาทิตย์|ปี|ไตรมาส|ทั้ง|รวม|ทีม|ร้าน|ใคร|เรา|ของ|รถ|รุ่น|คัน|ยัง|จะ|น่าจะ|คาด|นัด|ตัด)/.test(who) && !/เดือน|วันนี้|ปีนี้|สัปดาห์|อาทิตย์|ไตรมาส/.test(who)) return { type: 'sellerdlv', q: t, year: null }
   }
+  // (v1.0.2975) ค่าคอมทีมเดือนนี้ → รายได้รายเซลส์ทั้งโชว์รูม (เจ้าของ) · เซลส์เห็นของตัวเอง
+  if (/^(?:ค่า)?คอม(?:มิชชั่น|มิชชัน)?\s*(?:ของ)?\s*(?:ทั้ง)?\s*(?:ทีม|ร้าน|ทุกคน|แต่ละคน|รายคน|เซลส์ทุกคน)\s*(?:เดือนนี้)?\s*(?:เท่าไหร่|เท่าไร)?$/.test(t)) return { type: 'incomemonth', ym: todayBangkok().slice(0, 7), q: t }
   // (v1.0.1673) "ค่าคอมเดือนตุลาคม" / "รายได้เดือน ก.ย. 2568" → รายได้ของเดือนนั้น
   if (t.length <= 60 && !/เดือน\s*(?:ก่อน|ที่แล้ว|นี้)/.test(t)) {
     const mm = monthMention(t, todayBangkok())
     const ym = mm && isIncomeQuestion(mm.rest) ? `${mm.year}-${String(mm.month + 1).padStart(2, '0')}` : ''
-    if (ym && ym < todayBangkok().slice(0, 7)) return { type: 'incomemonth', ym, q: t }
+    if (ym && ym <= todayBangkok().slice(0, 7)) return { type: 'incomemonth', ym, q: t }
   }
   // (v1.0.1670) "ยอดจองตุลาคม" / "ตุลาคมขายได้กี่คัน" / "ยอด ก.ย. 2568" → สรุปทั้งเดือนนั้น
   if (t.length <= 60 && isYoyMonthQuestion(t)) return { type: 'yoy', q: t } // (v1.0.1675) เดือนนี้เทียบปีที่แล้ว
