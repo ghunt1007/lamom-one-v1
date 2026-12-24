@@ -113,7 +113,7 @@ export const LINE_OPS = {
   discount: { cols: { bookings: null }, ownerOnly: true, run: (d, o, today) => discountAnswer(d.bookings, { today }) }, // (v1.0.2974)
   discsum: { cols: B, run: (d, o, today) => boss.discSumAnswer(d.bookings, { ...o, today }) }, // (v1.0.2974)
   collectsum: { cols: B, run: (d, o, today) => boss.collectSumAnswer(d.bookings, { ...o, today }) },
-  closedday: { cols: { ...B, appointments: 'salesperson', test_drives: 'staff', holidays: null }, run: (d, o, today) => closedDayAnswer({ holidays: d.holidays, bookings: d.bookings, drives: d.test_drives, appts: d.appointments }, today) }, // (v1.0.2998)
+  closedday: { cols: { ...B, appointments: 'salesperson', test_drives: 'staff', holidays: null }, run: (d, o, today) => closedDayAnswer({ holidays: d.holidays, bookings: d.bookings, drives: d.test_drives, appts: d.appointments, m: o.m }, today) }, // (v1.0.2998)
   docwork: { cols: { ...C, bookings: null, ai_documents: null, finance_applications: null, quotations: null }, limit: { ai_documents: 500 }, run: (d, o, today, { mine }) => docWorkAnswer({ docs: d.ai_documents, customers: d.customers, bookings: d.bookings, apps: d.finance_applications, quotations: d.quotations }, { ...o, today, mine: x => mine(x, 'byName'), person: k => PERSON_CATEGORIES.includes(k) }) }, // (v1.0.2988)
   custincome: { cols: C, run: (d, o) => custIncomeAnswer(d.customers, o) }, // (v1.0.2986)
   cartax: { cols: { followups: 'salesperson' }, run: (d, o, today) => carTaxAnswer(d.followups, { today }) }, // (v1.0.2985)
