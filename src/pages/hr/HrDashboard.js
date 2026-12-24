@@ -89,19 +89,21 @@ export default async function HrDashboard(container) {
   const thisMonth = todayBangkok().slice(0, 7)
   const lastMonth = (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(thisMonth.split('-').map(Number))
   try {
-    ;[staff, leaves, payrollRecs] = await Promise.all([
+    // (v1.0.3041) โหลดพร้อมกันทั้งหมด (เดิมรอทีละอย่าง)
+    let pii = null
+    ;[staff, leaves, payrollRecs, payCfg, staffDocs, pii, offboard] = await Promise.all([
       listLive('staff', companyScopeFilters(), 'startDate', 'asc', 500).catch(() => []),
       listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
       listLive('payroll_records', [['month', 'in', [lastMonth, thisMonth]]], 'createdAt', 'asc', 1000).catch(() => []),
+      readDoc('settings', 'payroll').catch(() => null),
+      listLive('staff_documents', companyScopeFilters(), 'uploaded', 'desc', 300).catch(() => []),
+      listLive('staff_pii', companyScopeFilters(), 'updatedAt', 'desc', 500).catch(() => null), // null = ไม่มีสิทธิ์อ่าน
+      listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200).catch(() => []),
     ])
-    payCfg = await readDoc('settings', 'payroll').catch(() => null)
-    staffDocs = await listLive('staff_documents', companyScopeFilters(), 'uploaded', 'desc', 300).catch(() => [])
-    try {
-      const pii = await listLive('staff_pii', companyScopeFilters(), 'updatedAt', 'desc', 500)
-      const pm = piiMap = Object.fromEntries((pii || []).map(d => [d.id, d]))
+    if (pii) {
+      const pm = piiMap = Object.fromEntries(pii.map(d => [d.id, d]))
       gapInfo = staffGaps(staff.filter(x => !x.deleted).map(x => ({ ...x, nationalId: pm[x.id]?.nationalId, bankAccount: pm[x.id]?.bankAccount })), true)
-    } catch { gapInfo = staffGaps(staff.filter(x => !x.deleted), false) }
-    offboard = await listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200).catch(() => [])
+    } else gapInfo = staffGaps(staff.filter(x => !x.deleted), false)
     // softDelete() ไม่ลบเอกสารจริง แค่ตั้ง deleted:true — กรองออกกันพนักงานที่ลบไปแล้วปนในสถิติ HR
     staff = staff.filter(x => !x.deleted)
   } catch {}
