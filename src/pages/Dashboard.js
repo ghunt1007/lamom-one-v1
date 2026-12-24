@@ -1368,6 +1368,16 @@ export default async function DashboardPage(container) {
       try {
         if (!isManagerRole()) return
         const today = todayBangkok(), ym = today.slice(0, 7)
+        // (v1.0.3045) ภาษี/ประกันสังคมที่ครบกำหนดภายใน 3 วันและยังไม่กด "✓ ยื่นแล้ว" ในปฏิทินภาษี
+        try {
+          const [{ upcomingDeadlines, dmyTh }, evs] = await Promise.all([import('../utils/taxDeadlines.js'), listDocs('compliance_events', companyScopeFilters(), 'dueDate', 'asc', 500)])
+          const done = new Set(evs.filter(e => e && e.key && !e.deleted && e.status === 'done').map(e => e.key))
+          const soon = upcomingDeadlines(today, 3, done)
+          if (soon.length) {
+            payAlerts.push({ icon: '🧾', sev: soon.some(x => x.daysLeft <= 0) ? 'danger' : 'warning', nav: '/finance/compliance-calendar', text: escHtml('ใกล้กำหนดยื่น: ' + soon.map(x => `${x.title} ${x.daysLeft < 0 ? `(ออนไลน์ถึง ${dmyTh(x.online)})` : x.daysLeft === 0 ? 'วันนี้' : dmyTh(x.date)}`).join(' · ')), age: null })
+            renderAlerts()
+          }
+        } catch {}
         const [yy, mm] = ym.split('-').map(Number)
         const prev = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, '0')}`
         const [staff, recs, cfg] = await Promise.all([
@@ -1378,7 +1388,7 @@ export default async function DashboardPage(container) {
         const { payrollDue, payDueText } = await import('../utils/payDue.js')
         const due = payrollDue({ staff, records: recs, today, payDay: cfg?.payDay || 'last' })
         if (!due) return
-        payAlerts = [{ icon: '💰', sev: due.daysLeft < 0 ? 'danger' : 'warning', nav: '/finance/payroll', text: escHtml(payDueText(due).replace(/^💰 /, '')), age: null }]
+        payAlerts.unshift({ icon: '💰', sev: due.daysLeft < 0 ? 'danger' : 'warning', nav: '/finance/payroll', text: escHtml(payDueText(due).replace(/^💰 /, '')), age: null })
         renderAlerts()
       } catch {} // ไม่มีสิทธิ์อ่านเงินเดือน = ไม่แสดง
     })()

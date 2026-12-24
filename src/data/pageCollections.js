@@ -2,6 +2,7 @@
 export const PAGE_COLLECTIONS = {
  "/": [
   "bookings",
+  "compliance_events",
   "customers",
   "finance_applications",
   "holidays",
