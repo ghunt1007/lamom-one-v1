@@ -1453,6 +1453,13 @@ export function finPlanFromBooking(fin, c, bookings = [], { today = '' } = {}) {
   const plan = finResultPlan(fin, c, [app], { today })
   return plan?.app ? plan : null
 }
+// (v1.0.2966) ไม่มีทั้งใบยื่นและใบจอง → ยังมีข้อความแจ้งลูกค้า นัดโทร และปุ่มทำใบจองให้ (เดิมเก็บผลไว้เฉยๆ)
+export function finPlanFromCustomer(fin, c, { today = '' } = {}) {
+  if (!fin || !c?.id || !['approved', 'rejected'].includes(fin.result)) return null
+  const app = { customerId: c.id, custName: customerFullName(c), phone: c.phone || '', bank: fin.bank || '', status: 'submitted', vehicle: carWanted(c), salesperson: c.assignedTo || '', virtual: true }
+  const plan = finResultPlan(fin, c, [app], { today })
+  return plan?.app ? plan : null
+}
 // ข้อความสั้นหลังอัปเดต + ข้อความแจ้งลูกค้า (คัดลอกไปวางใน LINE ลูกค้า)
 export function finResultDone(plan, c = {}) {
   if (!plan?.app) return { line: '', copy: '' }

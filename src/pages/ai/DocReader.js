@@ -66,7 +66,7 @@ import { finDocsGotApply, occupationFromText, finRetryHint, finNextBanks, finRet
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, xlsxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, canLinkDoc, linkNoteText, defaultSavePlan, hasContact, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
-  docHash, previousRead, programsToClose, newCustomerFromDoc, docNewCustomer, tdFormDrive, planVinFills, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, payoffText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
+  docHash, previousRead, programsToClose, newCustomerFromDoc, docNewCustomer, tdFormDrive, planVinFills, announceNote, promoLeadsForDoc, promoLeadsLine, rivalLine, rivalCompare, tradeInPlan, tradeInCarText, payoffText, PERSON_CATEGORIES, leadRowsFromDoc, rivalQuotePrefill, priceListDiff, rivalSummary, quotesHitByPrice, quotesHitLine, quotesHitByRate, quotesHitRateLine, NO_KB_CATEGORIES, finResultLine, finResultPlan, finPlanFromBooking, slipRefundPlan, slipRefundLine, finResultDone, finPlanFromCustomer, finResultFollowup, slipLine, slipBookingPlan, slipDoneLine, insuranceLine, insurancePlan, customerDocsHad, chatLines, chatCustomerPatch, HEAT,
   docHistMatch,
   mergeImageGroups, mergedName,
   receiptClaim, receiptClaimDup, receiptLine,
@@ -1092,6 +1092,14 @@ export default async function DocReaderPage(container) {
                 if (fp.result === 'rejected') { const banks = await listLive('finance_banks', [], 'name', 'asc', 50).catch(() => []); const nb = finNextBanks(fp.app.bank || r.finance.bank, banks, finApps, fp.app)[0]; saved.finRetry = { bank: nb?.n || '', label: nb?.label || '', prefill: finRetryPrefill({ ...fp.app, customerId: fp.app.customerId || c.id, phone: fp.app.phone || c.phone || '', occupation: fp.app.occupation || c.occupation || '' }, nb?.n || '') }; saved.lines.push(esc(finRetryHint(first, fp.app.bank || r.finance.bank, banks, finApps, fp.app)).replace(/\n/g, '<br>').replace('💡 ยื่นใหม่พิมพ์:', '💡 ยื่นใหม่พิมพ์ใน LAMI:')) }
               } else if (fp && await finFromBooking(r.finance, c, saved, today)) bkCache = null
               else if (fp) saved.lines.push(`ℹ️ ยังไม่มีใบยื่นไฟแนนซ์${r.finance.bank ? ` ${esc(r.finance.bank)}` : ''} ของ ${esc(name)} ในแอป — เก็บผลไว้ในแฟ้มแล้ว${fp.result === 'approved' ? ' พอมีใบจองจะลงผลให้เอง' : ''} <a data-go="/finance/application">เปิดใบยื่น</a>`), saved.waitBk = fp.result === 'approved' ? { finance: r.finance } : null, saved.finAns = { bank: r.finance.bank || '', result: fp.result }
+              // (v1.0.2966) ไม่มีใบยื่นและใบจอง → ข้อความแจ้งลูกค้า + นัดโทรวันนี้ + ปุ่มทำใบจอง
+              const vp = saved.finAns ? finPlanFromCustomer(r.finance, c, { today }) : null
+              if (vp) {
+                const copy = finResultDone(vp, c).copy, fu = finResultFollowup(vp, c, { today })
+                if (copy) saved.finCopy = copy
+                if (vp.result === 'approved') saved.bookPre = finBookingPrefill({ ...vp.app, ...vp.data }, c, bookOpts())
+                if (fu) { try { saved.finFollowupId = await createDoc('followups', { ...fu, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push('📅 นัดโทรวันนี้แล้ว (ขึ้นในงานวันนี้) <a data-go="/crm/my-day">งานวันนี้</a>') } catch (e) { miss(e, 'นัดโทรแจ้งผลไฟแนนซ์') } }
+              }
               // (v1.0.2924) ไม่ผ่านแต่ไม่มีใบยื่นในแอป → เปิดใบยื่นธนาคารถัดไปจากใบจอง/รถที่สนใจ
               if (fp?.result === 'rejected' && !saved.finRetry) {
                 const [banks, bks] = await Promise.all([listLive('finance_banks', [], 'name', 'asc', 50).catch(() => []), bookingsCached().catch(() => [])])
@@ -1116,6 +1124,7 @@ export default async function DocReaderPage(container) {
             try {
               const ip = insurancePlan(r.insurance, c, await listLive('insurance_renewals', companyScopeFilters(), 'expiryDate', 'desc', 2000).catch(orFail), { by: me || '' })
               if (ip?.create) { saved.insId = await createDoc('insurance_renewals', { ...ip.create, companyId: c.companyId ?? myEffectiveCompanyId() ?? null }); saved.lines.push(`🛡️ เพิ่มในรายการต่อประกันแล้ว (หมด ${esc(formatDate(ip.create.expiryDate))} — เตือนก่อนหมด) <a data-go="/insurance/renewal">เปิดดู</a>`) }
+              if (ip?.create) { const { renewalCopy } = await import('../../utils/insuranceRenewal.js'); const t = renewalCopy({ customerName: name, ...ip.create }, today); if (t && !saved.finCopy) saved.finCopy = t }
               else if (ip?.patch) { await updateDocData('insurance_renewals', ip.id, ip.patch); saved.insPatch = { id: ip.id, before: ip.before }; saved.lines.push(`🛡️ อัปเดตรายการต่อประกันเดิมเป็นปีใหม่ (หมด ${esc(formatDate(ip.patch.expiryDate))}) <a data-go="/insurance/renewal">เปิดดู</a>`) }
               else if (ip?.same) saved.lines.push('🛡️ มีกรมธรรม์นี้ในรายการต่อประกันอยู่แล้ว')
               else if (r.insurance.isQuote) { // (v1.0.2938) เบี้ยในใบเสนอของลูกค้า → ราคาแยกรุ่นที่ทั้งทีมถามได้ (ไม่มีชื่อลูกค้า)
