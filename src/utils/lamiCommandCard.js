@@ -1097,6 +1097,10 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.vipAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)))
   } else if (spec.kind === 'custbyseller') {
     res = oq.custBySellerAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
+  } else if (spec.kind === 'docwork') { // (v1.0.2988)
+    const [m, { PERSON_CATEGORIES }, { getState }, cs, docs, bks, apps, quotes] = await Promise.all([import('./docWork.js'), import('./docReader.js'), import('../core/store.js'), customersPromise || visibleCustomersForCommands(), listDocs('ai_documents', f, 'createdAt', 'desc', 500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('finance_applications', f, 'createdAt', 'desc', 1500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => [])])
+    const u = getState('user') || {}, boss = vis.unrestricted || vis.companyOnly
+    res = m.docWorkAnswer({ docs, customers: (cs || []).filter(c => mine(c.assignedTo, c)), bookings: bks, apps, quotations: quotes }, { ...spec, today, mine: d => boss || !d.byName || [u.displayName, u.email].includes(d.byName), person: k => PERSON_CATEGORIES.includes(k) })
   } else if (spec.kind === 'custincome') { // (v1.0.2986)
     res = (await import('./custIncome.js')).custIncomeAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), spec)
   } else if (spec.kind === 'custbudget') { // (v1.0.2873)

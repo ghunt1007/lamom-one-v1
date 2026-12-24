@@ -9,6 +9,7 @@ import { docNextAsk } from '../../utils/docNextAsk.js'
 import { withdrawFormCheck, withdrawCheckLines, withdrawPrefill, WITHDRAW_PREFILL_KEY } from '../../utils/withdrawDoc.js'
 import { isBookingSheetText } from '../../utils/bookingSheetFile.js'
 import { sellerView } from '../../utils/sellerView.js'
+import { docWorkRows } from '../../utils/docWork.js'
 import { isProgramOwner, getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { commissionCheck, mergeCommission, commissionLines, commissionAskText, historySafe } from '../../utils/commissionDoc.js'
 import { bookingListCheck, bookingListLines, missingBookingsText } from '../../utils/bookingListDoc.js'
@@ -64,7 +65,7 @@ import { customerFullName, matchCustomers } from '../../utils/customerPick.js'
 import { isEmlFile, parseEml } from '../../utils/emlReader.js'
 import { decodeText } from '../../utils/textDecode.js'
 import { odfText, iworkPreview, vcfText } from '../../utils/otherFiles.js'
-import { finDocsGotApply, occupationFromText, finRetryHint, finNextBanks, finRetryPrefill, finAppPrefillFromDoc } from '../../utils/finDocList.js'
+import { finDocsGotApply, occupationFromText, finRetryHint, finNextBanks, finRetryPrefill, finAppPrefillFromDoc, finDocsMissingText } from '../../utils/finDocList.js'
 import {
   DOC_CATEGORIES, KIND_LABEL, MAX_INLINE_BYTES, MAX_TEXT_CHARS, fileKind, unsupportedReason, docxText, pptxText, xlsxText, officeImages, officeTextThin, isZipFile, zipDocFiles, chunkText, sheetsToText, legacyOfficeText,
   docReaderPrompt, parseDocReply, withAiRetry, isTransientAi, UNREAD_TEXT, knowledgeContent, customerNoteText, canLinkDoc, linkNoteText, defaultSavePlan, hasContact, hintFromName, hintFromText, chatTail, catHintText, askSuggest, pickCustomerForDoc, finDocSaid,
@@ -303,6 +304,7 @@ export default async function DocReaderPage(container) {
     <div class="dr-acts" id="dr-bulk" style="margin:8px 0;display:none"></div>
     <div id="dr-ok" hidden></div>
     <div id="dr-list"></div>
+    <div id="dr-work" hidden></div>
     <div id="dr-rivals" hidden></div>
     <div class="dr-hist"><h3>📚 เอกสารที่ AI อ่านแล้ว</h3><input class="input" id="dr-q" type="search" placeholder="🔍 ค้นเอกสาร เช่น ชื่อลูกค้า รุ่นรถ ไฟแนนซ์ ดอกเบี้ย" aria-label="ค้นเอกสารที่อ่านแล้ว" style="width:100%;margin:0 0 8px"><div class="dr-chips" id="dr-chips"></div><div class="dr-card" id="dr-hist"><div class="empty-desc">⏳ กำลังโหลด...</div></div></div>
   </div>`
@@ -2198,10 +2200,43 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     // เซลส์: ซ่อนเอกสารลูกค้าของเซลส์คนอื่น (ลิงก์ ?open= ของเอกสารตัวเองยังเปิดได้แม้ชื่อใน LINE สะกดต่างกัน)
     if (isSales) { const [see, cs] = await Promise.all([sellerView(), loadCustomers()]); const byId = new Map((cs || []).map(c => [c.id, c])); history = history.filter(h => h.id === openId || docSeen(h, see, id => byId.get(id))) }
     try { requests = await listLive(HANDOFF_COL, companyScopeFilters(), 'date', 'desc', 200) } catch { requests = [] }
-    if (alive()) { renderHistory(); renderConfirm() }
+    if (alive()) { renderHistory(); renderConfirm(); loadWork().catch(() => {}) }
     if (!lateDone && !forcedCust) { lateDone = true; linkLate().catch(() => {}) }
     // (v1.0.2659) เปิดจาก My Day / ลิงก์ ?open=<id> → ดึงเอกสารที่ยังไม่บันทึกขึ้นมาให้กดบันทึก
     if (openId && alive()) { const h = history.find(x => x.id === openId); openId = ''; if (h && canReopenDoc(h)) reopenHistory(h); else showToast(h?.status === 'saved' ? 'เอกสารนี้บันทึกเข้าแฟ้มไปแล้ว — ดูได้ในประวัติด้านล่าง' : 'ไม่พบเอกสารนี้ (อาจเกิน 3 วันหรือถูกลบ) — โยนไฟล์ใหม่ได้เลย', 'info') }
+  }
+  // (v1.0.2988) 👉 ลูกค้าที่ส่งเอกสารแล้วยังไม่จอง → ปุ่มก้าวถัดไปปุ่มเดียวต่อคน (ชุดเดียวกับ LAMI/LINE "งานจากเอกสาร")
+  let workAll = false
+  const WORK_BTN = { book: '📝 ทำใบจอง', finance: '🏦 ยื่นไฟแนนซ์', retry: '🏦 ยื่นธนาคารอื่น', quote: '🧾 ทำใบเสนอ', docs: '📋 ข้อความขอเอกสาร', call: '📞 โทร' }
+  async function loadWork() {
+    const box = $('#dr-work'); if (!box || forcedCust) return
+    if (!history.some(h => h.status === 'saved' && h.savedTo?.customerId)) { box.hidden = true; return }
+    const [cs, bookings, apps, quotations, see] = await Promise.all([loadCustomers(), bookingsCached(), listLive('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 500).catch(() => []), listLive('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []), isSales ? sellerView() : null])
+    if (!alive()) return
+    const rows = docWorkRows({ docs: history, customers: (cs || []).filter(c => !see || see(c.assignedTo, c)), bookings, apps, quotations }, { today }).filter(r => r.step !== 'wait')
+    const draw = () => {
+      box.hidden = !rows.length
+      box.innerHTML = rows.length ? `<div class="dr-hist"><h3>👉 ทำต่อจากเอกสาร ${rows.length} คน</h3>${rows.slice(0, workAll ? 30 : 4).map((r, i) => `<div class="dr-card dr-rsum"><div><b>${esc(r.name)}</b> <small>เอกสารล่าสุด ${formatDate(r.day)}</small><br>${esc(r.text)}</div>
+        <div class="dr-acts" style="margin-top:4px"><button class="btn btn-primary btn-sm" data-work="${i}">${WORK_BTN[r.step]}</button><button class="btn btn-ghost btn-sm" data-workc="${i}">👤 แฟ้มลูกค้า</button></div></div>`).join('')}${rows.length > 4 && !workAll ? `<button class="btn btn-secondary btn-sm" id="dr-workall">ดูอีก ${Math.min(rows.length, 30) - 4} คน</button>` : ''}</div>` : ''
+      box.querySelector('#dr-workall')?.addEventListener('click', () => { workAll = true; draw() })
+      box.querySelectorAll('[data-workc]').forEach(b => b.addEventListener('click', () => navigate(`/crm/customers?id=${encodeURIComponent(rows[b.dataset.workc].c.id)}`)))
+      box.querySelectorAll('[data-work]').forEach(b => b.addEventListener('click', () => doWork(rows[b.dataset.work])))
+    }
+    draw()
+  }
+  function doWork(r) {
+    const c = r.c, put = (k, v) => { try { sessionStorage.setItem(k, JSON.stringify(v)) } catch { /* เปิดฟอร์มเปล่า */ } }
+    if (r.step === 'book') {
+      const vp = r.app ? null : r.fin ? finPlanFromCustomer(r.fin, c, { today }) : null
+      const pre = r.slip ? slipBookingPrefill(r.slip, c, bookOpts()) : finBookingPrefill(r.app || { ...vp?.app, ...vp?.data }, c, bookOpts())
+      if (!pre) { navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`); return }
+      put(PAPER_BOOKING_KEY, pre); navigate('/crm/bookings?fromDoc=1')
+    } else if (r.step === 'finance' || r.step === 'retry') {
+      put('lamom_finance_prefill', r.pre || finAppPrefillFromDoc(c, '', [])); navigate('/finance/application')
+    } else if (r.step === 'quote') goQuote({ kind: 'new', prefill: { customerId: c.id, customerName: customerFullName(c), phone: c.phone || '', email: c.email || '', lineId: c.lineId || '', interestedModel: carWanted(c) } })
+    else if (r.step === 'docs') copyText(finDocsMissingText(r.miss || [], c.firstName || ''), '📋 คัดลอกแล้ว วางใน LINE ส่งลูกค้าได้เลย')
+    else if (c.phone) callNow([{ c, why: r.text }])
+    else navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`)
   }
   // (v1.0.2752) ⏳ เรื่องจากทีมที่รอผู้จัดการยืนยัน — แตะครั้งเดียว (คิวเดียวกับศูนย์บัญชาการ/กระดิ่ง/LINE)
   let requests = []

@@ -28,7 +28,8 @@ import { custGroupAnswer } from '../src/utils/custGroupAsk.js'
 import { oldCarAnswer } from '../src/utils/oldCarAsk.js'
 import { calledWhoAnswer } from '../src/utils/calledWho.js'
 import { docAskAnswer, idExpAnswer, finDocsWhoAnswer } from '../src/utils/docAsk.js'
-import { DOC_CATEGORIES, NO_KB_CATEGORIES } from '../src/utils/docReader.js'
+import { docWorkAnswer } from '../src/utils/docWork.js'
+import { DOC_CATEGORIES, NO_KB_CATEGORIES, PERSON_CATEGORIES } from '../src/utils/docReader.js'
 import { cancelRisk, cancelRiskText } from '../src/utils/cancelRisk.js'
 import { heuristicScore } from '../src/utils/leadScore.js'
 import { findSeller } from '../src/utils/monthBrief.js'
@@ -111,6 +112,7 @@ export const LINE_OPS = {
   discount: { cols: { bookings: null }, ownerOnly: true, run: (d, o, today) => discountAnswer(d.bookings, { today }) }, // (v1.0.2974)
   discsum: { cols: B, run: (d, o, today) => boss.discSumAnswer(d.bookings, { ...o, today }) }, // (v1.0.2974)
   collectsum: { cols: B, run: (d, o, today) => boss.collectSumAnswer(d.bookings, { ...o, today }) },
+  docwork: { cols: { ...C, bookings: null, ai_documents: null, finance_applications: null, quotations: null }, limit: { ai_documents: 500 }, run: (d, o, today, { mine }) => docWorkAnswer({ docs: d.ai_documents, customers: d.customers, bookings: d.bookings, apps: d.finance_applications, quotations: d.quotations }, { ...o, today, mine: x => mine(x, 'byName'), person: k => PERSON_CATEGORIES.includes(k) }) }, // (v1.0.2988)
   custincome: { cols: C, run: (d, o) => custIncomeAnswer(d.customers, o) }, // (v1.0.2986)
   cartax: { cols: { followups: 'salesperson' }, run: (d, o, today) => carTaxAnswer(d.followups, { today }) }, // (v1.0.2985)
   cardamage: { cols: { ...B, pdi: null }, limit: { pdi: 300 }, run: d => carDamageAnswer(d.pdi, d.bookings) }, // (v1.0.2984)
