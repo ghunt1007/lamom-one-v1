@@ -1,4 +1,5 @@
 import { listDocs, seedDemoData, getSalesData } from '../../core/db.js'
+import { normPayroll } from '../../utils/payrollRecord.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
@@ -133,7 +134,7 @@ export default async function PLPage(container) {
           <!-- OPEX Breakdown -->
           <div class="card" style="padding:20px">
             <div class="dash-h" style="font-weight:700;margin-bottom:4px"><span class="fx-chip fx-chip-sm">💸</span> แยกค่าใช้จ่ายดำเนินงาน</div>
-            <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:10px">จากใบเบิกพนักงานที่อนุมัติแล้ว + เงินสดย่อยที่จ่ายออก (ยังไม่รวมเงินเดือน/ค่าเช่า)</div>
+            <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:10px">จากใบเบิกพนักงานที่อนุมัติแล้ว + เงินสดย่อยที่จ่ายออก + เงินเดือนที่กดจ่ายแล้ว (ยังไม่รวมค่าเช่า/ค่าใช้จ่ายนอกระบบ)</div>
             <div style="font-size:0.88rem;font-weight:700;color:var(--warning);margin-bottom:12px">${formatCurrency(totals.opex)} / ปี</div>
             ${opexCats.length ? opexCats.map(o => `
               <div style="margin-bottom:10px">
@@ -172,7 +173,7 @@ export default async function PLPage(container) {
                   <td class="text-right" style="color:var(--text-muted)">${formatCurrency(r.cogs)}</td>
                   <td class="text-right" style="color:var(--${c.gross>=0?'success':'danger'})">${formatCurrency(c.gross)}</td>
                   <td class="text-right"><span class="badge badge-${c.gross>=0?'success':'danger'}">${c.grossPct}%</span></td>
-                  <td class="text-right" style="color:var(--text-muted)">${formatCurrency(r.opex)}${r.opexActual ? ' <span title="รวมค่าใช้จ่ายที่เบิกผ่านระบบจริง (Petty Cash + เบิกพนักงานที่อนุมัติแล้ว) — ยังไม่รวมเงินเดือน" style="color:var(--success);font-weight:400;font-size:0.62rem">✓ บางส่วน</span>' : ''}</td>
+                  <td class="text-right" style="color:var(--text-muted)">${formatCurrency(r.opex)}${r.opexActual ? ' <span title="รวมค่าใช้จ่ายที่เบิกผ่านระบบจริง (Petty Cash + เบิกพนักงานที่อนุมัติแล้ว + เงินเดือนที่กดจ่ายแล้ว) — ค่าใช้จ่ายอื่นนอกระบบยังไม่รวม" style="color:var(--success);font-weight:400;font-size:0.62rem">✓ บางส่วน</span>' : ''}</td>
                   <td class="text-right" style="color:var(--${c.net>=0?'success':'danger'});font-weight:700">${formatCurrency(c.net)}</td>
                   <td class="text-right"><span class="badge badge-${c.net>=0?'success':'danger'}">${c.netPct}%</span></td>
                 </tr>`
@@ -251,6 +252,17 @@ export default async function PLPage(container) {
       opexByMonth[e.month] = (opexByMonth[e.month] || 0) + e.amt
       byCat[e.label] = (byCat[e.label] || 0) + e.amt
     })
+    // (v1.0.3057) + เงินเดือนที่กดจ่ายแล้ว (ค่าจ้าง + ประกันสังคมส่วนบริษัท) — อ่านไม่ได้ (ไม่มีสิทธิ์) = ข้าม
+    try {
+      const pay = await listDocs('payroll_records', [['month', '>=', `${selectedYear}-01`], ['month', '<=', `${selectedYear}-12`]], 'month', 'asc', 3000)
+      for (const r of pay.filter(x => x && !x.deleted && x.status === 'paid').map(normPayroll)) {
+        if (!r.month.startsWith(selectedYear + '-')) continue
+        const amt = r.base + r.commission + r.bonus + r.ot - r.deductions + r.sso
+        if (!(amt > 0)) continue
+        opexByMonth[r.month] = (opexByMonth[r.month] || 0) + amt
+        byCat['เงินเดือน + ประกันสังคมบริษัท'] = (byCat['เงินเดือน + ประกันสังคมบริษัท'] || 0) + amt
+      }
+    } catch {}
     const catTotal = Object.values(byCat).reduce((a, v) => a + v, 0)
     opexCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([label, amt]) => ({ label, amt, pct: catTotal ? Math.round(amt / catTotal * 100) : 0 }))
     let opexChanged = false

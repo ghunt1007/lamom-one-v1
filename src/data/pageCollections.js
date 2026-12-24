@@ -285,6 +285,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/pl": [
   "expense_claims",
+  "payroll_records",
   "petty_cash"
  ],
  "/finance/payroll": [
