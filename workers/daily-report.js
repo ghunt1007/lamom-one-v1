@@ -177,6 +177,7 @@ import { storyTip, bargainOff } from '../src/utils/storyTips.js'
 import { nameJoinFix, salesPhraseRewrite, isAskingAbout, newCustToday, newCustText, isBankAccountAsk, bankAccountText, isShopLocationAsk, shopLocationText, leadTimeAsk, leadTimeText, withdrawAsk, bookingOpenAsk, isUnhappyStory } from '../src/utils/salesPhrase.js'
 import { parseBookingListSpec } from '../src/utils/bookingQuestions.js'
 import { docAskSpec } from '../src/utils/docAsk.js'
+import { templateDraft } from '../src/utils/draftTemplates.js'
 import { carMatchLine } from '../src/utils/carMatch.js'
 import { custAsk, custAskLine, CUST_ASK_FIELDS, actualPayLine, drivesOf } from '../src/utils/custAsk.js'
 import { prepForQuestion, prepNamedMiss, deliveryPrepMorningLines, deliveryPrepWeekLine, sellerPrepLines, prepBriefLine, prepProgressLine, deliveryPrepText, prepMissingFor, allocatedAgingText, deliveryPrepBySellerText, afterDeliveryText, PREP_STEPS, AFTER_STEPS } from '../src/utils/deliveryPrep.js'
@@ -1780,8 +1781,9 @@ async function handleLineWebhook(request, env, cors) {
           // (v1.0.2916) ลูกค้าถามเรื่องที่ร้านตอบไว้แล้ว → AI ใช้คำตอบของร้าน · AI ล่ม = ส่งคำตอบของร้านตรงๆ
           const said = await faqForDraft(env, accessToken, cmd.text, runQuery, today)
           facts = [...facts, ...said.map(x => `คำตอบของร้าน "${x.q}": ${x.a}`)]
-          const out = await lineDraft(env, cmd.text, { facts, programs, today }) || (said.length ? `สวัสดีครับ ${said[0].a}` : '')
-          reply = out ? [`✍️ ร่างให้แล้ว${c ? ` (ลูกค้า ${custFullName(c)})` : ''} — แตะค้างข้อความล่างเพื่อคัดลอก อ่านก่อนส่งทุกครั้งครับ`, out].join(MSG_SPLIT)
+          const ai = await lineDraft(env, cmd.text, { facts, programs, today }) || (said.length ? `สวัสดีครับ ${said[0].a}` : '')
+          const out = ai || templateDraft(cmd.text, { c }) // (v1.0.2949) AI ไม่ว่าง → ข้อความสำเร็จรูป
+          reply = out ? [`✍️ ${ai ? 'ร่างให้แล้ว' : 'AI ไม่ว่าง ใช้ข้อความสำเร็จรูปให้ก่อน'}${c ? ` (ลูกค้า ${custFullName(c)})` : ''} — แตะค้างข้อความล่างเพื่อคัดลอก อ่านก่อนส่งทุกครั้งครับ`, out].join(MSG_SPLIT)
             : `⚠️ AI ยังร่างให้ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง หรือถาม LAMI ในแอป:\n${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/?lami=${encodeURIComponent(cmd.text.slice(0, 120))}`
         } catch { reply = '⚠️ ร่างข้อความไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true

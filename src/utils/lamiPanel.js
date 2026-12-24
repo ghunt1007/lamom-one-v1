@@ -73,6 +73,8 @@ export function openLamiPanel({ navigate } = {}) {
     // (v1.0.1518) คำอังกฤษปนไทย ("booking today") → ไทยก่อนเข้าตัวตอบทันที · AI ยังได้ข้อความเดิม
     const qRaw = q
     if (!ai) q = (await import('./queryNormalize.js')).normalizeQuery(q)
+    const msgAsk = !ai && (await import('./draftTemplates.js')).isMsgAsk(q) // (v1.0.2949) ขอข้อความส่งลูกค้า → ให้ AI เขียนเลย
+    if (msgAsk) ai = true
     try {
       // (v1.0.1034) "สั่งอะไรได้บ้าง" → ตัวอย่างคำสั่งจากชื่อลูกค้าจริง
       const lc = await import('./lamiCommands.js')
@@ -196,7 +198,7 @@ export function openLamiPanel({ navigate } = {}) {
       // (v1.0.1031) พิมพ์สั่งงาน ("นัดสมชายพรุ่งนี้ 10 โมง", "มานี hot") → การ์ด ✅ ทำเลย ไม่ต้องรอ AI
       if (!custPromise) custPromise = import('./lamiCommandCard.js').then(m => m.visibleCustomersForCommands()).catch(() => [])
       const [{ parseLamiCommand }, card, customers, { todayBangkok }] = await Promise.all([import('./lamiCommands.js'), import('./lamiCommandCard.js'), custPromise, import('./format.js')])
-      const cmds = parseLamiCommand(q, customers, todayBangkok())
+      const cmds = msgAsk ? [] : parseLamiCommand(q, customers, todayBangkok())
       if (cmds.length) {
         history.push({ role: 'user', text: q }, { role: 'lami', text: card.commandIntro(cmds) })
         wait.outerHTML = `<div class="lp-a">${esc(card.commandIntro(cmds))}</div><div class="lp-cmdslot"></div>`
@@ -215,7 +217,16 @@ export function openLamiPanel({ navigate } = {}) {
       body.querySelectorAll('.lp-next .lp-ask').forEach(b => b.addEventListener('click', () => ask(b.dataset.q)))
     } catch (e) {
       const { aiErrorText } = await import('./ai.js').catch(() => ({ aiErrorText: () => 'LAMI ตอบไม่ได้ตอนนี้ ลองใหม่อีกครั้ง' }))
-      wait.outerHTML = `<div class="lp-a lp-err">⚠️ ${esc(aiErrorText(e))}</div>`
+      // (v1.0.2949) ขอร่างข้อความแต่ AI ล่ม → ข้อความสำเร็จรูปที่คัดลอกได้
+      let tpl = ''
+      try {
+        const { isDraftAsk, templateDraft } = await import('./draftTemplates.js')
+        if (isDraftAsk(q)) tpl = templateDraft(q, { c: (await import('./aiActions.js')).mentionedCustomers(q, (await custPromise) || [], 1)[0] || null })
+      } catch { tpl = '' }
+      if (tpl) {
+        wait.outerHTML = `<div class="lp-a">✍️ AI ไม่ว่าง ใช้ข้อความสำเร็จรูปให้ก่อน อ่านก่อนส่งทุกครั้งครับ</div><div class="lp-a">${formatAiText(tpl)}</div><div class="lp-asks"><button class="lp-ask lp-tpl" type="button">📋 คัดลอกส่งลูกค้า</button></div>`
+        ;[...body.querySelectorAll('.lp-tpl')].pop()?.addEventListener('click', () => import('./copyText.js').then(m => m.copyText(tpl, '📋 คัดลอกแล้ว — วางใน LINE ส่งลูกค้าได้เลย')))
+      } else wait.outerHTML = `<div class="lp-a lp-err">⚠️ ${esc(aiErrorText(e))}</div>`
     } finally {
       busy = false
       body.scrollTop = body.scrollHeight
