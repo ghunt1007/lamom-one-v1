@@ -284,6 +284,7 @@ export const PAGE_COLLECTIONS = {
   "petty_cash"
  ],
  "/finance/payroll": [
+  "expense_claims",
   "holidays",
   "leave_requests",
   "offboarding_staff",

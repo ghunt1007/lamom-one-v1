@@ -124,3 +124,18 @@ describe('OT kinds (v1.0.3018)', () => {
     expect(ofm({ name: 'A', month: '2026-12', records: recs })).toMatchObject({ hours: 12, pay: 300 + 800 + 600 })
   })
 })
+
+import { claimsForMonth } from './payrollAuto.js'
+describe('expense claims with salary (v1.0.3019)', () => {
+  it('approved unpaid up to month end + already paid via this month', () => {
+    const claims = [
+      { id: 'a', staffName: 'วิภา ทดสอบ', amount: 850, date: '2026-12-20', status: 'approved' },
+      { id: 'b', staffName: 'วิภา ทดสอบ', amount: 400, date: '2026-12-21', status: 'pending' },
+      { id: 'c', staffName: 'วิภา ทดสอบ', amount: 100, date: '2026-11-01', status: 'paid', payrollMonth: '2026-12' },
+      { id: 'd', staffName: 'วิภา ทดสอบ', amount: 300, date: '2027-01-02', status: 'approved' },
+      { id: 'e', staffName: 'คนอื่น', amount: 999, date: '2026-12-01', status: 'approved' },
+      { id: 'f', staffName: 'วิภา ทดสอบ', amount: 50, date: '2026-10-01', status: 'paid', paidDate: '2026-10-05' },
+    ]
+    expect(claimsForMonth({ name: 'วิภา ทดสอบ', month: '2026-12', claims })).toEqual({ total: 950, items: [{ id: 'a', amount: 850, already: false }, { id: 'c', amount: 100, already: true }] })
+  })
+})
