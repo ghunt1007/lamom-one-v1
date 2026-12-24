@@ -1348,7 +1348,7 @@ export default async function DocReaderPage(container) {
       if (saved.failed.length) saved.lines.push(`<span style="color:var(--warning);font-weight:700">⚠️ บันทึกไม่สำเร็จ: ${saved.failed.map(esc).join(' · ')}</span> ${asked.length ? ' — ลองใหม่อีกครั้ง หรือให้ผู้จัดการทำให้' : ' <button class="btn btn-secondary btn-sm" data-act="retry-save">🔁 บันทึกใหม่ทั้งใบ</button>'}`)
       if (!saved.lines.length) saved.lines.push('📚 เก็บสรุปไว้ในประวัติเอกสารด้านล่าง')
       if (r.links?.length && !it.plan.links && !saved.links?.length) for (const w of [...new Set((it.lplan?.blocked || []).map(b => b.why))].slice(0, 3)) saved.lines.push(`⚠️ ยังไม่ได้เข้าหน้างาน: ${esc(w)}`) // (v1.0.2937)
-      if (PERSON_CATEGORIES.includes(r.category) && !saved.customerId && !saved.needOk.length) saved.loose = !!it.histId, saved.lines.push(`👤 ยังไม่รู้ว่าเป็นของลูกค้าคนไหน${it.histId ? ' — บอกตรงนี้ได้เลย ระบบลงข้อมูลให้ครบทุกที่' : ''}`)
+      if (PERSON_CATEGORIES.includes(r.category) && !saved.customerId && !saved.needOk.length) saved.loose = !!it.histId, saved.lines.push(`👤 ยังไม่รู้ว่าเป็นของลูกค้าคนไหน${r.customer?.name ? ` (ในเอกสารชื่อ ${esc(r.customer.name)})` : ''}${it.histId ? ` — บอกตรงนี้ได้เลย ระบบลงข้อมูลให้ครบทุกที่${r.customer?.name ? ' · พิมพ์เบอร์ใหม่ = เพิ่มเป็นลูกค้าใหม่' : ''}` : ''}`)
       // (v1.0.2921) ขายต่อได้ทันที: รถเทิร์น/ทดลองขับ/เอกสารลูกค้า → ใบเสนอราคา (มีใบจองค้างอยู่แล้ว = ไม่ชวน)
       if (saved.customerId && QUOTE_NEXT_CATS.includes(r.category) && !saved.other) {
         try { saved.quoteNext = await quoteNextFor(r, saved.customerId, tiRows) } catch { /* แค่ไม่มีปุ่มลัด */ }
@@ -2289,6 +2289,20 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     if (!h || (k.length < 2 && !cid)) { showToast('❗ พิมพ์ชื่อหรือเบอร์ลูกค้าก่อน', 'error'); return }
     const all = await loadCustomers(), flat = c => custLine(c).replace(/\s+/g, '').toLowerCase()
     const hit = all.filter(c => (cid ? c.id === cid : flat(c) === k)), some = hit.length ? hit : all.filter(c => (dg.length >= 6 ? String(c.phone || '').replace(/\D/g, '').includes(dg) : flat(c).includes(k)))
+    // (v1.0.2980) เอกสารมีชื่อ แต่ยังไม่มีลูกค้าคนนี้ + พิมพ์เบอร์ใหม่ → เพิ่มลูกค้าแล้วลงข้อมูลให้ครบในครั้งเดียว
+    if (!some.length && h.pending?.customer?.name && /^0?[689]\d{8}$/.test(dg)) {
+      const phone = dg.length === 9 ? '0' + dg : dg, nc = docNewCustomer({ ...resultFromHistory(h), customer: { ...h.pending.customer, phone } }, null)
+      if (nc) {
+        if (!await confirmDialog({ title: '➕ เพิ่มลูกค้าใหม่', message: `ยังไม่มีเบอร์ ${esc(phone)} ในระบบ<br>เพิ่ม <b>${esc(nc.name)}</b> เป็นลูกค้าใหม่ แล้วใส่เอกสารนี้ในแฟ้มเลยไหม`, confirmText: '➕ เพิ่มและใส่แฟ้ม' })) return
+        if (btn) btn.disabled = true
+        items = items.filter(x => x.histId !== h.id)
+        h.status = 'read'
+        await reopenHistory(h)
+        const it = items.find(x => x.histId === h.id)
+        if (it) { it.res.customer.phone = phone; it.cust = { best: null, candidates: [], sure: false }; it.custId = ''; it.newCust = nc; it.plan.newCust = true; await saveItem(it); return }
+        h.status = 'saved'; if (btn) btn.disabled = false
+      }
+    }
     if (some.length !== 1) { showToast(some.length ? `มี ${some.length} คนที่ตรง เลือกจากรายการหรือพิมพ์เบอร์` : '🔍 ไม่พบลูกค้าคนนี้', 'error'); return }
     const c = some[0], name = [c.firstName, c.lastName].filter(Boolean).join(' ')
     if (btn) btn.disabled = true
