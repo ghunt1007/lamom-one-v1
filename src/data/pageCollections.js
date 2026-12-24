@@ -1,6 +1,7 @@
 // สร้างอัตโนมัติจาก scripts/gen-page-collections.mjs — ห้ามแก้มือ
 export const PAGE_COLLECTIONS = {
  "/": [
+  "appointments",
   "bookings",
   "compliance_events",
   "customers",
