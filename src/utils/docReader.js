@@ -337,7 +337,7 @@ export function docReaderPrompt({ today = '', fileName = '', hint = '', shop = '
 - "booking_list" ตาราง/รายงานรายการจองรถของลูกค้าหลายคน (แต่ละแถวเป็นลูกค้าที่จองแล้ว: ชื่อ เลขใบจอง รุ่น วันที่จอง สถานะ อาจมีเลขตัวถัง) รวมรูปแคปหน้าจอระบบจองของแบรนด์ — ถ้าจุดประสงค์คือนัดวันรับรถให้เป็น delivery_plan ถ้าเป็นรายการรถที่ไม่มีชื่อลูกค้าให้เป็น stock_list
 - "finance_list" สรุป/รายงาน/ข้อความแจ้งผลพิจารณาสินเชื่อของลูกค้าตั้งแต่ 2 คนขึ้นไปในเอกสารเดียว (ชื่อลูกค้าคู่กับผล อนุมัติ/ไม่ผ่าน/รอผล) — คนเดียวให้เป็น finance_result
 - "finance_payout" ใบแจ้งโอนเงิน/รายงานจ่ายเงินค่ารถจากธนาคารหรือไฟแนนซ์เข้าบัญชีร้าน (ค่ารถของลูกค้าที่จัดไฟแนนซ์ คันเดียวหรือหลายคัน มีชื่อผู้เช่าซื้อ/เลขถัง/เลขสัญญาคู่กับยอดที่โอน) — สลิปที่ลูกค้าโอนเองให้เป็น payment_slip ถ้าเป็นการแจ้งผลอนุมัติที่ยังไม่โอนเงินให้เป็น finance_result หรือ finance_list
-- "stock_list" ใบแจ้งรถเข้า/ใบส่งรถ/รายการรถจากแบรนด์หรือคลัง (allocation, delivery note) ที่มีรุ่น สี เลขตัวถัง (VIN) หลายคัน
+- "stock_list" ใบแจ้งรถเข้า/ใบส่งรถ/รายการรถจากแบรนด์หรือคลัง (allocation, delivery note) หรือใบรับรถจากรถเทรลเลอร์ที่วงรอย/ของขาดไว้ ที่มีรุ่น สี เลขตัวถัง (VIN) ของรถที่ส่งมาให้โชว์รูม
 - "sales_target" เป้าขาย/เป้ายอดจอง-ส่งมอบที่แบรนด์หรือบริษัทกำหนดให้โชว์รูม (รายเดือน/ไตรมาส/ทั้งปี) — ไม่ใช่แคมเปญ
 - "commission_list" ใบแจ้ง/ตาราง "ค่าคอมมิชชั่นการขายรถ" ของเซลส์ในร้านเรา แยกรายคันหรือรายลูกค้า — ไม่ใช่สลิปเงินเดือนของลูกค้า (นั่นคือ customer_doc) และไม่ใช่ประกาศอัตราค่าคอม (นั่นคือ commission_rule)
 - "receipt" ใบเสร็จ/ใบกำกับภาษีของที่ร้านเราหรือพนักงานเป็นคนจ่าย (น้ำมัน อาหาร ของใช้ ฯลฯ) — ใบเสร็จที่ร้านเราออกให้ลูกค้าใช้ shop_receipt — ยังไม่ได้จ่ายให้เป็น vendor_bill
@@ -359,7 +359,7 @@ financeCo, rates [{"down":ดาวน์%,"months":งวด,"rate":ดอก�
 ดอกเบี้ยหลายแบบของไฟแนนซ์เดียวกันในแคมเปญเดียวกัน = 1 รายการที่มีหลายแถวใน rates
 
 4) ถ้า category เป็น customer_doc ให้ใส่ customer:
-{"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท, รายงานเครดิตบูโร"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข,"debt":ยอดผ่อนหนี้เดิมรวมต่อเดือนตัวเลข (เงินกู้/สหกรณ์/กยศ. ที่หักในสลิป รายการผ่อนประจำใน Statement หรือค่างวดในรายงานเครดิตบูโร ไม่รวมภาษี ประกันสังคม และกองทุนสำรองเลี้ยงชีพ) ไม่เห็นให้ 0,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด","birthDate":"วันเกิด YYYY-MM-DD (ค.ศ.) ถ้ามีในบัตรประชาชน/ใบขับขี่","licenseExpiry":"วันหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะเมื่อเป็นใบขับขี่","idExpiry":"วันบัตรหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะบัตรประชาชน (บัตรตลอดชีพ ใส่ \"lifetime\")"}
+{"name":"ชื่อ นามสกุล (ไม่ต้องมีคำนำหน้า)","phone":"เบอร์ถ้ามี","docTypes":["ประเภทเอกสาร เช่น บัตรประชาชน, ทะเบียนบ้าน, สลิปเงินเดือน, Statement, หนังสือรับรองบริษัท, ทะเบียนพาณิชย์, ภ.พ.20, 50 ทวิ, สัญญาจ้าง, ทะเบียนเกษตรกร, โฉนดที่ดิน, หนังสือยินยอมคู่สมรส, ใบอนุญาตทำงาน, รายงานเครดิตบูโร"],"occupation":"อาชีพถ้ารู้","income":รายได้ต่อเดือนตัวเลข (50 ทวิที่เป็นยอดทั้งปีให้หาร 12 · งบการเงิน/ภ.พ.30 เป็นยอดของกิจการ ให้ใส่ 0),"debt":ยอดผ่อนหนี้เดิมรวมต่อเดือนตัวเลข (เงินกู้/สหกรณ์/กยศ. ที่หักในสลิป รายการผ่อนประจำใน Statement หรือค่างวดในรายงานเครดิตบูโร ไม่รวมภาษี ประกันสังคม และกองทุนสำรองเลี้ยงชีพ) ไม่เห็นให้ 0,"employer":"ที่ทำงานถ้ามี","province":"จังหวัด","birthDate":"วันเกิด YYYY-MM-DD (ค.ศ.) ถ้ามีในบัตรประชาชน/ใบขับขี่","licenseExpiry":"วันหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะเมื่อเป็นใบขับขี่","idExpiry":"วันบัตรหมดอายุ YYYY-MM-DD (ค.ศ.) เฉพาะบัตรประชาชน (บัตรตลอดชีพ ใส่ \"lifetime\")"}
 5) ถ้า category เป็น rival_quote ให้ใส่ rival:
 {"dealer":"ชื่อโชว์รูม/ดีลเลอร์","brand":"ยี่ห้อ","model":"รุ่น+รุ่นย่อย","price":ราคารถ,"discount":ส่วนลดเงินสดรวม,"gifts":["ของแถม"],"down":เงินดาวน์บาท,"downPct":ดาวน์%,"months":งวด,"rate":ดอกเบี้ย%ต่อปี,"monthly":ค่างวดต่อเดือน,"validTo":"YYYY-MM-DD"}
 และ customer = {"name":"ชื่อลูกค้าที่ระบุในใบ","phone":"เบอร์ถ้ามี","docTypes":["ใบเสนอราคาร้านอื่น"]} ถ้ามีชื่อลูกค้า (ไม่มีให้ null)
@@ -397,7 +397,7 @@ ${COMPLAINT_PROMPT}
 14.5) ถ้า category เป็น finance_list ให้ใส่ cars = [{"custName":"ชื่อลูกค้า/ผู้กู้","phone":"เบอร์ถ้ามี","result":"approved" | "rejected" | "conditional" | "pending","bank":"ธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"down":เงินดาวน์บาท,"months":งวด,"rate":ดอกเบี้ย%,"monthly":ค่างวด,"conditions":"เงื่อนไขถ้ามี","reason":"เหตุผลที่ไม่ผ่านถ้ามี"}] ทุกคน (ช่องที่ไม่มีให้ว่าง ห้ามเดา)
 14.6) ถ้า category เป็น finance_payout ให้ใส่ cars = [{"custName":"ชื่อลูกค้า/ผู้เช่าซื้อ","bookingNo":"เลขใบจองถ้ามี","vin":"เลขตัวถังถ้ามี","bank":"ธนาคาร/ไฟแนนซ์","loanAmount":ยอดจัด,"amount":ยอดสุทธิที่โอนเข้าร้านของคันนี้,"date":"YYYY-MM-DD วันที่โอน","ref":"เลขสัญญา/เลขอ้างอิง","note":"รายการที่หัก สั้นๆ เช่น หักค่าประกัน"}] ทุกคัน ไม่รวมแถวผลรวม (ช่องที่ไม่มีให้ว่าง ห้ามเดา)
 14.4) ถ้า category เป็น commission_list ให้ใส่ cars = [{"custName":"ชื่อลูกค้า","bookingNo":"เลขใบจองถ้ามี","vin":"เลขตัวถังถ้ามี","model":"รุ่น","sales":"ชื่อเซลส์","amount":เงินที่เซลส์ได้จากคันนี้ (บาท ก่อนหักภาษี),"month":"YYYY-MM เดือนของค่าคอม"}] ทุกแถว ไม่รวมแถวผลรวม
-14) ถ้า category เป็น stock_list ให้ใส่ cars = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","vin":"เลขตัวถัง","eta":"YYYY-MM-DD วันที่รถจะถึง/ถึงแล้ว","arrived":true ถ้าเอกสารบอกว่ารถถึงแล้ว}] ทุกคัน (สูงสุด 80)
+14) ถ้า category เป็น stock_list ให้ใส่ cars = [{"brand":"ยี่ห้อ","model":"รุ่น","variant":"รุ่นย่อย","color":"สี","vin":"เลขตัวถัง","eta":"YYYY-MM-DD วันที่รถจะถึง/ถึงแล้ว","arrived":true ถ้าเอกสารบอกว่ารถถึงแล้ว,"damage":["รอย/ของขาดของคันนั้นที่เขียนหรือวงไว้ในใบส่งรถ เช่น รอยขีดข่วนกันชนหน้าซ้าย, ขาดกุญแจสำรอง (ไม่มีให้เป็น [])"]}] ทุกคัน (สูงสุด 80)
 15) ถ้า category เป็น sales_target ให้ใส่ target:
 {"year":ปี ค.ศ.,"months":[{"month":1-12,"units":เป้าคัน,"amount":เป้ายอดเงินบาทถ้ามี}],"total":เป้าคันทั้งปีถ้าเอกสารให้แค่ยอดรวม,"byModel":[{"model":"รุ่น","units":คัน}],"kind":"retail" (ส่งมอบ/ขายปลีก) | "booking" (ยอดจอง) | "wholesale" (สั่งรถจากแบรนด์)}
 ใส่เฉพาะเดือนที่มีตัวเลขในเอกสาร (ไตรมาส = แบ่ง 3 เดือนเท่าๆ กันได้ถ้าเอกสารไม่ได้แยก)
@@ -588,7 +588,7 @@ export function parseDocReply(text, { shop = '' } = {}) {
   let cars = []
   if (category === 'stock_list' && Array.isArray(raw.cars)) {
     const seen = new Set()
-    cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand).slice(0, 30), model: str(x.model).slice(0, 60), variant: str(x.variant).slice(0, 60), color: str(x.color).slice(0, 40), vin: vinK(str(x.vin)).slice(0, 17), eta: ymd(x.eta), arrived: looseYes(x.arrived) }))
+    cars = raw.cars.filter(x => x && typeof x === 'object').map(x => ({ brand: str(x.brand).slice(0, 30), model: str(x.model).slice(0, 60), variant: str(x.variant).slice(0, 60), color: str(x.color).slice(0, 40), vin: vinK(str(x.vin)).slice(0, 17), eta: ymd(x.eta), arrived: looseYes(x.arrived), ...(d => d.length ? { damage: d } : {})(cleanDamage(x.damage)) }))
       .filter(x => (x.model || x.vin) && (!x.vin || !seen.has(x.vin)) && (x.vin ? seen.add(x.vin) : true)).slice(0, raw.table === true ? 500 : 80)
   }
   // (v1.0.2737) 🗓️ ตารางนัดส่งมอบ (ใช้ช่อง cars)
@@ -1721,6 +1721,30 @@ export function receiptLine(rc) {
   return `🧾 ${[rc.vendor, rc.what].filter(Boolean).join(' · ') || 'ใบเสร็จ'}${rc.amount ? ` · ${rc.amount.toLocaleString('en-US')} บาท` : ''}${rc.date ? ` · ${dmy(rc.date)}` : ''}${rc.vat ? ' · ใบกำกับภาษีเต็มรูป' : ''}`
 }
 
+// (v1.0.2984) รอย/ของขาดในใบส่งรถ — "ไม่มี" "ปกติ" "ครบ" ไม่ใช่รอย
+export function cleanDamage(v) {
+  const list = Array.isArray(v) ? v : String(v || '').split(/[,;\n]/)
+  return [...new Set(list.map(x => String(typeof x === 'string' ? x : '').replace(/\s+/g, ' ').trim().slice(0, 100))
+    .filter(x => x.length > 2 && !/^(?:ไม่มี(?:รอย|ตำหนิ|ความเสียหาย|ของขาด)?|ไม่พบ.*|ปกติ|สภาพ(?:ดี|ปกติ|สมบูรณ์).*|เรียบร้อย(?:ดี)?|ครบ(?:ถ้วน)?|none|ok|good|n\/?a|null)$/i.test(x)))].slice(0, 20)
+}
+// รถที่มีรอย → ใบตรวจ PDI (เลขถังเดิมที่มีใบอยู่แล้ว: เติมรอยที่ยังไม่มี · ผ่านไปแล้วไม่แตะ)
+export function damagePlan(cars = [], pdis = [], { today = '' } = {}) {
+  const add = [], upd = []
+  for (const c of cars) {
+    if (!c?.damage?.length || String(c.vin || '').length < 6) continue
+    const o = (pdis || []).find(p => p && !p.deleted && p.status !== 'cancelled' && vinK(p.vin || '').slice(-8) === c.vin.slice(-8))
+    if (!o) add.push({ vehicleId: '', brand: c.brand || '', model: c.model || '', color: c.color || '', vin: c.vin, techName: '', status: 'inprogress', checks: {}, defects: c.damage, startDate: today, notes: 'รอย/ของขาดจากใบส่งรถ (AI อ่าน) — ตรวจกับรถจริงแล้วแจ้งบริษัทขนส่ง' })
+    else if (o.status !== 'passed') { const d = [...new Set([...(o.defects || []), ...c.damage])]; if (d.length > (o.defects || []).length) upd.push({ id: o.id, defects: d, before: o.defects || [] }) }
+  }
+  return { add, upd }
+}
+export function damageLines(cars = [], matches = []) {
+  const bad = cars.filter(c => c.damage?.length)
+  if (!bad.length) return []
+  const who = c => { const m = matches.find(m => m.car === c || (c.vin && m.car.vin === c.vin)); return m ? ` — รถที่คุณ${String(m.booking.custName || 'ลูกค้า').trim().replace(/^คุณ\s*/, '')} รออยู่` : '' }
+  return [`⚠️ มีรอย/ของขาด ${bad.length} คัน:`, ...bad.slice(0, 10).map(c => `• ${stockCarText(c)}: ${c.damage.join(', ')}${who(c)}`), ...(bad.length > 10 ? [`…อีก ${bad.length - 10} คัน`] : []), '📸 ถ่ายรูปรอย ให้คนขับเซ็นรับทราบในใบส่งรถ แล้วแจ้งบริษัทขนส่ง']
+}
+
 // (v1.0.2637) 🚚 ใบแจ้งรถเข้า → รถคันไหนตรงกับลูกค้าที่จองรอ (รุ่น+สี · จองก่อนได้ก่อน) + คันไหนยังไม่อยู่ในรายการรถเข้า/สต็อก
 // ไม่ผูกเลขตัวถังกับใบจองเอง — แจ้งเซลส์ให้ใส่เอง (เหมือนหน้าตารางสีรถ)
 export function stockListPlan(cars = [], { bookings = [], vehicles = [], receiving = [] } = {}) {
@@ -1752,18 +1776,19 @@ export function stockListLines(plan, cars = []) {
   else out.push('ไม่มีคันที่ตรงกับลูกค้าที่จองรอรถ (รุ่น+สี)')
   if (plan.fresh.length) out.push(`➕ ยังไม่อยู่ในรายการรถเข้า ${plan.fresh.length} คัน`)
   if (plan.odd?.length) out.push(`🔎 เลขถังอาจอ่านเพี้ยน ${plan.odd.length} คัน เทียบกับเอกสารก่อนใช้: ${plan.odd.slice(0, 5).map(c => c.vin).join(', ')}`)
+  out.push(...damageLines(cars, plan.matches))
   return out
 }
 // รถที่ยังไม่อยู่ในระบบ → รายการรถเข้า (vehicle_receiving) สถานะ กำลังขนส่ง/ถึงแล้ว รอตรวจ PDI
 export function receivingRows(fresh = [], { today = '', supplier = '' } = {}) {
   return fresh.map(c => ({ orderId: '', brand: c.brand || '', model: c.model || '', variant: c.variant || '', color: c.color || '', year: Number(today.slice(0, 4)) || new Date().getFullYear(), vin: c.vin || '', cost: 0, supplier: String(supplier || '').slice(0, 60),
     status: c.arrived ? 'arrived' : 'transit', eta: c.eta || '', arrivedDate: c.arrived ? (c.eta && c.eta <= today ? c.eta : today) : null, stockedDate: null, pdiStatus: 'pending', branch: 'สาขาหลัก',
-    checklist: { exterior: false, interior: false, mechanical: false, documents: false, keys: false }, source: 'ai-doc' }))
+    checklist: { exterior: false, interior: false, mechanical: false, documents: false, keys: false }, ...(c.damage?.length ? { damage: c.damage } : {}), source: 'ai-doc' }))
 }
 // ข้อความแจ้งเซลส์ทีละคน
 export function stockMatchNotice(m) {
   const b = m.booking, c = m.car
-  return { title: `🚚 รถของ ${String(b.custName || 'ลูกค้า').trim()} ${c.arrived ? 'มาถึงแล้ว' : 'กำลังมา'}`, body: `${stockCarText(c)}${c.arrived ? '' : c.eta ? ` · คาดว่าถึง ${dmy(c.eta)}` : ''} — ตรงกับใบจอง ${b.bookingNo || ''} (จองก่อนได้ก่อน) ใส่เลขตัวถังในใบจอง/Sheet แล้วแจ้งลูกค้าได้เลย`.trim() }
+  return { title: `🚚 รถของ ${String(b.custName || 'ลูกค้า').trim()} ${c.arrived ? 'มาถึงแล้ว' : 'กำลังมา'}`, body: `${stockCarText(c)}${c.arrived ? '' : c.eta ? ` · คาดว่าถึง ${dmy(c.eta)}` : ''} — ตรงกับใบจอง ${b.bookingNo || ''} (จองก่อนได้ก่อน) ${c.damage?.length ? `⚠️ ใบส่งรถมีรอย/ของขาด: ${c.damage.join(', ')} — แก้ให้เสร็จก่อนนัดลูกค้ามารับ` : 'ใส่เลขตัวถังในใบจอง/Sheet แล้วแจ้งลูกค้าได้เลย'}`.trim() }
 }
 
 // (v1.0.2638) คนอื่นบันทึกเอกสารลงแฟ้มลูกค้าของเรา (เช่น แอดมินรับสลิป/ผลไฟแนนซ์) → แจ้งเซลส์ผู้ดูแล

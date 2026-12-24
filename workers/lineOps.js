@@ -7,6 +7,7 @@ import { waitFins, waitSlipList } from '../src/utils/docWait.js'
 import { signDayAnswer } from '../src/utils/signDay.js'
 import { finDayAnswer } from '../src/utils/finDay.js'
 import { discountAnswer } from '../src/utils/discountWatch.js'
+import { carDamageAnswer, monthVsAnswer, depSumAnswer } from '../src/utils/monthVs.js'
 import { condFinAnswer } from '../src/utils/finCond.js'
 import * as boss from '../src/utils/bossAsk.js'
 import * as look from '../src/utils/shopLook.js'
@@ -109,6 +110,9 @@ export const LINE_OPS = {
   discount: { cols: { bookings: null }, ownerOnly: true, run: (d, o, today) => discountAnswer(d.bookings, { today }) }, // (v1.0.2974)
   discsum: { cols: B, run: (d, o, today) => boss.discSumAnswer(d.bookings, { ...o, today }) }, // (v1.0.2974)
   collectsum: { cols: B, run: (d, o, today) => boss.collectSumAnswer(d.bookings, { ...o, today }) },
+  cardamage: { cols: { ...B, pdi: null }, limit: { pdi: 300 }, run: d => carDamageAnswer(d.pdi, d.bookings) }, // (v1.0.2984)
+  monthvs: { cols: { ...B, ...C }, run: (d, o, today) => monthVsAnswer(d.bookings, d.customers, { today }) },
+  depsum: { cols: B, run: (d, o, today) => depSumAnswer(d.bookings, { ...o, today }) },
   condfin: { cols: { ...C, finance_applications: 'salesperson', ai_documents: null, customer_notes: null }, limit: { ai_documents: 500, customer_notes: 1500 }, run: (d, o) => condFinAnswer(o, { apps: d.finance_applications, docs: d.ai_documents, notes: d.customer_notes, customers: d.customers }) }, // (v1.0.2983)
   shortloan: { cols: { ...B, finance_applications: 'salesperson' }, run: (d, o, today) => boss.shortLoanAnswer(d.finance_applications, d.bookings, { today }) }, // (v1.0.2981)
   modelsales: { cols: B, run: (d, o, today) => boss.modelSalesAnswer(d.bookings, { ...o, today }) },

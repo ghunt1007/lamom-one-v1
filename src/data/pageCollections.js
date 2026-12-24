@@ -1024,6 +1024,7 @@ export const PAGE_COLLECTIONS = {
   "insurance_renewals",
   "kb_articles",
   "marketing_events",
+  "pdi",
   "quotations",
   "sales_budgets",
   "sales_programs",
