@@ -1624,7 +1624,15 @@ async function handleLineWebhook(request, env, cors) {
               runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'startDate', 'status', 'ssoInAt', 'deleted']).catch(() => []),
               runQuery(env, accessToken, 'offboarding_staff', null, null, 300, ['name', 'lastDay', 'ssoOutAt', 'deleted']).catch(() => []),
             ])
-            reply = clipLine(hrDueText({ staff: staff || [], offboard: offboard || [], today }) + appPageLine(env, '/hr', 'ดูในแอป'))
+            const ym = today.slice(0, 7), [yy, mm] = ym.split('-').map(Number)
+            const pm = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, '0')}`
+            const [r1, r2, cfg] = await Promise.all([
+              runQuery(env, accessToken, 'payroll_records', null, null, 1000, ['staffId', 'month', 'status', 'deleted'], ['month', pm]).catch(() => []),
+              runQuery(env, accessToken, 'payroll_records', null, null, 1000, ['staffId', 'month', 'status', 'deleted'], ['month', ym]).catch(() => []),
+              readSettingsDoc(env, accessToken, 'payroll').catch(() => null),
+            ])
+            const payDue = payrollDue({ staff: staff || [], records: [...(r1 || []), ...(r2 || [])], today, payDay: cfg?.payDay || 'last' })
+            reply = clipLine(hrDueText({ staff: staff || [], offboard: offboard || [], today, payDue }) + appPageLine(env, '/hr', 'ดูในแอป'))
           } else {
             const [staff, leaves, policy] = await Promise.all([
               runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'startDate', 'status', 'deleted']),

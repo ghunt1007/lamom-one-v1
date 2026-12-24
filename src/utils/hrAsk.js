@@ -5,6 +5,7 @@ import { upcomingDeadlines, dmyTh } from './taxDeadlines.js'
 import { leaveBalance, staffName } from './leavePolicy.js'
 import { ssoRegList } from './ssoReg.js'
 import { probationList } from './probation.js'
+import { payDueText } from './payDue.js'
 
 const z = t => String(t || '').replace(/\s+/g, '').replace(/(?:ครับ|ค่ะ|คะ|จ้า|นะ)+$/, '')
 
@@ -52,12 +53,14 @@ export function isHrDueAsk(t = '') {
     || /^(?:ใคร|มีใคร)(?:ใกล้)?(?:ครบ|หมด)(?:ทดลองงาน|โปร)(?:บ้าง)?$/.test(s)
 }
 
-export function hrDueText({ staff = [], offboard = [], today = '' } = {}) {
+// payDue = ผลจาก payrollDue() (ถ้ามี) — ใกล้/เลยวันจ่ายแต่ยังกดจ่ายไม่ครบ
+export function hrDueText({ staff = [], offboard = [], today = '', payDue = null } = {}) {
   const dmy = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
   const sso = ssoRegList({ staff, offboard, today })
   const pro = probationList(staff, today, 45)
-  if (!sso.length && !pro.length) return '✅ ตอนนี้ไม่มีงานแจ้งประกันสังคม และไม่มีพนักงานทดลองงานใกล้ครบ 120 วัน'
+  if (!sso.length && !pro.length && !payDue) return '✅ ตอนนี้ไม่มีงานแจ้งประกันสังคม ไม่มีพนักงานทดลองงานใกล้ครบ 120 วัน และไม่มีเงินเดือนค้างกดจ่าย'
   const out = ['👥 งาน HR ที่ต้องทำ']
+  if (payDue) out.push(payDueText(payDue) + (payDue.unpaid.length <= 6 ? `\n• ${payDue.unpaid.join(', ')}` : ''))
   if (sso.length) out.push('🛡 แจ้งประกันสังคม', ...sso.map(x => `• ${x.kind === 'in' ? 'แจ้งเข้า สปส.1-03' : 'แจ้งออก สปส.6-09'} ${x.name} — ${x.daysLeft < 0 ? `เลยกำหนด ${-x.daysLeft} วัน` : `ภายใน ${dmy(x.due)}`}`))
   if (pro.length) out.push('⏳ ทดลองงาน (เลิกจ้างหลังครบ 120 วันต้องจ่ายค่าชดเชย)', ...pro.map(x => `• ${x.name} — ครบ 120 วัน ${dmy(x.day120)}${x.passed120 ? ' (ครบแล้ว ยังไม่บรรจุ)' : x.leftDecide < 0 ? ' (เลยเวลาบอกล่วงหน้าแล้ว)' : ` · ตัดสินใจภายใน ${dmy(x.decideBy)}`}`))
   return out.join('\n')
