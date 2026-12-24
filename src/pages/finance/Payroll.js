@@ -492,7 +492,7 @@ export default async function PayrollPage(container) {
     if (!box) return
     if (!f.count) { box.innerHTML = `<div class="empty-state" style="padding:24px 10px"><div class="empty-icon">📭</div><div class="empty-title">เดือนนี้ยังไม่มีรายการที่กด "💳 จ่าย"</div><div class="empty-desc">กดจ่ายเงินเดือนก่อน แล้วค่อยเปิดหน้านี้</div></div>`; return }
     const money = v => formatCurrency(v)
-    const warn = (list, what) => list.length ? `<div style="font-size:0.8rem;color:var(--warning);margin-top:6px">⚠️ ยังไม่มี${what} ${list.length} คน: ${list.slice(0, 6).map(escHtml).join(', ')}${list.length > 6 ? ' …' : ''} (กรอกที่หน้าพนักงาน)</div>` : ''
+    const warn = (list, what) => list.length ? `<div style="font-size:0.8rem;color:var(--warning);margin-top:6px">⚠️ ยังไม่มี${what} ${list.length} คน: ${list.slice(0, 6).map(escHtml).join(', ')}${list.length > 6 ? ' …' : ''} (หน้าพนักงาน › 📥 กรอกจาก Excel กรอกทีเดียวทุกคน)</div>` : ''
     box.innerHTML = `
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px">
         <div class="card" style="padding:10px"><div style="font-size:0.75rem;color:var(--text-muted)">ภ.ง.ด.1 · ยื่นภายใน ${f.due.pnd1} (ออนไลน์ ${f.due.pnd1Online})</div><div style="font-weight:700">ภาษี ${money(f.totals.tax)}</div><div style="font-size:0.75rem;color:var(--text-muted)">เงินได้ ${money(f.totals.income)} · ${f.count} คน</div></div>
