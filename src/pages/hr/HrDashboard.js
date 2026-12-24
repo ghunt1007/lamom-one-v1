@@ -2,6 +2,7 @@ import { listLive, seedDemoData, updateDocData, readDoc } from '../../core/db.js
 import { payrollDue, payDueText } from '../../utils/payDue.js'
 import { staffGaps } from '../../utils/staffGaps.js'
 import { staffDocsDue } from '../../utils/staffDocsDue.js'
+import { staffDates, staffDateText } from '../../utils/staffDates.js'
 import { ssoRegList } from '../../utils/ssoReg.js'
 import { probationList } from '../../utils/probation.js'
 import { showToast } from '../../core/store.js'
@@ -82,7 +83,7 @@ export default async function HrDashboard(container) {
 
   if (container.__routerGen !== myGen) return
 
-  let staff = [], leaves = [], payrollRecs = [], offboard = [], payCfg = null, gapInfo = null, staffDocs = []
+  let staff = [], leaves = [], payrollRecs = [], offboard = [], payCfg = null, gapInfo = null, staffDocs = [], piiMap = {}
   const thisMonth = todayBangkok().slice(0, 7)
   const lastMonth = (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(thisMonth.split('-').map(Number))
   try {
@@ -95,7 +96,7 @@ export default async function HrDashboard(container) {
     staffDocs = await listLive('staff_documents', companyScopeFilters(), 'uploaded', 'desc', 300).catch(() => [])
     try {
       const pii = await listLive('staff_pii', companyScopeFilters(), 'updatedAt', 'desc', 500)
-      const pm = Object.fromEntries((pii || []).map(d => [d.id, d]))
+      const pm = piiMap = Object.fromEntries((pii || []).map(d => [d.id, d]))
       gapInfo = staffGaps(staff.filter(x => !x.deleted).map(x => ({ ...x, nationalId: pm[x.id]?.nationalId, bankAccount: pm[x.id]?.bankAccount })), true)
     } catch { gapInfo = staffGaps(staff.filter(x => !x.deleted), false) }
     offboard = await listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200).catch(() => [])
@@ -140,6 +141,8 @@ export default async function HrDashboard(container) {
       if (r.expired.length || r.soon.length) alerts.push({ type: r.expired.length ? 'danger' : 'warning', icon: '📁', nav: '/hr/documents', msg: `เอกสารพนักงาน${r.expired.length ? ` หมดอายุแล้ว ${r.expired.length} ฉบับ` : ''}${r.expired.length && r.soon.length ? ' ·' : ''}${r.soon.length ? ` ใกล้หมดใน 30 วัน ${r.soon.length} ฉบับ` : ''} — ${escHtml(r.labels.slice(0, 3).join(', '))}` }) }
     // (v1.0.3027) ข้อมูลพนักงานไม่ครบ (staff_pii อ่านได้เฉพาะ HR/การเงิน/ผู้จัดการ — อ่านไม่ได้ = ตรวจแค่วันเริ่มงาน)
     if (gapInfo?.list.length) alerts.push({ type: 'warning', icon: '🪪', nav: '/hr/staff', msg: `ข้อมูลพนักงานไม่ครบ ${gapInfo.list.length} คน — ${Object.entries(gapInfo.counts).map(([k, n]) => `ไม่มี${k} ${n}`).join(' · ')} (ใช้ยื่นภาษี/ประกันสังคม/โอนเงินเดือน)` })
+    // (v1.0.3037) วันเกิด/ครบรอบทำงาน 7 วันข้างหน้า (วันเกิดเห็นเฉพาะคนที่มีสิทธิ์ดู PII)
+    staffDates(staff.map(x => ({ ...x, birthDate: piiMap[x.id]?.birthDate })), todayBangkok(), 7).slice(0, 4).forEach(x => alerts.push({ type: 'primary', icon: '', nav: '/hr/staff', msg: escHtml(staffDateText(x)) }))
     if (activeStaffCount > 0 && paidThisMonth >= activeStaffCount) alerts.push({ type: 'success', icon: '✅', nav: '/finance/payroll', msg: 'จ่ายเงินเดือนเดือนนี้เสร็จแล้ว' })
     alertsEl.innerHTML = alerts.length
       ? alerts.map(a => `<div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">${a.icon} ${a.msg}</div>`).join('')
