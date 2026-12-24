@@ -617,6 +617,12 @@ export function parseLastDocCmd(text) {
   if (new RegExp(`^(?:สรุป|อ่าน|ดู)${LAST_DOC}(?:ให้)?$|^${LAST_DOC}(?:ว่ายังไง|ว่าไง|มีอะไร(?:บ้าง)?|เขียนว่าอะไร|คืออะไร|เรื่องอะไร|บันทึก(?:แล้ว)?(?:หรือ)?(?:ยัง|ไหม))$`).test(z)) return { act: 'who' }
   if (new RegExp(`^(?:${LAST_DOC})?(?:ใส่|เข้าแฟ้ม|ลง|เก็บ)?ผิด(?:คน|แฟ้ม|ลูกค้า)(?:แล้ว)?$`).test(z)) return { act: 'wrong', sure: /เอกสาร|ไฟล์|รูป|ภาพ|สลิป|บัตร|แฟ้ม/.test(z) }
   if (LAST_Q.test(t)) return null
+  // (v1.0.2950) "บันทึกเอกสารเมื่อกี้เลย" · "ใบเมื่อกี้คือใบจอง" / "อ่านใหม่เป็นใบจอง" — ไม่ต้องรู้รหัส
+  if (new RegExp(`^(?:บันทึก|เก็บ)${LAST_DOC}(?:ได้)?(?:เลย|ให้)?$|^${LAST_DOC}(?:บันทึก|เก็บ)(?:ได้)?เลย$`).test(z)) return { act: 'save', sure: true }
+  {
+    const r = z.match(new RegExp(`^(?:${LAST_DOC})?อ่านใหม่(?:เป็น|คือ)([^\\d]{2,30})$`)) || z.match(new RegExp(`^${LAST_DOC}(?:เป็น|คือ|นี่คือ)([^\\d]{2,30})$`))
+    if (r && !/ของ/.test(r[1]) && catFromWords(r[1])) return { act: 'recat', cat: catFromWords(r[1]), said: r[1], sure: true }
+  }
   const sp = LAST_DOC.replace(/\)\(/g, ')\\s*(')
   const N = '(?:ลูกค้า\\s*)?(?:คุณ\\s*)?(\\S.{1,34})$'
   let m = t.match(new RegExp(`^${sp}\\s*(?:เป็น|คือ|นี่|ให้)?\\s*(?:ใส่(?:แฟ้ม|ให้)?|เก็บ(?:เข้า|ใน|ให้)?|ลง|เข้า|เปลี่ยนเป็น|ย้าย(?:ไป|ให้)?)?\\s*(?:แฟ้ม)?\\s*ของ\\s*${N}`))
@@ -643,6 +649,11 @@ export async function lineLastDoc(env, token, cmd, deps) {
     const whose = to.customerName ? `📂 อยู่ในแฟ้ม ${to.customerName}` : d.pending?.boundId ? `👤 เตรียมเข้าแฟ้ม ${d.customerName || "ลูกค้าที่เลือกไว้"}` : d.customerName ? `👤 ชื่อในเอกสาร: ${d.customerName}` : PERSON_CATEGORIES.includes(d.category) ? '👤 ในเอกสารไม่มีชื่อลูกค้า' : ''
     return { text: [head, d.summary || '', whose, saved ? '✅ บันทึกแล้ว' : d.pending ? '⏳ ยังไม่บันทึก' : '', !saved && d.pending && PERSON_CATEGORIES.includes(d.category) ? '💡 ถ้าเป็นของคนอื่น พิมพ์ "ของ <ชื่อลูกค้า>"' : ''].filter(Boolean).join('\n'), quick: !saved && d.pending ? [{ label: '✅ บันทึก', text: `บันทึกเอกสาร ${d.code}` }] : [] }
   }
+  if (cmd.act === 'save') {
+    if (saved) return { text: `✅ ${head}\nบันทึกไปแล้วครับ${to.customerName ? ` · 📂 แฟ้ม ${to.customerName}` : ''}`, quick: [] }
+    return d.pending ? lineDocCommand(env, token, { act: 'save', code: d.code, pick: 0 }, deps) : { text: `⌛ ${head} หมดอายุแล้ว ส่งรูป/ไฟล์ใหม่อีกครั้งครับ`, quick: [] }
+  }
+  if (cmd.act === 'recat') return lineDocCommand(env, token, { act: 'recat', code: d.code, cat: cmd.cat, said: cmd.said }, deps)
   if (cmd.act === 'wrong') return { text: `${head}${to.customerName ? `\n📂 ตอนนี้อยู่ในแฟ้ม ${to.customerName}` : ''}\n✍️ เป็นของใครครับ พิมพ์ "เอกสารเมื่อกี้เป็นของ <ชื่อหรือเบอร์>" ${saved ? 'ระบบจะย้ายให้' : 'ระบบจะเก็บเข้าแฟ้มให้เลย'}`, quick: [] }
   if (!saved) {
     if (!d.pending) return cmd.sure ? { text: `⌛ ${head} หมดอายุแล้ว ส่งรูป/ไฟล์ใหม่อีกครั้งครับ`, quick: [] } : null
