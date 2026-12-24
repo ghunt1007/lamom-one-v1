@@ -1,3 +1,5 @@
+import { leaveBalance } from '../../utils/leavePolicy.js'
+import { loadLeavePolicy } from '../../utils/leaveForm.js'
 import { tdReplyBadge, apptAsTd, quoteAskNeed } from '../../utils/tdShare.js'
 import { collectText } from '../../utils/saleDoc.js'
 import { quickResultsHtml, bindQuickResults } from '../../utils/quickResults.js'
@@ -89,6 +91,8 @@ export default async function MyDayPage(container) {
   let finApps = [] // (v1.0.2088) ใบยื่นไฟแนนซ์ — หาเอกสารที่ลูกค้ายังไม่ส่ง
   let speedHint = ''
   let myReqData = {}
+  let myLeavePolicy
+  let myStaffRec = null // (v1.0.3081) ประวัติพนักงานของฉัน (ผูก uid) — ใช้บอกพักร้อนที่เหลือช่วงท้ายปี
   let readyCars = null // (v1.0.1242) รถว่างในสต็อก — จับคู่กับลูกค้าที่จองรอ
 
   container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
@@ -155,7 +159,7 @@ export default async function MyDayPage(container) {
     try { bookDocs = (await got('bookdocs')).filter(x => x && !x.deleted) } catch { bookDocs = [] }
     try { aiCustDocs = (await got('custdocs')).filter(x => x && !x.deleted) } catch { aiCustDocs = [] }
     try { rivalDocs = (await got('rivals')).filter(x => x && x.category === 'rival_quote') } catch { rivalDocs = [] }
-    try { staff = staffChoices(await got('staff')) } catch { staff = [] }
+    try { const rawStaff = await got('staff'); staff = staffChoices(rawStaff); myStaffRec = (rawStaff || []).find(x => x && !x.deleted && me.uid && x.uid === me.uid) || null } catch { staff = [] }
     // (v1.0.1840) คำขอของฉัน (ลา/เบิก/ส่วนลด — คอลเลกชันที่พนักงานอ่านได้) โหลดไม่ได้ = ไม่แสดงการ์ด
     try {
       const [lv, ex, dc] = await Promise.all([
@@ -173,6 +177,7 @@ export default async function MyDayPage(container) {
   }
   await load()
   if (container.__routerGen !== myGen) return
+  if (myStaffRec && +todayBangkok().slice(5, 7) >= 10) { try { myLeavePolicy = await loadLeavePolicy() } catch { myLeavePolicy = null } }
 
   const mine = (name, rec) => {
     if (!scopeIncludesRecord(scope, name, rec)) return false
@@ -350,6 +355,19 @@ export default async function MyDayPage(container) {
         ${x.acked ? '✋' : '⏳'} <b>${escHtml(x.b.bookingNo || '-')}</b> ${escHtml(String(x.b.custName || '').trim().split(/\s+/)[0])} → ${d.icon} ${escHtml(d.label)} <span style="color:var(--text-muted);font-size:0.74rem">· แจ้ง ${ago(x.hoursAgo)}</span>
         <div style="font-size:0.74rem;color:var(--text-muted)">${x.acked ? 'รับเรื่องแล้ว' + (x.h.ackBy ? ' โดย ' + escHtml(x.h.ackBy) : '') : 'ยังไม่มีคนกดรับเรื่อง'}${x.h.ackNote ? ` · <span style="color:var(--text-primary)">💬 ${escHtml(x.h.ackNote)}</span>` : ''}</div></div>` }).join('')}
       ${list.length > 5 ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">…และอีก ${list.length - 5} เรื่อง</div>` : ''}
+    </div>`
+  }
+
+  // (v1.0.3081) ต.ค.–ธ.ค.: พักร้อนของฉันปีนี้เหลือกี่วัน (ใช้ก่อน 31/12 หรือยกไปตามนโยบาย)
+  function myAnnualCard(today) {
+    if (!myStaffRec || +String(today).slice(5, 7) < 10 || myLeavePolicy === undefined) return ''
+    const nm = `${myStaffRec.firstName || ''} ${myStaffRec.lastName || ''}`.trim()
+    const b = leaveBalance({ name: nm, leaves: myReqData.leave || [], year: +String(today).slice(0, 4), policy: myLeavePolicy, startDate: myStaffRec.startDate || '' }).annual
+    if (!b || !b.total || b.left <= 0) return ''
+    const cm = Number(myLeavePolicy?.annualCarryMax) || 0
+    return `<div class="card" style="padding:9px 14px;margin-bottom:12px;--tone:var(--primary);font-size:0.82rem;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span>🏖 พักร้อนปี ${+String(today).slice(0, 4) + 543} ของคุณเหลือ <b>${b.left}</b> จาก ${b.total} วัน${b.pending ? ` (รออนุมัติ ${b.pending})` : ''} — ${cm ? `ยกไปปีหน้าได้ไม่เกิน ${cm} วัน` : 'ควรใช้ก่อน 31/12'}</span>
+      <button type="button" class="btn btn-xs btn-secondary" data-nav-leave="1" style="margin-left:auto">ขอลา ›</button>
     </div>`
   }
 
@@ -536,6 +554,7 @@ export default async function MyDayPage(container) {
         ${deptQueueCard(today)}
         ${sentHandoffCard()}
         ${myRequestsCard(today)}
+        ${myAnnualCard(today)}
         ${focusCard(d)}
         ${teamCard(today)}
         ${goalCard(today)}
@@ -828,6 +847,7 @@ export default async function MyDayPage(container) {
     }))
     container.querySelectorAll('.md-ccrow').forEach(r => r.addEventListener('click', () => navigate('/crm/bookings?id=' + encodeURIComponent(r.dataset.id))))
     container.querySelectorAll('.md-myreq').forEach(r => r.addEventListener('click', () => navigate(r.dataset.path)))
+    container.querySelectorAll('[data-nav-leave]').forEach(b => b.addEventListener('click', () => navigate('/hr/leave')))
     container.querySelector('#md-card')?.addEventListener('click', async () => {
       const [{ openQrModal }, { sellerCardUrl }] = await Promise.all([import('../../utils/qrModal.js'), import('../../utils/publicLinks.js')])
       openQrModal({ title: 'QR ของ ' + me.displayName, url: sellerCardUrl(me.uid, me.displayName), filename: 'QR-' + me.displayName,
