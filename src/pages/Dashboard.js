@@ -1363,6 +1363,25 @@ export default async function DashboardPage(container) {
     // (v1.0.1933) งานขายค้าง (ใบเสนอที่ต้องตาม · ทดลองขับแล้วยังไม่มีใบเสนอ · ส่วนลดอนุมัติแล้วยังไม่ออกใบ) — โหลดแยก ไม่ให้หน้าแรกช้า
     let dashSalesAlerts = []
     let yearAlerts = []
+    let payAlerts = [] // (v1.0.3044) เงินเดือนใกล้/เลยวันจ่ายแต่ยังไม่กดจ่าย — ผู้บริหารเห็นบนหน้าแรกด้วย ไม่ต้องเข้าหน้า HR
+    ;(async () => {
+      try {
+        if (!isManagerRole()) return
+        const today = todayBangkok(), ym = today.slice(0, 7)
+        const [yy, mm] = ym.split('-').map(Number)
+        const prev = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, '0')}`
+        const [staff, recs, cfg] = await Promise.all([
+          listDocs('staff', companyScopeFilters(), 'startDate', 'asc', 500),
+          listDocs('payroll_records', [['month', 'in', [prev, ym]]], 'createdAt', 'asc', 1000),
+          readDoc('settings', 'payroll').catch(() => null),
+        ])
+        const { payrollDue, payDueText } = await import('../utils/payDue.js')
+        const due = payrollDue({ staff, records: recs, today, payDay: cfg?.payDay || 'last' })
+        if (!due) return
+        payAlerts = [{ icon: '💰', sev: due.daysLeft < 0 ? 'danger' : 'warning', nav: '/finance/payroll', text: escHtml(payDueText(due).replace(/^💰 /, '')), age: null }]
+        renderAlerts()
+      } catch {} // ไม่มีสิทธิ์อ่านเงินเดือน = ไม่แสดง
+    })()
     ;(async () => {
       try {
         const [{ crmSalesAlerts }, { getVisibilityScope, scopeIncludesRecord }] = await Promise.all([import('../utils/crmSalesAlerts.js'), import('../core/hierarchy.js')])
@@ -1422,7 +1441,7 @@ export default async function DashboardPage(container) {
       // ได้ Invalid Date เงียบๆ (NaN) เทียบกับตัวเลขได้ false เสมอ ทำให้แจ้งเตือนงานค้าง/Lead ค้าง/รถค้างสต็อก
       // ไม่เคยขึ้นเลยแม้จะค้างจริง ใช้ toDate() แทนเพื่อรองรับทั้ง Timestamp/string/Date ให้ถูกต้อง
       const daysSince = d => { const dt = toDate(d); return dt ? Math.floor((now - dt.getTime()) / 86400000) : -Infinity }
-      const alerts = [...yearAlerts] // เป้าปีใหม่ขึ้นบนสุด
+      const alerts = [...payAlerts, ...yearAlerts] // เงินเดือนค้างจ่าย + เป้าปีใหม่ขึ้นบนสุด
 
       // ใบจองค้างสถานะเกิน 14 วัน (ยังไม่ส่งมอบ/ไม่ถอน)
       // ใบที่ตัดตัวเลขแล้ว/ยกเลิก ไม่ใช่งานค้าง (เดิมนับรวม)
