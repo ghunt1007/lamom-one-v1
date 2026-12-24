@@ -145,6 +145,7 @@ const MIGRATION_ROLES = ['owner', 'admin']
 const PII_VIEW_ROLES = ['owner', 'admin', 'manager', 'hr', 'finance']
 
 import { DEPARTMENTS } from '../../data/departments.js'
+import { WEEKDAYS_SHORT, weeklyOffOf, weeklyOffLabel } from '../../utils/leavePolicy.js'
 // (v1.0.473) เพิ่ม finance/hr ให้ตรงกับ LOGIN_ROLES ด้านล่าง — เดิมสองระบบ (staff.role กับ users.role) มี
 // คำศัพท์ไม่ตรงกัน (ที่นี่ขาด finance/hr) พอรวมเป็นฟอร์มเดียวกันแล้วต้องใช้ค่าเดียวกันได้กับทั้งคู่เสมอ
 export const ROLES = { owner:'เจ้าของ', admin:'แอดมิน', manager:'ผู้จัดการ', finance:'การเงิน', hr:'HR', sales:'เซลส์', service:'ช่าง/บริการ', staff:'พนักงาน' }
@@ -373,6 +374,7 @@ export default async function StaffPage(container) {
           ${dRow('📱','โทร',s.phone||'-')}
           ${dRow('📧','อีเมล',s.email||'-')}
           ${dRow('📅','วันเริ่มงาน',formatDate(s.startDate))}
+          ${weeklyOffLabel(weeklyOffOf(s)) ? dRow('🛌','วันหยุดประจำสัปดาห์', weeklyOffLabel(weeklyOffOf(s))) : ''}
           ${s.contractEndDate ? dRow('📆','สิ้นสุดสัญญา',formatDate(s.contractEndDate)) : ''}
           ${s.gender ? dRow('🧑','เพศ',GENDERS[s.gender]||s.gender) : ''}
           ${s.education ? dRow('🎓','วุฒิการศึกษา',s.education) : ''}
@@ -501,6 +503,11 @@ export default async function StaffPage(container) {
           <div class="grid-2">
             <div class="input-group"><label class="input-label">วันเริ่มงาน</label><input class="input" type="date" id="sf-start" value="${isEdit ? (existing.startDate || '') : todayBangkok()}"></div>
             <div class="input-group"><label class="input-label">สิ้นสุดสัญญา <span style="font-size:0.65rem;color:var(--text-muted)">(ถ้าเป็นสัญญาจ้างแบบมีกำหนดเวลา)</span></label><input class="input" type="date" id="sf-contract-end" value="${__escA(existing?.contractEndDate||'')}"></div>
+          </div>
+          <div class="input-group"><label class="input-label">วันหยุดประจำสัปดาห์ <span style="font-size:0.65rem;color:var(--text-muted)">(ลาตรงวันนี้ไม่ถูกหักวันลา)</span></label>
+            <div role="group" aria-label="วันหยุดประจำสัปดาห์" style="display:flex;gap:6px 12px;flex-wrap:wrap">
+              ${WEEKDAYS_SHORT.map((d, i) => `<label style="display:flex;align-items:center;gap:4px;font-size:0.85rem;cursor:pointer"><input type="checkbox" class="sf-wkoff" value="${i}" ${weeklyOffOf(existing).includes(i) ? 'checked' : ''} style="accent-color:var(--primary)"> ${d}</label>`).join('')}
+            </div>
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">เพศ</label>
@@ -683,6 +690,7 @@ export default async function StaffPage(container) {
         dept: el.querySelector('#sf-dept').value,
         status: el.querySelector('#sf-status').value, phone: el.querySelector('#sf-phone').value.trim(),
         email: el.querySelector('#sf-email').value.trim(), startDate: el.querySelector('#sf-start').value,
+        weeklyOff: [...el.querySelectorAll('.sf-wkoff:checked')].map(cb => Number(cb.value)),
         contractEndDate: el.querySelector('#sf-contract-end').value || null,
         gender: el.querySelector('#sf-gender').value || null,
         education: el.querySelector('#sf-education').value.trim(),

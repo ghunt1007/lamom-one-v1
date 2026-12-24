@@ -2,9 +2,10 @@
 const dmy = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${Number(m[1]) + 543}` : '-' } // (v1.0.2935) พ.ศ. เหมือนทั้งแอป
 const TYPE = { sick: 'ลาป่วย', personal: 'ลากิจ', annual: 'ลาพักร้อน', maternity: 'ลาคลอด', paternity: 'ลาช่วยภรรยาคลอด', military: 'ลารับราชการทหาร', ordain: 'ลาบวช', unpaid: 'ลาไม่รับค่าจ้าง' }
 
+const HALF = { am: 'ครึ่งเช้า', pm: 'ครึ่งบ่าย' }
 export function leaveNotice(l = {}) {
   const span = l.from && l.to && l.from !== l.to ? `${dmy(l.from)}–${dmy(l.to)}` : dmy(l.from)
-  const what = `${TYPE[l.type] || 'ลา'} ${span}${l.days ? ` (${l.days} วัน)` : ''}`
+  const what = `${TYPE[l.type] || 'ลา'} ${span}${l.days ? ` (${l.days} วัน${HALF[l.half] ? ' ' + HALF[l.half] : ''})` : ''}`
   const link = '/hr/leave'
   if (l.status === 'approved' || l.status === 'rejected') {
     const ok = l.status === 'approved'
@@ -64,14 +65,19 @@ export function parseLeaveRequest(t = '', today = '') {
   if (!m || !today) return null
   const from = lineDate(m[2], today), to = m[3] ? lineDate(m[3], today) : from
   if (!from || !to || to < from) return null
-  const days = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1
+  let days = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1
   if (days > 30) return null
   const type = LTYPE[m[1] || 'กิจ']
-  return { type, from, to, days, reason: String(m[4] || '').trim().slice(0, 200) || 'แจ้งทาง LINE' }
+  // (v1.0.3000) ลาครึ่งวัน: "ขอลากิจ พรุ่งนี้ ครึ่งเช้า ไปธนาคาร" · "ขอลาป่วย วันนี้ ครึ่งวันบ่าย"
+  let reason = String(m[4] || '').trim(), half = ''
+  const hm = from === to && reason.match(/^ครึ่ง\s*(?:วัน)?\s*(เช้า|บ่าย)?\s*/)
+  if (hm) { half = hm[1] === 'บ่าย' ? 'pm' : 'am'; days = 0.5; reason = reason.slice(hm[0].length).trim() }
+  return { type, from, to, days, ...(half ? { half } : {}), reason: reason.slice(0, 200) || 'แจ้งทาง LINE' }
 }
 
 // (v1.0.1823) "ใบลาของฉัน" / "เหลือวันลากี่วัน" — ใบลาปีนี้ของคนนั้น: รออนุมัติ · ใช้ไปกี่วัน/สิทธิ์ (ตามหน้า ลางาน) · ลาที่จะถึง
-export const LEAVE_MAX = { sick: 30, personal: 15, annual: 10, maternity: 90, ordain: 15 }
+// (v1.0.3000) ตามกฎหมายแรงงานฉบับที่ 9 พ.ศ. 2568 (สิทธิ์จริงของแต่ละคนส่งเข้ามาทาง opts.totals)
+export const LEAVE_MAX = { sick: 30, personal: 3, annual: 6, maternity: 120, paternity: 15, ordain: 15 }
 export function isMyLeaveQuestion(t = '') {
   const s = String(t).replace(/\s+/g, '')
   if (s.length > 40) return false
@@ -91,7 +97,7 @@ export function leaveDaysInYear(l, y) {
   const before = Math.max(0, Math.round((Date.parse(a) - Date.parse(from)) / 864e5)) // วันปฏิทินของใบนี้ที่อยู่ก่อนปี y
   return Math.max(0, Math.min(span, days - Math.min(before, days)))
 }
-export function myLeaveText(rows = [], names = [], today = '') {
+export function myLeaveText(rows = [], names = [], today = '', { totals = null } = {}) {
   const k = x => String(x || '').replace(/\s+/g, '').toLowerCase()
   const keys = new Set((names || []).map(k).filter(Boolean))
   if (!keys.size || !today) return ''
@@ -103,9 +109,13 @@ export function myLeaveText(rows = [], names = [], today = '') {
   for (const l of ok) used[l.type] = (used[l.type] || 0) + leaveDaysInYear(l, y)
   const span = l => l.from && l.to && l.from !== l.to ? `${dmy(l.from)}–${dmy(l.to)}` : dmy(l.from)
   const out = [`🏖 วันลาของคุณ ปี ${Number(y) + 543}`]
-  for (const t of ['sick', 'personal', 'annual']) out.push(`• ${TYPE[t]}: ใช้ ${used[t] || 0}/${LEAVE_MAX[t]} วัน · เหลือ ${Math.max(0, LEAVE_MAX[t] - (used[t] || 0))}`)
+  const tot = t => (totals && Number.isFinite(Number(totals[t])) ? Number(totals[t]) : LEAVE_MAX[t])
+  for (const t of ['sick', 'annual', 'personal']) {
+    if (t === 'annual' && totals && !tot(t) && totals.annualEligibleOn) { out.push(`• ${TYPE[t]}: ยังไม่ครบ 1 ปี ได้สิทธิ์ตั้งแต่ ${dmy(totals.annualEligibleOn)}${used[t] ? ` (ใช้ไป ${used[t]} วัน)` : ''}`); continue }
+    out.push(`• ${TYPE[t]}: ใช้ ${used[t] || 0}/${tot(t)} วัน · เหลือ ${Math.max(0, tot(t) - (used[t] || 0))}`)
+  }
   for (const t of Object.keys(used)) if (!['sick', 'personal', 'annual'].includes(t)) out.push(`• ${TYPE[t] || t}: ใช้ ${used[t]} วัน`)
-  if (pend.length) out.push(`⏳ รออนุมัติ ${pend.length}:`, ...pend.slice(0, 5).map(l => `  - ${TYPE[l.type] || 'ลา'} ${span(l)} (${l.days || 1} วัน)`))
+  if (pend.length) out.push(`⏳ รออนุมัติ ${pend.length}:`, ...pend.slice(0, 5).map(l => `  - ${TYPE[l.type] || 'ลา'} ${span(l)} (${l.days || 1} วัน${HALF[l.half] ? ' ' + HALF[l.half] : ''})`))
   const next = ok.filter(l => String(l.to || l.from) >= today).sort((a, b) => String(a.from).localeCompare(String(b.from)))
   if (next.length) out.push('📅 ลาที่จะถึง:', ...next.slice(0, 3).map(l => `  - ${TYPE[l.type] || 'ลา'} ${span(l)}`))
   const rej = mine.filter(l => l.status === 'rejected').length

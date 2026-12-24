@@ -1223,7 +1223,12 @@ export async function loadOpsAnswer(q, customersPromise) {
     const names = [u.displayName, String(u.displayName || '').split(/\s+/)[0]].filter(Boolean)
     if (spec.kind === 'myleave') {
       const rows = await listDocs('leave_requests', f, 'from', 'desc', 1000).catch(() => [])
-      res = { text: ln.myLeaveText(rows, names, today) || '🏖 ปีนี้คุณยังไม่มีใบลา — ยื่นได้ที่หน้า การลา หรือพิมพ์ใน LINE "ขอลาป่วย วันนี้"' }
+      // (v1.0.3000) สิทธิ์จริง: กฎหมาย/บริษัท + ลาพักร้อนตามอายุงานของคนนี้
+      const [lp, lf, staff] = await Promise.all([import('./leavePolicy.js'), import('./leaveForm.js'), listDocs('staff', f, 'firstName', 'asc', 500).catch(() => [])])
+      const me = lf.findMe(staff.filter(x => !x.deleted))
+      if (me) names.push(lp.staffName(me))
+      const totals = lp.leaveTotals(await lf.loadLeavePolicy(), me?.startDate || '', +today.slice(0, 4))
+      res = { text: ln.myLeaveText(rows, names, today, { totals }) || '🏖 ปีนี้คุณยังไม่มีใบลา — ยื่นได้ที่หน้า การลา หรือพิมพ์ใน LINE "ขอลาป่วย วันนี้"' }
     } else {
       const [leave, expense, discount] = await Promise.all([listDocs('leave_requests', f, 'createdAt', 'desc', 300).catch(() => []), listDocs('expense_claims', f, 'date', 'desc', 300).catch(() => []), listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => [])])
       res = { text: ap.myRequestsText({ leave, expense, discount }, names, today) || '📨 30 วันนี้คุณยังไม่มีคำขอ (ลา/เบิก/ส่วนลด)' }

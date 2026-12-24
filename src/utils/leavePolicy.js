@@ -51,15 +51,29 @@ export function holidayAppliesTo(h, dept) {
 }
 export function holidayDeptLabel(h) { const ds = holidayDepts(h); return ds.length ? ds.join(', ') : 'ทุกฝ่าย' }
 
-// จำนวนวันลา: นับวันปฏิทิน from..to ไม่นับวันหยุดที่ฝ่ายของพนักงานหยุดอยู่แล้ว (ลาตรงวันหยุดไม่เสียสิทธิ์)
-export function countLeaveDays(from, to, holidays = [], dept = '') {
+// (v1.0.3000) วันหยุดประจำสัปดาห์รายคน: staff.weeklyOff = [0..6] (0 = อาทิตย์) — โชว์รูมหยุดไม่ตรงกันทุกคน
+export const WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์']
+export const WEEKDAYS_SHORT = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
+export function weeklyOffOf(s) { return Array.isArray(s?.weeklyOff) ? [...new Set(s.weeklyOff.map(Number).filter(n => n >= 0 && n <= 6))].sort() : [] }
+export function weeklyOffLabel(arr = []) { const a = (arr || []).map(Number).filter(n => n >= 0 && n <= 6); return a.length ? a.map(n => WEEKDAYS_SHORT[n]).join(', ') : '' }
+const dowOf = ymd => new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10))).getUTCDay()
+
+// ลาครึ่งวัน
+export const HALF_LABEL = { am: 'ครึ่งเช้า', pm: 'ครึ่งบ่าย' }
+export function daysLabel(l) { const d = Number(l?.days) || 0; return `${d} วัน${l?.half && HALF_LABEL[l.half] ? ` (${HALF_LABEL[l.half]})` : ''}` }
+
+// จำนวนวันลา: นับวันปฏิทิน from..to ไม่นับวันหยุดที่ฝ่ายของพนักงานหยุดอยู่แล้ว และวันหยุดประจำสัปดาห์ของคนนั้น (ลาตรงวันหยุดไม่เสียสิทธิ์)
+export function countLeaveDays(from, to, holidays = [], dept = '', weeklyOff = []) {
   if (!isYmd(from)) return { days: 0, skipped: [] }
   const end = isYmd(to) && to >= from ? to : from
   const off = new Map()
   ;(holidays || []).forEach(h => { if (h && !h.deleted && isYmd(String(h.date || '').slice(0, 10)) && holidayAppliesTo(h, dept)) off.set(String(h.date).slice(0, 10), h.name || 'วันหยุด') })
+  const wk = new Set((weeklyOff || []).map(Number))
   let days = 0; const skipped = []
   for (let d = from, i = 0; d <= end && i < 400; d = addDays(d, 1), i++) {
-    if (off.has(d)) skipped.push({ date: d, name: off.get(d) }); else days++
+    if (off.has(d)) skipped.push({ date: d, name: off.get(d) })
+    else if (wk.has(dowOf(d))) skipped.push({ date: d, name: 'วันหยุดประจำสัปดาห์', weekly: true })
+    else days++
   }
   return { days, skipped }
 }
@@ -108,14 +122,32 @@ export function balanceLine(type, b) {
 export const dmyTh = d => (isYmd(d) ? `${d.slice(8)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}` : '-')
 
 // ใบลา → รายการบนปฏิทิน (1 รายการต่อวัน ไม่ลงวันหยุดของฝ่ายนั้น) · เฉพาะอนุมัติแล้ว/รออนุมัติ
-export function leaveCalendarDays(l, holidays = [], dept = '') {
+export function leaveCalendarDays(l, holidays = [], dept = '', weeklyOff = []) {
   if (!l || l.deleted || !['approved', 'pending'].includes(l.status)) return []
   const from = String(l.from || '').slice(0, 10)
   if (!isYmd(from)) return []
   const to = isYmd(String(l.to || '').slice(0, 10)) && l.to >= from ? String(l.to).slice(0, 10) : from
-  const { skipped } = countLeaveDays(from, to, holidays, dept)
+  const { skipped } = countLeaveDays(from, to, holidays, dept, weeklyOff)
   const skip = new Set(skipped.map(s => s.date))
   const out = []
   for (let d = from, i = 0; d <= to && i < 120; d = addDays(d, 1), i++) if (!skip.has(d)) out.push(d)
   return out
+}
+
+// (v1.0.3000) สิทธิ์ 3 ประเภทหลักของคนหนึ่ง (ใช้กับคำตอบ LINE/LAMI "เหลือวันลากี่วัน")
+export function leaveTotals(policy = DEFAULT_POLICY, startDate = '', year) {
+  const pol = normalizePolicy(policy), ann = annualEntitlement(startDate, year, pol)
+  return { sick: pol.sick, personal: pol.personal, annual: ann.days, annualEligibleOn: ann.eligibleOn }
+}
+
+// (v1.0.3000) วันหยุดตามประเพณี: กฎหมาย (ม.29) ให้ไม่น้อยกว่าปีละ 13 วัน รวมวันแรงงาน — ถ้าตรงวันหยุดประจำสัปดาห์ต้องให้หยุดชดเชย
+// นับวันหยุดนักขัตฤกษ์ + วันหยุดบริษัท (ไม่นับ "กิจกรรมพิเศษ") ที่ฝ่ายนั้นได้หยุด ในปีที่ดู
+export const TRADITIONAL_MIN = 13
+export function traditionalCount(holidays = [], year, dept = '') {
+  const y = String(year)
+  const ds = new Set((holidays || []).filter(h => h && !h.deleted && String(h.date || '').startsWith(y + '-') && h.type !== 'special' && holidayAppliesTo(h, dept)).map(h => String(h.date).slice(0, 10)))
+  return ds.size
+}
+export function traditionalByDept(holidays = [], year, depts = []) {
+  return (depts || []).map(d => ({ dept: d, n: traditionalCount(holidays, year, d) }))
 }

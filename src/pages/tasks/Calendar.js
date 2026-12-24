@@ -21,7 +21,7 @@ import { pickTomorrowConfirms, confirmPatch } from '../../utils/tomorrowConfirm.
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { openHolidayForm } from '../../utils/holidayForm.js'
-import { openLeaveRequestForm } from '../../utils/leaveForm.js'
+import { openLeaveRequestForm, canApproveLeave, decideLeave } from '../../utils/leaveForm.js'
 import { holidayDepts } from '../../utils/leavePolicy.js'
 
 const EVENT_TYPES = {
@@ -335,6 +335,7 @@ export default async function CalendarPage(container) {
             ${tel.length >= 9 ? `<a class="btn btn-sm btn-secondary" href="tel:${escHtml(tel)}">📞 โทร ${escHtml(it.phone)}</a>` : ''}
             <button type="button" class="btn btn-sm btn-secondary" id="ws-next">📅 นัดต่อ</button>
             ${it.kind === 'event' ? '<button type="button" class="btn btn-sm btn-secondary" id="ws-edit">✏️ แก้ไขนัด</button>' : ''}
+            ${it.kind === 'leave' && it.rec.status === 'pending' && canApproveLeave(it.rec.staff) ? '<button type="button" class="btn btn-sm btn-success" id="ws-lv-ok">✅ อนุมัติ</button><button type="button" class="btn btn-sm btn-ghost" id="ws-lv-no" style="color:var(--danger)">❌ ไม่อนุมัติ</button>' : ''}
             ${it.nav ? `<button type="button" class="btn btn-sm btn-secondary" id="ws-go">${NAV_LABEL(it.nav)} ›</button>` : ''}
           </div>
           <div class="ws-h">บันทึกการติดตาม / โน้ต</div>
@@ -355,6 +356,16 @@ export default async function CalendarPage(container) {
     el.querySelector('#ws-close').addEventListener('click', close)
     el.querySelector('#ws-go')?.addEventListener('click', () => { close(); navigate(it.nav) })
     el.querySelector('#ws-edit')?.addEventListener('click', () => { close(); openEventForm(it.rec) })
+    const decide = async ok => {
+      if (!ok && !await confirmDialog({ title: 'ไม่อนุมัติ', message: `ไม่อนุมัติใบลาของ ${it.rec.staff || ''}?`, confirmText: 'ไม่อนุมัติ', danger: true })) return
+      try {
+        const patch = await decideLeave(it.rec, ok)
+        data.leaves = data.leaves.map(x => x.id === it.rec.id ? { ...x, ...patch } : x)
+        close(); rebuild(); showToast(ok ? `✅ อนุมัติการลา ${it.rec.staff || ''}` : 'ไม่อนุมัติการลาแล้ว', ok ? 'success' : 'warning')
+      } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+    }
+    el.querySelector('#ws-lv-ok')?.addEventListener('click', () => decide(true))
+    el.querySelector('#ws-lv-no')?.addEventListener('click', () => decide(false))
     el.querySelector('#ws-done')?.addEventListener('click', () => { close(); checkItem(it.key) })
     el.querySelector('#ws-next').addEventListener('click', () => { close(); openEventForm(null, addDaysYmd(today, 1), linkFor(it)) })
     el.querySelector('#ws-save').addEventListener('click', async () => {

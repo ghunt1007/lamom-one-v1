@@ -9,7 +9,7 @@ import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { leaveNotice } from '../../utils/leaveNotice.js'
-import { LEAVE_TYPES, MAIN_TYPES, LAW_NOTE, LAW_MIN, DEFAULT_POLICY, leaveBalance, leaveDaysInYear, staffName, dmyTh } from '../../utils/leavePolicy.js'
+import { LEAVE_TYPES, MAIN_TYPES, LAW_NOTE, LAW_MIN, DEFAULT_POLICY, leaveBalance, leaveDaysInYear, staffName, dmyTh, daysLabel, weeklyOffOf, weeklyOffLabel, WEEKDAYS_SHORT } from '../../utils/leavePolicy.js'
 import { openLeaveRequestForm, loadLeavePolicy, resetLeavePolicy, findMe } from '../../utils/leaveForm.js'
 import { isProgramOwner } from '../../core/hierarchy.js'
 
@@ -135,6 +135,7 @@ export default async function LeavePage(container) {
     `
 
     document.querySelectorAll('.lv-tab').forEach(b => b.addEventListener('click', () => { activeTab = b.dataset.t; renderPage() }))
+    document.querySelectorAll('.lv-wk').forEach(b => b.addEventListener('click', () => openWeeklyOff(b.dataset.id)))
     document.querySelectorAll('.lv-qy').forEach(b => b.addEventListener('click', () => { quotaYear = +b.dataset.y; renderPage() }))
     document.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { filterStatus = b.dataset.s; renderPage() }))
     document.getElementById('new-leave-btn')?.addEventListener('click', () => openLeaveRequestForm({ staffList, leaves, holidays, onSaved: () => loadData() }))
@@ -167,7 +168,7 @@ export default async function LeavePage(container) {
                 <td style="font-weight:600">${escHtml(l.staff)}${l.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}</td>
                 <td><span class="badge badge-${tp?.badge}">${tp?.label ?? '-'}</span></td>
                 <td style="font-size:0.82rem">${l.from ? formatDate(l.from) : '-'}${l.to && l.from !== l.to ? ` → ${formatDate(l.to)}` : ''}</td>
-                <td class="text-center" style="font-weight:700">${Number(l.days) > 0 ? l.days : (l.from && l.to ? calcDays(l.from, l.to) : '-')} วัน</td>
+                <td class="text-center" style="font-weight:700">${Number(l.days) > 0 ? daysLabel(l) : (l.from && l.to ? calcDays(l.from, l.to) + ' วัน' : '-')}</td>
                 <td style="font-size:0.82rem;color:var(--text-muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(l.reason)}</td>
                 <td><span class="badge badge-${st?.badge}">${st?.label ?? '-'}</span></td>
                 <td>
@@ -190,7 +191,7 @@ export default async function LeavePage(container) {
   function renderQuota() {
     const y = quotaYear
     const inYear = leaves.filter(l => ['approved', 'pending'].includes(l.status) && !l.deleted && leaveDaysInYear(l, y) > 0)
-    const people = [...staffList.map(s => ({ name: staffName(s), dept: s.dept || '', startDate: s.startDate || '' }))]
+    const people = [...staffList.map(s => ({ name: staffName(s), dept: s.dept || '', startDate: s.startDate || '', id: s.id, wk: weeklyOffLabel(weeklyOffOf(s)) }))]
     inYear.forEach(l => { const n = String(l.staff || '').trim(); if (n && !people.some(p => p.name === n)) people.push({ name: n, dept: l.dept || '', startDate: '' }) })
     const extra = Object.keys(LEAVE_TYPES).filter(t => !MAIN_TYPES.includes(t) && inYear.some(l => l.type === t && l.status === 'approved'))
     const chips = [curYear - 1, curYear].map(yy => `<button class="btn btn-sm ${yy === y ? 'btn-primary' : 'btn-secondary'} lv-qy" data-y="${yy}" aria-pressed="${yy === y}">ปี ${yy + 543}</button>`).join('')
@@ -209,7 +210,7 @@ export default async function LeavePage(container) {
             ${people.map(p => {
               const bal = leaveBalance({ name: p.name, leaves: inYear, year: y, policy, startDate: p.startDate })
               return `<tr>
-                <td style="font-weight:600">${escHtml(p.name)}${p.dept ? `<div style="font-size:0.7rem;color:var(--text-muted);font-weight:400">${escHtml(p.dept)}</div>` : ''}</td>
+                <td style="font-weight:600">${escHtml(p.name)}<div style="font-size:0.7rem;color:var(--text-muted);font-weight:400">${p.dept ? escHtml(p.dept) + ' · ' : ''}${p.id ? `<button type="button" class="btn btn-ghost btn-xs lv-wk" data-id="${escHtml(p.id)}" title="วันหยุดประจำสัปดาห์ (ลาตรงวันนี้ไม่ถูกหักวันลา)">🛌 ${p.wk ? escHtml(p.wk) : 'ตั้งวันหยุด'}</button>` : ''}</div></td>
                 ${MAIN_TYPES.map(t => cell(t, bal[t])).join('')}
                 ${extra.map(t => `<td class="text-center" style="font-size:0.85rem">${bal[t].used}${bal[t].total != null ? '/' + bal[t].total : ''} วัน</td>`).join('')}
               </tr>`
@@ -218,6 +219,25 @@ export default async function LeavePage(container) {
         </table></div>
       </div>
     `
+  }
+
+  // (v1.0.3000) ตั้งวันหยุดประจำสัปดาห์รายคนจากแท็บสิทธิ์ลาได้เลย (ไม่ต้องไปหน้าพนักงาน)
+  function openWeeklyOff(id) {
+    const s = staffList.find(x => x.id === id)
+    if (!s) return
+    const cur = weeklyOffOf(s)
+    const { el, close } = openModal({
+      title: `🛌 วันหยุดประจำสัปดาห์ · ${escHtml(staffName(s))}`, size: 'sm',
+      body: `<div style="display:flex;gap:8px;flex-wrap:wrap">${WEEKDAYS_SHORT.map((d, i) => `<label style="display:flex;align-items:center;gap:4px;font-size:0.95rem;cursor:pointer;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm)"><input type="checkbox" class="wk-d" value="${i}" ${cur.includes(i) ? 'checked' : ''} style="accent-color:var(--primary)"> ${d}</label>`).join('')}</div>
+        <div style="font-size:0.74rem;color:var(--text-muted);margin-top:8px">ลาตรงวันหยุดประจำสัปดาห์ไม่ถูกหักวันลา · ใบลาที่ยื่นไปแล้วไม่เปลี่ยน</div>`,
+      footer: '<button class="btn btn-secondary" id="wkc">ยกเลิก</button><button class="btn btn-primary" id="wks">💾 บันทึก</button>',
+    })
+    el.querySelector('#wkc').addEventListener('click', close)
+    el.querySelector('#wks').addEventListener('click', async () => {
+      const weeklyOff = [...el.querySelectorAll('.wk-d:checked')].map(c => Number(c.value))
+      try { await updateDocData('staff', s.id, { weeklyOff }); s.weeklyOff = weeklyOff; showToast('✅ บันทึกวันหยุดประจำสัปดาห์แล้ว', 'success'); close(); renderPage() }
+      catch { showToast('บันทึกไม่สำเร็จ (ต้องเป็น HR/ผู้จัดการ)', 'error') }
+    })
   }
 
   // เจ้าของตั้งสิทธิ์ลาบริษัท (ให้มากกว่ากฎหมายได้ ต่ำกว่าขั้นต่ำไม่ได้)

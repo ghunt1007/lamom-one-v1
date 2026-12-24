@@ -12,7 +12,7 @@ import { kpi } from '../../utils/kpiCard.js'
 import { THAI_HOLIDAYS, missingHolidays } from '../../data/thaiHolidays.js'
 import { invalidateHolidays } from '../../utils/holidayCache.js'
 import { HOLIDAY_TYPES, openHolidayForm, deptCheckboxes, bindDeptCheckboxes } from '../../utils/holidayForm.js'
-import { holidayDepts, holidayDeptLabel } from '../../utils/leavePolicy.js'
+import { holidayDepts, holidayDeptLabel, traditionalByDept, traditionalCount, TRADITIONAL_MIN } from '../../utils/leavePolicy.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 
 export default async function HolidayCalendarPage(container) {
@@ -34,6 +34,19 @@ export default async function HolidayCalendarPage(container) {
     if (!staff.length) { try { staff = (await listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500)).filter(s => !s.deleted) } catch { staff = [] } }
     loading = false
     if (container.__routerGen === myGen) renderPage()
+  }
+
+  // (v1.0.3000) กฎหมาย (ม.29) ให้วันหยุดตามประเพณีไม่น้อยกว่าปีละ 13 วัน (รวมวันแรงงาน) — เช็กแยกตามฝ่ายที่มีพนักงานจริง
+  function tradCard() {
+    const depts = [...new Set(staff.map(s => String(s.dept || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'))
+    const rows = depts.length ? traditionalByDept(holidays, year, depts) : [{ dept: 'ทุกฝ่าย', n: traditionalCount(holidays, year, '') }]
+    const short = rows.filter(r => r.n < TRADITIONAL_MIN)
+    return `<div class="card" style="padding:12px 16px;margin-bottom:12px">
+      <div style="font-weight:700;margin-bottom:6px">⚖️ วันหยุดตามประเพณีปี ${year + 543} (กฎหมายกำหนดอย่างน้อย ${TRADITIONAL_MIN} วัน รวมวันแรงงาน)</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${rows.map(r => `<span class="badge badge-${r.n >= TRADITIONAL_MIN ? 'success' : 'warning'}" style="font-size:0.75rem">${esc(r.dept)} ${r.n}/${TRADITIONAL_MIN}${r.n >= TRADITIONAL_MIN ? ' ✓' : ''}</span>`).join('')}</div>
+      ${short.length ? `<div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px">ยังไม่ครบ ${short.map(r => esc(r.dept)).join(', ')} — เพิ่มวันหยุดบริษัทให้ฝ่ายนั้น หรือให้หยุดวันอื่นแทน · ถ้าวันหยุดตรงวันหยุดประจำสัปดาห์ ต้องให้หยุดชดเชยวันถัดไป</div>` : ''}
+      <div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px">นับวันหยุดนักขัตฤกษ์ + วันหยุดบริษัทที่ฝ่ายนั้นได้หยุด (ไม่นับกิจกรรมพิเศษ)</div>
+    </div>`
   }
 
   function renderPage() {
@@ -81,6 +94,7 @@ export default async function HolidayCalendarPage(container) {
           <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px">${esc(THAI_HOLIDAYS[year].source)} (ธนาคาร/ไฟแนนซ์ปิด) · โชว์รูมตั้งเป็น "เปิด" ไว้ก่อน กดสลับเป็นปิดเฉพาะวันที่ปิดจริง</div>
           <button class="btn btn-primary" id="hy-import">📥 เพิ่มทั้ง ${missing.length} วัน</button>
         </div>` : ''}
+        ${tradCard()}
         <!-- Type filter -->
         <div style="display:flex;gap:4px;margin-bottom:12px">
           <button class="btn btn-xs ${typeFilter==='all'?'btn-primary':'btn-secondary'} tf-btn" data-t="all">ทั้งหมด</button>
