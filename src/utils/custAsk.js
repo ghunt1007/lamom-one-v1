@@ -290,7 +290,8 @@ export function custAskLine(topic, { visits = null, c = {}, b = null, quotes = n
     if (!visits) return ''
     const came = visits.filter(v => v.came), next = visits.filter(v => !v.came && v.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0]
     const tail = next ? `\n📅 นัดไว้ ${dmy(next.date)}${next.time ? ` ${next.time} น.` : ''} · ${next.what}` : ''
-    return came.length ? `🏬 มาโชว์รูมแล้ว ${came.length} ครั้ง ล่าสุด ${dmy(came[0].date)}\n${came.slice(0, 3).map(v => `• ${dmy(v.date)} ${v.what}`).join('\n')}${tail}` : `🏬 ยังไม่มีบันทึกว่าเคยมาโชว์รูม${tail || ` — นัดได้เลย พิมพ์: นัด ${c.firstName || ''} มาโชว์รูม พรุ่งนี้ 10:00`}`
+    const open = visits.find(v => !v.came && v.date < today), ask = open ? `\n❓ นัด ${dmy(open.date)} (${open.what}) ยังไม่ได้บันทึกว่ามาหรือไม่มา` : ''
+    return came.length ? `🏬 มาโชว์รูมแล้ว ${came.length} ครั้ง ล่าสุด ${dmy(came[0].date)}\n${came.slice(0, 3).map(v => `• ${dmy(v.date)} ${v.what}`).join('\n')}${ask}${tail}` : `🏬 ยังไม่มีบันทึกว่าเคยมาโชว์รูม${ask + tail || ` — นัดได้เลย พิมพ์: นัด ${c.firstName || ''} มาโชว์รูม พรุ่งนี้ 10:00`}`
   }
   if (topic === 'old') return tradeLine || '🔄 ยังไม่มีรถเก่าของลูกค้าคนนี้ในระบบ — โยนรูปเล่มทะเบียนหรือรูปรถให้ AI ได้เลย'
   if (topic === 'quote') return quotes == null ? '' : quoteStatusLine(quotes) || '🧾 ยังไม่เคยทำใบเสนอราคา'
