@@ -160,3 +160,13 @@ describe('v1.0.3170 LINE นัดทดลองขับพรุ่งนี�
     expect(parseLineCommand('นัดทดลองขับ วิภา พรุ่งนี้ 10 โมง')).toMatchObject({ type: 'tdbook', q: 'วิภา' })
   })
 })
+
+describe('v1.0.3171 LINE นัดโชว์รูม/ทดลองขับ ไม่มีชื่อลูกค้า', () => {
+  it('ถามรายการ ไม่ใช่สร้างนัดให้ "เข้า"/"ทด"', () => {
+    expect(parseLineCommand('นัดเข้าโชว์รูมพรุ่งนี้')).toMatchObject({ type: 'ops', kind: 'showroom' })
+    expect(parseLineCommand('นัดดูรถสัปดาห์นี้')).toMatchObject({ type: 'ops', kind: 'showroom' })
+    expect(parseLineCommand('นัดทดลองขับสัปดาห์หน้า').type).not.toBe('tdbook')
+    expect(parseLineCommand('นัดเข้าโชว์รูม วิภา พรุ่งนี้')).toMatchObject({ type: 'tdbook', q: 'วิภา', kind: 'show' })
+    expect(parseLineCommand('นัดทดลองขับวิภาพรุ่งนี้')).toMatchObject({ type: 'tdbook', q: 'วิภา' })
+  })
+})
