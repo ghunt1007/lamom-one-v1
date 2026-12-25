@@ -49,3 +49,25 @@ describe('HR questions (v1.0.3096)', () => {
     expect(l).toContain('วิภา — เหลือ ฿2,000 (งวด 1/3'); expect(l).toContain('กมล ขอ ฿500'); expect(l).not.toContain('จบ')
   })
 })
+import { dutyAsk, dutyAnswer } from './dutyAsk.js'
+describe('year target + staff birthdays (v1.0.3097)', () => {
+  it('asks', () => {
+    expect(dutyAsk('เป้าปีหน้าเท่าไหร่')).toEqual({ m: 'ytarget', year: 'next' })
+    expect(dutyAsk('เป้าปี 2590 กี่คัน')).toEqual({ m: 'ytarget', year: 2047 })
+    expect(dutyAsk('เป้าปี 2560')).toBe(null)
+    expect(dutyAsk('ปีหน้าต้องขายกี่คัน')).toEqual({ m: 'ytarget', year: 'next' })
+    expect(dutyAsk('เป้าเดือนหน้า')?.m).toBe('target')
+    expect(dutyAsk('พนักงานวันเกิดเดือนนี้')).toEqual({ m: 'bday', next: false })
+    expect(dutyAsk('ใครในทีมวันเกิดเดือนหน้า')).toEqual({ m: 'bday', next: true })
+    expect(dutyAsk('ลูกค้าวันเกิดเดือนนี้')).toBe(null)
+    expect(parseOpsSpec('พนักงานวันเกิดเดือนนี้')?.kind).toBe('duty')
+    expect(parseOpsSpec('เป้าปีหน้าเท่าไหร่')?.kind).toBe('duty')
+  })
+  it('answers', () => {
+    const y = dutyAnswer({ m: 'ytarget', year: 'next' }, { sales_budgets: [{ year: 2027, units: [8, 8, 9, 9, 10, 10, 10, 10, 10, 11, 12, 13] }] }, '2026-12-25')
+    expect(y.text).toContain('เป้าทั้งปี 2570: 120 คัน'); expect(y.text).toContain('Q4 36')
+    expect(dutyAnswer({ m: 'ytarget', year: 'next' }, {}, '2026-12-25').text).toContain('ยังไม่ได้ตั้งเป้า')
+    const b = dutyAnswer({ m: 'bday', next: false }, { staff: [{ firstName: 'วิภา', birthDate: '1995-12-25' }, { firstName: 'กมล', birthDate: '1990-12-03' }, { firstName: 'อดีต', birthDate: '1990-12-01', status: 'inactive' }, { firstName: 'ไม่มี' }] }, '2026-12-25')
+    expect(b.text).toContain('2 คน'); expect(b.text.indexOf('กมล')).toBeLessThan(b.text.indexOf('วิภา')); expect(b.text).toContain('🎉 วันนี้'); expect(b.text).not.toContain('อดีต'); expect(b.text).toContain('ยังไม่ได้ใส่วันเกิด 1 คน')
+  })
+})
