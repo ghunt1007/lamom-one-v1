@@ -2,7 +2,8 @@
  * Disciplinary Records — บันทึกตักเตือน / ใบเตือนพนักงาน
  * Route: /hr/disciplinary
  */
-import { formatDate, todayBangkok } from '../../utils/format.js'
+import { formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
+import { warningUntil } from '../../utils/warningLetter.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -59,7 +60,9 @@ export default async function DisciplinaryRecordsPage(container) {
     }
     // นับสะสมรายคน
     const byStaff = {}
-    records.forEach(r => { byStaff[r.staff] = (byStaff[r.staff] || 0) + (LEVELS[r.level] || LEVEL_FALLBACK).score })
+    // (v1.0.3090) นับเฉพาะ 1 ปีล่าสุด (ใบเตือนเก่ากว่านั้นหมดผลตามกฎหมาย)
+    const yearAgo = addDaysBangkok(-365)
+    records.filter(r => String(r.date || '') >= yearAgo).forEach(r => { byStaff[r.staff] = (byStaff[r.staff] || 0) + (LEVELS[r.level] || LEVEL_FALLBACK).score })
     const watchlist = Object.entries(byStaff).filter(([, s]) => s >= 4)
     const pendingAck = records.filter(r => !r.ack).length
 
@@ -83,12 +86,12 @@ export default async function DisciplinaryRecordsPage(container) {
 
         ${watchlist.length ? `
           <div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--danger)">
-            <div style="font-size:0.78rem;font-weight:700;color:var(--danger);margin-bottom:4px">🚩 พนักงานที่ต้องจับตา (คะแนนสะสม ≥ 4)</div>
+            <div style="font-size:0.78rem;font-weight:700;color:var(--danger);margin-bottom:4px">🚩 พนักงานที่ต้องจับตา (คะแนนสะสม 1 ปีล่าสุด ≥ 4)</div>
             <div style="font-size:0.78rem;color:var(--text-muted)">${watchlist.map(([n, s]) => escHtml(n) + ' (' + s + ' แต้ม)').join(' · ')} — พิจารณาเข้าสู่กระบวนการ PIP หรือเลิกจ้างตามขั้นตอน</div>
           </div>` : ''}
 
-        <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;min-width:820px">
+        <div class="card tbl-cards-wrap" style="overflow-x:auto">
+          <table class="tbl-cards" style="width:100%;border-collapse:collapse;min-width:820px">
             <thead><tr style="border-bottom:2px solid var(--border);font-size:0.72rem;color:var(--text-muted);text-align:left">
               <th style="padding:10px 12px">เลขที่</th><th>พนักงาน</th><th style="text-align:center">ระดับ</th>
               <th>สาเหตุ</th><th>ผู้ออก</th><th style="text-align:center">วันที่</th><th style="text-align:center">รับทราบ</th>
@@ -96,13 +99,13 @@ export default async function DisciplinaryRecordsPage(container) {
             <tbody>
               ${records.map(r => `
                 <tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
-                  <td style="padding:9px 12px;font-weight:600">${escHtml(r.caseNo || r.id)}</td>
-                  <td>${escHtml(r.staff)}<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(r.dept)}</div></td>
-                  <td style="text-align:center"><span style="font-size:0.66rem;background:${(LEVELS[r.level] || LEVEL_FALLBACK).color};color:#fff;padding:2px 8px;border-radius:10px">${(LEVELS[r.level] || LEVEL_FALLBACK).label}</span></td>
-                  <td style="font-size:0.76rem;max-width:240px">${escHtml(r.reason)}</td>
-                  <td style="font-size:0.74rem;color:var(--text-muted)">${escHtml(r.by)}</td>
-                  <td style="text-align:center;font-size:0.74rem">${formatDate(r.date)}</td>
-                  <td style="text-align:center">${r.ack
+                  <td style="padding:9px 12px;font-weight:600" data-l="เลขที่">${escHtml(r.caseNo || r.id)}</td>
+                  <td data-l="พนักงาน">${escHtml(r.staff)}<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(r.dept)}</div></td>
+                  <td style="text-align:center" data-l="ระดับ"><span style="font-size:0.66rem;background:${(LEVELS[r.level] || LEVEL_FALLBACK).color};color:#fff;padding:2px 8px;border-radius:10px">${(LEVELS[r.level] || LEVEL_FALLBACK).label}</span></td>
+                  <td style="font-size:0.76rem;max-width:240px" data-l="สาเหตุ">${escHtml(r.reason)}</td>
+                  <td style="font-size:0.74rem;color:var(--text-muted)" data-l="ผู้ออก">${escHtml(r.by)}</td>
+                  <td style="text-align:center;font-size:0.74rem" data-l="วันที่">${formatDate(r.date)}${(() => { const u = warningUntil(r); if (!u) return ''; const live = u >= todayBangkok(); return `<div style="font-size:0.66rem;color:var(--${live ? 'warning' : 'text-muted'})">${live ? 'มีผลถึง' : 'หมดผลแล้ว'} ${formatDate(u)}</div>` })()}</td>
+                  <td style="text-align:center" data-l="รับทราบ">${r.ack
                     ? '<span style="color:var(--success);font-size:0.74rem">✓ แล้ว</span>'
                     : `<button class="btn btn-xs btn-secondary ack-btn" data-id="${r.id}">ให้ลงนาม</button>`}</td>
                 </tr>`).join('')}
