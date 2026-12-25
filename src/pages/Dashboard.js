@@ -1363,6 +1363,7 @@ export default async function DashboardPage(container) {
     // (v1.0.1933) งานขายค้าง (ใบเสนอที่ต้องตาม · ทดลองขับแล้วยังไม่มีใบเสนอ · ส่วนลดอนุมัติแล้วยังไม่ออกใบ) — โหลดแยก ไม่ให้หน้าแรกช้า
     let dashSalesAlerts = []
     let yearAlerts = []
+    let orphanAlerts = [] // (v1.0.3088)
     let closedAlerts = [] // (v1.0.3055) นัดลูกค้า 7 วันข้างหน้าที่ตรงวันโชว์รูมปิด (ของตัวเอง/ทีมตามสิทธิ์เห็น)
     ;(async () => {
       try {
@@ -1434,6 +1435,19 @@ export default async function DashboardPage(container) {
         if (dashSalesAlerts.length) renderAlerts()
       } catch { dashSalesAlerts = [] }
     })()
+    // (v1.0.3088) ลูกค้ายังอยู่กับคนที่ลาออกแล้ว → โอนให้คนที่ยังอยู่ (ผู้จัดการขึ้นไป)
+    ;(async () => {
+      try {
+        if (!isManagerRole()) return
+        const st = await listDocs('staff', companyScopeFilters(), 'startDate', 'asc', 500)
+        if (!st.some(x => x && !x.deleted && x.status === 'inactive')) return
+        const [{ orphanSellers }, cs] = await Promise.all([import('../utils/orphanSellers.js'), listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 5000)])
+        const list = orphanSellers(cs, st)
+        if (!list.length) return
+        orphanAlerts = [{ icon: '🤝', sev: 'warning', nav: '/hr/staff?handover=' + encodeURIComponent(list[0].name), text: escHtml(`ลูกค้ายังอยู่กับคนที่ลาออกแล้ว: ${list.slice(0, 3).map(x => `${x.name} ${x.n} คน`).join(', ')}${list.length > 3 ? ` และอีก ${list.length - 3} คน` : ''} — แตะเพื่อโอนให้คนที่ยังอยู่`), age: null }]
+        renderAlerts()
+      } catch {}
+    })()
     // (v1.0.2417) ขึ้นปีใหม่: ธ.ค. → เตือนตั้งเป้าปีหน้า · ม.ค.–ก.พ. → เตือนถ้าปีนี้ยังไม่ได้ตั้ง (เฉพาะหัวหน้า/เจ้าของ)
     ;(async () => {
       try {
@@ -1472,7 +1486,7 @@ export default async function DashboardPage(container) {
       // ได้ Invalid Date เงียบๆ (NaN) เทียบกับตัวเลขได้ false เสมอ ทำให้แจ้งเตือนงานค้าง/Lead ค้าง/รถค้างสต็อก
       // ไม่เคยขึ้นเลยแม้จะค้างจริง ใช้ toDate() แทนเพื่อรองรับทั้ง Timestamp/string/Date ให้ถูกต้อง
       const daysSince = d => { const dt = toDate(d); return dt ? Math.floor((now - dt.getTime()) / 86400000) : -Infinity }
-      const alerts = [...closedAlerts, ...payAlerts, ...yearAlerts] // เงินเดือนค้างจ่าย + เป้าปีใหม่ขึ้นบนสุด
+      const alerts = [...closedAlerts, ...payAlerts, ...yearAlerts, ...orphanAlerts] // เงินเดือนค้างจ่าย + เป้าปีใหม่ขึ้นบนสุด
 
       // ใบจองค้างสถานะเกิน 14 วัน (ยังไม่ส่งมอบ/ไม่ถอน)
       // ใบที่ตัดตัวเลขแล้ว/ยกเลิก ไม่ใช่งานค้าง (เดิมนับรวม)
