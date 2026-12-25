@@ -1015,7 +1015,11 @@ export function topModelAnswer(bookings, { today, period = '90d' }) {
   const span = { '90d': [addDays(today, -90), today], month: [ym + '-01', today], prevmonth: [pm + '-01', pm + '-31'], year: [today.slice(0, 4) + '-01-01', today] }[period] || [addDays(today, -90), today]
   const label = { '90d': '90 วันล่าสุด', month: 'เดือนนี้', prevmonth: 'เดือนก่อน', year: 'ปีนี้' }[period] || '90 วันล่าสุด'
   const rows = alive(bookings).filter(b => !CANCEL.test(b.status || '')).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return d >= span[0] && d <= span[1] })
-  if (!rows.length) return { n: 0, text: `ยังไม่มีใบจอง${label}` }
+  if (!rows.length) {
+    // (v1.0.3149) ต้นเดือน/เดือนนี้ยังไม่มีใบจอง → ดู 90 วันล่าสุดแทน (แบบเดียวกับ LAMI)
+    if (period === 'month' || period === 'year') { const r = topModelAnswer(bookings, { today, period: '90d' }); if (r.n) return { n: r.n, text: `ยังไม่มีใบจอง${label} — ดู 90 วันล่าสุดแทน\n${r.text}` } }
+    return { n: 0, text: `ยังไม่มีใบจอง${label}` }
+  }
   const g = {}
   rows.forEach(b => { const k = carOf(b) || String(b.model || '').trim() || '(ไม่ระบุรุ่น)'; g[k] = (g[k] || 0) + 1 })
   const list = Object.entries(g).sort((a, b) => b[1] - a[1])

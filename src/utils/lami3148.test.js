@@ -35,3 +35,41 @@ describe('v1.0.3148 คำถามงานขายรายวัน', () => 
     expect(leadModelAnswer(cs, { model: 'S07' }).n).toBe(1)
   })
 })
+
+import { stockLineAnswer } from './stockList.js'
+describe('v1.0.3149 LINE สต็อกตามสี', () => {
+  it('ไม่มีรถสีนั้น ตอบว่าไม่มีรถสีนั้น (ไม่ใช่ "รุ่น สีขาว")', () => {
+    const t = stockLineAnswer([{ id: 'v1', model: 'DEEPAL S07', color: 'ดำ', status: 'available' }], { q: 'สีขาว' })
+    expect(String(t.text ?? t)).toContain('ไม่มีรถสีขาว')
+  })
+})
+
+import { topModelAnswer } from './opsQuestions.js'
+describe('v1.0.3149 รุ่นขายดีเดือนนี้ ยังไม่มีใบจอง', () => {
+  it('ใช้ 90 วันล่าสุดแทน', () => {
+    const r = topModelAnswer([{ id: 'b1', bookingDate: '2026-11-20', model: 'DEEPAL S07', status: 'จองแล้ว' }], { today: '2026-12-25', period: 'month' })
+    expect(r.text).toContain('ดู 90 วันล่าสุดแทน'); expect(r.text).toContain('S07')
+    expect(topModelAnswer([], { today: '2026-12-25', period: 'month' }).text).toBe('ยังไม่มีใบจองเดือนนี้')
+  })
+})
+
+import { yearIncomeAsk, yearIncomeText, isIncomeQuestion } from './incomeBrief.js'
+describe('v1.0.3149 รายได้ทั้งปี / ทดลองงาน / เตือนเช็คระยะ', () => {
+  it('yearIncomeAsk', () => {
+    expect(yearIncomeAsk('รายได้ปีนี้เท่าไหร่')).toEqual({ prev: false })
+    expect(yearIncomeAsk('ค่าคอมปีที่แล้ว')).toEqual({ prev: true })
+    expect(yearIncomeAsk('รายได้ศูนย์บริการปีนี้')).toBe(null)
+    expect(yearIncomeAsk('รายได้เดือนนี้')).toBe(null)
+    expect(isIncomeQuestion('รายได้ปีนี้เท่าไหร่')).toBe(false)
+  })
+  it('yearIncomeText รวมรายเดือน', () => {
+    const b = (d, inc) => ({ id: d, salesName: 'วิภา', status: 'ส่งมอบแล้ว', deliveryDate: d, bookingDate: d, margin: inc })
+    const t = yearIncomeText([b('2026-03-10', 20000), b('2026-11-02', 30000)], '2026-12-25', { scope: 'ทั้งโชว์รูม' })
+    expect(t).toContain('รายได้ปี 2569')
+    expect(yearIncomeText([], '2026-12-25')).toContain('ยังไม่มีรถส่งมอบ')
+  })
+  it('aliases', () => {
+    expect(ask('พนักงานที่ครบทดลองงาน')).toMatchObject({ kind: 'hrdue' })
+    expect(ask('ลูกค้าที่ต้องโทรเตือนเช็คระยะ')).toMatchObject({ kind: 'reminder' })
+  })
+})

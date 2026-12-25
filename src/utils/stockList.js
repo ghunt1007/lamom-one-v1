@@ -45,7 +45,7 @@ export function stockLineAnswer(vehicles = [], { q = '', max = 15, leadCounts = 
   // (v1.0.2910) สีที่ถามไม่มี → บอกสีอื่นของรุ่นนั้นที่พร้อมขาย
   const noColor = !gs.length && COLOR_TAIL.test(q) ? stockGroups(vehicles, q.replace(COLOR_TAIL, '').trim()).filter(g => g.readyN) : []
   if (noColor.length && q.replace(COLOR_TAIL, '').trim()) return `📭 ไม่มี ${q} ในสต็อกตอนนี้ครับ\n💡 สีอื่นที่พร้อมขาย: ${noColor.slice(0, 5).map(g => `${g.name} ${Object.entries(g.ready).map(([c, n]) => `${c} ×${n}`).join(', ')}`).join(' · ')}`
-  if (!gs.length) return q ? `📭 ไม่พบรถรุ่น "${q}" ในสต็อกครับ` : '📭 ยังไม่มีรถในสต็อกครับ (บันทึกรถได้ที่เมนู สต็อกรถ ในแอป)'
+  if (!gs.length) return q ? (/^สี/.test(String(q).trim()) ? `📭 ไม่มีรถ${String(q).trim()}ในสต็อกตอนนี้ครับ` : `📭 ไม่พบรถรุ่น "${q}" ในสต็อกครับ`) : '📭 ยังไม่มีรถในสต็อกครับ (บันทึกรถได้ที่เมนู สต็อกรถ ในแอป)'
   const tot = k => gs.reduce((a, g) => a + (k === 'reserved' ? g.reserved : g[k + 'N']), 0)
   const colors = o => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ×${n}`).join(', ')
   const lines = [`🚗 รถในสต็อก${q ? ` (${String(q).replace(/\s*(?:เหลือ|มี)$/, '')})` : ''}: พร้อมขาย ${tot('ready')} คัน · กำลังมา ${tot('transit')} · จองแล้ว ${tot('reserved')}`]
