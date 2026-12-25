@@ -31,6 +31,11 @@ export function dutyAsk(q = '') {
   if (!/วันนี้.*ทำงาน|ทำงานวันนี้/.test(s) && /^ใคร(?:หยุด|มาทำงาน|ทำงาน)(?:วันนี้|พรุ่งนี้|มะรืน)$|^(?:วันนี้|พรุ่งนี้|มะรืน(?:นี้)?)ใคร(?:หยุด|มาทำงาน|ทำงาน)$/.test(s)) return { m: 'shift', day: dayOf(s) }
   if (/(?:แผน|ตาราง|ปฏิทิน)(?:การ)?(?:คอนเทนต์|content|โพสต์|ลงเพจ)|(?:ต้อง|ควร)(?:โพสต์|ลงเพจ|ลงคลิป)(?:อะไร|เรื่องอะไร)|(?:วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้)(?:ต้อง|จะ)?(?:โพสต์|ลงเพจ)(?:เรื่อง)?อะไร/i.test(s) && !/เขียน|ร่าง|คิด|ทำแผน|วางแผน/.test(s)) return { m: 'post', day: dayOf(s) || (/ต้อง|ควร/.test(s) ? { add: 0 } : { week: 1 }) }
   if (/^(?:เป้า(?:ขาย|ส่งมอบ|ร้าน)?เดือนหน้า|เดือนหน้าเป้า|เดือนหน้าต้องขาย)(?:กี่คัน|เท่าไหร่|เท่าไร|ของร้าน)*$/.test(s)) return { m: 'target' }
+  // (v1.0.3097) "เป้าปีหน้าเท่าไหร่" · "เป้าปี 2570" · "ปีหน้าต้องขายกี่คัน" → เป้าทั้งปีจากหน้าเป้าทั้งปี (sales_budgets)
+  { const y = s.match(/^(?:เป้า(?:ขาย|ส่งมอบ|ร้าน)?(?:ทั้ง)?ปี(หน้า|25\d\d)|ปี(หน้า|25\d\d)(?:ทั้งปี)?(?:เป้า|ต้องขาย|ต้องส่งมอบ))(?:ทั้งปี)?(?:กี่คัน|เท่าไหร่|เท่าไร|ของร้าน|เท่าไร่)*$/)
+    if (y) { const v = y[1] || y[2]; if (v === 'หน้า') return { m: 'ytarget', year: 'next' }; if (Number(v) - 543 > new Date(Date.now() + 7 * 3600e3).getUTCFullYear()) return { m: 'ytarget', year: Number(v) - 543 } } } // ปีนี้/ปีก่อน = สรุปยอดเทียบเป้า (monthBrief)
+  // (v1.0.3097) "พนักงานวันเกิดเดือนนี้" · "ใครในทีมวันเกิดเดือนหน้า" — วันเกิดพนักงาน (ไม่ใช่ลูกค้า)
+  if (/วันเกิด|เกิดเดือน/.test(s) && /พนักงาน|ในทีม|ทีมเรา|ทีมงาน|เพื่อนร่วมงาน|ลูกน้อง/.test(s) && !/ลูกค้า/.test(s)) return { m: 'bday', next: /เดือนหน้า/.test(s) }
   if (/(?:งาน|เรื่อง)(?:ที่)?(?:ได้|สั่ง|มอบหมาย|ค้าง)?(?:มา)?จาก(?:การ|ที่)?ประชุม|ประชุมสั่งอะไร|มอบหมายในประชุม/.test(s)) return { m: 'meet' }
   if (/(?:เงิน|ยอด)(?:ที่)?(?:โอน)?เข้า(?:บัญชี)?(?:ที่)?(?:ยัง)?ไม่(?:รู้|ทราบ)(?:ว่า)?(?:เป็น)?(?:ของ)?(?:ใคร|เจ้าของ)|(?:กระทบยอด|จับคู่เงิน)(?:ธนาคาร|บัญชี)?(?:ค้าง|เหลือ|ยัง)|เงินเข้า(?:ที่)?ยังไม่(?:จับคู่|กระทบ)/.test(s)) return { m: 'bankin' }
   return null
@@ -63,6 +68,25 @@ export function dutyAnswer({ m, day } = {}, d = {}, today = '') {
     const per = Object.entries(alive(d.sales_targets).find(r => (r.month || r.id) === ym)?.targets || {}).filter(([, n]) => Number(n) > 0).sort((a, b) => b[1] - a[1])
     if (!units && !per.length) return { n: 0, text: `🎯 ยังไม่ได้ตั้งเป้า ${name}\n💡 โยนใบเป้าจากแบรนด์ให้ AI อ่าน หรือใส่ที่หน้าเป้าทั้งปี` }
     return { n: units || per.length, text: [`🎯 เป้า ${name}${units ? `: ${units} คัน` : ''}`, ...per.slice(0, 15).map(([n, v]) => `• ${n} ${v} คัน`), units && per.length && per.reduce((a, x) => a + Number(x[1]), 0) < units ? `⚠️ แบ่งให้เซลส์แล้ว ${per.reduce((a, x) => a + Number(x[1]), 0)} คัน ยังขาดอีก ${units - per.reduce((a, x) => a + Number(x[1]), 0)}` : ''].filter(Boolean).join('\n') }
+  }
+  if (m === 'ytarget') {
+    const y = arguments[0].year === 'next' ? Number(today.slice(0, 4)) + 1 : Number(arguments[0].year) || Number(today.slice(0, 4)) + 1
+    const units = (alive(d.sales_budgets).find(b => Number(b.year) === y)?.units || []).map(n => Number(n) || 0)
+    const total = units.reduce((a, n) => a + n, 0)
+    if (!total) return { n: 0, text: `🎯 ยังไม่ได้ตั้งเป้าทั้งปี ${y + 543}\n💡 โยนใบเป้าจากแบรนด์ให้ AI อ่าน หรือใส่เองที่หน้าเป้าทั้งปี (Sales Budget)` }
+    const SH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+    const q = [0, 3, 6, 9].map(i => units.slice(i, i + 3).reduce((a, n) => a + n, 0))
+    return { n: total, text: [`🎯 เป้าทั้งปี ${y + 543}: ${total} คัน (เฉลี่ยเดือนละ ${Math.round(total / 12 * 10) / 10} คัน)`, units.map((n, i) => `${SH[i]} ${n}`).join(' · '), `ไตรมาส: ${q.map((n, i) => `Q${i + 1} ${n}`).join(' · ')}`].join('\n') }
+  }
+  if (m === 'bday') {
+    const t = Number(today.slice(5, 7)), mon = arguments[0].next ? (t % 12) + 1 : t
+    const rows = alive(d.staff).filter(x => x.status !== 'inactive' && x.active !== false && /^\d{4}-\d{2}-\d{2}/.test(String(x.birthDate || '')) && Number(String(x.birthDate).slice(5, 7)) === mon)
+      .sort((a, b) => String(a.birthDate).slice(8, 10).localeCompare(String(b.birthDate).slice(8, 10)))
+    const label = `${arguments[0].next ? 'เดือนหน้า' : 'เดือนนี้'} (${MON[mon - 1]})`
+    const noDob = alive(d.staff).filter(x => x.status !== 'inactive' && x.active !== false && !x.birthDate).length
+    const tail = noDob ? `ℹ️ ยังไม่ได้ใส่วันเกิด ${noDob} คน (หน้าพนักงาน ✏️)` : ''
+    if (!rows.length) return { n: 0, text: [`🎂 ${label} ไม่มีพนักงานวันเกิด`, tail].filter(Boolean).join('\n') }
+    return { n: rows.length, text: [`🎂 พนักงานวันเกิด${label} ${rows.length} คน`, ...rows.map(x => `• ${who(x)} — ${Number(String(x.birthDate).slice(8, 10))} ${MON[mon - 1]}${String(x.birthDate).slice(5, 10) === today.slice(5, 10) ? ' 🎉 วันนี้!' : ''}`), tail].filter(Boolean).join('\n') }
   }
   if (m === 'meet') {
     const rows = alive(d.tasks).filter(t => /^จากประชุม/.test(String(t.desc || '')) && !['done', 'completed', 'cancelled'].includes(t.status)).sort((a, b) => String(a.dueDate || '9').localeCompare(String(b.dueDate || '9')))
