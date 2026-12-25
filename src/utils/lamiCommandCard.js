@@ -801,7 +801,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.qrLeadsAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, period: spec.period })
   } else if (spec.kind === 'newcust') {
     const [{ QUICK_SOURCES }, customers] = await Promise.all([import('./quickLead.js'), customersPromise || visibleCustomersForCommands()])
-    res = oq.newCustomerAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, period: spec.period, source: spec.source, nofollow: !!spec.nofollow, sourceLabel: { event: '🎪 ออกบูธ/อีเวนต์', ...Object.fromEntries(QUICK_SOURCES) } })
+    res = oq.newCustomerAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, period: spec.period, source: spec.source, nofollow: !!spec.nofollow, compare: !!spec.compare, sourceLabel: { event: '🎪 ออกบูธ/อีเวนต์', ...Object.fromEntries(QUICK_SOURCES) } })
   } else if (spec.kind === 'lost') {
     const customers = await (customersPromise || visibleCustomersForCommands())
     res = oq.lostAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, prev: spec.prev, comp: spec.comp })

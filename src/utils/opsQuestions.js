@@ -651,6 +651,7 @@ function parseOpsSpecBase(q) {
   if (has(s, /line|(?<!ออน)ไลน์|แชท|แชต|ทัก/i) && (has(s, /รอ|ยังไม่ตอบ|ค้าง|ตอบ/) || (has(s, /ลูกค้า|ใคร|คน/) && has(s, /วันนี้|ทัก\s*(?:line|ไลน์|แชท)?\s*(?:มา|เข้า)|เข้ามา/i))) && !noReplyName(s) && !/^จด\s/.test(s)) return { kind: 'line' }
   if ((has(s, /ร้องเรียน|complain/i) || (has(s, /ลูกค้า/) && has(s, /บ่น|ไม่พอใจ|ตำหนิ/) && !has(s, /คะแนน|csat/i)))) return { kind: 'complaint' }
   if (has(s, /วันเกิด|เกิดวันนี้|เกิดเดือนนี้|ครบรอบ|(?:รับรถ|ซื้อ(?:รถ)?|ออกรถ)\s*(?:มา|ไป)?\s*(?:แล้ว)?\s*ครบ\s*\d*\s*ปี|ลูกค้า\s*(?:ที่)?\s*ครบ\s*\d*\s*ปี\s*(?:หลัง)?\s*(?:ซื้อ|รับรถ|ออกรถ)/)) return { kind: 'anniv', ...(/เดือนหน้า/.test(s) ? { nextMonth: true } : {}), ...(/พรุ่งนี้|มะรืน/.test(s) ? { plus: /มะรืน/.test(s) ? 2 : 1 } : {}), range: /เดือน/.test(s) ? 30 : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : /ครบ\s*\d*\s*ปี/.test(s) && !/วันนี้/.test(s) ? 30 : 0 }
+  if (/ลีด|ลูกค้าใหม่|lead/i.test(s) && /เดือนนี้/.test(s) && /เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s) && /เทียบ|กว่า|ต่าง|เพิ่มขึ้น|ลดลง/.test(s)) return { kind: 'newcust', period: 'month', compare: true } // (v1.0.3164)
   if (has(s, /(?:^|\s)(?:ลีด|lead)\s*(?=เดือน|สัปดาห์|อาทิตย์|เมื่อวาน|วันนี้)|(ลูกค้า|ลีด|lead)\s*(?:ใหม่|เข้า|ที่เข้า(?:มา)?(?=\s*(?:เมื่อ|วันนี้|เดือน|สัปดาห์|อาทิตย์))|(?:ที่)?(?:มา)?จาก|(?:ที่)?เพิ่ง(?:เพิ่ม|เข้า|ลง)|ที่(?:ถูก)?เพิ่ม\s*(?:เข้า)?(?:มา)?)|ได้\s*(?:ลูกค้า|ลีด|lead)|(?:ลูกค้า|ลีด).{0,10}เพิ่ง\s*(?:ได้|เข้า|เพิ่ม)/i) && has(s, /เดือน|สัปดาห์|อาทิตย์|กี่คน|กี่ราย|วันนี้|เมื่อวาน|ไหม|มั้ย|บ้าง/) && !(has(s, /วันนี้/) && has(s, /มีใคร|ใครบ้าง|รายชื่อ/))) return { kind: 'newcust', ...(sourceOf(s) ? { source: sourceOf(s) } : {}), ...(NOFOLLOW.test(s) ? { nofollow: true } : {}), period: /เมื่อวาน/.test(s) ? 'yesterday' : /วันนี้/.test(s) ? 'today' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : /เดือนก่อน|เดือนที่แล้ว/.test(s) ? 'prevmonth' : 'month' }
   return null
 }
@@ -2122,7 +2123,21 @@ export function sourceIs(c, source, sourceLabel = {}) {
   return !!v && (v === srcNorm(source) || v === srcNorm(sourceLabel[source]))
 }
 
-export function newCustomerAnswer(customers, { today, period = 'month', sourceLabel = {}, source = '', nofollow = false }) {
+export function newCustomerAnswer(customers, { today, period = 'month', sourceLabel = {}, source = '', nofollow = false, compare = false }) {
+  // (v1.0.3164) "ลีดเดือนนี้มากกว่าเดือนก่อนไหม" → เทียบช่วงเดียวกัน (วันที่ 1 ถึงวันนี้)
+  if (compare) {
+    const day = +today.slice(8, 10), ym = today.slice(0, 7)
+    const pd = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)), pym = pd.toISOString().slice(0, 7)
+    const pLast = new Date(Date.UTC(+pym.slice(0, 4), +pym.slice(5, 7), 0)).getUTCDate()
+    const pTo = `${pym}-${String(Math.min(day, pLast)).padStart(2, '0')}`
+    const live = alive(customers).map(c => ymd(c.createdAt)).filter(Boolean)
+    const cur = live.filter(d => d >= ym + '-01' && d <= today).length, prev = live.filter(d => d >= pym + '-01' && d <= pTo).length
+    const full = live.filter(d => d.startsWith(pym)).length
+    const diff = cur - prev
+    return { n: cur, text: [`👥 ลูกค้าใหม่เดือนนี้ ${cur} คน (01–${String(day).padStart(2, '0')}) เทียบเดือนก่อนช่วงเดียวกัน ${prev} คน`,
+      diff > 0 ? `📈 มากกว่า ${diff} คน${prev ? ` (+${Math.round(diff / prev * 100)}%)` : ''}` : diff < 0 ? `📉 น้อยกว่า ${-diff} คน (${Math.round(diff / prev * 100)}%)` : '➖ เท่ากัน',
+      `ℹ️ เดือนก่อนทั้งเดือน ${full} คน`].join('\n') }
+  }
   let from, to = today, label
   if (period === 'today') { from = today; label = 'วันนี้' }
   else if (period === 'yesterday') { from = to = addDays(today, -1); label = 'เมื่อวาน' }

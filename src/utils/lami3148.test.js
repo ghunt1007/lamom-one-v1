@@ -260,3 +260,26 @@ describe('v1.0.3163 ข้อมูล/เอกสาร', () => {
     expect(normalizeQuery('ข้อมูลมาลี')).toBe('มาลีถึงไหนแล้ว')
   })
 })
+
+describe('v1.0.3164 ลูกค้าสัมพันธ์', () => {
+  it('รถครบ 1 ปี / รับรถแล้วต้องโทร', () => {
+    expect(ask('ลูกค้าที่รถครบ 1 ปี')).toMatchObject({ kind: 'anniv' })
+    expect(ask('ลูกค้าที่รับรถไปแล้ว 7 วันต้องโทรถามไหม')).toEqual({ kind: 'aftersales' })
+    expect(ask('ลูกค้าที่รับรถวันนี้')).toEqual({ kind: 'delivery', day: 'today' })
+  })
+})
+
+describe('v1.0.3164 เจ้าของร้าน: เทียบลีด / ต้นทุนลีด / เฉลี่ยต่อเดือน', () => {
+  it('ลีดเดือนนี้มากกว่าเดือนก่อนไหม = เทียบช่วงเดียวกัน', async () => {
+    expect(ask('ลีดเดือนนี้มากกว่าเดือนก่อนไหม')).toEqual({ kind: 'newcust', period: 'month', compare: true })
+    expect(ask('ลีดเดือนก่อน')).toMatchObject({ kind: 'newcust', period: 'prevmonth' })
+    const { newCustomerAnswer } = await import('./opsQuestions.js')
+    const cs = [{ createdAt: '2026-12-02' }, { createdAt: '2026-12-20' }, { createdAt: '2026-11-05' }, { createdAt: '2026-11-28' }]
+    const t = newCustomerAnswer(cs, { today: '2026-12-26', compare: true }).text
+    expect(t).toContain('เดือนนี้ 2 คน'); expect(t).toContain('ช่วงเดียวกัน 1 คน'); expect(t).toContain('มากกว่า 1 คน'); expect(t).toContain('ทั้งเดือน 2 คน')
+  })
+  it('ต้นทุนลีด / ยอดเฉลี่ยต่อเดือน', () => {
+    expect(ask('ต้นทุนการได้ลูกค้าต่อคน')).toMatchObject({ kind: 'mktspend' })
+    expect(normalizeQuery('ยอดขายเฉลี่ยต่อเดือน')).toBe('ปีนี้ขายได้กี่คัน')
+  })
+})

@@ -108,3 +108,10 @@ describe('v1.0.3163 LINE ข้อมูล/ทะเบียน', () => {
     expect(parseLineCommand('มาลีไม่รับสาย')).toEqual({ type: 'noanswer', q: 'มาลี' })
   })
 })
+
+describe('v1.0.3164 LINE เทียบลีด', () => {
+  it('ลีดเดือนนี้มากกว่าเดือนก่อนไหม', () => {
+    expect(parseLineCommand('ลีดเดือนนี้มากกว่าเดือนก่อนไหม')).toMatchObject({ type: 'ops', kind: 'newcust', spec: { compare: true } })
+    expect(LINE_OPS.newcust.run({ customers: [{ createdAt: '2026-12-02' }] }, { period: 'month', compare: true }, '2026-12-26').text).toContain('เดือนนี้ 1 คน')
+  })
+})
