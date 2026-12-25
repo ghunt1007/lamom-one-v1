@@ -61,8 +61,37 @@ export function openModal({ title, body, footer = '', size = 'md', onClose, onCo
       if (opener && opener !== document.body && document.body.contains(opener) && !document.querySelector('.modal-overlay')) { try { opener.focus({ preventScroll: true }) } catch { /* ข้าม */ } }
     })
     mo.observe(document.body, { childList: true })
+    // (v1.0.3144) ข้อความเตือนใต้ช่อง (.input-error) ที่อยู่นอกจอ เช่นเลขบัตรผิดในฟอร์มพนักงานยาวๆ
+    // เดิมกดบันทึกแล้วเหมือนไม่มีอะไรเกิดขึ้น → เลื่อนไปที่ช่องนั้นและวางเคอร์เซอร์ให้
+    // ทำเฉพาะหลังกดปุ่มในหน้าต่าง (ไม่แย่งเคอร์เซอร์ตอนกำลังพิมพ์ช่องอื่น)
+    let btnAt = 0
+    div.addEventListener('click', e => { if (e.target?.closest?.('button')) btnAt = Date.now() }, true)
+    const eo = new MutationObserver(recs => {
+      if (Date.now() - btnAt > 2000) return
+      for (const r of recs) {
+        const t = r.target.nodeType === 3 ? r.target.parentElement : r.target
+        const er = t?.closest?.('.input-error')
+        if (!er || !er.textContent.trim()) continue
+        scrollToFieldError(er)
+        break
+      }
+    })
+    eo.observe(div, { childList: true, characterData: true, subtree: true })
   }
   return { id, el: div, close: () => div.remove() }
+}
+
+// เลื่อนให้เห็นข้อความเตือนใต้ช่อง ถ้ายังไม่อยู่ในจอ แล้ววางเคอร์เซอร์ที่ช่องของมัน
+export function scrollToFieldError(er) {
+  try {
+    const r = er.getBoundingClientRect()
+    const box = er.closest('.modal-body')?.getBoundingClientRect()
+    const top = box ? box.top : 0, bottom = box ? box.bottom : (window.innerHeight || 0)
+    const inView = r.height > 0 && r.top >= top && r.bottom <= bottom
+    const field = er.closest('.input-group')?.querySelector('input:not([type=hidden]),select,textarea')
+    if (!inView) er.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    if (field && globalThis.document?.activeElement !== field) field.focus?.({ preventScroll: true })
+  } catch { /* เบราว์เซอร์เก่า */ }
 }
 
 // กันข้อความลูกค้า/พนักงานที่มีแท็ก HTML แฝงมากลายเป็นโค้ดในกล่องยืนยัน: อนุญาตเฉพาะ <strong> <b> <em> <br>

@@ -8,6 +8,7 @@ import { getCommissionData, listDocs, createDoc, updateDocData, softDelete, seed
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { myName } from '../../utils/myName.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { numVal } from '../../utils/numInput.js'
 
@@ -301,7 +302,7 @@ export default async function PerformancePage(container) {
           } else {
             await createDoc('performance_scorecards', {
               ...fields,
-              reviewer: 'ผู้จัดการ', reviewDate: todayBangkok(),
+              reviewer: myName('ผู้จัดการ'), reviewDate: todayBangkok(),
               goals: '', nextGoals: '', strengths: '', improvements: '',
               bonus_multiplier: 1.0,
               companyId: myEffectiveCompanyId(),

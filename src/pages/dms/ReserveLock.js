@@ -7,6 +7,7 @@ import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
+import { myName } from '../../utils/myName.js'
 
 const STATUS_CFG = {
   available: { label:'ว่าง',       bg:'var(--success)', icon:'✅' },
@@ -184,6 +185,8 @@ export default async function ReserveLockPage(container) {
 
   function openLockModal(vehicle=null) {
     const avail = vehicle ? [vehicle] : stock.filter(v=>v.status==='available')
+    // (v1.0.3144) ไม่มีรถว่าง เดิมเปิดหน้าต่างเลือกรถว่างๆ กดล็อคแล้วปิดไปเงียบๆ ไม่ได้บันทึกอะไร
+    if (!avail.length) { showToast(stock.length ? 'ไม่มีรถว่างให้ล็อค (ทุกคันจอง/ล็อค/ขายแล้ว) ปลดล็อคคันที่หมดอายุก่อน หรือ + เพิ่มรถเข้าระบบ' : 'ยังไม่มีรถในระบบล็อคสต็อก กด + เพิ่มรถเข้าระบบก่อน', 'warning', 6000); return }
     openModal({
       title:'🔒 ล็อคสต็อก', size:'sm',
       body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
@@ -205,13 +208,13 @@ export default async function ReserveLockPage(container) {
         const cust=document.getElementById('lock-cust')?.value?.trim()
         if(!cust){showToast('ใส่ชื่อลูกค้า','warning');return false}
         const v=stock.find(x=>x.id===vinId)
-        if(!v) return
+        if(!v){showToast('เลือกรถที่จะล็อคก่อน','warning');return false}
         try {
           await updateDocData('reservations', v.id, {
             status: document.getElementById('lock-type')?.value||'reserved',
             // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
             // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-            customer: cust, agent:'พนักงาน A', lockedAt: todayBangkok(),
+            customer: cust, agent: myName(''), lockedAt: todayBangkok(),
             expiry: document.getElementById('lock-exp')?.value||'',
             deposit: parseInt(document.getElementById('lock-dep')?.value)||0,
           })
