@@ -129,3 +129,11 @@ describe('v1.0.3166 LINE คู่แข่ง', () => {
     expect(parseLineCommand('ร้านอื่นให้ส่วนลดเท่าไหร่')).toMatchObject({ type: 'ops', kind: 'rivalbrands' })
   })
 })
+
+describe('v1.0.3166 LINE ส่งมอบ', () => {
+  it('รีวิว/ฟิล์ม/ของเซลส์', () => {
+    expect(parseLineCommand('ส่งมอบแล้วยังไม่ได้ขอรีวิว')).toMatchObject({ type: 'ops', kind: 'csat' })
+    expect(parseLineCommand('รถติดฟิล์มเสร็จหรือยัง')).toMatchObject({ type: 'ops', kind: 'giftprep' })
+    expect(parseLineCommand('ส่งมอบเดือนนี้ของสมชาย')).toMatchObject({ type: 'sellerbrief', who: 'สมชาย' })
+  })
+})
