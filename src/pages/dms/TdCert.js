@@ -9,6 +9,9 @@ import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { getSalesStaff } from '../../data/masterData.js'
+import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
+import { getState } from '../../core/store.js'
 import { callLink } from '../../utils/callLink.js'
 import { printDocument, docHeader, docFooter, getOrgInfo, esc as pesc } from '../../utils/print.js'
 
@@ -199,7 +202,7 @@ export default async function TdCertPage(container) {
         </div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">พนักงานดูแล</label>
           <select class="input" id="td-staff" style="width:100%;margin-top:3px">
-            <option>พนักงาน A</option><option>พนักงาน B</option><option>พนักงาน C</option>
+            ${salesOptionsHtml(getSalesStaff(), { me: getState('user')?.displayName || '', isSales: true })}
           </select></div>
       </div>`,
       confirmText:'📋 สร้างใบ',
@@ -214,7 +217,7 @@ export default async function TdCertPage(container) {
             // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
             plate:'รอกำหนด', date:document.getElementById('td-date')?.value||todayBangkok(),
             time:document.getElementById('td-time')?.value||'10:00', km:0,
-            staff:document.getElementById('td-staff')?.value||'พนักงาน A',
+            staff:document.getElementById('td-staff')?.value||getState('user')?.displayName||'',
             fuel:'100%', damage:'ไม่มี', signed:false
           })
           showToast('📋 สร้างใบรับรองทดลองขับแล้ว','success')
