@@ -369,4 +369,13 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(ask('ขายดีสุดรุ่นไหน')).toMatchObject({ kind: 'topmodel' })
     expect(normalizeQuery('รุ่นไหนขายไม่ดี')).toBe('รถค้างสต็อก')
   })
+  it('v1.0.3183 ร่างข้อความแจ้งรถ/เช็คระยะ/ปลุก + ลูกค้าบอกว่าซื้อที่อื่นแล้ว → ให้ร่างข้อความ', async () => {
+    const { isMsgAsk, templateDraft } = await import('./draftTemplates.js')
+    for (const q of ['ร่างข้อความแจ้งรถมาถึงแล้ว', 'ร่างข้อความเตือนเช็คระยะ', 'ร่างข้อความปลุกลูกค้าเก่า', 'ลูกค้าบอกว่าไปซื้อที่อื่นแล้ว']) {
+      expect(isMsgAsk(q), q).toBe(true)
+      expect(templateDraft(q), q).not.toBe('')
+    }
+    expect(templateDraft('ร่างข้อความเตือนเช็คระยะ', { model: 'SEAL' })).toContain('เช็คระยะ SEAL แล้ว')
+    expect(isMsgAsk('ลูกค้าบอกว่าใครขาย')).toBe(false)
+  })
 })

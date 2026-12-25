@@ -2711,6 +2711,8 @@ export function lineFillerCommand(r) {
 export function parseLineCommand(text) {
   const r = parseLineCommandRaw(text)
   if (r && LINE_WRITE_TYPES.has(r.type) && r.type !== 'promocust' && !/\n/.test(String(text || '').trim()) && /แล้ว\s*(?:หรือ|รึ)?\s*ยัง\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$|(?:เหรอ|หรอ|หรือ|หรือเปล่า|รึเปล่า|ใช่ไหม|ใช่มั้ย|เมื่อไหร่|เมื่อไร|ตอนไหน|กี่ครั้ง|กี่รอบ)\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$/.test(String(text || '').trim())) return { type: 'none' } // (v1.0.3176) "มาลีโทรแล้วยัง" = คำถาม (เดิมบันทึกว่าโทรแล้ว)
+  // (v1.0.3183) "ร่างข้อความแจ้งรถมาถึงแล้ว" (เดิมหาใบจองชื่อ "ร่างข้อความแจ้ง") · "ลูกค้าบอกว่าไปซื้อที่อื่นแล้ว" (เดิมจะปิดลูกค้าชื่อ "บอกว่า") → ร่างข้อความ
+  if (r && (r.type === 'dlvmsg' || r.type === 'lost') && /^(?:ร่าง|เขียน|ข้อความ|บอกว่า|ลูกค้า|แจ้ง)/.test(String(r.q || '').replace(/\s+/g, ''))) return { type: 'draft', text: String(text || '').trim() }
   return lineFillerCommand(r) ? { type: 'none' } : r
 }
 function parseLineCommandRaw(text) {

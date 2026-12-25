@@ -229,4 +229,8 @@ describe('v1.0.3178 LINE โทรแล้วอะไร / เทิร์น�
     for (const q of ['มาลีโทรแล้วอะไร', 'มาลีโทรแล้วยังไง', 'มาลีเทิร์นรถยัง']) expect(parseLineCommand(q).type, q).not.toMatch(/touch|tradeinadd/)
     expect(parseLineCommand('มาลีโทรแล้ว สนใจ S07')).toMatchObject({ type: 'touch', q: 'มาลี' })
   })
+  it('v1.0.3183 ร่างข้อความแจ้งรถมาถึง / ลูกค้าบอกว่าซื้อที่อื่นแล้ว → draft', () => {
+    expect(parseLineCommand('ร่างข้อความแจ้งรถมาถึงแล้ว')).toMatchObject({ type: 'draft' })
+    expect(parseLineCommand('ลูกค้าบอกว่าไปซื้อที่อื่นแล้ว')).toMatchObject({ type: 'draft' })
+  })
 })
