@@ -354,6 +354,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1092) "ลูกค้าที่ส่งมอบเดือนที่แล้ว" / "ลูกค้าที่ซื้อรถไปแล้วปีนี้" → รายชื่อลูกค้าที่รับรถแล้ว
   if (has(s, /ส่งมอบแล้ว|ซื้อ(?:รถ)?(?:ไป)?แล้ว|ที่ส่งมอบ|^ใคร\s*ส่งมอบ\s*(?:รถ)?\s*(?:ไป)?\s*(?:เดือน|ปี)\S*\s*(?:บ้าง|กี่คน)|รับรถ(?:ไป)?แล้ว|ออกรถ(?:ไป)?แล้ว|^ลูกค้า\s*(?:ที่)?\s*(?:รับรถ|ออกรถ)\s*(?:ไป)?\s*(?:เดือน|ปี)/) && has(s, /ลูกค้า|ใคร|รายชื่อ|กี่คน/) && !has(s, /นัด|พรุ่งนี้|ยอด|เป้า/))
     return { kind: 'delivered', period: /เดือน(?:ก่อน|ที่แล้ว)/.test(s) ? 'prevmonth' : /ปี/.test(s) ? 'year' : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'month' }
+  if (/^(?:มี)?(?:ใคร|เซลส์|เซล|คนไหน)(?:คนไหน)?(?:ที่)?ยังไม่(?:ได้)?(?:อัปเดต|อัพเดท|อัพเดต|ติดต่อ|ตาม|บันทึกผล)(?:งาน)?(?:ลูกค้า)?(?:เลย)?(?:วันนี้|เมื่อวาน)(?:บ้าง)?$/.test(s.replace(/\s+/g, ''))) return { kind: 'calls', day: /เมื่อวาน/.test(s) ? 'yesterday' : 'today', team: true } // (v1.0.3122)
   // (v1.0.1118) "วันนี้ฉันโทรไปกี่คนแล้ว" / "เมื่อวานโทรไปกี่สาย" / "ทีมโทรไปกี่สายวันนี้" → นับจากบันทึกผลการโทรในแอป
   if (has(s, /โทร\s*(?:ไป|ออก)?\s*(?:หา)?\s*(?:ลูกค้า)?\s*(?:ไป|ได้)?\s*(?:แล้ว)?\s*กี่\s*(?:สาย|คน|ครั้ง|ราย)|ยอดโทร|จำนวนสาย|โทรไปแล้วกี่|(?:ใคร|คนไหน)\s*โทร\s*(?:ออก|หา)?\s*(?:ลูกค้า)?\s*(?:เยอะ|มาก|น้อย|บ่อย)|(?:ใคร|เซลส์|เซล|คนไหน)\s*(?:คนไหน)?\s*ยังไม่(?:ได้)?\s*โทร(?:\s*(?:เลย|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้))*$/) && !has(s, /ควร|ต้อง|นัด|ค่าโทร/))
     return { kind: 'calls', day: /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : /เดือนนี้/.test(s) ? 'month' : 'today', team: has(s, /ทีม|แต่ละคน|รายคน|ใครโทร|เซลส์|ใคร|คนไหน/) }
@@ -2404,7 +2405,7 @@ export function callsAnswer(logs, { today, day = 'today', team = false, staff = 
   const word = day === 'yesterday' ? `เมื่อวาน (${dmy(from)})` : day === 'week' ? `7 วันล่าสุด (${dmy(from)}–${dmy(to)})` : day === 'month' ? `เดือนนี้ (${dmy(from)}–${dmy(to)})` : `วันนี้ (${dmy(from)})`
   const list = alive(logs).filter(l => l.type === 'call' && ymd(l.createdAt) >= from && ymd(l.createdAt) <= to)
   const note = 'ℹ️ นับสายที่บันทึกผล (กด 📞 ในแอป หรือพิมพ์ โทรแล้ว/ไม่รับสาย ใน LINE)'
-  if (!list.length) return { n: 0, text: [`📞 ${word} ยังไม่มีการโทรที่บันทึกผล`, note].join('\n') }
+  if (!list.length) { const names = team ? [...new Set((staff || []).map(n => String(n || '').trim()).filter(Boolean))] : []; return { n: 0, text: [`📞 ${word} ยังไม่มีการโทรที่บันทึกผล`, names.length ? `😶 ยังไม่มีบันทึกโทร: ${names.slice(0, 12).join(', ')}${names.length > 12 ? ` และอีก ${names.length - 12} คน` : ''}` : '', note].filter(Boolean).join('\n') } } // (v1.0.3122) ทีมยังไม่มีใครโทร → บอกชื่อ
   const sq = v => String(v || '').toLowerCase().replace(/\s+/g, '')
   const kinds = CALL_KINDS.map(([lab, re]) => [lab, list.filter(l => re.test(String(l.note || ''))).length]).filter(([, n]) => n)
   const people = new Set(list.map(l => l.customerId).filter(Boolean)).size

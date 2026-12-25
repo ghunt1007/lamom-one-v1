@@ -96,7 +96,7 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
     const mine = drives.filter(d => d && !d.deleted && !['cancelled', 'no_show', 'noshow'].includes(d.status) && ((pk(c.phone).length >= 9 && pk(d.phone) === pk(c.phone)) || (full && nk(d.customerName) === full)))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
     const d = mine[0]
-    if (d) lines.push(`🚗 ${String(d.date || '').slice(0, 10) > today ? 'นัดทดลองขับ' : 'ทดลองขับแล้ว'} ${isDate(d.date) ? dmy(String(d.date).slice(0, 10)) : ''}${d.model ? ' · ' + d.model : ''}${mine.length > 1 ? ` (รวม ${mine.length} ครั้ง)` : ''}`.replace(/\s+·/g, ' ·'))
+    if (d) lines.push(`🚗 ${String(d.date || '').slice(0, 10) >= today && !['done', 'completed'].includes(d.status) ? 'นัดทดลองขับ' : ['scheduled', 'confirmed'].includes(d.status) ? 'นัดทดลองขับ (เลยวันแล้ว ยังไม่บันทึกผล)' : 'ทดลองขับแล้ว'} ${isDate(d.date) ? dmy(String(d.date).slice(0, 10)) : ''}${d.model ? ' · ' + d.model : ''}${mine.length > 1 ? ` (รวม ${mine.length} ครั้ง)` : ''}`.replace(/\s+·/g, ' ·'))
     else if (!c.isLost && ['lead', 'pp'].includes(c.stage)) lines.push('🚗 ยังไม่เคยทดลองขับ')
   }
   // (v1.0.1586) ใบเสนอราคาของลูกค้าคนนี้ (ลีด/Prospect) — ส่งไปแล้วหรือยัง ลูกค้าตอบหรือยัง
