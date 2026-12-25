@@ -219,3 +219,18 @@ describe('v1.0.3159 คำถามหัวหน้าทีมขาย', () 
     expect(ask('ใครยังไม่ได้ส่งรายงานวันนี้')).toMatchObject({ kind: 'calls', team: true })
   })
 })
+
+describe('v1.0.3160 พิมพ์เร็ว/ภาษาพูด', () => {
+  it('คำพิมพ์ผิดที่เจอบ่อย', async () => {
+    expect(ask('ยอดวันนี้เปนไง')).toEqual({ kind: 'daysum', day: 'today' })
+    expect(ask('ยอดวันนี้เป็นยังไง')).toEqual({ kind: 'daysum', day: 'today' })
+    expect(ask('นัดพรุ่งนี้มีไรบ้าง')).toMatchObject({ kind: 'apptday', day: 'tomorrow' })
+    expect(normalizeQuery('สต็อคเหลือกี่คัน')).toBe('สต็อกเหลือกี่คัน')
+    expect(normalizeQuery('ลูกค้า ที่ ยัง ไม่ จอง')).toBe('ลูกค้าที่ยังไม่จอง')
+    expect(normalizeQuery('how many cars sold this month')).toBe('เดือนนี้ส่งมอบกี่คัน')
+    const { quickTypos } = await import('./queryNormalize.js')
+    expect(quickTypos('ลูกค้าเยอะ')).toBe('ลูกค้าเยอะ')
+    expect(quickTypos('ใครลาวันนี้อะ')).toBe('ใครลาวันนี้')
+    expect(quickTypos('มาลี ใจงาม')).toBe('มาลี ใจงาม')
+  })
+})

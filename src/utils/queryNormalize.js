@@ -66,6 +66,16 @@ const MAP = [
 const ANY = /\b(?:insurance|notice|red|white|loans?|delivery|pre-?delivery|registration|waiting|top|follow|overdue|pending|booths?|who|call|test|walk|hot|new|leads?|customers?|bookings?|deliver\w*|sales|target|commissions?|stock|finance|refunds?|this|last|next|today|tomorrow|yesterday|leave|off|late|appointments?|quotations?|quotes?|payroll|salar\w*|expenses?|profit|open|today's)\b/i
 
 // (v1.0.1598) คำไทยพิมพ์ผิดที่เจอบ่อย: "เเ" (สระเอ 2 ตัว) = "แ" · พรุ้งนี้/พุ่งนี้ = พรุ่งนี้ · เมื้อวาน = เมื่อวาน · ไม = ไหม (ท้ายประโยค)
+const QUICK = [
+  // (v1.0.3160) ภาษาพิมพ์เร็ว: เปน · ไดกี่คัน · มีไรบ้าง · มั่ง · สต็อค/สต๊อก · คำลงท้าย อะ/อ่ะ/น้า
+  [/เปน/g, 'เป็น'],
+  [/\bhow\s+many\s+cars?\s+(?:were\s+|did\s+we\s+|have\s+we\s+)?(?:sold|sell|delivered|deliver)\s*(?:this\s+month)?/gi, 'เดือนนี้ส่งมอบกี่คัน'],
+  [/ได(?=\s*(?:กี่|ยัง|แล้ว|ไหม|มั้ย|เท่า))/g, 'ได้'],
+  [/(?<=มี|ทำ|ขาย|จอง|นัด|ค้าง)ไร(?=\s*(?:บ้าง|มั่ง)?$)/g, 'อะไร'],
+  [/มั่ง$/, 'บ้าง'],
+  [/สต๊อก|สต๊อค|สต็อค|สต้อก|สตอค|สตอก/g, 'สต็อก'],
+  [/(?<=ไหม|มั้ย|บ้าง|ยัง|ไง|ไหน|ใคร|คัน|เท่าไหร่|เท่าไร|อะไร|วันนี้|แล้ว|ด้วย)\s*(?:อะ|อ่ะ|อ่า|น้า+)$/, ''],
+]
 const TYPO = [
   [/เเ/g, 'แ'],
   [/พรุ้งนี้|พรุ่งนี่|พุ่งนี้|พรุงนี้|พรุ่งนิ้/g, 'พรุ่งนี้'],
@@ -76,12 +86,28 @@ const TYPO = [
   [/ฮอต/g, 'hot'],
   [/เซลล์/g, 'เซลส์'],
   [/(\S)ไม(?:ครับ|คะ|ค่ะ)?$/, '$1ไหม'],
+  ...QUICK,
 ]
 // (v1.0.1600) คำนำ/คำลงท้ายสุภาพไม่มีผลกับความหมาย แต่ทำให้รูปแบบที่ขึ้นต้นด้วย "ใคร…" ไม่ตรง → ตัดออก
 const POLITE_HEAD = /^(?:(?:ช่วย|รบกวน)\s*(?:บอก|ดู|เช็ค|หา|สรุป)?\s*(?:ให้)?\s*(?:หน่อย|ที)?\s*(?:ว่า)?|บอก\s*(?:ให้)?\s*หน่อย\s*(?:ว่า)?|อยาก\s*รู้\s*(?:ว่า)?|ขอ\s*ถาม\s*(?:หน่อย)?\s*(?:ว่า)?|ดู(?=\s*นัด))\s*/
 const POLITE_TAIL = /\s*(?:(?:ให้)?\s*หน่อย)?\s*(?:ครับผม|ครับ|ค่ะ|คะ|จ้า|จ้ะ|(?<!มา|ถา|[ชธฒต])นะ)+$|\s*(?:ให้)?\s*หน่อย$/
+// เว้นวรรคทุกคำแบบพิมพ์ทีละคำ — ต้องมีคำเชื่อมสั้นๆ อย่างน้อยครึ่งหนึ่ง (ไม่ต่อข้อความที่ระบบแปลงมาแล้ว เช่น "โทรแล้ว วิภา …")
+const GLUE = /^(?:ที่|ยัง|ไม่|มี|ได้|กี่|คน|คัน|ไหม|บ้าง|ใคร|ของ|วัน|นี้|จะ|แล้ว|ให้|ไป|มา|ไหน|อะไร|เท่าไหร่|ต้อง|ใบ|รถ|ลูกค้า|จอง|โทร)$/
+function joinSpaced(s) {
+  const w = String(s).trim().split(/\s+/)
+  return w.length >= 4 && w.every(x => /^[ก-๙]{1,7}$/.test(x)) && w.filter(x => GLUE.test(x)).length * 2 >= w.length ? w.join('') : s
+}
+// (v1.0.3160) ใช้กับ LINE ด้วย — คำพิมพ์เร็ว + เว้นวรรคทุกคำ
+export function quickTypos(s) {
+  let out = String(s ?? '')
+  for (const [re, to] of QUICK) out = out.replace(re, to)
+  out = joinSpaced(out)
+  return out
+}
 function fixTypos(s) {
   let out = s
+  // (v1.0.3160) "ลูกค้า ที่ ยัง ไม่ จอง" เว้นวรรคทุกคำ → ต่อกัน (คำไทยสั้นๆ ≥ 4 คำ)
+  out = joinSpaced(out)
   for (const [re, to] of TYPO) out = out.replace(re, to)
   const t = out.replace(POLITE_HEAD, '').replace(POLITE_TAIL, '').trim()
   return t.length >= 6 ? t : out

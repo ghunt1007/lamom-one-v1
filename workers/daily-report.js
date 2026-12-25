@@ -161,7 +161,7 @@ import { thaiMoney } from '../src/utils/thaiNumerals.js'
 import { FIN_PAY_FIELDS, isFinPayQuestion, finPayAnswer, finPayMorningLine } from '../src/utils/finPayDoc.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer, failedAppsLines, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
-import { normalizeQuery } from '../src/utils/queryNormalize.js'
+import { normalizeQuery, quickTypos } from '../src/utils/queryNormalize.js'
 import { yearTargetProgress } from '../src/utils/yearSummary.js'
 import { monthStats, monthBriefText, findSeller, periodSpec, periodStats, periodBriefText, isMonthQuestion, namedMonthEnd, currentMonthAsk, isYoyMonthQuestion, yoyMonthText, isPrevMonthQuestion, prevMonthEnd } from '../src/utils/monthBrief.js'
 import { salesBoard } from '../src/utils/dashStats.js'
@@ -2706,6 +2706,8 @@ export function parseLineCommand(text) {
   // จุดท้ายตัดเฉพาะที่ไม่ใช่ตัวย่อ (ต.ค. / ธ.ค. / น.ส. ต้องคงไว้)
   const tail = /(?:[\s!…~,]|(?<![ก-๙A-Za-z]\.[ก-๙A-Za-z]{1,3})\.|\p{Extended_Pictographic}|\uFE0F|\u200D|[\u{1F3FB}-\u{1F3FF}])+$/u
   const t = nameJoinFix(raw.replace(tail, '').replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|(?<!มา|ถา|[ชธฒต])นะ))+$/, '').replace(tail, '').trim() || raw, { line: true })
+  // (v1.0.3160) พิมพ์เร็ว "ยอดวันนี้เปนไง" · "มีไรบ้าง" · เว้นวรรคทุกคำ → แก้คำแล้วแยกใหม่
+  if (rewriteDepth < 4 && !/\n/.test(t)) { const q2 = quickTypos(t); if (q2 !== t) { rewriteDepth++; let c; try { c = parseLineCommand(q2) } finally { rewriteDepth-- } if (c && c.type !== 'none') return c } }
   // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
   if (!/\n/.test(t) && isHolidayQuestion(t)) return { type: 'holiday', year: holidayYearOf(t, todayBangkok()) }
   // (v1.0.2968) ลีดที่ยังไม่ได้โทร · คะแนนต่ำ · ป้ายใครมาแล้ว (LAMI ตอบเองอยู่แล้ว)
@@ -3184,6 +3186,7 @@ export function parseLineCommand(text) {
       if (o?.kind === 'testdrive' && !o.asOf && DAYS.includes(o.day || 'today')) return { type: 'testdrive', day: o.day || 'today' }
       if (o?.kind === 'leave' && /ใคร|กี่|บ้าง/.test(t) && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today')) return { type: 'leave', day: o.day || 'today' }
       if (o?.kind === 'service' && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today') && !o.slow && !o.top) return { type: 'service', day: o.day || 'today' }
+      if (o?.kind === 'daysum') return o.day === 'yesterday' && LINE_OPS.yesterday ? { type: 'ops', kind: 'yesterday', spec: {}, q: t } : { type: 'report' } // (v1.0.3160) "ยอดวันนี้เป็นไง" → สรุปวันนี้
       if (o?.kind === 'approvals' && o.only !== 'discount') return { type: 'discpending', all: true } // (v1.0.3157) "ใครเบิกเงินยังไม่เคลียร์" · "ใบเบิกที่ยังไม่จ่าย"
       if (o?.kind === 'late') return { type: 'late', ...(o.out ? { out: true } : {}) }
       if (o?.kind === 'refund') return { type: 'refund' }
