@@ -21,3 +21,13 @@ describe('v1.0.3154 LINE คำถามเจ้าของร้าน', () =
     expect(parseLineCommand('ดอกเบี้ยถูกสุด')).toMatchObject({ type: 'rates' })
   })
 })
+
+describe('v1.0.3155 LINE การตลาด', () => {
+  it('แคมเปญที่ใช้อยู่ตอนนี้ = โปรทั้งหมด', () => {
+    expect(parseLineCommand('แคมเปญที่ใช้อยู่ตอนนี้')).toEqual({ type: 'promo', q: '' })
+    expect(parseLineCommand('โปรตอนนี้')).toEqual({ type: 'promo', q: '' })
+  })
+  it('งบการตลาด ไม่ใช่ชื่อลูกค้า', () => {
+    expect(parseLineCommand('งบการตลาดเหลือเท่าไหร่').type).not.toBe('find')
+  })
+})

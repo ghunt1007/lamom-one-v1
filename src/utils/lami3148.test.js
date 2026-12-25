@@ -116,3 +116,17 @@ describe('v1.0.3153 ถามเรื่องลูกค้ารายคน
     expect(normalizeQuery('มาลีจ่ายมัดจำเท่าไหร่')).toBe('มาลีจ่ายมาเท่าไหร่')
   })
 })
+
+describe('v1.0.3155 คำถามการตลาด', () => {
+  it('โพสต์/คอนเทนต์', () => {
+    expect(ask('โพสต์วันนี้ต้องลงอะไร')).toMatchObject({ kind: 'duty', m: 'post', day: { add: 0 } })
+    expect(ask('คอนเทนต์ที่ต้องทำสัปดาห์นี้')).toMatchObject({ kind: 'duty', m: 'post', day: { week: 1 } })
+  })
+  it('ลีดตอบช้า / ลีดจากเว็บไซต์ / งบการตลาด', () => {
+    expect(ask('ลีดที่ตอบช้า')).toMatchObject({ kind: 'leadspeed' })
+    expect(ask('ลีดจากเว็บไซต์')).toMatchObject({ kind: 'newcust', source: 'website', period: 'month' })
+    expect(ask('งบการตลาดเหลือเท่าไหร่')).toMatchObject({ kind: 'mktspend' })
+    expect(custAsk('งบการตลาดเหลือเท่าไหร่')).toBe(null)
+    expect(custAsk('มาลีงบเท่าไหร่')).toEqual({ who: 'มาลี', topic: 'budget' })
+  })
+})
