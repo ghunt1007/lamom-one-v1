@@ -640,8 +640,11 @@ function parseOpsSpecBase(q) {
   // (v1.0.1090) "ลูกค้าที่ทดลองขับแล้วยังไม่จอง" → รายชื่อที่ควรตามต่อ (ไม่ใช่นัดวันนี้)
   if (has(s, /ทดลองขับ|ลองขับ|test\s*drive|เทสไดร(?:ฟ|ว)์?/i) && has(s, /ยังไม่(?:ได้)?(?:จอง|ซื้อ|ปิด)|ไม่จอง|ไม่ซื้อ|แล้วไม่/)) return { kind: 'tdnobook', range: /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : /3 เดือน|90 วัน/.test(s) ? 90 : 30 }
   // (v1.0.1117) "เดือนนี้มีเทสไดรฟ์กี่ครั้ง" → สรุปทั้งเดือน · "สัปดาห์นี้" → นัด 7 วันข้างหน้า
-  if (has(s, /ทดลองขับ|ลองขับ|test\s*drive|เทสไดร(?:ฟ|ว)์?/i) && !(has(s, /แล้ว(?:หรือ)?ยัง|รึยัง|หรือยัง|เคย/) && !has(s, /ใคร|กี่|บ้าง|มีใคร/)))
+  if (has(s, /ทดลองขับ|ลองขับ|test\s*drive|เทสไดร(?:ฟ|ว)์?/i) && !(has(s, /แล้ว(?:หรือ)?ยัง|รึยัง|หรือยัง|เคย/) && !has(s, /ใคร|กี่|บ้าง|มีใคร/))) {
+    { const mm = s.match(/(?:^|[\sก-๙])([A-Za-z][A-Za-z0-9-]{1,12}(?:\s?\d{1,3})?)(?=$|[\sก-๙])/) // (v1.0.3170) "ลูกค้าที่ลองขับ SEAL" → 90 วันของรุ่นนั้น
+      if (mm && !/^(?:test|drive|td|ot|hot|warm|cold|line)$/i.test(mm[1].trim()) && !/วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์|อาทิตย์|เดือน|วัน(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์)/.test(s)) return { kind: 'testdrive', day: 'model', model: mm[1].trim() } }
     return weekdayOf(s) >= 0 && !/พรุ่งนี้|วันนี้/.test(s) ? { kind: 'testdrive', day: 'wd', wd: weekdayOf(s), next: /หน้า/.test(s) } : { kind: 'testdrive', day: /เดือนนี้/.test(s) ? 'month' : /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : day }
+  }
   // (v1.0.1091) "ลูกค้ามาโชว์รูมเดือนนี้กี่คน" → นับ walk-in ตามช่วง (นัดโชว์รูมดูได้ทีละวัน)
   if (has(s, /โชว์รูม|showroom/i) && has(s, /เดือน|สัปดาห์|อาทิตย์|7 วัน/) && !has(s, /นัด/)) return { kind: 'walkin', day: /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'month' }
   if ((has(s, /โชว์รูม|showroom/i) && has(s, /นัด|เข้า|มา/)) || has(s, /นัด\s*(?:มา)?\s*ดูรถ|มาดูรถ/)) return weekdayOf(s) >= 0 && !/พรุ่งนี้|วันนี้/.test(s) ? { kind: 'showroom', day: 'wd', wd: weekdayOf(s), next: /หน้า/.test(s) } : { kind: 'showroom', day: /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : day }
@@ -722,7 +725,7 @@ export function apptDate(today, { day = 'today', wd = -1, next = false } = {}) {
   return addDays(today, ((wd - cur + 7) % 7) + (next ? 7 : 0))
 }
 
-export function testDriveAnswer(rows, { today, day = 'today', wd = -1, next = false }) {
+export function testDriveAnswer(rows, { today, day = 'today', wd = -1, next = false, model = '' }) {
   // (v1.0.1603) "ลูกค้าทดลองขับเมื่อวาน" → ทุกนัดของเมื่อวาน พร้อมผล (ขับแล้ว/ไม่มา)
   if (day === 'yesterday') {
     const y = addDays(today, -1)
@@ -748,6 +751,14 @@ export function testDriveAnswer(rows, { today, day = 'today', wd = -1, next = fa
       .sort((a, b) => (ymd(a.date) + (a.time || '')).localeCompare(ymd(b.date) + (b.time || '')))
     if (!wl.length) return { n: 0, text: `🚗 7 วันนี้ (${dmy(today)}–${dmy(to)}) ไม่มีนัดทดลองขับ` }
     return { n: wl.length, text: [`🚗 นัดทดลองขับ 7 วันนี้ — ${wl.length} ราย`, ...wl.slice(0, MAX).map(t => `• ${dmy(ymd(t.date)).slice(0, 5)} ${t.time ? String(t.time).slice(0, 5) + ' ' : ''}${nm(t)}${t.model ? ' · ' + t.model : ''}`), ...more(wl.length)].join('\n') }
+  }
+  if (day === 'model' && model) { // (v1.0.3170) ทดลองขับรุ่นนี้ 90 วันล่าสุด + นัดที่จะถึง
+    const key = String(model).toLowerCase().replace(/\s+/g, ''), from = addDays(today, -90)
+    const ml = alive(rows).filter(t => ymd(t.date) >= from && String(t.model || '').toLowerCase().replace(/\s+/g, '').includes(key) && !['cancelled', 'canceled'].includes(t.status))
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+    if (!ml.length) return { n: 0, text: `🚗 90 วันล่าสุดยังไม่มีลูกค้าทดลองขับ ${model}` }
+    const st = t => ['completed', 'done'].includes(t.status) ? '✅' : ['no_show', 'noshow'].includes(t.status) ? '❌ ไม่มา' : ymd(t.date) >= today ? '📅 นัดไว้' : '⏳'
+    return { n: ml.length, text: [`🚗 ทดลองขับ ${model} 90 วันล่าสุด — ${ml.length} ราย`, ...ml.slice(0, MAX).map(t => `• ${dmy(ymd(t.date)).slice(0, 5)} ${nm(t)} · ${st(t)}${t.staff ? ' · 👤 ' + t.staff : ''}`), ...more(ml.length)].join('\n') }
   }
   const date = apptDate(today, { day, wd, next })
   const list = alive(rows).filter(t => ymd(t.date) === date && ['scheduled', 'confirmed', 'in_progress', ''].includes(t.status || ''))

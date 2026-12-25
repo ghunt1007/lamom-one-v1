@@ -2711,6 +2711,9 @@ export function parseLineCommand(text) {
   if (/^(?:เล่ม|เล่มทะเบียน|ป้ายขาว|ป้ายทะเบียน|ป้ายแดง)/.test(t) && /ยังไม่|ค้าง|รอ/.test(t)) { const o = parseOpsSpec(normalizeQuery(t)); if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}), ...(o.no ? { no: o.no } : {}) } }
   // (v1.0.3166) "ส่งมอบแล้วยังไม่ได้ขอรีวิว" (เดิมเป็นคำสั่งจดโน้ต) · "รถติดฟิล์มเสร็จหรือยัง"
   if (!/\n/.test(t) && /^(?:ลูกค้า)?\s*(?:ที่)?\s*(?:ส่งมอบ|รับรถ)\s*(?:รถ)?\s*แล้ว\s*(?:แต่)?\s*ยังไม่.{0,12}(?:รีวิว|คะแนน|ประเมิน)|^(?:รถ)?\s*(?:ที่)?\s*(?:ติด)?\s*ฟิล์ม.{0,10}(?:ยัง|ค้าง|บ้าง)/.test(t)) { const o = parseOpsSpec(normalizeQuery(t)); if (o?.kind) return { type: 'ops', kind: o.kind, spec: o, q: t } }
+  // (v1.0.3170) "นัดทดลองขับพรุ่งนี้" = ดูรายการนัด (เดิมเป็นคำสั่งนัดลูกค้าชื่อ "ทด")
+  { const m = t.match(/^นัด\s*(?:ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ฟ์|ว์)|test\s?drive)\s*(วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)\s*(?:มี)?\s*(?:ใคร|กี่คัน|กี่คน)?\s*(?:บ้าง)?$/i)
+    if (m) return { type: 'testdrive', day: { พรุ่งนี้: 'tomorrow', เมื่อวาน: 'yesterday', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
   // (v1.0.3169) "ลีดวันนี้กี่คน" / "ลีดเมื่อวาน" = ลีดใหม่ (เดิมตอบลีดค้าง) · "ลีดที่ไม่มีเบอร์" / "ลีดที่ไม่รับสาย" (เดิมค้นลูกค้าชื่อ "ลีดที่…")
   if (/^ลีด/.test(t) && !/\n|\d{3,}|^ลีดใหม่\s/.test(t) && t.length <= 40) { const o = parseOpsSpec(normalizeQuery(t)); if (['newcust', 'nophone', 'noanswer', 'closerate'].includes(o?.kind)) return { type: 'ops', kind: o.kind, spec: o, q: t } }
   // (v1.0.3168) "คำขอที่รอฉันอนุมัติ" (เดิมค้นลูกค้าชื่อ "คำขอที่รอ")

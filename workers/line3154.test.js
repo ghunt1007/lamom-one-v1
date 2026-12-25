@@ -153,3 +153,10 @@ describe('v1.0.3169 LINE ลีด', () => {
     expect(parseLineCommand('ลีดใหม่ สมชาย 0812345678').type).not.toBe('ops')
   })
 })
+
+describe('v1.0.3170 LINE นัดทดลองขับพรุ่งนี้', () => {
+  it('ดูรายการ ไม่ใช่นัดลูกค้าชื่อ "ทด"', () => {
+    expect(parseLineCommand('นัดทดลองขับพรุ่งนี้')).toEqual({ type: 'testdrive', day: 'tomorrow' })
+    expect(parseLineCommand('นัดทดลองขับ วิภา พรุ่งนี้ 10 โมง')).toMatchObject({ type: 'tdbook', q: 'วิภา' })
+  })
+})
