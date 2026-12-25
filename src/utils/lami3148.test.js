@@ -330,4 +330,10 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(parseSelfRemind('เตือนวันนี้แล้ว', '2026-12-26')).toBeNull()
     expect(parseSelfRemind('เตือนพรุ่งนี้ส่งเอกสารไฟแนนซ์', '2026-12-26')).toMatchObject({ date: '2026-12-27' })
   })
+  it('v1.0.3176 "มาลีโทรแล้วยัง" ไม่ใช่คำสั่ง', async () => {
+    const { parseLamiCommand } = await import('./lamiCommands.js')
+    const cs = [{ id: 'c1', firstName: 'มาลี', lastName: 'ใจงาม', phone: '0811111111' }]
+    for (const q of ['มาลีโทรแล้วยัง', 'จองมาลีแล้วหรือยัง', 'ยื่นไฟแนนซ์มาลีแล้วยังครับ']) expect(parseLamiCommand(q, cs, '2026-12-26'), q).toEqual([])
+    expect(parseLamiCommand('มาลีโทรแล้ว', cs, '2026-12-26')[0]).toMatchObject({ kind: 'log' })
+  })
 })
