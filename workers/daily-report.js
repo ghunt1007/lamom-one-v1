@@ -2706,6 +2706,9 @@ export function parseLineCommand(text) {
   // จุดท้ายตัดเฉพาะที่ไม่ใช่ตัวย่อ (ต.ค. / ธ.ค. / น.ส. ต้องคงไว้)
   const tail = /(?:[\s!…~,]|(?<![ก-๙A-Za-z]\.[ก-๙A-Za-z]{1,3})\.|\p{Extended_Pictographic}|\uFE0F|\u200D|[\u{1F3FB}-\u{1F3FF}])+$/u
   const t = nameJoinFix(raw.replace(tail, '').replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|(?<!มา|ถา|[ชธฒต])นะ))+$/, '').replace(tail, '').trim() || raw, { line: true })
+  // (v1.0.3163) "ลูกค้าเบอร์ซ้ำ" (เดิมค้นชื่อ "ซ้ำ") · "เล่มทะเบียนที่ยังไม่ได้รับ" (เดิมเข้าใจว่าลูกค้าไม่รับสาย)
+  if (/^(?:ลูกค้า)?\s*(?:เบอร์|ชื่อ|ข้อมูล)\s*(?:โทร)?\s*ซ้ำ(?:กัน)?\s*(?:มีไหม|บ้าง|กี่คน)?$/.test(t)) return { type: 'ops', kind: 'dup', spec: {}, q: t }
+  if (/^(?:เล่ม|เล่มทะเบียน|ป้ายขาว|ป้ายทะเบียน|ป้ายแดง)/.test(t) && /ยังไม่|ค้าง|รอ/.test(t)) { const o = parseOpsSpec(normalizeQuery(t)); if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}), ...(o.no ? { no: o.no } : {}) } }
   // (v1.0.3160) พิมพ์เร็ว "ยอดวันนี้เปนไง" · "มีไรบ้าง" · เว้นวรรคทุกคำ → แก้คำแล้วแยกใหม่
   if (rewriteDepth < 4 && !/\n/.test(t)) { const q2 = quickTypos(t); if (q2 !== t) { rewriteDepth++; let c; try { c = parseLineCommand(q2) } finally { rewriteDepth-- } if (c && c.type !== 'none') return c } }
   // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
