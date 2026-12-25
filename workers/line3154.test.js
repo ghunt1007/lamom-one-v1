@@ -233,4 +233,11 @@ describe('v1.0.3178 LINE โทรแล้วอะไร / เทิร์น�
     expect(parseLineCommand('ร่างข้อความแจ้งรถมาถึงแล้ว')).toMatchObject({ type: 'draft' })
     expect(parseLineCommand('ลูกค้าบอกว่าไปซื้อที่อื่นแล้ว')).toMatchObject({ type: 'draft' })
   })
+  it('v1.0.3184 ลูกค้าถามว่า/บอกว่า/ตอบลูกค้าว่า/ร่างข้อความ… ไม่กลายเป็นคำสั่งบันทึก', () => {
+    for (const q of ['ลูกค้าถามว่าจองแล้ว', 'ลูกค้าบอกว่าไม่สนใจแล้ว', 'ลูกค้าบอกว่ารถมาถึงแล้ว', 'ตอบลูกค้าว่าไม่สนใจแล้ว', 'ตอบลูกค้าว่าโทรมาแล้ว', 'ร่างข้อความรอโปร', 'ช่วยร่างไลน์รถมาถึงแล้ว', 'ลูกค้าถามว่านัดทดลองขับ', 'ลูกค้าอยากรู้ว่าไปซื้อที่อื่นแล้ว']) expect(parseLineCommand(q).type, q).toBe('draft')
+    expect(parseLineCommand('ลูกค้าขอจองแล้ว').type).toBe('none')
+    expect(parseLineCommand('มาลีจองแล้ว')).toMatchObject({ type: 'quoteresult', q: 'มาลี' })
+    expect(parseLineCommand('มาลีซื้อที่อื่นแล้ว')).toMatchObject({ type: 'lost', q: 'มาลี' })
+    expect(parseLineCommand('ปิดมาลี ซื้อที่อื่นแล้ว')).toMatchObject({ type: 'lost', q: 'มาลี' })
+  })
 })
