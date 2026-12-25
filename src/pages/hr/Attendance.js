@@ -35,7 +35,7 @@ export default async function AttendancePage(container) {
     try { scope = await getVisibilityScope() } catch {}
     activeStaff = staffList
       // softDelete() ไม่ได้ลบเอกสารจริง แค่ตั้ง deleted:true — พนักงานที่ "ลบ" ไปแล้วต้องไม่มาลงเวลา/รับเงินเดือนต่อ
-      .filter(s => !s.deleted)
+      .filter(s => !s.deleted && s.status !== 'inactive') // (v1.0.3086) คนที่พ้นสภาพไม่ต้องลงเวลา
       .filter(s => scopeIncludesStaff(scope, s))
       .map(s => ({
         id: s.id,

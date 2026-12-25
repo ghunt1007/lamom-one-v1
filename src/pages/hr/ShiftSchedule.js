@@ -63,7 +63,7 @@ export default async function ShiftSchedulePage(container) {
         listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
         listLive('holidays', [], 'date', 'asc', 500).catch(() => []),
       ])
-      activeStaff = staff.map(s => ({
+      activeStaff = staff.filter(s => !s.deleted && s.status !== 'inactive').map(s => ({ // (v1.0.3086) ไม่เอาคนที่พ้นสภาพ/ลบแล้ว
         id: s.id,
         name: `${s.firstName || ''} ${s.lastName || ''}`.trim() || s.name || 'พนักงาน',
         dept: roleToDeptKey(s.dept || s.role),
@@ -144,6 +144,7 @@ export default async function ShiftSchedulePage(container) {
           <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
             ${Object.entries(SHIFTS).map(([k,v]) => `<span style="font-size:0.72rem;padding:2px 8px;border-radius:99px;background:var(--${v.color}-dim);color:var(--${v.color})">${v.icon} ${v.label} ${v.time!=='-'?v.time:''}</span>`).join('')}
             <span style="font-size:0.72rem;padding:2px 8px;border-radius:99px;background:var(--danger-dim);color:var(--danger)">🤒 ลา (เส้นประ = รออนุมัติ)</span>
+            <span style="font-size:0.72rem;padding:2px 8px;border-radius:99px;border:1px solid var(--danger);color:var(--danger)">🎌 ทำงานวันหยุด (จ่ายค่าทำงานวันหยุด)</span>
           </div>
         </div>
 
@@ -172,6 +173,12 @@ export default async function ShiftSchedulePage(container) {
                 const shiftKey = getShift(d, s.id, s)
                 const shift = SHIFTS[shiftKey]
                 const lv = shiftKey !== 'off' && leaveOn[d]?.[s.id]
+                // (v1.0.3086) จัดให้ทำงานตรงวันหยุดของฝ่าย → ต้องจ่ายค่าทำงานในวันหยุด (บันทึก OT ประเภท "ทำงานวันหยุด")
+                const holWork = shiftKey !== 'off' && !lv && (holidayOn[d] || []).find(h => h.type !== 'special' && holidayAppliesTo(h, s.realDept))
+                if (holWork) return `<div class="shift-cell" data-date="${d}" data-sid="${s.id}" style="text-align:center;padding:6px 2px;border-radius:var(--radius-sm);background:var(--${shift.color}-dim);cursor:pointer;border:2px solid var(--danger)" title="${escHtml(`ทำงานวันหยุด (${holWork.name || 'วันหยุด'}) — ต้องจ่ายค่าทำงานในวันหยุด`)}">
+                  <div style="font-size:0.9rem">${shift.icon}🎌</div>
+                  <div style="font-size:0.6rem;color:var(--danger)">${shift.label}·วันหยุด</div>
+                </div>`
                 if (lv) return `<div class="shift-cell" data-date="${d}" data-sid="${s.id}" style="text-align:center;padding:6px 2px;border-radius:var(--radius-sm);background:var(--danger-dim);cursor:pointer;border:1px ${lv.status === 'pending' ? 'dashed' : 'solid'} var(--danger)" title="${escHtml(LEAVE_TYPES[lv.type]?.short || 'ลา')}${lv.status === 'pending' ? ' (รออนุมัติ)' : ''}">
                   <div style="font-size:0.9rem">${(LEAVE_TYPES[lv.type]?.label || '📋').split(' ')[0]}</div>
                   <div style="font-size:0.6rem;color:var(--danger)">${lv.status === 'pending' ? 'รอลา' : 'ลา'}</div>
