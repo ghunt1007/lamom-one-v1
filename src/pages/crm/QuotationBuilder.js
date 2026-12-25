@@ -30,7 +30,7 @@ import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { isCashQuote } from '../../utils/installment.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { pickVehicle, quoteEditable, quotePrefill, splitAccessories, earlierQuote, reuseQuote } from '../../utils/quoteCopy.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, softDelete, seedDemoData, readDoc } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { scheduleQuoteFollowup } from '../../utils/quoteFollowup.js'
 import { buildRejectRecall, REJECT_RECALL_DAYS, buildQuoteFollowup } from '../../utils/quoteFollowupPlan.js'
@@ -819,6 +819,9 @@ export default async function QuotationBuilderPage(container) {
             return
           }
           await createDoc('quotations', rec)
+          // (v1.0.3150) ลูกค้ายังไม่มีเบอร์ แต่กรอกเบอร์ในใบเสนอ → เก็บเบอร์ไว้ที่ลูกค้าด้วย (ใบจองที่ทำต่อจะได้เบอร์ครบ)
+          { const ph = String(rec.phone || '').trim(); const c = customerId && /\d{9,}/.test(ph.replace(/\D/g, '')) ? ((custList || []).find(x => x.id === customerId) || await readDoc('customers', customerId).catch(() => null)) : null
+            if (c && !String(c.phone || '').trim() && /\d{9,}/.test(ph.replace(/\D/g, ''))) { try { await updateDocData('customers', customerId, { phone: ph }); c.phone = ph } catch { /* ไม่มีสิทธิ์แก้ลูกค้า — ใบเสนอบันทึกแล้ว */ } } }
           const back = await reviveIfLost(customerId)
           showToast(`✅ สร้างใบเสนอราคาแล้ว!${back ? ' ' + REVIVED_LINE : ''}`, 'success')
           await loadData()
