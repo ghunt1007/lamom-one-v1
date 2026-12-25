@@ -264,4 +264,11 @@ describe('v1.0.3178 LINE โทรแล้วอะไร / เทิร์น�
     expect(parseLineCommand('นัด มาลี พรุ่งนี้ 10 โมง\nดูรถ ATTO 3').type).toBe('tdbook')
     expect(parseLineCommand('มาลี โทรแล้ว สนใจ SEAL\nนัด ศุกร์ 10 โมง').type).toBe('touch')
   })
+  it('v1.0.3189 นัดวันที่แบบเดือนไทย + เวลา ทุ่ม', async () => {
+    expect(parseLineCommand('นัด มาลี 28 ธ.ค. 10 โมง')).toEqual({ type: 'plan', q: 'มาลี', when: '28/12', time: '10:00' })
+    expect(parseLineCommand('นัด มาลี 5 มกรา 13:00')).toEqual({ type: 'plan', q: 'มาลี', when: '5/1', time: '13:00' })
+    expect(parseLineCommand('นัด มาลี พรุ่งนี้ 2 ทุ่ม')).toEqual({ type: 'plan', q: 'มาลี', when: 'พรุ่งนี้', time: '20:00' })
+    const { extractThaiTime } = await import('./thaiClock.js')
+    expect(extractThaiTime('สองทุ่มครึ่ง')?.time).toBe('20:30')
+  })
 })
