@@ -2697,7 +2697,7 @@ export function parseCallBatch(text) {
 let rewriteDepth = 0 // (v1.0.2928) กันประโยคที่แปลงวนกันเอง
 // (v1.0.3174) คำสั่งที่บันทึกข้อมูล แต่ "ชื่อ/เรื่อง" เป็นแค่คำถาม/คำวัน ("ขอลาวันนี้กี่ราย" · "เตือนพรุ่งนี้ยัง" · "ส่งใบเสนอวันนี้แล้ว" · "ยื่นไฟแนนซ์เดือนนี้")
 // = คำถาม ไม่ใช่คำสั่ง → ไม่ทำอะไร (เดิมยื่นใบลาเหตุผล "กี่ราย" / ตั้งเตือนชื่อ "ยัง" / หาลูกค้าชื่อ "วันนี้")
-const LINE_WRITE_TYPES = new Set(['plan', 'tdbook', 'apptchange', 'leavereq', 'otreq', 'noanswer', 'quoteresult', 'withdrawlink', 'promocust', 'note', 'touch', 'remind', 'taskdone', 'tdresult', 'dlvset', 'finapply', 'findocsgot', 'apptarrive', 'paycust', 'giftset', 'setphone', 'setocc', 'setpref', 'reassign', 'discreq', 'claimreq', 'carchange', 'refund', 'interest', 'tradeinadd'])
+const LINE_WRITE_TYPES = new Set(['lost', 'plan', 'tdbook', 'apptchange', 'leavereq', 'otreq', 'noanswer', 'quoteresult', 'withdrawlink', 'promocust', 'note', 'touch', 'remind', 'taskdone', 'tdresult', 'dlvset', 'finapply', 'findocsgot', 'apptarrive', 'paycust', 'giftset', 'setphone', 'setocc', 'setpref', 'reassign', 'discreq', 'claimreq', 'carchange', 'refund', 'interest', 'tradeinadd'])
 const FILLER_WORD = /^(?:หา|ติด|ไม่|ยัง|แล้ว|เท่าไหร่|เท่าไร|กี่\S*|มีใคร|ใคร(?:บ้าง)?|บ้าง|อะไร|ไหน|วันนี้|พรุ่งนี้|เมื่อวาน|มะรืน(?:นี้)?|สัปดาห์(?:นี้|หน้า)|อาทิตย์(?:นี้|หน้า)|เดือน(?:นี้|หน้า))(?:\s*(?:เท่าไหร่|เท่าไร|ยัง|แล้ว|บ้าง|มีใคร|ใครบ้าง|กี่\S*))?$/
 export function lineFillerCommand(r) {
   if (!r || !LINE_WRITE_TYPES.has(r.type)) return false
@@ -2713,6 +2713,12 @@ export function parseLineCommand(text) {
   if (r && LINE_WRITE_TYPES.has(r.type) && r.type !== 'promocust' && !/\n/.test(String(text || '').trim()) && /แล้ว\s*(?:หรือ|รึ)?\s*ยัง\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$|(?:เหรอ|หรอ|หรือ|หรือเปล่า|รึเปล่า|ใช่ไหม|ใช่มั้ย|เมื่อไหร่|เมื่อไร|ตอนไหน|กี่ครั้ง|กี่รอบ)\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$/.test(String(text || '').trim())) return { type: 'none' } // (v1.0.3176) "มาลีโทรแล้วยัง" = คำถาม (เดิมบันทึกว่าโทรแล้ว)
   // (v1.0.3183) "ร่างข้อความแจ้งรถมาถึงแล้ว" (เดิมหาใบจองชื่อ "ร่างข้อความแจ้ง") · "ลูกค้าบอกว่าไปซื้อที่อื่นแล้ว" (เดิมจะปิดลูกค้าชื่อ "บอกว่า") → ร่างข้อความ
   if (r && (r.type === 'dlvmsg' || r.type === 'lost') && /^(?:ร่าง|เขียน|ข้อความ|บอกว่า|ลูกค้า|แจ้ง)/.test(String(r.q || '').replace(/\s+/g, ''))) return { type: 'draft', text: String(text || '').trim() }
+  // (v1.0.3184) "ลูกค้าถามว่าจองแล้ว" / "ตอบลูกค้าว่าไม่สนใจแล้ว" / "ร่างข้อความรอโปร" / "ช่วยร่างไลน์รถมาถึงแล้ว" — เรื่องที่ลูกค้าพูด หรือขอร่างข้อความ ไม่ใช่คำสั่งบันทึก (เดิมจอง/ปิด/มาถึง ให้ลูกค้าชื่อ "ถามว่า")
+  { const flat = String(text || '').replace(/\s+/g, '')
+    if (r && r.type !== 'draft' && (LINE_WRITE_TYPES.has(r.type) || r.type === 'dlvmsg' || r.type === 'lost') && !/\n/.test(String(text || '').trim()) && /^(?:ลูกค้า(?:ที่|คนที่)?(?:บอก|ถาม|อยากรู้|สงสัย|กังวล|ขอ)|(?:ช่วย|ขอ)?(?:ร่าง|เขียน)(?:ข้อความ|ไลน์|แชท|คำตอบ)|ตอบลูกค้า)/.test(flat)) return /^(?:ลูกค้า(?:ที่|คนที่)?ขอ)/.test(flat) && !/ว่า/.test(flat) ? { type: 'none' } : { type: 'draft', text: String(text || '').trim() } }
+  // (v1.0.3184) "ลูกค้าถามว่านัดทดลองขับ…" / "ตอบลูกค้าว่า…" = อยากได้คำตอบส่งลูกค้า ไม่ใช่รายงาน
+  if (r && r.type !== 'draft' && !/\n/.test(String(text || '').trim()) && /^(?:ลูกค้า(?:ที่|คนที่)?(?:ถาม|อยากรู้|สงสัย)ว่า|ตอบลูกค้า)/.test(String(text || '').replace(/\s+/g, ''))) return { type: 'draft', text: String(text || '').trim() }
+  if (r && r.type === 'lost' && /^ปิด(?:การขาย)?\s*\S/.test(String(r.q || ''))) r.q = String(r.q).replace(/^ปิด(?:การขาย)?\s*/, '') // "ปิดมาลี ซื้อที่อื่นแล้ว"
   return lineFillerCommand(r) ? { type: 'none' } : r
 }
 function parseLineCommandRaw(text) {
