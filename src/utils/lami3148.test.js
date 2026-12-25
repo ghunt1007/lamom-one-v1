@@ -359,4 +359,8 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(r.text).toContain('ปีนี้')
     expect(r.n ?? (r.text.match(/(\d+)\s*คน/) || [])[1] * 1).toBe(2)
   })
+  it('v1.0.3181 ใครขายดีกว่า X หรือ Y · Xลาวันนี้ไหม', () => {
+    expect(ask('ใครขายดีกว่า สมชาย หรือ วิภา')).toMatchObject({ kind: 'sellervs', a: 'สมชาย', b: 'วิภา' })
+    expect(ask('สมชายลาวันนี้ไหม')).toMatchObject({ kind: 'leave', day: 'today' })
+  })
 })
