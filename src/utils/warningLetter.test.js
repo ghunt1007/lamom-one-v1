@@ -143,3 +143,7 @@ describe('weekly off when no shift table (v1.0.3108)', () => {
     expect(t).toContain('หยุดประจำสัปดาห์: วิภา'); expect(t).not.toContain('กมล'); expect(t).not.toContain('อดีต')
   })
 })
+import { isMyLeaveQuestion } from './leaveNotice.js'
+describe('my leave phrasing (v1.0.3109)', () => {
+  it('matches', () => { for (const q of ['ฉันเหลือวันลาเท่าไหร่', 'ผมเหลือพักร้อนกี่วัน', 'หนูยังเหลือลาป่วยไหม']) expect(isMyLeaveQuestion(q), q).toBe(true); expect(isMyLeaveQuestion('ฉันเหลือลูกค้ากี่คน')).toBe(false) })
+})
