@@ -93,6 +93,7 @@ import { parseSelfRemind } from './selfRemind.js'
 import { ymdBangkok } from './format.js'
 import { nameJoinFix, salesPhraseRewrite, quoteEdit } from './salesPhrase.js'
 import { thaiMoney } from './thaiNumerals.js'
+import { isRivalBrandQuestion } from './rivalBrands.js'
 import { thaiCarWords } from './variantPick.js'
 const LOOKUP = /^(?:(?:ขอ|เอา)\s*)?(?:เบอร์|ข้อมูล|แฟ้ม)(?:โทร(?:ศัพท์)?)?\s*(?:ของ|ลูกค้า)?\s*([^\s\d]{2,20}(?:\s+[^\s\d]{2,20})?)$|^(?:ค้น)?หา\s*(?:ลูกค้า)?\s+([^\s\d]{2,20})$/
 export function lamiPhrase(s) {
@@ -109,8 +110,9 @@ export function lamiPhrase(s) {
   if (/^[^\s\d]{2,20}\s*มี\s*งาน\s*ค้าง\s*(?:อะไร|กี่\S+)?\s*(?:บ้าง)?$/.test(s) && !/^(?:ฉัน|ผม|หนู|เรา|ใคร|วันนี้|ร้าน|ทีม|ฝ่าย|ตอนนี้)/.test(s)) return 'ทีมวันนี้เป็นไง' // (v1.0.2911) งานค้างรายเซลส์ = สรุปงานของทีมรายคน
   const qe = quoteEdit(s); if (qe) return `แก้ใบเสนอ${qe[1]} ${qe[2]}` // (v1.0.2897)
   if (/^เลื่อนส่งมอบ.{2,30}(?:ไป|เป็น).*(?:\d|จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์|พรุ่งนี้|มะรืน)/.test(s)) return s // (v1.0.2973) มีวันแล้ว = ลงวันในใบจอง ไม่ใช่แค่จด
+  if (isRivalBrandQuestion(s)) return s // (v1.0.3116) "คู่แข่งหลักคือใคร" ไม่ใช่ค้นชื่อลูกค้า
   const r = salesPhraseRewrite(s)
-  if (r === 'ยังไม่ยื่นไฟแนนซ์') return 'ใครรอไฟแนนซ์'
+  if (r === 'ยังไม่ยื่นไฟแนนซ์') return 'ใบจองที่ยังไม่ได้ยื่นไฟแนนซ์' // (v1.0.3116) เดิมตอบรายการรอผลไฟแนนซ์ (ยื่นแล้ว) ซึ่งตรงข้ามกับที่ถาม
   if (r && /^หา /.test(r)) return `ข้อมูล${r.slice(3)}` // (v1.0.2888)
   if (r && r.length >= 6) return r
   // (v1.0.2881) "พรุ่งนี้โทรวิภา 10 โมง" / "วิภาจะมาดูรถเสาร์นี้" → การ์ดนัด (LINE เข้าใจอยู่แล้ว)
