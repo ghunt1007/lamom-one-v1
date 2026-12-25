@@ -385,3 +385,20 @@ describe('LINE วันหยุดปี 2570 (v1.0.3082)', () => {
     expect(r).toContain('• 31/12 สิ้นปี 🏦')
   })
 })
+
+describe('LINE: คนที่ลาออกแล้วไม่ได้สิทธิ์ทีมงาน (v1.0.3089)', () => {
+  it('former staff registration is treated as not registered', async () => {
+    const run = async status => {
+      mock({ staff: [['s1', { firstName: S('สมศรี'), lastName: S('ใจดี'), nickname: S('เอ'), uid: S('u7'), ...(status ? { status: S(status) } : {}) }]], users: [['h1', { role: S('hr'), displayName: S('HR') }]] })
+      const orig = globalThis.fetch
+      vi.stubGlobal('fetch', vi.fn(async (url, opt = {}) => String(url).includes('/line_sales_targets/SELLER') ? { ok: true, status: 200, json: async () => ({ fields: { name: S('เอ') } }), text: async () => '' } : String(url).includes('/leave_requests?documentId=') ? (calls.push({ url: String(url), method: opt.method, body: JSON.parse(opt.body) }), { ok: true, status: 200, json: async () => ({}), text: async () => '' }) : orig(url, opt)))
+      const r = await say('ขอลาป่วย วันนี้ ไม่สบาย', 'SELLER')
+      return { r, posted: calls.some(c => c.url.includes('/leave_requests?documentId=')) }
+    }
+    const active = await run('')
+    expect(active.posted).toBe(true)
+    const gone = await run('inactive')
+    expect(gone.posted).toBe(false)
+    expect(gone.r).not.toContain('📤 ยื่นใบลาแล้ว')
+  })
+})
