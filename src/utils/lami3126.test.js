@@ -9,7 +9,7 @@ describe('v1.0.3126', () => {
     expect(parseOpsSpec('ลูกค้าที่ยังไม่มารับรถซ่อม')).toEqual({ kind: 'jobready' })
     expect(parseOpsSpec('ค่าซ่อมเดือนนี้รวมเท่าไหร่')?.kind).toBe('servicerev')
     expect(parseOpsSpec('ใครต้องไปบูธเสาร์นี้')?.kind).toBe('boothshift')
-    expect(parseOpsSpec('โพสต์ที่ต้องลงวันนี้')).toEqual({ kind: 'schedposts' })
+    expect(parseOpsSpec('โพสต์ที่ตั้งเวลาไว้')).toEqual({ kind: 'schedposts' }) // (v1.0.3127) "โพสต์ที่ต้องลงวันนี้" ย้ายไปแผนคอนเทนต์ (dutyAsk post)
     expect(custAsk('มาลีเช็คระยะล่าสุดเมื่อไหร่')).toEqual({ who: 'มาลี', topic: 'svclast' })
     expect(custAsk('มาลีเข้าศูนย์ครั้งหน้าเมื่อไหร่')?.topic).toBe('service')
   })
