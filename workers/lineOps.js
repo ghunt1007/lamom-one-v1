@@ -18,6 +18,8 @@ import * as look from '../src/utils/shopLook.js'
 import { giftPrepAnswer } from '../src/utils/giftPrep.js'
 import { insOfferAnswer } from '../src/utils/insOffer.js'
 import { carQueueAnswer } from '../src/utils/carQueue.js'
+import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
+let BODY_OF = null
 import { reviewAskAnswer } from '../src/utils/reviewAsk.js'
 import { custWorkAnswer } from '../src/utils/custWork.js'
 import { stockCountAnswer, demoCarAnswer, demoFleetAnswer } from '../src/utils/stockCountAsk.js'
@@ -110,7 +112,7 @@ export const LINE_OPS = {
   } },
   findocswho: { cols: { finance_applications: 'salesperson' }, run: (d, o, today) => finDocsWhoAnswer(d.finance_applications, { ready: !!o?.ready, today, doc: o?.doc || '' }) },
   collect: { cols: B, run: (d, o, today) => oq.collectAnswer(d.bookings, { today, day: o.day }) },
-  leadmodel: { cols: C, run: (d, o) => oq.leadModelAnswer(d.customers, { model: o.model, color: o.color, optout: o.optout }) },
+  leadmodel: { cols: C, run: (d, o) => oq.leadModelAnswer(d.customers, { model: o.model, color: o.color, optout: o.optout, bodyOf: oq.bodyWord(o.model) ? (BODY_OF ||= oq.bodyOfModelFn(CATALOG)) : null }) }, // (v1.0.3148) SUV/เก๋ง/กระบะ
   nophone: { cols: C, run: d => oq.noPhoneAnswer(d.customers) },
   noquote: { cols: { ...C, quotations: null }, run: (d, o) => oq.noQuoteAnswer(d.customers, d.quotations, { hot: !!o.hot }) },
   duty: { cols: { shift_schedules: null, staff: null, leave_requests: null, content_calendar: null, sales_budgets: null, sales_targets: null, tasks: null }, run: (d, o, today) => o.me || o.m === 'myoff' ? { n: 0, text: 'ℹ️ ถามข้อมูลพนักงานของตัวเองได้ใน LAMI ในแอป (LINE ยังไม่รู้ว่าคุณคือพนักงานคนไหน)' } : dutyAnswer(o, d, today) }, // (v1.0.2941) · (v1.0.3110) me

@@ -1197,7 +1197,12 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.collectAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, day: spec.day })
   } else if (spec.kind === 'leadmodel') {
     const customers = ((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c))
-    res = oq.leadModelAnswer(customers, { model: spec.model, color: spec.color, optout: spec.optout })
+    let bodyOf = null
+    if (oq.bodyWord(spec.model)) { // (v1.0.3148) SUV/เก๋ง/กระบะ → ประเภทตัวถังจากฐานข้อมูลรุ่นรถ
+      const { VEHICLES } = await import('../data/vehicleList.js')
+      bodyOf = oq.bodyOfModelFn(VEHICLES)
+    }
+    res = oq.leadModelAnswer(customers, { model: spec.model, color: spec.color, optout: spec.optout, bodyOf })
   } else if (spec.kind === 'mycust' || spec.kind === 'nophone' || spec.kind === 'topscore') {
     const customers = ((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c))
     if (spec.kind === 'topscore') {

@@ -2969,11 +2969,37 @@ export function leadModelSpec(s) {
   if (/^(?:มี)?(?:ใคร|ลูกค้า(?:คนไหน|ที่)?)(?:บ้าง)?(?:ที่)?(?:ไม่(?:ยินยอม|อยาก|ต้องการ|ยอม)?(?:ให้)?(?:รับ|ส่ง)|เลิกรับ|ห้ามส่ง)(?:ข่าว(?:สาร)?|โปร(?:โมชั่น)?|โฆษณา)(?:บ้าง|มีใคร|มีใครบ้าง|กี่คน)*$/.test(String(s || '').replace(/\s+/g, ''))) return { kind: 'leadmodel', model: '', optout: true }
   const m = String(s || '').match(/^(?:มี)?\s*(?:ใคร|ลูกค้า\s*(?:คน)?\s*(?:ไหน|ที่)?|ลีด\s*(?:ที่)?)\s*(?:บ้าง)?\s*(?:ที่)?\s*สนใจ\s*(?:รถ)?\s*(?:รุ่น)?\s*([A-Za-z][A-Za-z0-9 -]{0,20}?\d[A-Za-z0-9]*|[A-Za-z]{3,}(?:\s+[A-Za-z0-9]+)?)\s*(?:บ้าง|มี(?:ใคร)?(?:บ้าง)?|กี่คน|ไหม|มั้ย)?\s*(?:ครับ|คะ|ค่ะ)?$/)
   if (m) return { kind: 'leadmodel', model: m[1].trim() }
+  // (v1.0.3148) ประเภทรถภาษาไทย: "ลูกค้าที่สนใจรถเก๋ง" / "ใครสนใจกระบะ"
+  const t = String(s || '').match(/^(?:มี)?\s*(?:ใคร|ลูกค้า\s*(?:คน)?\s*(?:ไหน|ที่)?|ลีด\s*(?:ที่)?)\s*(?:บ้าง)?\s*(?:ที่)?\s*(?:สนใจ|อยากได้)\s*(?:รถ)?\s*(เก๋ง|ซีดาน|กระบะ|ปิ[คก]อัพ|อเนกประสงค์|เอสยูวี|7\s*ที่นั่ง|แฮ[ทช]ช?์?แบ[็ค]?ก?)\s*(?:บ้าง|มี(?:ใคร)?(?:บ้าง)?|กี่คน|ไหม)?\s*$/)
+  if (t && bodyWord(t[1])) return { kind: 'leadmodel', model: t[1].replace(/\s+/g, '') }
   // (v1.0.2095) สี: "ใครสนใจ S07 สีขาว" / "ใครอยากได้สีขาว" / "ลูกค้าที่อยากได้ S07 สีเทา"
   const c = String(s || '').match(/^(?:มี)?\s*(?:ใคร|ลูกค้า\s*(?:คน)?\s*(?:ไหน|ที่)?|ลีด\s*(?:ที่)?)\s*(?:บ้าง)?\s*(?:ที่)?\s*(?:สนใจ|อยากได้|ชอบ|เอา)\s*(?:รถ)?\s*(?:รุ่น)?\s*([A-Za-z][A-Za-z0-9 -]{0,20}?)?\s*สี\s*([ก-๙A-Za-z]{2,15}?)\s*(?:บ้าง|มี(?:ใคร)?(?:บ้าง)?|กี่คน|ไหม|มั้ย)?\s*(?:ครับ|คะ|ค่ะ)?$/)
   return c ? { kind: 'leadmodel', model: (c[1] || '').trim(), color: c[2] } : null
 }
-export function leadModelAnswer(customers, { model = '', color = '', optout = false } = {}) {
+const BODY_LABEL = { suv: ' SUV', sedan: 'เก๋ง', pickup: 'กระบะ', mpv: ' MPV (7 ที่นั่ง)', hatchback: 'แฮทช์แบ็ก' }
+export function bodyWord(w) {
+  const s = String(w || '').trim().toLowerCase().replace(/^รถ\s*/, '')
+  if (/^(?:suv|เอสยูวี|อเนกประสงค์)$/.test(s)) return 'suv'
+  if (/^(?:sedan|เก๋ง|ซีดาน)$/.test(s)) return 'sedan'
+  if (/^(?:pickup|pick-up|กระบะ|ปิคอัพ|ปิกอัพ)$/.test(s)) return 'pickup'
+  if (/^(?:mpv|7\s*ที่นั่ง|ตู้)$/.test(s)) return 'mpv'
+  if (/^(?:hatchback|แฮทช์แบ็ก|แฮทช์แบค|แฮชแบ็ก)$/.test(s)) return 'hatchback'
+  return ''
+}
+// รุ่นที่ลูกค้าสนใจ ("DEEPAL S07", "S07", "Aion V") → bodyType จากรายการรุ่นรถ
+export function bodyOfModelFn(vehicles = []) {
+  const norm = x => String(x || '').toUpperCase().replace(/\(.*?\)/g, '').replace(/[^A-Z0-9ก-๙]/g, '')
+  const rows = vehicles.map(v => ({ b: v.bodyType, full: norm(`${v.brand} ${v.model}`), m: norm(v.model) })).filter(r => r.b && r.m)
+  const memo = {}
+  return name => {
+    const k = norm(name)
+    if (k.length < 2) return ''
+    if (k in memo) return memo[k]
+    const hit = rows.find(r => r.full === k || r.m === k) || rows.find(r => r.full.endsWith(k) || r.m.endsWith(k)) || (k.length >= 4 ? rows.find(r => k.endsWith(r.m) && r.m.length >= 3) : null)
+    return (memo[k] = hit ? hit.b : '')
+  }
+}
+export function leadModelAnswer(customers, { model = '', color = '', optout = false, bodyOf = null } = {}) {
   if (optout) {
     const list = alive(customers).filter(c => c.marketingConsent === 'no')
     if (!list.length) return { n: 0, text: '📣 ยังไม่มีลูกค้าที่บันทึกว่าไม่รับข่าวสาร\n💡 ลูกค้าขอไม่รับ พิมพ์: วิภาไม่รับข่าวสาร' }
@@ -2987,8 +3013,16 @@ export function leadModelAnswer(customers, { model = '', color = '', optout = fa
     if (!list.length) return { n: 0, text: `🎨 ยังไม่มีลูกค้าที่บันทึกว่าอยากได้ ${what}\n💡 บันทึกสีได้: "วิภาอยากได้สีขาว"` }
     return { n: list.length, text: [`🎨 ลูกค้าที่อยากได้ ${what} ${list.length} คน`, ...list.slice(0, MAX).map(c => `• ${nm(c)}${c.interestedModel ? ' · ' + c.interestedModel : ''}${c.temperature ? ' · ' + c.temperature.toUpperCase() : ''}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}`), ...more(list.length), '💡 มีรถสีนี้เข้า โทรบอกกลุ่มนี้ก่อน'].join('\n') }
   }
-  if (!key) return { n: 0, text: '🚗 ระบุรุ่นที่ต้องการ เช่น "ใครสนใจ S07 บ้าง"' }
   const rank = c => c.temperature === 'hot' ? 0 : c.temperature === 'warm' ? 1 : 2
+  // (v1.0.3148) "ลูกค้าที่สนใจ SUV / รถเก๋ง / กระบะ" = ประเภทตัวถัง (bodyOf มาจากฐานข้อมูลรุ่นรถ)
+  const body = bodyWord(model)
+  if (body && bodyOf) {
+    const label = BODY_LABEL[body]
+    const list = alive(customers).filter(c => !c.isLost && !c.bookingId && ['lead', 'pp'].includes(c.stage) && c.interestedModel && bodyOf(c.interestedModel) === body).sort((a, b) => rank(a) - rank(b))
+    if (!list.length) return { n: 0, text: `🚗 ยังไม่มีลูกค้าที่กำลังติดตามและสนใจรถ${label}` }
+    return { n: list.length, text: [`🚗 ลูกค้าที่สนใจรถ${label} ${list.length} คน`, ...list.slice(0, MAX).map(c => `• ${nm(c)} · ${c.interestedModel}${c.temperature ? ' · ' + c.temperature.toUpperCase() : ''}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}${c.phone ? ' · 📞 ' + c.phone : ''}`), ...more(list.length)].join('\n') }
+  }
+  if (!key) return { n: 0, text: '🚗 ระบุรุ่นที่ต้องการ เช่น "ใครสนใจ S07 บ้าง"' }
   const list = alive(customers).filter(c => !c.isLost && !c.bookingId && ['lead', 'pp'].includes(c.stage) && modelKey({ model: c.interestedModel }) === key)
     .sort((a, b) => rank(a) - rank(b))
   if (!list.length) return { n: 0, text: `🚗 ยังไม่มีลูกค้าที่กำลังติดตามและสนใจ ${model}` }
