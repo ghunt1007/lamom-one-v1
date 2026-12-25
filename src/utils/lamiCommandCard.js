@@ -1278,6 +1278,9 @@ export async function loadOpsAnswer(q, customersPromise) {
         res = { text: ha.annualLeftText({ staff, leaves, policy: await lf.loadLeavePolicy(), today }), go: '/hr/leave' }
       }
     }
+  } else if (spec.kind === 'payday') {
+    const cfg = await readDoc('settings', 'payroll').catch(() => null)
+    res = (await import('./payDue.js')).paydayAnswer(cfg?.payDay || 'last', today)
   } else if (spec.kind === 'hrdue') {
     // (v1.0.3017) แจ้งประกันสังคม + ทดลองงานใกล้ 120 วัน (HR/ผู้จัดการ — ทะเบียนคนออกอ่านได้เฉพาะ HR/ผู้จัดการ)
     const { getState } = await import('../core/store.js')

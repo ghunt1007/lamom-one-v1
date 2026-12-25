@@ -39,3 +39,16 @@ export function payDueText(x) {
   const when = x.daysLeft > 0 ? `วันจ่าย ${dm(x.date)} (อีก ${x.daysLeft} วัน)` : x.daysLeft === 0 ? `วันนี้วันจ่าย (${dm(x.date)})` : `เลยวันจ่าย ${dm(x.date)} มา ${-x.daysLeft} วัน — ค่าจ้างค้างจ่ายมีดอกเบี้ย 15% ต่อปี`
   return `💰 เงินเดือน ${x.month.slice(5, 7)}/${+x.month.slice(0, 4) + 543} ยังไม่กดจ่าย ${x.unpaid.length} คน · ${when}`
 }
+
+// (v1.0.3127) "เงินเดือนออกวันไหน" → วันจ่ายรอบถัดไป (วันนี้ยังไม่เลยวันจ่ายเดือนนี้ = เดือนนี้ ไม่งั้นเดือนหน้า)
+export function paydayAnswer(payDay = 'last', today = '') {
+  const t = String(today).slice(0, 10), ym = t.slice(0, 7)
+  let date = payDateOf(ym, payDay || 'last')
+  if (date < t) { const [y, m] = ym.split('-').map(Number); date = payDateOf(m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`, payDay || 'last') }
+  const left = Math.round((toUtc(date) - toUtc(t)) / dayMs)
+  const TH_WD = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์']
+  const wd = TH_WD[new Date(toUtc(date)).getUTCDay()]
+  const dmy = `${date.slice(8, 10)}/${date.slice(5, 7)}/${+date.slice(0, 4) + 543}`
+  const rule = !payDay || payDay === 'last' || !Number(payDay) ? 'ทุกสิ้นเดือน' : `ทุกวันที่ ${Math.floor(Number(payDay))}`
+  return { n: 1, text: [`💰 เงินเดือนรอบถัดไป: วัน${wd} ${dmy}${left === 0 ? ' (วันนี้)' : ` (อีก ${left} วัน)`}`, `📅 ร้านจ่าย${rule}${!payDay || payDay === 'last' ? ' (ยังไม่ได้ตั้งวันจ่าย ใช้สิ้นเดือน)' : ''}`, ...(wd === 'อาทิตย์' || wd === 'เสาร์' ? ['ℹ️ ตรงวันหยุด ธนาคารอาจโอนเข้าวันทำการถัดไป — ถามฝ่ายบัญชีอีกครั้ง'] : [])].join('\n') }
+}

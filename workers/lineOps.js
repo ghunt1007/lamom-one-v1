@@ -4,6 +4,7 @@
 import { closedDayAnswer } from '../src/utils/closedDay.js'
 import { dutyAnswer, withPii } from '../src/utils/dutyAsk.js'
 import { rivalBrandsAnswer } from '../src/utils/rivalBrands.js'
+import { paydayAnswer } from '../src/utils/payDue.js'
 import { festivalAnswer } from '../src/utils/festivalTemplates.js'
 import { waitFins, waitSlipList } from '../src/utils/docWait.js'
 import { signDayAnswer } from '../src/utils/signDay.js'
@@ -183,6 +184,7 @@ export const LINE_OPS = {
   parts: { cols: { parts: null }, run: d => oq.partsLowAnswer(d.parts) },
   pdi: { cols: { pdi: null }, run: (d, o, today) => oq.pdiAnswer(d.pdi, { today }) },
   jobready: { cols: { job_cards: null }, run: (d, o, today) => oq.jobReadyAnswer(d.job_cards, { today }) },
+  payday: { cols: { settings: null }, run: (d, o, today) => paydayAnswer((d.settings || []).find(x => x.id === 'payroll')?.payDay || 'last', today) }, // (v1.0.3127)
   service: { cols: { job_cards: null, service_appointments: null }, run: (d, o, today) => oq.serviceAnswer(d.service_appointments, d.job_cards, { today, day: o.day || 'today', parts: !!o.parts, slow: !!o.slow }) }, // (v1.0.3126) เฉพาะที่ type service ไม่รับ (slow)
   servicetop: { cols: { job_cards: null }, run: (d, o, today) => oq.serviceTopAnswer(d.job_cards, { today, by: o.by, free: !!o.free }) },
   floorplan: { cols: { floor_plan: null }, ownerOnly: true, run: (d, o, today) => oq.floorPlanAnswer(d.floor_plan, { today }) },
