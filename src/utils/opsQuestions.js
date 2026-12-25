@@ -397,6 +397,7 @@ function parseOpsSpecBase(q) {
   if (has(s, /มี\s*(?:ใคร|คน|ลูกค้า)?\s*จอง\s*(?:ไหม|มั้ย|มั๊ย|บ้าง|หรือยัง|รึยัง)|^(?:วันนี้|เมื่อวาน)\s*(?:มี)?\s*(?:ใบ)?จอง\s*(?:ไหม|มั้ย|กี่)/) && !has(s, /ส่งมอบ|ทดลองขับ|ถอน|รุ่น|สี/)) return { kind: 'bookday', day: /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : 'today' }
   // (v1.0.1508) "ใครจองเดือนนี้บ้าง" / "ลูกค้าที่จองเดือนก่อนมีใครบ้าง" → รายชื่อใบจองทั้งเดือน
   if (has(s, /ใครจอง|ลูกค้า\s*(?:ที่)?\s*จอง(?!แล้วยัง)|ใบจอง(?:ใหม่)?\s*(?:ของ)?\s*เดือน/) && has(s, /เดือน\s*(?:นี้|ก่อน|ที่แล้ว)/) && has(s, /ใคร|บ้าง|รายชื่อ|ไหน/) && !has(s, /ส่งมอบ|ทดลองขับ|ลองขับ|ถอน|ยกเลิก|ไฟแนนซ์|กี่|ยังไม่|ไม่มี|เซลส์/)) return { kind: 'bookday', day: /เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s) ? 'prevmonth' : 'month' }
+  if (has(s, /ใคร\s*(?:จ่าย|วาง|โอน|ให้)\s*(?:เงิน)?\s*(?:มัดจำ|ค่าจอง|เงินจอง)/) && has(s, /วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์/) && !has(s, /คืน|ยังไม่/)) return { kind: 'bookday', day: /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : 'today' } // (v1.0.3121)
   if (has(s, /ยอดจอง|จองใหม่|ใบจองใหม่|เพิ่งจอง|ลูกค้า(?:ที่)?จอง(?!แล้วยัง)|ปิดการขาย|ปิดได้|ปิดดีล|ใครจอง|มีคนจอง|จองกี่|จองไป|จองได้|ใบจอง\s*(?=วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์)/) && has(s, /วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์|7 วัน/) && !has(s, /ส่งมอบ|ทดลองขับ|ลองขับ|(?:สัปดาห์|อาทิตย์)\s*หน้า|สนใจ/)) return { kind: 'bookday', day: /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'today' }
   // (v1.0.1091) "ใครถอนจองเดือนนี้" / "เดือนนี้ถอนจองกี่ใบ"
   // (v1.0.1503) "ลูกค้าถอนจองไปซื้อยี่ห้ออะไร" → ยี่ห้อ/รุ่นคู่แข่งที่บันทึกตอนถอนจอง
@@ -2788,7 +2789,11 @@ export function noteSearchTerm(q) {
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*((?:ยัง)?รอ\s*(?:โปร(?:โมชั่น|โมชัน)?|โบนัส|เงินเดือน|ขายรถ(?:คัน)?เก่า|ปรึกษา(?:แฟน|ครอบครัว|ที่บ้าน|ภรรยา|สามี)))/)
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:อยาก|จะ|ต้องการ)\s*(?:ได้|เอา|รับ|ออก)\s*รถ\s*(ก่อน\s*(?:ปีใหม่|สิ้นปี|สงกรานต์|สิ้นเดือน|ตรุษจีน))/) // (v1.0.2875)
     || s.match(/^(?:ลูกค้า|ใคร)\s*(?:ที่|คนไหน)?\s*(?:พูด|บอก|ขอคุย|ให้(?:ติดต่อ|โทร)(?:กลับ|ใหม่)?|นัด)\s*(?:ไว้)?\s*((?:หลังปีใหม่|ปีหน้า|หลังสงกรานต์|หลังตรุษจีน))/) // (v1.0.2883)
-  if (!m) return ''
+  if (!m) { // (v1.0.3121) "ใครบ้างที่ยังลังเล" · "ลูกค้าที่จะซื้อปีหน้า" → ค้นหลายคำในโน้ต/ผลโทร
+    if (/^(?:ลูกค้า|ใคร)\s*(?:บ้าง)?\s*(?:ที่|คนไหน)?\s*(?:ยัง)?\s*(?:ลังเล|ขอคิด|คิดอยู่|ยังไม่ตัดสินใจ|ไม่กล้าตัดสินใจ)/.test(s)) return 'ลังเล|ขอคิด|คิดอยู่|ไม่ตัดสินใจ|ขอเวลา'
+    const y = s.match(/^(?:ลูกค้า|ใคร)\s*(?:บ้าง)?\s*(?:ที่|คนไหน)?\s*(?:จะ|อยาก|รอ)\s*(?:ซื้อ|ออกรถ|เอารถ|จอง)\s*(?:รถ)?\s*(ปีหน้า|เดือนหน้า|หลังปีใหม่|ต้นปี|สิ้นปี)/)
+    return y ? y[1] : ''
+  }
   const t = m[1].replace(/\s*(?:มีใครบ้าง|มีใคร|ใครบ้าง|บ้าง|กี่คน|มีกี่คน|ไหม|มั้ย|อยู่|ครับ|ค่ะ|คะ)+\s*$/g, '').replace(/^ยัง/, '').trim()
   return t.length >= 2 && t.length <= 30 ? t : ''
 }
@@ -2796,8 +2801,9 @@ export function noteSearchTerm(q) {
 // (v1.0.2883) logs = ผลโทร/แชต (comm_logs) · followups = ผลนัดที่ปิดแล้ว — เดิมค้นแค่โน้ต คำที่จดตอน "โทรแล้ว …" จึงหาไม่เจอ
 export function noteSearchAnswer({ customers = [], notes = [], logs = [], followups = [], term = '' } = {}) {
   const key = x => String(x || '').replace(/\s+/g, '').toLowerCase()
-  const k = key(term)
+  const ks = String(term || '').split('|').map(key).filter(Boolean), k = ks[0] || ''
   if (!k) return null
+  const hasK = t => { const x = key(t); return ks.some(w => x.includes(w)) }
   const byId = new Map()
   ;(customers || []).forEach(c => { if (c && !c.deleted && c.id) byId.set(c.id, c) })
   const hit = new Map()
@@ -2805,16 +2811,16 @@ export function noteSearchAnswer({ customers = [], notes = [], logs = [], follow
     const prev = hit.get(c.id)
     if (!prev || String(time || '') > String(prev.time || '')) hit.set(c.id, { c, text: String(text || ''), time })
   }
-  byId.forEach(c => { if (key(c.notes).includes(k)) add(c, c.notes, '') })
-  ;(notes || []).forEach(n => { const c = n && !n.deleted && byId.get(n.customerId); if (c && key(n.text).includes(k)) add(c, n.text, n.time || '') })
+  byId.forEach(c => { if (hasK(c.notes)) add(c, c.notes, '') })
+  ;(notes || []).forEach(n => { const c = n && !n.deleted && byId.get(n.customerId); if (c && hasK(n.text)) add(c, n.text, n.time || '') })
   const at = v => { try { return (v?.toDate ? new Date(+v.toDate() + 7 * 36e5).toISOString() : typeof v === 'string' ? v : '') } catch { return '' } }
-  const more = (list, text, time) => (list || []).forEach(n => { const c = n && !n.deleted && byId.get(n.customerId); if (c && key(text(n)).includes(k)) add(c, String(text(n)).replace(/\s*\(บันทึกผ่าน LINE\)/, ''), at(time(n))) })
+  const more = (list, text, time) => (list || []).forEach(n => { const c = n && !n.deleted && byId.get(n.customerId); if (c && hasK(text(n))) add(c, String(text(n)).replace(/\s*\(บันทึกผ่าน LINE\)/, ''), at(time(n))) })
   more(logs, n => n.note, n => n.createdAt)
   more(followups, n => n.result, n => n.updatedAt || n.dueDate)
   const rows = [...hit.values()].sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')))
-  if (!rows.length) return { n: 0, text: `📝 ไม่พบโน้ตที่มีคำว่า "${term}" ในลูกค้าที่คุณดูแล\n💡 จดโน้ตได้โดยพิมพ์ "จด ชื่อลูกค้า ข้อความ"` }
+  if (!rows.length) return { n: 0, text: `📝 ไม่พบโน้ตที่มีคำว่า "${String(term).split('|').join('/')}" ในลูกค้าที่คุณดูแล\n💡 จดโน้ตได้โดยพิมพ์ "จด ชื่อลูกค้า ข้อความ"` }
   const snip = t => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > 60 ? x.slice(0, 60) + '…' : x }
-  return { n: rows.length, text: [`📝 ลูกค้าที่โน้ตมีคำว่า "${term}" — ${rows.length} คน`,
+  return { n: rows.length, text: [`📝 ลูกค้าที่โน้ตมีคำว่า "${String(term).split('|').join('/')}" — ${rows.length} คน`,
     ...rows.slice(0, 10).map(r => `• ${nm(r.c)}${r.c.interestedModel ? ` · 🚗 ${r.c.interestedModel}` : ''}${r.c.assignedTo ? ` · 👤 ${r.c.assignedTo}` : ''} — "${snip(r.text)}"${r.time ? ` (${dmy(String(r.time).slice(0, 10))})` : ''}`),
     rows.length > 10 ? `…และอีก ${rows.length - 10} คน` : '', '💡 ถามต่อด้วยชื่อลูกค้า เช่น "สรุป' + nm(rows[0].c).split(' ')[0] + '"'].filter(Boolean).join('\n') }
 }

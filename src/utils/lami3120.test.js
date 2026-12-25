@@ -38,3 +38,24 @@ describe('doc asks', () => {
     expect(docAskSpec('ไฟล์ที่ส่งเข้ามาสัปดาห์นี้')).toEqual({ kind: 'docask', mode: 'list', day: 'week' })
   })
 })
+
+// (v1.0.3121)
+import { noteSearchAnswer, noteSearchTerm } from './opsQuestions.js'
+import { giftPrepAsk } from './giftPrep.js'
+describe('v1.0.3121 phrasing', () => {
+  it('hesitant / next-year customers search notes with several words', () => {
+    expect(noteSearchTerm('ใครบ้างที่ยังลังเล')).toContain('ขอคิด')
+    expect(noteSearchTerm('ลูกค้าที่จะซื้อปีหน้า')).toBe('ปีหน้า')
+    const r = noteSearchAnswer({ customers: [{ id: 'a', name: 'ก', notes: 'ลูกค้าขอคิดก่อน' }, { id: 'b', name: 'ข', notes: 'จองแน่' }], term: noteSearchTerm('ใครยังลังเล') })
+    expect(r.n).toBe(1)
+    expect(r.text).toContain('ลังเล/ขอคิด')
+  })
+  it('film / accessory install lists', () => {
+    expect(giftPrepAsk('ลูกค้าที่ต้องติดฟิล์ม')).toEqual({ item: 'ฟิล์ม' })
+    expect(giftPrepAsk('ลูกค้ารอติดตั้งอุปกรณ์')).toEqual({})
+    expect(giftPrepAsk('มาลีต้องเตรียมของแถมอะไร')).toBe(null)
+  })
+  it('who paid a deposit today = bookings today', () => {
+    expect(parseOpsSpec('ใครจ่ายมัดจำแล้ววันนี้')).toEqual({ kind: 'bookday', day: 'today' })
+  })
+})
