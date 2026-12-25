@@ -4,6 +4,8 @@
  */
 import { formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
 import { warningUntil } from '../../utils/warningLetter.js'
+import { warningLetterBody } from '../../utils/hrDocs.js'
+import { printDocument, docHeader, docFooter, getOrgInfo } from '../../utils/print.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -107,7 +109,7 @@ export default async function DisciplinaryRecordsPage(container) {
                   <td style="text-align:center;font-size:0.74rem" data-l="วันที่">${formatDate(r.date)}${(() => { const u = warningUntil(r); if (!u) return ''; const live = u >= todayBangkok(); return `<div style="font-size:0.66rem;color:var(--${live ? 'warning' : 'text-muted'})">${live ? 'มีผลถึง' : 'หมดผลแล้ว'} ${formatDate(u)}</div>` })()}</td>
                   <td style="text-align:center" data-l="รับทราบ">${r.ack
                     ? '<span style="color:var(--success);font-size:0.74rem">✓ แล้ว</span>'
-                    : `<button class="btn btn-xs btn-secondary ack-btn" data-id="${r.id}">ให้ลงนาม</button>`}</td>
+                    : `<button class="btn btn-xs btn-secondary ack-btn" data-id="${r.id}">ให้ลงนาม</button>`}${!warningUntil(r) ? '' : ` <button class="btn btn-xs btn-ghost pr-btn" data-id="${r.id}" title="พิมพ์หนังสือเตือน" aria-label="พิมพ์หนังสือเตือน">🖨</button>`}</td>
                 </tr>`).join('')}
               ${!records.length ? `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted)">ไม่มีบันทึก</td></tr>` : ''}
             </tbody>
@@ -124,6 +126,18 @@ export default async function DisciplinaryRecordsPage(container) {
         showToast(`บันทึกการลงนามรับทราบของ ${r?.staff} แล้ว`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
+    // (v1.0.3093) พิมพ์หนังสือเตือนให้พนักงานลงนาม
+    container.querySelectorAll('.pr-btn').forEach(b => b.addEventListener('click', () => {
+      const r = records.find(x => x.id === b.dataset.id)
+      if (!r) return
+      const lv = (LEVELS[r.level] || LEVEL_FALLBACK).label
+      const sign = c => `<div class="sign-box"><div class="sign-line"></div><div class="sign-cap">${c}</div></div>`
+      const html = '<div class="doc">' + docHeader('หนังสือเตือน', r.caseNo || '', formatDate(r.date)) +
+        warningLetterBody({ org: getOrgInfo(), r: { ...r, levelLabel: lv, until: warningUntil(r) } }) +
+        `<div class="sign-row" style="margin-top:40px">${sign('ผู้ออกหนังสือ')}${sign('พนักงานลงนามรับทราบ')}${sign('พยาน')}</div>` +
+        '<p style="font-size:13px;margin-top:18px">หมายเหตุ: หากพนักงานไม่ยอมลงนาม ให้พยานลงนามว่าได้อ่าน/มอบหนังสือนี้ให้พนักงานแล้ว</p>' + docFooter() + '</div>'
+      printDocument(html, { title: `หนังสือเตือน ${r.staff || ''}` })
     }))
     document.getElementById('add-btn')?.addEventListener('click', openAdd)
   }
