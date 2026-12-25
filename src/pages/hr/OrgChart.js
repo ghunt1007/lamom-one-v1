@@ -66,7 +66,7 @@ export default async function OrgChartPage(container) {
   try {
     const docs = await listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500)
     if (container.__routerGen !== myGen) return
-    staff = docs.filter(s => !s.deleted)
+    staff = docs.filter(s => !s.deleted && s.status !== 'inactive') // (v1.0.3086) ผังองค์กรไม่ต้องมีคนที่ออกแล้ว
   } catch {}
   try { companiesList = await listDocs('org_companies', [], 'name', 'asc', 100) } catch {}
 

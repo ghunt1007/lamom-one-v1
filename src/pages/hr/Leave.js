@@ -140,7 +140,7 @@ export default async function LeavePage(container) {
     document.querySelectorAll('.lv-wk').forEach(b => b.addEventListener('click', () => openWeeklyOff(b.dataset.id)))
     document.querySelectorAll('.lv-qy').forEach(b => b.addEventListener('click', () => { quotaYear = +b.dataset.y; renderPage() }))
     document.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { filterStatus = b.dataset.s; renderPage() }))
-    document.getElementById('new-leave-btn')?.addEventListener('click', () => openLeaveRequestForm({ staffList, leaves, holidays, onSaved: () => loadData() }))
+    document.getElementById('new-leave-btn')?.addEventListener('click', () => openLeaveRequestForm({ staffList: staffList.filter(s => s.status !== 'inactive'), leaves, holidays, onSaved: () => loadData() }))
     document.getElementById('lv-policy')?.addEventListener('click', openPolicyForm)
     document.getElementById('lv-export')?.addEventListener('click', () => {
       exportToExcel(leaves.map(l => ({ รหัส:l.id, พนักงาน:l.staff, ประเภท:LEAVE_TYPES[l.type]?.label, ฝ่าย:l.dept||'', จาก:l.from, ถึง:l.to, วัน:l.days, เหตุผล:l.reason, สถานะ:LEAVE_STATUS[l.status]?.label })), 'Leave_Report')
@@ -211,7 +211,8 @@ export default async function LeavePage(container) {
   function renderQuota() {
     const y = quotaYear
     const inYear = leaves.filter(l => ['approved', 'pending'].includes(l.status) && !l.deleted && leaveDaysInYear(l, y) > 0)
-    const people = [...staffList.map(s => ({ name: staffName(s), dept: s.dept || '', startDate: s.startDate || '', id: s.id, wk: weeklyOffLabel(weeklyOffOf(s)) }))]
+    const people = [...staffList.filter(s => s.status !== 'inactive').map(s => // (v1.0.3086) คนที่พ้นสภาพไม่ต้องมีสิทธิ์ลา
+      ({ name: staffName(s), dept: s.dept || '', startDate: s.startDate || '', id: s.id, wk: weeklyOffLabel(weeklyOffOf(s)) }))]
     inYear.forEach(l => { const n = String(l.staff || '').trim(); if (n && !people.some(p => p.name === n)) people.push({ name: n, dept: l.dept || '', startDate: '' }) })
     const extra = Object.keys(LEAVE_TYPES).filter(t => !MAIN_TYPES.includes(t) && inYear.some(l => l.type === t && l.status === 'approved'))
     const chips = [curYear - 1, curYear].map(yy => `<button class="btn btn-sm ${yy === y ? 'btn-primary' : 'btn-secondary'} lv-qy" data-y="${yy}" aria-pressed="${yy === y}">ปี ${yy + 543}</button>`).join('')

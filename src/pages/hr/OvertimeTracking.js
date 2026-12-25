@@ -65,7 +65,7 @@ export default async function OvertimeTrackingPage(container) {
         listDocs('staff_salaries', [], 'updatedAt', 'desc', 500).catch(() => []), // permission-denied ได้ถ้าไม่มีสิทธิ์ — fallback ไป staff.salary เดิม
       ])
       const salaryMap = Object.fromEntries(salaryDocs.map(d => [d.id, d.salary]))
-      staffList = staffDocs.filter(s => !s.deleted).map(s => ({
+      staffList = staffDocs.filter(s => !s.deleted && s.status !== 'inactive').map(s => ({ // (v1.0.3086)
         id: s.id,
         name: `${s.firstName || ''} ${s.lastName || ''}`.trim() || '—',
         dept: s.dept || '-',
