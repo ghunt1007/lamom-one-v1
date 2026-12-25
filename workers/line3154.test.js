@@ -115,3 +115,10 @@ describe('v1.0.3164 LINE เทียบลีด', () => {
     expect(LINE_OPS.newcust.run({ customers: [{ createdAt: '2026-12-02' }] }, { period: 'month', compare: true }, '2026-12-26').text).toContain('เดือนนี้ 1 คน')
   })
 })
+
+describe('v1.0.3165 LINE ไฟแนนซ์', () => {
+  it('ไม่ผ่านเดือนนี้ / อัตราอนุมัติ', () => {
+    expect(parseLineCommand('ไฟแนนซ์ไม่ผ่านเดือนนี้')).toEqual({ type: 'finfail' })
+    expect(parseLineCommand('อัตราอนุมัติไฟแนนซ์')).toMatchObject({ type: 'ops', kind: 'finbank' })
+  })
+})
