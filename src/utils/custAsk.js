@@ -17,6 +17,11 @@ const WHEN = '(?:วันไหน|เมื่อไหร่|เมื่อ�
 const YET = '(?:แล้ว)?\\s*(?:หรือ|รึ)?\\s*(?:ยัง|ไหม|มั้ย)'
 const R = (s, topic) => [new RegExp(`^${s}$`), topic]
 const RULES = [
+  // (v1.0.3153) "มาลีขั้นต่อไปต้องทำอะไร" (ชื่อเคยติด "ขั้นต่อไป") · "มาลีนัดครั้งต่อไปเมื่อไหร่" · "มาลีไฟแนนซ์ไหน" · "มาลีมัดจำเท่าไหร่"
+  R(`${LAZY}\\s*(?:ต้อง)?\\s*(?:ทำ)?\\s*ขั้น\\s*(?:ต่อไป|ถัดไป)\\s*(?:คือ)?\\s*(?:ต้อง)?\\s*(?:ทำ)?\\s*(?:อะไร|ไร)?\\s*(?:ดี|ต่อ)?`, 'next'),
+  R(`${LAZY}\\s*(?:มี)?\\s*นัด\\s*(?:ครั้ง)?\\s*(?:ต่อไป|ถัดไป|หน้า)\\s*(?:คือ)?\\s*(?:วันไหน|เมื่อไหร่|เมื่อไร|วันที่เท่าไหร่|กี่โมง|ตอนไหน)?`, 'appt'),
+  R(`${LAZY}\\s*(?:ไฟแนนซ์|ผ่อน|จัดไฟแนนซ์|ยื่นไฟแนนซ์|จัด)\\s*(?:กับ|ที่)?\\s*(?:ธนาคาร|แบงก์|แบงค์|บริษัท)?\\s*(?:ไหน|อะไร)`, 'fin'),
+  R(`${LAZY}\\s*(?:จ่าย|วาง|โอน)?\\s*(?:มัดจำ|เงินจอง|ค่าจอง)\\s*(?:ไป|มา|แล้ว)?\\s*${MUCH}`, 'pay'),
   // (v1.0.2967) ทำไมยังไม่จอง / ติดอะไรอยู่ / โอกาสปิด / คุ้มไหมที่จะตาม / ควรเสนออะไร → สรุปจากข้อมูลที่มี + สิ่งที่ควรทำก่อน
   R(`(?:ทำไม|เพราะอะไร)\\s*${LAZY}\\s*(?:ถึง)?\\s*(?:ยัง)?\\s*ไม่\\s*(?:จอง|ซื้อ|ตัดสินใจ|ปิด|เอา)(?:ซักที|สักที|รถ|อีก)*`, 'why'),
   R(`${LAZY}\\s*(?:ทำไม|เพราะอะไร)\\s*(?:ถึง)?\\s*(?:ยัง)?\\s*ไม่\\s*(?:จอง|ซื้อ|ตัดสินใจ|ปิด|เอา)(?:ซักที|สักที|รถ|อีก)*`, 'why'),
@@ -256,6 +261,7 @@ function whyLine({ c, bk, quotes, drives, notes, neg, rivalText, today }) {
 const giftTip = (c, bk) => { const m = String(bk?.model || c?.interestedModel || '').match(/[SLE]\d{2}/i)?.[0]; return m ? `\n🎯 ดูว่าให้อะไรได้: โปร ${m.toUpperCase()}` : '' }
 export function custAskLine(topic, { visits = null, c = {}, b = null, quotes = null, policies = null, notes = null, docs = null, drives = null, tradeLine = '', reminders = null, appts = null, rivalText = '', neg = null, matchText = '', today = '' } = {}) {
   const none = 'ℹ️ ยังไม่มีใบจอง'
+  if (topic === 'appt') return '' // (v1.0.3153) นัดถัดไปอยู่ในการ์ดลูกค้าแล้ว (📅 นัดถัดไป) — ไม่ใช่เรื่องใบจอง
   const bk = b && !b.deleted ? b : null
   const gone = bk && GONE.includes(bk.status) ? ` (ใบนี้${bk.status}แล้ว)` : ''
   if (topic === 'seller') return `👤 ผู้ดูแล: ${String(c.assignedTo || '').trim() || 'ยังไม่มี'}${bk?.salesName && String(bk.salesName).trim() !== String(c.assignedTo || '').trim() ? ` · เซลส์ในใบจอง: ${bk.salesName}` : ''}`

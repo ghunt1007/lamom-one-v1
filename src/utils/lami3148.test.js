@@ -102,3 +102,17 @@ describe('v1.0.3152 LINE คำสั่งส่งมอบ/ส่งโปร
     expect(parsePromoForCust('ส่งโปรให้มาลีทางไลน์')).toEqual({ q: 'มาลี' })
   })
 })
+
+import { custAsk } from './custAsk.js'
+describe('v1.0.3153 ถามเรื่องลูกค้ารายคน', () => {
+  it('custAsk หัวข้อใหม่', () => {
+    expect(custAsk('มาลีขั้นต่อไปต้องทำอะไร')).toEqual({ who: 'มาลี', topic: 'next' })
+    expect(custAsk('มาลีนัดครั้งต่อไปเมื่อไหร่')).toEqual({ who: 'มาลี', topic: 'appt' })
+    expect(custAsk('มาลีไฟแนนซ์ไหน')).toEqual({ who: 'มาลี', topic: 'fin' })
+    expect(custAsk('มาลีมัดจำเท่าไหร่')).toEqual({ who: 'มาลี', topic: 'pay' })
+    expect(custAsk('ไฟแนนซ์ไหนผ่านง่าย')).toBe(null)
+  })
+  it('"มาลีจ่ายมัดจำเท่าไหร่" ไม่กลายเป็น "จ่ายจ่าย"', () => {
+    expect(normalizeQuery('มาลีจ่ายมัดจำเท่าไหร่')).toBe('มาลีจ่ายมาเท่าไหร่')
+  })
+})
