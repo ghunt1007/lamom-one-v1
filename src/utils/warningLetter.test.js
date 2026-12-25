@@ -156,3 +156,11 @@ describe('my tenure (v1.0.3110)', () => {
     expect(dutyAnswer({ m: 'tenure', me: true }, { staff: [] }, '2026-12-25').text).toContain('ยังไม่พบ')
   })
 })
+describe('my days off (v1.0.3111)', () => {
+  it('asks + answers', () => {
+    expect(dutyAsk('ฉันหยุดวันไหน')).toEqual({ m: 'myoff' })
+    expect(dutyAsk('วันหยุดของผม')).toEqual({ m: 'myoff' })
+    const t = dutyAnswer({ m: 'myoff' }, { staff: [{ firstName: 'วิภา', lastName: 'ทดสอบ', weeklyOff: [3, 0] }], leave_requests: [{ staff: 'วิภา ทดสอบ', status: 'approved', from: '2026-12-30', to: '2027-01-02' }, { staff: 'วิภา ทดสอบ', status: 'approved', from: '2026-11-01' }] }, '2026-12-25').text
+    expect(t).toContain('วันอาทิตย์, วันพุธ'); expect(t).toContain('30/12/2569–02/01/2570'); expect(t).not.toContain('01/11/2569')
+  })
+})

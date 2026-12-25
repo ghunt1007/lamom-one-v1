@@ -35,6 +35,8 @@ export function dutyAsk(q = '') {
   { const y = s.match(/^(?:เป้า(?:ขาย|ส่งมอบ|ร้าน)?(?:ทั้ง)?ปี(หน้า|25\d\d)|ปี(หน้า|25\d\d)(?:ทั้งปี)?(?:เป้า|ต้องขาย|ต้องส่งมอบ))(?:ทั้งปี)?(?:กี่คัน|เท่าไหร่|เท่าไร|ของร้าน|เท่าไร่)*$/)
     if (y) { const v = y[1] || y[2]; if (v === 'หน้า') return { m: 'ytarget', year: 'next' }; if (Number(v) - 543 > new Date(Date.now() + 7 * 3600e3).getUTCFullYear()) return { m: 'ytarget', year: Number(v) - 543 } } } // ปีนี้/ปีก่อน = สรุปยอดเทียบเป้า (monthBrief)
   // (v1.0.3098) "ใครใกล้ครบปีทำงาน" · "ใครครบ 1 ปีเดือนนี้" · "อายุงานใครนานสุด" — จาก staff.startDate (ครบ 1 ปีได้สิทธิ์พักร้อน)
+  // (v1.0.3111) "ฉันหยุดวันไหน" · "วันหยุดของฉัน" → หยุดประจำสัปดาห์ + ลาที่อนุมัติแล้ว (LAMI กรองเหลือ staff ของคนที่ล็อกอิน)
+  if (/^(?:ฉัน|ผม|หนู)(?:ได้)?หยุด(?:ประจำ)?(?:สัปดาห์|อาทิตย์)?(?:วันไหน|วันอะไร|เมื่อไหร่|เมื่อไร)$|^วันหยุด(?:ประจำสัปดาห์)?(?:ของ)?(?:ฉัน|ผม|หนู)(?:วันไหน|วันอะไร)?$/.test(s)) return { m: 'myoff' }
   // (v1.0.3110) "ฉันทำงานมากี่ปี" · "อายุงานของฉัน" → ของตัวเอง (LAMI กรองเหลือ staff ของคนที่ล็อกอิน)
   if (/^(?:ฉัน|ผม|หนู|เรา)(?:ทำงาน(?:ที่นี่|มา)?(?:ได้)?(?:กี่ปี|นานเท่าไหร่|นานแค่ไหน|กี่เดือน)|อายุงาน(?:กี่ปี|เท่าไหร่)?)$|^อายุงาน(?:ของ)?(?:ฉัน|ผม|หนู)(?:กี่ปี|เท่าไหร่)?$/.test(s)) return { m: 'tenure', me: true }
   if (/อายุงาน|ครบ(?:\d+)?ปี(?:ทำงาน|การทำงาน)?|ทำงานมานาน|ครบรอบ(?:ทำงาน|เข้างาน)|ทำงานนานสุด/.test(s) && /ใคร|พนักงาน|ทีม|คนไหน/.test(s) && !/ลูกค้า|ซื้อรถ|รับรถ|ออกรถ/.test(s)) return { m: 'tenure', rank: /นานสุด|มากสุด|เยอะสุด|นานที่สุด|เรียง/.test(s) }
@@ -102,6 +104,16 @@ export function dutyAnswer({ m, day } = {}, d = {}, today = '') {
       .filter(r => r.at <= end && r.n >= 1).sort((a, b) => a.at.localeCompare(b.at))
     if (!rows.length) return { n: 0, text: '🏅 ใน 45 วันข้างหน้าไม่มีพนักงานครบรอบปีทำงาน' }
     return { n: rows.length, text: ['🏅 ครบรอบปีทำงานใน 45 วันข้างหน้า', ...rows.map(r => `• ${who(r.x)} — ครบ ${r.n} ปี ${dmy(r.at)}${r.n === 1 ? ' (เริ่มได้สิทธิ์ลาพักร้อน)' : ''}`)].join('\n') }
+  }
+  if (m === 'myoff') {
+    const act = alive(d.staff)
+    if (act.length !== 1) return { n: 0, text: 'ℹ️ ยังไม่พบข้อมูลพนักงานของคุณ — ให้ HR ผูกบัญชีกับหน้าพนักงานก่อน' }
+    const x = act[0], full = [x.firstName, x.lastName].filter(Boolean).join(' ').trim()
+    const wk = Array.isArray(x.weeklyOff) ? x.weeklyOff.map(Number).filter(n => n >= 0 && n <= 6).sort() : []
+    const lv = alive(d.leave_requests).filter(l => l.status === 'approved' && String(l.staff || '').trim() === full && String(l.to || l.from || '') >= today).sort((a, b) => String(a.from).localeCompare(String(b.from)))
+    return { n: wk.length + lv.length, text: [`🛌 วันหยุดประจำสัปดาห์: ${wk.length ? wk.map(n => 'วัน' + DAYN[n]).join(', ') : 'ยังไม่ได้ตั้ง (ให้ HR ตั้งที่หน้าพนักงาน)'}`,
+      lv.length ? '🏖 ลาที่อนุมัติแล้ว: ' + lv.slice(0, 6).map(l => dmy(String(l.from)) + (l.to && l.to !== l.from ? '–' + dmy(String(l.to)) : '')).join(', ') : '🏖 ยังไม่มีวันลาที่อนุมัติข้างหน้า',
+      '💡 วันหยุดร้าน/นักขัตฤกษ์ ถาม "วันหยุดเดือนหน้า"'].join('\n') }
   }
   if (m === 'bday') {
     const t = Number(today.slice(5, 7)), mon = arguments[0].next ? (t % 12) + 1 : t
