@@ -302,4 +302,9 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(normalizeQuery('ใบเสนอราคาที่ยังไม่มีคนเปิด')).toBe('ใครยังไม่เปิดใบเสนอ')
     expect(ask('คู่แข่งให้ราคาเท่าไหร่')).toMatchObject({ kind: 'rivalbrands' })
   })
+  it('v1.0.3166 ส่งมอบ: รีวิว · ฟิล์ม · ส่งมอบรถX', () => {
+    expect(ask('ส่งมอบแล้วยังไม่ได้ขอรีวิว')).toMatchObject({ kind: 'csat' })
+    expect(ask('รถติดฟิล์มเสร็จหรือยัง')).toMatchObject({ kind: 'giftprep', item: 'ฟิล์ม' })
+    expect(custAsk('ส่งมอบรถมาลีเมื่อไหร่')).toMatchObject({ who: 'มาลี', topic: 'delivery' })
+  })
 })
