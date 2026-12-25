@@ -91,3 +91,11 @@ describe('v1.0.3161 LINE พิมพ์เร็ว 2', () => {
     expect(parseLineCommand('ลูกค้าที่ยังไม่จอง')).toMatchObject({ type: 'ops', kind: 'hotlist' })
   })
 })
+
+describe('v1.0.3162 LINE ปฏิทิน', () => {
+  it('ไม่เข้าใจ → ลองคำที่ LAMI แปลง (อ่านอย่างเดียว)', () => {
+    expect(parseLineCommand('ปฏิทินพรุ่งนี้มีอะไร')).toEqual({ type: 'tomorrow' })
+    expect(parseLineCommand('นัดส่งมอบสัปดาห์หน้า')).toMatchObject({ type: 'ops', kind: 'delivery', spec: { day: 'nextweek' } })
+    expect(parseLineCommand('สวัสดี')).toEqual({ type: 'none' })
+  })
+})
