@@ -5,7 +5,7 @@ const YN_ASK = [
   { re: /^(?:จ่าย|เบิก|รับ|โอน)?\s*(?:ค่า)?\s*คอม(?!พิว|เพล)/, f: 'comPaid', h: 'ค่าคอม', label: 'จ่ายค่าคอม', delivered: true },
   { re: /เบิก\s*สาย\s*ชาร์จ/, f: 'chargerRequested', h: 'เบิกสายชาร์จ', label: 'เบิกสายชาร์จ' },
   { re: /สาย\s*ชาร์จ/, f: 'chargerGiven', h: 'ให้สายชาร์จ', label: 'ให้สายชาร์จ' },
-  { re: /(?:แจ้ง|ทำ|ส่ง)\s*ประกัน/, f: 'insuranceNotified', h: 'แจ้งประกัน', label: 'แจ้งประกัน', not: /ต่อ\s*ประกัน|หมด/ },
+  { re: /(?:แจ้ง|ทำ|ส่ง|เลือก)\s*ประกัน|^ประกัน/, f: 'insuranceNotified', h: 'แจ้งประกัน', label: 'แจ้งประกัน', not: /ต่อ\s*ประกัน|หมด/ },
   { re: /allocate|อัลโล\S*|แอลโล\S*/i, f: 'allocated', h: 'Allocate', label: ' Allocate' },
   { re: /ชุด\s*ขาย/, f: 'salesKit', h: 'ชุดขาย', label: 'ให้ชุดขาย' },
   { re: /เช็ค\s*รายการ|checklist|เช็คลิสต์/i, f: 'checklistDone', h: 'เช็ครายการ', label: 'เช็ครายการ' },
