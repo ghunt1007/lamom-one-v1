@@ -232,6 +232,8 @@ export const LINE_OPS = {
   // (v1.0.3104) คนพ้นสภาพ / เงินกู้พนักงาน — เฉพาะเจ้าของใน LINE (ใบเตือนไม่ส่งทาง LINE)
   staffbday: { cols: { staff: null, staff_pii: null }, ownerOnly: true, run: (d, o, today) => dutyAnswer({ m: 'bday', next: !!o.next }, { staff: withPii(d.staff, d.staff_pii) }, today) }, // (v1.0.3114)
   resigned: { cols: { offboarding_staff: null }, ownerOnly: true, run: (d, o, today) => ({ n: 1, text: hr.resignedText(d.offboarding_staff || [], today, o.period) }) },
+  staffcount: { cols: { staff: null }, ownerOnly: true, run: (d, o, today) => oq.staffCountAnswer(d.staff || [], { today }) }, // (v1.0.3156) "พนักงานทั้งหมดกี่คน" (เดิมตอบการลงเวลา)
+  warnings: { cols: { disciplinary_records: null }, ownerOnly: true, run: (d, o, today) => ({ n: 1, text: hr.warningsText(d.disciplinary_records || [], today) }) }, // (v1.0.3156)
   loans: { cols: { staff_loans: null }, ownerOnly: true, run: d => ({ n: 1, text: hr.loansText(d.staff_loans || []) }) },
   payroll: { cols: { payroll_records: null }, ownerOnly: true, run: (d, o, today) => {
     const [y, m] = today.slice(0, 7).split('-').map(Number)
