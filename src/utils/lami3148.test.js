@@ -49,7 +49,7 @@ describe('v1.0.3149 รุ่นขายดีเดือนนี้ ยั�
   it('ใช้ 90 วันล่าสุดแทน', () => {
     const r = topModelAnswer([{ id: 'b1', bookingDate: '2026-11-20', model: 'DEEPAL S07', status: 'จองแล้ว' }], { today: '2026-12-25', period: 'month' })
     expect(r.text).toContain('ดู 90 วันล่าสุดแทน'); expect(r.text).toContain('S07')
-    expect(topModelAnswer([], { today: '2026-12-25', period: 'month' }).text).toBe('ยังไม่มีใบจองเดือนนี้')
+    expect(topModelAnswer([], { today: '2026-12-25', period: 'month' }).text).toBe('ยังไม่มีใบจอง เดือนนี้')
   })
 })
 
@@ -192,5 +192,19 @@ describe('v1.0.3157 คำถามบัญชี/การเงิน', () =>
     expect(ask('ค่าเช่าเดือนนี้')).toEqual({ kind: 'expense', cat: 'rent', prev: false })
     const { moneyMonthAnswer } = await import('./opsQuestions.js')
     expect(moneyMonthAnswer({ opex: [], today: '2026-12-26', cat: 'rent' }).text).toContain('ยังไม่มีหมวดค่าเช่า')
+  })
+})
+
+describe('v1.0.3158 คำถามสต็อก', () => {
+  it('รอส่งมอบ / เลขตัวถังรถเข้าวันนี้', () => {
+    expect(ask('รถจองแล้วรอส่งมอบ')).toEqual({ kind: 'sboard', status: 'รอส่งมอบ' })
+    expect(ask('เลขตัวถังรถที่เข้ามาวันนี้')).toEqual({ kind: 'arrived', days: 1 })
+  })
+  it('ถามสีรุ่นที่ไม่มีในสต็อก → บอกสีที่มีขาย', async () => {
+    const sq = await import('./stockQuestions.js')
+    const spec = sq.parseStockSpec('รถ ATTO 3 สีอะไรมีบ้าง', [{ model: 'Seal', color: 'ขาว', status: 'available' }], ['Atto 3', 'Seal'])
+    expect(spec).toMatchObject({ missing: 'Atto 3', askColor: true })
+    spec.catColors = ['Ski White', 'Surf Blue']
+    expect(sq.stockAnswer({ vehicles: [], spec, today: '2026-12-26' }).text).toContain('สีที่มีขาย 2 สี: Ski White, Surf Blue')
   })
 })
