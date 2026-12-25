@@ -777,6 +777,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.backAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, days: spec.days })
   } else if (spec.kind === 'handover') {
     res = oq.handoverAnswer(await (customersPromise || visibleCustomersForCommands()), { from: spec.from, to: spec.to })
+  } else if (spec.kind === 'apptunconf') { // (v1.0.3134)
+    const [appts, drives] = await Promise.all([listDocs('appointments', f, 'date', 'desc', 500).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 500).catch(() => [])])
+    res = oq.apptUnconfAnswer(appts.filter(a => mine(a.salesperson, a)), drives.filter(t => mine(t.staff, t)), { today, top: !!spec.top })
   } else if (spec.kind === 'adleads') {
     const customers = await (customersPromise || visibleCustomersForCommands())
     res = oq.adLeadsAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, period: spec.period })

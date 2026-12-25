@@ -226,7 +226,7 @@ export function asOfText(text, spec) { return spec?.asOf && text ? String(text).
 function parseOpsSpecBase(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '')
   // (v1.0.1103) "นัดเข้าศูนย์บริการพรุ่งนี้" (ไม่มีชื่อลูกค้า) = ถามรายการนัด ไม่ใช่คำสั่งนัด
-  const topicOnly = /^นัด\s*(?:ลูกค้า)?\s*(?:วันนี้|พรุ่งนี้)$/.test(s) || /^นัด\s*(?:เข้าศูนย์(?:บริการ)?|ซ่อม|เซอร์วิส|เช็คระยะ|ส่งมอบ|ส่งรถ|ทดลองขับ|ลองขับ|เข้าโชว์รูม|โชว์รูม)\s*(?:วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้)$/.test(s)
+  const topicOnly = /^นัด\s*(?:ลูกค้า)?\s*(?:วันนี้|พรุ่งนี้)$/.test(s) || /^นัด\s*(?:ของ\s*\S{2,20}?|ฉัน|ผม|หนู)\s*(?:วันนี้|พรุ่งนี้)$|^นัด\s*(?:ของ\s*)?(?:ฉัน|ผม|หนู)$|^นัด\s*(?:วันนี้|พรุ่งนี้)\s*(?:ของ\s*)?(?:ฉัน|ผม|หนู)$/.test(s) || /^นัด\s*(?:เข้าศูนย์(?:บริการ)?|ซ่อม|เซอร์วิส|เช็คระยะ|ส่งมอบ|ส่งรถ|ทดลองขับ|ลองขับ|เข้าโชว์รูม|โชว์รูม)\s*(?:วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้)$/.test(s)
   if (s.length < 4 || s.length > 80 || (COMMAND.test(s) && !topicOnly)) return null
   // (v1.0.1526) ค้นโน้ตลูกค้า: "ลูกค้าที่จดไว้ว่ารอโบนัส" · "ใครบอกว่าแพง" · "หาโน้ต สีขาว" · "ลูกค้าที่รอโบนัส"
   { const t = noteSearchTerm(s); if (t) return { kind: 'notesearch', term: t } }
@@ -380,6 +380,12 @@ function parseOpsSpecBase(q) {
   // (v1.0.1619) "ฉันมีนัดอะไรบ้าง" / "รถที่ฉันต้องส่งมอบ" (ไม่ระบุวัน) → นัดวันนี้ / นัดส่งมอบ 7 วัน (ตามสิทธิ์ = ของตัวเอง)
   if (/^(?:ฉัน|ผม|หนู|เรา)\s*มี\s*นัด\s*(?:อะไร|ไหม|มั้ย|กี่)?\s*(?:บ้าง)?$/.test(s)) return { kind: 'apptday', day: 'today' }
   if (/^(?:รถ|คัน)?\s*(?:ที่)?\s*(?:ฉัน|ผม|หนู|เรา)\s*(?:ต้อง|จะ)\s*ส่ง\s*มอบ\s*(?:มี)?\s*(?:อะไร|คันไหน|กี่คัน)?\s*(?:บ้าง)?$/.test(s)) return { kind: 'delivery', day: 'week' }
+  // (v1.0.3134) "นัดของฉันวันนี้" · "นัดที่ยกเลิกวันนี้" · "นัดที่ยังไม่ยืนยัน" · "ใครมีนัดเยอะสุด"
+  { const m = s.match(/^(?:ตาราง)?นัด\s*(?:ของ)?\s*(?:ฉัน|ผม|หนู)\s*(วันนี้|พรุ่งนี้)?\s*(?:มี)?\s*(?:อะไร|ใคร)?\s*(?:บ้าง)?$|^นัด\s*(วันนี้|พรุ่งนี้)\s*(?:ของ)?\s*(?:ฉัน|ผม|หนู)\s*(?:มี)?\s*(?:อะไร|ใคร)?\s*(?:บ้าง)?$/)
+    if (m) return { kind: 'apptday', day: (m[1] || m[2]) === 'พรุ่งนี้' ? 'tomorrow' : 'today' } }
+  if (/^นัด\s*(?:ลูกค้า)?\s*(?:ที่)?\s*(?:ถูก|โดน)?\s*(?:ยกเลิก|แคนเซิล)/.test(s)) return { kind: 'noshow', cancelled: true, range: /วันนี้/.test(s) ? 1 : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : 30 }
+  if (/นัด/.test(s) && /(?:ยัง\s*)?ไม่(?:ได้)?\s*(?:กด)?\s*ยืนยัน|รอ\s*(?:ลูกค้า)?\s*ยืนยัน/.test(s) && !/^(?:ช่วย)?ยืนยัน|ส่ง/.test(s)) return { kind: 'apptunconf' }
+  if (/^ใคร\s*(?:มี)?\s*นัด\s*(?:ลูกค้า)?\s*(?:เยอะ|มาก)\s*(?:ที่)?สุด|^(?:เซลส์|เซล)\s*(?:คน)?ไหน\s*(?:มี)?\s*นัด\s*(?:เยอะ|มาก)/.test(s)) return { kind: 'apptunconf', top: true }
   // (v1.0.1630) "วิภามีนัดอะไรพรุ่งนี้" / "พรุ่งนี้วิภามีนัดอะไร" / "นัดของวิภาพรุ่งนี้" / "ฉันมีนัดอะไรพรุ่งนี้" → นัดวันนั้นของคนนั้น
   { const m = s.match(/^(?:นัด\s*(?:ของ)?\s*(\S+?)\s*(วันนี้|พรุ่งนี้)|(วันนี้|พรุ่งนี้)?\s*(?:คุณ)?(\S+?)\s*มี\s*นัด\s*(?:ลูกค้า)?\s*(?:อะไร|กี่นัด|กี่|ไหม|มั้ย|ใคร)?\s*(?:บ้าง)?\s*(วันนี้|พรุ่งนี้)?)\s*(?:บ้าง)?$/)
     const who = m && (m[1] || m[4]), day = m && (m[2] || m[3] || m[5])
@@ -2669,6 +2675,7 @@ export const OPS_LINKS = {
   topscore: { path: '/ai/lead-scoring', label: '🎯 เปิดหน้า Lead Scoring' },
   finbank: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   noshow: { path: '/crm/showroom', label: '🏬 เปิดหน้านัดโชว์รูม' },
+  apptunconf: { path: '/crm/showroom', label: '🏬 เปิดหน้านัดโชว์รูม' },
   nobookseller: { path: '/crm/sales-income', label: '💰 เปิดหน้ารายได้รายเซลส์' },
   tdnobook: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   tdconv: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
@@ -2984,4 +2991,25 @@ export function leadModelAnswer(customers, { model = '', color = '', optout = fa
   return { n: list.length, text: [`🚗 ลูกค้าที่สนใจ ${model} ${list.length} คน · 🔥 HOT ${t('hot')} · 🟡 WARM ${t('warm')}`,
     ...list.slice(0, MAX).map(c => `• ${nm(c)}${c.temperature ? ' · ' + c.temperature.toUpperCase() : ''}${c.interestedColor ? ' · สี' + c.interestedColor : ''}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}${c.phone ? ' · 📞 ' + c.phone : ''}`),
     ...more(list.length), '💡 มีรถเข้า/โปรใหม่ของรุ่นนี้ โทรบอกกลุ่มนี้ก่อน'].join('\n') }
+}
+
+// (v1.0.3134) นัดโชว์รูม 7 วันข้างหน้าที่ลูกค้ายังไม่ยืนยัน · top = ใครมีนัดเยอะสุด 7 วันข้างหน้า
+export function apptUnconfAnswer(appts = [], drives = [], { today, top = false } = {}) {
+  const to = addDays(today, 7)
+  const up = [
+    ...alive(appts).filter(a => !['cancelled', 'noshow', 'arrived', 'done'].includes(a.status)).map(a => ({ name: nm(a), date: String(a.date || '').slice(0, 10), time: a.time || '', what: '🏬 ' + (a.purpose || 'นัดโชว์รูม'), staff: String(a.salesperson || '').trim(), phone: a.phone, ok: a.status === 'confirmed' || !!a.custConfirmedAt })),
+    ...alive(drives).filter(t => !['cancelled', 'canceled', 'no_show', 'noshow', 'done', 'completed'].includes(t.status)).map(t => ({ name: nm(t), date: String(t.date || '').slice(0, 10), time: t.time || '', what: '🚗 ทดลองขับ' + (t.model ? ' ' + t.model : ''), staff: String(t.staff || '').trim(), phone: t.phone, ok: t.status === 'confirmed' || !!t.custConfirmedAt })),
+  ].filter(r => r.date >= today && r.date <= to).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+  const span = `7 วันข้างหน้า (${dmy(today)}–${dmy(to)})`
+  if (top) {
+    if (!up.length) return { n: 0, text: `📅 ยังไม่มีนัดลูกค้าใน ${span}` }
+    const by = {}; up.forEach(r => { const k = r.staff || 'ไม่ระบุ'; by[k] = (by[k] || 0) + 1 })
+    const rows = Object.entries(by).sort((a, b) => b[1] - a[1])
+    return { n: up.length, text: [`📅 นัดลูกค้า ${span} ${up.length} นัด — ใครมีนัดเยอะสุด`, ...rows.map(([k, v], i) => `${i + 1}. ${k} — ${v} นัด`)].join('\n') }
+  }
+  const rows = up.filter(r => !r.ok)
+  if (!rows.length) return { n: 0, text: up.length ? `✅ นัด${span} ลูกค้ายืนยันครบทั้ง ${up.length} นัด` : `📅 ยังไม่มีนัดลูกค้าใน ${span}` }
+  return { n: rows.length, text: [`⏳ นัดที่ลูกค้ายังไม่ยืนยัน ${rows.length}/${up.length} นัด · ${span}`,
+    ...rows.slice(0, MAX).map(r => `• ${r.name} · ${r.what} · ${dmy(r.date)}${r.time ? ' ' + r.time : ''}${r.staff ? ' · 👤 ' + r.staff : ''}${r.phone ? ' · 📞 ' + r.phone : ''}`), ...more(rows.length),
+    '💡 เปิดนัด กด "💬 ส่งยืนยันนัด" ให้ลูกค้ากดยืนยันเอง — หรือโทรยืนยันก่อน 1 วัน'].join('\n') }
 }

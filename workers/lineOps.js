@@ -89,6 +89,7 @@ export const LINE_OPS = {
   aftersales: { cols: { followups: 'salesperson' }, run: (d, o, today) => oq.afterSalesAnswer(d.followups, { today }) },
   wdcomp: { cols: B, run: (d, o, today) => oq.wdCompAnswer(d.bookings, { today }) },
   repeat: { cols: B, run: d => oq.repeatAnswer(d.bookings) },
+  apptunconf: { cols: { appointments: 'salesperson', test_drives: 'staff' }, run: (d, o, today) => oq.apptUnconfAnswer(d.appointments, d.test_drives, { today, top: !!o.top }) }, // (v1.0.3134)
   noshow: { cols: { appointments: 'salesperson', test_drives: 'staff' }, run: (d, o, today) => oq.noShowAnswer(d.appointments, d.test_drives, { today, range: o.range, cancelled: o.cancelled }) },
   mycust: { cols: C, run: (d, o, today) => oq.myCustomersAnswer(d.customers, { today }) },
   custbudget: { cols: C, run: (d, o) => oq.custBudgetAnswer(d.customers, { min: o.min, max: o.max }) }, // (v1.0.2873)
