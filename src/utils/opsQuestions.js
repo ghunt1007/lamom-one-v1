@@ -592,7 +592,7 @@ function parseOpsSpecBase(q) {
   if (has(s, /ใคร\s*(?:ยัง)?\s*(?:ไม่)?\s*(?:ได้)?\s*(?:ลงเวลา\s*ออก|สแกน\s*ออก|เลิกงาน|กลับบ้าน)/) && !has(s, /ลูกค้า/)) return { kind: 'late', out: true }
   // (v1.0.1535) "พนักงานคนไหนลาเยอะสุดเดือนนี้" → การลาเดือนนี้ + อันดับคนที่ลาบ่อย
   if (/(?:พนักงาน|ใคร|คน)\s*(?:คนไหน|ไหน)?\s*ลา(?:งาน)?\s*(?:เยอะ|บ่อย|มาก)/.test(s)) return { kind: 'leave', day: 'month', rank: true, ...(/เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s) ? { prev: true } : {}) }
-  if (has(s, /ลา(?:งาน|ป่วย|กิจ|พักร้อน|หยุด)|ใครลา|มีคนลา|ลากี่คน|ขอลา|หยุดงาน|พนักงาน\s*(?:ที่)?\s*ลา|ลา\s*(?:วันนี้|พรุ่งนี้|สัปดาห์นี้)\s*(?:มี)?\s*(?:ใคร|กี่)/) && !has(s, /^(?:ขอ)?ลา(?:งาน|ป่วย|กิจ)?\s*(?:พรุ่งนี้|วันที่|\d)/)) { const wd = weekdayOf(s); return wd >= 0 && !/พรุ่งนี้|เดือนนี้/.test(s) ? { kind: 'leave', day: 'wd', wd, next: /หน้า/.test(s) } : { kind: 'leave', day: /พรุ่งนี้/.test(s) ? 'tomorrow' : /เดือนนี้/.test(s) ? 'month' : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'today' } }
+  if (has(s, /ลา(?:งาน|ป่วย|กิจ|พักร้อน|หยุด)|ใครลา|มีคนลา|ลากี่คน|ขอลา|หยุดงาน|พนักงาน\s*(?:ที่)?\s*ลา|ลา\s*(?:วันนี้|พรุ่งนี้|สัปดาห์นี้)\s*(?:มี)?\s*(?:ใคร|กี่)/) && !has(s, /^(?:ขอ)?ลา(?:งาน|ป่วย|กิจ)?\s*(?:พรุ่งนี้|วันที่|\d)/)) { const dm = s.match(/วันที่\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?/) || s.match(/(?:^|\s|ลา)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/); if (dm && +dm[1] >= 1 && +dm[1] <= 31 && (!dm[2] || +dm[2] <= 12)) return { kind: 'leave', day: 'dom', dom: +dm[1], ...(dm[2] ? { mon: +dm[2] } : {}) }; const wd = weekdayOf(s); return wd >= 0 && !/พรุ่งนี้|เดือนนี้/.test(s) ? { kind: 'leave', day: 'wd', wd, next: /หน้า/.test(s) } : { kind: 'leave', day: /พรุ่งนี้/.test(s) ? 'tomorrow' : /เดือนนี้/.test(s) ? 'month' : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'today' } }
   // (v1.0.1097) "รถที่กำลังจะมาถึงมีกี่คัน" / "รถสั่งไว้มาเมื่อไหร่"
   // (v1.0.1107) "รถเข้าใหม่สัปดาห์นี้" / "เดือนนี้รับรถเข้าสต็อกกี่คัน"
   if (has(s, /รถ(?:เข้า|มา)\s*(?:มา)?\s*(?:ใหม่|แล้ว)|รถ(?:ที่)?เพิ่ง(?:เข้า|มา)|รับรถเข้า(?:สต็อก|สต๊อก)?|เข้าสต็อก|เข้าสต๊อก|รถล็อตใหม่|รถ\s*(?:ที่)?\s*(?:มา)?ถึง\s*(?:แล้ว)?\s*(?:วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์|เดือน)?\s*(?:กี่|มี|คันไหน|อะไร|บ้าง)|^รถ\s*(?:เข้า)?\s*มา\s*ถึง\s*(?:วันนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)$/) && !has(s, /ลูกค้า|ศูนย์|ซ่อม|เมื่อไหร่|กำลัง|จะ/)) return { kind: 'arrived', days: /เดือน/.test(s) ? 'month' : /เมื่อวาน/.test(s) ? 'yesterday' : /วันนี้/.test(s) ? 1 : 7 }
@@ -716,10 +716,17 @@ const more = (n) => n > MAX ? [`…และอีก ${n - MAX} ราย`] : [
 const nm = c => String(c?.name || [c?.firstName, c?.lastName].filter(Boolean).join(' ') || c?.customerName || c?.custName || 'ลูกค้า').trim()
 const WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์']
 function weekdayOf(s) { const m = String(s || '').match(/วัน\s*(จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)|(?<!วัน)(จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)\s*(?:นี้|หน้า)/); return m ? WEEKDAYS.findIndex(w => (m[1] || m[2]).startsWith(w)) : -1 }
-const dayWord = (day, wd) => day === 'tomorrow' ? 'พรุ่งนี้' : day === 'wd' ? `วัน${WEEKDAYS[wd] || ''}` : 'วันนี้'
+const dayWord = (day, wd) => day === 'dom' ? 'วันที่' : day === 'tomorrow' ? 'พรุ่งนี้' : day === 'wd' ? `วัน${WEEKDAYS[wd] || ''}` : 'วันนี้'
 // (v1.0.1484) วันที่ของนัดที่ถาม: วันนี้ / พรุ่งนี้ / วัน X ที่จะถึง (รวมวันนี้ · "หน้า" = ถัดไปอีกสัปดาห์)
-export function apptDate(today, { day = 'today', wd = -1, next = false } = {}) {
+export function apptDate(today, { day = 'today', wd = -1, next = false, dom = 0, mon = 0 } = {}) {
   if (day === 'tomorrow') return addDays(today, 1)
+  // (v1.0.3191) "วันที่ 30" / "วันที่ 2/1" → วันนั้นที่จะถึง (ผ่านไปแล้ว = เดือน/ปีถัดไป)
+  if (day === 'dom' && dom >= 1 && dom <= 31) {
+    let y = +today.slice(0, 4), m = mon || +today.slice(5, 7)
+    let d = `${y}-${String(m).padStart(2, '0')}-${String(dom).padStart(2, '0')}`
+    if (d < today) { if (mon) y++; else if (++m > 12) { m = 1; y++ } ; d = `${y}-${String(m).padStart(2, '0')}-${String(dom).padStart(2, '0')}` }
+    return d
+  }
   if (day !== 'wd' || wd < 0) return today
   const cur = new Date(Date.parse(today + 'T00:00:00Z')).getUTCDay()
   return addDays(today, ((wd - cur + 7) % 7) + (next ? 7 : 0))
@@ -1535,10 +1542,10 @@ export function plateAnswer(bookings, { today, days = 180, no = '' }) {
 
 // (v1.0.1097) การลาของพนักงาน (อนุมัติแล้ว + รออนุมัติ) ที่ครอบวันนั้น
 const LEAVE_TH = { sick: '🤒 ลาป่วย', personal: '📋 ลากิจ', annual: '🏖 ลาพักร้อน', maternity: '👶 ลาคลอด', ordain: '🧡 ลาบวช', unpaid: '💔 ลาไม่รับค่าจ้าง' }
-export function leaveAnswer(rows, { today, day = 'today', wd = -1, next = false, rank = false, prev = false }) {
+export function leaveAnswer(rows, { today, day = 'today', wd = -1, next = false, rank = false, prev = false, dom = 0, mon = 0 }) {
   // เดือนก่อน: ถอยวันอ้างอิงไปวันสุดท้ายของเดือนก่อน
   if (prev && day === 'month') today = addDays(today.slice(0, 8) + '01', -1)
-  const from = apptDate(today, { day, wd, next })
+  const from = apptDate(today, { day, wd, next, dom, mon })
   // (v1.0.1117) "ใครลางานเดือนนี้" → ทั้งเดือน (1 ถึงสิ้นเดือน)
   const mEnd = addDays(new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 1)).toISOString().slice(0, 10), -1)
   const from0 = day === 'month' ? today.slice(0, 8) + '01' : from

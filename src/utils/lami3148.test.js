@@ -389,4 +389,15 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(parseLamiCommand('มาลีโทรมาว่ารถมาถึงแล้ว', cs, '2026-12-26')[0]).toMatchObject({ kind: 'log', type: 'call' })
     for (const q of ['บอกมาลีว่าจองแล้ว', 'ฉันบอกมาลีว่าไม่สนใจแล้ว', 'แจ้งมาลีว่ารถมาถึงแล้ว']) expect(parseLamiCommand(q, cs, '2026-12-26'), q).toEqual([])
   })
+  it('v1.0.3191 ใครลาวันที่ 30 / 2/1 → วันนั้น (เดิมตอบของวันนี้)', async () => {
+    expect(ask('ใครลาวันที่ 30')).toMatchObject({ kind: 'leave', day: 'dom', dom: 30 })
+    expect(ask('ใครลา 2/1')).toMatchObject({ kind: 'leave', day: 'dom', dom: 2, mon: 1 })
+    const { apptDate, leaveAnswer } = await import('./opsQuestions.js')
+    expect(apptDate('2026-12-26', { day: 'dom', dom: 30 })).toBe('2026-12-30')
+    expect(apptDate('2026-12-26', { day: 'dom', dom: 5 })).toBe('2027-01-05')
+    expect(apptDate('2026-12-26', { day: 'dom', dom: 2, mon: 1 })).toBe('2027-01-02')
+    const rows = [{ staff: 'สมชาย', status: 'approved', type: 'sick', from: '2026-12-30', to: '2026-12-30' }]
+    expect(leaveAnswer(rows, { today: '2026-12-26', day: 'dom', dom: 30 }).text).toContain('สมชาย')
+    expect(leaveAnswer(rows, { today: '2026-12-26', day: 'today' }).n).toBe(0)
+  })
 })

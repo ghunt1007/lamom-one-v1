@@ -185,7 +185,7 @@ export const LINE_OPS = {
   yesterday: { cols: { ...C, ...B, walk_ins: 'staff', test_drives: 'staff' }, run: (d, o, today) => oq.yesterdayAnswer({ customers: d.customers, bookings: d.bookings, walkins: d.walk_ins, drives: d.test_drives }, { today }) },
   weeksum: { cols: { ...C, ...B, walk_ins: 'staff', test_drives: 'staff' }, run: (d, o, today) => oq.weekSummaryAnswer({ customers: d.customers, bookings: d.bookings, walkins: d.walk_ins, drives: d.test_drives }, { today, prev: o.prev }) },
   // (v1.0.1665) ชุดที่ 5 — งานบริการ/รถ/ลูกค้าเก่า + ของเจ้าของ
-  leave: { cols: { leave_requests: null }, ownerOnly: true, run: (d, o, today) => oq.leaveAnswer(d.leave_requests, { today, day: o.day, wd: o.wd, next: o.next, rank: !!o.rank, prev: !!o.prev }) },
+  leave: { cols: { leave_requests: null }, ownerOnly: true, run: (d, o, today) => oq.leaveAnswer(d.leave_requests, { today, day: o.day, wd: o.wd, next: o.next, dom: o.dom, mon: o.mon, rank: !!o.rank, prev: !!o.prev }) },
   claim: { cols: { insurance_claims: null }, run: (d, o, today) => oq.claimAnswer(d.insurance_claims, { today }) },
   parts: { cols: { parts: null }, run: d => oq.partsLowAnswer(d.parts) },
   pdi: { cols: { pdi: null }, run: (d, o, today) => oq.pdiAnswer(d.pdi, { today }) },
