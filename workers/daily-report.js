@@ -62,6 +62,7 @@ import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { taxDueLine } from '../src/utils/taxDeadlines.js'
 import { ssoRegList, ssoDueLine } from '../src/utils/ssoReg.js'
 import { probationList, probationLine } from '../src/utils/probation.js'
+import { contractsDue, contractDueText } from '../src/utils/contractDue.js'
 import { payrollDue, payDueText } from '../src/utils/payDue.js'
 import { staffDocsLine } from '../src/utils/staffDocsDue.js'
 import { isTaxDueAsk, taxDueText, isAnnualLeftAsk, annualLeftText, isHrDueAsk, hrDueText } from '../src/utils/hrAsk.js'
@@ -1637,7 +1638,7 @@ async function handleLineWebhook(request, env, cors) {
             reply = clipLine(taxDueText(today, done) + appPageLine(env, '/finance/compliance-calendar', 'ดูในแอป'))
           } else if (cmd.type === 'hrdue') {
             const [staff, offboard] = await Promise.all([
-              runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'startDate', 'status', 'ssoInAt', 'deleted']).catch(() => []),
+              runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'startDate', 'status', 'ssoInAt', 'deleted', 'contractEndDate']).catch(() => []),
               runQuery(env, accessToken, 'offboarding_staff', null, null, 300, ['name', 'lastDay', 'ssoOutAt', 'deleted']).catch(() => []),
             ])
             const ym = today.slice(0, 7), [yy, mm] = ym.split('-').map(Number)
@@ -3942,10 +3943,10 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.3006) กำหนดยื่นภาษี/ประกันสังคมที่กด "ยื่นแล้ว" ในหน้าปฏิทินยื่นภาษี — อ่านไม่ได้ = เตือนตามกำหนดทั้งหมด
   const complianceDone = (await runQuery(env, accessToken, 'compliance_events', null, null, 500, ['key', 'status', 'deleted']).catch(() => [])).filter(e => e && e.key && !e.deleted && e.status === 'done').map(e => e.key)
   // (v1.0.3011) แจ้งเข้า/ออกประกันสังคมที่ใกล้ครบกำหนด
-  let ssoReg = [], probation = [], payDue = null, staffDocLine = ''
+  let ssoReg = [], probation = [], payDue = null, staffDocLine = '', contractLine = ''
   try {
     const [ssoStaff, ssoOff] = await Promise.all([
-      runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'startDate', 'status', 'ssoInAt', 'deleted']).catch(() => []),
+      runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'startDate', 'status', 'ssoInAt', 'deleted', 'contractEndDate']).catch(() => []),
       runQuery(env, accessToken, 'offboarding_staff', null, null, 300, ['name', 'lastDay', 'ssoOutAt', 'deleted']).catch(() => []),
     ])
     ssoReg = ssoRegList({ staff: ssoStaff || [], offboard: ssoOff || [], today })
@@ -3962,9 +3963,11 @@ async function buildMorningData(env, accessToken) {
       payDue = payrollDue({ staff: ssoStaff || [], records: [...(r1 || []), ...(r2 || [])], today, payDay: cfg?.payDay || 'last' })
     } catch {}
     // (v1.0.3036) เอกสารพนักงานหมดอายุ/เหลือ ≤ 7 วัน
+    // (v1.0.3084) สัญญาจ้างหมดใน 7 วัน / หมดแล้วแต่ยังทำงาน → เจ้าของ
+    try { const cd = contractsDue(ssoStaff || [], today, 7); if (cd.length) contractLine = `📝 สัญญาจ้าง: ${cd.slice(0, 3).map(contractDueText).join(' · ')}${cd.length > 3 ? ` และอีก ${cd.length - 3} คน` : ''}` } catch {}
     try { staffDocLine = staffDocsLine(await runQuery(env, accessToken, 'staff_documents', null, null, 500, ['staff', 'name', 'expiry', 'deleted']), ssoStaff || [], today) } catch {}
   } catch {}
-  const data = { ssoReg, probation, payDue, staffDocLine, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
+  const data = { ssoReg, probation, payDue, staffDocLine, contractLine, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {
     const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => [])))
@@ -4432,6 +4435,7 @@ export function buildMorningReminder(data, opts) {
   try { const pl = probationLine(data.probation); if (pl) cmdLine = cmdLine ? cmdLine + '\n' + pl : pl } catch {} // (v1.0.3015)
   try { const yl = payDueText(data.payDue); if (yl) cmdLine = cmdLine ? cmdLine + '\n' + yl : yl } catch {} // (v1.0.3025)
   if (data.staffDocLine) cmdLine = cmdLine ? cmdLine + '\n' + data.staffDocLine : data.staffDocLine // (v1.0.3036)
+  if (data.contractLine) cmdLine = cmdLine ? cmdLine + '\n' + data.contractLine : data.contractLine // (v1.0.3084)
   try { const ap = data.approvals || []; if (ap.length) { const l = `📥 รออนุมัติ ${ap.reduce((a, c) => a + c.n, 0)}: ${ap.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')} (ใน LINE แตะปุ่ม รออนุมัติ แล้วแตะ ✅/❌ ได้เลย)`; cmdLine = cmdLine ? cmdLine + '\n' + l : l } } catch {}
 
   // (v1.0.1618) ข้อความ LINE ยาวได้ ~5,000 ตัวอักษร — ร้านที่มีเซลส์หลายคน รายชื่อรายคนยาวจนส่วนรวมทั้งร้าน
