@@ -34,6 +34,8 @@ export function dutyAsk(q = '') {
   // (v1.0.3097) "เป้าปีหน้าเท่าไหร่" · "เป้าปี 2570" · "ปีหน้าต้องขายกี่คัน" → เป้าทั้งปีจากหน้าเป้าทั้งปี (sales_budgets)
   { const y = s.match(/^(?:เป้า(?:ขาย|ส่งมอบ|ร้าน)?(?:ทั้ง)?ปี(หน้า|25\d\d)|ปี(หน้า|25\d\d)(?:ทั้งปี)?(?:เป้า|ต้องขาย|ต้องส่งมอบ))(?:ทั้งปี)?(?:กี่คัน|เท่าไหร่|เท่าไร|ของร้าน|เท่าไร่)*$/)
     if (y) { const v = y[1] || y[2]; if (v === 'หน้า') return { m: 'ytarget', year: 'next' }; if (Number(v) - 543 > new Date(Date.now() + 7 * 3600e3).getUTCFullYear()) return { m: 'ytarget', year: Number(v) - 543 } } } // ปีนี้/ปีก่อน = สรุปยอดเทียบเป้า (monthBrief)
+  // (v1.0.3098) "ใครใกล้ครบปีทำงาน" · "ใครครบ 1 ปีเดือนนี้" · "อายุงานใครนานสุด" — จาก staff.startDate (ครบ 1 ปีได้สิทธิ์พักร้อน)
+  if (/อายุงาน|ครบ(?:\d+)?ปี(?:ทำงาน|การทำงาน)?|ทำงานมานาน|ครบรอบ(?:ทำงาน|เข้างาน)|ทำงานนานสุด/.test(s) && /ใคร|พนักงาน|ทีม|คนไหน/.test(s) && !/ลูกค้า|ซื้อรถ|รับรถ|ออกรถ/.test(s)) return { m: 'tenure', rank: /นานสุด|มากสุด|เยอะสุด|นานที่สุด|เรียง/.test(s) }
   // (v1.0.3097) "พนักงานวันเกิดเดือนนี้" · "ใครในทีมวันเกิดเดือนหน้า" — วันเกิดพนักงาน (ไม่ใช่ลูกค้า)
   if (/วันเกิด|เกิดเดือน/.test(s) && /พนักงาน|ในทีม|ทีมเรา|ทีมงาน|เพื่อนร่วมงาน|ลูกน้อง/.test(s) && !/ลูกค้า/.test(s)) return { m: 'bday', next: /เดือนหน้า/.test(s) }
   if (/(?:งาน|เรื่อง)(?:ที่)?(?:ได้|สั่ง|มอบหมาย|ค้าง)?(?:มา)?จาก(?:การ|ที่)?ประชุม|ประชุมสั่งอะไร|มอบหมายในประชุม/.test(s)) return { m: 'meet' }
@@ -77,6 +79,18 @@ export function dutyAnswer({ m, day } = {}, d = {}, today = '') {
     const SH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
     const q = [0, 3, 6, 9].map(i => units.slice(i, i + 3).reduce((a, n) => a + n, 0))
     return { n: total, text: [`🎯 เป้าทั้งปี ${y + 543}: ${total} คัน (เฉลี่ยเดือนละ ${Math.round(total / 12 * 10) / 10} คัน)`, units.map((n, i) => `${SH[i]} ${n}`).join(' · '), `ไตรมาส: ${q.map((n, i) => `Q${i + 1} ${n}`).join(' · ')}`].join('\n') }
+  }
+  if (m === 'tenure') {
+    const act = alive(d.staff).filter(x => x.status !== 'inactive' && x.active !== false && /^\d{4}-\d{2}-\d{2}/.test(String(x.startDate || '')))
+    const yrs = x => { const a = String(x.startDate), y = Number(today.slice(0, 4)) - Number(a.slice(0, 4)); return today.slice(5, 10) >= a.slice(5, 10) ? y : y - 1 }
+    if (!act.length) return { n: 0, text: 'ℹ️ ยังไม่ได้ใส่วันเริ่มงานของพนักงาน (หน้าพนักงาน ✏️)' }
+    if (arguments[0].rank) return { n: act.length, text: ['🏅 อายุงานพนักงาน (นานสุดก่อน)', ...act.sort((a, b) => String(a.startDate).localeCompare(String(b.startDate))).slice(0, 15).map(x => { const y = yrs(x); return `• ${who(x)} — ${y >= 1 ? `${y} ปี` : 'ยังไม่ครบปี'} (เริ่ม ${dmy(x.startDate)})` })].join('\n') }
+    // ครบรอบวันเริ่มงานใน 45 วันข้างหน้า
+    const end = plus(today, 45)
+    const rows = act.map(x => { let y = Number(today.slice(0, 4)), at = `${y}-${String(x.startDate).slice(5, 10)}`; if (at < today) at = `${y + 1}-${String(x.startDate).slice(5, 10)}`; return { x, at, n: Number(at.slice(0, 4)) - Number(String(x.startDate).slice(0, 4)) } })
+      .filter(r => r.at <= end && r.n >= 1).sort((a, b) => a.at.localeCompare(b.at))
+    if (!rows.length) return { n: 0, text: '🏅 ใน 45 วันข้างหน้าไม่มีพนักงานครบรอบปีทำงาน' }
+    return { n: rows.length, text: ['🏅 ครบรอบปีทำงานใน 45 วันข้างหน้า', ...rows.map(r => `• ${who(r.x)} — ครบ ${r.n} ปี ${dmy(r.at)}${r.n === 1 ? ' (เริ่มได้สิทธิ์ลาพักร้อน)' : ''}`)].join('\n') }
   }
   if (m === 'bday') {
     const t = Number(today.slice(5, 7)), mon = arguments[0].next ? (t % 12) + 1 : t
