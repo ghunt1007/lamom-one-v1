@@ -208,3 +208,14 @@ describe('v1.0.3158 คำถามสต็อก', () => {
     expect(sq.stockAnswer({ vehicles: [], spec, today: '2026-12-26' }).text).toContain('สีที่มีขาย 2 สี: Ski White, Surf Blue')
   })
 })
+
+describe('v1.0.3159 คำถามหัวหน้าทีมขาย', () => {
+  it('ลืมตาม / ลูกค้าเยอะเกิน / ประชุมเช้า / ทดลองขับเยอะสุด / สรุปเมื่อวาน / ส่งรายงาน', () => {
+    expect(ask('ลูกค้าที่เซลส์ลืมตาม')).toEqual({ kind: 'nofu' })
+    expect(ask('เซลส์คนไหนลูกค้าเยอะเกิน')).toEqual({ kind: 'custbyseller' })
+    expect(ask('ประชุมเช้าวันนี้คุยอะไรดี')).toEqual({ kind: 'cchuddle' })
+    expect(ask('ใครทดลองขับเยอะสุด')).toMatchObject({ kind: 'testdrive', day: 'month' })
+    expect(ask('สรุปงานทีมเมื่อวาน')).toEqual({ kind: 'yesterday' })
+    expect(ask('ใครยังไม่ได้ส่งรายงานวันนี้')).toMatchObject({ kind: 'calls', team: true })
+  })
+})
