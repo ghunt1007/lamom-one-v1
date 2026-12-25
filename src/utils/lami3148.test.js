@@ -336,4 +336,14 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     for (const q of ['มาลีโทรแล้วยัง', 'จองมาลีแล้วหรือยัง', 'ยื่นไฟแนนซ์มาลีแล้วยังครับ']) expect(parseLamiCommand(q, cs, '2026-12-26'), q).toEqual([])
     expect(parseLamiCommand('มาลีโทรแล้ว', cs, '2026-12-26')[0]).toMatchObject({ kind: 'log' })
   })
+  it('v1.0.3177 ถามท้าย เหรอ/เมื่อไหร่/รึเปล่า = คำถามลูกค้า ไม่ใช่การ์ดบันทึก', async () => {
+    const { parseLamiCommand } = await import('./lamiCommands.js')
+    const cs = [{ id: 'c1', firstName: 'มาลี', lastName: 'ใจงาม', phone: '0811111111' }]
+    for (const q of ['มาลีจองแล้วเหรอ', 'มาลีโทรแล้วเมื่อไหร่', 'มาลีไฟแนนซ์ผ่านวันไหน', 'มาลีไม่รับสายรึเปล่า']) expect(parseLamiCommand(q, cs, '2026-12-26'), q).toEqual([])
+    expect(custAsk('มาลีจองแล้วเหรอ')).toMatchObject({ who: 'มาลี', topic: 'booked' })
+    expect(custAsk('มาลีโทรแล้วเมื่อไหร่')).toMatchObject({ who: 'มาลี', topic: 'last' })
+    expect(custAsk('มาลีทดลองขับแล้วรึเปล่า')).toMatchObject({ who: 'มาลี', topic: 'td' })
+    expect(custAsk('มาลีไฟแนนซ์ผ่านเมื่อไหร่')).toMatchObject({ who: 'มาลี', topic: 'fin' })
+    expect(parseLamiCommand('มาลีไม่รับสาย', cs, '2026-12-26')[0]).toMatchObject({ kind: 'log' })
+  })
 })

@@ -170,7 +170,7 @@ function storyNote(s, hits) {
 const DEPT_TH = { finance: 'การเงิน', stock: 'สต็อก', admin: 'ธุรการ', prep: 'เตรียมส่งมอบ', registration: 'ทะเบียน' }
 export function parseLamiCommand(q, customers = [], today) {
   // (v1.0.3176) "มาลีโทรแล้วยัง" / "จองมาลีแล้วหรือยัง" = ถาม ไม่ใช่สั่งบันทึก (เดิมขึ้นการ์ดบันทึกการโทร/สร้างใบจอง)
-  if (/แล้ว\s*(?:หรือ|รึ)?\s*ยัง\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$/.test(String(q || '').trim())) return []
+  if (/แล้ว\s*(?:หรือ|รึ)?\s*ยัง\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$|(?:เหรอ|หรอ|หรือ|หรือเปล่า|รึเปล่า|ใช่ไหม|ใช่มั้ย|เมื่อไหร่|เมื่อไร|ตอนไหน|กี่ครั้ง|กี่รอบ|กี่โมง)\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$/.test(String(q || '').trim()) && !/\n/.test(String(q || '').trim()) || /^(?!นัด|เลื่อน)\S.*วันไหน\s*(?:ครับ|คะ|ค่ะ)?$/.test(String(q || '').trim())) return [] // (v1.0.3177) + "มาลีจองแล้วเหรอ" / "…เมื่อไหร่"
   // (v1.0.2939) 📣 "แจ้งการเงิน มานะ โอนแล้ว" / "แจ้งผู้จัดการ …" — แบบเดียวกับ LINE
   { const h = parseNameHandoff(q) || [parseUrgentCommand(q), parsePlainHandoffCommand(q)].find(x => x?.on)
     if (h?.boss) return [{ kind: 'handoff', ...h, label: '🙋 แจ้งผู้จัดการ', desc: h.note }]

@@ -216,3 +216,10 @@ describe('v1.0.3176 LINE "…แล้วยัง" = คำถาม', () => {
     expect(parseLineCommand('มาลีโทรแล้ว')).toMatchObject({ type: 'touch', q: 'มาลี' })
   })
 })
+
+describe('v1.0.3177 LINE ถามท้ายแบบอื่น', () => {
+  it('ไม่บันทึก', () => {
+    for (const q of ['มาลีจองแล้วเหรอ', 'มาลีโทรแล้วเมื่อไหร่', 'มาลีไม่รับสายรึเปล่า', 'มาลีมาแล้วหรอ']) expect(['none', 'find'], q).toContain(parseLineCommand(q).type)
+    expect(parseLineCommand('มาลีไม่รับสาย')).toMatchObject({ type: 'noanswer', q: 'มาลี' })
+  })
+})
