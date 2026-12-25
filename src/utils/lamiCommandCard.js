@@ -663,7 +663,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     const need = { shift: ['shift_schedules', 'staff', 'leave_requests'], post: ['content_calendar'], target: ['sales_budgets', 'sales_targets'], ytarget: ['sales_budgets'], bday: ['staff'], tenure: ['staff'], meet: ['tasks'], bankin: ['bank_transactions'] }[spec.m]
     const scoped = ['leave_requests', 'sales_budgets', 'tasks', 'bank_transactions'], lists = await Promise.all(need.map(c => listDocs(c, scoped.includes(c) ? f : [], c === 'content_calendar' ? 'publishDate' : c === 'sales_targets' ? 'month' : c === 'shift_schedules' || c === 'bank_transactions' ? 'date' : 'createdAt', 'desc', 2000).catch(() => null)))
     if (lists[0] === null) return { text: '🔒 ข้อมูลส่วนนี้เปิดดูได้เฉพาะผู้จัดการหรือการเงิน', next: [] }
-    res = (await import('./dutyAsk.js')).dutyAnswer(spec, Object.fromEntries(need.map((c, i) => [c, lists[i] || []])), today)
+    const dd = Object.fromEntries(need.map((c, i) => [c, lists[i] || []]))
+    if (spec.m === 'tenure' && spec.me) { const { getState } = await import('../core/store.js'); const uid = getState('user')?.uid || ''; dd.staff = uid ? dd.staff.filter(x => x.uid === uid) : [] } // (v1.0.3110) ของตัวเองเท่านั้น
+    res = (await import('./dutyAsk.js')).dutyAnswer(spec, dd, today)
     const go = { shift: ['/hr/shift', '🕘 เปิดตารางกะ'], post: ['/marketing/content', '🗓️ เปิดปฏิทินคอนเทนต์'], target: ['/finance/sales-budget', '🎯 เปิดเป้าทั้งปี'], ytarget: ['/finance/sales-budget', '🎯 เปิดเป้าทั้งปี'], bday: ['/hr/staff', '👥 เปิดหน้าพนักงาน'], tenure: ['/hr/staff', '👥 เปิดหน้าพนักงาน'], meet: ['/comms/meetings', '🗒️ เปิดบันทึกประชุม'] }[spec.m]
     if (res && go) res.go = { path: go[0], label: go[1] }
   } else if (spec.kind === 'greeting') {
