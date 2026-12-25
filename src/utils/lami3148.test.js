@@ -169,3 +169,28 @@ describe('v1.0.3156 คำถามพนักงาน/HR', () => {
     expect(r.n).toBe(1)
   })
 })
+
+describe('v1.0.3157 คำถามศูนย์บริการ', () => {
+  it('งานซ่อมค้าง = งานที่เปิดอยู่ (ไม่ใช่นัดวันนี้)', () => {
+    expect(ask('งานซ่อมที่ยังไม่เสร็จ')).toMatchObject({ kind: 'service', slow: true })
+    expect(ask('งานซ่อมสีที่ค้าง')).toMatchObject({ kind: 'service', slow: true })
+    expect(ask('นัดเข้าศูนย์วันนี้')).toEqual({ kind: 'service', day: 'today' })
+  })
+  it('ไม่กลับมาเข้าศูนย์ / ค่าแรงช่าง', () => {
+    expect(ask('ลูกค้าที่ไม่กลับมาเข้าศูนย์')).toEqual({ kind: 'noservice' })
+    expect(ask('ค่าแรงช่างเดือนนี้')).toMatchObject({ kind: 'servicerev', prev: false })
+  })
+})
+
+describe('v1.0.3157 คำถามบัญชี/การเงิน', () => {
+  it('ค้างรับไฟแนนซ์ / ใบเบิกค้าง / ต้นทุนรถเดือนนี้', () => {
+    expect(ask('ยอดค้างรับจากไฟแนนซ์')).toEqual({ kind: 'finpay' })
+    expect(ask('ใบเบิกที่ยังไม่จ่าย')).toEqual({ kind: 'approvals', only: 'money' })
+    expect(ask('ต้นทุนรถเดือนนี้')).toMatchObject({ kind: 'profit', prev: false })
+  })
+  it('ค่าเช่าเดือนนี้ = บอกตรงๆ ว่ายังไม่มีหมวด (ค่าเช่ารถ ไม่ใช่)', async () => {
+    expect(ask('ค่าเช่าเดือนนี้')).toEqual({ kind: 'expense', cat: 'rent', prev: false })
+    const { moneyMonthAnswer } = await import('./opsQuestions.js')
+    expect(moneyMonthAnswer({ opex: [], today: '2026-12-26', cat: 'rent' }).text).toContain('ยังไม่มีหมวดค่าเช่า')
+  })
+})
