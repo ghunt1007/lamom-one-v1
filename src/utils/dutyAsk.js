@@ -15,6 +15,8 @@ const who = s => String(s?.nickname || '').trim() || [s?.firstName, s?.lastName]
 function dayOf(s) {
   if (/มะรืน/.test(s)) return { add: 2 }
   if (/พรุ่งนี้/.test(s)) return { add: 1 }
+  if (/เดือนหน้า/.test(s)) return { month: 2 } // (v1.0.3162) ทั้งเดือนหน้า
+  if (/เดือนนี้/.test(s)) return { month: 1 } // ถึงสิ้นเดือน
   if (/(?:สัปดาห์|(?<!วัน)อาทิตย์)หน้า/.test(s)) return { week: 2 } // (v1.0.3156) 7 วันถัดจากสัปดาห์นี้
   if (/(?:สัปดาห์|(?<!วัน)อาทิตย์)นี้/.test(s)) return { week: 1 } // (v1.0.3127) "วันอาทิตย์นี้" = วันอาทิตย์ ไม่ใช่ทั้งสัปดาห์
   const i = DAYN.findIndex(n => new RegExp(`(?:วัน)?${n}(?:บดี)?(?:นี้|หน้า|$|ใคร)`).test(s))
@@ -73,7 +75,10 @@ const byDay = (rows, key) => { const g = new Map(); for (const r of rows) { cons
 const head = d => `${DAYN[wd(d)]} ${dmy(d)}`
 
 export function dutyAnswer({ m, day } = {}, d = {}, today = '') {
-  const from = day?.week ? plus(today, day.week === 2 ? 7 : 0) : toDate(day, today), to = day?.week ? plus(from, 6) : from
+  const mEnd = ym => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10) }
+  const nextYm = (() => { const [y, m] = today.slice(0, 7).split('-').map(Number); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}` })()
+  const from = day?.month ? (day.month === 2 ? nextYm + '-01' : today) : day?.week ? plus(today, day.week === 2 ? 7 : 0) : toDate(day, today)
+  const to = day?.month ? mEnd(day.month === 2 ? nextYm : today.slice(0, 7)) : day?.week ? plus(from, 6) : from
   if (m === 'shift') {
     const staff = new Map(alive(d.staff).map(s => [s.id, who(s)]))
     const rows = alive(d.shift_schedules).filter(r => r.date >= from && r.date <= to && staff.get(r.staffId))
@@ -81,7 +86,7 @@ export function dutyAnswer({ m, day } = {}, d = {}, today = '') {
     // (v1.0.3108) ไม่มีตารางเวร: วันเดียว → บอกคนที่หยุดประจำสัปดาห์ (staff.weeklyOff) ด้วย
     const wk = !day?.week && from === to ? alive(d.staff).filter(s => s.status !== 'inactive' && s.active !== false && Array.isArray(s.weeklyOff) && s.weeklyOff.map(Number).includes(wd(from))).map(who) : []
     const leave = (off.length ? `\n🏖 ลา: ${off.slice(0, 8).map(l => l.staff).join(', ')}` : '') + (wk.length ? `\n🛌 หยุดประจำสัปดาห์: ${wk.slice(0, 10).join(', ')}` : '')
-    if (!rows.length) return { n: 0, text: `🕘 ${day?.week ? (day.week === 2 ? 'สัปดาห์หน้า' : '7 วันนี้') : head(from)} ยังไม่มีตารางเวรในแอป${leave}\n💡 ถ่ายรูปตารางเวรโยนให้ AI อ่าน ระบบลงให้ทุกคน` }
+    if (!rows.length) return { n: 0, text: `🕘 ${day?.month ? (day.month === 2 ? 'เดือนหน้า' : 'ถึงสิ้นเดือนนี้') : day?.week ? (day.week === 2 ? 'สัปดาห์หน้า' : '7 วันนี้') : head(from)} ยังไม่มีตารางเวรในแอป${leave}\n💡 ถ่ายรูปตารางเวรโยนให้ AI อ่าน ระบบลงให้ทุกคน` }
     return { n: rows.length, text: ['🕘 ตารางเวร', ...byDay(rows, 'date').map(([k, l]) => { const g = {}; l.forEach(r => (g[r.shift] ||= []).push(staff.get(r.staffId))); return `${head(k)}\n${Object.keys(SHIFT_TH).filter(x => g[x]).map(x => `• ${SHIFT_TH[x]}: ${g[x].join(', ')}`).join('\n')}` })].join('\n') + leave }
   }
   if (m === 'post') {
@@ -89,7 +94,7 @@ export function dutyAnswer({ m, day } = {}, d = {}, today = '') {
     const rows = all.filter(r => r.publishDate >= from && r.publishDate <= to), late = all.filter(r => r.publishDate < today && r.publishDate >= plus(today, -7)), next = all.filter(r => r.publishDate > to).sort((a, b) => a.publishDate < b.publishDate ? -1 : 1)[0]
     const line = r => `• ${POST_TYPES[r.type] || '📝'} ${r.title}${(r.platforms || []).length ? ` (${r.platforms.join(', ')})` : ''}${r.time ? ` ${r.time} น.` : ''}${r.author && r.author !== 'ทีมการตลาด' ? ` — ${r.author}` : ''}${r.caption ? `\n   ${String(r.caption).slice(0, 160)}` : ''}`
     const tail = [late.length ? `⚠️ เลยวันแล้วยังไม่ลง ${late.length} ชิ้น: ${late.slice(0, 3).map(r => r.title).join(' · ')}` : '', !rows.length && next ? `ชิ้นถัดไป ${dmy(next.publishDate)}: ${next.title}` : ''].filter(Boolean)
-    if (!rows.length) return { n: 0, text: [`🗓️ ${day?.week ? (day.week === 2 ? 'สัปดาห์หน้า' : '7 วันนี้') : head(from)} ไม่มีโพสต์ในแผน`, ...tail, all.length ? '' : '💡 โยนรูปหรือไฟล์แผนคอนเทนต์ให้ AI อ่าน ระบบลงปฏิทินให้'].filter(Boolean).join('\n') }
+    if (!rows.length) return { n: 0, text: [`🗓️ ${day?.month ? (day.month === 2 ? 'เดือนหน้า' : 'ถึงสิ้นเดือนนี้') : day?.week ? (day.week === 2 ? 'สัปดาห์หน้า' : '7 วันนี้') : head(from)} ไม่มีโพสต์ในแผน`, ...tail, all.length ? '' : '💡 โยนรูปหรือไฟล์แผนคอนเทนต์ให้ AI อ่าน ระบบลงปฏิทินให้'].filter(Boolean).join('\n') }
     return { n: rows.length, text: [`🗓️ โพสต์ในแผน ${rows.length} ชิ้น`, ...byDay(rows, 'publishDate').map(([k, l]) => `${head(k)}\n${l.map(line).join('\n')}`), ...tail].join('\n') }
   }
   if (m === 'target') {

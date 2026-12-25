@@ -3307,6 +3307,12 @@ export function parseLineCommand(text) {
   if (/^ลูกค้า\s*(?:ถาม|สงสัย|กังวล|กลัว)\s*(?:ว่า|เรื่อง|มา)*\s*\S.{3,150}$/.test(t) && !/ใคร|คนไหน|กี่คน|บ้าง$/.test(t)) return { type: 'draft', text: `ร่างคำตอบ: ${t}` }
   // (v1.0.2989) "ลูกค้าบอกดาวน์ไม่พอ" · "ลูกค้าอยากเปลี่ยนสี" ที่ไม่ตรงคำสั่งอื่น → ร่างคำตอบให้
   if (!/\n/.test(t) && /^ลูกค้า\s*(?:บอก|ไม่อยาก|ไม่กล้า|ไม่สะดวก|อยาก(?:ได้|เปลี่ยน|เลื่อน)|ขอ(?:เลื่อน|เปลี่ยน|แถม|ของแถม|ส่วนลด))\s*\S?.{0,150}$/.test(t) && !/ใคร|คนไหน|กี่คน|บ้าง$/.test(t)) return { type: 'draft', text: `ร่างคำตอบ: ${t}` }
+  // (v1.0.3162) ไม่เข้าใจ → ลองคำที่ LAMI แปลงแล้ว ("ปฏิทินพรุ่งนี้มีอะไร" → "งานที่ต้องทำพรุ่งนี้") รับเฉพาะคำตอบแบบอ่านอย่างเดียว ไม่ทำคำสั่งบันทึก
+  if (rewriteDepth < 4 && !/\n/.test(t) && t.length <= 60) {
+    const nq = normalizeQuery(t)
+    if (nq && nq !== t) { rewriteDepth++; let c; try { c = parseLineCommand(nq) } finally { rewriteDepth-- }
+      if (c && ['ops', 'report', 'tomorrow', 'mystats', 'stock', 'leave', 'tasks', 'finwait', 'late', 'holiday', 'booth', 'testdrive', 'service', 'discpending', 'finpay', 'sellerbrief', 'leads', 'jobs'].includes(c.type)) return c }
+  }
   return { type: 'none' }
 }
 

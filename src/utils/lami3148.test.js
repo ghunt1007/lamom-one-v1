@@ -234,3 +234,20 @@ describe('v1.0.3160 พิมพ์เร็ว/ภาษาพูด', () => {
     expect(quickTypos('มาลี ใจงาม')).toBe('มาลี ใจงาม')
   })
 })
+
+describe('v1.0.3162 ปฏิทิน/แผนงาน', () => {
+  it('แผนการตลาดเดือนหน้า = โพสต์ทั้งเดือนหน้า', async () => {
+    expect(ask('แผนการตลาดเดือนหน้า')).toMatchObject({ kind: 'duty', m: 'post', day: { month: 2 } })
+    const { dutyAnswer } = await import('./dutyAsk.js')
+    const d = { content_calendar: [{ title: 'A', publishDate: '2027-01-15' }, { title: 'B', publishDate: '2026-12-30' }] }
+    const r = dutyAnswer({ m: 'post', day: { month: 2 } }, d, '2026-12-26')
+    expect(r.n).toBe(1); expect(r.text).toContain('A')
+    expect(dutyAnswer({ m: 'post', day: { month: 1 } }, d, '2026-12-26').n).toBe(1)
+  })
+  it('ของขวัญลูกค้า / ตารางเวรเดือนนี้', () => {
+    expect(ask('ของขวัญที่ต้องส่งลูกค้า')).toEqual({ kind: 'giftprep' })
+    expect(ask('ตารางเวรเดือนนี้')).toMatchObject({ kind: 'duty', m: 'shift', day: { month: 1 } })
+    expect(normalizeQuery('ปฏิทินพรุ่งนี้มีอะไร')).toBe('งานที่ต้องทำพรุ่งนี้')
+    expect(normalizeQuery('ประชุมสัปดาห์นี้')).toBe('ตารางงานฉันสัปดาห์นี้')
+  })
+})
