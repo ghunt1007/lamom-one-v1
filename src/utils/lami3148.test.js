@@ -73,3 +73,19 @@ describe('v1.0.3149 รายได้ทั้งปี / ทดลองงา
     expect(ask('ลูกค้าที่ต้องโทรเตือนเช็คระยะ')).toMatchObject({ kind: 'reminder' })
   })
 })
+
+import { parseLamiCommand } from './lamiCommands.js'
+import { parseBookingListSpec } from './bookingQuestions.js'
+describe('v1.0.3151 คำสั่งในแผง LAMI', () => {
+  const cs = [{ id: 'cu5', firstName: 'มาลี', lastName: 'ใจงาม', stage: 'pp' }]
+  it('"บันทึกว่ามาลี…" ไม่ถูกแปลงเป็นคำถามดูโน้ต', () => {
+    expect(normalizeQuery('บันทึกว่ามาลีชอบสีขาว')).not.toContain('คุยอะไรไว้')
+    expect(normalizeQuery('บันทึกมาลี')).toBe('มาลีคุยอะไรไว้')
+    expect(parseLamiCommand('บันทึกว่ามาลีชอบสีขาว', cs, '2026-12-25')[0]).toMatchObject({ kind: 'note', text: 'ชอบสีขาว' })
+  })
+  it('"ยื่นไฟแนนซ์มาลีกับกสิกร" = คำสั่งยื่น พร้อมธนาคาร ไม่ใช่รายการใบจอง', () => {
+    expect(parseBookingListSpec('ยื่นไฟแนนซ์มาลีกับกสิกร')).toBe(null)
+    expect(parseBookingListSpec('ใบจองกสิกร')).toMatchObject({ finCo: { name: 'กสิกร' } })
+    expect(parseLamiCommand('ยื่นไฟแนนซ์มาลีกับกสิกร', cs, '2026-12-25')[0]).toMatchObject({ kind: 'finapply', bank: 'กสิกร' })
+  })
+})

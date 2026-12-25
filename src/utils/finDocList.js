@@ -282,7 +282,9 @@ export function parseFinApplyCmd(t = '') {
   if (!s || s.length > 90 || /[?？]|ไหม|มั้ย|อะไร|ยังไง|กี่|ต้องใช้|ใคร|บ้าง/.test(s)) return null
   const m = s.match(/^ยื่น\s*(?:ไฟแนนซ์|ไฟแนนท์|สินเชื่อ)\s*(?:ให้|ของ|สำหรับ)?\s*(?:คุณ)?\s*(0\d{8,9}(?!\d)|[^\s\d]{2,20})\s*(.*)$/)
   if (!m || FA_NOT_NAME.test(m[1]) || /แล้ว$/.test(m[1])) return null
-  let rest = m[2] || ''
+  let name = m[1], rest = m[2] || ''
+  // (v1.0.3151) ไม่เว้นวรรค: "ยื่นไฟแนนซ์มาลีกับกสิกร" → ชื่อ มาลี · ธนาคาร กสิกร
+  { const g = /^0\d/.test(name) ? null : name.match(/^(.{2,}?)(?:กับ|ผ่าน)(?:ธนาคาร|แบงก์|แบงค์)?(.{2,})$/); if (g) { name = g[1]; rest = `${g[2]} ${rest}` } }
   const dp = rest.match(/ดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%/); if (dp) rest = rest.replace(dp[0], ' ')
   const mo = rest.match(/(\d{2,3})\s*(?:งวด|เดือน)/); if (mo) rest = rest.replace(mo[0], ' ')
   const months = mo ? Number(mo[1]) : null
@@ -291,7 +293,7 @@ export function parseFinApplyCmd(t = '') {
   const car = rest.match(/(?:รุ่น|รถ)?\s*((?:(?:deepal|gac|jaecoo|omoda)\s+)?(?:[A-Za-z]{1,6}\s?\d{1,3}(?![\d,.])|aion\s+[A-Za-z]{1,2}(?:\s\d{3})?(?![A-Za-z]))(?:\s+(?:max|plus|lite|pro|bev|reev|ev|long|range|standard|premium|luxury|(?:ตัว|รุ่น)(?:ท็อป|เริ่มต้น)))*)/i)
   if (car) rest = rest.replace(car[0], ' ')
   const bank = rest.trim().replace(/^(?:ธนาคาร|แบงก์|แบงค์|กับ|ที่|ผ่าน)\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 40)
-  return { q: m[1], bank, downPct: dp ? Number(dp[1]) : null, months, ...(car ? { model: car[1].trim() } : {}) }
+  return { q: name, bank, downPct: dp ? Number(dp[1]) : null, months, ...(car ? { model: car[1].trim() } : {}) }
 }
 
 // (v1.0.2100) ชื่อธนาคารที่พิมพ์ ("กสิกร", "kbank", "กรุงศรี") → ตัวเลือกในรายการธนาคารของฟอร์ม ('KBank Leasing' …)
