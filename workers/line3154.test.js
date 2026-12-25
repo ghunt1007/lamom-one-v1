@@ -122,3 +122,10 @@ describe('v1.0.3165 LINE ไฟแนนซ์', () => {
     expect(parseLineCommand('อัตราอนุมัติไฟแนนซ์')).toMatchObject({ type: 'ops', kind: 'finbank' })
   })
 })
+
+describe('v1.0.3166 LINE คู่แข่ง', () => {
+  it('ไม่ค้นลูกค้าชื่อคู่แข่ง', () => {
+    expect(parseLineCommand('คู่แข่งหลักคือใคร')).toMatchObject({ type: 'ops', kind: 'rivalbrands' })
+    expect(parseLineCommand('ร้านอื่นให้ส่วนลดเท่าไหร่')).toMatchObject({ type: 'ops', kind: 'rivalbrands' })
+  })
+})

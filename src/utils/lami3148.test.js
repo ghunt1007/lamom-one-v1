@@ -297,4 +297,9 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(normalizeQuery('ไตรมาสนี้เป็นยังไง')).toBe('ยอดไตรมาสนี้')
     expect(normalizeQuery('ปีนี้เป็นไงบ้าง')).toBe('ยอดปีนี้')
   })
+  it('v1.0.3166 ใบเสนอเปิดดู/ไม่เปิด · คู่แข่ง', () => {
+    expect(normalizeQuery('ใบเสนอราคาที่ลูกค้าเปิดดูแล้ว')).toBe('ใครเปิดใบเสนอบ้าง')
+    expect(normalizeQuery('ใบเสนอราคาที่ยังไม่มีคนเปิด')).toBe('ใครยังไม่เปิดใบเสนอ')
+    expect(ask('คู่แข่งให้ราคาเท่าไหร่')).toMatchObject({ kind: 'rivalbrands' })
+  })
 })
