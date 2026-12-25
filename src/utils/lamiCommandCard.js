@@ -433,7 +433,7 @@ export async function loadMonthBrief(q) {
   }
   const st = mb.monthStats({ bookings, today, target })
   if (past) return { text: mb.monthBriefText(st, { scope: scopeLabel, past: true, named: !!named, models: mb.isModelRankQuestion(q), colors: mb.isColorRankQuestion(q), value: mb.isValueQuestion(q) }), next: ['ยอดเดือนนี้เป็นไง', 'ค่าคอมเดือนก่อนเท่าไหร่', 'ลูกค้าเสียดีลเดือนก่อนมีใครบ้าง'] }
-  return { text: mb.monthBriefText(st, { scope: scopeLabel, models: !model && mb.isModelRankQuestion(q), colors: mb.isColorRankQuestion(q), value: mb.isValueQuestion(q), noTarget: !!model, sellers: !seller && mb.isSellerRankQuestion(q) }), next: mb.monthFollowUps(st) }
+  return { text: mb.monthBriefText(st, { scope: scopeLabel, models: !model && mb.isModelRankQuestion(q), colors: mb.isColorRankQuestion(q), value: mb.isValueQuestion(q), noTarget: !!model, sellers: !seller && mb.isSellerRankQuestion(q), targets: !seller && !model && mb.isSellerTargetAsk(q) ? Object.fromEntries(Object.entries(tdoc?.targets || {}).filter(([n]) => whole || vis.names?.has(normName(n)))) : null }), next: mb.monthFollowUps(st) }
 }
 
 // (v1.0.1058) "ค่าคอมเดือนนี้เท่าไหร่ / รายได้เดือนก่อน" → null ถ้าไม่ใช่ · คืน { text, next, go } · ขอบเขตเดียวกับหน้ารายได้รายเซลส์
