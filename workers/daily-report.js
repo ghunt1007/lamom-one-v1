@@ -1782,10 +1782,10 @@ async function handleLineWebhook(request, env, cors) {
       if (owner && owner === userId) {
         try {
           const [bookings, customers] = await Promise.all([
-            runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'salesName', 'deleted']),
+            runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'salesName', 'cutDate', 'actualDeliveryDate', 'deleted']),
             runQuery(env, accessToken, 'customers', null, null, 5000, ['assignedTo', 'isLost', 'bookingId', 'stage', 'temperature', 'deleted']),
           ])
-          reply = clipLine(noBookSellerAnswer({ bookings, customers, today: todayBangkok() }).text)
+          reply = clipLine(noBookSellerAnswer({ bookings, customers, today: todayBangkok(), dlv: !!cmd.dlv }).text)
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '📊 ยอดทั้งทีมดูได้เฉพาะเจ้าของ — พิมพ์ "ยอด" เพื่อดูยอดของคุณเดือนนี้'
       else otherMessage = true
@@ -3181,7 +3181,7 @@ export function parseLineCommand(text) {
       if (o?.kind === 'refund') return { type: 'refund' }
       if (o?.kind === 'waiteta') return { type: 'waitcar' }
       if (o?.kind === 'forecast') return { type: 'forecast' }
-      if (o?.kind === 'nobookseller') return { type: 'nobook' }
+      if (o?.kind === 'nobookseller') return { type: 'nobook', ...(o.dlv ? { dlv: true } : {}) }
       if (o?.kind === 'dlvfc') return { type: 'dlvfc' }
       if (o?.kind === 'fcall') return { type: 'fcall' }
       if (o?.kind === 'sboard') return { type: 'sboard' }

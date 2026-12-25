@@ -118,3 +118,16 @@ describe('check-out question (v1.0.3100)', () => {
     expect(n).toContain('ปัจจุบัน'); expect(n).not.toContain('อดีต')
   })
 })
+import { noBookSellerAnswer, isCollectQuestion } from './opsQuestions.js'
+describe('owed down + seller no delivery (v1.0.3101)', () => {
+  it('routes', () => {
+    expect(isCollectQuestion('ลูกค้าค้างจ่ายเงินดาวน์')).toBe(true)
+    expect(parseOpsSpec('เซลส์คนไหนยังไม่ได้ส่งมอบเลย')).toMatchObject({ kind: 'nobookseller', dlv: true })
+    expect(parseOpsSpec('ลูกค้าคนไหนยังไม่ได้ส่งมอบ')?.dlv).toBeUndefined()
+  })
+  it('answers', () => {
+    const bookings = [{ salesName: 'วิภา', status: 'ส่งมอบแล้ว', cutDate: '2026-12-10', bookingDate: '2026-11-01' }, { salesName: 'กมล', status: 'รอส่งมอบ', bookingDate: '2026-12-01' }]
+    const t = noBookSellerAnswer({ bookings, customers: [], today: '2026-12-25', dlv: true }).text
+    expect(t).toContain('ยังไม่ได้ส่งมอบ 1 คน'); expect(t).toContain('กมล — ใบจองค้างส่งมอบ 1 ใบ'); expect(t).toContain('ส่งมอบแล้ว: วิภา 1')
+  })
+})
