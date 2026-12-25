@@ -346,4 +346,9 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(custAsk('มาลีไฟแนนซ์ผ่านเมื่อไหร่')).toMatchObject({ who: 'มาลี', topic: 'fin' })
     expect(parseLamiCommand('มาลีไม่รับสาย', cs, '2026-12-26')[0]).toMatchObject({ kind: 'log' })
   })
+  it('v1.0.3179 หัวข้อ + ช่วงเวลาแบบสั้น', () => {
+    const K = { 'ยอดส่งมอบวันนี้เท่าไหร่': 'delivery', 'ไฟแนนซ์ผ่านเดือนนี้': 'finbank', 'ถอนจองเดือนนี้': 'withdrawn', 'รายได้วันนี้': 'docask', 'ลาเดือนนี้': 'leave', 'โทรวันนี้เท่าไหร่': 'calls', 'นัดวันนี้เท่าไหร่': 'apptday', 'โฆษณาเดือนที่แล้ว': 'mktspend', 'งานซ่อมเดือนนี้เท่าไหร่': 'servicerev' }
+    for (const [q, k] of Object.entries(K)) expect(ask(q)?.kind, q).toBe(k)
+    expect(normalizeQuery('ค่าคอมวันนี้')).toBe('ค่าคอมเดือนนี้')
+  })
 })
