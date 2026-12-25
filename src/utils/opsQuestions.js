@@ -538,7 +538,9 @@ function parseOpsSpecBase(q) {
   // (v1.0.1622) "พรุ่งนี้ใครเข้างานบ้าง" → ลงเวลาล่วงหน้าไม่มี · ตอบรายชื่อคนลาพรุ่งนี้แทน (ที่เหลือเข้างาน)
   if (/พรุ่งนี้/.test(s) && has(s, /ใคร\s*(?:มา)?\s*(?:เข้างาน|มาทำงาน|ทำงาน)|(?:เข้างาน|มาทำงาน)\s*กี่คน/) && !has(s, /ลูกค้า|ส่งมอบ|ไฟแนนซ์|บูธ/)) return { kind: 'leave', day: 'tomorrow' }
   if (has(s, /มาสาย|เข้างานสาย|ขาดงาน|สาย/) && has(s, /บ่อย|เยอะ|มาก(?:สุด|ที่สุด)|กี่ครั้ง|กี่วัน|เดือนนี้|เดือนก่อน|เดือนที่แล้ว|ทั้งเดือน|สถิติ/) && !has(s, /ลูกค้า|^(?:บันทึก|แก้)/)) return { kind: 'latemonth', prev: /เดือนก่อน|เดือนที่แล้ว/.test(s) }
-  if (has(s, /มาสาย|เข้างานสาย|ยังไม่(?:ได้)?\s*(?:ลงเวลา|เข้างาน|สแกน)|ขาดงาน|ใครไม่มาทำงาน|ใคร\s*(?:มา)?\s*(?:เข้างาน|มาทำงาน|ลงเวลา)(?:แล้ว)?\s*(?:บ้าง|วันนี้|แล้ว)|(?:เข้างาน|มาทำงาน|ลงเวลา)\s*(?:วันนี้)?\s*กี่คน|ลงเวลา(?:เข้างาน)?\s*(?:กี่คน|ครบ|ยัง)/) && !has(s, /ลูกค้า|ส่งมอบ|ไฟแนนซ์/)) return { kind: 'late' }
+  if (has(s, /มาสาย|เข้างานสาย|ยังไม่(?:ได้)?\s*(?:ลงเวลา|เข้างาน|สแกน)|ขาดงาน|ใครไม่มาทำงาน|ใคร\s*(?:มา)?\s*(?:เข้างาน|มาทำงาน|ลงเวลา)(?:แล้ว)?\s*(?:บ้าง|วันนี้|แล้ว)|(?:เข้างาน|มาทำงาน|ลงเวลา)\s*(?:วันนี้)?\s*กี่คน|ลงเวลา(?:เข้างาน)?\s*(?:กี่คน|ครบ|ยัง)/) && !has(s, /ลูกค้า|ส่งมอบ|ไฟแนนซ์/)) return { kind: 'late', ...(/ลงเวลา\s*ออก|สแกน\s*ออก|เลิกงาน|กลับบ้าน/.test(s) ? { out: true } : {}) }
+  // (v1.0.3100) "ใครลงเวลาออกแล้ว" · "ใครยังไม่ลงเวลาออก" · "ใครกลับบ้านแล้ว"
+  if (has(s, /ใคร\s*(?:ยัง)?\s*(?:ไม่)?\s*(?:ได้)?\s*(?:ลงเวลา\s*ออก|สแกน\s*ออก|เลิกงาน|กลับบ้าน)/) && !has(s, /ลูกค้า/)) return { kind: 'late', out: true }
   // (v1.0.1535) "พนักงานคนไหนลาเยอะสุดเดือนนี้" → การลาเดือนนี้ + อันดับคนที่ลาบ่อย
   if (/(?:พนักงาน|ใคร|คน)\s*(?:คนไหน|ไหน)?\s*ลา(?:งาน)?\s*(?:เยอะ|บ่อย|มาก)/.test(s)) return { kind: 'leave', day: 'month', rank: true, ...(/เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s) ? { prev: true } : {}) }
   if (has(s, /ลา(?:งาน|ป่วย|กิจ|พักร้อน|หยุด)|ใครลา|มีคนลา|ลากี่คน|ขอลา|หยุดงาน|พนักงาน\s*(?:ที่)?\s*ลา|ลา\s*(?:วันนี้|พรุ่งนี้|สัปดาห์นี้)\s*(?:มี)?\s*(?:ใคร|กี่)/) && !has(s, /^(?:ขอ)?ลา(?:งาน|ป่วย|กิจ)?\s*(?:พรุ่งนี้|วันที่|\d)/)) { const wd = weekdayOf(s); return wd >= 0 && !/พรุ่งนี้|เดือนนี้/.test(s) ? { kind: 'leave', day: 'wd', wd, next: /หน้า/.test(s) } : { kind: 'leave', day: /พรุ่งนี้/.test(s) ? 'tomorrow' : /เดือนนี้/.test(s) ? 'month' : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'today' } }
@@ -1582,13 +1584,19 @@ export function lateMonthAnswer(rows, { today, prev = false }) {
     ...bad.slice(0, MAX).map((x, i) => `${i + 1}. ${x.k} — ${[x.late ? `⏰ สาย ${x.late} ครั้ง` : '', x.absent ? `❌ ขาด ${x.absent} วัน` : ''].filter(Boolean).join(' · ')} (ลงเวลา ${x.days} วัน)`), ...more(bad.length)].join('\n') }
 }
 
-export function lateAnswer(rows, staff = [], leaves = [], { today }) {
+export function lateAnswer(rows, staff = [], leaves = [], { today, out = false }) {
   const rec = alive(rows).filter(r => ymd(r.date) === today)
   const onLeave = new Set(alive(leaves).filter(l => ['approved', 'pending'].includes(l.status) && ymd(l.from) <= today && (ymd(l.to) || ymd(l.from)) >= today).map(l => String(l.staff || '').trim()))
   const name = r => String(r.staffName || r.name || 'พนักงาน').trim()
   const late = rec.filter(r => r.status === 'late'), absent = rec.filter(r => r.status === 'absent')
   const inIds = new Set(rec.filter(r => r.checkIn).map(r => r.staffId))
-  const people = alive(staff).filter(x => x.active !== false && !/ลาออก|resign/i.test(x.status || ''))
+  const people = alive(staff).filter(x => x.active !== false && x.status !== 'inactive' && !/ลาออก|resign/i.test(x.status || ''))
+  // (v1.0.3100) ถามลงเวลาออก → ใครออกแล้ว / ยังไม่ออก
+  if (out) {
+    const ins = rec.filter(r => r.checkIn), done = ins.filter(r => r.checkOut), still = ins.filter(r => !r.checkOut)
+    if (!ins.length) return { n: 0, text: `🏁 ลงเวลาออกวันนี้ ${dmy(today)}\nยังไม่มีใครลงเวลาเข้างาน` }
+    return { n: still.length, text: [`🏁 ลงเวลาออกวันนี้ ${dmy(today)}`, `✅ ออกแล้ว ${done.length} คน${done.length ? ' — ' + done.slice(0, 12).map(r => `${name(r)} ${String(r.checkOut).slice(0, 5)}`).join(', ') : ''}`, `⏳ ยังไม่ลงเวลาออก ${still.length} คน${still.length ? ' — ' + still.slice(0, 12).map(name).join(', ') : ''}`].join('\n') }
+  }
   const noIn = people.filter(x => !inIds.has(x.id) && !onLeave.has(String([x.firstName, x.lastName].filter(Boolean).join(' ') || x.name || '').trim()))
   const head = `🕘 ลงเวลาวันนี้ ${dmy(today)}`
   if (!rec.length && !people.length) return { n: 0, text: `${head}\nยังไม่มีข้อมูลลงเวลา — ให้ทีมกดลงเวลาที่หน้า "ลงเวลา"` }

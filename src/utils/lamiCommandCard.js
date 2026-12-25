@@ -971,7 +971,7 @@ export async function loadOpsAnswer(q, customersPromise) {
       const { scopeIncludesStaff } = await import('../core/hierarchy.js')
       const team = whole ? staff : staff.filter(x => scopeIncludesStaff(vis, x))
       const ids = new Set(team.map(x => x.id))
-      res = oq.lateAnswer(whole ? rows : rows.filter(r => ids.has(r.staffId)), team, leaves, { today })
+      res = oq.lateAnswer(whole ? rows : rows.filter(r => ids.has(r.staffId)), team, leaves, { today, out: !!spec.out })
     }
   } else if (spec.kind === 'leave') {
     const whole = !!(vis.unrestricted || vis.companyOnly)

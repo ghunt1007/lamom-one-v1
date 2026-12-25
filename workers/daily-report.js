@@ -1804,7 +1804,7 @@ async function handleLineWebhook(request, env, cors) {
       if (owner && owner === userId) {
         try {
           const today = todayBangkok()
-          const att = ['date', 'status', 'checkIn', 'staffId', 'staffName', 'name', 'deleted']
+          const att = ['date', 'status', 'checkIn', 'checkOut', 'staffId', 'staffName', 'name', 'deleted']
           if (cmd.month) {
             const rows = await runQuery(env, accessToken, 'attendance', null, null, 5000, att)
             reply = clipLine(lateMonthAnswer(rows, { today }).text)
@@ -1814,7 +1814,7 @@ async function handleLineWebhook(request, env, cors) {
               runQuery(env, accessToken, 'staff', null, null, 500, ['firstName', 'lastName', 'name', 'active', 'status', 'deleted']),
               runQuery(env, accessToken, 'leave_requests', null, null, 3000, ['staff', 'from', 'to', 'status', 'deleted']),
             ])
-            reply = clipLine(lateAnswer(rows, staff, leaves, { today }).text)
+            reply = clipLine(lateAnswer(rows, staff, leaves, { today, out: !!cmd.out }).text)
           }
         } catch { reply = '⚠️ ดึงข้อมูลลงเวลาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '🕘 ข้อมูลลงเวลาของพนักงานดูได้เฉพาะเจ้าของ — ดูของตัวเองได้ที่หน้า "ลงเวลา" ในแอป'
@@ -3177,7 +3177,7 @@ export function parseLineCommand(text) {
       if (o?.kind === 'testdrive' && !o.asOf && DAYS.includes(o.day || 'today')) return { type: 'testdrive', day: o.day || 'today' }
       if (o?.kind === 'leave' && /ใคร|กี่|บ้าง/.test(t) && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today')) return { type: 'leave', day: o.day || 'today' }
       if (o?.kind === 'service' && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today') && !o.slow && !o.top) return { type: 'service', day: o.day || 'today' }
-      if (o?.kind === 'late' || o?.kind === 'staffcount') return { type: 'late' }
+      if (o?.kind === 'late' || o?.kind === 'staffcount') return { type: 'late', ...(o.out ? { out: true } : {}) }
       if (o?.kind === 'refund') return { type: 'refund' }
       if (o?.kind === 'waiteta') return { type: 'waitcar' }
       if (o?.kind === 'forecast') return { type: 'forecast' }
