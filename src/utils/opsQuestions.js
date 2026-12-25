@@ -43,7 +43,7 @@ import { plateRows, deliveredOn, PLATE_LATE_DAYS } from './plateList.js'
 import { prepMissingFor } from './deliveryPrep.js'
 import { carOf } from './carLabel.js'
 import { statusBoard, STATUS_GROUPS } from './statusBoard.js'
-import { isDelivered } from './bookingStatus.js'
+import { isDelivered, deliveredMonth } from './bookingStatus.js'
 import { nextAnniversary } from './anniversary.js'
 import { lostBySeller, classifyLostReason, LOST_REASON_LABELS } from './lostReason.js'
 import { entryPointOf, ENTRY_INFO } from './entryPoints.js'
@@ -403,6 +403,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1121) "ใครยกเลิกนัด" · "ลูกค้าที่ยกเลิกนัดทดลองขับ" → นัดที่ถูกยกเลิก (ไม่ใช่คำสั่งยกเลิกนัด)
   if (has(s, /ยกเลิก\s*(?:การ)?\s*นัด|นัด.{0,20}(?:โดน|ถูก)?ยกเลิก|แคนเซิล\s*นัด/) && has(s, /^ใคร|ใครบ้าง|มีใคร|ลูกค้า(?:ที่|คนไหน)|กี่(?:คน|ราย)|บ้าง|ไหม|มั้ย/) && !has(s, /^(?:ช่วย)?ยกเลิก/)) return { kind: 'noshow', cancelled: true, range: /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : 30 }
   if (has(s, /ไม่มา(?:ตามนัด)?|no\s*-?\s*show|เบี้ยวนัด|ผิดนัด/i) && !has(s, /ทำไม|มาถึง|อะไหล่|ไม่\s*มา\s*รับ|พร้อม\s*ส่ง|รถ(?:คัน)?(?:ไหน|ยัง)|ได้รถ|ใบสั่ง|สั่งรถ|รถที่สั่ง|รถ\S{0,12}จอง|จอง\S{0,6}รถ/)) return { kind: 'noshow', range: /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : 30 }
+  if (has(s, /เซลส์|เซล|พนักงานขาย|ลูกทีม/) && has(s, /ยังไม่(?:ได้)?\s*(?:มี)?\s*(?:ยอด)?\s*ส่งมอบ|ไม่มี(?:ยอด)?ส่งมอบ/) && !has(s, /ลูกค้า|รถคัน|คันไหน|ใบจอง(?:ไหน|ของ)/)) return { kind: 'nobookseller', dlv: true } // (v1.0.3101)
   // (v1.0.1091) "เซลส์คนไหนยังไม่มีใบจองเดือนนี้"
   if (has(s, /เซลส์|เซล|พนักงานขาย|ลูกทีม|ใครใน(?:ทีม)?|ทีม\s*(?:ขาย|ฉัน|ผม|เรา)?\s*ใคร|ทีมขาย/) && has(s, /ยังไม่(?:มี|ได้)?\s*(?:ใบ)?จอง|ยังไม่มียอด|ไม่มียอด|ยังไม่ปิด(?:การขาย|ได้)?|ยังไม่ได้ขาย|ขายไม่ได้/)) return { kind: 'nobookseller' }
   // (v1.0.1486) "เดือนนี้ใครยังไม่ได้ยอดเลย" / "ใครยังไม่เปิดบิล"
@@ -855,16 +856,24 @@ export function noShowAnswer(appts, drives, { today, range = 30, cancelled = fal
 }
 
 // เซลส์ที่ยังไม่มีใบจองเดือนนี้ (รายชื่อเซลส์ = Master Data + คนที่ดูแลลูกค้า/มีใบจองย้อนหลัง 3 เดือน)
-export function noBookSellerAnswer({ sellers = [], customers = [], bookings = [], today }) {
+export function noBookSellerAnswer({ sellers = [], customers = [], bookings = [], today, dlv = false }) {
   const from = today.slice(0, 7) + '-01', back = addDays(from, -92)
   const names = new Set(sellers.map(n => String(n || '').trim()).filter(Boolean))
   alive(customers).forEach(c => { if (c.assignedTo && !c.isLost) names.add(String(c.assignedTo).trim()) })
   const bk = alive(bookings)
   bk.forEach(b => { const d = String(b.bookingDate || '').slice(0, 10); if (b.salesName && d >= back) names.add(String(b.salesName).trim()) })
   const got = {}
-  bk.forEach(b => { const d = String(b.bookingDate || '').slice(0, 10); if (d >= from && d <= today && !CANCEL.test(b.status || '') && b.salesName) got[String(b.salesName).trim()] = (got[String(b.salesName).trim()] || 0) + 1 })
+  // (v1.0.3101) dlv = "เซลส์คนไหนยังไม่ได้ส่งมอบ" → นับรถที่ส่งมอบเดือนนี้ (deliveredMonth) แทนใบจอง
+  bk.forEach(b => { const d = String(b.bookingDate || '').slice(0, 10); if ((dlv ? deliveredMonth(b) === today.slice(0, 7) : d >= from && d <= today && !CANCEL.test(b.status || '')) && b.salesName) got[String(b.salesName).trim()] = (got[String(b.salesName).trim()] || 0) + 1 })
   const none = [...names].filter(n => !got[n]).sort()
   if (!names.size) return { n: 0, text: '👥 ยังไม่มีรายชื่อเซลส์ในระบบ' }
+  if (dlv) {
+    const open = n => bk.filter(b => String(b.salesName || '').trim() === n && !isDelivered(b) && !CANCEL.test(b.status || '')).length
+    const head2 = `🚗 ส่งมอบเดือนนี้รายเซลส์ (${dmy(from)}–${dmy(today)})`
+    if (!none.length) return { n: 0, text: `${head2}\n✅ ทุกคนส่งมอบแล้ว\n${Object.entries(got).sort((a, b) => b[1] - a[1]).map(([k, v]) => `• ${k} ${v} คัน`).join('\n')}` }
+    return { n: none.length, text: [head2, `⚠️ ยังไม่ได้ส่งมอบ ${none.length} คน`, ...none.slice(0, 12).map(n => `• ${n} — ใบจองค้างส่งมอบ ${open(n)} ใบ`),
+      ...(Object.keys(got).length ? ['', '✅ ส่งมอบแล้ว: ' + Object.entries(got).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')] : [])].join('\n') }
+  }
   const head = `📝 ใบจองเดือนนี้รายเซลส์ (${dmy(from)}–${dmy(today)})`
   if (!none.length) return { n: 0, text: `${head}\n✅ ทุกคนมีใบจองแล้ว\n${Object.entries(got).sort((a, b) => b[1] - a[1]).map(([k, v]) => `• ${k} ${v} ใบ`).join('\n')}` }
   const active = c => alive(customers).filter(x => String(x.assignedTo || '').trim() === c && !x.isLost && !x.bookingId && ['lead', 'pp'].includes(x.stage))
@@ -2832,6 +2841,7 @@ export function silentSpec(q) {
 }
 export function isCollectQuestion(q) {
   const z = String(q || '').replace(/\s+/g, '')
+  if (/^(?:รายชื่อ)?ลูกค้า(?:ที่)?(?:ยัง)?(?:ค้าง|ไม่ได้|ยังไม่)(?:จ่าย|ชำระ|โอน)?(?:เงิน)?(?:ดาวน์|ส่วนต่าง|ส่วนที่เหลือ)(?:อยู่)?(?:บ้าง|กี่คน|กี่ราย)?$/.test(z)) return true // (v1.0.3101) "ลูกค้าค้างจ่ายเงินดาวน์"
   if (z.length > 50 || !/ใคร|คันไหน|ลูกค้า(?:คนไหน|ที่)|กี่(?:คัน|คน|ราย)/.test(z)) return false
   if (/^(?:ลูกค้า)?(?:ของ)?(?:ฉัน|ผม|หนู)?(?:มี)?(?:ใคร|คนไหน|ที่)(?:บ้าง)?(?:ที่)?(?:ยัง|ต้อง)?(?:ค้าง(?:เงิน|ยอด|ค่ารถ)|จ่าย(?:เงิน)?(?:ส่วนต่าง|ไม่ครบ)|ติดเงิน|จ่ายเพิ่ม)(?:ค่ารถ|ส่วนต่าง|อยู่|บ้าง|วันรับรถ|วันออกรถ|กี่คน)*$/.test(z)) return true // (v1.0.2912)
   return /(?:ค้าง|ต้อง|เหลือ|ยังไม่)(?:เก็บ|จ่าย|ชำระ|โอน)?(?:เงิน|ยอด)(?:.*)(?:วันรับรถ|ก่อนรับรถ|วันส่งมอบ|ก่อนส่งมอบ|ออกรถ)|ต้องเก็บ(?:เงิน|ยอด)|(?:ค้าง|ยังไม่)(?:จ่าย|ชำระ|โอน)(?:เงิน)?(?:ดาวน์|ส่วนที่เหลือ|ส่วนต่าง|ยอดที่เหลือ|ครบ)|ค้างดาวน์/.test(z)

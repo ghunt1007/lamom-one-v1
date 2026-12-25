@@ -1189,7 +1189,7 @@ export async function loadOpsAnswer(q, customersPromise) {
         .filter(x => x && !x.deleted && x.active !== false && !/ลาออก|resign/i.test(x.status || '') && x.uid !== me.uid && x.email !== me.email && scopeIncludesStaff(vis, x))
       staff = [...new Set([...staff, ...team.map(x => fullName(x)).filter(Boolean)])]
     }
-    res = oq.noBookSellerAnswer({ sellers: staff, customers: (customers || []).filter(c => mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), today })
+    res = oq.noBookSellerAnswer({ sellers: staff, customers: (customers || []).filter(c => mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), today , dlv: !!spec.dlv })
   } else if (spec.kind === 'bookday') {
     res = oq.bookDayAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, day: spec.day })
   } else if (spec.kind === 'delivery' || spec.kind === 'income') {
