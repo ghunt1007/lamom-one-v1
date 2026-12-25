@@ -242,7 +242,7 @@ export const LINE_OPS = {
   } },
   datacheck: { cols: { bookings: null, staff: null, users: null }, ownerOnly: true, run: (d, o, today) => oq.dataCheckAnswer(d.bookings, { today, knownNames: d.staff.length || d.users.length ? knownPeopleNames(d.staff, d.users) : null }) },
   eventbest: { cols: { marketing_events: null, customers: null, bookings: null, test_drives: null }, run: (d, o, today) => oq.eventBestAnswer(d.marketing_events, e => eventMetrics(e, { customers: d.customers, bookings: d.bookings, testDrives: d.test_drives }), { today }) },
-  testdrive: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.testDriveAnswer(d.test_drives, { today, day: o.day, wd: o.wd, next: o.next }) },
+  testdrive: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.testDriveAnswer(d.test_drives, { today, day: o.day, wd: o.wd, next: o.next, model: o.model }) },
   // (v1.0.1687) รับประกันรถใกล้หมด — เอกสารจริง + คำนวณจากใบจองส่งมอบแล้ว (เซลส์เห็นเฉพาะรถที่ตัวเองขาย)
   warranty: { cols: { vehicle_warranties: null, bookings: 'salesName' }, run: (d, o, today, ctx) => {
     const ids = new Set(d.bookings.map(b => b.id))

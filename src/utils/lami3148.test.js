@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseOpsSpec, bodyWord, bodyOfModelFn, leadModelAnswer } from './opsQuestions.js'
+import { parseOpsSpec, bodyWord, bodyOfModelFn, leadModelAnswer, testDriveAnswer } from './opsQuestions.js'
 import { normalizeQuery } from './queryNormalize.js'
 import { parseQuoteSpec } from './quoteQuestions.js'
 import { VEHICLES } from '../data/vehicleList.js'
@@ -314,5 +314,14 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
   it('v1.0.3169 ลีดไม่รับสาย · ลีดเปลี่ยนเป็นลูกค้า', () => {
     expect(ask('ลีดที่ไม่รับสาย')).toMatchObject({ kind: 'noanswer' })
     expect(ask('ลีดเปลี่ยนเป็นลูกค้าเดือนนี้')).toMatchObject({ kind: 'closerate' })
+  })
+  it('v1.0.3170 ทดลองขับตามรุ่น · รถทดลองขับเข้าศูนย์', () => {
+    expect(ask('ลูกค้าที่ลองขับ SEAL')).toMatchObject({ kind: 'testdrive', day: 'model', model: 'SEAL' })
+    expect(ask('ทดลองขับ S07 พรุ่งนี้')).toMatchObject({ kind: 'testdrive', day: 'tomorrow' })
+    expect(ask('รถทดลองขับต้องเข้าศูนย์เมื่อไหร่')).toMatchObject({ kind: 'demofleet' })
+    const rows = [{ date: '2026-12-20', customerName: 'มาลี', model: 'BYD SEAL', status: 'completed' }, { date: '2026-12-21', customerName: 'สมพร', model: 'ATTO 3', status: 'completed' }]
+    const r = testDriveAnswer(rows, { today: '2026-12-26', day: 'model', model: 'SEAL' })
+    expect(r.n).toBe(1)
+    expect(r.text).toContain('ทดลองขับ SEAL 90 วันล่าสุด — 1 ราย')
   })
 })
