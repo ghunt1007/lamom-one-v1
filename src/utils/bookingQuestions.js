@@ -17,6 +17,25 @@ const WAIT_DELIV = ['รอส่งมอบ', 'ตัดตัวเลขร�
 
 import { bookingYnColumn } from './bookingYn.js'
 export { bookingYnColumn }
+// (v1.0.3146) "ลูกค้าที่ผ่อนกับกรุงศรี" / "ใบจองกสิกร" → ใบจองที่ยังเปิดของไฟแนนซ์นั้น (ช่อง ไฟแนนซ์ ในใบจอง)
+const FIN_COS = [
+  ['กรุงศรี', /กรุงศรี|krungsri|\bbay\b/i, ['กรุงศรี', 'krungsri', 'bay']],
+  ['กสิกร', /กสิกร|kbank|k-?leasing|เคลีสซิ่ง/i, ['กสิกร', 'kbank', 'kleasing', 'kl']],
+  ['ทีทีบี', /ทีทีบี|\bttb\b|ธนชาต/i, ['ทีทีบี', 'ttb', 'ธนชาต']],
+  ['ไทยพาณิชย์', /ไทยพาณิชย์|\bscb\b/i, ['ไทยพาณิชย์', 'scb']],
+  ['เกียรตินาคิน', /เกียรตินาคิน|\bkkp\b/i, ['เกียรตินาคิน', 'kkp']],
+  ['ทิสโก้', /ทิสโก้|tisco/i, ['ทิสโก้', 'tisco']],
+  ['กรุงไทย', /กรุงไทย|\bktb\b/i, ['กรุงไทย', 'ktb']],
+  ['ออมสิน', /ออมสิน|\bgsb\b/i, ['ออมสิน', 'gsb']],
+  ['ICBC', /icbc/i, ['icbc']],
+]
+export function finCoOf(s) {
+  const t = String(s || '')
+  if (!/ผ่อน|ไฟแนนซ์|ใบจอง|ลูกค้า|ใคร|จัด|ยื่น|กู้/.test(t) || /ดอก|เรท|ค่างวด|งวดละ|เดือนละ|อนุมัติ\s*(?:เร็ว|ง่าย|เยอะ)|ไหน\s*(?:ดี|ถูก)/.test(t)) return null
+  const g = FIN_COS.find(([, re]) => re.test(t))
+  return g ? { name: g[0], keys: g[2] } : null
+}
+export const matchFinCo = (b, fc) => { const v = String(b?.financeCo || '').toLowerCase().replace(/[\s\-_.]+/g, ''); return !!v && fc.keys.some(k => v.includes(k.toLowerCase())) }
 export function parseBookingListSpec(q) {
   const s = thaiNumerals(String(q || '').trim()).replace(/[?？]+$/, '').trim()
   // (v1.0.1465) "รอไฟแนนซ์นาน" / "ลูกค้าที่รอไฟแนนซ์นานเกินไป" — ไม่มีคำถาม แต่ชัดว่าอยากเห็นรายการ
@@ -37,11 +56,12 @@ export function parseBookingListSpec(q) {
   // (v1.0.1588) "รถพร้อมส่งแต่ลูกค้ายังไม่มารับ" → ใบรอส่งมอบ
   const readyAsk = /(?:พร้อม\s*ส่ง|รอ\s*ส่ง\s*มอบ|รถ\s*(?:มา|เข้า|ถึง)\s*(?:แล้ว|ถึงแล้ว)).{0,24}(?:ยัง\s*)?ไม่\s*(?:ได้)?\s*มา\s*รับ/.test(s)
   const signAsk = /(?:ยัง\s*ไม่(?:ได้)?|รอ)\s*(?:ทำ|เซ็น|เซ็นต์|เซน)\s*สัญญา/.test(s)
+  const finCo = finCoOf(s)
   // (v1.0.1619) "ใบจองของฉัน" / "ใบจองของสมชาย" (ไม่มีคำถาม) = รายการใบจองที่ยังเปิด (ของฉัน = ตามสิทธิ์การมองเห็นอยู่แล้ว)
   const ownAsk = /^ใบจอง\s*(?:ทั้งหมด)?\s*ของ\s*\S/.test(s)
   // (v1.0.1656) พิมพ์สั้นๆ "ไฟแนนซ์ไม่ผ่าน" (ไม่มีคำถาม) = รายการใบจองที่ไฟแนนซ์ไม่ผ่าน
   const failAsk = /^(?:ลูกค้า|ใบจอง)?\s*(?:ที่)?\s*(?:ไฟแนนซ์|ไฟแนนท์)\s*(?:ไม่ผ่าน|ไม่อนุมัติ|ตก|ปฏิเสธ)$/.test(s)
-  if (!s || s.length > 120 || !(ASK.test(s) || ownAsk || failAsk || modelAsk || cutWait || drawWait || vinAsk || signAsk || readyAsk || (/^(?:ลูกค้า|ใบจอง)/.test(s) && /(?:เกิน|นานกว่า|มากกว่า)\s*\d{1,3}\s*วัน|^(?:ลูกค้า|ใบจอง)\s*(?:ที่)?\s*(?:ยัง)?\s*รอ\S{0,14}\s*(?:จาก)?\s*ไฟแนนซ์/.test(s)) || /^(?:ลูกค้า|ใบจอง)?\s*(?:ที่)?\s*(?:รอ(?:ผล)?\s*ไฟแนนซ์|รอรถ|รอส่งมอบ)\s*(?:นาน|ค้างนาน)/.test(s))) return null
+  if (!s || s.length > 120 || !(ASK.test(s) || ownAsk || failAsk || modelAsk || cutWait || drawWait || vinAsk || signAsk || readyAsk || finCo || (/^(?:ลูกค้า|ใบจอง)/.test(s) && /(?:เกิน|นานกว่า|มากกว่า)\s*\d{1,3}\s*วัน|^(?:ลูกค้า|ใบจอง)\s*(?:ที่)?\s*(?:ยัง)?\s*รอ\S{0,14}\s*(?:จาก)?\s*ไฟแนนซ์/.test(s)) || /^(?:ลูกค้า|ใบจอง)?\s*(?:ที่)?\s*(?:รอ(?:ผล)?\s*ไฟแนนซ์|รอรถ|รอส่งมอบ)\s*(?:นาน|ค้างนาน)/.test(s))) return null
   // (v1.0.1116) "ทีมฉันมีใบจองค้างกี่ใบ" — คำว่าทีมใช้ได้ถ้าถามเรื่องใบจอง (ขอบเขตทีมจัดการโดยสิทธิ์อยู่แล้ว)
   if (/ทีม/.test(s) && !/ใบจอง/.test(s)) return null
   // (v1.0.1118) "ใบจองของเซลส์สอง" → กรองตามเซลส์ (หาชื่อจริงตอนโหลด)
@@ -87,16 +107,17 @@ export function parseBookingListSpec(q) {
   // (v1.0.1628) "มีกี่คันที่รอโยกหัว" → ใบจองที่สถานะไฟแนนซ์ = รอโยกหัว (ยังเปิดอยู่)
   const finSt = /โยก\s*หัว/.test(s) && !/ไม่(?:ได้)?\s*โยก/.test(s) ? ['รอโยกหัว'] : null
   const none = !finSt && !noIns && !noSign && !statuses && !when && !stuck && !noVin && !noDeposit && !noDown && !noColor && !noDocs && !finFail && !allOpen && !late && !noLine && !noSubmit
-  if (none && !(seller && /ใบจอง/.test(s)) && !ownAsk && !modelAsk) return null
+  if (none && !(seller && /ใบจอง/.test(s)) && !ownAsk && !modelAsk && !finCo) return null
   // (v1.0.1478) "ลูกค้าที่จอง S07 ยังไม่ได้รถ" → กรองตามรุ่นที่พิมพ์ (คำภาษาอังกฤษที่มีตัวเลข เช่น S07 / L07 / ATTO 3 / AION V)
   const mt = s.replace(/line|vin|hot|warm|cold|lead|sms|dms/ig, ' ').match(/[A-Za-z]+(?:\s?[A-Za-z]*\d+[A-Za-z]?|\s[A-Za-z]{1,2}(?![A-Za-z]))|[A-Za-z]\d{1,3}/)
   const modelQ = mt ? mt[0].trim() : ''
-  return { ...(modelQ ? { modelQ } : {}), ...(ynCol ? { ynCol } : {}), ...(noSign ? { noSign } : {}), late, allOpen: (allOpen || none) && !finSt && !noSubmit && !noSign && !noIns, ...(seller ? { seller: true } : {}), noVin, noDeposit, noDown, ...(noColor ? { noColor } : {}), ...(noLine ? { noLine } : {}), ...(noDocs && !noSubmit ? { noDocs } : {}), ...(noSubmit ? { noSubmit } : {}), ...(finFail ? { finFail } : {}), ...(finSt ? { finSt } : {}), ...(arrive && !noDate && !finFail ? { arrive: true } : {}), statuses, noDate, when, stuck, stuckDays: stuck ? (sd ? +sd[1] : 14) : null, countOnly: /กี่คน|กี่ราย|กี่ใบ|กี่คัน/.test(s) }
+  return { ...(finCo ? { finCo } : {}), ...(modelQ ? { modelQ } : {}), ...(ynCol ? { ynCol } : {}), ...(noSign ? { noSign } : {}), late, allOpen: (allOpen || none) && !finSt && !noSubmit && !noSign && !noIns, ...(seller ? { seller: true } : {}), noVin, noDeposit, noDown, ...(noColor ? { noColor } : {}), ...(noLine ? { noLine } : {}), ...(noDocs && !noSubmit ? { noDocs } : {}), ...(noSubmit ? { noSubmit } : {}), ...(finFail ? { finFail } : {}), ...(finSt ? { finSt } : {}), ...(arrive && !noDate && !finFail ? { arrive: true } : {}), statuses, noDate, when, stuck, stuckDays: stuck ? (sd ? +sd[1] : 14) : null, countOnly: /กี่คน|กี่ราย|กี่ใบ|กี่คัน/.test(s) }
 }
 
 export function bookingListLabel(spec) {
   const lbl = bookingListLabel0(spec)
-  const l2 = spec.modelQ ? `${lbl} · รุ่น ${spec.modelQ}` : lbl
+  const l1 = spec.modelQ ? `${lbl} · รุ่น ${spec.modelQ}` : lbl
+  const l2 = spec.finCo ? `${l1} · ไฟแนนซ์ ${spec.finCo.name}` : l1
   return spec.sellerName ? `${l2} ของ ${spec.sellerName}` : l2
 }
 const ST_LABEL = { 'รอผลไฟแนนซ์': 'รอไฟแนนซ์', 'ผ่านไฟแนนซ์รอจอง': 'ผ่านไฟแนนซ์แล้ว' }
@@ -145,6 +166,7 @@ export function bookingTargets({ customers = [], bookings = [], today, spec, tom
     if (spec.ynCol?.delivered) { const dd = String(b.actualDeliveryDate || b.cutDate || '').slice(0, 10); if (!isDate(dd) || t - dayNum(dd) > 90) return }
     if (spec.statuses && !spec.statuses.includes(b.status)) return
     if (spec.modelQ && !sq([b.brand, b.model, carOf(b)].join(' ')).includes(sq(spec.modelQ))) return
+    if (spec.finCo && !matchFinCo(b, spec.finCo)) return
     if (spec.sellerName && String(b.salesName || '').trim() !== spec.sellerName) return
     if (spec.noDate && isDate(b.deliveryDate)) return
     if (spec.late && !(isDate(b.deliveryDate) && String(b.deliveryDate).slice(0, 10) < today)) return

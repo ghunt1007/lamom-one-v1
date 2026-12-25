@@ -1051,6 +1051,15 @@ export async function loadOpsAnswer(q, customersPromise) {
     const r = modelFunnel(await listDocs('customers', f, 'createdAt', 'desc', 5000).catch(() => []))
     res = { n: r ? r.n : 0, text: modelFunnelText(r) }
     }
+  } else if (spec.kind === 'leadspeed') {
+    // (v1.0.3146) ความเร็วติดต่อลีดใหม่รายเซลส์ เดือนนี้ (ไม่มีข้อมูลเดือนนี้ → เดือนก่อน) · เห็นเฉพาะเซลส์ที่ผู้ถามดูได้
+    const { speedToLead } = await import('./speedToLead.js')
+    const { leadSpeedText } = await import('./leadSpeedText.js')
+    const cs = (await listDocs('customers', f, 'createdAt', 'desc', 5000).catch(() => [])).filter(c => mine(c.assignedTo, c))
+    const prevYm = oq.addDaysIso(today.slice(0, 7) + '-01', -1).slice(0, 7)
+    let ym = spec.prev ? prevYm : today.slice(0, 7), rows = speedToLead(cs, ym)
+    if (!rows.length && !spec.prev) { rows = speedToLead(cs, prevYm); if (rows.length) ym = prevYm }
+    res = { n: rows.length, text: leadSpeedText(rows, ym) }
   } else if (spec.kind === 'speedimpact') {
     // (v1.0.1446) ทั้งร้าน — % ปิดการขายตามความเร็วโทรครั้งแรก (ไม่มีชื่อลูกค้า)
     const { speedImpact, speedImpactText } = await import('./speedImpact.js')
