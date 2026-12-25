@@ -211,6 +211,7 @@ export const PAGE_COLLECTIONS = {
   "staff_salaries"
  ],
  "/hr/staff": [
+  "disciplinary_records",
   "leave_requests",
   "org_companies",
   "overtime_records",
