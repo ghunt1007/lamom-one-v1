@@ -8,3 +8,17 @@ describe('warningUntil (v1.0.3090)', () => {
     expect(warningUntil({ level: 'written' })).toBe('')
   })
 })
+import { isWarningAsk, warningsText } from './hrAsk.js'
+import { parseOpsSpec } from './opsQuestions.js'
+describe('warning questions (v1.0.3092)', () => {
+  it('matches phrasing', () => {
+    for (const q of ['ใครโดนใบเตือนบ้าง', 'มีใครติดใบเตือนอยู่บ้างครับ', 'ใบเตือนที่ยังมีผล', 'หนังสือเตือนที่ยังไม่หมดอายุมีใครบ้าง']) expect(isWarningAsk(q), q).toBe(true)
+    expect(isWarningAsk('ออกใบเตือนวิภา')).toBe(false)
+    expect(parseOpsSpec('ใครโดนใบเตือนบ้าง')?.kind).toBe('warnings')
+  })
+  it('lists live warnings only', () => {
+    const t = warningsText([{ staff: 'วิภา', level: 'written', date: '2026-10-27' }, { staff: 'กมล', level: 'final', date: '2025-01-01' }, { staff: 'อนันต์', level: 'verbal', date: '2026-12-01' }], '2026-12-25')
+    expect(t).toContain('วิภา — 1 ฉบับ'); expect(t).toContain('26/10/2570'); expect(t).not.toContain('กมล'); expect(t).not.toContain('อนันต์')
+    expect(warningsText([], '2026-12-25')).toContain('ไม่มี')
+  })
+})

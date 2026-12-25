@@ -7,6 +7,7 @@ import { ssoRegList } from './ssoReg.js'
 import { probationList } from './probation.js'
 import { payDueText } from './payDue.js'
 import { contractsDue, contractDueText } from './contractDue.js'
+import { warningUntil } from './warningLetter.js'
 
 const z = t => String(t || '').replace(/\s+/g, '').replace(/(?:ครับ|ค่ะ|คะ|จ้า|นะ)+$/, '')
 
@@ -67,4 +68,22 @@ export function hrDueText({ staff = [], offboard = [], today = '', payDue = null
   if (pro.length) out.push('⏳ ทดลองงาน (เลิกจ้างหลังครบ 120 วันต้องจ่ายค่าชดเชย)', ...pro.map(x => `• ${x.name} — ครบ 120 วัน ${dmy(x.day120)}${x.passed120 ? ' (ครบแล้ว ยังไม่บรรจุ)' : x.leftDecide < 0 ? ' (เลยเวลาบอกล่วงหน้าแล้ว)' : ` · ตัดสินใจภายใน ${dmy(x.decideBy)}`}`))
   if (con.length) out.push('📝 สัญญาจ้างใกล้หมด', ...con.map(x => '• ' + contractDueText(x)))
   return out.join('\n')
+}
+
+// (v1.0.3092) "ใครมีใบเตือนบ้าง" · "ใบเตือนที่ยังมีผล" — นับเฉพาะหนังสือเตือนที่ยังไม่ครบ 1 ปี (ม.119(4))
+export function isWarningAsk(t = '') {
+  const s = z(t)
+  if (s.length > 40) return false
+  return /^(?:ใคร|มีใคร|พนักงานคนไหน)(?:โดน|ได้|มี|ติด)(?:ใบ|หนังสือ)เตือน(?:อยู่)?(?:บ้าง)?$/.test(s)
+    || /^(?:ใบ|หนังสือ)เตือน(?:ที่)?(?:ยัง)?(?:มีผล|ไม่หมดอายุ|ค้าง)(?:อยู่)?(?:มี)?(?:ใคร|ของใคร)?(?:บ้าง)?$/.test(s)
+}
+
+export function warningsText(records = [], today = '') {
+  const live = records.filter(r => r && warningUntil(r) >= today)
+  if (!live.length) return '✅ ตอนนี้ไม่มีพนักงานที่มีใบเตือนยังมีผล (หนังสือเตือนมีผล 1 ปีนับจากวันที่ออก)'
+  const by = {}
+  live.forEach(r => { const k = String(r.staff || '-').trim(); (by[k] = by[k] || []).push(r) })
+  const dmy = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
+  const rows = Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([n, rs]) => `• ${n} — ${rs.length} ฉบับ · ใบล่าสุดมีผลถึง ${dmy(rs.map(warningUntil).sort().pop())}`)
+  return ['⚠️ ใบเตือนที่ยังมีผล ' + live.length + ' ฉบับ', ...rows, '💡 ถ้าทำผิดซ้ำเรื่องเดียวกับที่เตือนไว้ภายในเวลานี้ เลิกจ้างได้โดยไม่ต้องจ่ายค่าชดเชย (ม.119(4)) — ปรึกษา HR ก่อนทุกครั้ง'].join('\n')
 }

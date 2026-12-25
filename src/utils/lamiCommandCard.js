@@ -1266,6 +1266,16 @@ export async function loadOpsAnswer(q, customersPromise) {
       const payDue = pd.payrollDue({ staff, records: recs, today, payDay: cfg?.payDay || 'last' })
       res = { text: ha.hrDueText({ staff, offboard, today, payDue }), go: '/hr' }
     }
+  } else if (spec.kind === 'warnings') {
+    // (v1.0.3092) ใบเตือนที่ยังมีผล — disciplinary_records อ่านได้เฉพาะ HR/ผู้จัดการ (rules)
+    const { getState } = await import('../core/store.js')
+    const role = getState('role') || getState('user')?.role || ''
+    if (!['hr', 'manager', 'owner', 'admin'].includes(role)) res = { n: 0, locked: true, text: '⚠️ ใบเตือนพนักงานดูได้เฉพาะ HR และผู้จัดการ' }
+    else {
+      const ha = await import('./hrAsk.js')
+      const recs = await listDocs('disciplinary_records', f, 'date', 'desc', 300).catch(() => [])
+      res = { text: ha.warningsText(recs, today), go: '/hr/disciplinary' }
+    }
   } else if (spec.kind === 'otsum') {
     // (v1.0.1856) OT รายเดือน — อ่าน overtime_records ได้เฉพาะ HR/ผู้จัดการขึ้นไป (กฎฐานข้อมูล)
     const { getState } = await import('../core/store.js')
