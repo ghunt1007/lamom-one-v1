@@ -118,7 +118,7 @@ import { alertNewLead, salesLineId } from './leadAlert.js'
 import { runLeadNudge, newLeadsAnswer } from './leadNudge.js'
 import { SEND_CRON, runScheduledSends, scheduleSend, unscheduleSend } from './scheduledSend.js'
 import { runChatNudge } from './chatNudge.js'
-import { extractThaiTime } from './thaiClock.js'
+import { extractThaiTime, thaiMonthDates } from './thaiClock.js'
 import { parseNoAnswer } from './noAnswerCmd.js'
 import { reminderToPlan } from '../src/utils/planPhrase.js'
 import { custPrefLine, modelsInBudget } from '../src/utils/custPref.js'
@@ -2712,7 +2712,7 @@ export function lineFillerCommand(r) {
   return !['leavereq', 'otreq', 'remind'].includes(r.type) && /^(?:(?:ทีม|เซลส์|เซลล์|เซล|ลูกค้า|ใคร|ลีด|ใบจอง|ใบเสนอ|รถ|ทุกคน|ทั้งหมด)(?:ที่)?(?:ติด)?(?:\s+(?:วันนี้|พรุ่งนี้|เมื่อวาน))?|(?:ฉัน|ผม|หนู|เรา)(?:ไม่|\s+(?:วันนี้|พรุ่งนี้|เมื่อวาน))?|คน(?:ที่|ไหน)?|ที่(?:ไม่)?)$/.test(v)
 }
 export function parseLineCommand(text) {
-  const r = parseLineCommandRaw(text)
+  const r = parseLineCommandRaw(thaiMonthDates(text).replace(/^(\s*ขอ\s*ลา[^\n]*?)วันที่\s*(?=\d)/, '$1')) // (v1.0.3190) "28 ธ.ค." → "28/12" · "ขอลากิจ วันที่ 5 ม.ค."
   if (r && LINE_WRITE_TYPES.has(r.type) && r.type !== 'promocust' && !/\n/.test(String(text || '').trim()) && /แล้ว\s*(?:หรือ|รึ)?\s*ยัง\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$|(?:เหรอ|หรอ|หรือ|หรือเปล่า|รึเปล่า|ใช่ไหม|ใช่มั้ย|เมื่อไหร่|เมื่อไร|ตอนไหน|กี่ครั้ง|กี่รอบ)\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$/.test(String(text || '').trim())) return { type: 'none' } // (v1.0.3176) "มาลีโทรแล้วยัง" = คำถาม (เดิมบันทึกว่าโทรแล้ว)
   // (v1.0.3183) "ร่างข้อความแจ้งรถมาถึงแล้ว" (เดิมหาใบจองชื่อ "ร่างข้อความแจ้ง") · "ลูกค้าบอกว่าไปซื้อที่อื่นแล้ว" (เดิมจะปิดลูกค้าชื่อ "บอกว่า") → ร่างข้อความ
   if (r && (r.type === 'dlvmsg' || r.type === 'lost') && /^(?:ร่าง|เขียน|ข้อความ|บอกว่า|ลูกค้า|แจ้ง)/.test(String(r.q || '').replace(/\s+/g, ''))) return { type: 'draft', text: String(text || '').trim() }

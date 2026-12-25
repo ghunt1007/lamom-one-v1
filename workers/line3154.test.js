@@ -271,4 +271,11 @@ describe('v1.0.3178 LINE โทรแล้วอะไร / เทิร์น�
     const { extractThaiTime } = await import('./thaiClock.js')
     expect(extractThaiTime('สองทุ่มครึ่ง')?.time).toBe('20:30')
   })
+  it('v1.0.3190 วันที่แบบเดือนไทยใช้ได้กับทุกคำสั่ง (ทดลองขับ/เลื่อน/ลา)', () => {
+    expect(parseLineCommand('นัดทดลองขับ มาลี 28 ธ.ค. 10 โมง')).toMatchObject({ type: 'tdbook', q: 'มาลี', when: '28/12', time: '10:00' })
+    expect(parseLineCommand('เลื่อนนัด มาลี เป็น 2 ม.ค.')).toMatchObject({ type: 'apptchange', q: 'มาลี', when: '2/1' })
+    expect(parseLineCommand('ขอลาพักร้อน 2-3 ม.ค.')).toMatchObject({ type: 'leavereq', days: 2, leaveType: 'annual' })
+    expect(parseLineCommand('ขอลากิจ วันที่ 5 ม.ค.')).toMatchObject({ type: 'leavereq', days: 1 })
+    expect(parseLineCommand('ส่งมอบเดือน ธ.ค. กี่คัน').type).toBe('dlvmonth')
+  })
 })
