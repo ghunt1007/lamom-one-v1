@@ -1819,6 +1819,9 @@ async function handleLineWebhook(request, env, cors) {
         } catch { reply = '⚠️ ดึงข้อมูลลงเวลาไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((await readSalesTarget(env, accessToken, userId))?.name) reply = '🕘 ข้อมูลลงเวลาของพนักงานดูได้เฉพาะเจ้าของ — ดูของตัวเองได้ที่หน้า "ลงเวลา" ในแอป'
       else otherMessage = true
+    } else if (cmd.type === 'multicmd') {
+      // (v1.0.3188) หลายคำสั่งในข้อความเดียว (นัด/จอง/hot คนละคน) — เดิมรวมเป็นคำสั่งเดียวชื่อเพี้ยน → ขอให้ส่งทีละข้อความ ไม่บันทึกอะไรผิด
+      reply = `📋 ข้อความนี้มี ${cmd.lines.length} คำสั่ง — ส่งทีละข้อความนะครับ จะได้บันทึกถูกคน\n${cmd.lines.slice(0, 6).map(l => '• ' + l.slice(0, 50)).join('\n')}\n💡 ผลโทรหลายคน ("มาลี โทรแล้ว" / "สมพร ไม่รับสาย") ส่งรวมกันได้`
     } else if (cmd.type === 'draft') {
       // (v1.0.2868) ✍️ AI ร่างข้อความ — ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น (เซลส์: ใช้ข้อมูลลูกค้าของตัวเอง)
       const me = await readSalesTarget(env, accessToken, userId)
@@ -2740,6 +2743,11 @@ export function parseLineCommand(text) {
     }
     if (m && r && (LINE_WRITE_TYPES.has(r.type) || r.type === 'dlvmsg') && new RegExp(`^${m[1]}`).test(String(r.q || r.words?.[0] || '').replace(/\s+/g, ''))) return { type: 'none' } } // "หัวหน้าบอกว่าจองแล้ว"
   if (r && r.type === 'lost' && /^ปิด(?:การขาย)?\s*\S/.test(String(r.q || ''))) r.q = String(r.q).replace(/^ปิด(?:การขาย)?\s*/, '') // "ปิดมาลี ซื้อที่อื่นแล้ว"
+  // (v1.0.3188) "นัด มาลี พรุ่งนี้ 10 โมง\nนัด สมพร ศุกร์ 14:00" / "มาลีจองแล้ว\nสมพรขอคิดก่อน" — หลายคำสั่งปนกัน เดิมรวมเป็นคำสั่งเดียว (นัดลูกค้าชื่อ "มาลี พรุ่งนี้ 10 โมง นัด สมพร")
+  if (r && r.type !== 'callbatch' && LINE_WRITE_TYPES.has(r.type) && /\n/.test(String(text || '').trim())) {
+    const lines = String(text || '').split(/\r?\n/).map(x => x.replace(/^\s*(?:[-•*·]|\d{1,2}[.)])\s*/, '').trim()).filter(Boolean)
+    if (lines.length >= 2 && lines.length <= 15 && lines.filter(l => LINE_WRITE_TYPES.has(parseLineCommandRaw(l)?.type) || parseLineCommandRaw(l)?.type === 'temp').length >= 2) return { type: 'multicmd', lines }
+  }
   return lineFillerCommand(r) ? { type: 'none' } : r
 }
 function parseLineCommandRaw(text) {

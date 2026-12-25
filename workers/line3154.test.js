@@ -256,4 +256,12 @@ describe('v1.0.3178 LINE โทรแล้วอะไร / เทิร์น�
     expect(parseLineCommand('มาลีโทรมา')).toMatchObject({ type: 'touch', q: 'มาลี' })
     expect(parseLineCommand('แจ้งผู้จัดการว่ารถเสีย')).toMatchObject({ type: 'urgent' })
   })
+  it('v1.0.3188 หลายคำสั่งในข้อความเดียว → ขอให้ส่งทีละข้อความ (ไม่รวมเป็นคำสั่งชื่อเพี้ยน)', () => {
+    expect(parseLineCommand('นัด มาลี พรุ่งนี้ 10 โมง\nนัด สมพร ศุกร์ 14:00')).toMatchObject({ type: 'multicmd' })
+    expect(parseLineCommand('มาลีจองแล้ว\nสมพรขอคิดก่อน')).toMatchObject({ type: 'multicmd' })
+    expect(parseLineCommand('มาลี โทรแล้ว\nสมพร ไม่รับสาย').type).toBe('callbatch')
+    expect(parseLineCommand('ขอลากิจ พรุ่งนี้\nไปธุระที่อำเภอ').type).toBe('leavereq')
+    expect(parseLineCommand('นัด มาลี พรุ่งนี้ 10 โมง\nดูรถ ATTO 3').type).toBe('tdbook')
+    expect(parseLineCommand('มาลี โทรแล้ว สนใจ SEAL\nนัด ศุกร์ 10 โมง').type).toBe('touch')
+  })
 })
