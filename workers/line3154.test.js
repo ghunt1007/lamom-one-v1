@@ -75,3 +75,11 @@ describe('v1.0.3159 LINE หัวหน้าทีม', () => {
     expect(parseLineCommand('ใครดูแลมาลี')).toEqual({ type: 'find', q: 'มาลี' })
   })
 })
+
+describe('v1.0.3160 LINE พิมพ์เร็ว', () => {
+  it('แก้คำแล้วแยกคำสั่งใหม่', () => {
+    expect(parseLineCommand('ยอดวันนี้เปนไง')).toEqual({ type: 'report' })
+    expect(parseLineCommand('นัดพรุ่งนี้มีไรบ้าง')).toMatchObject({ type: 'ops', kind: 'apptday' })
+    expect(parseLineCommand('how many cars sold this month')).toEqual({ type: 'mystats' })
+  })
+})
