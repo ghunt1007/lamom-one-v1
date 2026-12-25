@@ -283,3 +283,18 @@ describe('v1.0.3164 เจ้าของร้าน: เทียบลีด 
     expect(normalizeQuery('ยอดขายเฉลี่ยต่อเดือน')).toBe('ปีนี้ขายได้กี่คัน')
   })
 })
+
+describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
+  it('คำถามไฟแนนซ์', () => {
+    expect(normalizeQuery('ไฟแนนซ์ที่รอผล')).toBe('ลูกค้าที่รอไฟแนนซ์')
+    expect(normalizeQuery('ไฟแนนซ์ที่ค้างนานเกิน 7 วัน')).toBe('รอไฟแนนซ์นานเกิน 7 วัน')
+    expect(normalizeQuery('ไฟแนนซ์ไม่ผ่านเดือนนี้')).toBe('ไฟแนนซ์ไม่ผ่านใครบ้าง')
+    expect(ask('อัตราอนุมัติไฟแนนซ์')).toEqual({ kind: 'finbank' })
+    expect(normalizeQuery('ลูกค้าอาชีพอิสระยื่นไฟแนนซ์ได้ไหม')).toBe('เอกสารไฟแนนซ์อาชีพอิสระ')
+    expect(ask('เคสที่ต้องหาคนค้ำ')).toMatchObject({ kind: 'condfin' })
+  })
+  it('ไตรมาสนี้เป็นยังไง = ยอดไตรมาส', () => {
+    expect(normalizeQuery('ไตรมาสนี้เป็นยังไง')).toBe('ยอดไตรมาสนี้')
+    expect(normalizeQuery('ปีนี้เป็นไงบ้าง')).toBe('ยอดปีนี้')
+  })
+})
