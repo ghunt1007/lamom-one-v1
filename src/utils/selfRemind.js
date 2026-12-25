@@ -35,6 +35,7 @@ export function parseSelfRemind(text = '', today = '', now = new Date()) {
   }
   const title = s.replace(/\s+/g, ' ').trim().replace(FILL, '').replace(/\s*(?:ตอน|เวลา|ภายใน|ก่อน|วันที่|ใน)$/, '').trim()
   if (title.length < 3 || /^ลูกค้า/.test(title) || CALL.test(title)) return null
+  if (/^(?:แล้ว|ยัง|บ้าง|มีใคร|ใครบ้าง|กี่\S*|อะไร(?:บ้าง)?|เท่าไหร่|ไหม|มั้ย)$/.test(title)) return null // (v1.0.3175) "เตือนพรุ่งนี้ยัง" = คำถาม ไม่ใช่เรื่องที่ต้องเตือน
   return { title: title.slice(0, 120), date, time }
 }
 

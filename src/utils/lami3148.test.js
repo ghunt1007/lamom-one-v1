@@ -324,4 +324,10 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(r.n).toBe(1)
     expect(r.text).toContain('ทดลองขับ SEAL 90 วันล่าสุด — 1 ราย')
   })
+  it('v1.0.3175 เตือนพรุ่งนี้ยัง ไม่ใช่ตั้งเตือน', async () => {
+    const { parseSelfRemind } = await import('./selfRemind.js')
+    expect(parseSelfRemind('เตือนพรุ่งนี้ยัง', '2026-12-26')).toBeNull()
+    expect(parseSelfRemind('เตือนวันนี้แล้ว', '2026-12-26')).toBeNull()
+    expect(parseSelfRemind('เตือนพรุ่งนี้ส่งเอกสารไฟแนนซ์', '2026-12-26')).toMatchObject({ date: '2026-12-27' })
+  })
 })
