@@ -378,4 +378,9 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(templateDraft('ร่างข้อความเตือนเช็คระยะ', { model: 'SEAL' })).toContain('เช็คระยะ SEAL แล้ว')
     expect(isMsgAsk('ลูกค้าบอกว่าใครขาย')).toBe(false)
   })
+  it('v1.0.3185 มาลีถามว่า… / ตอบลูกค้าว่า… / ร่างข้อความ… ไม่ขึ้นการ์ดสั่งงาน', () => {
+    const cs = [{ id: 'c1', firstName: 'มาลี', lastName: 'ใจงาม' }]
+    for (const q of ['มาลีถามว่าจองแล้ว', 'มาลีถามว่าไม่สนใจแล้ว', 'ลูกค้าอยากรู้ว่ารถมาถึงแล้ว', 'ตอบลูกค้าว่าจองแล้ว', 'ร่างข้อความมาลีรอโปร']) expect(parseLamiCommand(q, cs, '2026-12-26'), q).toEqual([])
+    expect(parseLamiCommand('มาลีบอกว่าแพงไป', cs, '2026-12-26')[0]).toMatchObject({ kind: 'note' })
+  })
 })
