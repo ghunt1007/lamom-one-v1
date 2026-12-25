@@ -292,7 +292,7 @@ export function custAskLine(topic, { visits = null, c = {}, b = null, quotes = n
     const T = { scheduled: 'นัดไว้', confirmed: 'ลูกค้ายืนยันแล้ว', in_progress: 'กำลังขับ', done: 'ขับแล้ว', completed: 'ขับแล้ว', no_show: 'ไม่มา', noshow: 'ไม่มา', cancelled: 'ยกเลิก' }
     const RS = { hot: 'สนใจมาก', warm: 'สนใจ', cold: 'ยังไม่สนใจ' }
     const rows = (drives || []).filter(x => x && !x.deleted && day(x.date)).sort((x, y) => (day(y.date) + (y.time || '')).localeCompare(day(x.date) + (x.time || ''))).slice(0, 3)
-    return rows.length ? rows.map(x => `🚗 ${T[x.status] || 'ทดลองขับ'} ${x.model || ''} ${dmy(day(x.date))}${x.time ? ` ${x.time} น.` : ''}${x.result ? ` · ผล: ${RS[x.result] || x.result}` : ''}`.replace(/ {2,}/g, ' ')).join('\n') : `🚗 ยังไม่เคยทดลองขับ — นัดได้เลย พิมพ์: นัดทดลองขับ ${c.firstName || ''} พรุ่งนี้ 10:00`
+    return rows.length ? rows.map(x => `🚗 ${['scheduled', 'confirmed'].includes(x.status) && today && day(x.date) < today ? 'นัดไว้ (เลยวันแล้ว ยังไม่ได้บันทึกว่ามาไหม)' : T[x.status] || 'ทดลองขับ'} ${x.model || ''} ${dmy(day(x.date))}${x.time ? ` ${x.time} น.` : ''}${x.result ? ` · ผล: ${RS[x.result] || x.result}` : ''}`.replace(/ {2,}/g, ' ')).join('\n') : `🚗 ยังไม่เคยทดลองขับ — นัดได้เลย พิมพ์: นัดทดลองขับ ${c.firstName || ''} พรุ่งนี้ 10:00`
   }
   if (topic === 'visits') {
     if (!visits) return ''

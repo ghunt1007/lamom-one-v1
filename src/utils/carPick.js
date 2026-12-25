@@ -151,6 +151,8 @@ const RANKS = [
 export function parseRankPick(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '')
   if (s.length < 6 || s.length > 70 || /ลูกค้า|ลีด|ใบจอง|ส่งมอบ|ขายดี|ยอด|สต็อก|สต๊อก|โปร|ผ่อน|ดาวน์|กำไร|ดอกเบี้ย|ดอก\s*(?:ถูก|ต่ำ)|ไฟแนนซ์/.test(s)) return null
+  // (v1.0.3122) "รถไฟฟ้าวิ่งได้กี่กิโล" / "แต่ละรุ่นวิ่งได้กี่กิโล" ไม่ระบุรุ่น → ทุกรุ่นที่ขาย ไกลสุดก่อน
+  if (/^(?:รถ\s*(?:ไฟฟ้า|ev|อีวี)?|แต่ละรุ่น|ทุกรุ่น)\s*(?:แต่ละรุ่น|ทุกรุ่น|ของเรา|ที่ขาย)?\s*วิ่ง(?:ได้)?\s*(?:จริง)?\s*(?:กี่\s*(?:กิโล|กม)|ไกล(?:แค่ไหน|เท่าไหร่))/i.test(s)) return { by: 'range', all: /ทุกยี่ห้อ|ในตลาด/.test(s), fuel: null, list: true }
   if (!/(?:รุ่น|คัน|ตัว|รถ|ยี่ห้อ)\s*(?:ไหน|อะไร|ที่)|อันดับ|^รถ/.test(s) || !/สุด|ที่สุด|มากสุด|อันดับ/.test(s)) return null
   const r = RANKS.find(([, re]) => re.test(s))
   if (!r) return null
@@ -171,7 +173,7 @@ export function rankPick(spec, vehicles = [], { dealerRank = () => 99, dealerCou
   }).sort((a, b) => dir === 'asc' ? a.n - b.n : b.n - a.n)
   const scope = spec.all ? 'ทุกยี่ห้อในฐานข้อมูล' : 'รุ่นที่โชว์รูมขาย'
   if (!rows.length) return { text: `🔎 ยังไม่มีข้อมูลพอจัดอันดับ "${label}" (${scope})`, next: [], top: [] }
-  const top = rows.slice(0, 5)
+  const top = rows.slice(0, spec.list ? 12 : 5)
   const lines = [`🏁 ${label} — ${scope}${spec.fuel ? ' · ' + (FUEL_WORD[spec.fuel[0]] || spec.fuel.join('/')) : ''}`,
     ...top.map((g, i) => `${i + 1}. ${carLabel(g.brand, g.model)}${g.best.variant ? ' ' + g.best.variant : ''} — ${fmt(g.n)}${spec.by !== 'cheap' && spec.by !== 'dear' && g.best.price ? ` · ${baht(g.best.price)}` : ''}`),
     'ℹ️ จากฐานข้อมูลรถในระบบ ตรวจกับใบราคา/สเปกล่าสุดก่อนยืนยันกับลูกค้า']
