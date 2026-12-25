@@ -22,3 +22,10 @@ describe('warning questions (v1.0.3092)', () => {
     expect(warningsText([], '2026-12-25')).toContain('ไม่มี')
   })
 })
+import { warningLetterBody } from './hrDocs.js'
+describe('warningLetterBody (v1.0.3093)', () => {
+  it('escapes and shows until', () => {
+    const h = warningLetterBody({ org: { name: 'บริษัท ทดสอบ' }, r: { staff: '<b>วิภา</b>', reason: 'มาสาย', levelLabel: 'ใบเตือนครั้งที่ 1', date: '2026-10-27', until: '2027-10-26' } })
+    expect(h).toContain('&lt;b&gt;วิภา'); expect(h).toContain('26 ตุลาคม 2570'); expect(h).toContain('27 ตุลาคม 2569'); expect(h).toContain('119 (4)')
+  })
+})
