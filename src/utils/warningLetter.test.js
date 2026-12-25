@@ -131,3 +131,9 @@ describe('owed down + seller no delivery (v1.0.3101)', () => {
     expect(t).toContain('ยังไม่ได้ส่งมอบ 1 คน'); expect(t).toContain('กมล — ใบจองค้างส่งมอบ 1 ใบ'); expect(t).toContain('ส่งมอบแล้ว: วิภา 1')
   })
 })
+describe('owed gifts + 1-year (v1.0.3102)', () => {
+  it('routes', () => {
+    expect(parseOpsSpec('ใครยังไม่ได้รับของแถม')?.kind).toBe('owed')
+    expect(parseOpsSpec('ลูกค้าครบ 1 ปีหลังซื้อ')?.kind).toBe('anniv')
+  })
+})
