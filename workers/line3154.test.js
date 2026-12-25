@@ -144,3 +144,12 @@ describe('v1.0.3168 LINE คำขอรออนุมัติ', () => {
     expect(parseLineCommand('ใครทำ OT เยอะสุดเดือนนี้')).toMatchObject({ type: 'otsum' })
   })
 })
+
+describe('v1.0.3169 LINE ลีด', () => {
+  it('ลีดใหม่วันนี้ / ไม่มีเบอร์ / ไม่รับสาย', () => {
+    expect(parseLineCommand('ลีดวันนี้กี่คน')).toMatchObject({ type: 'ops', kind: 'newcust' })
+    expect(parseLineCommand('ลีดที่ไม่มีเบอร์')).toMatchObject({ type: 'ops', kind: 'nophone' })
+    expect(parseLineCommand('ลีดที่ไม่รับสาย')).toMatchObject({ type: 'ops', kind: 'noanswer' })
+    expect(parseLineCommand('ลีดใหม่ สมชาย 0812345678').type).not.toBe('ops')
+  })
+})

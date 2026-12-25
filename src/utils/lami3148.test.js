@@ -311,4 +311,8 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(ask('คำขอที่รอฉันอนุมัติ')).toMatchObject({ kind: 'approvals' })
     expect(ask('ใครทำ OT เยอะสุดเดือนนี้')).toMatchObject({ kind: 'otsum' })
   })
+  it('v1.0.3169 ลีดไม่รับสาย · ลีดเปลี่ยนเป็นลูกค้า', () => {
+    expect(ask('ลีดที่ไม่รับสาย')).toMatchObject({ kind: 'noanswer' })
+    expect(ask('ลีดเปลี่ยนเป็นลูกค้าเดือนนี้')).toMatchObject({ kind: 'closerate' })
+  })
 })
