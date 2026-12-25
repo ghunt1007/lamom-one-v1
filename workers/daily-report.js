@@ -2695,7 +2695,23 @@ export function parseCallBatch(text) {
 }
 
 let rewriteDepth = 0 // (v1.0.2928) กันประโยคที่แปลงวนกันเอง
+// (v1.0.3174) คำสั่งที่บันทึกข้อมูล แต่ "ชื่อ/เรื่อง" เป็นแค่คำถาม/คำวัน ("ขอลาวันนี้กี่ราย" · "เตือนพรุ่งนี้ยัง" · "ส่งใบเสนอวันนี้แล้ว" · "ยื่นไฟแนนซ์เดือนนี้")
+// = คำถาม ไม่ใช่คำสั่ง → ไม่ทำอะไร (เดิมยื่นใบลาเหตุผล "กี่ราย" / ตั้งเตือนชื่อ "ยัง" / หาลูกค้าชื่อ "วันนี้")
+const LINE_WRITE_TYPES = new Set(['plan', 'tdbook', 'apptchange', 'leavereq', 'otreq', 'noanswer', 'quoteresult', 'withdrawlink', 'promocust', 'note', 'touch', 'remind', 'taskdone', 'tdresult', 'dlvset', 'finapply', 'findocsgot', 'apptarrive', 'paycust', 'giftset', 'setphone', 'setocc', 'setpref', 'reassign', 'discreq', 'claimreq', 'carchange', 'refund', 'interest', 'tradeinadd'])
+const FILLER_WORD = /^(?:หา|ติด|ไม่|ยัง|แล้ว|เท่าไหร่|เท่าไร|กี่\S*|มีใคร|ใคร(?:บ้าง)?|บ้าง|อะไร|ไหน|วันนี้|พรุ่งนี้|เมื่อวาน|มะรืน(?:นี้)?|สัปดาห์(?:นี้|หน้า)|อาทิตย์(?:นี้|หน้า)|เดือน(?:นี้|หน้า))(?:\s*(?:เท่าไหร่|เท่าไร|ยัง|แล้ว|บ้าง|มีใคร|ใครบ้าง|กี่\S*))?$/
+export function lineFillerCommand(r) {
+  if (!r || !LINE_WRITE_TYPES.has(r.type)) return false
+  const v = String(r.type === 'leavereq' || r.type === 'otreq' ? (r.reason || '') : r.type === 'remind' ? (r.title || '') : r.type === 'note' ? ((r.words || [])[0] || '') : (r.q || '')).trim()
+  if (!v) return false
+  if (FILLER_WORD.test(v)) return true
+  // "ทีมเลื่อนนัดพรุ่งนี้" · "เซลส์โทรแล้ว" · "ลูกค้าที่ทดลองขับวันนี้" → คำรวม ไม่ใช่ชื่อลูกค้า
+  return !['leavereq', 'otreq', 'remind'].includes(r.type) && /^(?:(?:ทีม|เซลส์|เซลล์|เซล|ลูกค้า|ใคร|ลีด|ใบจอง|ใบเสนอ|รถ|ทุกคน|ทั้งหมด)(?:ที่)?(?:ติด)?(?:\s+(?:วันนี้|พรุ่งนี้|เมื่อวาน))?|(?:ฉัน|ผม|หนู|เรา)(?:ไม่|\s+(?:วันนี้|พรุ่งนี้|เมื่อวาน))?|คน(?:ที่|ไหน)?|ที่(?:ไม่)?)$/.test(v)
+}
 export function parseLineCommand(text) {
+  const r = parseLineCommandRaw(text)
+  return lineFillerCommand(r) ? { type: 'none' } : r
+}
+function parseLineCommandRaw(text) {
   // (v1.0.1963) ตัดคำลงท้ายสุภาพ ("…ครับ" / "…ค่ะ") ก่อนแยกคำสั่ง — เดิม "ขอส่วนลด วิภา S07 20000 ครับ" ไม่เข้าใจ
   // ข้อความที่ส่งต่อให้คนอื่น/บันทึกไว้ (แจ้งฝ่าย ด่วน ประกาศ ลีดใหม่ จด) ใช้ข้อความเดิมทั้งหมด
   { const o = String(text || '').trim(), f = nameJoinFix(o, { line: true }); if (f !== o && /^(?:จด|ลีดใหม่|แจ้งผู้จัดการ)\s/.test(f)) return parseLineCommand(f) } // (v1.0.2913)
