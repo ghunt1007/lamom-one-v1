@@ -67,6 +67,7 @@ const RULES = [
   R(`(?:ไฟแนนซ์|ธนาคาร|แบงก์)\\s*โอน(?:เงิน)?\\s*(?:ค่ารถ)?\\s*(?:ของ)?\\s*${LAZY}\\s*(?:มา|เข้า)?\\s*${YET}`, 'finpaid'),
   R(`(?:เงิน)?ค่ารถ\\s*(?:ของ)?\\s*${LAZY}\\s*(?:ไฟแนนซ์)?\\s*(?:โอน|เข้า)(?:มา|เข้า)?\\s*${YET}`, 'finpaid'),
   R(`(?:รถ)?${LAZY}\\s*(?:สั่ง|ซื้อ|ได้|เอา|ติด|แต่ง|มี)\\s*(?:ของแต่ง|ชุดแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)?)\\s*(?:อะไร)?\\s*(?:ไป|ไว้|บ้าง|${YET})*`, 'gift'),
+  R(`(?:รถ)?${LAZY}\\s*(?:เข้า)?\\s*(?:เช็ค|เช็ก|ตรวจ)?\\s*(?:ระยะ|ศูนย์|เซอร์วิส|ซ่อม)\\s*(?:ครั้ง)?\\s*(?:ล่าสุด|ครั้งที่แล้ว|ครั้งก่อน|รอบที่แล้ว)\\s*(?:เมื่อไหร่|เมื่อไร|วันไหน|วันที่เท่าไหร่|ตอนไหน|กี่โล|ทำอะไร)?`, 'svclast'), // (v1.0.3126)
   R(`(?:รถ)?${LAZY}\\s*(?:ต้อง|ถึง|ครบ|ถึงรอบ|จะ|นัด)*\\s*(?:เข้า)?\\s*(?:เช็ค|เช็ก|ตรวจ)?\\s*(?:ระยะ|ศูนย์|เซอร์วิส)\\s*(?:ครั้งหน้า|ครั้งต่อไป|รอบหน้า|อีกที)?\\s*${WHEN}`, 'service'), // (v1.0.2925)
   R(`รถ(?:ของ)?\\s*${LAZY}\\s*(?:ได้)?\\s*(?:ติด|เคลือบ|ลง)\\s*(?:ฟิล์ม|แก้ว|เซรามิก|ของแต่ง|กล้อง)\\s*${YET}`, 'gift'),
   R(`${LAZY}\\s*(?:ยื่น|ส่ง)\\s*(?:ไฟแนนซ์|เคส)?\\s*(?:ไป)?\\s*(?:กี่|ที่|ธนาคาร|แบงก์)\\s*(?:ที่|ไหน|ธนาคาร|แบงก์|ราย)?(?:บ้าง|แล้ว)*`, 'fin'),
@@ -306,6 +307,12 @@ export function custAskLine(topic, { visits = null, c = {}, b = null, quotes = n
   if (topic === 'quote') return quotes == null ? '' : quoteStatusLine(quotes) || '🧾 ยังไม่เคยทำใบเสนอราคา'
   if (topic === 'discreq') return negLine(neg) || `💰 ยังไม่มีคำขอส่วนลดของลูกค้าคนนี้ — ขอได้ พิมพ์ "ขอส่วนลด ${String(c.firstName || 'ชื่อ').trim()} 10000"`
   if (topic === 'rival') return rivalText ? `🥊 ${rivalText.replace(/^🥊\s*/, '')}` : '🥊 ยังไม่มีใบเสนอร้านอื่นของลูกค้าคนนี้ — ถ่ายรูปใบเสนอที่ลูกค้าได้มา โยนให้ AI อ่าน ระบบเทียบราคาให้'
+  if (topic === 'svclast') { // (v1.0.3126) เข้าศูนย์ครั้งล่าสุด = นัดที่ผ่านมาแล้ว (ไม่นับยกเลิก/ไม่มา) ของลูกค้าคนนี้
+    const tel = v => String(v || '').replace(/\D/g, '').slice(-9), nm = [c.firstName, c.lastName].filter(Boolean).join(' ').trim(), me = tel(c.phone || bk?.phone)
+    const a = (appts || []).filter(x => x && !x.deleted && !['cancelled', 'noshow', 'no_show'].includes(x.status) && day(x.date) && day(x.date) <= today && (x.customerId ? x.customerId === c.id : (me.length === 9 && tel(x.phone) === me) || (!tel(x.phone) && nm && String(x.custName || '').trim() === nm))).sort((x, y) => day(y.date).localeCompare(day(x.date)))[0]
+    const nx = careDueItems({ reminders: reminders || [] }, c.phone || bk?.phone, today, dmy)[0]?.text
+    return [a ? `🛠 เข้าศูนย์ล่าสุด ${dmy(day(a.date))}${a.type ? ` · ${a.type}` : ''}${a.plate ? ` · ${a.plate}` : ''}` : '🛠 ยังไม่มีประวัติเข้าศูนย์ของลูกค้าคนนี้ในระบบ', nx || ''].filter(Boolean).join('\n')
+  }
   if (topic === 'service') { // (v1.0.2942) นัดศูนย์ที่จะถึง (จากใบนัดที่โยนให้ AI หรือจองในแอป) มาก่อนรอบเช็คระยะ
     const tel = v => String(v || '').replace(/\D/g, '').slice(-9), nm = [c.firstName, c.lastName].filter(Boolean).join(' ').trim(), me = tel(c.phone || bk?.phone)
     const a = (appts || []).filter(x => x && !x.deleted && !['cancelled', 'noshow', 'no_show', 'done'].includes(x.status) && day(x.date) >= today && (x.customerId ? x.customerId === c.id : (me.length === 9 && tel(x.phone) === me) || (!tel(x.phone) && nm && String(x.custName || '').trim() === nm))).sort((x, y) => day(x.date).localeCompare(day(y.date)))[0]

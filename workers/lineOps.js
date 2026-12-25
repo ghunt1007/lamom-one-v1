@@ -183,6 +183,7 @@ export const LINE_OPS = {
   parts: { cols: { parts: null }, run: d => oq.partsLowAnswer(d.parts) },
   pdi: { cols: { pdi: null }, run: (d, o, today) => oq.pdiAnswer(d.pdi, { today }) },
   jobready: { cols: { job_cards: null }, run: (d, o, today) => oq.jobReadyAnswer(d.job_cards, { today }) },
+  service: { cols: { job_cards: null, service_appointments: null }, run: (d, o, today) => oq.serviceAnswer(d.service_appointments, d.job_cards, { today, day: o.day || 'today', parts: !!o.parts, slow: !!o.slow }) }, // (v1.0.3126) เฉพาะที่ type service ไม่รับ (slow)
   servicetop: { cols: { job_cards: null }, run: (d, o, today) => oq.serviceTopAnswer(d.job_cards, { today, by: o.by, free: !!o.free }) },
   floorplan: { cols: { floor_plan: null }, ownerOnly: true, run: (d, o, today) => oq.floorPlanAnswer(d.floor_plan, { today }) },
   petty: { cols: { petty_cash: null }, ownerOnly: true, run: (d, o, today) => oq.pettyAnswer(d.petty_cash, { today }) },
