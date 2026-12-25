@@ -19,7 +19,7 @@ import { insOfferAnswer } from '../src/utils/insOffer.js'
 import { carQueueAnswer } from '../src/utils/carQueue.js'
 import { reviewAskAnswer } from '../src/utils/reviewAsk.js'
 import { custWorkAnswer } from '../src/utils/custWork.js'
-import { stockCountAnswer, demoCarAnswer } from '../src/utils/stockCountAsk.js'
+import { stockCountAnswer, demoCarAnswer, demoFleetAnswer } from '../src/utils/stockCountAsk.js'
 import { bookingTargets, bookingListIntro, bookingListCommands } from '../src/utils/bookingQuestions.js'
 import * as more from '../src/utils/moreAsk.js'
 import { pickVehicle } from '../src/utils/quoteCopy.js'
@@ -138,6 +138,7 @@ export const LINE_OPS = {
   reviewask: { cols: { ...C, ...B, complaints: null, company_profile: null }, run: (d, o) => reviewAskAnswer(o, d) }, // (v1.0.2936)
   custwork: { cols: { ...C, ...B, insurance_claims: null, complaints: null, service_appointments: null, job_cards: null, pdi: null, vehicle_warranties: null }, run: (d, o, today) => custWorkAnswer(o, d, today) }, // (v1.0.2932)
   democar: { cols: { vehicles: null }, run: d => demoCarAnswer(d.vehicles) },
+  demofleet: { cols: { demo_fleet: null }, run: (d, o, today) => demoFleetAnswer(d.demo_fleet, { today }) }, // (v1.0.3117)
   stockcount: { cols: { stock_audits: null }, limit: { stock_audits: 200 }, run: (d, o, today) => stockCountAnswer(d.stock_audits, today) },
   topcolor: { cols: { bookings: null }, run: (d, o, today) => oq.topColorAnswer(d.bookings, { today, period: o.period }) },
   topmodel: { cols: { bookings: null }, run: (d, o, today) => oq.topModelAnswer(d.bookings, { today, period: o.period }) },
