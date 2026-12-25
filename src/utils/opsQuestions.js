@@ -89,7 +89,7 @@ export function myLinkAnswer({ uid = '', name = '', url = '' } = {}) {
   return { n: 1, text: `🔗 ลิงก์ฟอร์มลงทะเบียนของ ${name || 'คุณ'}\n${url}\n\nลูกค้ากรอกผ่านลิงก์นี้ ลีดจะเข้าชื่อคุณอัตโนมัติ · กด 📋 คัดลอก แล้วส่งทาง LINE/SMS ได้เลย · ดู QR ได้ที่หน้า My Day`, copy: url }
 }
 // (v1.0.1540) สรุปเงินเดือนของเดือน — นับจาก payroll_records ที่บันทึกในหน้าเงินเดือนเท่านั้น (ไม่เดาตัวเลข)
-export function payrollAnswer(records = [], { month = '', label = 'เดือนนี้' } = {}) {
+export function payrollAnswer(records = [], { month = '', label = 'เดือนนี้', focus = '' } = {}) {
   const rows = (records || []).filter(r => r && !r.deleted && (!month || r.month === month))
   // (v1.0.3020) ตรงกับหน้าเงินเดือน: หักวันลา/วันไม่ได้ทำงาน + งวดเงินกู้ · บวกเงินเบิกคืน
   const net = r => (Number(r.base) || 0) + (Number(r.ot) || 0) + (Number(r.allowance) || 0) - (Number(r.deduction) || 0) - (Number(r.deductions) || 0) - (Number(r.loan) || 0) - (Number(r.ssf) || 0) + (Number(r.reimburse) || 0)
@@ -97,6 +97,14 @@ export function payrollAnswer(records = [], { month = '', label = 'เดือ�
   const paid = rows.filter(r => r.status === 'paid'), pend = rows.filter(r => r.status !== 'paid')
   const sum = a => a.reduce((t, r) => t + net(r), 0)
   const fmt = n => '฿' + Math.round(n).toLocaleString('th-TH')
+  // (v1.0.3099) "ประกันสังคมเดือนนี้เท่าไหร่" / "ภาษีหัก ณ ที่จ่ายเดือนนี้" → ยอดนำส่ง (deduction = ภาษีหัก ณ ที่จ่าย, ssf = ส่วนลูกจ้าง · นายจ้างสมทบเท่ากัน)
+  if (focus) {
+    const ssf = rows.reduce((t, r) => t + (Number(r.ssf) || 0), 0), tax = rows.reduce((t, r) => t + (Number(r.deduction) || 0), 0)
+    const lines = focus === 'sso'
+      ? [`🛡 ประกันสังคม${label}: ลูกจ้าง ${fmt(ssf)} + นายจ้าง ${fmt(ssf)} = นำส่ง ${fmt(ssf * 2)} · ${rows.filter(r => Number(r.ssf) > 0).length} คน`, '📅 ยื่น สปส.1-10 และนำส่งภายในวันที่ 15 ของเดือนถัดไป']
+      : [`🧾 ภาษีหัก ณ ที่จ่ายเงินเดือน${label} (ภ.ง.ด.1): ${fmt(tax)} · ${rows.filter(r => Number(r.deduction) > 0).length} คน`, '📅 ยื่นภายในวันที่ 7 ของเดือนถัดไป (ยื่นออนไลน์ได้ถึงวันที่ 15)']
+    return { n: rows.length, text: [...lines, `ℹ️ จากหน้าเงินเดือน ${rows.length} คนที่บันทึกแล้ว${rows.some(r => r.status !== 'paid') ? ' (บางคนยังไม่กดจ่าย ยอดอาจเปลี่ยน)' : ''} · ไฟล์ยื่นกดได้ที่หน้าเงินเดือน`].join('\n') }
+  }
   return { n: rows.length, text: [`💳 เงินเดือน${label} (สุทธิ) ${fmt(sum(rows))} · ${rows.length} คน`,
     `✅ จ่ายแล้ว ${paid.length} คน${paid.length ? ' ' + fmt(sum(paid)) : ''}`,
     `⏳ ยังไม่จ่าย ${pend.length} คน${pend.length ? ' ' + fmt(sum(pend)) + ' — ' + pend.slice(0, 8).map(r => r.staffName || '—').join(', ') + (pend.length > 8 ? ` และอีก ${pend.length - 8} คน` : '') : ''}`,
@@ -282,6 +290,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1537) "ลิงก์ฟอร์มลงทะเบียนของฉัน" / "QR ลีดของฉัน" → ลิงก์ฟอร์มลีดส่วนตัว (ลีดเข้าชื่อเซลส์คนนี้)
   if (isMyLinkQuestion(s)) return { kind: 'mylink' }
   // (v1.0.1540) "เงินเดือนเดือนนี้รวมเท่าไหร่" / "เงินเดือนค้างจ่ายกี่คน" → สรุปจากหน้าเงินเดือน (เฉพาะเจ้าของ/ผู้จัดการ/การเงิน)
+  if (/ประกันสังคม|สปส|ภาษีหัก\s*ณ\s*ที่จ่าย|ภาษีเงินเดือน|ภ\.?ง\.?ด\.?\s*1(?!\s*ก)/.test(s) && /เท่าไหร่|เท่าไร|กี่บาท|ยอด|รวม|ต้องจ่าย|ต้องนำส่ง|นำส่งเท่า|จ่ายเท่า/.test(s) && !/แจ้งเข้า|แจ้งออก|ใคร|ของ\s*(?:ฉัน|ผม|หนู|เรา)|อัตรา|เพดาน|กี่\s*%|เปอร์เซ็นต์|เมื่อไหร่|เมื่อไร|วันไหน|ยื่นยังไง|ลูกค้า/.test(s)) return { kind: 'payroll', prev: /เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s), focus: /ประกันสังคม|สปส/.test(s) ? 'sso' : 'tax' } // (v1.0.3099)
   if (/เงินเดือน/.test(s) && /รวม|เท่าไหร่|เท่าไร|กี่|จ่าย|ค้าง|ยัง|สรุป/.test(s) && !/ของ\s*(?:ฉัน|ผม|หนู|เรา|ตัวเอง)|ขึ้น|ปรับ|สลิป|ลา|เป็น\s*เงินเดือน|ยอด\s*(?:ขาย|จอง)/.test(s)) return { kind: 'payroll', prev: /เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s) }
   // (v1.0.1545) "ใครควรโทรหลังส่งมอบ" / "ลูกค้าส่งมอบแล้วยังไม่โทรหลังขาย" → นัดดูแลหลังการขายที่ถึงกำหนด
   if (/หลัง\s*(?:ส่งมอบ|ขาย|การขาย|รับรถ)/.test(s) && /โทร|ติดตาม|ดูแล|นัด|ใคร|ยังไม่/.test(s) && !/กี่คัน|ยอด/.test(s)) return { kind: 'aftersales' }

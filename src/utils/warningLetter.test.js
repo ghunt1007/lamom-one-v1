@@ -87,3 +87,21 @@ describe('tenure + nobookseller (v1.0.3098)', () => {
     expect(r.text.indexOf('กมล — 6 ปี')).toBeGreaterThan(0); expect(r.text).toContain('ใหม่ — ยังไม่ครบปี')
   })
 })
+import { payrollAnswer } from './opsQuestions.js'
+describe('payroll SSO/WHT focus (v1.0.3099)', () => {
+  it('routes + answers', () => {
+    expect(parseOpsSpec('ประกันสังคมเดือนนี้จ่ายเท่าไหร่')).toMatchObject({ kind: 'payroll', focus: 'sso' })
+    expect(parseOpsSpec('ภาษีหัก ณ ที่จ่ายเดือนนี้เท่าไหร่')).toMatchObject({ kind: 'payroll', focus: 'tax' })
+    expect(parseOpsSpec('ยอดภาษีเงินเดือนเดือนที่แล้ว')).toMatchObject({ kind: 'payroll', focus: 'tax', prev: true })
+    expect(parseOpsSpec('ใครยังไม่ได้แจ้งเข้าประกันสังคม')?.focus).toBeUndefined()
+    expect(parseOpsSpec('ประกันสังคมยื่นเมื่อไหร่')?.focus).toBeUndefined()
+    const recs = [{ month: '2026-12', ssf: 750, deduction: 450, status: 'paid' }, { month: '2026-12', ssf: 875, deduction: 0, status: 'pending' }]
+    const a = payrollAnswer(recs, { month: '2026-12', focus: 'sso' }).text
+    expect(a).toMatch(/ลูกจ้าง ฿1,625 \+ นายจ้าง ฿1,625 = นำส่ง ฿3,250 · 2 คน/); expect(a).toContain('ยอดอาจเปลี่ยน')
+    expect(payrollAnswer(recs, { month: '2026-12', focus: 'tax' }).text).toContain('(ภ.ง.ด.1): ฿450 · 1 คน')
+  })
+})
+import { normalizeQuery } from './queryNormalize.js'
+describe('SSO not read as car insurance (v1.0.3099)', () => {
+  it('keeps question', () => { expect(normalizeQuery('ประกันสังคมเดือนนี้จ่ายเท่าไหร่')).toBe('ประกันสังคมเดือนนี้จ่ายเท่าไหร่') })
+})

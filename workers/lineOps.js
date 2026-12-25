@@ -218,7 +218,7 @@ export const LINE_OPS = {
   payroll: { cols: { payroll_records: null }, ownerOnly: true, run: (d, o, today) => {
     const [y, m] = today.slice(0, 7).split('-').map(Number)
     const month = o.prev ? `${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, '0')}` : today.slice(0, 7)
-    return oq.payrollAnswer(d.payroll_records.filter(r => r.month === month), { month, label: o.prev ? 'เดือนก่อน' : 'เดือนนี้' })
+    return oq.payrollAnswer(d.payroll_records.filter(r => r.month === month), { month, label: o.prev ? 'เดือนก่อน' : 'เดือนนี้', focus: o.focus || '' })
   } },
   datacheck: { cols: { bookings: null, staff: null, users: null }, ownerOnly: true, run: (d, o, today) => oq.dataCheckAnswer(d.bookings, { today, knownNames: d.staff.length || d.users.length ? knownPeopleNames(d.staff, d.users) : null }) },
   eventbest: { cols: { marketing_events: null, customers: null, bookings: null, test_drives: null }, run: (d, o, today) => oq.eventBestAnswer(d.marketing_events, e => eventMetrics(e, { customers: d.customers, bookings: d.bookings, testDrives: d.test_drives }), { today }) },
