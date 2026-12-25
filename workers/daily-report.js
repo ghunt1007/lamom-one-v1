@@ -2709,6 +2709,8 @@ export function parseLineCommand(text) {
   // (v1.0.3163) "ลูกค้าเบอร์ซ้ำ" (เดิมค้นชื่อ "ซ้ำ") · "เล่มทะเบียนที่ยังไม่ได้รับ" (เดิมเข้าใจว่าลูกค้าไม่รับสาย)
   if (/^(?:ลูกค้า)?\s*(?:เบอร์|ชื่อ|ข้อมูล)\s*(?:โทร)?\s*ซ้ำ(?:กัน)?\s*(?:มีไหม|บ้าง|กี่คน)?$/.test(t)) return { type: 'ops', kind: 'dup', spec: {}, q: t }
   if (/^(?:เล่ม|เล่มทะเบียน|ป้ายขาว|ป้ายทะเบียน|ป้ายแดง)/.test(t) && /ยังไม่|ค้าง|รอ/.test(t)) { const o = parseOpsSpec(normalizeQuery(t)); if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}), ...(o.no ? { no: o.no } : {}) } }
+  // (v1.0.3166) "คู่แข่งหลักคือใคร" / "คู่แข่งให้ราคาเท่าไหร่" (เดิมค้นลูกค้าชื่อ "คู่แข่งหลัก") → ยี่ห้อคู่แข่งจากใบเสนอร้านอื่น/ลูกค้าที่เสีย
+  if (/^(?:คู่แข่ง|ร้านอื่น|ดีลเลอร์อื่น)/.test(t) && !/\n/.test(t)) { const o = parseOpsSpec(normalizeQuery(t)); if (o?.kind === 'rivalbrands') return { type: 'ops', kind: 'rivalbrands', spec: o, q: t } }
   // (v1.0.3160) พิมพ์เร็ว "ยอดวันนี้เปนไง" · "มีไรบ้าง" · เว้นวรรคทุกคำ → แก้คำแล้วแยกใหม่
   if (rewriteDepth < 4 && !/\n/.test(t)) { const q2 = quickTypos(t); if (q2 !== t) { rewriteDepth++; let c; try { c = parseLineCommand(q2) } finally { rewriteDepth-- } if (c && c.type !== 'none') return c } }
   // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
