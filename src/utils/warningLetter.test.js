@@ -147,3 +147,12 @@ import { isMyLeaveQuestion } from './leaveNotice.js'
 describe('my leave phrasing (v1.0.3109)', () => {
   it('matches', () => { for (const q of ['ฉันเหลือวันลาเท่าไหร่', 'ผมเหลือพักร้อนกี่วัน', 'หนูยังเหลือลาป่วยไหม']) expect(isMyLeaveQuestion(q), q).toBe(true); expect(isMyLeaveQuestion('ฉันเหลือลูกค้ากี่คน')).toBe(false) })
 })
+describe('my tenure (v1.0.3110)', () => {
+  it('asks + answers', () => {
+    expect(dutyAsk('ฉันทำงานมากี่ปี')).toEqual({ m: 'tenure', me: true })
+    expect(dutyAsk('อายุงานของผม')).toEqual({ m: 'tenure', me: true })
+    const t = dutyAnswer({ m: 'tenure', me: true }, { staff: [{ firstName: 'วิภา', startDate: '2024-03-01' }] }, '2026-12-25').text
+    expect(t).toContain('คุณทำงานมา 2 ปี 9 เดือน (เริ่ม 01/03/2567)'); expect(t).toContain('ครบ 3 ปี 01/03/2570')
+    expect(dutyAnswer({ m: 'tenure', me: true }, { staff: [] }, '2026-12-25').text).toContain('ยังไม่พบ')
+  })
+})

@@ -35,6 +35,8 @@ export function dutyAsk(q = '') {
   { const y = s.match(/^(?:เป้า(?:ขาย|ส่งมอบ|ร้าน)?(?:ทั้ง)?ปี(หน้า|25\d\d)|ปี(หน้า|25\d\d)(?:ทั้งปี)?(?:เป้า|ต้องขาย|ต้องส่งมอบ))(?:ทั้งปี)?(?:กี่คัน|เท่าไหร่|เท่าไร|ของร้าน|เท่าไร่)*$/)
     if (y) { const v = y[1] || y[2]; if (v === 'หน้า') return { m: 'ytarget', year: 'next' }; if (Number(v) - 543 > new Date(Date.now() + 7 * 3600e3).getUTCFullYear()) return { m: 'ytarget', year: Number(v) - 543 } } } // ปีนี้/ปีก่อน = สรุปยอดเทียบเป้า (monthBrief)
   // (v1.0.3098) "ใครใกล้ครบปีทำงาน" · "ใครครบ 1 ปีเดือนนี้" · "อายุงานใครนานสุด" — จาก staff.startDate (ครบ 1 ปีได้สิทธิ์พักร้อน)
+  // (v1.0.3110) "ฉันทำงานมากี่ปี" · "อายุงานของฉัน" → ของตัวเอง (LAMI กรองเหลือ staff ของคนที่ล็อกอิน)
+  if (/^(?:ฉัน|ผม|หนู|เรา)(?:ทำงาน(?:ที่นี่|มา)?(?:ได้)?(?:กี่ปี|นานเท่าไหร่|นานแค่ไหน|กี่เดือน)|อายุงาน(?:กี่ปี|เท่าไหร่)?)$|^อายุงาน(?:ของ)?(?:ฉัน|ผม|หนู)(?:กี่ปี|เท่าไหร่)?$/.test(s)) return { m: 'tenure', me: true }
   if (/อายุงาน|ครบ(?:\d+)?ปี(?:ทำงาน|การทำงาน)?|ทำงานมานาน|ครบรอบ(?:ทำงาน|เข้างาน)|ทำงานนานสุด/.test(s) && /ใคร|พนักงาน|ทีม|คนไหน/.test(s) && !/ลูกค้า|ซื้อรถ|รับรถ|ออกรถ/.test(s)) return { m: 'tenure', rank: /นานสุด|มากสุด|เยอะสุด|นานที่สุด|เรียง/.test(s) }
   // (v1.0.3097) "พนักงานวันเกิดเดือนนี้" · "ใครในทีมวันเกิดเดือนหน้า" — วันเกิดพนักงาน (ไม่ใช่ลูกค้า)
   if (/วันเกิด|เกิดเดือน/.test(s) && /พนักงาน|ในทีม|ทีมเรา|ทีมงาน|เพื่อนร่วมงาน|ลูกน้อง/.test(s) && !/ลูกค้า/.test(s)) return { m: 'bday', next: /เดือนหน้า/.test(s) }
@@ -85,6 +87,13 @@ export function dutyAnswer({ m, day } = {}, d = {}, today = '') {
   if (m === 'tenure') {
     const act = alive(d.staff).filter(x => x.status !== 'inactive' && x.active !== false && /^\d{4}-\d{2}-\d{2}/.test(String(x.startDate || '')))
     const yrs = x => { const a = String(x.startDate), y = Number(today.slice(0, 4)) - Number(a.slice(0, 4)); return today.slice(5, 10) >= a.slice(5, 10) ? y : y - 1 }
+    if (arguments[0].me) {
+      const x = act[0]
+      if (!x || act.length !== 1) return { n: 0, text: 'ℹ️ ยังไม่พบวันเริ่มงานของคุณในหน้าพนักงาน — ให้ HR ใส่วันเริ่มงานและผูกบัญชีให้' }
+      const y = yrs(x), days = Math.round((Date.parse(today) - Date.parse(String(x.startDate).slice(0, 10))) / 864e5), mo = Math.floor((days % 365.25) / 30.44)
+      let nx = `${Number(today.slice(0, 4))}-${String(x.startDate).slice(5, 10)}`; if (nx <= today) nx = `${Number(today.slice(0, 4)) + 1}-${String(x.startDate).slice(5, 10)}`
+      return { n: 1, text: `🏅 คุณทำงานมา ${y >= 1 ? `${y} ปี ` : ''}${mo} เดือน (เริ่ม ${dmy(x.startDate)})\nครบ ${y + 1} ปี ${dmy(nx)}${y < 1 ? ' — ครบ 1 ปีแล้วได้สิทธิ์ลาพักร้อน' : ''}` }
+    }
     if (!act.length) return { n: 0, text: 'ℹ️ ยังไม่ได้ใส่วันเริ่มงานของพนักงาน (หน้าพนักงาน ✏️)' }
     if (arguments[0].rank) return { n: act.length, text: ['🏅 อายุงานพนักงาน (นานสุดก่อน)', ...act.sort((a, b) => String(a.startDate).localeCompare(String(b.startDate))).slice(0, 15).map(x => { const y = yrs(x); return `• ${who(x)} — ${y >= 1 ? `${y} ปี` : 'ยังไม่ครบปี'} (เริ่ม ${dmy(x.startDate)})` })].join('\n') }
     // ครบรอบวันเริ่มงานใน 45 วันข้างหน้า
