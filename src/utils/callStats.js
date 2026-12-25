@@ -30,8 +30,10 @@ export function callStatsLine(s) {
 // (v1.0.2200) LAMI: "วันนี้โทรไปกี่สาย" / "โทรกี่สายแล้ว" / "ผลโทรวันนี้"
 export function isCallStatsQuestion(q) {
   const s = String(q || '').replace(/\s+/g, '')
-  return /โทร(ไป|ออก|แล้ว)?(กี่|ได้กี่|เท่าไ)/.test(s) || /ใครโทร(มาก|เยอะ|น้อย)/.test(s) || /(ผล|สรุป|ยอด)(การ)?โทร(วันนี้)?$/.test(s) || /^(วันนี้)?(ฉัน|ผม|หนู|เรา)?โทร(ไป)?(กี่|ได้กี่)/.test(s)
+  return /โทร(ไป|ออก|แล้ว)?(กี่|ได้กี่|เท่าไ)/.test(s) || /ใครโทร(มาก|เยอะ|น้อย)/.test(s) || /(ผล|สรุป|ยอด)(การ)?โทร(วันนี้)?$/.test(s) || /^(วันนี้)?(ฉัน|ผม|หนู|เรา)?โทร(ไป)?(กี่|ได้กี่)/.test(s) || HUSTLE.test(s)
 }
+// (v1.0.3118) "ใครทำงานเยอะสุดสัปดาห์นี้" / "ใครขยันสุด" (เซลส์) = จำนวนโทรรายคน (งานขายที่บันทึกจริง)
+const HUSTLE = /^(?:เซลส์)?ใคร(?:ขยัน|ทำงานเยอะ|ทำงานมาก|ทำงานหนัก|แอคทีฟ|active)(?:ที่)?สุด?(?:วันนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)?$/i
 
 export function callStatsAnswer(s, label = 'วันนี้') {
   if (!s?.total) return label === 'วันนี้'
@@ -51,7 +53,7 @@ export function callStatsPeriod(q, today) {
   if (/เดือนนี้/.test(s)) return { from: today.slice(0, 8) + '01', to: today, label: 'เดือนนี้' }
   return { from: today, to: today, label: 'วันนี้' }
 }
-export const isTeamCallQuestion = q => /ทีม|ทุกคน|แต่ละคน|รายคน|ใครโทร/.test(String(q || ''))
+export const isTeamCallQuestion = q => /ทีม|ทุกคน|แต่ละคน|รายคน|ใครโทร/.test(String(q || '')) || HUSTLE.test(String(q || '').replace(/\s+/g, ''))
 
 // ทีม: logs → บรรทัดต่อคน เรียงโทรมากสุดก่อน
 export function teamCallLines(logs) {
