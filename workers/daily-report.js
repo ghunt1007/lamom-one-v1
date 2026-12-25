@@ -2714,6 +2714,9 @@ export function parseLineCommand(text) {
   // (v1.0.3170) "นัดทดลองขับพรุ่งนี้" = ดูรายการนัด (เดิมเป็นคำสั่งนัดลูกค้าชื่อ "ทด")
   { const m = t.match(/^นัด\s*(?:ทดลองขับ|ลองขับ|เทสไดร(?:ฟ|ฟ์|ว์)|test\s?drive)\s*(วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)\s*(?:มี)?\s*(?:ใคร|กี่คัน|กี่คน)?\s*(?:บ้าง)?$/i)
     if (m) return { type: 'testdrive', day: { พรุ่งนี้: 'tomorrow', เมื่อวาน: 'yesterday', สัปดาห์นี้: 'week', อาทิตย์นี้: 'week', เดือนนี้: 'month' }[m[1]] || 'today' } }
+  // (v1.0.3171) "นัดเข้าโชว์รูมพรุ่งนี้" / "นัดดูรถสัปดาห์นี้" = รายการนัดโชว์รูม (เดิมนัดลูกค้าชื่อ "เข้า")
+  { const m = t.match(/^นัด\s*(?:เข้า)?\s*(?:โชว์รูม|ดูรถ|เข้าร้าน)\s*(วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้)\s*(?:มี)?\s*(?:ใคร|กี่คน)?\s*(?:บ้าง)?$/)
+    if (m) { const o = parseOpsSpec(normalizeQuery(`นัดโชว์รูม${m[1]}`)); if (o?.kind === 'showroom') return { type: 'ops', kind: 'showroom', spec: o, q: t } } }
   // (v1.0.3169) "ลีดวันนี้กี่คน" / "ลีดเมื่อวาน" = ลีดใหม่ (เดิมตอบลีดค้าง) · "ลีดที่ไม่มีเบอร์" / "ลีดที่ไม่รับสาย" (เดิมค้นลูกค้าชื่อ "ลีดที่…")
   if (/^ลีด/.test(t) && !/\n|\d{3,}|^ลีดใหม่\s/.test(t) && t.length <= 40) { const o = parseOpsSpec(normalizeQuery(t)); if (['newcust', 'nophone', 'noanswer', 'closerate'].includes(o?.kind)) return { type: 'ops', kind: o.kind, spec: o, q: t } }
   // (v1.0.3168) "คำขอที่รอฉันอนุมัติ" (เดิมค้นลูกค้าชื่อ "คำขอที่รอ")
@@ -6919,6 +6922,7 @@ export function parseTdBooking(t = '') {
   if (tok.length < 2) return null
   const when = tok.pop()
   const q = tok.join(' ').replace(/^คุณ\s*/, '').trim()
+  if (/^(?:ทด(?:ลอง)?|ลอง|ขับ|ทดลองขับ|ลองขับ|เข้า|ดู|ดูรถ|เทส|รถ|ร้าน|โชว์รูม|เข้าโชว์รูม|ลูกค้า|ใคร)$/.test(q)) return null // (v1.0.3171) "นัดทดลองขับสัปดาห์หน้า" = ถามรายการ ไม่ใช่ชื่อลูกค้า "ทด"
   return q.length >= 2 ? { q: q.slice(0, 40), when, time, ...(model ? { model } : {}), ...(place ? { place } : {}), ...(kind === 'show' ? { kind, purpose } : {}) } : null
 }
 export function pickTouchTarget(customers, q) {
