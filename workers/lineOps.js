@@ -51,7 +51,7 @@ const B = { bookings: 'salesName' }, C = { customers: 'assignedTo' }
 
 export const LINE_OPS = {
   delivered: { cols: B, run: (d, o, today) => oq.deliveredAnswer(d.bookings, { today, period: o.period }) },
-  withdrawn: { cols: B, run: (d, o, today) => (o.bySeller ? oq.withdrawnBySellerAnswer(d.bookings, { today }) : oq.withdrawnAnswer(d.bookings, { today, prev: o.prev })) },
+  withdrawn: { cols: B, run: (d, o, today) => (o.bySeller ? oq.withdrawnBySellerAnswer(d.bookings, { today }) : oq.withdrawnAnswer(d.bookings, { today, prev: o.prev, reasons: !!o.reasons })) },
   // (v1.0.2131) + อัตราผ่านจากใบยื่นไฟแนนซ์ในแอป
   finbank: { cols: { ...B, finance_applications: null }, run: (d, o, today) => { const r = oq.finBankAnswer(d.bookings, { today }); const x = finBankRateLines(d.finance_applications, today); if (!x.length) return r; return { n: (r.n || 0) + 1, text: (r.n ? r.text + '\n\n' : '') + x.join('\n') } } },
   bookday: { cols: B, run: (d, o, today) => oq.bookDayAnswer(d.bookings, { today, day: o.day }) },
