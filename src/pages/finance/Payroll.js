@@ -319,7 +319,7 @@ export default async function PayrollPage(container) {
         <!-- Dept filter -->
         <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
           <button class="btn btn-sm dept-btn ${filterDept==='all'?'btn-primary':'btn-secondary'}" data-dept="all">ทั้งหมด</button>
-          ${getDepts().map(d => `<button class="btn btn-sm dept-btn ${filterDept===d?'btn-primary':'btn-secondary'}" data-dept="${escHtml(d)}">${escHtml(d)}</button>`).join('')}
+          ${getDepts().map(d => `<button class="btn btn-sm dept-btn ${filterDept===d?'btn-primary':'btn-secondary'}" data-dept="${escHtml(d)}">${escHtml(d === '-' ? 'ไม่ระบุฝ่าย' : d)}</button>`).join('')}
         </div>
 
         <!-- Table -->
