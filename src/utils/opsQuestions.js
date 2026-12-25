@@ -152,7 +152,17 @@ export function owedAnswer(followups = [], { today = '' } = {}) {
     ...(rows.length > 10 ? [`…และอีก ${rows.length - 10} ราย`] : []), '💡 ส่งของแล้วกด ✓ ในหน้าติดตามลูกค้า'].join('\n') }
 }
 // (v1.0.1651) "รถที่ส่งมอบวันนี้ขาดอะไร" / "ส่งมอบพรุ่งนี้ครบทุกขั้นยัง" → เตรียมส่งมอบเฉพาะคันที่นัดวันนั้น
+// (v1.0.3192) "ทดลองขับวันที่ 28" / "นัดเข้าโชว์รูม 30/12" → วันนั้น (เดิมตอบของวันนี้)
 export function parseOpsSpec(q) {
+  const r = parseOpsSpecRaw(q)
+  if (r && ['testdrive', 'showroom'].includes(r.kind) && (r.day || 'today') === 'today' && !r.model) {
+    const s = String(q || '')
+    const dm = s.match(/วันที่\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?/) || s.match(/(?:^|\s|ขับ|รูม)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/)
+    if (dm && +dm[1] >= 1 && +dm[1] <= 31 && (!dm[2] || +dm[2] <= 12)) return { ...r, day: 'dom', dom: +dm[1], ...(dm[2] ? { mon: +dm[2] } : {}) }
+  }
+  return r
+}
+function parseOpsSpecRaw(q) {
   if (/^จด\s/.test(String(q || ''))) return null // (v1.0.2975) "จด มาลี ขอออกรถก่อนสิ้นปี" = จดโน้ต ไม่ใช่คำถาม
   // (v1.0.1964) "…ครับ/ค่ะ" ท้ายคำสั่งไม่ใช่ส่วนของคำสั่ง (เดิม "ผลทดลองขับ วิภา สนใจมากค่ะ" ได้หมายเหตุ "ค่ะ")
   q = String(q || '').trim().replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ))+$/, '').trim() || String(q || '').trim()
@@ -732,7 +742,7 @@ export function apptDate(today, { day = 'today', wd = -1, next = false, dom = 0,
   return addDays(today, ((wd - cur + 7) % 7) + (next ? 7 : 0))
 }
 
-export function testDriveAnswer(rows, { today, day = 'today', wd = -1, next = false, model = '' }) {
+export function testDriveAnswer(rows, { today, day = 'today', wd = -1, next = false, model = '', dom = 0, mon = 0 }) {
   // (v1.0.1603) "ลูกค้าทดลองขับเมื่อวาน" → ทุกนัดของเมื่อวาน พร้อมผล (ขับแล้ว/ไม่มา)
   if (day === 'yesterday') {
     const y = addDays(today, -1)
@@ -767,14 +777,14 @@ export function testDriveAnswer(rows, { today, day = 'today', wd = -1, next = fa
     const st = t => ['completed', 'done'].includes(t.status) ? '✅' : ['no_show', 'noshow'].includes(t.status) ? '❌ ไม่มา' : ymd(t.date) >= today ? '📅 นัดไว้' : '⏳'
     return { n: ml.length, text: [`🚗 ทดลองขับ ${model} 90 วันล่าสุด — ${ml.length} ราย`, ...ml.slice(0, MAX).map(t => `• ${dmy(ymd(t.date)).slice(0, 5)} ${nm(t)} · ${st(t)}${t.staff ? ' · 👤 ' + t.staff : ''}`), ...more(ml.length)].join('\n') }
   }
-  const date = apptDate(today, { day, wd, next })
+  const date = apptDate(today, { day, wd, next, dom, mon })
   const list = alive(rows).filter(t => ymd(t.date) === date && ['scheduled', 'confirmed', 'in_progress', ''].includes(t.status || ''))
     .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
   if (!list.length) return { text: `🚗 ${dayWord(day, wd)} (${dmy(date)}) ไม่มีนัดทดลองขับ`, n: 0 }
   return { n: list.length, text: [`🚗 นัดทดลองขับ${dayWord(day, wd)} ${dmy(date)} — ${list.length} ราย`, ...list.slice(0, MAX).map(t => `• ${t.time ? t.time.slice(0, 5) + ' ' : ''}${nm(t)}${t.model ? ' · ' + t.model : ''}${t.staff ? ' · 👤 ' + t.staff : ''}`), ...more(list.length)].join('\n') }
 }
 
-export function showroomAnswer(rows, { today, day = 'today', wd = -1, next = false }) {
+export function showroomAnswer(rows, { today, day = 'today', wd = -1, next = false, dom = 0, mon = 0 }) {
   if (day === 'week') {
     const to = addDays(today, 6)
     const wl = alive(rows).filter(a => ymd(a.date) >= today && ymd(a.date) <= to && ['scheduled', 'confirmed', ''].includes(a.status || ''))
@@ -782,7 +792,7 @@ export function showroomAnswer(rows, { today, day = 'today', wd = -1, next = fal
     if (!wl.length) return { n: 0, text: `🏬 7 วันนี้ (${dmy(today)}–${dmy(to)}) ไม่มีนัดลูกค้าเข้าโชว์รูม` }
     return { n: wl.length, text: [`🏬 นัดเข้าโชว์รูม 7 วันนี้ — ${wl.length} ราย`, ...wl.slice(0, MAX).map(a => `• ${dmy(ymd(a.date)).slice(0, 5)} ${a.time ? String(a.time).slice(0, 5) + ' ' : ''}${nm(a)}${a.model ? ' · ' + a.model : ''}`), ...more(wl.length)].join('\n') }
   }
-  const date = apptDate(today, { day, wd, next })
+  const date = apptDate(today, { day, wd, next, dom, mon })
   const list = alive(rows).filter(a => ymd(a.date) === date && ['scheduled', 'confirmed', ''].includes(a.status || ''))
     .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
   if (!list.length) return { text: `🏬 ${dayWord(day, wd)} (${dmy(date)}) ไม่มีนัดลูกค้าเข้าโชว์รูม`, n: 0 }

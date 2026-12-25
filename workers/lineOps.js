@@ -157,7 +157,7 @@ export const LINE_OPS = {
   reminder: { cols: { service_reminders: null }, run: (d, o, today) => oq.reminderAnswer(d.service_reminders, { today, range: o.range }) },
   noanswer: { cols: { ...C, comm_logs: null, followups: null }, run: (d, o, today) => oq.noAnswerAnswer(d.customers, d.comm_logs, d.followups, { today }) },
   notesearch: { cols: { ...C, customer_notes: null, comm_logs: null, followups: null }, run: (d, o) => oq.noteSearchAnswer({ customers: d.customers, notes: d.customer_notes, logs: d.comm_logs, followups: d.followups, term: o.term }) },
-  showroom: { cols: { appointments: 'salesperson' }, run: (d, o, today) => oq.showroomAnswer(d.appointments, { today, day: o.day, wd: o.wd, next: o.next }) },
+  showroom: { cols: { appointments: 'salesperson' }, run: (d, o, today) => oq.showroomAnswer(d.appointments, { today, day: o.day, wd: o.wd, next: o.next, dom: o.dom, mon: o.mon }) },
   custappt: { cols: { customers: 'assignedTo', appointments: 'salesperson', test_drives: 'staff', followups: null }, run: (d, o, today) => oq.custApptAnswer(o.who, d, today) || { n: 0, text: `🔍 ไม่พบลูกค้าชื่อ "${o.who}" ที่คุณดูแล` } },
   // (v1.0.1664) นัดรายวัน/รายคน · แชท LINE รอตอบ · สรุปการโทร (เจ้าของเห็นรายคน)
   apptday: { cols: { appointments: 'salesperson', test_drives: 'staff', customers: 'assignedTo', followups: null }, run: (d, o, today, ctx) => {
@@ -242,7 +242,7 @@ export const LINE_OPS = {
   } },
   datacheck: { cols: { bookings: null, staff: null, users: null }, ownerOnly: true, run: (d, o, today) => oq.dataCheckAnswer(d.bookings, { today, knownNames: d.staff.length || d.users.length ? knownPeopleNames(d.staff, d.users) : null }) },
   eventbest: { cols: { marketing_events: null, customers: null, bookings: null, test_drives: null }, run: (d, o, today) => oq.eventBestAnswer(d.marketing_events, e => eventMetrics(e, { customers: d.customers, bookings: d.bookings, testDrives: d.test_drives }), { today }) },
-  testdrive: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.testDriveAnswer(d.test_drives, { today, day: o.day, wd: o.wd, next: o.next, model: o.model }) },
+  testdrive: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.testDriveAnswer(d.test_drives, { today, day: o.day, wd: o.wd, next: o.next, model: o.model, dom: o.dom, mon: o.mon }) },
   // (v1.0.1687) รับประกันรถใกล้หมด — เอกสารจริง + คำนวณจากใบจองส่งมอบแล้ว (เซลส์เห็นเฉพาะรถที่ตัวเองขาย)
   warranty: { cols: { vehicle_warranties: null, bookings: 'salesName' }, run: (d, o, today, ctx) => {
     const ids = new Set(d.bookings.map(b => b.id))

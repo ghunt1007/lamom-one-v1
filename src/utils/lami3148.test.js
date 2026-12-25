@@ -400,4 +400,11 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(leaveAnswer(rows, { today: '2026-12-26', day: 'dom', dom: 30 }).text).toContain('สมชาย')
     expect(leaveAnswer(rows, { today: '2026-12-26', day: 'today' }).n).toBe(0)
   })
+  it('v1.0.3192 ทดลองขับ/เข้าโชว์รูม วันที่ X → วันนั้น', () => {
+    expect(ask('ทดลองขับวันที่ 28')).toMatchObject({ kind: 'testdrive', day: 'dom', dom: 28 })
+    expect(ask('นัดเข้าโชว์รูมวันที่ 30')).toMatchObject({ kind: 'showroom', day: 'dom', dom: 30 })
+    const rows = [{ customerName: 'มาลี', date: '2026-12-28', status: 'scheduled', time: '10:00' }]
+    expect(testDriveAnswer(rows, { today: '2026-12-26', day: 'dom', dom: 28 }).n).toBe(1)
+    expect(testDriveAnswer(rows, { today: '2026-12-26', day: 'today' }).n).toBe(0)
+  })
 })
