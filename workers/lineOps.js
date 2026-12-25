@@ -25,6 +25,7 @@ import { pickVehicle } from '../src/utils/quoteCopy.js'
 import { carWanted } from '../src/utils/carWanted.js'
 import { AFFORD_PCT, DEFAULT_RATE } from '../src/utils/payQuestions.js'
 import * as oq from '../src/utils/opsQuestions.js'
+import * as hr from '../src/utils/hrAsk.js'
 import { custGroupAnswer } from '../src/utils/custGroupAsk.js'
 import { oldCarAnswer } from '../src/utils/oldCarAsk.js'
 import { calledWhoAnswer } from '../src/utils/calledWho.js'
@@ -215,6 +216,9 @@ export const LINE_OPS = {
     const r = modelFunnel(d.customers); return { n: r ? r.n : 0, text: modelFunnelText(r) }
   } },
   mktspend: { cols: { social_channels: null, marketing_events: null, customers: null }, ownerOnly: true, run: (d, o, today) => oq.mktSpendAnswer({ accounts: d.social_channels, events: d.marketing_events, customers: d.customers, today, prev: o.prev, spendSummary, accountResults }) },
+  // (v1.0.3104) คนพ้นสภาพ / เงินกู้พนักงาน — เฉพาะเจ้าของใน LINE (ใบเตือนไม่ส่งทาง LINE)
+  resigned: { cols: { offboarding_staff: null }, ownerOnly: true, run: (d, o, today) => ({ n: 1, text: hr.resignedText(d.offboarding_staff || [], today, o.period) }) },
+  loans: { cols: { staff_loans: null }, ownerOnly: true, run: d => ({ n: 1, text: hr.loansText(d.staff_loans || []) }) },
   payroll: { cols: { payroll_records: null }, ownerOnly: true, run: (d, o, today) => {
     const [y, m] = today.slice(0, 7).split('-').map(Number)
     const month = o.prev ? `${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, '0')}` : today.slice(0, 7)
