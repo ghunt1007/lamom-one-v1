@@ -62,7 +62,7 @@ export default async function HrDashboard(container) {
       <!-- (v1.0.3068) ถาม LAMI เรื่อง HR ในแตะเดียว -->
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:-8px 0 14px">
         <span style="font-size:0.75rem;color:var(--text-muted)">💬 ถาม LAMI:</span>
-        ${['งาน HR ที่ต้องทำ', 'ใครลาวันนี้', 'ใครยังเหลือพักร้อน', 'ใครใกล้ครบทดลองงาน', 'ใครต้องแจ้งประกันสังคม'].map(q => `<button type="button" class="btn btn-xs btn-secondary hr-ask" data-q="${escHtml(q)}">${escHtml(q)}</button>`).join('')}
+        ${['งาน HR ที่ต้องทำ', 'ใครลาวันนี้', 'ใครยังเหลือพักร้อน', 'ใครใกล้ครบทดลองงาน', 'ใครต้องแจ้งประกันสังคม', 'ใครลาออกเดือนนี้', 'ใครค้างเงินกู้', 'ใครโดนใบเตือนบ้าง', 'ใครใกล้ครบปีทำงาน', 'พนักงานวันเกิดเดือนนี้'].map(q => `<button type="button" class="btn btn-xs btn-secondary hr-ask" data-q="${escHtml(q)}">${escHtml(q)}</button>`).join('')}
       </div>
 
       <!-- Alerts -->
