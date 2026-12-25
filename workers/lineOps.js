@@ -3,6 +3,7 @@
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
 import { closedDayAnswer } from '../src/utils/closedDay.js'
 import { dutyAnswer, withPii } from '../src/utils/dutyAsk.js'
+import { rivalBrandsAnswer } from '../src/utils/rivalBrands.js'
 import { festivalAnswer } from '../src/utils/festivalTemplates.js'
 import { waitFins, waitSlipList } from '../src/utils/docWait.js'
 import { signDayAnswer } from '../src/utils/signDay.js'
@@ -92,6 +93,7 @@ export const LINE_OPS = {
   oldcar: { cols: { trade_ins: null }, run: (d, o) => oldCarAnswer(d.trade_ins, o) }, // (v1.0.2918) ราคาอ้างอิง ไม่มีชื่อลูกค้า
   calledwho: { cols: { comm_logs: 'createdBy', ...C }, limit: { comm_logs: 1500 }, run: (d, o, today) => calledWhoAnswer(d.comm_logs, d.customers, { today, ...o }) },
   idexp: { cols: { ...B, ...C }, run: (d, o, today) => idExpAnswer(d.customers, { today, done: c => (d.bookings || []).some(b => b && !b.deleted && b.customerId === c.id && b.status === 'ส่งมอบแล้ว') }) }, // (v1.0.2917)
+  rivalbrands: { cols: { bookings: null, ...C, ai_documents: null }, limit: { ai_documents: 500 }, run: (d, o, today) => rivalBrandsAnswer({ docs: d.ai_documents, bookings: d.bookings, customers: d.customers }, { today }) }, // (v1.0.3116)
   slipwait: { cols: { ...B, ...C, ai_documents: null }, limit: { ai_documents: 300 }, run: (d, o, today) => { const r = oq.slipWaitAnswer(d.bookings, { today }), w = waitSlipList(d.ai_documents, d.customers); return w ? { n: r.n + 1, text: `${r.text}\n\n${w}` } : r } }, // (v1.0.2874)
   // เอกสารที่โยนให้ AI: เซลส์เห็นของตัวเอง + ประกาศ/แคมเปญ (เอกสารลูกค้าของคนอื่นไม่โชว์)
   docask: { cols: { ai_documents: null, tasks: null }, limit: { ai_documents: 200, tasks: 1000 }, run: (d, o, today, { mine }) => docAskAnswer({ docs: d.ai_documents, tasks: d.tasks, cats: DOC_CATEGORIES }, o, { today, mine: x => mine(x, 'byName'), see: x => mine(x, 'byName') || !NO_KB_CATEGORIES.includes(x.category) }) },

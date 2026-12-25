@@ -46,6 +46,7 @@ import { statusBoard, STATUS_GROUPS } from './statusBoard.js'
 import { isDelivered, deliveredMonth } from './bookingStatus.js'
 import { nextAnniversary } from './anniversary.js'
 import { lostBySeller, classifyLostReason, LOST_REASON_LABELS } from './lostReason.js'
+import { isRivalBrandQuestion } from './rivalBrands.js'
 import { entryPointOf, ENTRY_INFO } from './entryPoints.js'
 import { sourceConversion } from './leadScore.js'
 import { refundStatusOf, refundDocsSent, refundDue } from './financeQueue.js'
@@ -125,7 +126,7 @@ export function afterSalesAnswer(followups = [], { today = '', ahead = 3 } = {})
 // (v1.0.2733) "ใครค้างของ" / "ของค้างส่งลูกค้ามีอะไรบ้าง" → นัด "ส่งของค้าง" ที่ยังไม่ปิด (มาจากใบส่งมอบที่ AI อ่าน)
 export function isOwedQuestion(q = '') {
   const s = String(q || '').replace(/\s+/g, '')
-  return /ค้างของ|ของค้าง|ค้างส่งของ|ยังไม่ได้ส่งของ|ส่งของไม่ครบ|ของแถมค้าง|ค้างของแถม|ยังไม่ได้(?:รับ)?ของแถม|ของแถมยังไม่(?:ได้)?(?:ส่ง|ให้|ครบ)/.test(s) && !/สต็อก|สต๊อก|อะไหล่|ร้านค้า|ซัพ/.test(s)
+  return /ค้างของ|ของค้าง|ค้างส่งของ|ยังไม่ได้ส่งของ|ส่งของไม่ครบ|ของแถมค้าง|ค้างของแถม|ยังไม่ได้(?:รับ)?ของแถม|ของแถม(?:ที่)?(?:ยัง)?ไม่(?:ได้)?(?:ส่ง|ให้|ครบ|แจก|มอบ)|ยังไม่(?:ได้)?(?:ให้|ส่ง|แจก|มอบ)ของแถม/.test(s) && !/สต็อก|สต๊อก|อะไหล่|ร้านค้า|ซัพ/.test(s)
 }
 export function owedAnswer(followups = [], { today = '' } = {}) {
   const rows = (followups || []).filter(f => f && !f.deleted && f.purpose === 'ส่งของค้าง' && (f.status || 'pending') === 'pending')
@@ -145,6 +146,7 @@ export function parseOpsSpec(q) {
   // (v1.0.1882) LAMI พิมพ์ "ผลทดลองขับ วิภา สนใจมาก" เหมือน LINE → เปิดฟอร์มบันทึกผลของคันนั้นที่เลือกผลไว้ให้
   { const tr = parseTdResult(q); if (tr && !tr.bad) return { kind: 'tdresultcmd', ...tr } }
   { const cg = custGroupAsk(q); if (cg) return cg } // (v1.0.2925)
+  if (isRivalBrandQuestion(q)) return { kind: 'rivalbrands' } // (v1.0.3116)
   { const m = moreAsk(q); if (m) return m } // (v1.0.2959)
   if (isFinPayQuestion(q)) return { kind: 'finpay' } // (v1.0.2909)
   if (/^จด\s/.test(q) || ['td', 'old', 'want', 'job', 'budget', 'email', 'birthday'].includes(custAsk(q)?.topic)) return null // (v1.0.2880) "วิภาทดลองขับเมื่อไหร่" = ถามของลูกค้าคนนี้ ไม่ใช่คิววันนี้
@@ -2601,6 +2603,7 @@ export const OPS_LINKS = {
   shortloan: { path: '/finance/application', label: '🏦 เปิดหน้าไฟแนนซ์' },
   idexp: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   slipwait: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  rivalbrands: { path: '/crm/lostdeals', label: '📉 เปิดวิเคราะห์ดีลที่เสีย' },
   findocswho: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' },
   docask: { path: '/ai/doc-reader', label: '📥 เปิดหน้าโยนเอกสารให้ AI' },
   nophone: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
