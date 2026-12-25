@@ -22,6 +22,16 @@ function dayOf(s) {
 }
 const toDate = (d, today) => d?.wd != null ? plus(today, (d.wd - wd(today) + 7) % 7) : plus(today, d?.add || 0)
 
+// (v1.0.3115) ชื่อเดือน (ไม่บอกปี) → เดือนข้างหน้าที่ใกล้สุด: ธันวาถาม "มกรา" = มกราปีหน้า · เดือนนี้/เดือนที่ผ่านไปแล้ว (ระบุปี) = null (ให้สรุปยอดตอบ)
+const MON_KEY = ['มกรา', 'กุมภา', 'มีนา', 'เมษา', 'พฤษภา', 'มิถุนา', 'กรกฎา', 'สิงหา', 'กันยา', 'ตุลา', 'พฤศจิกา', 'ธันวา'], MON_AB = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+export function futureMonth(word, be = '', today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) {
+  const i = Math.max(MON_KEY.indexOf(word), MON_AB.indexOf(word))
+  if (i < 0) return null
+  const cy = Number(today.slice(0, 4)), cm = Number(today.slice(5, 7)) - 1
+  const y = be ? Number(be) - 543 : i >= cm ? cy : cy + 1
+  const ym = `${y}-${String(i + 1).padStart(2, '0')}`
+  return ym > today.slice(0, 7) ? ym : null
+}
 /** → { m: 'shift'|'post'|'target'|'meet'|'bankin', … } | null */
 // (v1.0.3114) วันเกิดพนักงานเก็บใน staff_pii (doc id = staff id) ไม่ใช่ staff — ผสานก่อนตอบ
 export function withPii(staff = [], pii = []) {
@@ -35,7 +45,12 @@ export function dutyAsk(q = '') {
   // วันนี้ใครมาทำงาน = ดูการลงเวลา ไม่ใช่ตารางเวร
   if (!/วันนี้.*ทำงาน|ทำงานวันนี้/.test(s) && /^ใคร(?:หยุด|มาทำงาน|ทำงาน)(?:วันนี้|พรุ่งนี้|มะรืน)$|^(?:วันนี้|พรุ่งนี้|มะรืน(?:นี้)?)ใคร(?:หยุด|มาทำงาน|ทำงาน)$/.test(s)) return { m: 'shift', day: dayOf(s) }
   if (/(?:แผน|ตาราง|ปฏิทิน)(?:การ)?(?:คอนเทนต์|content|โพสต์|ลงเพจ)|(?:ต้อง|ควร)(?:โพสต์|ลงเพจ|ลงคลิป)(?:อะไร|เรื่องอะไร)|(?:วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้)(?:ต้อง|จะ)?(?:โพสต์|ลงเพจ)(?:เรื่อง)?อะไร/i.test(s) && !/เขียน|ร่าง|คิด|ทำแผน|วางแผน/.test(s)) return { m: 'post', day: dayOf(s) || (/ต้อง|ควร/.test(s) ? { add: 0 } : { week: 1 }) }
-  if (/^(?:เป้า(?:ขาย|ส่งมอบ|ร้าน)?เดือนหน้า|เดือนหน้าเป้า|เดือนหน้าต้องขาย)(?:กี่คัน|เท่าไหร่|เท่าไร|ของร้าน)*$/.test(s)) return { m: 'target' }
+  // (v1.0.3115) "ฉันมีเป้าเดือนหน้ากี่คัน" / "เป้าของฉันเดือนหน้า" → เป้าของตัวเอง · "เป้าเดือนมกรา" / "เป้า ก.พ. 2570" → เดือนข้างหน้าที่ระบุ
+  { const me = /^(?:ฉัน|ผม|หนู)|(?:ของ)(?:ฉัน|ผม|หนู)|(?:ฉัน|ผม|หนู)(?:มี|ได้)เป้า/.test(s)
+    const t = s.replace(/(?:ของ)?(?:ฉัน|ผม|หนู)(?:มี|ได้)?/g, '')
+    if (/^(?:เป้า(?:ขาย|ส่งมอบ|ร้าน)?เดือนหน้า|เดือนหน้าเป้า|เดือนหน้าต้องขาย)(?:กี่คัน|เท่าไหร่|เท่าไร|ของร้าน)*$/.test(t)) return me ? { m: 'target', me: true } : { m: 'target' }
+    const nm = t.match(/^เป้า(?:ขาย|ส่งมอบ|ร้าน)?(?:เดือน)?(มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)(?:คม|ยน|พันธ์)?(?:ปี)?(25\d\d)?(?:กี่คัน|เท่าไหร่|เท่าไร|ของร้าน)*$/)
+    if (nm) { const ym = futureMonth(nm[1], nm[2]); if (ym) return { m: 'target', ym, ...(me ? { me: true } : {}) } } }
   // (v1.0.3097) "เป้าปีหน้าเท่าไหร่" · "เป้าปี 2570" · "ปีหน้าต้องขายกี่คัน" → เป้าทั้งปีจากหน้าเป้าทั้งปี (sales_budgets)
   { const y = s.match(/^(?:เป้า(?:ขาย|ส่งมอบ|ร้าน)?(?:ทั้ง)?ปี(หน้า|25\d\d)|ปี(หน้า|25\d\d)(?:ทั้งปี)?(?:เป้า|ต้องขาย|ต้องส่งมอบ))(?:ทั้งปี)?(?:กี่คัน|เท่าไหร่|เท่าไร|ของร้าน|เท่าไร่)*$/)
     if (y) { const v = y[1] || y[2]; if (v === 'หน้า') return { m: 'ytarget', year: 'next' }; if (Number(v) - 543 > new Date(Date.now() + 7 * 3600e3).getUTCFullYear()) return { m: 'ytarget', year: Number(v) - 543 } } } // ปีนี้/ปีก่อน = สรุปยอดเทียบเป้า (monthBrief)
@@ -76,9 +91,17 @@ export function dutyAnswer({ m, day } = {}, d = {}, today = '') {
     return { n: rows.length, text: [`🗓️ โพสต์ในแผน ${rows.length} ชิ้น`, ...byDay(rows, 'publishDate').map(([k, l]) => `${head(k)}\n${l.map(line).join('\n')}`), ...tail].join('\n') }
   }
   if (m === 'target') {
-    const mo = Number(today.slice(5, 7)) % 12, y = Number(today.slice(0, 4)) + (mo === 0 ? 1 : 0), ym = `${y}-${String(mo + 1).padStart(2, '0')}`, name = `${MON[mo]} ${y + 543}`
+    const ask = arguments[0], nx = Number(today.slice(5, 7)) % 12
+    const y = ask.ym ? Number(ask.ym.slice(0, 4)) : Number(today.slice(0, 4)) + (nx === 0 ? 1 : 0), mo = ask.ym ? Number(ask.ym.slice(5, 7)) - 1 : nx
+    const ym = `${y}-${String(mo + 1).padStart(2, '0')}`, name = `${MON[mo]} ${y + 543}`
     const units = Number(alive(d.sales_budgets).find(b => Number(b.year) === y)?.units?.[mo]) || 0
     const per = Object.entries(alive(d.sales_targets).find(r => (r.month || r.id) === ym)?.targets || {}).filter(([, n]) => Number(n) > 0).sort((a, b) => b[1] - a[1])
+    if (ask.me) { // (v1.0.3115) เป้าของคนที่ถาม — d.myNames = ชื่อเต็ม/ชื่อเล่นของผู้ใช้ (ตัดคำนำหน้า ตัวเล็ก)
+      const nn = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/^(นางสาว|นาง|นาย|น\.ส\.|คุณ|mrs\.?|mr\.?|ms\.?|miss)\s*/i, '').trim()
+      const mine = new Set((d.myNames || []).map(nn).filter(Boolean)), hit = per.find(([n]) => mine.has(nn(n)))
+      if (hit) return { n: Number(hit[1]), text: `🎯 เป้าของคุณ ${name}: ${hit[1]} คัน${units ? ` (เป้าร้าน ${units} คัน)` : ''}` }
+      return { n: 0, text: `🎯 ${name} ยังไม่ได้แบ่งเป้าให้คุณ${units ? ` — เป้าร้าน ${units} คัน` : per.length ? '' : ' (ยังไม่ได้ตั้งเป้าเดือนนี้)'}\n💡 ผู้จัดการแบ่งเป้ารายคนได้ที่หน้าเป้าทั้งปี / รายได้รายเซลส์` }
+    }
     if (!units && !per.length) return { n: 0, text: `🎯 ยังไม่ได้ตั้งเป้า ${name}\n💡 โยนใบเป้าจากแบรนด์ให้ AI อ่าน หรือใส่ที่หน้าเป้าทั้งปี` }
     return { n: units || per.length, text: [`🎯 เป้า ${name}${units ? `: ${units} คัน` : ''}`, ...per.slice(0, 15).map(([n, v]) => `• ${n} ${v} คัน`), units && per.length && per.reduce((a, x) => a + Number(x[1]), 0) < units ? `⚠️ แบ่งให้เซลส์แล้ว ${per.reduce((a, x) => a + Number(x[1]), 0)} คัน ยังขาดอีก ${units - per.reduce((a, x) => a + Number(x[1]), 0)}` : ''].filter(Boolean).join('\n') }
   }

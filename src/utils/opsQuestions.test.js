@@ -92,7 +92,7 @@ describe('deliveries and missing income', () => {
     expect(parseOpsSpec('นัดส่งมอบสัปดาห์นี้มีใครบ้าง')).toEqual({ kind: 'delivery', day: 'week' })
     expect(parseOpsSpec('ยอดส่งมอบเดือนนี้')).toBeNull()
     expect(parseOpsSpec('ใครยังไม่กรอกรายได้')).toEqual({ kind: 'income' })
-    expect(parseOpsSpec('ลูกค้ามาจากช่องทางไหนมากสุด')).toEqual({ kind: 'newcust', period: 'month' })
+    expect(parseOpsSpec('ลูกค้ามาจากช่องทางไหนมากสุด')).toEqual({ kind: 'newcust', period: '90d' })
   })
   it('lists deliveries in range, skips delivered and cancelled', () => {
     const b = [

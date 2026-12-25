@@ -386,6 +386,7 @@ export async function loadAheadBrief(q, customersPromise) {
 export async function loadMonthBrief(q) {
   const mb = await import('./monthBrief.js')
   if (/สี/.test(q) && !/เดือน|ปี|สัปดาห์|วันนี้|เมื่อวาน/.test(q) && (await import('./opsQuestions.js')).isTopColorQuestion(q)) return null // (v1.0.2894) อันดับสี 90 วัน
+  if (/เป้า/.test(q) && (await import('./dutyAsk.js')).dutyAsk(q)?.m === 'target') return null // (v1.0.3115) เป้าเดือนข้างหน้า/เป้าของฉัน = dutyAsk
   q = mb.currentMonthAsk(q, new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) || q // (v1.0.1674) "ยอดพฤศจิกายน" = ยอดเดือนนี้
   // (v1.0.1670) ระบุชื่อเดือน "ยอดจองตุลาคม" / "ยอด ก.ย. 2568" → สรุปทั้งเดือนนั้น (แบบเดียวกับเดือนก่อน)
   const named = !mb.isPrevMonthQuestion(q) ? mb.namedMonthEnd(q, new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) : null
@@ -675,6 +676,11 @@ export async function loadOpsAnswer(q, customersPromise) {
     const scoped = ['leave_requests', 'sales_budgets', 'tasks', 'bank_transactions'], lists = await Promise.all(need.map(c => listDocs(c, scoped.includes(c) ? f : [], c === 'content_calendar' ? 'publishDate' : c === 'sales_targets' ? 'month' : c === 'shift_schedules' || c === 'bank_transactions' ? 'date' : 'createdAt', 'desc', 2000).catch(() => null)))
     if (lists[0] === null) return { text: '🔒 ข้อมูลส่วนนี้เปิดดูได้เฉพาะผู้จัดการหรือการเงิน', next: [] }
     const dd = Object.fromEntries(need.map((c, i) => [c, lists[i] || []]))
+    if (spec.m === 'target' && spec.me) { // (v1.0.3115) เป้าของตัวเอง: ชื่อในโปรไฟล์ + ชื่อเต็ม/ชื่อเล่นในหน้าพนักงาน
+      const { getState } = await import('../core/store.js'); const u = getState('user') || {}
+      const st = u.uid ? (await listDocs('staff', f, 'firstName', 'asc', 1000).catch(() => [])).find(x => x.uid === u.uid && !x.deleted) : null
+      dd.myNames = [u.displayName, st && [st.firstName, st.lastName].filter(Boolean).join(' '), st?.nickname, st?.firstName].filter(Boolean)
+    }
     if ((spec.m === 'tenure' && spec.me) || spec.m === 'myoff') { const { getState } = await import('../core/store.js'); const uid = getState('user')?.uid || ''; dd.staff = uid ? dd.staff.filter(x => x.uid === uid) : [] } // (v1.0.3110) ของตัวเองเท่านั้น
     res = (await import('./dutyAsk.js')).dutyAnswer(spec, dd, today)
     const go = { shift: ['/hr/shift', '🕘 เปิดตารางกะ'], post: ['/marketing/content', '🗓️ เปิดปฏิทินคอนเทนต์'], target: ['/finance/sales-budget', '🎯 เปิดเป้าทั้งปี'], ytarget: ['/finance/sales-budget', '🎯 เปิดเป้าทั้งปี'], bday: ['/hr/staff', '👥 เปิดหน้าพนักงาน'], tenure: ['/hr/staff', '👥 เปิดหน้าพนักงาน'], meet: ['/comms/meetings', '🗒️ เปิดบันทึกประชุม'] }[spec.m]
@@ -1182,7 +1188,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.deliveredAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, period: spec.period })
   } else if (spec.kind === 'withdrawn' || spec.kind === 'finbank') {
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
-    res = spec.kind === 'withdrawn' ? (spec.bySeller ? oq.withdrawnBySellerAnswer(bks, { today }) : oq.withdrawnAnswer(bks, { today, prev: spec.prev })) : oq.finBankAnswer(bks, { today })
+    res = spec.kind === 'withdrawn' ? (spec.bySeller ? oq.withdrawnBySellerAnswer(bks, { today }) : oq.withdrawnAnswer(bks, { today, prev: spec.prev, reasons: !!spec.reasons })) : oq.finBankAnswer(bks, { today })
     if (spec.kind === 'finbank') {
       // (v1.0.2131) + อัตราผ่านจากใบยื่นไฟแนนซ์ในแอป
       try { const fd = await import('./finDocList.js'); const x = fd.finBankRateLines(await listDocs('finance_applications', f, 'submittedDate', 'desc', 1500).catch(() => []), today); if (x.length) res = { ...res, n: (res.n || 0) + 1, text: (res.n ? res.text + '\n\n' : '') + x.join('\n') } } catch {}

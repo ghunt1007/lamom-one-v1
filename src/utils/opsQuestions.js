@@ -397,7 +397,9 @@ function parseOpsSpecBase(q) {
   // (v1.0.1091) "ใครถอนจองเดือนนี้" / "เดือนนี้ถอนจองกี่ใบ"
   // (v1.0.1503) "ลูกค้าถอนจองไปซื้อยี่ห้ออะไร" → ยี่ห้อ/รุ่นคู่แข่งที่บันทึกตอนถอนจอง
   if (has(s, /ถอน|ยกเลิก\s*จอง/) && has(s, /ไป\s*ซื้อ|ยี่ห้อ(?:อื่น|ไหน|อะไร)|คู่แข่ง|เสียให้/) && !has(s, /^(?:ใส่|แก้|บันทึก)/)) return { kind: 'wdcomp' }
+  if (/^(?:ถอน|ยกเลิก)\s*(?:ใบ)?\s*จอง\s*(?:กัน)?\s*(?:เพราะ|เหตุผล|สาเหตุ)\s*(?:อะไร|อะไรบ้าง|อะไรบ่อย\s*สุด|ไหนบ่อย\s*สุด)?\s*(?:บ่อย\s*สุด|มากสุด|เยอะสุด)?$/.test(s)) return { kind: 'withdrawn', reasons: true } // (v1.0.3115)
   if (/^(?:ถอน|ยกเลิก)\s*(?:ใบ)?\s*จอง.{0,14}(?:กี่|เท่าไ|บ้าง|มีใคร|ใครบ้าง)/.test(s)) return { kind: 'withdrawn', prev: /เดือนก่อน|เดือนที่แล้ว/.test(s), ...(/เซลส์|เซล|ใคร|คนไหน/.test(s) && /เยอะ|มาก|บ่อย|สุด|แต่ละ|รายคน/.test(s) ? { bySeller: true } : {}) } // (v1.0.1462) "ยกเลิกจองกี่ใบ"
+  if (has(s, /ใบจอง.{0,14}(?:ถอน|ยกเลิก)\s*(?:ไป)?\s*(?:กี่|เท่าไ|บ้าง)|ใบจอง\s*(?:ที่)?\s*(?:ถูก|โดน)?\s*(?:ถอน|ยกเลิก)|ถอนจอง|ยกเลิกจอง|ถอนใบจอง|ยกเลิกใบจอง|ถอนการจอง|ยกเลิกการจอง|จอง(?:แล้ว)?(?:แต่)?\s*(?:ถอน|ยกเลิก)/) && !has(s, /^(?:ถอน|ยกเลิก)/) && has(s, /เพราะ|เหตุผล|สาเหตุ|ทำไม/) && !has(s, /เดือน|สัปดาห์|อาทิตย์|วันนี้|เมื่อวาน|ปี/)) return { kind: 'withdrawn', reasons: true } // (v1.0.3115)
   if (has(s, /ใบจอง.{0,14}(?:ถอน|ยกเลิก)\s*(?:ไป)?\s*(?:กี่|เท่าไ|บ้าง)|ใบจอง\s*(?:ที่)?\s*(?:ถูก|โดน)?\s*(?:ถอน|ยกเลิก)|ถอนจอง|ยกเลิกจอง|ถอนใบจอง|ยกเลิกใบจอง|ถอนการจอง|ยกเลิกการจอง|จอง(?:แล้ว)?(?:แต่)?\s*(?:ถอน|ยกเลิก)/) && !has(s, /^(?:ถอน|ยกเลิก)/)) return { kind: 'withdrawn', prev: /เดือนก่อน|เดือนที่แล้ว/.test(s), ...(has(s, /เซลส์|เซล|ใคร|คนไหน/) && has(s, /เยอะ|มาก|บ่อย|สุด|แต่ละ|รายคน/) ? { bySeller: true } : {}) }
   // (v1.0.1091) "ลูกค้าที่นัดแล้วไม่มา" (นัดโชว์รูม + ทดลองขับที่บันทึกว่าไม่มา)
   // (v1.0.1121) "ใครยกเลิกนัด" · "ลูกค้าที่ยกเลิกนัดทดลองขับ" → นัดที่ถูกยกเลิก (ไม่ใช่คำสั่งยกเลิกนัด)
@@ -445,7 +447,7 @@ function parseOpsSpecBase(q) {
   if (has(s, /(?:มา|เข้ามา)\s*ดู\s*รถ|(?:มา|เข้า(?:มา)?)\s*(?:ที่)?\s*โชว์รูม\s*(?:วันนี้|เมื่อวาน)/) && !has(s, /นัด|ทดลองขับ|ลองขับ|ช่องทาง|มาจาก/)) return { kind: 'walkin', day: /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : /เดือน/.test(s) ? 'month' : 'today' }
   // (v1.0.1780) "ลีดที่ยังไม่โทร" / "ลูกค้าใหม่ที่ยังไม่ได้ติดต่อ" (ไม่บอกช่วงเวลา) → ลูกค้าใหม่ 7 วันที่ยังไม่ได้ติดต่อ
   if (/^(?:ลีด|ลูกค้าใหม่|ลูกค้า|lead)\s*(?:ค้าง)?\s*(?:ที่)?\s*(?:ยัง)?\s*ไม่\s*(?:ได้)?\s*(?:โทร|ติดต่อ|ตาม|ทัก)[^\n]{0,12}$/i.test(s) && !/เดือน|สัปดาห์|อาทิตย์|วันนี้|เมื่อวาน|ช่องทาง|มาจาก|เกิน|นาน|\d/.test(s)) return { kind: 'newcust', nofollow: true, period: 'week' }
-  if (has(s, /ช่องทาง|ที่มา|มาจาก/) && has(s, /ลูกค้า|ลีด|lead/i)) return { kind: 'newcust', ...(sourceOf(s) ? { source: sourceOf(s) } : {}), ...(NOFOLLOW.test(s) ? { nofollow: true } : {}), period: /เมื่อวาน/.test(s) ? 'yesterday' : /วันนี้/.test(s) ? 'today' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : /เดือนก่อน|เดือนที่แล้ว/.test(s) ? 'prevmonth' : 'month' }
+  if (has(s, /ช่องทาง|ที่มา|มาจาก/) && has(s, /ลูกค้า|ลีด|lead/i)) return { kind: 'newcust', ...(sourceOf(s) ? { source: sourceOf(s) } : {}), ...(NOFOLLOW.test(s) ? { nofollow: true } : {}), period: /เมื่อวาน/.test(s) ? 'yesterday' : /วันนี้/.test(s) ? 'today' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : /เดือนก่อน|เดือนที่แล้ว/.test(s) ? 'prevmonth' : !/เดือน/.test(s) && /เยอะ|มาก|สุด|ส่วนใหญ่|อันดับ/.test(s) ? '90d' : 'month' } // (v1.0.3115) "ช่องทางไหนเยอะสุด" ไม่บอกช่วง = 90 วัน
   // (v1.0.1555) "วันนี้ใครโทรเข้า" / "สายเข้าวันนี้กี่สาย" → ลูกค้าใหม่ที่มาจากโทรเข้า (ระบบไม่มีบันทึกสายเข้าทุกสาย)
   if (/(?:โทร\s*(?:เข้า|มา)|สาย\s*เข้า)/.test(s) && /วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์|เดือน/.test(s) && /ใคร|กี่|คนไหน|บ้าง|มี/.test(s) && !/นัด|ควร|ต้อง|ยังไม่|ไม่ได้|ไม่รับ/.test(s)) return { kind: 'newcust', source: 'phone', period: /สัปดาห์|อาทิตย์/.test(s) ? 'week' : /วันนี้/.test(s) ? 'today' : /เดือนก่อน|เดือนที่แล้ว/.test(s) ? 'prevmonth' : 'month' }
   // (v1.0.1543) "ลูกค้าแนะนำเดือนนี้" / "ใครเป็นลูกค้าแนะนำ" / "ลีดเฟสบุ๊คสัปดาห์นี้" → ลูกค้าใหม่ตามช่องทาง
@@ -530,7 +532,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1116) "ลูกค้าซ้ำมีไหม" / "มีลูกค้าเบอร์ซ้ำไหม"
   if (has(s, /(?:ลูกค้า|ลีด|รายชื่อ|เบอร์|ชื่อ)\s*(?:ที่)?\s*ซ้ำ|ซ้ำกัน|บันทึกซ้ำ|duplicate/i) && !has(s, /ป้ายแดง|ใบจอง|ป้าย/)) return { kind: 'dup' }
   // (v1.0.1114) "ลูกค้าคนไหนค้างจ่าย" (ลูกหนี้ที่บันทึกไว้) · "ลูกค้าที่รอคืนเงินมัดจำ" (ถอนจองแล้วยังไม่คืนเงิน)
-  if (has(s, /คืนเงิน|เงินคืน|คืนมัดจำ|รอคืน|(?:เงิน\s*จอง|มัดจำ)\s*คืน|ยังไม่(?:ได้)?คืน|เอกสาร\s*คืน\s*จอง|(?:เงินจอง|มัดจำ).{0,8}ต้อง\s*คืน|ต้อง\s*คืน\s*(?:เงิน)?(?:จอง|มัดจำ)/) && !has(s, /บันทึก|ขอคืน(?:ได้)?ไหม|คืน(?:ได้)?\s*(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า)$|ขอ\s*เงิน\s*คืน/)) return { kind: 'refund', ...(has(s, /เอกสาร/) ? { docs: true } : {}) }
+  if (has(s, /คืนเงิน|เงินคืน|คืนมัดจำ|รอคืน|(?:เงิน\s*จอง|มัดจำ)\s*คืน|ยังไม่(?:ได้)?คืน|เอกสาร\s*คืน\s*จอง|(?:เงินจอง|มัดจำ).{0,8}ต้อง\s*คืน|ต้อง\s*คืน\s*(?:เงิน)?(?:จอง|มัดจำ)|(?:เงิน\s*จอง|มัดจำ).{0,10}โอน\s*คืน|โอน\s*คืน\s*(?:เงิน)?(?:จอง|มัดจำ|ลูกค้า)/) && !has(s, /บันทึก|ขอคืน(?:ได้)?ไหม|คืน(?:ได้)?\s*(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า)$|ขอ\s*เงิน\s*คืน/)) return { kind: 'refund', ...(has(s, /เอกสาร/) ? { docs: true } : {}) }
   if (has(s, /ค้างจ่าย|ค้างชำระ|ลูกหนี้|หนี้ค้าง|ยังไม่จ่ายเงิน|ติดหนี้/) && !has(s, /ค่างวด|งวด|ผ่อน|ดาวน์|มัดจำ|ไฟแนนซ์|เงินจอง/)) return { kind: 'debt' }
   // (v1.0.1113) "ดอกเบี้ย floor plan เดือนนี้" / "ภาระดอกเบี้ยรถในสต็อก"
   if (has(s, /floor\s*plan|ฟลอร์\s*แพลน|ฟลอแพลน|ดอกเบี้ย(?:รถ)?\s*(?:ใน)?\s*สต็อก|ดอกเบี้ยสต็อก/i)) return { kind: 'floorplan' }
@@ -822,7 +824,8 @@ export function withdrawnBySellerAnswer(bookings, { today, days = 90 }) {
     'ℹ️ % = ใบที่ถอน ÷ ใบจองของคนนั้นในช่วงเดียวกัน'].join('\n') }
 }
 
-export function withdrawnAnswer(bookings, { today, prev = false }) {
+export function withdrawnAnswer(bookings, { today, prev = false, reasons = false }) {
+  if (reasons) return withdrawReasonsAnswer(bookings, { today })
   const [from, to, label] = monthRange(today, prev)
   const inM = alive(bookings).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return d >= from && d <= to })
   // (v1.0.1503) นับตามวันที่ถอนจอง (cancelDate) ถ้ามี — ไม่มีวันถอนใช้วันจองเหมือนเดิม
@@ -837,6 +840,26 @@ export function withdrawnAnswer(bookings, { today, prev = false }) {
   return { n: list.length, text: [`↩️ ถอนจอง${label} ${list.length} ใบ · ${span} · ใบจองใหม่${label} ${inM.length} ใบ`, catLine,
     ...list.slice(0, MAX).map(b => `• ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''} · จอง ${dmy(String(b.bookingDate).slice(0, 10))}${(b.cancelReason && b.cancelReason !== 'other') || b.withdrawReason ? ' · ' + ((b.cancelReason !== 'other' && b.cancelReason) || b.withdrawReason) : ''}${b.cancelCompetitor ? ' · ไปซื้อ ' + b.cancelCompetitor : ''}${b.newBookingNo ? ' · ย้ายไป ' + b.newBookingNo : ''}`),
     ...more(list.length)].join('\n') }
+}
+
+// (v1.0.3115) "ลูกค้ายกเลิกจองเพราะอะไรบ่อยสุด" (ไม่บอกเดือน) → เหตุผลถอนจอง 180 วัน เรียงมากไปน้อย + ร้าน/ยี่ห้อที่ลูกค้าไปซื้อ
+export function withdrawReasonsAnswer(bookings, { today, days = 180 }) {
+  const from = addDays(today, -(days - 1))
+  const list = alive(bookings).filter(b => CANCEL.test(b.status || '')).filter(b => { const d = String(b.cancelDate || b.bookingDate || '').slice(0, 10); return d >= from && d <= today })
+  const span = `${days} วันล่าสุด (${dmy(from)}–${dmy(today)})`
+  if (!list.length) return { n: 0, text: `✅ ไม่มีใบจองที่ถอนใน ${span}` }
+  const CAT_TH = { ...LOST_REASON_LABELS, moved: 'ย้ายไปจองใบใหม่', model: 'รอรถนาน/ไม่มีรุ่น-สี' }
+  const cats = {}, rivals = {}
+  let none = 0
+  list.forEach(b => { const k = b.cancelCategory || (b.cancelReason && b.cancelReason !== 'other' ? classifyLostReason(b.cancelReason) : '') || (b.withdrawReason ? classifyLostReason(b.withdrawReason) : ''); if (k) cats[k] = (cats[k] || 0) + 1; else none++; const r = String(b.cancelCompetitor || '').trim(); if (r) rivals[r] = (rivals[r] || 0) + 1 })
+  const rows = Object.entries(cats).sort((a, b) => b[1] - a[1])
+  if (!rows.length) return { n: list.length, text: `↩️ ถอนจอง ${list.length} ใบใน ${span}\nℹ️ ทุกใบยังไม่ได้ระบุเหตุผล จึงสรุปไม่ได้ — ตอนกด ❌ ถอนจอง เลือกหมวดเหตุผลด้วย` }
+  const top = rows[0]
+  return { n: list.length, text: [`↩️ เหตุผลที่ลูกค้าถอนจอง — ${span} · ${list.length} ใบ`,
+    ...rows.slice(0, 8).map(([k, v], i) => `${i + 1}. ${CAT_TH[k] || k} — ${v} ใบ (${Math.round(v / list.length * 100)}%)`),
+    none ? `ℹ️ ไม่ระบุเหตุผล ${none} ใบ` : '',
+    Object.keys(rivals).length ? '🥊 ไปซื้อที่: ' + Object.entries(rivals).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v}`).join(' · ') : '',
+    `💡 เหตุผลอันดับ 1 คือ "${CAT_TH[top[0]] || top[0]}" — แก้ที่จุดนี้ก่อนจะลดการถอนจองได้มากสุด`].filter(Boolean).join('\n') }
 }
 
 // นัดที่บันทึกว่า "ไม่มา" (นัดโชว์รูม + ทดลองขับ) ในช่วง N วันล่าสุด → ควรโทรนัดใหม่
@@ -2054,6 +2077,7 @@ export function newCustomerAnswer(customers, { today, period = 'month', sourceLa
   else if (period === 'week') { from = addDays(today, -6); label = 'ในรอบ 7 วัน' }
   else if (period === 'prevmonth') { const d = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)); from = d.toISOString().slice(0, 10); to = addDays(today.slice(0, 7) + '-01', -1); label = 'เดือนก่อน' }
   else if (/^ym:\d{4}-\d{2}$/.test(period)) { const [y, m] = period.slice(3).split('-').map(Number); from = period.slice(3) + '-01'; to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10); label = `เดือน ${TH_MONTHS[m - 1]} ${y + 543}` }
+  else if (period === '90d') { from = addDays(today, -89); label = ' 90 วันล่าสุด' }
   else { from = today.slice(0, 7) + '-01'; label = 'เดือนนี้' }
   const all = alive(customers).filter(c => { const d = ymd(c.createdAt); return d && d >= from && d <= to })
   if (nofollow) {
