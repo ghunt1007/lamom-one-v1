@@ -2,7 +2,7 @@
 // แต่ละ kind: cols = { collection: ช่องชื่อผู้ดูแล (กรองให้เซลส์เห็นของตัวเอง) | null (ไม่กรอง) } · run(data, spec, today, ctx)
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
 import { closedDayAnswer } from '../src/utils/closedDay.js'
-import { dutyAnswer } from '../src/utils/dutyAsk.js'
+import { dutyAnswer, withPii } from '../src/utils/dutyAsk.js'
 import { festivalAnswer } from '../src/utils/festivalTemplates.js'
 import { waitFins, waitSlipList } from '../src/utils/docWait.js'
 import { signDayAnswer } from '../src/utils/signDay.js'
@@ -217,6 +217,7 @@ export const LINE_OPS = {
   } },
   mktspend: { cols: { social_channels: null, marketing_events: null, customers: null }, ownerOnly: true, run: (d, o, today) => oq.mktSpendAnswer({ accounts: d.social_channels, events: d.marketing_events, customers: d.customers, today, prev: o.prev, spendSummary, accountResults }) },
   // (v1.0.3104) คนพ้นสภาพ / เงินกู้พนักงาน — เฉพาะเจ้าของใน LINE (ใบเตือนไม่ส่งทาง LINE)
+  staffbday: { cols: { staff: null, staff_pii: null }, ownerOnly: true, run: (d, o, today) => dutyAnswer({ m: 'bday', next: !!o.next }, { staff: withPii(d.staff, d.staff_pii) }, today) }, // (v1.0.3114)
   resigned: { cols: { offboarding_staff: null }, ownerOnly: true, run: (d, o, today) => ({ n: 1, text: hr.resignedText(d.offboarding_staff || [], today, o.period) }) },
   loans: { cols: { staff_loans: null }, ownerOnly: true, run: d => ({ n: 1, text: hr.loansText(d.staff_loans || []) }) },
   payroll: { cols: { payroll_records: null }, ownerOnly: true, run: (d, o, today) => {

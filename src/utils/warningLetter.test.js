@@ -60,7 +60,7 @@ describe('year target + staff birthdays (v1.0.3097)', () => {
     expect(dutyAsk('พนักงานวันเกิดเดือนนี้')).toEqual({ m: 'bday', next: false })
     expect(dutyAsk('ใครในทีมวันเกิดเดือนหน้า')).toEqual({ m: 'bday', next: true })
     expect(dutyAsk('ลูกค้าวันเกิดเดือนนี้')).toBe(null)
-    expect(parseOpsSpec('พนักงานวันเกิดเดือนนี้')?.kind).toBe('duty')
+    expect(parseOpsSpec('พนักงานวันเกิดเดือนนี้')?.kind).toBe('staffbday')
     expect(parseOpsSpec('เป้าปีหน้าเท่าไหร่')?.kind).toBe('duty')
   })
   it('answers', () => {
@@ -167,4 +167,8 @@ describe('my days off (v1.0.3111)', () => {
 import { officeAsk } from './officeAsk.js'
 describe('booth count questions (v1.0.3113)', () => {
   it('routes to events', () => { for (const q of ['มีบูธกี่งาน', 'บูธปีใหม่มีกี่งาน', 'งานบูธเดือนนี้']) expect(officeAsk(q), q).toBe('events'); expect(officeAsk('ลีดจากบูธเดือนนี้กี่คน')).not.toBe('events') })
+})
+import { withPii } from './dutyAsk.js'
+describe('birthdays from staff_pii (v1.0.3114)', () => {
+  it('merges by id', () => { expect(withPii([{ id: 'a', firstName: 'วิภา' }, { id: 'b' }], [{ id: 'a', birthDate: '1995-12-25' }])[0].birthDate).toBe('1995-12-25') })
 })

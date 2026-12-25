@@ -152,7 +152,7 @@ export function parseOpsSpec(q) {
   { const qr = parseQuoteResult(q) || parseQuoteNameOnly(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
   // (v1.0.1965) "ขอส่วนลด วิภา S07 30000" เหมือน LINE → เปิดฟอร์มขอส่วนลดที่กรอกชื่อ/รุ่น/ราคาไว้ให้
   if (/^รถทดลองขับในสต็อก$/.test(String(q).trim())) return { kind: 'democar' }
-  { const o = dutyAsk(q); if (o) return { kind: o.m === 'bankin' ? 'bankin' : 'duty', ...o } } // (v1.0.2941)
+  { const o = dutyAsk(q); if (o) return { kind: o.m === 'bankin' ? 'bankin' : o.m === 'bday' ? 'staffbday' : 'duty', ...o } } // (v1.0.3114) วันเกิด = ข้อมูลส่วนตัว (staff_pii) // (v1.0.2941)
   { const o = festivalAsk(q); if (o) return { kind: 'greeting', ...o } } // (v1.0.2939)
   { const o = signDayAsk(q); if (o) return { kind: 'signday', ...o } } // (v1.0.2942)
   { const o = finDayAsk(q); if (o) return { kind: 'finday', ...o } } // (v1.0.2938)
