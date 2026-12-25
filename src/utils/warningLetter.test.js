@@ -29,3 +29,23 @@ describe('warningLetterBody (v1.0.3093)', () => {
     expect(h).toContain('&lt;b&gt;วิภา'); expect(h).toContain('26 ตุลาคม 2570'); expect(h).toContain('27 ตุลาคม 2569'); expect(h).toContain('119 (4)')
   })
 })
+import { resignAskSpec, resignedText, isLoanAsk, loansText, isHrDueAsk } from './hrAsk.js'
+describe('HR questions (v1.0.3096)', () => {
+  it('routes', () => {
+    expect(parseOpsSpec('ใครลาออกเดือนนี้')?.kind).toBe('resigned')
+    expect(parseOpsSpec('ปีนี้มีคนลาออกกี่คน')).toMatchObject({ kind: 'resigned', period: 'year' })
+    expect(parseOpsSpec('ใครลาวันนี้')?.kind).toBe('leave')
+    expect(resignAskSpec('ขอลาออก')).toBe(null)
+    expect(parseOpsSpec('สัญญาใครใกล้หมด')?.kind).toBe('hrdue')
+    expect(isHrDueAsk('ใครสัญญาจ้างจะหมดบ้าง')).toBe(true)
+    for (const q of ['ใครค้างเงินกู้', 'ใครเบิกเงินล่วงหน้าบ้าง', 'มีใครยังค้างเงินเบิกอยู่บ้าง', 'เงินกู้พนักงานค้างเท่าไหร่']) expect(isLoanAsk(q), q).toBe(true)
+    expect(isLoanAsk('ใครกู้ไฟแนนซ์ไม่ผ่าน')).toBe(false)
+    expect(parseOpsSpec('ใครค้างเงินกู้')?.kind).toBe('loans')
+  })
+  it('texts', () => {
+    const t = resignedText([{ name: 'สมศรี', dept: 'บัญชี', lastDay: '2026-12-20', exitType: 'resign' }, { name: 'เก่า', lastDay: '2026-01-02' }], '2026-12-25', 'month')
+    expect(t).toContain('สมศรี (บัญชี) — วันสุดท้าย 20/12/2569 · ลาออกเอง'); expect(t).not.toContain('เก่า')
+    const l = loansText([{ staff: 'วิภา', status: 'approved', amount: 3000, installments: 3, paidInstallments: 1 }, { staff: 'กมล', status: 'pending', amount: 500 }, { staff: 'จบ', status: 'approved', amount: 100, installments: 1, paidInstallments: 1 }])
+    expect(l).toContain('วิภา — เหลือ ฿2,000 (งวด 1/3'); expect(l).toContain('กมล ขอ ฿500'); expect(l).not.toContain('จบ')
+  })
+})

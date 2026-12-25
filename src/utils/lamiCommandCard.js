@@ -1266,6 +1266,16 @@ export async function loadOpsAnswer(q, customersPromise) {
       const payDue = pd.payrollDue({ staff, records: recs, today, payDay: cfg?.payDay || 'last' })
       res = { text: ha.hrDueText({ staff, offboard, today, payDue }), go: '/hr' }
     }
+  } else if (spec.kind === 'resigned' || spec.kind === 'loans') {
+    // (v1.0.3096) คนพ้นสภาพ / เงินกู้พนักงาน — offboarding_staff, staff_loans อ่านได้เฉพาะ HR/ผู้จัดการ (rules)
+    const { getState } = await import('../core/store.js')
+    const role = getState('role') || getState('user')?.role || ''
+    if (!['hr', 'manager', 'owner', 'admin'].includes(role)) res = { n: 0, locked: true, text: '🔒 ข้อมูลนี้ดูได้เฉพาะ HR และผู้จัดการ' }
+    else {
+      const ha = await import('./hrAsk.js')
+      if (spec.kind === 'resigned') res = { text: ha.resignedText(await listDocs('offboarding_staff', f, 'lastDay', 'desc', 300).catch(() => []), today, spec.period), go: '/hr/offboarding' }
+      else res = { text: ha.loansText(await listDocs('staff_loans', f, 'date', 'desc', 300).catch(() => [])), go: '/hr/loans' }
+    }
   } else if (spec.kind === 'warnings') {
     // (v1.0.3092) ใบเตือนที่ยังมีผล — disciplinary_records อ่านได้เฉพาะ HR/ผู้จัดการ (rules)
     const { getState } = await import('../core/store.js')

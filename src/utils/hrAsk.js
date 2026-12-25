@@ -8,6 +8,8 @@ import { probationList } from './probation.js'
 import { payDueText } from './payDue.js'
 import { contractsDue, contractDueText } from './contractDue.js'
 import { warningUntil } from './warningLetter.js'
+import { loanInstallment } from './payrollAuto.js'
+import { EXIT_TYPES } from './severance.js'
 
 const z = t => String(t || '').replace(/\s+/g, '').replace(/(?:ครับ|ค่ะ|คะ|จ้า|นะ)+$/, '')
 
@@ -53,6 +55,8 @@ export function isHrDueAsk(t = '') {
   return /^(?:มี)?งาน(?:ฝ่าย)?(?:HR|hr|บุคคล)(?:ที่)?(?:ต้องทำ|ค้าง)(?:อะไร)?(?:บ้าง)?$/.test(s)
     || /^(?:ใคร|มีใคร)(?:ยัง)?(?:ต้อง|ไม่ได้)?แจ้ง(?:เข้า|ออก)?(?:\/(?:เข้า|ออก))?ประกันสังคม(?:บ้าง)?$/.test(s)
     || /^(?:ใคร|มีใคร)(?:ใกล้)?(?:ครบ|หมด)(?:ทดลองงาน|โปร)(?:บ้าง)?$/.test(s)
+    // (v1.0.3096) "สัญญาใครใกล้หมด" · "ใครสัญญาจ้างจะหมดบ้าง"
+    || /^(?:สัญญา(?:จ้าง)?(?:ของ)?(?:ใคร|พนักงานคนไหน)|(?:ใคร|มีใคร)สัญญา(?:จ้าง)?)(?:ใกล้|จะ)?(?:หมด|ครบ)(?:อายุ)?(?:แล้ว)?(?:บ้าง)?$/.test(s)
 }
 
 // payDue = ผลจาก payrollDue() (ถ้ามี) — ใกล้/เลยวันจ่ายแต่ยังกดจ่ายไม่ครบ
@@ -86,4 +90,49 @@ export function warningsText(records = [], today = '') {
   const dmy = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
   const rows = Object.entries(by).sort((a, b) => b[1].length - a[1].length).map(([n, rs]) => `• ${n} — ${rs.length} ฉบับ · ใบล่าสุดมีผลถึง ${dmy(rs.map(warningUntil).sort().pop())}`)
   return ['⚠️ ใบเตือนที่ยังมีผล ' + live.length + ' ฉบับ', ...rows, '💡 ถ้าทำผิดซ้ำเรื่องเดียวกับที่เตือนไว้ภายในเวลานี้ เลิกจ้างได้โดยไม่ต้องจ่ายค่าชดเชย (ม.119(4)) — ปรึกษา HR ก่อนทุกครั้ง'].join('\n')
+}
+
+// (v1.0.3096) "ใครลาออกเดือนนี้" · "ปีนี้มีคนลาออกกี่คน" — จากทะเบียนพ้นสภาพ (offboarding_staff · HR/ผู้จัดการ)
+export function resignAskSpec(t = '') {
+  const s = z(t)
+  if (s.length > 40 || !/ลาออก|พ้นสภาพ|ออกจากงาน/.test(s) || /ขอลาออก|ใบลาออก|วิธี|ยังไง|อย่างไร/.test(s)) return null
+  if (!/^(?:ใคร|มีใคร|พนักงาน(?:คนไหน|ที่)?|มีพนักงาน|มีคน|คน)?(?:ลาออก|พ้นสภาพ|ออกจากงาน)(?:ไป)?(?:แล้ว)?(?:เดือนนี้|เดือนที่แล้ว|เดือนก่อน|ปีนี้|ปีที่แล้ว)?(?:กี่คน|บ้าง|ใครบ้าง)?(?:บ้าง)?$/.test(s)
+    && !/^(?:เดือนนี้|เดือนที่แล้ว|เดือนก่อน|ปีนี้|ปีที่แล้ว)(?:มี)?(?:ใคร|พนักงาน|คน)?(?:ลาออก|พ้นสภาพ)(?:กี่คน|บ้าง|ใครบ้าง)?(?:บ้าง)?$/.test(s)) return null
+  return { kind: 'resigned', period: /ปีที่แล้ว/.test(s) ? 'lastyear' : /ปีนี้/.test(s) ? 'year' : /เดือน(?:ที่แล้ว|ก่อน)/.test(s) ? 'lastmonth' : 'month' }
+}
+
+export function resignedText(offboard = [], today = '', period = 'month') {
+  const y = today.slice(0, 4), ym = today.slice(0, 7)
+  const [yy, mm] = ym.split('-').map(Number), pm = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, '0')}`
+  const key = period === 'year' ? y : period === 'lastyear' ? String(+y - 1) : period === 'lastmonth' ? pm : ym
+  const label = { year: `ปี ${+y + 543}`, lastyear: `ปี ${+y + 542}`, lastmonth: 'เดือนที่แล้ว', month: 'เดือนนี้' }[period]
+  const rows = offboard.filter(o => o && !o.deleted && String(o.lastDay || '').startsWith(key)).sort((a, b) => String(a.lastDay).localeCompare(String(b.lastDay)))
+  if (!rows.length) return `✅ ${label} ไม่มีพนักงานพ้นสภาพในทะเบียน (หน้า Offboarding)`
+  const dmy = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
+  return [`👋 พนักงานพ้นสภาพ${label} ${rows.length} คน`, ...rows.map(o => `• ${o.name || '-'}${o.dept ? ` (${o.dept})` : ''} — วันสุดท้าย ${dmy(String(o.lastDay))}${' · ' + (EXIT_TYPES[o.exitType || 'resign'] || o.exitType)}`)].join('\n')
+}
+
+// (v1.0.3096) "ใครค้างเงินกู้" · "ใครเบิกเงินล่วงหน้าบ้าง" — ยอดคงค้างของ staff_loans ที่อนุมัติแล้ว + คำขอรออนุมัติ
+export function isLoanAsk(t = '') {
+  const s = z(t)
+  if (s.length > 40) return false
+  return /^(?:ใคร|มีใคร|พนักงาน(?:คนไหน)?)(?:ยัง)?(?:ค้าง|ติด|มี|เบิก|กู้|ผ่อน)(?:หนี้)?(?:เงินกู้|เงินเบิก|เงินล่วงหน้า|เงินยืม|เบิกล่วงหน้า|กู้)?(?:ล่วงหน้า)?(?:อยู่|ค้าง)?(?:บ้าง)?$/.test(s) && /กู้|เบิก|ล่วงหน้า|ยืม/.test(s)
+    || /^(?:ยอด)?(?:เงินกู้|เงินเบิก(?:ล่วงหน้า)?|เงินยืม)(?:พนักงาน)?(?:ที่)?(?:ค้าง|คงค้าง|เหลือ)(?:อยู่)?(?:เท่าไหร่|เท่าไร|กี่บาท|ของใคร|บ้าง)?$/.test(s)
+}
+
+export function loansText(loans = []) {
+  const live = loans.filter(l => l && !l.deleted)
+  const fmt = n => Math.round(n).toLocaleString('en-US')
+  const open = live.filter(l => l.status === 'approved').map(l => {
+    const n = Math.max(1, Math.round(Number(l.installments)) || 1), done = Math.max(0, Math.round(Number(l.paidInstallments) || 0))
+    let left = 0
+    for (let i = done; i < n; i++) left += loanInstallment({ ...l, paidInstallments: i })
+    return { l, n, done, left }
+  }).filter(x => x.left > 0)
+  const pend = live.filter(l => l.status === 'pending')
+  if (!open.length && !pend.length) return '✅ ไม่มีพนักงานค้างเงินกู้/เงินเบิกล่วงหน้า'
+  const out = []
+  if (open.length) out.push(`💸 ค้างชำระ ${open.length} รายการ รวม ฿${fmt(open.reduce((a, x) => a + x.left, 0))}`, ...open.sort((a, b) => b.left - a.left).map(x => `• ${x.l.staff || '-'} — เหลือ ฿${fmt(x.left)} (งวด ${x.done}/${x.n} · หักงวดละ ฿${fmt(loanInstallment(x.l))})`))
+  if (pend.length) out.push(`⏳ รออนุมัติ ${pend.length} รายการ`, ...pend.map(l => `• ${l.staff || '-'} ขอ ฿${fmt(Number(l.amount) || 0)}`))
+  return out.join('\n')
 }
