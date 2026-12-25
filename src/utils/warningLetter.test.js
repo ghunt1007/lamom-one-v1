@@ -105,3 +105,16 @@ import { normalizeQuery } from './queryNormalize.js'
 describe('SSO not read as car insurance (v1.0.3099)', () => {
   it('keeps question', () => { expect(normalizeQuery('ประกันสังคมเดือนนี้จ่ายเท่าไหร่')).toBe('ประกันสังคมเดือนนี้จ่ายเท่าไหร่') })
 })
+import { lateAnswer } from './opsQuestions.js'
+describe('check-out question (v1.0.3100)', () => {
+  it('routes + answers; former staff not counted', () => {
+    expect(parseOpsSpec('ใครลงเวลาออกแล้ว')).toMatchObject({ kind: 'late', out: true })
+    expect(parseOpsSpec('ใครยังไม่ลงเวลาออก')).toMatchObject({ kind: 'late', out: true })
+    expect(parseOpsSpec('ใครยังไม่ลงเวลา')?.out).toBeUndefined()
+    const rows = [{ staffId: 'a', staffName: 'วิภา', date: '2026-12-25', checkIn: '08:30', checkOut: '17:35' }, { staffId: 'b', staffName: 'กมล', date: '2026-12-25', checkIn: '08:40' }]
+    const t = lateAnswer(rows, [], [], { today: '2026-12-25', out: true }).text
+    expect(t).toContain('ออกแล้ว 1 คน — วิภา 17:35'); expect(t).toContain('ยังไม่ลงเวลาออก 1 คน — กมล')
+    const n = lateAnswer([], [{ id: 'x', firstName: 'อดีต', status: 'inactive' }, { id: 'y', firstName: 'ปัจจุบัน' }], [], { today: '2026-12-25' }).text
+    expect(n).toContain('ปัจจุบัน'); expect(n).not.toContain('อดีต')
+  })
+})
