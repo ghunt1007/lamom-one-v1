@@ -170,3 +170,13 @@ describe('v1.0.3171 LINE นัดโชว์รูม/ทดลองขับ
     expect(parseLineCommand('นัดทดลองขับวิภาพรุ่งนี้')).toMatchObject({ type: 'tdbook', q: 'วิภา' })
   })
 })
+
+describe('v1.0.3172 LINE คำถามที่ขึ้นต้นด้วยคำสั่ง', () => {
+  it('ไม่กลายเป็นคำสั่งกับลูกค้าชื่อแปลก', () => {
+    expect(parseLineCommand('ตามใบเสนอวันนี้')).toMatchObject({ type: 'quote', spec: { focus: 'waiting' } })
+    expect(parseLineCommand('ยกเลิกนัดวันนี้มีใคร').type).not.toBe('apptchange')
+    expect(parseLineCommand('ทดลองขับเสร็จวันนี้')).toEqual({ type: 'testdrive', day: 'today' })
+    expect(parseLineCommand('ยกเลิกนัด วิภา')).toMatchObject({ type: 'apptchange', q: 'วิภา' })
+    expect(parseLineCommand('ตามวิภาพรุ่งนี้')).toMatchObject({ type: 'plan', q: 'วิภา' })
+  })
+})
