@@ -383,4 +383,10 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     for (const q of ['มาลีถามว่าจองแล้ว', 'มาลีถามว่าไม่สนใจแล้ว', 'ลูกค้าอยากรู้ว่ารถมาถึงแล้ว', 'ตอบลูกค้าว่าจองแล้ว', 'ร่างข้อความมาลีรอโปร']) expect(parseLamiCommand(q, cs, '2026-12-26'), q).toEqual([])
     expect(parseLamiCommand('มาลีบอกว่าแพงไป', cs, '2026-12-26')[0]).toMatchObject({ kind: 'note' })
   })
+  it('v1.0.3187 มาลีทักมาว่า… = บันทึก LINE · บอกมาลีว่า… ไม่ขึ้นการ์ด', () => {
+    const cs = [{ id: 'c1', firstName: 'มาลี', lastName: 'ใจงาม' }]
+    expect(parseLamiCommand('มาลีทักมาว่ารถมาถึงแล้ว', cs, '2026-12-26')[0]).toMatchObject({ kind: 'log', type: 'line' })
+    expect(parseLamiCommand('มาลีโทรมาว่ารถมาถึงแล้ว', cs, '2026-12-26')[0]).toMatchObject({ kind: 'log', type: 'call' })
+    for (const q of ['บอกมาลีว่าจองแล้ว', 'ฉันบอกมาลีว่าไม่สนใจแล้ว', 'แจ้งมาลีว่ารถมาถึงแล้ว']) expect(parseLamiCommand(q, cs, '2026-12-26'), q).toEqual([])
+  })
 })
