@@ -435,10 +435,13 @@ export default async function StaffPage(container) {
       const box = document.getElementById('s-year')
       if (!box) return
       const nm = `${s.firstName || ''} ${s.lastName || ''}`.trim(), y = +todayBangkok().slice(0, 4)
-      const [leaves, ots, policy] = await Promise.all([
+      const [leaves, ots, policy, warns, wl] = await Promise.all([
         listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
         listDocs('overtime_records', companyScopeFilters(), 'date', 'desc', 1000).catch(() => null),
         import('../../utils/leaveForm.js').then(m => m.loadLeavePolicy()).catch(() => undefined),
+        // (v1.0.3091) ใบเตือนที่ยังมีผล (อ่านได้เฉพาะ HR/ผู้จัดการตาม rules — คนอื่นได้ null)
+        ['hr', 'manager', 'admin', 'owner'].includes(getState('role') || getState('user')?.role) ? listDocs('disciplinary_records', companyScopeFilters(), 'date', 'desc', 300).catch(() => null) : null,
+        import('../../utils/warningLetter.js').catch(() => null),
       ])
       if (!document.body.contains(box)) return
       const b = leaveBalance({ name: nm, leaves, year: y, policy, startDate: s.startDate || '' })
@@ -446,6 +449,8 @@ export default async function StaffPage(container) {
       const otH = ots ? ots.filter(o => o && !o.deleted && String(o.staff || '').trim() === nm && ['approved', 'paid'].includes(o.status) && String(o.date || '').startsWith(y + '-')).reduce((a, o) => a + (Number(o.hours) || 0), 0) : null
       const ten = s.startDate ? tenureLabel(tenureDays(s.startDate, todayBangkok())) : ''
       const parts = [ten && ten !== '-' ? `อายุงาน ${ten}` : '', lv ? `ลาแล้ว (ใช้/สิทธิ์) ${lv}` : '', otH != null ? `OT ${otH} ชม.` : ''].filter(Boolean)
+      const live = warns && wl ? warns.filter(r => String(r.staff || '').trim() === nm && wl.warningUntil(r) >= todayBangkok()) : []
+      if (live.length) parts.push(`⚠️ ใบเตือนที่ยังมีผล ${live.length} ฉบับ (ถึง ${formatDate(live.map(wl.warningUntil).sort().pop())})`)
       if (parts.length) box.innerHTML = dRow('📊', `ปี ${y + 543}`, parts.join(' · '))
     })()
     document.getElementById('s-del')?.addEventListener('click', () => deleteStaff(s))
