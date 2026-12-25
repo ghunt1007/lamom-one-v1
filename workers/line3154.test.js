@@ -83,3 +83,11 @@ describe('v1.0.3160 LINE พิมพ์เร็ว', () => {
     expect(parseLineCommand('how many cars sold this month')).toEqual({ type: 'mystats' })
   })
 })
+
+describe('v1.0.3161 LINE พิมพ์เร็ว 2', () => {
+  it('เบอร์Xอะไร / ขอรายชื่อ… / ลูกค้าที่ยังไม่จอง', () => {
+    expect(parseLineCommand('เบอร์มาลีอะไร')).toEqual({ type: 'find', q: 'มาลี' })
+    expect(parseLineCommand('ขอรายชื่อลูกค้าที่รอไฟแนนซ์')).toEqual({ type: 'finwait' })
+    expect(parseLineCommand('ลูกค้าที่ยังไม่จอง')).toMatchObject({ type: 'ops', kind: 'hotlist' })
+  })
+})
