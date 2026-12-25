@@ -3,7 +3,7 @@ import { dmy } from './format.js'
 import { isCashBooking } from './finance.js'
 
 export function signDayAsk(q = '') {
-  const s = String(q).replace(/\s+/g, '')
+  const s = String(q).replace(/\s+/g, '').replace(/(สัญญา)+/g, 'สัญญา') // (v1.0.3139) คำซ้ำจากตัวแปลงคำ
   if (s.length > 45 || !/เซ็น/.test(s) || !/วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้/.test(s) || !/ใคร|บ้าง|กี่คน|กี่ราย|คนไหน|ไหม|^(?:วันนี้|พรุ่งนี้)?นัดเซ็น(?:สัญญา)?(?:วันนี้|พรุ่งนี้|สัปดาห์นี้|อาทิตย์นี้)?$/.test(s) || /ใบเสนอ|เอกสาร|ใบลา/.test(s)) return null
   return { day: /พรุ่งนี้/.test(s) ? 'tomorrow' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : 'today' }
 }
