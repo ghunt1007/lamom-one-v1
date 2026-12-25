@@ -1,0 +1,23 @@
+// (v1.0.3154) LINE คำถามเจ้าของร้านที่เคยตอบไม่ได้
+import { describe, it, expect } from 'vitest'
+import { parseLineCommand } from './daily-report.js'
+import { LINE_OPS } from './lineOps.js'
+
+describe('v1.0.3154 LINE คำถามเจ้าของร้าน', () => {
+  it('คำร้องเรียนเดือนนี้ = รายการร้องเรียน (ไม่ใช่เล่าเรื่องลูกค้าชื่อ "คำ")', () => {
+    expect(parseLineCommand('คำร้องเรียนเดือนนี้')).toMatchObject({ type: 'ops', kind: 'complaint' })
+  })
+  it('มูลค่าสต็อก', () => {
+    expect(parseLineCommand('มูลค่าสต็อกทั้งหมด')).toEqual({ type: 'stockaged', value: true })
+    expect(parseLineCommand('สต็อกรวมเป็นเงินเท่าไหร่')).toEqual({ type: 'stockaged', value: true })
+  })
+  it('ใครมาสายบ่อยสุด = เจ้าของดูได้', () => {
+    expect(parseLineCommand('ใครมาสายบ่อยสุด')).toMatchObject({ type: 'ops', kind: 'latemonth' })
+    expect(LINE_OPS.latemonth.ownerOnly).toBe(true)
+    expect(LINE_OPS.latemonth.run({ attendance: [] }, {}, '2026-12-26').text).toContain('ยังไม่มีข้อมูลลงเวลา')
+  })
+  it('ดอกเบี้ยฟลอร์แพลน ≠ เรทไฟแนนซ์', () => {
+    expect(parseLineCommand('ดอกเบี้ยฟลอร์แพลนเดือนนี้')).toMatchObject({ type: 'ops', kind: 'floorplan' })
+    expect(parseLineCommand('ดอกเบี้ยถูกสุด')).toMatchObject({ type: 'rates' })
+  })
+})

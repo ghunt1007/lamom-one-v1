@@ -2532,8 +2532,8 @@ async function handleLineWebhook(request, env, cors) {
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
       if (me?.name || (owner && owner === userId)) {
         try {
-          const rows = await runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'variant', 'color', 'year', 'arrivedAt', 'deleted'])
-          reply = clipLine(stockQAnswer({ vehicles: rows, spec: cmd.oldYear ? { oldYear: true } : { aged: true, ...(cmd.days ? { agedDays: cmd.days } : {}) }, today: todayBangkok() }).text)
+          const rows = await runQuery(env, accessToken, 'vehicles', null, null, 3000, ['status', 'brand', 'model', 'variant', 'color', 'year', 'arrivedAt', 'deleted', ...(cmd.value ? ['price', 'listPrice', 'salePrice'] : [])])
+          reply = clipLine(stockQAnswer({ vehicles: rows, spec: cmd.value ? { value: true, model: '', brand: '', color: '' } : cmd.oldYear ? { oldYear: true } : { aged: true, ...(cmd.days ? { agedDays: cmd.days } : {}) }, today: todayBangkok() }).text)
         } catch { reply = '⚠️ ดึงข้อมูลสต็อกไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'findocs') {
@@ -2866,7 +2866,7 @@ export function parseLineCommand(text) {
   { const a = raw.length <= 340 ? parseAckCommand(raw) : null; if (a) return { type: 'ack', bookingNo: a.bookingNo, ...(a.note ? { note: a.note } : {}) } }
   // (v1.0.1688) "ขอ QR ของฉันหน่อย" / "ลิงก์ฟอร์มลีดของผม" → ลิงก์ฟอร์มลงทะเบียนประจำตัวเซลส์ (ลีดเข้าชื่อคนนั้น)
   if (t.length <= 60 && isMyLinkQuestion(t)) return { type: 'mylink' }
-  if (t.length <= 60 && (/^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) || /(?:แบงก์|แบงค์|ธนาคาร|ไฟแนนซ์|ที่)\s*ไหน.{0,12}ดอก/.test(t)) && isRateQuestion(t)) return { type: 'rates', q: t }
+  if (t.length <= 60 && !/ฟลอร์|floor/i.test(t) && (/^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) || /(?:แบงก์|แบงค์|ธนาคาร|ไฟแนนซ์|ที่)\s*ไหน.{0,12}ดอก/.test(t)) && isRateQuestion(t)) return { type: 'rates', q: t }
   // (v1.0.1742) ค่างวด: "ผ่อน S07 ดาวน์ 20% 60 งวด" · "ราคา 899,000 ดาวน์ 25% 72 งวดเท่าไหร่"
   if (maybePayQuestion(t) && parsePaySpec(t, CATALOG)) return { type: 'pay', q: t }
   // (v1.0.2022) "วิภาผ่อนเท่าไหร่" / "ค่างวดวิภา ดาวน์ 20%" → ใช้รุ่นที่ลูกค้าสนใจในแอป
@@ -3242,6 +3242,7 @@ export function parseLineCommand(text) {
     if (/^(?:ใคร|ลูกค้า(?:คนไหน|ใคร)?)(?:ยัง)?รอ(?:รถ)?นาน(?:ที่)?สุด/.test(z)) return { type: 'waitcar' }
     if (isOldYearStockQuestion(t)) return { type: 'stockaged', oldYear: true }
     if (isAgedStockQuestion(t)) { const d = t.match(/(\d{1,3})\s*วัน/); return { type: 'stockaged', ...(d ? { days: +d[1] } : {}) } }
+    if (/^(?:รวม)?\s*มูลค่า\s*(?:รถ)?\s*(?:ใน|ที่อยู่ใน)?\s*(?:สต็อก|สต๊อก|สต็อค)\s*(?:รถ)?\s*(?:ทั้งหมด|ตอนนี้|รวม)?\s*(?:เท่าไหร่|เท่าไร|กี่บาท)?$/.test(t.trim()) || /^(?:รถ)?\s*(?:ใน)?\s*(?:สต็อก|สต๊อก|สต็อค)\s*(?:ทั้งหมด)?\s*(?:มูลค่า|รวม|เป็นเงิน|\s)+(?:เท่าไหร่|เท่าไร|กี่บาท)$/.test(t.trim())) return { type: 'stockaged', value: true } // (v1.0.3154) มูลค่าสต็อก (ราคาขาย)
     if (/^(?:ลีด|ลูกค้าใหม่|lead)(?:ที่)?(?:ยัง)?ไม่(?:ได้)?(?:โทร|ติดต่อ|ตาม|ทัก)/i.test(z)) return { type: 'leads' }
     if (/(?:ไฟแนนซ์|ไฟแนนท์|ไฟแนน)(?:ไม่ผ่าน|ไม่อนุมัติ|ตก)/.test(z) && /ใคร|บ้าง|กี่|คันไหน|ใบไหน/.test(z)) return { type: 'finfail' }
     // (v1.0.1699) ถามถึงลูกค้ารายคน "สมชายถึงไหนแล้ว" / "รถของสมชายมาหรือยัง" / "0812345678 จองหรือยัง" → ค้นหาลูกค้า (บอกขั้นใบจองให้)
