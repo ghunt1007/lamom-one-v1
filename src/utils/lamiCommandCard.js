@@ -775,6 +775,8 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'back') {
     const customers = await (customersPromise || visibleCustomersForCommands())
     res = oq.backAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, days: spec.days })
+  } else if (spec.kind === 'handover') {
+    res = oq.handoverAnswer(await (customersPromise || visibleCustomersForCommands()), { from: spec.from, to: spec.to })
   } else if (spec.kind === 'adleads') {
     const customers = await (customersPromise || visibleCustomersForCommands())
     res = oq.adLeadsAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, period: spec.period })

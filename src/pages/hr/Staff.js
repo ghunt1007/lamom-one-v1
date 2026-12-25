@@ -972,7 +972,7 @@ export default async function StaffPage(container) {
   })
     document.getElementById('staff-handover')?.addEventListener('click', e => { const b = e.currentTarget; b.disabled = true; openHandover().finally(() => { b.disabled = false }) })
     // (v1.0.3088) มาจากแจ้งเตือนหน้าแรก (?handover=ชื่อ) → เปิดโอนลูกค้าของคนนั้นเลย (ครั้งเดียว)
-    { const hv = new URLSearchParams(location.search).get('handover'); if (hv && !container.__hvOpened) { container.__hvOpened = true; history.replaceState(history.state, '', location.pathname); openHandover({ name: hv }) } }
+    { const sp = new URLSearchParams(location.search), hv = sp.get('handover'); if (hv && !container.__hvOpened) { container.__hvOpened = true; history.replaceState(history.state, '', location.pathname); openHandover({ name: hv, to: sp.get('to') || '' }) } }
   document.getElementById('staff-export').addEventListener('click', () => {
     exportToExcel(staff.map(s => ({
       ชื่อ:s.firstName, นามสกุล:s.lastName, ชื่อเล่น:s.nickname, ระดับสิทธิ์:ROLES[s.role]||s.role, ตำแหน่งงาน:s.position||'', แผนก:s.dept,

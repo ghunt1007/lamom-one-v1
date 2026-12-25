@@ -34,7 +34,7 @@ export async function renameSellerWork(oldName, newName) {
   } catch { return { done: 0, failed: 0 } }
 }
 
-export async function openHandover({ name = '', nickname = '', onDone } = {}) {
+export async function openHandover({ name = '', nickname = '', to = '', onDone } = {}) {
   let d
   try { d = await load() } catch { showToast('โหลดรายชื่อลูกค้าไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return }
   const sellers = sellersWithCustomers(d.customers)
@@ -45,6 +45,8 @@ export async function openHandover({ name = '', nickname = '', onDone } = {}) {
   const picked = new Set()
   const people = staffChoices((d.staff || []).filter(s => s.status !== 'inactive')).map(s => s.name)
   sellers.forEach(s => { if (!people.some(p => normName(p) === normName(s.name) || normName(p).split(' ')[0] === normName(s.name))) people.push(s.name) })
+  // (v1.0.3128) LAMI "โอนลูกค้าสมชายทั้งหมดไปให้กมล" → เลือกคนรับไว้ให้ (ชื่อเต็มหรือชื่อแรกตรงกัน)
+  if (to) { const t = normName(to), p = people.find(x => normName(x) !== normName(from) && (normName(x) === t || normName(x).split(' ')[0] === t)); if (p) picked.add(p) }
   let plan = null
   const m = openModal({
     title: '🤝 โอนลูกค้าให้คนอื่นดูแล', size: 'md',
