@@ -86,6 +86,7 @@ export const LINE_OPS = {
   arrived: { cols: { vehicles: null }, run: (d, o, today) => oq.arrivedAnswer(d.vehicles, { today, days: o.days }) },
   incoming: { cols: { vehicles: null, vehicle_orders: null }, run: (d, o, today) => oq.incomingAnswer(d.vehicles, d.vehicle_orders, { today, model: o.model, color: o.color }) },
   // (v1.0.1663) ชุดที่ 3
+  latemonth: { cols: { attendance: null }, ownerOnly: true, run: (d, o, today) => oq.lateMonthAnswer(d.attendance, { today, prev: !!o.prev }) }, // (v1.0.3154) ใครมาสายบ่อยสุด
   complaint: { cols: { complaints: null }, run: (d, o, today) => oq.complaintAnswer(d.complaints, { today }) },
   csat: { cols: { csat: null }, run: (d, o, today) => oq.csatAnswer(d.csat, { today, prev: o.prev, low: o.low }) },
   debt: { cols: { debt_settlements: null }, ownerOnly: true, run: d => oq.debtAnswer(d.debt_settlements) },
