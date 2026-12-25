@@ -80,7 +80,7 @@ import { performHandoff } from '../src/utils/docHandoff.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText, parseReqCancel, findMyPendingByCode, myRequestLabel, otSummarySpec, otSummaryText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, isOldYearStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
-import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth } from '../src/utils/incomeBrief.js'
+import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth, yearIncomeAsk, yearIncomeText } from '../src/utils/incomeBrief.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
@@ -2089,7 +2089,8 @@ async function handleLineWebhook(request, env, cors) {
           rows.forEach(cleanBookingDates)
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : ''
           const mine = seller ? rows.filter(b => normSalesName(b.salesName) === normSalesName(seller)) : isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
-          reply = clipLine(incomeBriefText(incomeStats({ bookings: mine, today: todayBangkok(), month: cmd.ym < todayBangkok().slice(0, 7) ? cmd.ym : '' }), { scope: seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ' }))
+          const scope = seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ'
+          reply = clipLine(cmd.year ? yearIncomeText(mine, todayBangkok(), { prev: !!cmd.prev, scope }) : incomeBriefText(incomeStats({ bookings: mine, today: todayBangkok(), month: cmd.ym < todayBangkok().slice(0, 7) ? cmd.ym : '' }), { scope }))
         } catch { reply = '⚠️ ดึงรายได้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'yoy') {
@@ -3151,6 +3152,7 @@ export function parseLineCommand(text) {
   // (v1.0.1670) "ยอดจองตุลาคม" / "ตุลาคมขายได้กี่คัน" / "ยอด ก.ย. 2568" → สรุปทั้งเดือนนั้น
   if (t.length <= 60 && isYoyMonthQuestion(t)) return { type: 'yoy', q: t } // (v1.0.1675) เดือนนี้เทียบปีที่แล้ว
   // (v1.0.1686) เดือนก่อน: "ยอดเดือนที่แล้ว" / "สรุปเดือนก่อน" → สรุปทั้งเดือนก่อน · "ค่าคอมเดือนก่อน" → รายได้เดือนก่อน (เดิมเงียบ)
+  { const yr = yearIncomeAsk(t); if (yr) return { type: 'incomemonth', year: true, prev: yr.prev, ym: '', q: t } } // (v1.0.3149) รายได้ทั้งปี
   if (t.length <= 60 && isIncomeQuestion(t) && wantsPrevMonth(t)) return { type: 'incomemonth', ym: prevMonthEnd(todayBangkok()).slice(0, 7), q: t }
   if (t.length <= 60 && isPrevMonthQuestion(t) && !/ส่ง\s*มอบ.*(?:คันไหน|ใคร|บ้าง)|(?:คันไหน|ใคร).*ส่ง\s*มอบ|ถอน/.test(t)) return { type: 'monthpast', end: prevMonthEnd(todayBangkok()), q: t, prev: true }
   if (t.length <= 60) { const end = namedMonthEnd(t, todayBangkok()); if (end) return { type: 'monthpast', end, q: t } }
@@ -3260,7 +3262,7 @@ export function parseLineCommand(text) {
     if (/^(?:ลูกค้า|ใคร)(?:ที่|คนไหน)?(?:จอง(?:แล้ว)?)?(?:ยัง)?ไม่ได้รถ(?:บ้าง|กี่คน|อยู่)?(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'waitcar' }
     { const pm = z.match(/^(?:มี)?(?:โปร|โปรโมชั่น|โปรโมชัน)(?:เดือนนี้|ตอนนี้|วันนี้)?(?:มี)?(?:อะไร(?:บ้าง)?|ไหม|มั้ย)?(?:ครับ|คะ|ค่ะ)?$/); if (pm && z.length > 3) return { type: 'promo', q: '' } }
     if (/^(?:ฉัน|ผม|หนู|เรา)?(?:ได้)?(?:ค่าคอม|คอม|คอมมิชชั่น|คอมมิชชัน)(?:ของ)?(?:ฉัน|ผม|หนู|เรา)?(?:เดือนนี้)?(?:ได้)?(?:เท่าไหร่|เท่าไร|กี่บาท|เท่าไห่)?(?:แล้ว)?(?:ครับ|คะ|ค่ะ)?$/.test(z) && /คอม/.test(z) && z.length > 4) return { type: 'mystats' }
-    { const sc = z.match(/^(?:รถ)?สี(ขาว|ดำ|เทา|เงิน|แดง|น้ำเงิน|ฟ้า|เขียว|ทอง|ส้ม|เหลือง|ม่วง|ชมพู|บรอนซ์|ครีม)(?:เหลือ|มี|ว่าง)(?:อยู่)?(?:กี่คัน|ไหม|มั้ย|บ้าง)?$/); if (sc) return { type: 'stock', q: 'สี' + sc[1] } }
+    { const sc = z.match(/^(?:รถ)?สี(ขาว|ดำ|เทา|เงิน|แดง|น้ำเงิน|ฟ้า|เขียว|ทอง|ส้ม|เหลือง|ม่วง|ชมพู|บรอนซ์|ครีม)(?:เหลือ|มี|ว่าง)(?:อยู่)?(?:กี่คัน|ไหม|มั้ย|บ้าง)?$/) || z.match(/^(?:รถ)?(?:ใน)?(?:สต็อก|สต๊อก|สต็อค)(?:รถ)?สี(ขาว|ดำ|เทา|เงิน|แดง|น้ำเงิน|ฟ้า|เขียว|ทอง|ส้ม|เหลือง|ม่วง|ชมพู|บรอนซ์|ครีม)(?:เหลือ|มี|ว่าง)?(?:อยู่)?(?:กี่คัน|ไหม|มั้ย|บ้าง)?$/); if (sc) return { type: 'stock', q: 'สี' + sc[1] } } // (v1.0.3149) + "สต็อกสีขาวเหลือกี่คัน"
     if (/^(?:วันนี้|งานวันนี้)(?:มี)?(?:อะไร|งานอะไร)(?:บ้าง)?(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'tasks' }
     if (/^(?:(?:ช่วย|ทำ|ถาม)อะไรได้บ้าง|ใช้(?:ยังไง|อย่างไร)|วิธีใช้|คำสั่ง(?:มีอะไรบ้าง)?|มีคำสั่งอะไรบ้าง)(?:ครับ|คะ|ค่ะ)?$/.test(z)) return { type: 'help' }
     if (/^(?:มี)?รถ(?:รุ่นไหน|สี\S+?)?(?:เหลือ|ว่าง|พร้อมขาย)?(?:เยอะ(?:สุด)?|ไหม|มั้ย|บ้าง)$/.test(z) && /เหลือ|ว่าง|มี|พร้อม/.test(z)) return { type: 'stock', q: '' }

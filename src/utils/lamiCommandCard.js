@@ -448,7 +448,8 @@ export async function loadMonthBrief(q) {
 export async function loadIncomeBrief(q) {
   const ib = await import('./incomeBrief.js')
   const mm0 = !ib.wantsPrevMonth(q) ? (await import('./sellerDeliveries.js')).monthMention(q) : null
-  if (!ib.isIncomeQuestion(q) && !(mm0 && ib.isIncomeQuestion(mm0.rest))) return null
+  const yr = ib.yearIncomeAsk(q) // (v1.0.3149) รายได้ทั้งปี
+  if (!yr && !ib.isIncomeQuestion(q) && !(mm0 && ib.isIncomeQuestion(mm0.rest))) return null
   const [{ listAllDocs }, { companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord }, { todayBangkok }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js')])
   const [all, vis] = await Promise.all([
@@ -464,6 +465,7 @@ export async function loadIncomeBrief(q) {
   const outside = !seller && !whole && findSeller(q, all.map(b => b.salesName))
   if (outside) return { text: `🔒 ดูรายได้ของ ${outside} ไม่ได้ — คุณดูได้เฉพาะของตัวเอง${vis.hasSubordinates ? 'และลูกทีม' : ''}`, next: ['ค่าคอมเดือนนี้เท่าไหร่', 'ยอดเดือนนี้เป็นไง'] }
   if (seller) rows = rows.filter(b => String(b.salesName || '').trim() === seller)
+  if (yr) return { seller, text: ib.yearIncomeText(rows, todayBangkok(), { prev: yr.prev, scope: seller ? '👤 ' + seller : whole ? 'ทั้งโชว์รูม' : vis.hasSubordinates ? 'คุณและทีม' : 'ของคุณ' }), next: ['รายได้เดือนนี้', 'ปีนี้ขายได้กี่คัน'], go: { path: '/crm/sales-income', label: '💰 เปิดหน้ารายได้รายเซลส์' } }
   const prevQ = ib.wantsPrevMonth(q)
   const mm = mm0
   const mym = mm ? `${mm.year}-${String(mm.month + 1).padStart(2, '0')}` : ''

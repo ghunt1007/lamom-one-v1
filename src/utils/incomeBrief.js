@@ -61,6 +61,33 @@ export function incomeBriefText(s, { scope = '' } = {}) {
   return lines.join('\n')
 }
 
+// (v1.0.3149) "รายได้ปีนี้เท่าไหร่" / "ค่าคอมทั้งปี" / "รายได้ปีที่แล้ว" → { prev } | null
+export function yearIncomeAsk(q) {
+  const s = String(q || '').trim().replace(/[?？]+$/, '').trim()
+  if (!s || s.length > 50) return null
+  if (!/ค่าคอม|คอมมิชชั่น|คอมมิชชัน|รายได้/.test(s) || !/ปีนี้|ทั้งปี|ปี(?:ก่อน|ที่แล้ว)/.test(s)) return null
+  if (/ศูนย์|ซ่อม|เซอร์วิส|บริการ|อะไหล่|ลูกค้า|ต่อคัน|คันละ|เดือน|ไตรมาส|ภาษี|ทวิ|50/.test(s)) return null
+  return { prev: /ปี(?:ก่อน|ที่แล้ว)/.test(s) }
+}
+export function yearIncomeText(bookings = [], today = '', { prev = false, scope = '' } = {}) {
+  const y = Number(today.slice(0, 4)) - (prev ? 1 : 0)
+  const last = prev ? 12 : Number(today.slice(5, 7))
+  const TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+  const months = []
+  for (let m = 1; m <= last; m++) { const t = summarizeSalesIncome(bookings, `${y}-${String(m).padStart(2, '0')}`).total; months.push({ m, ...t }) }
+  const sum = k => months.reduce((a, r) => a + (Number(r[k]) || 0), 0)
+  const delivered = sum('delivered'), income = sum('income'), missing = sum('missing')
+  const head = `💰 รายได้ปี ${y + 543}${prev ? '' : ' (ถึงวันนี้)'}${scope ? ` — ${scope}` : ''}`
+  if (!delivered) return `${head}\nยังไม่มีรถส่งมอบในปีนี้ จึงยังไม่มีรายได้`
+  if (!income) return `${head}\n🚗 ส่งมอบ ${delivered} คัน · ⚠️ ยังไม่ได้กรอกรายได้ของคันที่ส่งมอบ จึงยังบอกยอดเงินไม่ได้\n💡 กรอกรายได้ในหน้ารายได้รายเซลส์ ตัวเลขจะขึ้นทันที`
+  const lines = [head, `🚗 ส่งมอบ ${delivered} คัน · รายได้รวม ${baht(income)}`, `• คอมเซลส์ ${baht(sum('com70'))} · คอมไฟแนนซ์ ${baht(sum('comFinance'))} · มาร์จิ้นคงเหลือ ${baht(sum('marginLeft'))}`, '📅 รายเดือน']
+  months.filter(r => r.delivered).forEach(r => lines.push(`• ${TH[r.m - 1]} — ${r.delivered} คัน · ${baht(r.income)}${r.missing ? ` (ยังไม่กรอก ${r.missing})` : ''}`))
+  const best = months.filter(r => r.income > 0).sort((a, b) => b.income - a.income)[0]
+  if (best) lines.push(`🏅 เดือนที่รายได้สูงสุด: ${TH[best.m - 1]} ${baht(best.income)}`)
+  lines.push(missing ? `⚠️ ยังไม่กรอกรายได้ ${missing} คัน — ตัวเลขรวมยังไม่ครบ` : `💡 เฉลี่ยคันละ ${baht(income / delivered)}`)
+  return lines.join('\n')
+}
+
 export function incomeFollowUps(s) {
   return [s.isPrev ? 'ค่าคอมเดือนนี้เท่าไหร่' : 'ค่าคอมเดือนก่อนเท่าไหร่', 'ยอดเดือนนี้เป็นไง', s.isPrev ? '' : 'ใครรอส่งมอบ'].filter(Boolean)
 }
