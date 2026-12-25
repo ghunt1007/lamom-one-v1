@@ -307,4 +307,8 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(ask('รถติดฟิล์มเสร็จหรือยัง')).toMatchObject({ kind: 'giftprep', item: 'ฟิล์ม' })
     expect(custAsk('ส่งมอบรถมาลีเมื่อไหร่')).toMatchObject({ who: 'มาลี', topic: 'delivery' })
   })
+  it('v1.0.3168 คำขอที่รอฉันอนุมัติ · ใครทำ OT เยอะสุด', () => {
+    expect(ask('คำขอที่รอฉันอนุมัติ')).toMatchObject({ kind: 'approvals' })
+    expect(ask('ใครทำ OT เยอะสุดเดือนนี้')).toMatchObject({ kind: 'otsum' })
+  })
 })
