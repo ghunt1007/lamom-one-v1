@@ -1034,8 +1034,8 @@ export function topModelAnswer(bookings, { today, period = '90d' }) {
   const rows = alive(bookings).filter(b => !CANCEL.test(b.status || '')).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return d >= span[0] && d <= span[1] })
   if (!rows.length) {
     // (v1.0.3149) ต้นเดือน/เดือนนี้ยังไม่มีใบจอง → ดู 90 วันล่าสุดแทน (แบบเดียวกับ LAMI)
-    if (period === 'month' || period === 'year') { const r = topModelAnswer(bookings, { today, period: '90d' }); if (r.n) return { n: r.n, text: `ยังไม่มีใบจอง${label} — ดู 90 วันล่าสุดแทน\n${r.text}` } }
-    return { n: 0, text: `ยังไม่มีใบจอง${label}` }
+    if (period === 'month' || period === 'year') { const r = topModelAnswer(bookings, { today, period: '90d' }); if (r.n) return { n: r.n, text: `ยังไม่มีใบจอง ${label.trim()} — ดู 90 วันล่าสุดแทน\n${r.text}` } }
+    return { n: 0, text: `ยังไม่มีใบจอง ${label.trim()}` }
   }
   const g = {}
   rows.forEach(b => { const k = carOf(b) || String(b.model || '').trim() || '(ไม่ระบุรุ่น)'; g[k] = (g[k] || 0) + 1 })

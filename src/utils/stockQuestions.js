@@ -49,7 +49,7 @@ export function parseStockSpec(q, vehicles = [], catalog = []) {
   if (!model && !brand && !color && !aged && !missing && !GENERIC.test(s)) return null
   const ad = aged && s.match(/(\d{1,3})\s*วัน/)
   const value = !aged && /มูลค่า|เป็นเงิน|กี่บาท|รวม\s*(?:เป็น)?\s*(?:เงิน)?\s*เท่าไ/.test(s) // (v1.0.3135) มูลค่าสต็อก (ราคาขาย ไม่ใช่ทุน)
-  return { model, brand, color, aged, ...(ad ? { agedDays: +ad[1] } : {}), ...(missing ? { missing } : {}), ...(value ? { value: true } : {}) }
+  return { model, brand, color, aged, ...(ad ? { agedDays: +ad[1] } : {}), ...(missing ? { missing } : {}), ...(value ? { value: true } : {}), ...(!color && /สี\s*(?:อะไร|ไหน|ใด)|มี\s*กี่\s*สี/.test(s) ? { askColor: true } : {}) }
 }
 
 // "ขาว" ตรงกับ "ขาวมุก" ด้วย · "เงิน" ไม่ใช่ "น้ำเงิน"
@@ -115,6 +115,7 @@ export function stockAnswer({ vehicles = [], spec, today }) {
     const rows = [...by.entries()].sort((a, b) => b[1] - a[1])
     return {
       text: [`📭 ไม่มี ${spec.missing}${spec.color ? ` สี${spec.color}` : ''} ในสต็อกตอนนี้`,
+        spec.catColors?.length ? `🎨 สีที่มีขาย ${spec.catColors.length} สี: ${spec.catColors.join(', ')}` : '',
         rows.length ? `🚗 รถสี${spec.color}รุ่นอื่นที่พร้อมขาย: ${rows.slice(0, 6).map(([m, k]) => `${m} ${k} คัน`).join(' · ')}` : '',
         `💡 ลูกค้าอยากได้ ${spec.missing} — บันทึกความสนใจไว้ หรือสั่งรถเพิ่ม`].filter(Boolean).join('\n'),
       next: ['มีรถอะไรพร้อมขาย'], query: spec.color || '',

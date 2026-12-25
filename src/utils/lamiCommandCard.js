@@ -479,9 +479,12 @@ export async function loadStockAnswer(q) {
   if (!sq.maybeStockQuestion(q)) return null
   const [{ listDocs }, { companyScopeFilters }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('./format.js')])
   const vehicles = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 3000).catch(() => [])
-  const catalog = await import('../data/vehicleDatabase.js').then(m => m.getVehicles().map(v => v.model)).catch(() => [])
+  const cat = await import('../data/vehicleDatabase.js').then(m => m.getVehicles()).catch(() => [])
+  const catalog = cat.map(v => v.model)
   const spec = sq.parseStockSpec(q, vehicles, catalog)
   if (!spec) return null
+  // (v1.0.3158) "ATTO 3 สีอะไรมีบ้าง" แต่ไม่มีในสต็อก → บอกสีที่มีขายด้วย (แบบเดียวกับ LINE)
+  if (spec.missing && spec.askColor) { const v = cat.find(x => String(x.model || '').trim() === spec.missing); if (v?.colors?.length) spec.catColors = v.colors }
   const res = sq.stockAnswer({ vehicles, spec, today: todayBangkok() })
   return { text: res.text, next: res.next, copy: res.copy, go: { path: '/dms/stock' + (res.query ? '?q=' + encodeURIComponent(res.query) : res.filter ? '?f=' + res.filter : ''), label: '🚙 เปิดหน้าสต็อก' } }
 }
