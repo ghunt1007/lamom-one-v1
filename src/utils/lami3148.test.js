@@ -363,4 +363,10 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(ask('ใครขายดีกว่า สมชาย หรือ วิภา')).toMatchObject({ kind: 'sellervs', a: 'สมชาย', b: 'วิภา' })
     expect(ask('สมชายลาวันนี้ไหม')).toMatchObject({ kind: 'leave', day: 'today' })
   })
+  it('v1.0.3182 รถที่ขายดีที่สุด → รุ่นขายดี · รุ่นไหนขายไม่ดี → รถค้างสต็อก', () => {
+    expect(ask('รถที่ขายดีที่สุด')).toMatchObject({ kind: 'topmodel', period: '90d' })
+    expect(ask('รถที่ขายดีที่สุดเดือนนี้')).toMatchObject({ kind: 'topmodel', period: 'month' })
+    expect(ask('ขายดีสุดรุ่นไหน')).toMatchObject({ kind: 'topmodel' })
+    expect(normalizeQuery('รุ่นไหนขายไม่ดี')).toBe('รถค้างสต็อก')
+  })
 })
