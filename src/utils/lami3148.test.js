@@ -251,3 +251,12 @@ describe('v1.0.3162 ปฏิทิน/แผนงาน', () => {
     expect(normalizeQuery('ประชุมสัปดาห์นี้')).toBe('ตารางงานฉันสัปดาห์นี้')
   })
 })
+
+describe('v1.0.3163 ข้อมูล/เอกสาร', () => {
+  it('ข้อมูลไม่ครบ / ไม่มีที่มา / สำเนาบัตร', () => {
+    expect(ask('ข้อมูลที่ยังไม่ครบ')).toEqual({ kind: 'datacheck' })
+    expect(ask('ลูกค้าที่ไม่มีที่มา')).toEqual({ kind: 'datacheck' })
+    expect(normalizeQuery('สำเนาบัตรประชาชนมาลีมีหรือยัง')).toBe('เอกสารของมาลีครบหรือยัง')
+    expect(normalizeQuery('ข้อมูลมาลี')).toBe('มาลีถึงไหนแล้ว')
+  })
+})

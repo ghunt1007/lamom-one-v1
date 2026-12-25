@@ -99,3 +99,12 @@ describe('v1.0.3162 LINE ปฏิทิน', () => {
     expect(parseLineCommand('สวัสดี')).toEqual({ type: 'none' })
   })
 })
+
+describe('v1.0.3163 LINE ข้อมูล/ทะเบียน', () => {
+  it('เบอร์ซ้ำ / เล่มทะเบียน / สำเนาบัตร', () => {
+    expect(parseLineCommand('ลูกค้าเบอร์ซ้ำ')).toMatchObject({ type: 'ops', kind: 'dup' })
+    expect(parseLineCommand('เล่มทะเบียนที่ยังไม่ได้รับ')).toMatchObject({ type: 'plate' })
+    expect(parseLineCommand('สำเนาบัตรประชาชนมาลีมีหรือยัง')).toEqual({ type: 'findocsgot', q: 'มาลี', ask: true })
+    expect(parseLineCommand('มาลีไม่รับสาย')).toEqual({ type: 'noanswer', q: 'มาลี' })
+  })
+})
