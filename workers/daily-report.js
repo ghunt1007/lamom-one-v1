@@ -3181,7 +3181,7 @@ export function parseLineCommand(text) {
       if (o?.kind === 'testdrive' && !o.asOf && DAYS.includes(o.day || 'today')) return { type: 'testdrive', day: o.day || 'today' }
       if (o?.kind === 'leave' && /ใคร|กี่|บ้าง/.test(t) && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today')) return { type: 'leave', day: o.day || 'today' }
       if (o?.kind === 'service' && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today') && !o.slow && !o.top) return { type: 'service', day: o.day || 'today' }
-      if (o?.kind === 'late' || o?.kind === 'staffcount') return { type: 'late', ...(o.out ? { out: true } : {}) }
+      if (o?.kind === 'late') return { type: 'late', ...(o.out ? { out: true } : {}) }
       if (o?.kind === 'refund') return { type: 'refund' }
       if (o?.kind === 'waiteta') return { type: 'waitcar' }
       if (o?.kind === 'forecast') return { type: 'forecast' }

@@ -130,3 +130,42 @@ describe('v1.0.3155 คำถามการตลาด', () => {
     expect(custAsk('มาลีงบเท่าไหร่')).toEqual({ who: 'มาลี', topic: 'budget' })
   })
 })
+
+describe('v1.0.3156 คำถามพนักงาน/HR', () => {
+  it('วันลาของฉัน / OT ของฉัน', () => {
+    expect(ask('วันลาฉันเหลือกี่วัน')).toEqual({ kind: 'myleave' })
+    expect(ask('ผมเหลือวันลากี่วัน')).toEqual({ kind: 'myleave' })
+    expect(ask('OT ฉันเดือนนี้')).toMatchObject({ kind: 'otsum', prev: false })
+    expect(ask('ใครยังเหลือพักร้อน')).toEqual({ kind: 'annualleft' })
+  })
+  it('ใบเตือน / พนักงานใหม่', () => {
+    expect(ask('ใบเตือนพนักงาน')).toEqual({ kind: 'warnings' })
+    expect(ask('ใครเข้างานใหม่เดือนนี้')).toEqual({ kind: 'staffcount' })
+  })
+  it('ประกันสังคม/ภาษีเดือนนี้ = ยอดนำส่ง · ไม่มีช่วงเวลา = กำหนดยื่น', () => {
+    expect(ask('ประกันสังคมเดือนนี้')).toMatchObject({ kind: 'payroll', focus: 'sso' })
+    expect(ask('ภาษีหัก ณ ที่จ่ายเดือนนี้')).toMatchObject({ kind: 'payroll', focus: 'tax' })
+    expect(ask('ประกันสังคม')).toEqual({ kind: 'taxdue' })
+  })
+  it('เงินเดือน / โบนัส / เงินเดือนสูงสุด', () => {
+    expect(ask('เงินเดือนเดือนนี้')).toEqual({ kind: 'payroll', prev: false })
+    expect(ask('เงินเดือนฉันเดือนนี้')).toEqual({ kind: 'payroll', prev: false })
+    expect(ask('ใครได้โบนัสเดือนนี้')).toEqual({ kind: 'payroll', prev: false, focus: 'bonus' })
+    expect(ask('ใครเงินเดือนสูงสุด')).toEqual({ kind: 'payroll', prev: false, focus: 'top' })
+  })
+  it('payrollAnswer focus bonus/top', async () => {
+    const { payrollAnswer } = await import('./opsQuestions.js')
+    const rows = [{ month: '2026-12', staffName: 'ก', base: 20000, bonus: 3000 }, { month: '2026-12', staffName: 'ข', base: 30000 }]
+    expect(payrollAnswer(rows, { month: '2026-12', focus: 'bonus' }).text).toContain('ก ฿3,000')
+    const top = payrollAnswer(rows, { month: '2026-12', focus: 'top' }).text
+    expect(top.indexOf('ข')).toBeLessThan(top.indexOf('ก'))
+    expect(payrollAnswer([rows[1]], { month: '2026-12', focus: 'bonus' }).text).toContain('ยังไม่มีใครได้โบนัส')
+  })
+  it('ตารางเวรสัปดาห์หน้า = 7 วันถัดไป', async () => {
+    expect(ask('ตารางเวรสัปดาห์หน้า')).toMatchObject({ kind: 'duty', m: 'shift', day: { week: 2 } })
+    const { dutyAnswer } = await import('./dutyAsk.js')
+    const d = { staff: [{ id: 's1', firstName: 'เอ' }], shift_schedules: [{ staffId: 's1', date: '2026-12-29', shift: 'morning' }, { staffId: 's1', date: '2027-01-03', shift: 'morning' }], leave_requests: [] }
+    const r = dutyAnswer({ m: 'shift', day: { week: 2 } }, d, '2026-12-26')
+    expect(r.n).toBe(1)
+  })
+})

@@ -31,3 +31,19 @@ describe('v1.0.3155 LINE การตลาด', () => {
     expect(parseLineCommand('งบการตลาดเหลือเท่าไหร่').type).not.toBe('find')
   })
 })
+
+describe('v1.0.3156 LINE คำถาม HR', () => {
+  it('พนักงานทั้งหมดกี่คน = จำนวนพนักงาน (ไม่ใช่การลงเวลา)', () => {
+    expect(parseLineCommand('พนักงานทั้งหมดกี่คน')).toMatchObject({ type: 'ops', kind: 'staffcount' })
+    expect(LINE_OPS.staffcount.ownerOnly).toBe(true)
+    expect(LINE_OPS.staffcount.run({ staff: [{ firstName: 'เอ', position: 'เซลส์' }] }, {}, '2026-12-26').text).toContain('1 คน')
+  })
+  it('ใบเตือน', () => {
+    expect(parseLineCommand('ใบเตือนพนักงาน')).toMatchObject({ type: 'ops', kind: 'warnings' })
+    expect(LINE_OPS.warnings.ownerOnly).toBe(true)
+  })
+  it('โบนัส/ประกันสังคมเดือนนี้', () => {
+    expect(parseLineCommand('ใครได้โบนัสเดือนนี้')).toMatchObject({ type: 'ops', kind: 'payroll', spec: { focus: 'bonus' } })
+    expect(parseLineCommand('ประกันสังคมเดือนนี้')).toMatchObject({ type: 'ops', kind: 'payroll', spec: { focus: 'sso' } })
+  })
+})
