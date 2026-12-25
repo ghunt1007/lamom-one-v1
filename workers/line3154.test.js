@@ -240,4 +240,10 @@ describe('v1.0.3178 LINE โทรแล้วอะไร / เทิร์น�
     expect(parseLineCommand('มาลีซื้อที่อื่นแล้ว')).toMatchObject({ type: 'lost', q: 'มาลี' })
     expect(parseLineCommand('ปิดมาลี ซื้อที่อื่นแล้ว')).toMatchObject({ type: 'lost', q: 'มาลี' })
   })
+  it('v1.0.3186 มาลีถามว่า… → ร่างคำตอบ · มาลีบอกว่า… → จดที่มาลี · หัวหน้าบอกว่า… ไม่บันทึก', () => {
+    for (const q of ['มาลีถามว่าจองแล้ว', 'คุณมาลีถามว่ารถมาถึงแล้ว', 'มาลีอยากรู้ว่าไม่สนใจแล้ว']) expect(parseLineCommand(q).type, q).toBe('draft')
+    expect(parseLineCommand('มาลีบอกว่าจองแล้ว')).toEqual({ type: 'note', words: ['มาลี', 'บอกว่าจองแล้ว'] })
+    expect(parseLineCommand('มาลี บอกว่า แพงไป')).toEqual({ type: 'note', words: ['มาลี', 'บอกว่าแพงไป'] })
+    for (const q of ['หัวหน้าบอกว่าจองแล้ว', 'หัวหน้าบอกว่ามาดูรถพรุ่งนี้', 'หัวหน้าบอกว่ารถมาถึงแล้ว']) expect(parseLineCommand(q).type, q).toBe('none')
+  })
 })
