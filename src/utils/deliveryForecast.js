@@ -189,12 +189,15 @@ export function deliveryForecastText(fc, monthLabel = '') {
 
 // เป้าส่งมอบของเดือน: 1) Sales Budget ช่อง "คัน" ของเดือนนั้น 2) เป้าทีม (team_targets metric=units) ของเดือนนั้นรวมกัน
 // ไม่มีทั้งคู่ → null (หน้าแสดง "ยังไม่ได้ตั้งเป้า" ไม่เดาเป้าให้)
-export function pickDeliveryTarget({ budgetUnits = null, teamTargets = [], ym } = {}) {
+// (v1.0.3145) 3) เป้ารายเซลส์ของเดือนนั้นรวมกัน (หน้ารายได้รายเซลส์) — ที่เดียวกับ "ยอดเดือนนี้เป็นไง" ของ LAMI ให้สองคำตอบใช้เป้าเดียวกัน
+export function pickDeliveryTarget({ budgetUnits = null, teamTargets = [], sellerTargets = null, ym } = {}) {
   const m = Number(String(ym || '').slice(5, 7))
   const b = Array.isArray(budgetUnits) ? Number(budgetUnits[m - 1]) || 0 : 0
   if (b > 0) return { target: b, source: 'budget' }
   const t = (teamTargets || []).filter(x => x && !x.deleted && x.metric === 'units' && x.period === ym).reduce((s, x) => s + (Number(x.target) || 0), 0)
-  return t > 0 ? { target: t, source: 'team' } : { target: null, source: '' }
+  if (t > 0) return { target: t, source: 'team' }
+  const p = Object.values(sellerTargets || {}).reduce((s, v) => s + (Number(v) > 0 ? Number(v) : 0), 0)
+  return p > 0 ? { target: p, source: 'sellers' } : { target: null, source: '' }
 }
 
 // (v1.0.1386) ความแม่นยำ: เทียบตัวเลขที่ระบบคาดไว้ (delivery_forecast_log ที่รายงาน 18:00 เก็บทุกวัน) กับยอดจริงตอนจบเดือน

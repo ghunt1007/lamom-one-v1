@@ -415,7 +415,15 @@ export async function loadMonthBrief(q) {
   if (seller) bookings = bookings.filter(b => normName(b.salesName) === normName(seller))
   const model = mb.findModel(q, bookings) // (v1.0.1479) ถามเจาะรุ่น → นับเฉพาะรุ่นนั้น (ไม่มีเป้ารายรุ่น)
   if (model) bookings = bookings.filter(b => mb.sameModel(b, model))
-  const target = model ? 0 : Object.entries(tdoc?.targets || {}).reduce((s, [n, v]) => s + ((seller ? normName(n) === normName(seller) : whole || vis.names?.has(normName(n))) ? Number(v) || 0 : 0), 0)
+  let target = model ? 0 : Object.entries(tdoc?.targets || {}).reduce((s, [n, v]) => s + ((seller ? normName(n) === normName(seller) : whole || vis.names?.has(normName(n))) ? Number(v) || 0 : 0), 0)
+  // (v1.0.3145) ทั้งโชว์รูม → เป้าเดียวกับคาดการณ์ส่งมอบ (Sales Budget → เป้าทีม → รวมเป้ารายเซลส์) เดิมสองคำตอบบอกเป้าคนละตัว
+  if (whole && !seller && !model) {
+    const ym = today.slice(0, 7)
+    const [{ loadSalesBudget }, { pickDeliveryTarget }, { listDocs }] = await Promise.all([import('./salesBudget.js'), import('./deliveryForecast.js'), import('../core/db.js')])
+    const [budget, teamTargets] = await Promise.all([loadSalesBudget(Number(ym.slice(0, 4))).catch(() => null), listDocs('team_targets', companyScopeFilters(), 'period', 'desc', 200).catch(() => [])])
+    const pk = pickDeliveryTarget({ budgetUnits: budget?.units, teamTargets, sellerTargets: tdoc?.targets, ym })
+    if (pk.target) target = pk.target
+  }
   const scopeLabel = (seller ? `👤 ${seller}` : whole ? 'ทั้งโชว์รูม' : vis.hasSubordinates ? 'คุณและทีม' : 'ของคุณ') + (model ? ` · 🚗 ${model}` : '')
   if (yoy) return { text: mb.yoyMonthText(bookings, today, { scope: scopeLabel }), next: ['ยอดเดือนนี้เป็นไง', 'ปีนี้เทียบปีที่แล้ว', 'เดือนไหนขายดีที่สุด'] }
   if (per) {
