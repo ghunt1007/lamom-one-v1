@@ -137,3 +137,10 @@ describe('v1.0.3166 LINE ส่งมอบ', () => {
     expect(parseLineCommand('ส่งมอบเดือนนี้ของสมชาย')).toMatchObject({ type: 'sellerbrief', who: 'สมชาย' })
   })
 })
+
+describe('v1.0.3168 LINE คำขอรออนุมัติ', () => {
+  it('ไม่ค้นลูกค้า', () => {
+    expect(parseLineCommand('คำขอที่รอฉันอนุมัติ')).toEqual({ type: 'discpending', all: true })
+    expect(parseLineCommand('ใครทำ OT เยอะสุดเดือนนี้')).toMatchObject({ type: 'otsum' })
+  })
+})
