@@ -47,6 +47,7 @@ import { isDelivered, deliveredMonth } from './bookingStatus.js'
 import { nextAnniversary } from './anniversary.js'
 import { lostBySeller, classifyLostReason, LOST_REASON_LABELS } from './lostReason.js'
 import { isRivalBrandQuestion } from './rivalBrands.js'
+import { isDemoFleetAsk } from './stockCountAsk.js'
 import { entryPointOf, ENTRY_INFO } from './entryPoints.js'
 import { sourceConversion } from './leadScore.js'
 import { refundStatusOf, refundDocsSent, refundDue } from './financeQueue.js'
@@ -154,6 +155,7 @@ export function parseOpsSpec(q) {
   { const qr = parseQuoteResult(q) || parseQuoteNameOnly(q); if (qr) return { kind: 'quoteresultcmd', ...qr } }
   // (v1.0.1965) "ขอส่วนลด วิภา S07 30000" เหมือน LINE → เปิดฟอร์มขอส่วนลดที่กรอกชื่อ/รุ่น/ราคาไว้ให้
   if (/^รถทดลองขับในสต็อก$/.test(String(q).trim())) return { kind: 'democar' }
+  if (isDemoFleetAsk(q)) return { kind: 'demofleet' } // (v1.0.3117)
   { const o = dutyAsk(q); if (o) return { kind: o.m === 'bankin' ? 'bankin' : o.m === 'bday' ? 'staffbday' : 'duty', ...o } } // (v1.0.3114) วันเกิด = ข้อมูลส่วนตัว (staff_pii) // (v1.0.2941)
   { const o = festivalAsk(q); if (o) return { kind: 'greeting', ...o } } // (v1.0.2939)
   { const o = signDayAsk(q); if (o) return { kind: 'signday', ...o } } // (v1.0.2942)
@@ -603,6 +605,7 @@ function parseOpsSpecBase(q) {
   if ((has(s, /โชว์รูม|showroom/i) && has(s, /นัด|เข้า|มา/)) || has(s, /นัด\s*(?:มา)?\s*ดูรถ|มาดูรถ/)) return weekdayOf(s) >= 0 && !/พรุ่งนี้|วันนี้/.test(s) ? { kind: 'showroom', day: 'wd', wd: weekdayOf(s), next: /หน้า/.test(s) } : { kind: 'showroom', day: /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : day }
   // (v1.0.1121) แชต Facebook/IG ไม่ได้เก็บในระบบ (ดึงสดในหน้าช่องทางโซเชียล) → บอกตรง ๆ แทนการตอบเป็น LINE
   if (has(s, /เฟซ|เฟส|facebook|\bfb\b|messenger|เมสเซนเจอร์|ไอจี|instagram|\big\b|inbox/i) && has(s, /แชท|แชต|ทัก|ข้อความ|inbox|ตอบ/i) && has(s, /รอ|ยังไม่(?:ได้)?ตอบ|ค้าง|ใคร|ไหม|มั้ย|กี่/) && !has(s, /ลูกค้าใหม่|ลีด|ค่าโฆษณา|ยอดขาย/)) return { kind: 'metachat' }
+  if (has(s, /ส่ง\s*ข้อความ\s*(?:มา|เข้ามา)|ข้อความ\s*(?:เข้า|ค้าง)/) && has(s, /ยังไม่(?:ได้)?\s*ตอบ|รอ\s*(?:การ)?\s*ตอบ|ค้าง/) && has(s, /ใคร|คนไหน|กี่|ไหม|มั้ย|บ้าง|มี/) && !/^จด\s/.test(s)) return { kind: 'line' } // (v1.0.3117) "ลูกค้าคนไหนส่งข้อความมายังไม่ตอบ"
   if (has(s, /line|(?<!ออน)ไลน์|แชท|แชต|ทัก/i) && (has(s, /รอ|ยังไม่ตอบ|ค้าง|ตอบ/) || (has(s, /ลูกค้า|ใคร|คน/) && has(s, /วันนี้|ทัก\s*(?:line|ไลน์|แชท)?\s*(?:มา|เข้า)|เข้ามา/i))) && !noReplyName(s) && !/^จด\s/.test(s)) return { kind: 'line' }
   if ((has(s, /ร้องเรียน|complain/i) || (has(s, /ลูกค้า/) && has(s, /บ่น|ไม่พอใจ|ตำหนิ/) && !has(s, /คะแนน|csat/i)))) return { kind: 'complaint' }
   if (has(s, /วันเกิด|เกิดวันนี้|เกิดเดือนนี้|ครบรอบ|(?:รับรถ|ซื้อ(?:รถ)?|ออกรถ)\s*(?:มา|ไป)?\s*(?:แล้ว)?\s*ครบ\s*\d*\s*ปี|ลูกค้า\s*(?:ที่)?\s*ครบ\s*\d*\s*ปี\s*(?:หลัง)?\s*(?:ซื้อ|รับรถ|ออกรถ)/)) return { kind: 'anniv', ...(/เดือนหน้า/.test(s) ? { nextMonth: true } : {}), ...(/พรุ่งนี้|มะรืน/.test(s) ? { plus: /มะรืน/.test(s) ? 2 : 1 } : {}), range: /เดือน/.test(s) ? 30 : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : /ครบ\s*\d*\s*ปี/.test(s) && !/วันนี้/.test(s) ? 30 : 0 }
@@ -2603,6 +2606,7 @@ export const OPS_LINKS = {
   shortloan: { path: '/finance/application', label: '🏦 เปิดหน้าไฟแนนซ์' },
   idexp: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   slipwait: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  demofleet: { path: '/dms/demo-fleet', label: '🚗 เปิดหน้ารถทดลองขับ' },
   rivalbrands: { path: '/crm/lostdeals', label: '📉 เปิดวิเคราะห์ดีลที่เสีย' },
   findocswho: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' },
   docask: { path: '/ai/doc-reader', label: '📥 เปิดหน้าโยนเอกสารให้ AI' },

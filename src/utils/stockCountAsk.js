@@ -32,3 +32,21 @@ export function demoCarAnswer(cars = []) {
     ...l.slice(0, 12).map(v => `• ${[v.model, v.variant].filter(Boolean).join(' ') || 'รถ'}${v.color ? ` สี${String(v.color).replace(/^สี/, '')}` : ''}${v.location ? ` · 📍 ${v.location}` : ''}`),
     ...(l.length > 12 ? [`• …และอีก ${l.length - 12} คัน`] : [])].join('\n') }
 }
+
+// (v1.0.3117) "รถทดลองขับคันไหนว่าง" / "ใครยืมรถทดลองขับอยู่" / "รถทดลองขับวิ่งไปกี่กิโล" → จากหน้ารถทดลองขับ (demo_fleet)
+export function isDemoFleetAsk(q = '') {
+  const s = String(q || '').replace(/\s+/g, '')
+  return s.length <= 50 && /รถ(?:ทดลองขับ|เดโม|demo|เทสไดร(?:ฟ|ฟ์|์ฟ))/i.test(s) && /ว่าง|ใช้อยู่|ใครใช้|ยืม|ออกไป|กี่กิโล|กี่โล|ไมล์|แบต|ชาร์จ|สถานะ|อยู่ไหน|พร้อม|คันไหน|กี่คัน|ประกัน|ล้าง/.test(s) && !/นัด|จอง|ลูกค้า(?:คน)?ไหน.*(?:ขับ|ลอง)|ผล/.test(s)
+}
+const ST_TH = { available: '✅ ว่าง', in_use: '🚗 ออกทดลองขับอยู่', charging: '🔌 ชาร์จอยู่', maintenance: '🛠 ซ่อม/ดูแล' }
+export function demoFleetAnswer(cars = [], { today = '' } = {}) {
+  const l = (cars || []).filter(c => c && !c.deleted)
+  if (!l.length) return { n: 0, text: '🚗 ยังไม่ได้ใส่รถทดลองขับในแอป — เพิ่มได้ที่หน้า "รถทดลองขับ" (เมนูสต็อก)' }
+  const free = l.filter(c => c.status === 'available'), out = l.filter(c => c.status === 'in_use')
+  const line = c => `• ${c.model || 'รถ'}${c.plate ? ` (${c.plate})` : ''} — ${ST_TH[c.status] || c.status || '-'}${Number(c.soc) >= 0 && c.soc !== '' && c.soc != null ? ` · แบต ${Math.round(Number(c.soc))}%` : ''}${Number(c.mileage) > 0 ? ` · ${Number(c.mileage).toLocaleString('en-US')} กม.` : ''}${c.status === 'in_use' && c.note ? `\n   ${String(c.note).slice(0, 120)}` : ''}`
+  const dn = d => Date.parse(String(d).slice(0, 10) + 'T00:00:00Z') / 864e5
+  const insSoon = today ? l.filter(c => /^\d{4}-\d{2}-\d{2}/.test(String(c.insuranceExp || '')) && dn(c.insuranceExp) - dn(today) <= 30) : []
+  return { n: l.length, text: [`🚗 รถทดลองขับ ${l.length} คัน · ว่าง ${free.length} · ออกอยู่ ${out.length}`, ...l.slice(0, 15).map(line),
+    ...insSoon.map(c => `⚠️ ประกัน ${c.model || 'รถ'}${c.plate ? ` (${c.plate})` : ''} ${dn(c.insuranceExp) < dn(today) ? 'หมดแล้ว' : 'หมด'} ${String(c.insuranceExp).slice(8, 10)}/${String(c.insuranceExp).slice(5, 7)}/${Number(String(c.insuranceExp).slice(0, 4)) + 543}`),
+    free.length ? '' : '💡 ตอนนี้ไม่มีคันว่าง — นัดลูกค้าหลังคันที่ออกอยู่กลับมา'].filter(Boolean).join('\n') }
+}

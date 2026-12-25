@@ -734,6 +734,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     const [{ custWorkAnswer }, cs, bks, insurance_claims, complaints, service_appointments, job_cards, pdi, vehicle_warranties] = await Promise.all([import('./custWork.js'), customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []),
       listDocs('insurance_claims', [], 'reported', 'desc', 1000).catch(() => []), get('complaints', 'createdAt'), get('service_appointments', 'date'), get('job_cards', 'createdAt'), get('pdi', 'createdAt'), get('vehicle_warranties', 'endDate')])
     res = custWorkAnswer(spec, { customers: (cs || []).filter(c => c && mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), insurance_claims, complaints, service_appointments, job_cards, pdi, vehicle_warranties }, today)
+  } else if (spec.kind === 'demofleet') { // (v1.0.3117)
+    res = (await import('./stockCountAsk.js')).demoFleetAnswer(await listDocs('demo_fleet', [], 'model', 'asc', 100).catch(() => []), { today })
   } else if (spec.kind === 'democar') {
     res = (await import('./stockCountAsk.js')).demoCarAnswer(await listAllDocs('vehicles', f, 'createdAt', 'desc').catch(() => []))
   } else if (spec.kind === 'stockcount') {
