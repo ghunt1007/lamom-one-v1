@@ -1,6 +1,7 @@
 import { listLive, seedDemoData, updateDocData, readDoc } from '../../core/db.js'
 import { payrollDue, payDueText } from '../../utils/payDue.js'
 import { staffGaps } from '../../utils/staffGaps.js'
+import { contractsDue, contractDueText } from '../../utils/contractDue.js'
 import { staffDocsDue } from '../../utils/staffDocsDue.js'
 import { staffDates, staffDateText } from '../../utils/staffDates.js'
 import { leaveBalance, staffName, traditionalByDept, traditionalCount, TRADITIONAL_MIN } from '../../utils/leavePolicy.js'
@@ -172,6 +173,8 @@ export default async function HrDashboard(container) {
         if (short.length) alerts.push({ type: 'warning', icon: '📅', nav: '/settings/holidays', msg: `วันหยุดตามประเพณีปี ${ny + 543} ยังไม่ครบ ${TRADITIONAL_MIN} วัน — ${escHtml(short.slice(0, 4).map(r => `${r.dept} ${r.n} วัน`).join(', '))}${short.length > 4 ? ` และอีก ${short.length - 4} ฝ่าย` : ''} · ควรประกาศให้พนักงานรู้ก่อนขึ้นปีใหม่` })
       } catch {}
     }
+    // (v1.0.3084) สัญญาจ้างมีกำหนดเวลาใกล้หมด (30 วัน) / หมดแล้วแต่ยังทำงาน
+    contractsDue(staff, todayBangkok(), 30).slice(0, 4).forEach(x => alerts.push({ type: x.left < 0 ? 'danger' : 'warning', icon: '📝', nav: '/hr/staff', msg: escHtml(contractDueText(x)) }))
     // (v1.0.3037) วันเกิด/ครบรอบทำงาน 7 วันข้างหน้า (วันเกิดเห็นเฉพาะคนที่มีสิทธิ์ดู PII)
     staffDates(staff.map(x => ({ ...x, birthDate: piiMap[x.id]?.birthDate })), todayBangkok(), 7).slice(0, 4).forEach(x => alerts.push({ type: 'primary', icon: '', nav: '/hr/staff', msg: escHtml(staffDateText(x)) }))
     if (activeStaffCount > 0 && paidThisMonth >= activeStaffCount) alerts.push({ type: 'success', icon: '✅', nav: '/finance/payroll', msg: 'จ่ายเงินเดือนเดือนนี้เสร็จแล้ว' })
