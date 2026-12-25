@@ -47,3 +47,18 @@ describe('v1.0.3156 LINE คำถาม HR', () => {
     expect(parseLineCommand('ประกันสังคมเดือนนี้')).toMatchObject({ type: 'ops', kind: 'payroll', spec: { focus: 'sso' } })
   })
 })
+
+describe('v1.0.3157 LINE ศูนย์บริการ/บัญชี', () => {
+  it('งานซ่อมค้าง / ไม่กลับมาเข้าศูนย์ / ค่าแรงช่าง', () => {
+    expect(parseLineCommand('งานซ่อมที่ยังไม่เสร็จ')).toMatchObject({ type: 'ops', kind: 'service', spec: { slow: true } })
+    expect(parseLineCommand('ลูกค้าที่ไม่กลับมาเข้าศูนย์')).toMatchObject({ type: 'ops', kind: 'noservice' })
+    expect(parseLineCommand('ค่าแรงช่างเดือนนี้')).toMatchObject({ type: 'ops', kind: 'servicerev' })
+    expect(parseLineCommand('งานซ่อม')).toEqual({ type: 'jobs' })
+  })
+  it('ใบเบิกค้าง = รออนุมัติ · ค้างรับไฟแนนซ์', () => {
+    expect(parseLineCommand('ใบเบิกที่ยังไม่จ่าย')).toEqual({ type: 'discpending', all: true })
+    expect(parseLineCommand('ใครเบิกเงินยังไม่เคลียร์')).toEqual({ type: 'discpending', all: true })
+    expect(parseLineCommand('ส่วนลดที่รออนุมัติ')).toEqual({ type: 'discpending' })
+    expect(parseLineCommand('ยอดค้างรับจากไฟแนนซ์')).toEqual({ type: 'finpay' })
+  })
+})

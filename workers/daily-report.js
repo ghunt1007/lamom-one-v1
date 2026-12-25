@@ -3181,6 +3181,7 @@ export function parseLineCommand(text) {
       if (o?.kind === 'testdrive' && !o.asOf && DAYS.includes(o.day || 'today')) return { type: 'testdrive', day: o.day || 'today' }
       if (o?.kind === 'leave' && /ใคร|กี่|บ้าง/.test(t) && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today')) return { type: 'leave', day: o.day || 'today' }
       if (o?.kind === 'service' && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today') && !o.slow && !o.top) return { type: 'service', day: o.day || 'today' }
+      if (o?.kind === 'approvals' && o.only !== 'discount') return { type: 'discpending', all: true } // (v1.0.3157) "ใครเบิกเงินยังไม่เคลียร์" · "ใบเบิกที่ยังไม่จ่าย"
       if (o?.kind === 'late') return { type: 'late', ...(o.out ? { out: true } : {}) }
       if (o?.kind === 'refund') return { type: 'refund' }
       if (o?.kind === 'waiteta') return { type: 'waitcar' }
