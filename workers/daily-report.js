@@ -31,7 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
-import { dutyAsk } from '../src/utils/dutyAsk.js'
+import { dutyAsk, withPii } from '../src/utils/dutyAsk.js'
 import { programRates, bestProgramRate } from '../src/utils/liveRates.js'
 import { festivalAsk } from '../src/utils/festivalTemplates.js'
 import { waitSlipLine } from '../src/utils/docWait.js'
@@ -2719,7 +2719,7 @@ export function parseLineCommand(text) {
   { const office = officeAsk(t); if (office) return { type: 'office', topic: office, q: t } }
   // (v1.0.2874) ถามเอกสารที่โยนให้ AI / สลิปรอตรวจ
   if (!/\n/.test(t)) { const sl = silentSpec(t); if (sl) return { type: 'ops', kind: 'stale', spec: sl, q: t } } // (v1.0.2912)
-  if (!/\n/.test(t)) { const o = dutyAsk(t); if (o) return { type: 'ops', kind: o.m === 'bankin' ? 'bankin' : 'duty', spec: o, q: t } } // (v1.0.2941)
+  if (!/\n/.test(t)) { const o = dutyAsk(t); if (o) return { type: 'ops', kind: o.m === 'bankin' ? 'bankin' : o.m === 'bday' ? 'staffbday' : 'duty', spec: o, q: t } } // (v1.0.2941)
   if (!/\n/.test(t)) { const o = festivalAsk(t); if (o) return { type: 'ops', kind: 'greeting', spec: o, q: t } } // (v1.0.2939)
   if (!/\n/.test(t)) { const o = signDayAsk(t); if (o) return { type: 'ops', kind: 'signday', spec: o, q: t } } // (v1.0.2942)
   if (!/\n/.test(t)) { const o = finDayAsk(t); if (o) return { type: 'ops', kind: 'finday', spec: o, q: t } }
@@ -3977,7 +3977,7 @@ async function buildMorningData(env, accessToken) {
     // (v1.0.3036) เอกสารพนักงานหมดอายุ/เหลือ ≤ 7 วัน
     // (v1.0.3084) สัญญาจ้างหมดใน 7 วัน / หมดแล้วแต่ยังทำงาน → เจ้าของ
     try { const cd = contractsDue(ssoStaff || [], today, 7); if (cd.length) contractLine = `📝 สัญญาจ้าง: ${cd.slice(0, 3).map(contractDueText).join(' · ')}${cd.length > 3 ? ` และอีก ${cd.length - 3} คน` : ''}` } catch {}
-    try { teamDayLine = staffDayLine(ssoStaff || [], today) } catch {} // (v1.0.3103)
+    try { const pii = await runQuery(env, accessToken, 'staff_pii', null, null, 1000, ['birthDate']).catch(() => []); teamDayLine = staffDayLine(withPii(ssoStaff || [], pii), today) } catch {} // (v1.0.3103) · (v1.0.3114) วันเกิดอยู่ใน staff_pii
     try { staffDocLine = staffDocsLine(await runQuery(env, accessToken, 'staff_documents', null, null, 500, ['staff', 'name', 'expiry', 'deleted']), ssoStaff || [], today) } catch {}
   } catch {}
   const data = { ssoReg, probation, payDue, staffDocLine, contractLine, teamDayLine, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }

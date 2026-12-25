@@ -23,6 +23,11 @@ function dayOf(s) {
 const toDate = (d, today) => d?.wd != null ? plus(today, (d.wd - wd(today) + 7) % 7) : plus(today, d?.add || 0)
 
 /** → { m: 'shift'|'post'|'target'|'meet'|'bankin', … } | null */
+// (v1.0.3114) วันเกิดพนักงานเก็บใน staff_pii (doc id = staff id) ไม่ใช่ staff — ผสานก่อนตอบ
+export function withPii(staff = [], pii = []) {
+  const m = new Map((pii || []).filter(Boolean).map(p => [p.id, p]))
+  return (staff || []).map(s => (m.get(s?.id)?.birthDate ? { ...s, birthDate: m.get(s.id).birthDate } : s))
+}
 export function dutyAsk(q = '') {
   const s = String(q).replace(/\s+/g, '').replace(/(?:ครับ|ค่ะ|คะ|บ้าง|[?？])+$/g, '')
   if (!s || s.length > 50) return null

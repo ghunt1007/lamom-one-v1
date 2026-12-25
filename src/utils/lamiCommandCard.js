@@ -659,6 +659,17 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'tdnoquote') {
     const [drives, quotes, bks, customers] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.tdNoQuoteAnswer(drives.filter(t => mine(t.staff, t)), quotes, bks, { today, customers: customers || [] })
+  } else if (spec.kind === 'staffbday') {
+    // (v1.0.3114) วันเกิดพนักงานอยู่ใน staff_pii — อ่านได้เฉพาะ HR/การเงิน/ผู้จัดการ (rules)
+    const { getState } = await import('../core/store.js')
+    const role = getState('role') || getState('user')?.role || ''
+    if (!['hr', 'finance', 'accounting', 'manager', 'owner', 'admin'].includes(role)) res = { n: 0, locked: true, text: '🔒 วันเกิดพนักงานดูได้เฉพาะ HR และผู้จัดการ' }
+    else {
+      const da = await import('./dutyAsk.js')
+      const [staff, pii] = await Promise.all([listDocs('staff', [], 'firstName', 'asc', 500).catch(() => []), listDocs('staff_pii', f, 'updatedAt', 'desc', 500).catch(() => null)])
+      res = pii === null ? { n: 0, locked: true, text: '🔒 อ่านวันเกิดพนักงานไม่ได้ (สิทธิ์ไม่พอ)' } : da.dutyAnswer({ m: 'bday', next: !!spec.next }, { staff: da.withPii(staff, pii) }, today)
+      if (res) res.go = { path: '/hr/staff', label: '👥 เปิดหน้าพนักงาน' }
+    }
   } else if (spec.kind === 'duty' || spec.kind === 'bankin') { // (v1.0.2941)
     const need = { shift: ['shift_schedules', 'staff', 'leave_requests'], post: ['content_calendar'], target: ['sales_budgets', 'sales_targets'], ytarget: ['sales_budgets'], bday: ['staff'], tenure: ['staff'], myoff: ['staff', 'leave_requests'], meet: ['tasks'], bankin: ['bank_transactions'] }[spec.m]
     const scoped = ['leave_requests', 'sales_budgets', 'tasks', 'bank_transactions'], lists = await Promise.all(need.map(c => listDocs(c, scoped.includes(c) ? f : [], c === 'content_calendar' ? 'publishDate' : c === 'sales_targets' ? 'month' : c === 'shift_schedules' || c === 'bank_transactions' ? 'date' : 'createdAt', 'desc', 2000).catch(() => null)))

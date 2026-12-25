@@ -52,7 +52,8 @@ describe('LINE owner HR questions (v1.0.3104)', () => {
     const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
     mock({
       payroll_records: [['p1', { month: S(today.slice(0, 7)), ssf: I(750), deduction: I(450), status: S('paid'), staffName: S('วิภา') }]],
-      staff: [['s1', { firstName: S('วิภา'), birthDate: S('1995-' + today.slice(5, 10)) }]],
+      staff: [['s1', { firstName: S('วิภา') }]],
+      staff_pii: [['s1', { birthDate: S('1995-' + today.slice(5, 10)) }]],
       sales_budgets: [['b1', { year: I(+today.slice(0, 4) + 1), units: { arrayValue: { values: Array(12).fill(I(10)) } } }]],
     })
     expect(await say('ประกันสังคมเดือนนี้เท่าไหร่')).toContain('นำส่ง ฿1,500')
