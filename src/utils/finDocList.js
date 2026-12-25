@@ -211,7 +211,11 @@ export async function finDocsGotApply({ got, c, apps, save }) {
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim() || c.name || got.q
   const first = String(name).split(/\s+/)[0]
   const app = pickFinApp(apps, c)
-  if (!app) return { text: `📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name}\n💡 เปิดได้ที่ใบจอง → 🏦 ยื่นไฟแนนซ์ หรือหน้า ยื่นไฟแนนซ์ → + ยื่นใหม่ แล้วพิมพ์ "${first}ได้บัตรประชาชนแล้ว" อีกครั้ง` }
+  if (!app) { // (v1.0.3123) ยังไม่มีใบยื่น → บอกรายการเอกสารตามอาชีพลูกค้าเลย (ไม่ใช่แค่ "ยังไม่มีใบ") + ข้อความส่งลูกค้า
+    const occ0 = OCC_DOCS[c.occupation] ? c.occupation : ''
+    const ask = !!got.ask
+    return { text: [`📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name}`, ...(ask ? [`📋 เอกสารที่ต้องเตรียม${occ0 ? ` (${occ0})` : ' (ยังไม่รู้อาชีพ ใช้ชุดพนักงานประจำ)'}`, ...docsFor(occ0).map(d => '☐ ' + d), ...(occ0 ? [] : [`💡 บอกอาชีพได้ เช่น "${first}ค้าขาย" รายการจะตรงขึ้น`])] : []), `👉 เปิดใบยื่นที่ใบจอง → 🏦 ยื่นไฟแนนซ์ หรือพิมพ์ "ยื่นไฟแนนซ์ให้ ${first}" แล้วพิมพ์ "${first}ได้บัตรประชาชนแล้ว" อีกครั้ง`].join('\n'), ...(ask ? { copy: finDocsCustomerText(occ0, first) } : {}) }
+  }
   const occ = app.occupation || c.occupation || ''
   const need = docsFor(occ)
   let docs = Array.isArray(app.documents) ? app.documents.slice() : []
