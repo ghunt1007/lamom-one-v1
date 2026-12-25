@@ -14,7 +14,7 @@ const fullName = s => `${s.firstName || ''} ${s.lastName || ''}`.trim()
 export function staffChoices(staff) {
   const seen = new Set()
   return (staff || [])
-    .filter(s => s && !s.deleted && fullName(s))
+    .filter(s => s && !s.deleted && s.status !== 'inactive' && fullName(s)) // (v1.0.3087) ไม่ให้โอนลูกค้าให้คนที่ลาออกแล้ว
     .map(s => ({ name: fullName(s), nickname: s.nickname || '', companyId: (Array.isArray(s.companyIds) && s.companyIds[0]) || s.companyId || null }))
     .filter(s => { const k = normName(s.name); if (seen.has(k)) return false; seen.add(k); return true })
     .sort((a, b) => a.name.localeCompare(b.name, 'th'))

@@ -17,6 +17,7 @@ describe('lead assignment', () => {
     { firstName: 'วิชัย', lastName: 'ใจดี', nickname: 'ชัย', companyIds: ['c1'] },
     { firstName: 'นภา', lastName: '', companyId: 'c2' },
     { firstName: 'ลบแล้ว', deleted: true },
+    { firstName: 'ลาออก', lastName: 'แล้ว', status: 'inactive' },
   ]
   it('lists staff and finds their company by name or nickname', () => {
     const ch = staffChoices(staff)
