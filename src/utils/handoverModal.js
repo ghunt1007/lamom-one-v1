@@ -28,7 +28,7 @@ export async function renameSellerWork(oldName, newName) {
   try {
     const d = await load()
     // มีพนักงานอีกคนใช้ชื่อเดิมนี้อยู่จริง → ไม่แตะ (ไม่รู้ว่าลูกค้าเป็นของใคร)
-    if (staffChoices(d.staff).some(s => normName(s.name) === normName(oldName))) return { done: 0, failed: 0 }
+    if (staffChoices((d.staff || []).map(s => s && { ...s, status: '' })).some(s => normName(s.name) === normName(oldName))) return { done: 0, failed: 0 }
     const r = await applyHandover(planHandover({ ...d, from: oldName, to: [newName] }).writes, updateDocData)
     return { done: r.done.length, failed: r.failed }
   } catch { return { done: 0, failed: 0 } }
