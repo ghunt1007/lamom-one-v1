@@ -14,7 +14,10 @@ const NOT_STORY = /(?:จะ|ขอ|อยาก|นัด|เลื่อน|�
 export function parseDeliverySet(t = '', today = '') {
   const n = String(t).trim().match(NAME_HEAD)
   if (n && !HEAD.test(String(t).trim()) && !NOT_STORY.test(n[1]) && !NOT_NAME.test(n[1])) { const r = parseDeliverySet(`นัดรับรถ ${n[1]} ${n[2]}`, today); return r && r.q === n[1] ? { ...r, story: true } : null }
-  const raw = thaiHours(String(t).trim()).replace(/\s*(?:ครับ|ค่ะ|คะ|จ้า|(?<!มา|ถา|[ชธฒต])นะ)+$/, '')
+  let raw0 = String(t).trim()
+  // (v1.0.3152) "ส่งมอบรถมาลีวันที่ 30" (ไม่มีคำว่านัด) = นัดส่งมอบ
+  if (/^(?:ส่งมอบ|ส่งรถ)(?:รถ)?\s*(?:ให้|ของ)?\s*(?:คุณ)?[ก-๙]/.test(raw0) && !/แล้ว/.test(raw0)) raw0 = 'นัดส่งมอบ ' + raw0.replace(/^(?:ส่งมอบ|ส่งรถ)(?:รถ)?\s*(?:ให้|ของ)?\s*/, '')
+  const raw = thaiHours(raw0).replace(/\s*(?:ครับ|ค่ะ|คะ|จ้า|(?<!มา|ถา|[ชธฒต])นะ)+$/, '')
   if (!HEAD.test(raw) || raw.length > 90 || /[?？]|ใคร|ไหม|มั้ย|กี่|บ้าง|หรือยัง|เมื่อไหร่|วันไหน|แล้ว|ยกเลิก/.test(raw)) return null
   let s = raw.replace(HEAD, '')
   const d = s.match(DATE)

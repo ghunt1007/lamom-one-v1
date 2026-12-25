@@ -89,3 +89,16 @@ describe('v1.0.3151 คำสั่งในแผง LAMI', () => {
     expect(parseLamiCommand('ยื่นไฟแนนซ์มาลีกับกสิกร', cs, '2026-12-25')[0]).toMatchObject({ kind: 'finapply', bank: 'กสิกร' })
   })
 })
+
+import { parseDeliverySet } from './deliverySet.js'
+import { parsePromoForCust } from './namePhrase.js'
+describe('v1.0.3152 LINE คำสั่งส่งมอบ/ส่งโปร', () => {
+  it('"ส่งมอบรถมาลีวันที่ 30" = นัดส่งมอบ', () => {
+    expect(parseDeliverySet('ส่งมอบรถมาลีวันที่ 30', '2026-12-25')).toMatchObject({ q: 'มาลี', date: '2026-12-30' })
+    expect(parseDeliverySet('ส่งมอบรถมาลีแล้ว', '2026-12-25')).toBe(null)
+    expect(parseDeliverySet('ส่งมอบวันนี้', '2026-12-25')).toBe(null)
+  })
+  it('"ส่งโปรให้มาลีทางไลน์" ตัดช่องทางออกจากชื่อ', () => {
+    expect(parsePromoForCust('ส่งโปรให้มาลีทางไลน์')).toEqual({ q: 'มาลี' })
+  })
+})
