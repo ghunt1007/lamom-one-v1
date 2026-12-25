@@ -3886,6 +3886,16 @@ export function birthdaysToday(customers, today) {
   })
 }
 // (v1.0.3083) 15/11–31/12 ทุกวันจันทร์ (และ 25–31/12 ทุกวัน): วันหยุดตามประเพณีปีหน้าที่ทุกฝ่ายหยุดยังไม่ถึง 13 วัน → เตือนเจ้าของ
+// (v1.0.3103) เช้านี้: พนักงานวันเกิด / ครบรอบปีทำงานวันนี้ (คนที่ยังทำงานอยู่) → บรรทัดเดียวให้เจ้าของ
+export function staffDayLine(staff = [], today = '') {
+  const md = today.slice(5, 10), y = Number(today.slice(0, 4))
+  const act = (staff || []).filter(x => x && !x.deleted && x.status !== 'inactive' && x.active !== false)
+  const nm = x => String(x.nickname || '').trim() || [x.firstName, x.lastName].filter(Boolean).join(' ')
+  const bd = act.filter(x => String(x.birthDate || '').slice(5, 10) === md).map(nm)
+  const an = act.filter(x => /^\d{4}-/.test(String(x.startDate || '')) && String(x.startDate).slice(5, 10) === md && y - Number(String(x.startDate).slice(0, 4)) >= 1).map(x => `${nm(x)} ครบ ${y - Number(String(x.startDate).slice(0, 4))} ปี`)
+  const parts = [bd.length ? `🎂 วันเกิด ${bd.join(', ')}` : '', an.length ? `🏅 ครบรอบทำงาน ${an.join(', ')}` : ''].filter(Boolean)
+  return parts.length ? parts.join(' · ') + ' — อย่าลืมอวยพรในกลุ่มทีม' : ''
+}
 export function nextYearHolidayLine(holidays = [], today = '') {
   const m = +String(today).slice(5, 7), d = +String(today).slice(8, 10)
   if (!(m === 12 || (m === 11 && d >= 15))) return ''
@@ -3945,10 +3955,10 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.3006) กำหนดยื่นภาษี/ประกันสังคมที่กด "ยื่นแล้ว" ในหน้าปฏิทินยื่นภาษี — อ่านไม่ได้ = เตือนตามกำหนดทั้งหมด
   const complianceDone = (await runQuery(env, accessToken, 'compliance_events', null, null, 500, ['key', 'status', 'deleted']).catch(() => [])).filter(e => e && e.key && !e.deleted && e.status === 'done').map(e => e.key)
   // (v1.0.3011) แจ้งเข้า/ออกประกันสังคมที่ใกล้ครบกำหนด
-  let ssoReg = [], probation = [], payDue = null, staffDocLine = '', contractLine = ''
+  let ssoReg = [], probation = [], payDue = null, staffDocLine = '', contractLine = '', teamDayLine = ''
   try {
     const [ssoStaff, ssoOff] = await Promise.all([
-      runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'startDate', 'status', 'ssoInAt', 'deleted', 'contractEndDate']).catch(() => []),
+      runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'startDate', 'status', 'ssoInAt', 'deleted', 'contractEndDate', 'birthDate', 'active']).catch(() => []),
       runQuery(env, accessToken, 'offboarding_staff', null, null, 300, ['name', 'lastDay', 'ssoOutAt', 'deleted']).catch(() => []),
     ])
     ssoReg = ssoRegList({ staff: ssoStaff || [], offboard: ssoOff || [], today })
@@ -3967,9 +3977,10 @@ async function buildMorningData(env, accessToken) {
     // (v1.0.3036) เอกสารพนักงานหมดอายุ/เหลือ ≤ 7 วัน
     // (v1.0.3084) สัญญาจ้างหมดใน 7 วัน / หมดแล้วแต่ยังทำงาน → เจ้าของ
     try { const cd = contractsDue(ssoStaff || [], today, 7); if (cd.length) contractLine = `📝 สัญญาจ้าง: ${cd.slice(0, 3).map(contractDueText).join(' · ')}${cd.length > 3 ? ` และอีก ${cd.length - 3} คน` : ''}` } catch {}
+    try { teamDayLine = staffDayLine(ssoStaff || [], today) } catch {} // (v1.0.3103)
     try { staffDocLine = staffDocsLine(await runQuery(env, accessToken, 'staff_documents', null, null, 500, ['staff', 'name', 'expiry', 'deleted']), ssoStaff || [], today) } catch {}
   } catch {}
-  const data = { ssoReg, probation, payDue, staffDocLine, contractLine, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
+  const data = { ssoReg, probation, payDue, staffDocLine, contractLine, teamDayLine, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {
     const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => [])))
@@ -4438,6 +4449,7 @@ export function buildMorningReminder(data, opts) {
   try { const yl = payDueText(data.payDue); if (yl) cmdLine = cmdLine ? cmdLine + '\n' + yl : yl } catch {} // (v1.0.3025)
   if (data.staffDocLine) cmdLine = cmdLine ? cmdLine + '\n' + data.staffDocLine : data.staffDocLine // (v1.0.3036)
   if (data.contractLine) cmdLine = cmdLine ? cmdLine + '\n' + data.contractLine : data.contractLine // (v1.0.3084)
+  if (data.teamDayLine) cmdLine = cmdLine ? cmdLine + '\n' + data.teamDayLine : data.teamDayLine // (v1.0.3103)
   try { const ap = data.approvals || []; if (ap.length) { const l = `📥 รออนุมัติ ${ap.reduce((a, c) => a + c.n, 0)}: ${ap.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')} (ใน LINE แตะปุ่ม รออนุมัติ แล้วแตะ ✅/❌ ได้เลย)`; cmdLine = cmdLine ? cmdLine + '\n' + l : l } } catch {}
 
   // (v1.0.1618) ข้อความ LINE ยาวได้ ~5,000 ตัวอักษร — ร้านที่มีเซลส์หลายคน รายชื่อรายคนยาวจนส่วนรวมทั้งร้าน
