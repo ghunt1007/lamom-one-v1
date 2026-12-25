@@ -144,7 +144,7 @@ import { parseCallDone } from './callDoneCmd.js'
 import { isMyDayDoneQuestion, myDayDoneText } from '../src/utils/myDayDone.js'
 import { parseAheadSpec, spanRange } from '../src/utils/aheadBrief.js'
 import { afterCallMessage } from '../src/utils/afterCallMsg.js'
-import { parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, finConditional, bankNamed, bankResults, appsOfBank, finStageFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc, aiDocsHaveLines, aiDocsReadyNoApp } from '../src/utils/finDocList.js'
+import { OCC_DOCS, parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, finConditional, bankNamed, bankResults, appsOfBank, finStageFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc, aiDocsHaveLines, aiDocsReadyNoApp } from '../src/utils/finDocList.js'
 import { journeyText } from '../src/utils/salesBoost.js'
 import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
@@ -5740,6 +5740,7 @@ export async function lineFinDocsGot(env, accessToken, c, cmd) {
     const al = aiDocsHaveLines(c, aiDocs)
     if (al.length) return [`📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name} ในแอป`, ...al, `💡 เปิดใบยื่น: "ยื่นไฟแนนซ์ ${first} <ชื่อไฟแนนซ์>" — ติ๊กเอกสารที่ได้แล้วให้เอง`].join('\n') + appPageLine(env, '/finance/application', 'ยื่นไฟแนนซ์ในแอป')
   }
+  if (!app && cmd.ask) { const o = OCC_DOCS[c.occupation] ? c.occupation : ''; return [`📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name} ในแอป`, `📋 เอกสารที่ต้องเตรียม${o ? ` (${o})` : ' (ยังไม่รู้อาชีพ ใช้ชุดพนักงานประจำ)'}`, ...docsFor(o).map(d => '☐ ' + d), `💡 เปิดใบยื่น: "ยื่นไฟแนนซ์ ${first} <ชื่อไฟแนนซ์>"`, '', '— ข้อความส่งลูกค้า (กดค้างคัดลอก) —', finDocsCustomerText(o, first)].join('\n') } // (v1.0.3123)
   if (!app) return `📄 ยังไม่มีใบยื่นไฟแนนซ์ของ ${name} ในแอปครับ\n💡 เปิดใบเลย: "ยื่นไฟแนนซ์ ${first} <ชื่อไฟแนนซ์> ดาวน์ 20% 60 งวด" แล้วค่อยพิมพ์ "${first}ได้บัตรประชาชนแล้ว" อีกครั้ง\n💡 ดูรายการเอกสาร: "เอกสารไฟแนนซ์ ${first}"` + appPageLine(env, '/finance/application', 'ยื่นไฟแนนซ์ในแอป')
   const occ = app.occupation || c.occupation || ''
   const need = docsFor(occ)
