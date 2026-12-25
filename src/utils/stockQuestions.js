@@ -24,7 +24,7 @@ export function parseStockSpec(q, vehicles = [], catalog = []) {
   const s = String(q || '').trim().replace(/[?？]+$/, '').trim()
   if (!s || s.length > 80) return null
   if (isOldYearStockQuestion(s)) return { model: '', brand: '', color: '', aged: false, oldYear: true }
-  if (/นัด|โทร|ยอด|เป้า|ราคา|ดาวน์|ผ่อน|ดอกเบี้ย|ลูกค้า|ลีด|ใบจอง|ส่งมอบ|ไฟแนนซ์|ทำไม|ยังไง|อย่างไร|อะไหล่|ซ่อม|ศูนย์|เช็คระยะ|เซอร์วิส|มูลค่า|ต้นทุน|กำไร|ขายได้|ขายไป|ขายแล้ว|ปิดได้|จองแล้วแต่|ยังไม่มี(?:ใน)?(?:สต็อก|สต๊อก)|เหลือน้อย|ใกล้หมด|สั่งเพิ่ม|กำลัง(?:จะ)?มา/.test(s)) return null
+  if (/นัด|โทร|ยอด|เป้า|ราคา|ดาวน์|ผ่อน|ดอกเบี้ย|ลูกค้า|ลีด|ใบจอง|ส่งมอบ|ไฟแนนซ์|ทำไม|ยังไง|อย่างไร|อะไหล่|ซ่อม|ศูนย์|เช็คระยะ|เซอร์วิส|ต้นทุน|กำไร|ขายได้|ขายไป|ขายแล้ว|ปิดได้|จองแล้วแต่|ยังไม่มี(?:ใน)?(?:สต็อก|สต๊อก)|เหลือน้อย|ใกล้หมด|สั่งเพิ่ม|กำลัง(?:จะ)?มา/.test(s)) return null
   const aged = AGED.test(s)
   if (!aged && !INTENT.test(s)) return null
   const live = vehicles.filter(v => v && !v.deleted)
@@ -48,7 +48,8 @@ export function parseStockSpec(q, vehicles = [], catalog = []) {
   }
   if (!model && !brand && !color && !aged && !missing && !GENERIC.test(s)) return null
   const ad = aged && s.match(/(\d{1,3})\s*วัน/)
-  return { model, brand, color, aged, ...(ad ? { agedDays: +ad[1] } : {}), ...(missing ? { missing } : {}) }
+  const value = !aged && /มูลค่า|เป็นเงิน|กี่บาท|รวม\s*(?:เป็น)?\s*(?:เงิน)?\s*เท่าไ/.test(s) // (v1.0.3135) มูลค่าสต็อก (ราคาขาย ไม่ใช่ทุน)
+  return { model, brand, color, aged, ...(ad ? { agedDays: +ad[1] } : {}), ...(missing ? { missing } : {}), ...(value ? { value: true } : {}) }
 }
 
 // "ขาว" ตรงกับ "ขาวมุก" ด้วย · "เงิน" ไม่ใช่ "น้ำเงิน"
@@ -87,6 +88,15 @@ export function stockAnswer({ vehicles = [], spec, today }) {
     }
   }
 
+  if (spec.value) { // (v1.0.3135) มูลค่ารถพร้อมขายตามราคาขาย — ทุน/กำไรดูที่หน้ามูลค่าสต็อก (เฉพาะคนที่มีสิทธิ์)
+    const pr = v => Number(v.price || v.listPrice || v.salePrice) || 0
+    const sum = ready.reduce((a, v) => a + pr(v), 0), miss = ready.filter(v => !pr(v)).length
+    const by = new Map(); ready.forEach(v => { const k = carOf(v) || 'ไม่ระบุรุ่น'; const o = by.get(k) || { n: 0, s: 0 }; o.n++; o.s += pr(v); by.set(k, o) })
+    const rows = [...by.entries()].sort((a, b) => b[1].s - a[1].s)
+    const b = n => '฿' + Math.round(n).toLocaleString('en-US')
+    if (!ready.length) return { text: `🚗 ไม่มีรถพร้อมขาย${title(spec) ? ` (${title(spec)})` : ''} ในสต็อก`, next: ['มีรถอะไรพร้อมขาย'], query, filter: '' }
+    return { text: [`💰 มูลค่ารถพร้อมขาย${title(spec) ? ` (${title(spec)})` : ''} ${ready.length} คัน ≈ ${b(sum)} (ตามราคาขาย)`, ...rows.slice(0, 10).map(([k, o]) => `• ${k} ${o.n} คัน · ${b(o.s)}`), miss ? `⚠️ ${miss} คันยังไม่ใส่ราคาขาย (ไม่ได้นับ)` : '', '💡 ทุนและกำไรต่อคัน ดูที่หน้ามูลค่าสต็อก'].filter(Boolean).join('\n'), next: ['รถค้างสต็อกนานมีคันไหน', 'ดอกฟลอร์แพลนเดือนนี้'], query, filter: '' }
+  }
   if (spec.aged) {
     const minD = spec.agedDays || 60
     const aged = ready.map(v => ({ v, d: age(v) })).filter(x => x.d >= minD).sort((a, b) => b.d - a.d)
