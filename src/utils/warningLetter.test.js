@@ -71,3 +71,19 @@ describe('year target + staff birthdays (v1.0.3097)', () => {
     expect(b.text).toContain('2 คน'); expect(b.text.indexOf('กมล')).toBeLessThan(b.text.indexOf('วิภา')); expect(b.text).toContain('🎉 วันนี้'); expect(b.text).not.toContain('อดีต'); expect(b.text).toContain('ยังไม่ได้ใส่วันเกิด 1 คน')
   })
 })
+describe('tenure + nobookseller (v1.0.3098)', () => {
+  it('asks', () => {
+    expect(dutyAsk('ใครใกล้ครบปีทำงาน')).toEqual({ m: 'tenure', rank: false })
+    expect(dutyAsk('อายุงานใครนานสุด')).toEqual({ m: 'tenure', rank: true })
+    expect(dutyAsk('ลูกค้าครบรอบซื้อรถ')).toBe(null)
+    expect(parseOpsSpec('ใครยังไม่ปิดการขายเดือนนี้')?.kind).toBe('nobookseller')
+    expect(parseOpsSpec('ลูกค้าใครยังไม่ปิดการขาย')?.kind).not.toBe('nobookseller')
+  })
+  it('answers', () => {
+    const st = { staff: [{ firstName: 'วิภา', startDate: '2026-01-10' }, { firstName: 'กมล', startDate: '2020-03-01' }, { firstName: 'ใหม่', startDate: '2026-11-01' }] }
+    const a = dutyAnswer({ m: 'tenure', rank: false }, st, '2026-12-25')
+    expect(a.text).toContain('วิภา — ครบ 1 ปี 10/01/2570 (เริ่มได้สิทธิ์ลาพักร้อน)'); expect(a.text).not.toContain('กมล'); expect(a.text).not.toContain('ใหม่')
+    const r = dutyAnswer({ m: 'tenure', rank: true }, st, '2026-12-25')
+    expect(r.text.indexOf('กมล — 6 ปี')).toBeGreaterThan(0); expect(r.text).toContain('ใหม่ — ยังไม่ครบปี')
+  })
+})
