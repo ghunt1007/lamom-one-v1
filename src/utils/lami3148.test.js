@@ -351,4 +351,12 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     for (const [q, k] of Object.entries(K)) expect(ask(q)?.kind, q).toBe(k)
     expect(normalizeQuery('ค่าคอมวันนี้')).toBe('ค่าคอมเดือนนี้')
   })
+  it('v1.0.3180 ลีดปีนี้ = ทั้งปี', async () => {
+    const { newCustomerAnswer } = await import('./opsQuestions.js')
+    expect(ask('ลีดปีนี้กี่คน')).toMatchObject({ kind: 'newcust', period: 'year' })
+    const cs = [{ createdAt: '2026-03-01T03:00:00Z' }, { createdAt: '2026-12-20T03:00:00Z' }, { createdAt: '2025-12-20T03:00:00Z' }]
+    const r = newCustomerAnswer(cs, { today: '2026-12-26', period: 'year' })
+    expect(r.text).toContain('ปีนี้')
+    expect(r.n ?? (r.text.match(/(\d+)\s*คน/) || [])[1] * 1).toBe(2)
+  })
 })
