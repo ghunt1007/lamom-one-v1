@@ -847,7 +847,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     else {
       const [y, m] = today.slice(0, 7).split('-').map(Number)
       const month = spec.prev ? `${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, '0')}` : today.slice(0, 7)
-      res = oq.payrollAnswer(await listDocs('payroll_records', [['month', '==', month]], 'createdAt', 'asc', 500).catch(() => []), { month, label: spec.prev ? 'เดือนก่อน' : 'เดือนนี้' })
+      res = oq.payrollAnswer(await listDocs('payroll_records', [['month', '==', month]], 'createdAt', 'asc', 500).catch(() => []), { month, label: spec.prev ? 'เดือนก่อน' : 'เดือนนี้', focus: spec.focus || '' })
     }
   } else if (spec.kind === 'datacheck') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 การตรวจข้อมูลใบจองทั้งร้านดูได้เฉพาะเจ้าของ/ผู้จัดการ' }
