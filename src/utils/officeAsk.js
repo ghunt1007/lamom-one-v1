@@ -90,8 +90,8 @@ export const OFFICE_TOPICS = {
     },
   },
   events: {
-    re: /(?:บูธ|อีเวนต์|อีเว้นท์|มอเตอร์โชว์).*(?:ที่ไหน|เมื่อไหร่|เมื่อไร|เดือนหน้า|เร็วๆ ?นี้|อะไรบ้าง)/,
-    not: /ลีด|lead|ยอด|ผล|จอง|คุ้ม|ใคร|กี่|ครั้งหน้า|พรุ่งนี้|วันนี้|ที่แล้ว|ที่ผ่านมา/i, cols: ['marketing_events'], page: '/marketing/events', label: '🎪 เปิดหน้างาน/อีเวนต์',
+    re: /(?:บูธ|อีเวนต์|อีเว้นท์|มอเตอร์โชว์).*(?:ที่ไหน|เมื่อไหร่|เมื่อไร|เดือนหน้า|เดือนนี้|เร็วๆ ?นี้|อะไรบ้าง|กี่งาน|ปีใหม่)/, // (v1.0.3113) +กี่งาน/เดือนนี้
+    not: /ลีด|lead|ยอด|ผล|จอง|คุ้ม|ใคร|กี่(?!งาน)|ครั้งหน้า|พรุ่งนี้|วันนี้|ที่แล้ว|ที่ผ่านมา/i, cols: ['marketing_events'], page: '/marketing/events', label: '🎪 เปิดหน้างาน/อีเวนต์',
     answer({ marketing_events }, { today }) {
       const up = alive(marketing_events).filter(e => (day(e.endDate) || day(e.startDate)) >= today && e.status !== 'cancelled').sort((a, b) => day(a.startDate).localeCompare(day(b.startDate)))
       if (!up.length) return '🎪 ยังไม่มีงานออกบูธ/อีเวนต์ที่กำลังจะถึง\n💡 โยนใบเช่าพื้นที่หรือแผนงานให้ AI อ่าน ระบบลงตารางให้'
