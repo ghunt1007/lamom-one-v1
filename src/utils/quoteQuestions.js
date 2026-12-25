@@ -34,10 +34,14 @@ export function quoteShortAsk(q) {
 export function parseQuoteSpec(q) {
   const short = quoteShortAsk(q)
   if (short) return short
+  if (/^ใคร.{0,8}(?:ออก|ทำ)\s*ใบเสนอ(?:ราคา)?.{0,12}(?:เยอะ|มาก)\s*(?:ที่)?สุด/.test(String(q || '').trim())) return { focus: 'outcome', bySeller: true, month: /เดือนนี้/.test(q) }
   if (!maybeQuoteQuestion(q) || custAsk(q)?.topic === 'quote') return null // (v1.0.2873) "ใบเสนอล่าสุดของวิภา"
   const s = String(q)
   // (v1.0.1103) "ลูกค้าที่ยังไม่ได้ส่งใบเสนอราคา" = ถามหาลูกค้า (ให้ opsQuestions ตอบ) ไม่ใช่ใบที่ยังไม่ส่ง
   if (/^(?:ลูกค้า|ใคร|รายชื่อ)/.test(s.trim()) && /ยังไม่(?:ได้|มี)?\s*(?:ทำ|ออก|มี|ให้|ส่ง)\s*ใบเสนอ/.test(s)) return null
+  // (v1.0.3129) กรองใบเสนอ: รุ่น / เงินสด-ผ่อน / ส่วนลดเกิน N / มีรถเทิร์น / ดาวน์เฉลี่ย / ใครออกเยอะสุด
+  const fl = quoteFilterSpec(s)
+  if (fl) return fl
   // (v1.0.1937) ผลของใบเสนอ: "ใบเสนอปิดได้กี่ % / win rate / ไม่เอาเพราะอะไร / ใครปิดใบเสนอได้เยอะสุด"
   // (v1.0.1971) "เดือนนี้ออกใบเสนอกี่ใบ" → ผลใบเสนอของเดือนนี้
   if ((COUNT_Q.test(s) && /ออก|ทำ|เดือนนี้/.test(s)) || /ยอด.{0,12}เดือนนี้|เดือนนี้.{0,12}ยอด/.test(s)) return { focus: 'outcome', month: /เดือนนี้/.test(s), day: /วันนี้/.test(s) && !/เดือนนี้/.test(s), bySeller: /ใคร|คนไหน|แต่ละคน|รายคน|เซลส์/.test(s) }
@@ -110,6 +114,7 @@ export function quoteOutcomeText(quotes = [], today = '', { days = 90, bySeller 
 
 export function quoteBriefText(st, spec = { focus: 'all' }) {
   const f = spec.focus || 'all'
+  if (f === 'filter') return quoteFilterText(st._live || [], st._today || '', spec)
   if (f === 'outcome') return quoteOutcomeText(st._live || [], st._today || '', { bySeller: !!spec.bySeller, month: !!spec.month, day: !!spec.day })
   const lines = []
   const sec = (key, title, rows, fmt, empty) => {
@@ -394,5 +399,55 @@ export function rivalListText(all = [], need = [], { isOwner = false } = {}) {
   const lines = [`🥊 ลูกค้าที่เอาใบเสนอร้านอื่นมา (30 วัน): ${all.length} คน · มีใบเสนอเราแล้ว ${all.length - need.length} · ยังไม่มี ${need.length}`]
   if (need.length) lines.push('', '❗ ยังไม่มีใบเสนอของเรา:', ...need.slice(0, 10).map(x => `- ${x.name}${x.model ? ` · ${x.model}` : ''}${x.dealer ? ` · ${x.dealer}` : ''}${x.discount ? ` ลด ${b(x.discount)}` : ''} · ${d(x.date)}${isOwner && (x.c?.assignedTo || x.by) ? ` · ${x.c?.assignedTo || x.by}` : ''}`), ...(need.length > 10 ? [`… อีก ${need.length - 10} คน`] : []), '', '📄 พิมพ์: ออกใบเสนอ <ชื่อ> <รุ่น> · ขอส่วนลดเพิ่ม: ขอส่วนลด <ชื่อ> <บาท>')
   else lines.push('', '✅ ออกใบเสนอของเราให้ครบทุกคนแล้ว')
+  return lines.join('\n')
+}
+
+// (v1.0.3129) "ใบเสนอรุ่น S07 เดือนนี้ / ใบเสนอเงินสดกี่ใบ / ส่วนลดเกิน 30000 / ใบที่มีรถเทิร์น / ดาวน์เฉลี่ย / ใครออกใบเสนอเยอะสุด"
+export function quoteFilterSpec(q) {
+  const s = String(q || '').trim()
+  if (!/ใบเสนอ/.test(s)) return null
+  const out = { focus: 'filter' }
+  const m = s.match(/(?:รุ่น\s*)?\b([A-Za-z]{1,3}\s?\d{2,3}[A-Za-z]?)\b/) || s.match(/รุ่น\s*([A-Za-z][A-Za-z0-9 -]{1,14}?)(?=\s|$|เดือน|กี่|ที่)/)
+  if (m) out.model = m[1].replace(/\s+/g, '').toUpperCase()
+  if (/เงินสด|ซื้อสด|จ่ายสด/.test(s)) out.cash = true
+  else if (/ผ่อน|ไฟแนนซ์|จัดไฟ/.test(s)) out.fin = true
+  const d = s.match(/ส่วนลด\s*(?:เกิน|มากกว่า|ตั้งแต่|เกินกว่า)\s*([\d,.]+)\s*(พัน|หมื่น|แสน|k)?/i)
+  if (d) out.minDisc = Number(d[1].replace(/,/g, '')) * ({ พัน: 1e3, หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3 }[d[2]] || 1)
+  if (/เทิร์น|รถเก่า(?:มา)?แลก|เทรด/.test(s)) out.trade = true
+  if (/ดาวน์\s*เฉลี่ย|เฉลี่ย.{0,6}ดาวน์/.test(s)) out.avgDown = true
+  if (/^ใคร.{0,8}(?:ออก|ทำ)\s*ใบเสนอ.{0,12}(?:เยอะ|มาก|เยอะที่|มากที่)\s*สุด/.test(s)) return { focus: 'outcome', bySeller: true, month: /เดือนนี้/.test(s) }
+  if (!out.model && !out.cash && !out.fin && out.minDisc == null && !out.trade && !out.avgDown) return null
+  if (/เดือนนี้/.test(s)) out.month = true
+  return out
+}
+export function quoteFilterText(live = [], today = '', spec = {}) {
+  const num = v => Number(v) || 0
+  const disc = q => num(q.discount) || Math.max(0, num(q.basePrice) - num(q.finalPrice))
+  const ym = String(today).slice(0, 7)
+  let rows = live.filter(q => q && !q.deleted)
+  const tags = []
+  if (spec.month) { rows = rows.filter(q => String(q.createdDate || '').slice(0, 7) === ym); tags.push('เดือนนี้') }
+  if (spec.model) { const k = spec.model.toUpperCase(); rows = rows.filter(q => [q.model, q.vehicleLabel].join(' ').toUpperCase().replace(/\s+/g, '').includes(k)); tags.push('รุ่น ' + spec.model) }
+  if (spec.cash) { rows = rows.filter(q => q.payType === 'cash'); tags.push('เงินสด') }
+  if (spec.fin) { rows = rows.filter(q => q.payType !== 'cash'); tags.push('ผ่อน') }
+  if (spec.minDisc != null) { rows = rows.filter(q => disc(q) > spec.minDisc); tags.push(`ส่วนลดเกิน ${baht(spec.minDisc)} บาท`) }
+  if (spec.trade) { rows = rows.filter(q => num(q.tradeIn) > 0); tags.push('มีรถเทิร์น') }
+  const head = `📄 ใบเสนอราคา${tags.length ? ' ' + tags.join(' · ') : ''}`
+  if (!rows.length) return `${head}: ยังไม่มีใบที่ตรงเงื่อนไข`
+  const st = { accepted: '✅', sent: '📞', draft: '📝', rejected: '❌' }
+  const lines = [`${head}: ${rows.length} ใบ`]
+  if (spec.avgDown) {
+    const fin = rows.filter(q => q.payType !== 'cash' && num(q.downPayment) > 0)
+    if (!fin.length) return `${head}: ยังไม่มีใบผ่อนที่ใส่เงินดาวน์`
+    const avg = Math.round(fin.reduce((a, q) => a + num(q.downPayment), 0) / fin.length)
+    const pct = fin.filter(q => num(q.finalPrice) > 0).map(q => num(q.downPayment) / num(q.finalPrice) * 100)
+    lines.splice(0, 1, `💵 ดาวน์เฉลี่ยในใบเสนอ${tags.length ? ' ' + tags.join(' · ') : ''}: ${baht(avg)} บาท (จาก ${fin.length} ใบที่ผ่อน)`)
+    if (pct.length) lines.push(`≈ ${Math.round(pct.reduce((a, b) => a + b, 0) / pct.length)}% ของราคารถ`)
+    return lines.join('\n')
+  }
+  const sorted = rows.slice().sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
+  lines.push(...list(sorted, q => `${st[q.status] || '•'} ${who(q)}${disc(q) ? ` · ลด ${baht(disc(q))}` : ''}${num(q.tradeIn) ? ` · เทิร์น ${baht(num(q.tradeIn))}` : ''}${q.salesperson ? ` · ${q.salesperson}` : ''}`))
+  const ok = rows.filter(q => q.status === 'accepted').length
+  if (ok) lines.push('', `✅ ลูกค้าตกลงแล้ว ${ok} ใบ`)
   return lines.join('\n')
 }
