@@ -2717,7 +2717,14 @@ export function parseLineCommand(text) {
   { const flat = String(text || '').replace(/\s+/g, '')
     if (r && r.type !== 'draft' && (LINE_WRITE_TYPES.has(r.type) || r.type === 'dlvmsg' || r.type === 'lost') && !/\n/.test(String(text || '').trim()) && /^(?:ลูกค้า(?:ที่|คนที่)?(?:บอก|ถาม|อยากรู้|สงสัย|กังวล|ขอ)|(?:ช่วย|ขอ)?(?:ร่าง|เขียน)(?:ข้อความ|ไลน์|แชท|คำตอบ)|ตอบลูกค้า)/.test(flat)) return /^(?:ลูกค้า(?:ที่|คนที่)?ขอ)/.test(flat) && !/ว่า/.test(flat) ? { type: 'none' } : { type: 'draft', text: String(text || '').trim() } }
   // (v1.0.3184) "ลูกค้าถามว่านัดทดลองขับ…" / "ตอบลูกค้าว่า…" = อยากได้คำตอบส่งลูกค้า ไม่ใช่รายงาน
-  if (r && r.type !== 'draft' && !/\n/.test(String(text || '').trim()) && /^(?:ลูกค้า(?:ที่|คนที่)?(?:ถาม|อยากรู้|สงสัย)ว่า|ตอบลูกค้า)/.test(String(text || '').replace(/\s+/g, ''))) return { type: 'draft', text: String(text || '').trim() }
+  if (r && r.type !== 'draft' && !/\n/.test(String(text || '').trim()) && /^(?:ลูกค้า(?:ที่|คนที่)?(?:ถาม|อยากรู้|สงสัย)ว่า|ตอบลูกค้า)/.test(String(text || '').replace(/\s+/g, '')) && !(r.type !== 'none' && !LINE_WRITE_TYPES.has(r.type) && r.type !== 'dlvmsg' && /(?:ไหม|มั้ย|เท่าไหร่|เท่าไร|กี่|อะไร|ยังไง|หรือเปล่า|รึเปล่า)\s*[?？]?$/.test(String(text || '').trim()))) return { type: 'draft', text: String(text || '').trim() }
+  // (v1.0.3186) "มาลีถามว่าจองแล้ว" → ร่างคำตอบ · "มาลีบอกว่าแพงไป" → จดที่มาลี (เดิมเป็นคำสั่งจอง/ปิด/มาถึง ให้ลูกค้าชื่อ "มาลีถามว่า")
+  { const one = String(text || '').trim(), m = !/\n/.test(one) && one.replace(/\s+/g, '').match(/^(?:คุณ)?([ก-๙]{2,20}?)(บอก|ถาม|อยากรู้|สงสัย)ว่า(.{2,})$/)
+    if (m && !/^(?:ลูกค้า|ใคร|ทีม|เซลส์|หัวหน้า|ผู้จัดการ|เจ้าของ|ฉัน|ผม|หนู|เรา|แฟน|พี่|น้อง|เขา|คน|แอดมิน|บอส)$/.test(m[1]) && (!r || r.type !== 'draft')) {
+      if (m[2] !== 'บอก') { if (r && r.type !== 'none' && !LINE_WRITE_TYPES.has(r.type) && r.type !== 'dlvmsg' && /(?:ไหม|มั้ย|เท่าไหร่|เท่าไร|กี่|อะไร|ยังไง|หรือเปล่า|รึเปล่า)\s*[?？]?$/.test(one)) return r; return { type: 'draft', text: one } } // "วิภาถามว่ามีรถพร้อมส่งไหม" = ตอบสต็อก
+      return { type: 'note', words: [m[1], 'บอกว่า' + one.replace(/^.*?บอก\s*ว่า\s*/, '')] }
+    }
+    if (m && r && (LINE_WRITE_TYPES.has(r.type) || r.type === 'dlvmsg') && new RegExp(`^${m[1]}`).test(String(r.q || r.words?.[0] || '').replace(/\s+/g, ''))) return { type: 'none' } } // "หัวหน้าบอกว่าจองแล้ว"
   if (r && r.type === 'lost' && /^ปิด(?:การขาย)?\s*\S/.test(String(r.q || ''))) r.q = String(r.q).replace(/^ปิด(?:การขาย)?\s*/, '') // "ปิดมาลี ซื้อที่อื่นแล้ว"
   return lineFillerCommand(r) ? { type: 'none' } : r
 }
