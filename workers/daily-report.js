@@ -63,6 +63,7 @@ import { taxDueLine } from '../src/utils/taxDeadlines.js'
 import { ssoRegList, ssoDueLine } from '../src/utils/ssoReg.js'
 import { probationList, probationLine } from '../src/utils/probation.js'
 import { contractsDue, contractDueText } from '../src/utils/contractDue.js'
+import { isFormerSeller } from '../src/utils/formerStaff.js'
 import { payrollDue, payDueText } from '../src/utils/payDue.js'
 import { staffDocsLine } from '../src/utils/staffDocsDue.js'
 import { isTaxDueAsk, taxDueText, isAnnualLeftAsk, annualLeftText, isHrDueAsk, hrDueText } from '../src/utils/hrAsk.js'
@@ -815,6 +816,7 @@ async function runMorningReminder(env, accessToken) {
     const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
     for (const t of targets) {
       if (!t.userId || !t.name || t.userId === owner) continue
+      if (isFormerSeller(t.name, staff)) continue // (v1.0.3089) ลาออกแล้วไม่ได้รับงาน/ข้อมูลลูกค้าตอนเช้า
       const mine = sectionsForScope(sections, teamScopeFor(t.name, staff, users), t.name)
       // (v1.0.1719) คนในฝ่าย (การเงิน/ผู้จัดการ) ได้คิวงานค้างของฝ่ายตัวเองด้วย — แม้ไม่มีงานขายของตัวเอง
       let deptLines = []
@@ -7673,7 +7675,13 @@ async function readSalesTarget(env, accessToken, userId) {
     const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/line_sales_targets/${encodeURIComponent(userId)}`, { headers: { Authorization: `Bearer ${accessToken}` } })
     if (!res.ok) return null
     const doc = await res.json()
-    return { name: doc.fields?.name?.stringValue || '' }
+    const name = doc.fields?.name?.stringValue || ''
+    // (v1.0.3089) ลาออกแล้ว (ทะเบียนพนักงาน status = inactive) → ไม่ถือเป็นทีมงานอีก ไม่ให้ดูข้อมูลลูกค้า/งาน
+    if (name) {
+      const staff = await runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'status', 'deleted']).catch(() => [])
+      if (isFormerSeller(name, staff)) return null
+    }
+    return { name }
   } catch { return null }
 }
 // ตอบคำสั่ง "งาน" — งานค้างของเซลส์คนนี้ ณ ตอนนี้ (เนื้อหาเดียวกับข้อความ 9 โมงเช้า)
@@ -7854,7 +7862,7 @@ export function buildTomorrowText(data, name, today) {
 }
 async function readStaffAndUsers(env, accessToken) {
   const [staff, users] = await Promise.all([
-    runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'managerId', 'managerIds', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'staff', null, null, 1000, ['firstName', 'lastName', 'nickname', 'uid', 'managerId', 'managerIds', 'deleted', 'status']).catch(() => []),
     runQuery(env, accessToken, 'users', null, null, 1000, ['role', 'displayName', 'groupWide']).catch(() => []),
   ])
   return [staff, users]
