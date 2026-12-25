@@ -37,6 +37,8 @@ import { DOC_CATEGORIES, NO_KB_CATEGORIES, PERSON_CATEGORIES } from '../src/util
 import { cancelRisk, cancelRiskText } from '../src/utils/cancelRisk.js'
 import { heuristicScore } from '../src/utils/leadScore.js'
 import { findSeller } from '../src/utils/monthBrief.js'
+import { speedToLead } from '../src/utils/speedToLead.js'
+import { leadSpeedText } from '../src/utils/leadSpeedText.js'
 import { opexEntries, payrollOpexEntries } from '../src/utils/opex.js'
 import { saleCost } from '../src/utils/saleCost.js'
 import { salesRowsFromBookings } from '../src/utils/salesRows.js'
@@ -243,6 +245,13 @@ export const LINE_OPS = {
     return oq.warrantyAnswer(warrantyRows(stored, d.bookings), { today, range: o.range })
   } },
   hotlist: { cols: C, run: (d, o, today) => oq.hotListAnswer(d.customers, { today }) },
+  // (v1.0.3147) ใครติดต่อลีดใหม่ช้า/เร็ว รายเซลส์ (เหมือน LAMI)
+  leadspeed: { cols: C, run: (d, o, today) => {
+    const prevYm = oq.addDaysIso(today.slice(0, 7) + '-01', -1).slice(0, 7)
+    let ym = o.prev ? prevYm : today.slice(0, 7), rows = speedToLead(d.customers, ym)
+    if (!rows.length && !o.prev) { rows = speedToLead(d.customers, prevYm); if (rows.length) ym = prevYm }
+    return { n: rows.length, text: leadSpeedText(rows, ym) }
+  } },
   metachat: { cols: {}, run: () => oq.metaChatAnswer() },
   lowstock: { cols: { vehicles: null, bookings: null, vehicle_orders: null }, ownerOnly: true, run: d => oq.lowStockAnswer(d.vehicles, d.bookings, d.vehicle_orders) },
 }

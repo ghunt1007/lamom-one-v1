@@ -7,10 +7,14 @@ const READY = ['available', 'pdi', 'พร้อมขาย']
 const TRANSIT = ['transit', 'ระหว่างขนส่ง']
 const RESERVED = ['reserved', 'จอง', 'จองแล้ว']
 
+// (v1.0.3147) "S07 สีขาวมีในสต็อกไหม" → "S07 สีขาว" (เดิมสีที่จับได้คือ "ขาวมีในสต็อก" เลยหาไม่เจอ)
+export const cleanStockQ = q => String(q || '').trim().replace(/[?？]+$/, '')
+  .replace(/\s*(?:ยัง)?\s*(?:มี|เหลือ|ว่าง|พร้อมขาย)?\s*(?:อยู่)?\s*(?:ใน)?\s*(?:สต็อก|สต๊อก|สต็อค)?\s*(?:อยู่)?\s*(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า|บ้าง|กี่คัน|ครับ|คะ|ค่ะ)*$/, '').trim()
 const nameOf = v => [v.brand, v.model, v.variant].map(x => String(x || '').trim()).filter(Boolean).join(' ')
 const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '')
 
 export function stockGroups(vehicles = [], q = '') {
+  q = cleanStockQ(q)
   // (v1.0.1809) "สต็อก สีขาว" / "S07 สีเทา" → กรองสีด้วย (ส่วนที่เหลือ = ชื่อรุ่น)
   const cm = String(q || '').match(/สี\s*([^\s]+)/) || String(q || '').match(/(?:^|\s)(ขาว|ดำ|เทา|เงิน|แดง|น้ำเงิน|ฟ้า|เขียว|เหลือง|ส้ม|น้ำตาล|ครีม|ม่วง|ชมพู|ทอง)\s*$/)
   const nc = cm ? norm(cm[1]) : ''
@@ -36,6 +40,7 @@ export function stockGroups(vehicles = [], q = '') {
 
 // leadCounts (ไม่บังคับ) = Map(modelKey → จำนวนลูกค้าที่สนใจรุ่นนั้น) จาก stockLeads.leadCountByModel (v1.0.1424)
 export function stockLineAnswer(vehicles = [], { q = '', max = 15, leadCounts = null } = {}) {
+  q = cleanStockQ(q)
   const gs = stockGroups(vehicles, q)
   // (v1.0.2910) สีที่ถามไม่มี → บอกสีอื่นของรุ่นนั้นที่พร้อมขาย
   const noColor = !gs.length && COLOR_TAIL.test(q) ? stockGroups(vehicles, q.replace(COLOR_TAIL, '').trim()).filter(g => g.readyN) : []

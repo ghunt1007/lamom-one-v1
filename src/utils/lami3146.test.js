@@ -38,3 +38,13 @@ describe('v1.0.3146', () => {
     expect(leadSpeedText([], '2026-12')).toContain('ยังไม่มีลีดใหม่')
   })
 })
+
+import { stockLineAnswer, cleanStockQ } from './stockList.js'
+describe('v1.0.3147 stock question as a sentence', () => {
+  it('drops the question tail before reading the colour', () => {
+    expect(cleanStockQ('S07 สีขาวมีในสต็อก')).toBe('S07 สีขาว')
+    expect(cleanStockQ('S07 สีขาวมีไหม')).toBe('S07 สีขาว')
+    const v = [{ brand: 'DEEPAL', model: 'S07', color: 'ขาว', status: 'available' }]
+    expect(stockLineAnswer(v, { q: 'S07 สีขาวมีในสต็อก' })).toContain('พร้อมขาย 1 คัน')
+  })
+})
