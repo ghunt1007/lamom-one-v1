@@ -164,3 +164,7 @@ describe('my days off (v1.0.3111)', () => {
     expect(t).toContain('วันอาทิตย์, วันพุธ'); expect(t).toContain('30/12/2569–02/01/2570'); expect(t).not.toContain('01/11/2569')
   })
 })
+import { officeAsk } from './officeAsk.js'
+describe('booth count questions (v1.0.3113)', () => {
+  it('routes to events', () => { for (const q of ['มีบูธกี่งาน', 'บูธปีใหม่มีกี่งาน', 'งานบูธเดือนนี้']) expect(officeAsk(q), q).toBe('events'); expect(officeAsk('ลีดจากบูธเดือนนี้กี่คน')).not.toBe('events') })
+})
