@@ -180,3 +180,18 @@ describe('v1.0.3172 LINE คำถามที่ขึ้นต้นด้ว�
     expect(parseLineCommand('ตามวิภาพรุ่งนี้')).toMatchObject({ type: 'plan', q: 'วิภา' })
   })
 })
+
+describe('v1.0.3173 LINE คำถามไม่กลายเป็นคำสั่ง (ชุด 2)', () => {
+  it('ใบลา/ไม่รับสาย/ถอนจอง/นัด/โปร', () => {
+    expect(parseLineCommand('ขอลาวันนี้มีใคร').type).not.toBe('leavereq')
+    expect(parseLineCommand('ขอลาป่วยพรุ่งนี้ ไม่สบาย')).toMatchObject({ type: 'leavereq', leaveType: 'sick' })
+    expect(parseLineCommand('โทรแล้วไม่รับ').type).not.toBe('noanswer')
+    expect(parseLineCommand('วิภาไม่รับสาย')).toMatchObject({ type: 'noanswer', q: 'วิภา' })
+    expect(parseLineCommand('ยกเลิกจองวันนี้')).toMatchObject({ type: 'ops', kind: 'withdrawn' })
+    expect(parseLineCommand('มาลียกเลิกจอง')).toMatchObject({ type: 'withdrawlink', q: 'มาลี' })
+    expect(parseLineCommand('นัดใหม่วันนี้').type).not.toBe('plan')
+    expect(parseLineCommand('ทักไลน์วันนี้').type).not.toBe('plan')
+    expect(parseLineCommand('ส่งโปรวันนี้').type).not.toBe('promocust')
+    expect(parseLineCommand('ส่งโปรให้มาลี')).toMatchObject({ type: 'promocust', q: 'มาลี' })
+  })
+})
