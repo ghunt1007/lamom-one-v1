@@ -69,6 +69,7 @@ export const LINE_OPS = {
   // (v1.0.2119) คะแนนรวมงานขายจริง: ไฟแนนซ์/ใบเสนอ/ทดลองขับ/รถเทิร์น
   topscore: { cols: { ...C, finance_applications: null, quotations: null, test_drives: null, trade_ins: null }, run: d => { const sales = { finApps: d.finance_applications, quotes: d.quotations, testDrives: d.test_drives, tradeIns: d.trade_ins }; return oq.topScoreAnswer(d.customers, { scoreOf: c => heuristicScore(c, Date.now(), { sales }) }) } },
   qrleads: { cols: C, run: (d, o, today) => oq.qrLeadsAnswer(d.customers, { today, period: o.period }) },
+  adleads: { cols: C, run: (d, o, today) => oq.adLeadsAnswer(d.customers, { today, period: o.period }) },
   back: { cols: C, run: (d, o, today) => oq.backAnswer(d.customers, { today, days: o.days }) },
   unassigned: { cols: { customers: null }, ownerOnly: true, run: d => oq.unassignedAnswer(d.customers) },
   custgroup: { cols: { ...C, sales_programs: null }, run: (d, o, today) => custGroupAnswer(d.customers, o, { programs: d.sales_programs, today }) }, // (v1.0.2925)

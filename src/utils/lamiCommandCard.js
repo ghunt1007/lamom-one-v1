@@ -566,7 +566,7 @@ export async function loadQuoteAnswer(q) {
 // (v1.0.1079) "นัดทดลองขับวันนี้มีใครบ้าง / LINE รอตอบไหม / ร้องเรียนค้างไหม / ลูกค้าใหม่เดือนนี้กี่คน / ครบรอบซื้อรถ" → null ถ้าไม่ใช่
 // ขอบเขต: เซลส์เห็นของตัวเอง/ลูกทีม (ตามผู้ดูแล) · หัวหน้า/เจ้าของเห็นทั้งโชว์รูม
 const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale', 'lost', 'topscore', 'mycust', 'nophone', 'noquote', 'notd', 'custgroup', 'tdnobook', 'testdrive', 'showroom', 'noshow', 'walkin',
-  'back', 'qrleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'owed', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu'])
+  'back', 'qrleads', 'adleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'owed', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu'])
 // (v1.0.1940) topmodel = ยอดทั้งร้าน (ไม่กรองตามเซลส์)
 export async function loadOpsAnswer(q, customersPromise) {
   if (!(await import('./saleHowto.js')).howtoAsk(q) && (await import('./custFacts.js')).parseCustFacts(q)) return null // (v1.0.2912) "วิภามีรถเทิร์น ซิตี้ 2018 สนใจ S05" = สั่งบันทึก ไม่ใช่ถามรายการรถเทิร์น
@@ -775,6 +775,9 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'back') {
     const customers = await (customersPromise || visibleCustomersForCommands())
     res = oq.backAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, days: spec.days })
+  } else if (spec.kind === 'adleads') {
+    const customers = await (customersPromise || visibleCustomersForCommands())
+    res = oq.adLeadsAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, period: spec.period })
   } else if (spec.kind === 'qrleads') {
     const customers = await (customersPromise || visibleCustomersForCommands())
     res = oq.qrLeadsAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, period: spec.period })
