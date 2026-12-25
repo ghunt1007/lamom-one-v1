@@ -208,3 +208,11 @@ describe('v1.0.3174 LINE คำสั่งบันทึกที่ไม่�
     expect(parseLineCommand('มาลีมาแล้ว')).toMatchObject({ type: 'apptarrive', q: 'มาลี' })
   })
 })
+
+describe('v1.0.3176 LINE "…แล้วยัง" = คำถาม', () => {
+  it('ไม่บันทึก', () => {
+    for (const q of ['มาลีโทรแล้วยัง', 'มาลีโทรแล้วหรือยัง', 'ยกเลิกจองมาลีแล้วยัง']) expect(['none', 'find'], q).toContain(parseLineCommand(q).type)
+    expect(parseLineCommand('มาลีโทรแล้วยัง')).toMatchObject({ type: 'find', q: 'มาลี', ask: 'last' })
+    expect(parseLineCommand('มาลีโทรแล้ว')).toMatchObject({ type: 'touch', q: 'มาลี' })
+  })
+})
