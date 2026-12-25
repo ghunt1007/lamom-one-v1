@@ -195,3 +195,16 @@ describe('v1.0.3173 LINE คำถามไม่กลายเป็นคำ�
     expect(parseLineCommand('ส่งโปรให้มาลี')).toMatchObject({ type: 'promocust', q: 'มาลี' })
   })
 })
+
+describe('v1.0.3174 LINE คำสั่งบันทึกที่ไม่มีชื่อจริง = ไม่ทำอะไร', () => {
+  it('คำถาม/คำรวม แทนชื่อ', () => {
+    for (const q of ['ขอลาวันนี้กี่ราย', 'ขอลาพรุ่งนี้ยัง', 'เตือนพรุ่งนี้ยัง', 'ส่งใบเสนอวันนี้แล้ว', 'ยื่นไฟแนนซ์เดือนนี้', 'ทีมเลื่อนนัดพรุ่งนี้', 'เซลส์โทรแล้ว', 'ลีดที่เทิร์นแล้ว', 'ส่งมอบวันนี้ยัง'])
+      expect(parseLineCommand(q).type, q).toBe('none')
+  })
+  it('คำสั่งจริงยังทำงาน', () => {
+    expect(parseLineCommand('ขอลาพรุ่งนี้')).toMatchObject({ type: 'leavereq' })
+    expect(parseLineCommand('วิภาเลื่อนนัดพรุ่งนี้')).toMatchObject({ type: 'apptchange', q: 'วิภา' })
+    expect(parseLineCommand('มาลีโทรแล้ว')).toMatchObject({ type: 'touch', q: 'มาลี' })
+    expect(parseLineCommand('มาลีมาแล้ว')).toMatchObject({ type: 'apptarrive', q: 'มาลี' })
+  })
+})
