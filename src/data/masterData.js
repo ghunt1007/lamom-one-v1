@@ -133,7 +133,13 @@ export function mergeSheetList(defaults = [], saved) {
 let _docId = null
 let _loaded = false
 
-export async function loadMasterData() {
+// (v1.0.3150) เรียกพร้อมกันหลายจุดตอนเปิดแอปครั้งแรก → เคยสร้าง doc master_data ซ้ำ 2 ใบ · ใช้ promise เดียวกัน
+let _loading = null
+export function loadMasterData() {
+  if (!_loading) _loading = loadMasterDataOnce().finally(() => { _loading = null })
+  return _loading
+}
+async function loadMasterDataOnce() {
   try {
     const docs = await listDocs('master_data', [], 'createdAt', 'asc', 10)
     if (docs.length > 0) {
