@@ -62,3 +62,16 @@ describe('v1.0.3157 LINE ศูนย์บริการ/บัญชี', () 
     expect(parseLineCommand('ยอดค้างรับจากไฟแนนซ์')).toEqual({ type: 'finpay' })
   })
 })
+
+describe('v1.0.3159 LINE หัวหน้าทีม', () => {
+  it('ยอดของเซลส์รายคน', () => {
+    expect(parseLineCommand('สมชายเดือนนี้ขายได้กี่คัน')).toMatchObject({ type: 'sellerbrief', what: 'stats', who: 'สมชาย' })
+    expect(parseLineCommand('ยอดสมชายเดือนนี้')).toMatchObject({ type: 'sellerbrief', who: 'สมชาย' })
+    expect(parseLineCommand('เดือนนี้ขายได้กี่คัน')).toEqual({ type: 'mystats' })
+    expect(parseLineCommand('ทีมขายได้กี่คัน')).toEqual({ type: 'mystats' })
+  })
+  it('เซลส์คนไหนดูแลลูกค้าเยอะสุด ไม่ใช่ค้นชื่อลูกค้า', () => {
+    expect(parseLineCommand('เซลส์คนไหนดูแลลูกค้าเยอะสุด')).toMatchObject({ type: 'ops', kind: 'custbyseller' })
+    expect(parseLineCommand('ใครดูแลมาลี')).toEqual({ type: 'find', q: 'มาลี' })
+  })
+})
