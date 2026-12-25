@@ -223,3 +223,10 @@ describe('v1.0.3177 LINE ถามท้ายแบบอื่น', () => {
     expect(parseLineCommand('มาลีไม่รับสาย')).toMatchObject({ type: 'noanswer', q: 'มาลี' })
   })
 })
+
+describe('v1.0.3178 LINE โทรแล้วอะไร / เทิร์นรถยัง', () => {
+  it('ไม่บันทึก', () => {
+    for (const q of ['มาลีโทรแล้วอะไร', 'มาลีโทรแล้วยังไง', 'มาลีเทิร์นรถยัง']) expect(parseLineCommand(q).type, q).not.toMatch(/touch|tradeinadd/)
+    expect(parseLineCommand('มาลีโทรแล้ว สนใจ S07')).toMatchObject({ type: 'touch', q: 'มาลี' })
+  })
+})

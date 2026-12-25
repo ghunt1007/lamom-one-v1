@@ -2702,6 +2702,7 @@ const FILLER_WORD = /^(?:หา|ติด|ไม่|ยัง|แล้ว|เ�
 export function lineFillerCommand(r) {
   if (!r || !LINE_WRITE_TYPES.has(r.type)) return false
   const v = String(r.type === 'leavereq' || r.type === 'otreq' ? (r.reason || '') : r.type === 'remind' ? (r.title || '') : r.type === 'note' ? ((r.words || [])[0] || '') : (r.q || '')).trim()
+  if (['touch', 'tradeinadd'].includes(r.type) && /^(?:อะไร|ยังไง|ยัง|บ้าง|เหรอ|หรอ)$/.test(String(r.note ?? r.car ?? '').trim())) return true // (v1.0.3178) "มาลีโทรแล้วอะไร" · "มาลีเทิร์นรถยัง"
   if (!v) return false
   if (FILLER_WORD.test(v)) return true
   // "ทีมเลื่อนนัดพรุ่งนี้" · "เซลส์โทรแล้ว" · "ลูกค้าที่ทดลองขับวันนี้" → คำรวม ไม่ใช่ชื่อลูกค้า
