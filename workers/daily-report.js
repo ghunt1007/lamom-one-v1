@@ -2934,7 +2934,7 @@ export function parseLineCommand(text) {
   // (v1.0.1898) ออกใบเสนอราคาจาก LINE
   { const r = parseQuoteCreate(t); if (r) return { type: 'quotecreate', ...r } }
   // (v1.0.1841) เลื่อน/ยกเลิกนัดทดลองขับ-นัดโชว์รูม: "เลื่อนนัด สมชาย มะรืน 15:00" / "ยกเลิกนัดทดลองขับ สมชาย"
-  { const ch = parseApptChange(t); if (ch) return { type: 'apptchange', ...ch } }
+  { const ch = parseApptChange(t); if (ch && !/(?:มี)?ใคร|บ้าง|กี่(?:คน|ราย|นัด)|^(?:วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์|เดือน|ที่)/.test(ch.q || '')) return { type: 'apptchange', ...ch } } // (v1.0.3172) "ยกเลิกนัดวันนี้มีใคร" = คำถาม
   // (v1.0.1832) นัดทดลองขับ: "นัดทดลองขับ สมชาย พรุ่งนี้ 14:00" (ไม่บอกเวลา = 10:00)
   { const td = parseTdBooking(t); if (td) return { type: 'tdbook', ...td } }
   // (v1.0.2004) ไม่มีคำว่านัด: "ทดลองขับ วิภา พรุ่งนี้ 14:00" / ชื่อขึ้นก่อน "วิภามาทดลองขับพรุ่งนี้บ่ายสอง" "วิภาจะมาลองขับเสาร์นี้ 10 โมง"
