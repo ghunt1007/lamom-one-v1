@@ -52,7 +52,9 @@ export function dutyAnswer({ m, day } = {}, d = {}, today = '') {
     const staff = new Map(alive(d.staff).map(s => [s.id, who(s)]))
     const rows = alive(d.shift_schedules).filter(r => r.date >= from && r.date <= to && staff.get(r.staffId))
     const off = alive(d.leave_requests).filter(l => l.status === 'approved' && String(l.from || '') <= to && String(l.to || l.from || '') >= from)
-    const leave = off.length ? `\n🏖 ลา: ${off.slice(0, 8).map(l => l.staff).join(', ')}` : ''
+    // (v1.0.3108) ไม่มีตารางเวร: วันเดียว → บอกคนที่หยุดประจำสัปดาห์ (staff.weeklyOff) ด้วย
+    const wk = !day?.week && from === to ? alive(d.staff).filter(s => s.status !== 'inactive' && s.active !== false && Array.isArray(s.weeklyOff) && s.weeklyOff.map(Number).includes(wd(from))).map(who) : []
+    const leave = (off.length ? `\n🏖 ลา: ${off.slice(0, 8).map(l => l.staff).join(', ')}` : '') + (wk.length ? `\n🛌 หยุดประจำสัปดาห์: ${wk.slice(0, 10).join(', ')}` : '')
     if (!rows.length) return { n: 0, text: `🕘 ${day?.week ? '7 วันนี้' : head(from)} ยังไม่มีตารางเวรในแอป${leave}\n💡 ถ่ายรูปตารางเวรโยนให้ AI อ่าน ระบบลงให้ทุกคน` }
     return { n: rows.length, text: ['🕘 ตารางเวร', ...byDay(rows, 'date').map(([k, l]) => { const g = {}; l.forEach(r => (g[r.shift] ||= []).push(staff.get(r.staffId))); return `${head(k)}\n${Object.keys(SHIFT_TH).filter(x => g[x]).map(x => `• ${SHIFT_TH[x]}: ${g[x].join(', ')}`).join('\n')}` })].join('\n') + leave }
   }

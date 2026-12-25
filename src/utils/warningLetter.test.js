@@ -137,3 +137,9 @@ describe('owed gifts + 1-year (v1.0.3102)', () => {
     expect(parseOpsSpec('ลูกค้าครบ 1 ปีหลังซื้อ')?.kind).toBe('anniv')
   })
 })
+describe('weekly off when no shift table (v1.0.3108)', () => {
+  it('lists weeklyOff for that weekday', () => {
+    const t = dutyAnswer({ m: 'shift', day: { add: 0 } }, { staff: [{ id: 'a', firstName: 'วิภา', weeklyOff: [5] }, { id: 'b', firstName: 'กมล', weeklyOff: [1] }, { id: 'c', firstName: 'อดีต', weeklyOff: [5], status: 'inactive' }], shift_schedules: [], leave_requests: [] }, '2026-12-25').text
+    expect(t).toContain('หยุดประจำสัปดาห์: วิภา'); expect(t).not.toContain('กมล'); expect(t).not.toContain('อดีต')
+  })
+})
