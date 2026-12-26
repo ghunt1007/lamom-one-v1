@@ -392,6 +392,7 @@ export async function loadAheadBrief(q, customersPromise) {
 export async function loadMonthBrief(q) {
   const mb = await import('./monthBrief.js')
   if (/สี/.test(q) && !/เดือน|ปี|สัปดาห์|วันนี้|เมื่อวาน/.test(q) && (await import('./opsQuestions.js')).isTopColorQuestion(q)) return null // (v1.0.2894) อันดับสี 90 วัน
+  if (/วัน\s*(?:ไหน|อะไร)|ช่วง\s*(?:ไหน|เวลา)|กี่โมง/.test(q) && (await import('./opsQuestions.js')).parseOpsSpec(q)?.kind === 'peak') return null // (v1.0.3219) "วันไหนขายดีสุดในสัปดาห์"
   if (/สัปดาห์นี้|อาทิตย์นี้|7\s*วัน/.test(q) && (await import('./opsQuestions.js')).isTopModelQuestion(q)) return null // (v1.0.3217) "รุ่นไหนจองเยอะสุดสัปดาห์นี้" = อันดับรุ่น 7 วัน (เดิมได้สรุปทั้งเดือน)
   if (/เป้า/.test(q) && (await import('./dutyAsk.js')).dutyAsk(q)?.m === 'target') return null // (v1.0.3115) เป้าเดือนข้างหน้า/เป้าของฉัน = dutyAsk
   q = mb.currentMonthAsk(q, new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) || q // (v1.0.1674) "ยอดพฤศจิกายน" = ยอดเดือนนี้
@@ -1269,7 +1270,10 @@ export async function loadOpsAnswer(q, customersPromise) {
     }
     res = oq.noBookSellerAnswer({ sellers: staff, customers: (customers || []).filter(c => mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), today , dlv: !!spec.dlv })
   } else if (spec.kind === 'bookday') {
-    res = oq.bookDayAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, day: spec.day })
+    res = oq.bookDayAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, day: spec.day, wd: spec.wd })
+  } else if (spec.kind === 'peak') { // (v1.0.3219)
+    const [bks, wks] = await Promise.all([listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('walk_ins', [], 'visitTime', 'desc', 1000).catch(() => [])])
+    res = oq.peakAnswer({ bookings: bks.filter(b => mine(b.salesName, b)), walkins: wks.filter(w => mine(w.staff, w)), today })
   } else if (spec.kind === 'delivery' || spec.kind === 'income') {
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
     res = spec.kind === 'delivery' ? oq.deliveryAnswer(bks, { today, day: spec.day, wd: spec.wd, next: spec.next, dom: spec.dom, mon: spec.mon }) : oq.incomeMissingAnswer(bks, { today })
