@@ -525,6 +525,11 @@ export async function loadPayAnswer(q, custPromise) {
     const { banks, programs, today } = await rateSources()
     return { text: pq.ratesAnswer(banks, programs, { q, today }), next: ['ผ่อน DEEPAL S07 ดาวน์ 20% 60 งวด เดือนละเท่าไหร่', 'ไฟแนนซ์ไหนอนุมัติเยอะสุด'], go: { path: '/finance/loan-calc', label: '🧮 เปิดหน้าคำนวณค่างวด' } }
   }
+  if (pq.isGenericPayAsk(q)) { // (v1.0.3218) ไม่บอกรุ่น → ค่างวดทุกรุ่น
+    const { banks, programs, today } = await rateSources()
+    const vdb = await import('../data/vehicleDatabase.js')
+    return { text: pq.payOverview(vdb.getVehicles(), sp => pq.withRealRates(sp, banks, programs, today), { brands: vdb.DEALER_BRANDS }), next: ['ไฟแนนซ์ไหนดอกเบี้ยถูกสุด', 'โปรเดือนนี้มีอะไรบ้าง'], go: { path: '/finance/loan-calc', label: '🧮 เปิดหน้าคำนวณค่างวด' } }
+  }
   // (v1.0.2022) "วิภาผ่อนเท่าไหร่" / "ค่างวดวิภา ดาวน์ 30%" → รุ่นที่ลูกค้าสนใจ
   let who = null, qq = q, real = ''
   if (!pq.maybePayQuestion(q) || !pq.parsePaySpec(q, (await import('../data/vehicleDatabase.js')).getVehicles())) {

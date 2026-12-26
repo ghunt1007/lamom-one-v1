@@ -255,3 +255,23 @@ export function affordLine(spec, income, debt = 0) {
 
 // (v1.0.2098) ดอกเบี้ยที่ใช้คิดของ spec นี้ (สำหรับเปิดใบยื่นไฟแนนซ์จาก LINE)
 export const specRate = (spec, m, down) => rateOf(spec, m, down)
+
+// (v1.0.3218) "ค่างวดเท่าไหร่" (ไม่บอกรุ่น) → ตารางค่างวดทุกรุ่นในแคตตาล็อก ดาวน์ 25% 60 งวด (เดิมไม่ตอบ)
+export const isGenericPayAsk = q => /^(?:ค่างวด|ผ่อน|งวดละ)\s*(?:รถ)?\s*(?:เดือนละ|ต่อเดือน|งวดละ)?\s*(?:ประมาณ|ราวๆ?)?\s*(?:เท่าไหร่|เท่าไร|กี่บาท|ยังไง|เท่าไหร่บ้าง)\s*(?:ครับ|คะ|ค่ะ)?\s*[?？]*$/.test(String(q || '').trim())
+export function payOverview(vehicles = [], withRates = s => s, { down = 25, months = 60, brands = [] } = {}) {
+  const best = new Map()
+  let list = vehicles.filter(v => v && v.model && Number(v.price) > 0)
+  const own = list.filter(v => brands.some(b => String(v.brand || '').toLowerCase().includes(b))) // เฉพาะยี่ห้อที่ร้านขาย (ถ้ามี)
+  if (own.length) list = own
+  const label = v => { const m = String(v.model).trim(), b = String(v.brand || '').trim(); return !own.length || !b || b.toLowerCase().split(/\s+/).some(w => m.toLowerCase().startsWith(w)) ? m : `${b.toUpperCase()} ${m}` }
+  list.forEach(v => { const k = label(v); if (!best.has(k) || Number(v.price) < best.get(k)) best.set(k, Number(v.price)) })
+  const rows = []
+  for (const [model, price] of [...best.entries()].sort((a, b) => a[1] - b[1])) {
+    const sp = withRates({ price, car: model, downPct: down, months, rate: null })
+    if (!sp) continue
+    rows.push({ model, price, monthly: flatMonthly(price, down, months, rateOf(sp, months, down)).monthly })
+  }
+  if (!rows.length) return '🧮 ยังไม่มีราคารถในแคตตาล็อก — ถามแบบใส่ราคา เช่น "ราคา 899,000 ดาวน์ 25% 60 งวด"'
+  return [`🧮 ค่างวดโดยประมาณ ดาวน์ ${down}% ${months} งวด (ราคาเริ่มต้นแต่ละรุ่น)`, ...rows.slice(0, 20).map(r => `• ${r.model} ${baht(r.price)} → ${baht(r.monthly)}/เดือน`),
+    rows.length > 20 ? `… อีก ${rows.length - 20} รุ่น` : '', '💡 ถามเจาะรุ่นได้ เช่น "ผ่อน ' + rows[0].model + ' ดาวน์ 20% 72 งวด"'].filter(Boolean).join('\n')
+}
