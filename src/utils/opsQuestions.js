@@ -450,6 +450,11 @@ function parseOpsSpecBase(q) {
   // (v1.0.2911) "วิภามีนัดอะไรบ้าง" / "นัดของวิภามีอะไรบ้าง" (ไม่บอกวัน) → นัดทุกแบบของลูกค้าคนนั้น
   { const m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?(?:\s[ก-๙]{2,20}?)?)\s*มี\s*นัด\s*(?:อะไร|กี่นัด)\s*(?:ไว้|อยู่|ค้าง)?\s*(?:บ้าง)?$/) || s.match(/^นัด\s*ของ\s*(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:มี)?\s*(?:อะไร)?\s*(?:บ้าง)?$/)
     if (m && !/^(?:ลูกค้า|ใคร|ทีม|ทุก|เซล|คน|โชว์รูม|ร้าน|วัน|พรุ่งนี้|เมื่อ|สัปดาห์|อาทิตย์|เดือน|ฉัน|ผม|หนู|เรา|ตัวเอง|ไหน|รถ|ตอนนี้|นี้)/.test(m[1]) && !/ขับ|ส่งมอบ|ศูนย์|ซ่อม|วันนี้|พรุ่งนี้/.test(m[1])) return { kind: 'custappt', who: m[1].trim() } }
+  // (v1.0.3216) "นัดสัปดาห์นี้มีใคร" / "สัปดาห์หน้ามีนัดกี่คน" / "ฉันมีนัดอะไรอาทิตย์นี้" → นัดเข้าโชว์รูม + ทดลองขับ ทั้งช่วง
+  if (has(s, /นัด/) && has(s, /สัปดาห์\s*(?:นี้|หน้า)|(?<!วัน)อาทิตย์\s*(?:นี้|หน้า)|7\s*วัน\s*(?:นี้|ข้างหน้า)/) && has(s, /ใคร|กี่|บ้าง|ไหม|มั้ย|มี|อะไร/) && !has(s, /ทดลองขับ|ลองขับ|โชว์รูม|ดูรถ|ส่งมอบ|รับรถ|ศูนย์|ซ่อม|เซอร์วิส|ยังไม่|ไม่มีนัด|ติดตาม|โทร|ลา|ยกเลิก|ยืนยัน|เยอะ|มากสุด|^(?:เพิ่ม|บันทึก|ลง|เลื่อน)/))
+  { const w = (s.match(/^(?:คุณ\s*)?([ก-๙A-Za-z]{2,20}?)\s*มี\s*นัด/) || [])[1] || ''
+    const who = w && !/^(?:ลูกค้า|ใคร|ทีม|ทุก|เซล|คน|โชว์รูม|ร้าน|วัน|ฉัน|ผม|หนู|เรา|ตัวเอง|ไหน|สัปดาห์|อาทิตย์|นี้|เรา)/.test(w) && !/สัปดาห์|อาทิตย์/.test(w) ? w : ''
+    return { kind: 'apptday', day: /หน้า/.test(s) ? 'nextweek' : 'week', ...(who ? { who } : {}) } }
   // (v1.0.1484) "ใครมีนัดวันเสาร์นี้" / "นัดลูกค้าวันจันทร์มีใครบ้าง" → วันนั้นที่จะถึง (รวมวันนี้)
   { const wd = weekdayOf(s)
     if (wd >= 0 && has(s, /นัด/) && has(s, /ใคร|กี่|บ้าง|ไหม|มั้ย|มี/) && !has(s, /ทดลองขับ|ลองขับ|โชว์รูม|ส่งมอบ|รับรถ|ศูนย์|ซ่อม|เซอร์วิส|ยังไม่|ไม่มีนัด|ติดตาม|โทร|ลา|^(?:เพิ่ม|บันทึก)/) && !(has(s, /^นัด/) && !has(s, /ใคร|กี่|บ้าง/)))
@@ -1325,6 +1330,24 @@ export function custApptAnswer(who, { customers, followups, appointments, test_d
 
 // (v1.0.1126) นัดลูกค้าของวัน: นัดเข้าโชว์รูม + นัดทดลองขับ รวมกัน เรียงตามเวลา
 export function apptDayAnswer(appts, drives, { today, day = 'today', wd = -1, next = false, dom = 0, mon = 0, fuDue = 0, seller = '' }) {
+  // (v1.0.3216) "นัดสัปดาห์นี้มีใคร" (7 วันนับจากวันนี้) / "นัดสัปดาห์หน้า" (จันทร์–อาทิตย์หน้า) → รวมทุกวัน เรียงตามวัน-เวลา
+  if (day === 'week' || day === 'nextweek') {
+    const dow = new Date(Date.parse(today + 'T00:00:00Z')).getUTCDay()
+    const from = day === 'week' ? today : addDays(today, ((8 - dow) % 7) || 7), to = addDays(from, 6)
+    const inR = d => d >= from && d <= to
+    const sw = seller ? ` · 👤 ${seller}` : ''
+    const word = day === 'week' ? `7 วันนี้ (${dmy(from)}–${dmy(to)})` : `สัปดาห์หน้า (${dmy(from)}–${dmy(to)})`
+    const rows = [
+      ...alive(appts).filter(a => inR(ymd(a.date)) && ['scheduled', 'confirmed', ''].includes(a.status || '')).map(a => ({ d: ymd(a.date), t: String(a.time || '').slice(0, 5), name: nm(a), what: '🏬 ' + (a.purpose || 'เข้าโชว์รูม'), staff: a.salesperson, phone: a.phone })),
+      ...alive(drives).filter(t => inR(ymd(t.date)) && !['cancelled', 'canceled', 'no_show', 'noshow', 'completed', 'done'].includes(t.status)).map(t => ({ d: ymd(t.date), t: String(t.time || '').slice(0, 5), name: nm(t), what: '🚗 ทดลองขับ' + (t.model ? ' ' + t.model : ''), staff: t.staff, phone: t.phone })),
+    ].sort((a, b) => a.d.localeCompare(b.d) || (a.t || '99').localeCompare(b.t || '99'))
+    if (!rows.length) return { n: 0, text: `📅 ${word}${sw} ไม่มีนัดลูกค้าเข้าโชว์รูมหรือทดลองขับ` }
+    const perDay = {}; rows.forEach(r => { perDay[r.d] = (perDay[r.d] || 0) + 1 })
+    const busiest = Object.entries(perDay).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]
+    return { n: rows.length, text: [`📅 นัดลูกค้า${word}${sw} — ${rows.length} นัด`,
+      ...rows.slice(0, MAX).map(r => `• ${dmy(r.d)} ${r.t ? r.t + ' ' : ''}${r.name} · ${r.what}${r.staff ? ' · 👤 ' + r.staff : ''}${r.phone ? ' · 📞 ' + r.phone : ''}`), ...more(rows.length),
+      Object.keys(perDay).length > 1 ? `📌 วันที่นัดเยอะสุด: ${dmy(busiest[0])} (${busiest[1]} นัด)` : ''].filter(Boolean).join('\n') }
+  }
   const date = apptDate(today, { day, wd, next, dom, mon })
   const dw = (day === 'wd' ? dayWord(day, wd) + (date === today ? 'นี้ (วันนี้)' : '') : dayWord(day))
   const sw = seller ? ` · 👤 ${seller}` : ''
