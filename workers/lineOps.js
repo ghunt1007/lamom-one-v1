@@ -200,7 +200,8 @@ export const LINE_OPS = {
   tdpending: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.tdPendingAnswer(d.test_drives, { today }) },
   tdnobook: { cols: { test_drives: 'staff', bookings: null, customers: null }, run: (d, o, today) => oq.tdNoBookAnswer(d.test_drives, d.bookings, { today, range: o.range, customers: d.customers }) },
   tdmodel: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.tdModelAnswer(d.test_drives, { today }) },
-  deposits: { cols: B, run: d => oq.depositsAnswer(d.bookings) },
+  deposits: { cols: B, run: (d, o, today) => oq.depositsAnswer(d.bookings, { today, month: o.month || '' }) },
+  addonsales: { cols: B, run: (d, o, today) => oq.addonSalesAnswer(d.bookings, { today, period: o.period, focus: o.focus }) }, // (v1.0.3208)
   upgrade: { cols: B, run: (d, o, today) => oq.upgradeAnswer(d.bookings, { today }) },
   // (v1.0.2959)
   findraft: { cols: { finance_applications: null }, run: (d, o, today, { mine }) => more.finDraftAnswer(d.finance_applications.filter(a => !a.salesperson || mine(a, 'salesperson')), today) },

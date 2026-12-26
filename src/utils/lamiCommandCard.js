@@ -579,7 +579,7 @@ export async function loadQuoteAnswer(q) {
 // (v1.0.1079) "นัดทดลองขับวันนี้มีใครบ้าง / LINE รอตอบไหม / ร้องเรียนค้างไหม / ลูกค้าใหม่เดือนนี้กี่คน / ครบรอบซื้อรถ" → null ถ้าไม่ใช่
 // ขอบเขต: เซลส์เห็นของตัวเอง/ลูกทีม (ตามผู้ดูแล) · หัวหน้า/เจ้าของเห็นทั้งโชว์รูม
 const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale', 'lost', 'topscore', 'mycust', 'nophone', 'noquote', 'notd', 'custgroup', 'tdnobook', 'testdrive', 'showroom', 'noshow', 'walkin',
-  'back', 'qrleads', 'adleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'owed', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu'])
+  'back', 'qrleads', 'adleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'owed', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu', 'addonsales'])
 // (v1.0.1940) topmodel = ยอดทั้งร้าน (ไม่กรองตามเซลส์)
 export async function loadOpsAnswer(q, customersPromise) {
   if (!(await import('./saleHowto.js')).howtoAsk(q) && (await import('./custFacts.js')).parseCustFacts(q)) return null // (v1.0.2912) "วิภามีรถเทิร์น ซิตี้ 2018 สนใจ S05" = สั่งบันทึก ไม่ใช่ถามรายการรถเทิร์น
@@ -624,7 +624,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     const [drives, bks] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])])
     res = oq.tdNoBookAnswer(drives.filter(t => mine(t.staff, t)), bks, { today, range: spec.range, customers: ((await (customersPromise || visibleCustomersForCommands())) || []) })
   } else if (spec.kind === 'deposits') {
-    res = oq.depositsAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)))
+    res = oq.depositsAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, month: spec.month || '' })
+  } else if (spec.kind === 'addonsales') {
+    res = oq.addonSalesAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, period: spec.period, focus: spec.focus })
   } else if (spec.kind === 'tdresultcmd') {
     const tr = await import('./tdResultCmd.js')
     const hits = tr.pickTdForResult((await listDocs('test_drives', f, 'date', 'desc', 500).catch(() => [])).filter(t => mine(t.staff, t)), spec.q, today)

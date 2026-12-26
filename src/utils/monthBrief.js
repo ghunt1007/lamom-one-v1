@@ -47,6 +47,7 @@ export function isMonthQuestion(q) {
   if (/จะ\s*(?:ส่งมอบ|ส่ง(?:รถ)?|ตัดตัวเลข|ออกรถ)\s*ได้\s*(?:อีก\s*)?กี่\s*คัน/.test(s)) return false
   if (/เป้า|ต้องขาย|ต้องส่งมอบ/.test(s) && (/ปี\s*หน้า/.test(s) || +(s.match(/ปี\s*(25\d\d)/) || [])[1] - 543 > new Date(Date.now() + 7 * 3600e3).getUTCFullYear())) return false // (v1.0.3097) เป้าทั้งปีหน้า = dutyAsk ytarget
   if (isSellerTargetAsk(s) || (/เป้า/.test(s) && /เปอร์เซ็นต์|%|กี่\s*(?:เปอร์|%)/.test(s) && !/ปี|ไตรมาส|เดือน(?:ก่อน|ที่แล้ว|หน้า)/.test(s))) return true // (v1.0.3132)
+  if (/มัดจำ|เงินจอง|ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)|ประกัน/.test(s)) return false // (v1.0.3208) เงินจอง/ยอดของแต่ง-ประกัน = opsQuestions (deposits/addonsales)
   if (/เงินเดือน/.test(s)) return false // (v1.0.1542) สรุปเงินเดือน = หน้าเงินเดือน ไม่ใช่ยอดขาย
   // (v1.0.1517) พิมพ์สั้นๆ "เป้า" / "เป้าหมาย" / "ยอด" → สรุปเดือนนี้
   if (/^(?:เป้า(?:หมาย)?|ยอด(?:ขาย)?)\s*(?:เดือนนี้)?$/.test(s)) return true

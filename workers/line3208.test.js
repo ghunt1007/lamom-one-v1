@@ -1,0 +1,20 @@
+import { describe, it, expect } from 'vitest'
+import { parseLineCommand } from './daily-report.js'
+import { LINE_OPS } from './lineOps.js'
+describe('v1.0.3208 LINE', () => {
+  it('route', () => {
+    expect(parseLineCommand('มัดจำรวมเดือนนี้')).toMatchObject({ type: 'ops', kind: 'deposits', spec: { month: 'this' } })
+    expect(parseLineCommand('ลูกค้ายกเลิกเพราะอะไรมากสุด')).toMatchObject({ type: 'ops', kind: 'withdrawn', spec: { reasons: true } })
+    expect(parseLineCommand('ถอนจองเพราะอะไร')).toMatchObject({ type: 'ops', kind: 'withdrawn' })
+    expect(parseLineCommand('ของแต่งขายได้เท่าไหร่เดือนนี้')).toMatchObject({ type: 'ops', kind: 'addonsales', spec: { focus: 'acc' } })
+    expect(parseLineCommand('อัตราลูกค้ามาโชว์รูมแล้วจอง')).toMatchObject({ type: 'ops', kind: 'closerate' })
+    expect(parseLineCommand('รถมาเดือนหน้ากี่คัน')).toMatchObject({ type: 'ops', kind: 'incoming' })
+    expect(parseLineCommand('ป้ายแดงคืนหรือยัง')).toMatchObject({ type: 'plate' })
+    expect(parseLineCommand('มาลียกเลิกจอง')).toMatchObject({ type: 'withdrawlink', q: 'มาลี' })
+  })
+  it('run', () => {
+    const d = { bookings: [{ bookingDate: '2026-12-03', status: 'รอรถ', bookingDeposit: 5000, accessoryAmount: 8000, salesName: 'วิภา' }] }
+    expect(LINE_OPS.deposits.run(d, { month: 'this' }, '2026-12-26').text).toContain('฿5,000')
+    expect(LINE_OPS.addonsales.run(d, { period: 'month', focus: 'acc' }, '2026-12-26').text).toContain('฿8,000')
+  })
+})
