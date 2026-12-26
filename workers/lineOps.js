@@ -2,6 +2,7 @@
 // แต่ละ kind: cols = { collection: ช่องชื่อผู้ดูแล (กรองให้เซลส์เห็นของตัวเอง) | null (ไม่กรอง) } · run(data, spec, today, ctx)
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
 import { closedDayAnswer } from '../src/utils/closedDay.js'
+import { callTimeAnswer } from '../src/utils/callTimes.js'
 import { dutyAnswer, withPii } from '../src/utils/dutyAsk.js'
 import { rivalBrandsAnswer } from '../src/utils/rivalBrands.js'
 import { paydayAnswer } from '../src/utils/payDue.js'
@@ -60,7 +61,9 @@ export const LINE_OPS = {
   withdrawn: { cols: B, run: (d, o, today) => (o.bySeller ? oq.withdrawnBySellerAnswer(d.bookings, { today }) : oq.withdrawnAnswer(d.bookings, { today, prev: o.prev, reasons: !!o.reasons })) },
   // (v1.0.2131) + อัตราผ่านจากใบยื่นไฟแนนซ์ในแอป
   finbank: { cols: { ...B, finance_applications: null }, run: (d, o, today) => { const r = oq.finBankAnswer(d.bookings, { today }); const x = finBankRateLines(d.finance_applications, today); if (!x.length) return r; return { n: (r.n || 0) + 1, text: (r.n ? r.text + '\n\n' : '') + x.join('\n') } } },
-  bookday: { cols: B, run: (d, o, today) => oq.bookDayAnswer(d.bookings, { today, day: o.day }) },
+  bookday: { cols: B, run: (d, o, today) => oq.bookDayAnswer(d.bookings, { today, day: o.day, wd: o.wd }) },
+  calltime: { cols: { comm_logs: null }, limit: { comm_logs: 3000 }, run: d => callTimeAnswer(d.comm_logs) }, // (v1.0.3219) "ช่วงไหนโทรหาลูกค้าติดง่าย" (เดิม LINE ไม่ตอบ)
+  peak: { cols: { ...B, walk_ins: 'staff' }, run: (d, o, today) => oq.peakAnswer({ bookings: d.bookings, walkins: d.walk_ins, today }) }, // (v1.0.3219)
   delivery: { cols: B, run: (d, o, today) => oq.deliveryAnswer(d.bookings, { today, day: o.day, wd: o.wd, next: o.next, dom: o.dom, mon: o.mon }) },
   income: { cols: B, run: (d, o, today) => oq.incomeMissingAnswer(d.bookings, { today }) },
   downavg: { cols: B, run: (d, o, today) => oq.downAvgAnswer(d.bookings, { today }) },

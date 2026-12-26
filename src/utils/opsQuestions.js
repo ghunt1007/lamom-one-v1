@@ -470,10 +470,16 @@ function parseOpsSpecBase(q) {
   // (v1.0.1517) "ยอดวันนี้" / "วันนี้ขายได้กี่คัน" / "ยอดเมื่อวาน" → จอง + ส่งมอบ + ลูกค้าใหม่ของวันนั้น
   if (/^(?:สรุป)?\s*ยอด\s*(?:ขาย)?\s*(?:วันนี้|เมื่อวาน)\s*(?:เป็น\s*(?:ยัง)?\s*ไง(?:บ้าง)?|เท่าไหร่|เท่าไร|กี่คัน)?$|^(?:วันนี้|เมื่อวาน)\s*ขาย\s*(?:ได้)?\s*(?:กี่คัน|เท่าไหร่|เท่าไร)$/.test(s)) return { kind: 'daysum', day: /เมื่อวาน/.test(s) ? 'yesterday' : 'today' }
   // (v1.0.1517) "วันนี้มีจองไหม" / "มีคนจองไหม"
+  // (v1.0.3219) "ยอดจองวันเสาร์" / "วันศุกร์มีใครจอง" → วันนั้นที่เพิ่งผ่านมา (รวมวันนี้)
+  if (weekdayOf(s) >= 0 && has(s, /ยอดจอง|จองใหม่|ใบจอง|ใคร\s*จอง|มีคนจอง|มี\s*(?:ใคร|คน|ลูกค้า)?\s*จอง|จองกี่|จองได้|ปิดการขาย|ปิดได้/) && !has(s, /หน้า|ส่งมอบ|ทดลองขับ|ลองขับ|นัด|สนใจ|ถอน|ยกเลิก/)) return { kind: 'bookday', day: 'wd', wd: weekdayOf(s) }
   if (has(s, /มี\s*(?:ใคร|คน|ลูกค้า)?\s*จอง\s*(?:ไหม|มั้ย|มั๊ย|บ้าง|หรือยัง|รึยัง)|^(?:วันนี้|เมื่อวาน)\s*(?:มี)?\s*(?:ใบ)?จอง\s*(?:ไหม|มั้ย|กี่)/) && !has(s, /ส่งมอบ|ทดลองขับ|ถอน|รุ่น|สี/)) return { kind: 'bookday', day: /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : 'today' }
   // (v1.0.1508) "ใครจองเดือนนี้บ้าง" / "ลูกค้าที่จองเดือนก่อนมีใครบ้าง" → รายชื่อใบจองทั้งเดือน
   if (has(s, /ใครจอง|ลูกค้า\s*(?:ที่)?\s*จอง(?!แล้วยัง)|ใบจอง(?:ใหม่)?\s*(?:ของ)?\s*เดือน/) && has(s, /เดือน\s*(?:นี้|ก่อน|ที่แล้ว)/) && has(s, /ใคร|บ้าง|รายชื่อ|ไหน/) && !has(s, /ส่งมอบ|ทดลองขับ|ลองขับ|ถอน|ยกเลิก|ไฟแนนซ์|กี่|ยังไม่|ไม่มี|เซลส์/)) return { kind: 'bookday', day: /เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s) ? 'prevmonth' : 'month' }
   if (has(s, /ใคร\s*(?:จ่าย|วาง|โอน|ให้)\s*(?:เงิน)?\s*(?:มัดจำ|ค่าจอง|เงินจอง)/) && has(s, /วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์/) && !has(s, /คืน|ยังไม่/)) return { kind: 'bookday', day: /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์/.test(s) ? 'week' : 'today' } // (v1.0.3121)
+  // (v1.0.3219) "วันไหนขายดีสุดในสัปดาห์" / "ช่วงเวลาไหนลูกค้าเข้าร้านเยอะ" → วัน/ช่วงเวลาที่ลูกค้าเข้า-จองเยอะ (90 วัน)
+  if ((has(s, /วัน\s*(?:ไหน|อะไร)/) && has(s, /ขาย\s*(?:ดี|ได้)|จอง\s*(?:เยอะ|มาก)|ลูกค้า\s*(?:เข้า|มา)|คน\s*(?:เข้า|มา)?\s*(?:ร้าน|โชว์รูม)?\s*(?:เยอะ|มาก)|walk/i) && !has(s, /เดือน|ปี|ส่งมอบ|ลา|หยุด|ร้านปิด|ร้านเปิด|นัด|ทดลองขับ/))
+    || (has(s, /ช่วง\s*(?:ไหน|เวลา)|เวลา\s*ไหน|กี่โมง|ตอนไหน/) && has(s, /ลูกค้า|คน/) && has(s, /เข้า\s*(?:ร้าน|โชว์รูม)|มา\s*(?:ร้าน|โชว์รูม)|walk|เยอะ|มาก|เดิน/i) && !has(s, /โทร|รับสาย|นัด|พรุ่งนี้|วันนี้|ส่งมอบ|ทดลองขับ|ปิด(?:ร้าน)?\s*กี่โมง|เปิด(?:ร้าน)?\s*กี่โมง/)))
+    return { kind: 'peak' }
   if (has(s, /ยอดจอง|จองใหม่|ใบจองใหม่|เพิ่งจอง|ลูกค้า(?:ที่)?จอง(?!แล้วยัง)|ปิดการขาย|ปิดได้|ปิดดีล|ใครจอง|มีคนจอง|จองกี่|จองไป|จองได้|ใบจอง\s*(?=วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์)/) && has(s, /วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์|7 วัน/) && !has(s, /ส่งมอบ|ทดลองขับ|ลองขับ|(?:สัปดาห์|อาทิตย์)\s*หน้า|สนใจ/)) return { kind: 'bookday', day: /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'today' }
   // (v1.0.1091) "ใครถอนจองเดือนนี้" / "เดือนนี้ถอนจองกี่ใบ"
   // (v1.0.1503) "ลูกค้าถอนจองไปซื้อยี่ห้ออะไร" → ยี่ห้อ/รุ่นคู่แข่งที่บันทึกตอนถอนจอง
@@ -899,19 +905,50 @@ export function tdConvAnswer(drives, bookings, customers, { today }) {
   ].filter(Boolean).join('\n') }
 }
 
-export function bookDayAnswer(bookings, { today, day = 'today' }) {
+export function bookDayAnswer(bookings, { today, day = 'today', wd = -1 }) {
   const [mFrom, mTo, mLabel] = day === 'month' || day === 'prevmonth' ? monthRange(today, day === 'prevmonth') : []
-  const from = mFrom || (day === 'yesterday' ? addDays(today, -1) : day === 'week' ? addDays(today, -6) : today)
-  const to = mTo || (day === 'yesterday' ? from : today)
-  const word = mLabel ? `${mLabel} (${dmy(from)}–${dmy(to)})` : day === 'yesterday' ? `เมื่อวาน (${dmy(from)})` : day === 'week' ? `ในรอบ 7 วัน (${dmy(from)}–${dmy(to)})` : `วันนี้ (${dmy(today)})`
+  // (v1.0.3219) day 'wd' = วัน X ที่เพิ่งผ่านมา (รวมวันนี้)
+  const wdDate = day === 'wd' && wd >= 0 ? addDays(today, -((new Date(Date.parse(today + 'T00:00:00Z')).getUTCDay() - wd + 7) % 7)) : ''
+  const from = mFrom || wdDate || (day === 'yesterday' ? addDays(today, -1) : day === 'week' ? addDays(today, -6) : today)
+  const to = mTo || wdDate || (day === 'yesterday' ? from : today)
+  const word = mLabel ? `${mLabel} (${dmy(from)}–${dmy(to)})` : wdDate ? `วัน${WEEKDAYS[wd]}${wdDate === today ? 'นี้ (วันนี้)' : 'ที่ผ่านมา'} (${dmy(wdDate)})` : day === 'yesterday' ? `เมื่อวาน (${dmy(from)})` : day === 'week' ? `ในรอบ 7 วัน (${dmy(from)}–${dmy(to)})` : `วันนี้ (${dmy(today)})`
   const rows = alive(bookings).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return d >= from && d <= to })
   const live = rows.filter(b => !/ถอน|ยกเลิก/.test(b.status || ''))
   if (!rows.length) return { n: 0, text: `📝 ยอดจอง${word}: ยังไม่มีใบจองใหม่` }
   const by = {}
   live.forEach(b => { const k = b.salesName || 'ไม่ระบุเซลส์'; by[k] = (by[k] || 0) + 1 })
   return { n: live.length, text: [`📝 ยอดจอง${word} ${live.length} ใบ${rows.length > live.length ? ` · ถอนแล้ว ${rows.length - live.length} ใบ` : ''}`,
-    ...live.slice(0, MAX).map(b => `• ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}${day !== 'today' ? ' · ' + dmy(String(b.bookingDate).slice(0, 10)) : ''}`), ...more(live.length),
+    ...live.slice(0, MAX).map(b => `• ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}${day !== 'today' && day !== 'wd' ? ' · ' + dmy(String(b.bookingDate).slice(0, 10)) : ''}`), ...more(live.length),
     ...(Object.keys(by).length > 1 ? ['', '🏆 ' + Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')] : [])].join('\n') }
+}
+
+// (v1.0.3219) วัน/ช่วงเวลาที่ลูกค้าเข้าร้านและจองเยอะ (90 วันล่าสุด) — ใช้จัดคนเข้ากะ/วางโปร
+export function peakAnswer({ bookings = [], walkins = [], today, days = 90 }) {
+  const from = addDays(today, -(days - 1))
+  const dow = d => new Date(Date.parse(d + 'T00:00:00Z')).getUTCDay()
+  const bk = alive(bookings).filter(b => !CANCEL.test(b.status || '')).map(b => String(b.bookingDate || '').slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= from && d <= today)
+  const hourOf = v => { try { const ms = typeof v === 'string' ? Date.parse(v) : typeof v?.toMillis === 'function' ? v.toMillis() : v?.seconds ? v.seconds * 1000 : NaN; if (isNaN(ms)) return null; const x = new Date(ms + 7 * 36e5); return { d: x.toISOString().slice(0, 10), h: /T\d/.test(String(v)) || typeof v !== 'string' ? x.getUTCHours() : null } } catch { return null } }
+  const wk = alive(walkins).map(w => hourOf(w.visitTime)).filter(x => x && x.d >= from && x.d <= today)
+  if (!bk.length && !wk.length) return { n: 0, text: `📊 ${days} วันล่าสุดยังไม่มีใบจองหรือบันทึก walk-in — บันทึก walk-in ที่หน้า "Walk-in" แล้ว LAMI จะบอกวัน/ช่วงเวลาที่ลูกค้าเข้าเยอะได้` }
+  const count = list => { const c = Array(7).fill(0); list.forEach(d => c[dow(d)]++); return c }
+  const order = [1, 2, 3, 4, 5, 6, 0]
+  const bar = (c, i, max) => `${WEEKDAYS[i]} ${c[i]}${max && c[i] === max ? ' 🔥' : ''}`
+  const lines = [`📊 วันที่ลูกค้าเข้า/จองเยอะ — ${days} วันล่าสุด (${dmy(from)}–${dmy(today)})`]
+  if (bk.length) { const c = count(bk), mx = Math.max(...c); lines.push(`📝 ใบจอง ${bk.length} ใบ: ` + order.map(i => bar(c, i, mx)).join(' · ')) }
+  if (wk.length) {
+    const c = count(wk.map(x => x.d)), mx = Math.max(...c); lines.push(`🚶 walk-in ${wk.length} คน: ` + order.map(i => bar(c, i, mx)).join(' · '))
+    const hrs = wk.map(x => x.h).filter(h => h != null)
+    if (hrs.length >= 3) {
+      const band = h => h < 12 ? 'เช้า (ก่อน 12:00)' : h < 15 ? 'บ่าย (12:00–15:00)' : h < 18 ? 'บ่ายแก่ (15:00–18:00)' : 'เย็น (หลัง 18:00)'
+      const g = {}; hrs.forEach(h => { g[band(h)] = (g[band(h)] || 0) + 1 })
+      const hc = {}; hrs.forEach(h => { hc[h] = (hc[h] || 0) + 1 }); const topH = Object.entries(hc).sort((a, b) => b[1] - a[1])[0]
+      lines.push(`🕘 ช่วงเวลา: ${Object.entries(g).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}`, `⏰ ชั่วโมงที่เข้าเยอะสุด ${String(topH[0]).padStart(2, '0')}:00–${String(+topH[0] + 1).padStart(2, '0')}:00 (${topH[1]} คน)`)
+    }
+  }
+  const all = count([...bk, ...wk.map(x => x.d)]), best = order.slice().sort((a, b) => all[b] - all[a])[0], low = order.slice().sort((a, b) => all[a] - all[b])[0]
+  if (all[best] > 0) lines.push(`💡 วัน${WEEKDAYS[best]}คนเข้า/จองเยอะสุด — จัดเซลส์เข้าเต็มทีมและเตรียมรถทดลองขับ${all[low] < all[best] ? ` · วัน${WEEKDAYS[low]}เงียบสุด เหมาะกับนัดโทรตามลูกค้า` : ''}`)
+  if (bk.length + wk.length < 15) lines.push('ℹ️ ข้อมูลยังน้อย ตัวเลขอาจยังไม่นิ่ง')
+  return { n: bk.length + wk.length, text: lines.join('\n') }
 }
 
 const CANCEL = /ถอน|ยกเลิก/
@@ -2807,6 +2844,7 @@ export const OPS_LINKS = {
   myleave: { path: '/hr/leave', label: '🏖 เปิดหน้าการลา' },
   myreq: { path: '/crm/my-day', label: '📨 เปิดงานของฉันวันนี้' },
   bookday: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  peak: { path: '/crm/walkin', label: '🚶 เปิดหน้า walk-in' },
   withdrawn: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   wdcomp: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   delivered: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
@@ -2969,7 +3007,7 @@ export const OPS_LINKS = {
 }
 
 export function opsFollowUps(spec) {
-  const all = { addonsales: 'กำไรเดือนนี้เท่าไหร่', journeyslow: 'รถเตรียมส่งมอบถึงขั้นไหนแล้ว', allocage: 'รถเตรียมส่งมอบถึงขั้นไหนแล้ว', prep: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', aftersales: 'ใครให้คะแนนต่ำ', payroll: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', mylink: 'ลีดใหม่วันนี้กี่คน', latemonth: 'ใครลาวันนี้', downavg: 'ไฟแนนซ์ไหนอนุมัติเยอะสุด', repeat: 'ใครครบรอบซื้อรถเดือนนี้', sboard: 'เดือนนี้จะส่งมอบได้กี่คัน', dlvfc: 'ใบจองไหนค้างนานสุด', aiteam: 'วันนี้มีอะไรบ้าง', nomodel: 'ลูกค้าคนไหนยังไม่ได้ใส่เบอร์', apptday: 'วันนี้ควรโทรหาใคร', petty: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', jobready: 'งานซ่อมค้างอยู่กี่งาน', noservice: 'รถคันไหนถึงรอบเช็คระยะเดือนนี้', metachat: 'มีลูกค้าทัก LINE รอตอบไหม', approvals: 'ใครลาวันนี้', staffcount: 'ใครมาสายวันนี้', recall: 'งานซ่อมค้างอยู่กี่งาน', servicetop: 'งานซ่อมค้างอยู่กี่งาน', calls: 'วันนี้ควรโทรหาใคร', mktspend: 'ลีดจากบูธเดือนนี้กี่คน', dup: 'ลูกค้าคนไหนยังไม่ได้ใส่เบอร์', debt: 'เงินสดย่อยเหลือเท่าไหร่', refund: 'มีใครถอนจองบ้าง', floorplan: 'รถค้างสต็อกนานมีคันไหน', late: 'ใครลาวันนี้', arrived: 'รถรุ่นไหนเหลือน้อย', plate: 'ลูกค้าที่ส่งมอบเดือนนี้', csat: 'เรื่องร้องเรียนค้างอยู่ไหม', expense: 'กำไรเดือนนี้เท่าไหร่', profit: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', leave: 'วันนี้มีอะไรบ้าง', incoming: 'รถรุ่นไหนเหลือน้อย', lowstock: 'คาดการณ์สั่งรถเดือนหน้า', forecast: 'ต้องสั่งรถรุ่นอะไรสีอะไรบ้าง', waiteta: 'รถว่างคันไหนให้ใคร', noanswer: 'ลูกค้า hot ที่ยังไม่มีนัด', hotbyseller: 'ลูกค้า hot มีใครบ้าง', pdi: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', stale: 'ลูกค้าคนไหนยังไม่ได้ทดลองขับ', tradein: 'ใครรอไฟแนนซ์', closerate: 'ลูกค้าใหม่เดือนนี้กี่คน', noquote: 'ใบเสนอราคาค้างอยู่กี่ใบ', bookmodel: 'รถรุ่นไหนขายดีสุดเดือนนี้', notd: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', claim: 'งานซ่อมค้างอยู่กี่งาน', parts: 'รถรออะไหล่มีคันไหน', servicerev: 'พรุ่งนี้มีรถเข้าศูนย์กี่คัน', svcfc: 'รถคันไหนถึงรอบเช็คระยะเดือนนี้', yesterday: 'วันนี้มีอะไรบ้าง', weeksum: 'ยอดเดือนนี้เป็นไง', custbyseller: 'ลูกค้า hot มีใครบ้าง', vip: 'ใครครบรอบซื้อรถเดือนนี้', tdmodel: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', deposits: 'มีใครถอนจองบ้าง', daysum: 'ยอดเดือนนี้เป็นไง', upgrade: 'ใครครบรอบซื้อรถเดือนนี้', referask: 'ใครครบรอบซื้อรถเดือนนี้', eventbest: 'ลีดจากบูธเดือนนี้กี่คน', campaignbest: 'โปรเดือนนี้มีอะไรบ้าง', leadspeed: 'ลีดที่ยังไม่มีใครโทร', delivered: 'ใครครบรอบซื้อรถเดือนนี้', mycust: 'ลูกค้า hot มีใครบ้าง', nophone: 'ลูกค้าที่ยังไม่มีผู้ดูแล', topscore: 'วันนี้ควรโทรหาใคร', withdrawn: 'ยอดเดือนนี้เป็นไง', finbank: 'ใครรอไฟแนนซ์', noshow: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', nobookseller: 'ทีมวันนี้เป็นไง', bookday: 'ยอดเดือนนี้เป็นไง', tdnobook: 'ลูกค้า hot มีใครบ้าง', tdconv: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', fcall: 'เดือนนี้จะส่งมอบได้กี่คัน', calltime: 'วันนี้ควรโทรหาใคร', discount: 'กำไรเดือนนี้เท่าไหร่', speedimpact: 'วันนี้ควรโทรหาใคร', modelfunnel: 'รถรุ่นไหนขายดีสุดเดือนนี้', cancelrisk: 'ใบจองไหนค้างนานสุด', testdrive: 'นัดทดลองขับพรุ่งนี้มีใครบ้าง', showroom: 'พรุ่งนี้มีใครนัดเข้าโชว์รูม', line: 'วันนี้มีอะไรบ้าง', complaint: 'มีลูกค้าทัก LINE รอตอบไหม', newcust: 'ลูกค้าใหม่สัปดาห์นี้กี่คน', qrleads: 'ลีดจากบูธเดือนนี้กี่คน', payday: 'ฉันเหลือวันลาเท่าไหร่', adleads: 'ลูกค้ามาจากช่องทางไหนมากสุด', back: 'วันนี้ควรโทรหาใคร', anniv: 'ใครครบรอบซื้อรถเดือนนี้', delivery: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', lost: 'ลูกค้า hot มีใครบ้าง', income: 'ค่าคอมเดือนนี้เท่าไหร่', service: 'พรุ่งนี้มีรถเข้าศูนย์กี่คัน', reminder: 'รถเข้าศูนย์วันนี้กี่คัน', insurance: 'รับประกันรถคันไหนใกล้หมด', walkin: 'walk in สัปดาห์นี้กี่คน', warranty: 'ประกันภัยใครใกล้หมด', overdue: 'วันนี้มีอะไรบ้าง', unassigned: 'ลูกค้าใหม่เดือนนี้กี่คน' }
+  const all = { addonsales: 'กำไรเดือนนี้เท่าไหร่', journeyslow: 'รถเตรียมส่งมอบถึงขั้นไหนแล้ว', allocage: 'รถเตรียมส่งมอบถึงขั้นไหนแล้ว', prep: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', aftersales: 'ใครให้คะแนนต่ำ', payroll: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', mylink: 'ลีดใหม่วันนี้กี่คน', latemonth: 'ใครลาวันนี้', downavg: 'ไฟแนนซ์ไหนอนุมัติเยอะสุด', repeat: 'ใครครบรอบซื้อรถเดือนนี้', sboard: 'เดือนนี้จะส่งมอบได้กี่คัน', dlvfc: 'ใบจองไหนค้างนานสุด', aiteam: 'วันนี้มีอะไรบ้าง', nomodel: 'ลูกค้าคนไหนยังไม่ได้ใส่เบอร์', apptday: 'วันนี้ควรโทรหาใคร', petty: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', jobready: 'งานซ่อมค้างอยู่กี่งาน', noservice: 'รถคันไหนถึงรอบเช็คระยะเดือนนี้', metachat: 'มีลูกค้าทัก LINE รอตอบไหม', approvals: 'ใครลาวันนี้', staffcount: 'ใครมาสายวันนี้', recall: 'งานซ่อมค้างอยู่กี่งาน', servicetop: 'งานซ่อมค้างอยู่กี่งาน', calls: 'วันนี้ควรโทรหาใคร', mktspend: 'ลีดจากบูธเดือนนี้กี่คน', dup: 'ลูกค้าคนไหนยังไม่ได้ใส่เบอร์', debt: 'เงินสดย่อยเหลือเท่าไหร่', refund: 'มีใครถอนจองบ้าง', floorplan: 'รถค้างสต็อกนานมีคันไหน', late: 'ใครลาวันนี้', arrived: 'รถรุ่นไหนเหลือน้อย', plate: 'ลูกค้าที่ส่งมอบเดือนนี้', csat: 'เรื่องร้องเรียนค้างอยู่ไหม', expense: 'กำไรเดือนนี้เท่าไหร่', profit: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', leave: 'วันนี้มีอะไรบ้าง', incoming: 'รถรุ่นไหนเหลือน้อย', lowstock: 'คาดการณ์สั่งรถเดือนหน้า', forecast: 'ต้องสั่งรถรุ่นอะไรสีอะไรบ้าง', waiteta: 'รถว่างคันไหนให้ใคร', noanswer: 'ลูกค้า hot ที่ยังไม่มีนัด', hotbyseller: 'ลูกค้า hot มีใครบ้าง', pdi: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', stale: 'ลูกค้าคนไหนยังไม่ได้ทดลองขับ', tradein: 'ใครรอไฟแนนซ์', closerate: 'ลูกค้าใหม่เดือนนี้กี่คน', noquote: 'ใบเสนอราคาค้างอยู่กี่ใบ', bookmodel: 'รถรุ่นไหนขายดีสุดเดือนนี้', notd: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', claim: 'งานซ่อมค้างอยู่กี่งาน', parts: 'รถรออะไหล่มีคันไหน', servicerev: 'พรุ่งนี้มีรถเข้าศูนย์กี่คัน', svcfc: 'รถคันไหนถึงรอบเช็คระยะเดือนนี้', yesterday: 'วันนี้มีอะไรบ้าง', weeksum: 'ยอดเดือนนี้เป็นไง', custbyseller: 'ลูกค้า hot มีใครบ้าง', vip: 'ใครครบรอบซื้อรถเดือนนี้', tdmodel: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', deposits: 'มีใครถอนจองบ้าง', daysum: 'ยอดเดือนนี้เป็นไง', upgrade: 'ใครครบรอบซื้อรถเดือนนี้', referask: 'ใครครบรอบซื้อรถเดือนนี้', eventbest: 'ลีดจากบูธเดือนนี้กี่คน', campaignbest: 'โปรเดือนนี้มีอะไรบ้าง', leadspeed: 'ลีดที่ยังไม่มีใครโทร', delivered: 'ใครครบรอบซื้อรถเดือนนี้', mycust: 'ลูกค้า hot มีใครบ้าง', nophone: 'ลูกค้าที่ยังไม่มีผู้ดูแล', topscore: 'วันนี้ควรโทรหาใคร', withdrawn: 'ยอดเดือนนี้เป็นไง', finbank: 'ใครรอไฟแนนซ์', noshow: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', nobookseller: 'ทีมวันนี้เป็นไง', bookday: 'ยอดเดือนนี้เป็นไง', peak: 'walk in สัปดาห์นี้กี่คน', tdnobook: 'ลูกค้า hot มีใครบ้าง', tdconv: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', fcall: 'เดือนนี้จะส่งมอบได้กี่คัน', calltime: 'วันนี้ควรโทรหาใคร', discount: 'กำไรเดือนนี้เท่าไหร่', speedimpact: 'วันนี้ควรโทรหาใคร', modelfunnel: 'รถรุ่นไหนขายดีสุดเดือนนี้', cancelrisk: 'ใบจองไหนค้างนานสุด', testdrive: 'นัดทดลองขับพรุ่งนี้มีใครบ้าง', showroom: 'พรุ่งนี้มีใครนัดเข้าโชว์รูม', line: 'วันนี้มีอะไรบ้าง', complaint: 'มีลูกค้าทัก LINE รอตอบไหม', newcust: 'ลูกค้าใหม่สัปดาห์นี้กี่คน', qrleads: 'ลีดจากบูธเดือนนี้กี่คน', payday: 'ฉันเหลือวันลาเท่าไหร่', adleads: 'ลูกค้ามาจากช่องทางไหนมากสุด', back: 'วันนี้ควรโทรหาใคร', anniv: 'ใครครบรอบซื้อรถเดือนนี้', delivery: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', lost: 'ลูกค้า hot มีใครบ้าง', income: 'ค่าคอมเดือนนี้เท่าไหร่', service: 'พรุ่งนี้มีรถเข้าศูนย์กี่คัน', reminder: 'รถเข้าศูนย์วันนี้กี่คัน', insurance: 'รับประกันรถคันไหนใกล้หมด', walkin: 'walk in สัปดาห์นี้กี่คน', warranty: 'ประกันภัยใครใกล้หมด', overdue: 'วันนี้มีอะไรบ้าง', unassigned: 'ลูกค้าใหม่เดือนนี้กี่คน' }
   const out = [all[spec.kind]]
   if (spec.kind === 'testdrive' && spec.day === 'tomorrow') out[0] = 'พรุ่งนี้มีใครนัดเข้าโชว์รูม'
   if (spec.kind === 'delivery' && spec.day === 'week') out[0] = 'มีนัดส่งมอบพรุ่งนี้ไหม'
