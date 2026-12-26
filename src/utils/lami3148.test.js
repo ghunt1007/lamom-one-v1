@@ -484,3 +484,12 @@ describe('v1.0.3204 นัดตามวันที่', () => {
     expect(apptDayAnswer([], [], { today: '2026-12-26', day: 'dom', dom: 30 }).text).toContain('วันที่ 30/12/2569')
   })
 })
+
+describe('v1.0.3205 ถาม "มะรืน" ตอบของวันมะรืน', () => {
+  it('ทุกหัวข้อ', async () => {
+    const { parseOpsSpec } = await import('./opsQuestions.js')
+    const t = new Date(Date.now() + 7 * 3600e3 + 2 * 86400e3)
+    for (const q of ['ใครลามะรืนมีใคร', 'นัดมะรืนมีใคร', 'ทดลองขับมะรืนมีใคร', 'ส่งมอบมะรืนนี้มีใคร', 'นัดเข้าโชว์รูมมะรืนมีใคร'])
+      expect(parseOpsSpec(q), q).toMatchObject({ day: 'dom', dom: t.getUTCDate(), mon: t.getUTCMonth() + 1 })
+  })
+})
