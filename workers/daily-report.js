@@ -2853,7 +2853,7 @@ function parseLineCommandRaw(text) {
   // (v1.0.2072) "พรุ่งนี้โทรหาวิภา" / "เตือนฉันโทรวิภาเสาร์นี้ บ่าย 2" / "อย่าลืมโทรวิภา" → นัดติดตาม
   // (v1.0.2867) ประโยคที่เซลส์พิมพ์จริง → คำสั่งที่มีอยู่แล้ว + คำถามใหม่
   if (!/\n/.test(t)) {
-    { const a = custAsk(t); if (['last', 'td', 'delivery', 'visits'].includes(a?.topic)) return { type: 'find', q: a.who, ask: a.topic } } // (v1.0.2880) ก่อนคำสั่ง "โทรหา" / "ทดลองขับ"
+    { const a = custAsk(t); if (['last', 'td', 'delivery', 'visits', 'track'].includes(a?.topic)) return { type: 'find', q: a.who, ask: a.topic } } // (v1.0.2880) ก่อนคำสั่ง "โทรหา" / "ทดลองขับ"
     { const o = closedDayAsk(t); if (o) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } } // (v1.0.2998)
     { const d = parseDraftAsk(t); if (d) return { type: 'draft', ...d } } // (v1.0.2868) ให้ AI ร่างข้อความ/คำตอบลูกค้า
     if (isBankAccountAsk(t)) return { type: 'bankacct' }
