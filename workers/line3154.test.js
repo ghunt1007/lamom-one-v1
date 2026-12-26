@@ -316,3 +316,13 @@ describe('v1.0.3199 LINE ประโยคปฏิเสธของลูก�
     expect(parseLineCommand('ลูกค้ายังไม่ทดลองขับ').type).not.toBe('none')
   })
 })
+
+describe('v1.0.3200 LINE เล่าเรื่องลูกค้า → จดโน้ต', () => {
+  it('none (ไปจดโน้ต)', () => {
+    for (const q of ['มาลีป่วย ขอเลื่อนนัด', 'มาลีมาดูรถกับสามี']) expect(parseLineCommand(q).type, q).toBe('none')
+  })
+  it('คำถามทั้งร้านยังตอบ', () => {
+    expect(parseLineCommand('ลูกค้ามาดูรถวันนี้กี่คน').type).not.toBe('none')
+    expect(parseLineCommand('เลื่อนนัด มาลี พรุ่งนี้ 10 โมง').type).toBe('apptchange')
+  })
+})

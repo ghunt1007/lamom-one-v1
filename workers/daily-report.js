@@ -2754,6 +2754,11 @@ export function parseLineCommand(text) {
   if (r && (r.type === 'noanswer' || r.type === 'apptarrive') && typeof r.q === 'string' && /\S{2,}ยัง$/.test(r.q)) r = { ...r, q: r.q.replace(/ยัง$/, '') }
   { const m = String(text || '').trim().match(/^(?:คุณ)?([ก-๙]{2,15}?)\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:ทดลองขับ|ลองขับ|ตัดสินใจ)$/)
     if (m && r && r.type !== 'none' && !/^(?:ลูกค้า|ใคร|ทีม|เซลส์|คน|ฉัน|ผม|หนู|เรา|ทุกคน|พวก)/.test(m[1])) return { type: 'none' } }
+  // (v1.0.3200) "มาลีป่วย ขอเลื่อนนัด" (ไม่บอกวัน) / "มาลีมาดูรถกับสามี" = เล่าเรื่องลูกค้า → จดโน้ต (เดิมหานัดของ "มาลีป่วย" / ตอบ walk-in ทั้งร้าน)
+  { const tt = String(text || '').trim(), GRP = /^(?:ลูกค้า|ใคร|ทีม|เซลส์|คน|ฉัน|ผม|หนู|เรา|ทุกคน|พวก|วันนี้|พรุ่งนี้)/
+    if (r && r.type === 'apptchange' && r.act === 'move' && !r.time && /^(?:นัด)?$/.test(String(r.when || '').trim()) && /^[ก-๙]{2,15}\S*\s+(?:ขอ)?เลื่อนนัด$/.test(tt) && !GRP.test(tt)) return { type: 'none' }
+    const wm = tt.match(/^(?:คุณ)?([ก-๙]{2,15}?)(?:พา\S{0,10})?มา(?:ดูรถ|โชว์รูม|ที่ร้าน|ร้าน|ลองรถ|คุย)/)
+    if (wm && r && r.type === 'ops' && !GRP.test(wm[1]) && !/(?:กี่|ใคร|บ้าง|ไหม|มั้ย|ยัง)\s*$/.test(tt)) return { type: 'none' } }
   const qWord = /^(?:(?:หรือ|แล้ว|ได้)?ยัง|ไหม|มั้ย|หรือเปล่า|อะไร|รุ่นอะไร|รถอะไร|สีอะไร)\s*(?:ครับ|คะ|ค่ะ)?\s*[?？]?$/
   if (r && r.q && ((r.type === 'setpref' && r.color && qWord.test(String(r.color).trim())) || (r.type === 'tradeinadd' && !r.year && r.car && qWord.test(String(r.car).trim()))))
     return { type: 'find', q: r.q, ask: r.type === 'setpref' ? 'car' : 'old' }
