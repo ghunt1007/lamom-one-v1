@@ -171,7 +171,7 @@ export const LINE_OPS = {
     }
     const ids = new Set(cs.map(c => c.id))
     const fuDue = d.followups.filter(x => x.status === 'pending' && ids.has(x.customerId) && String(x.dueDate || '').slice(0, 10) === date).length
-    return oq.apptDayAnswer(ap, dr, { today, day: o.day, wd: o.wd, next: o.next, fuDue, seller })
+    return oq.apptDayAnswer(ap, dr, { today, day: o.day, wd: o.wd, next: o.next, dom: o.dom, mon: o.mon, fuDue, seller })
   } },
   line: { cols: { social_threads: null, customers: null }, run: (d, o, today, ctx) => {
     const ids = new Set(d.customers.filter(c => ctx.mine(c, 'assignedTo')).map(c => c.lineUserId).filter(Boolean))

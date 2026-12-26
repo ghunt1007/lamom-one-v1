@@ -983,7 +983,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     }
     if (!res) {
       const fuMine = seller ? fus.filter(x => x && !x.deleted && x.status === 'pending' && String(x.dueDate || '').slice(0, 10) === date && (customers || []).some(c => c && c.id === x.customerId && String(c.assignedTo || '').trim() === seller)).length : fuDue
-      res = oq.apptDayAnswer(ap, dr, { today, day: spec.day, wd: spec.wd, next: spec.next, fuDue: fuMine, seller })
+      res = oq.apptDayAnswer(ap, dr, { today, day: spec.day, wd: spec.wd, next: spec.next, dom: spec.dom, mon: spec.mon, fuDue: fuMine, seller })
     }
   } else if (spec.kind === 'petty') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ยอดเงินสดย่อยดูได้เฉพาะผู้บริหาร/บัญชี' }
