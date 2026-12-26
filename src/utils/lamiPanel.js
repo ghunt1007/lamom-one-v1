@@ -71,6 +71,8 @@ export function openLamiPanel({ navigate } = {}) {
     body.scrollTop = body.scrollHeight
     const wait = body.querySelector('.lp-wait')
     // (v1.0.1518) คำอังกฤษปนไทย ("booking today") → ไทยก่อนเข้าตัวตอบทันที · AI ยังได้ข้อความเดิม
+    // (v1.0.3228) "แล้วเดือนก่อนล่ะ" / "ดาวน์ 30% ล่ะ" → ต่อกับคำถามก่อนหน้า
+    if (!ai) q = (await import('./lamiFollow.js')).followUpAsk(q, [...history].reverse().find(h => h.role === 'user')?.text) || q
     const qRaw = q
     if (!ai) q = (await import('./queryNormalize.js')).normalizeQuery(q)
     const msgAsk = !ai && (await import('./draftTemplates.js')).isMsgAsk(q) // (v1.0.2949) ขอข้อความส่งลูกค้า → ให้ AI เขียนเลย
