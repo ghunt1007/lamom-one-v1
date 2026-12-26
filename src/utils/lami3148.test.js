@@ -414,4 +414,8 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     const bks = [{ customerName: 'มาลี', deliveryDate: '2026-12-30', status: 'รอส่งมอบ' }]
     expect(oqDelivery(bks, { today: '2026-12-26', day: 'dom', dom: 30 }).n).toBe(1)
   })
+  it('v1.0.3194 ออกรถ X ใช้เงินเท่าไหร่ → ตารางดาวน์/ค่างวด', () => {
+    expect(normalizeQuery('ออกรถ ATTO 3 ใช้เงินเท่าไหร่')).toBe('ATTO 3 ผ่อนเดือนละเท่าไหร่')
+    expect(normalizeQuery('ซื้อ SEAL ต้องใช้เงินเท่าไหร่')).toBe('SEAL ผ่อนเดือนละเท่าไหร่')
+  })
 })
