@@ -1,5 +1,5 @@
 // ข้อมูลรถพื้นฐานอยู่ที่ vehicleList.js (ไฟล์ข้อมูลล้วน worker ใช้ได้) — ไฟล์นี้เพิ่มชั้นปรับแต่งจาก Firestore
-import { VEHICLES } from './vehicleList.js'
+import { VEHICLES, DEALER_BRANDS } from './vehicleList.js'
 export { VEHICLES, BRANDS, FUEL_TYPES, BODY_TYPES } from './vehicleList.js'
 // ═══════════════════════════════════════════════════════════════════════════
 // แหล่งข้อมูลกลาง (Single Source of Truth) — ทุกโมดูลเรียกใช้ผ่าน getVehicles()
@@ -98,7 +98,7 @@ function applyOverridesTo(list) { return list.map(v => _overridesCache[v.id] ? O
 // รายการรถใช้งานจริง = (ฐาน + ที่เพิ่ม) − ที่ลบ + merge override
 // (v1.0.918) ยี่ห้อที่โชว์รูมขายจริงขึ้นก่อนทุกรายการเลือกรถ (ใบจอง ลองขับ ใบเสนอราคา ต่อรองราคา ฯลฯ)
 // เดิมเรียงตามฐานข้อมูล ตัวเลือกแรกเป็น Toyota ต้องเลื่อนหา DEEPAL ทุกครั้ง · ยี่ห้ออื่นยังอยู่ครบ เรียงตามเดิม
-export const DEALER_BRANDS = ['deepal', 'aion', 'omoda', 'jaecoo', 'suzuki', 'nissan']
+export { DEALER_BRANDS } from './vehicleList.js' // (v1.0.3218) ย้ายไป vehicleList.js ให้ worker ใช้ได้
 export function dealerRank(brand) {
   const b = String(brand || '').toLowerCase()
   const i = DEALER_BRANDS.findIndex(d => b.includes(d))

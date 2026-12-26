@@ -146,8 +146,8 @@ import { parseAheadSpec, spanRange } from '../src/utils/aheadBrief.js'
 import { afterCallMessage } from '../src/utils/afterCallMsg.js'
 import { OCC_DOCS, parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, finConditional, bankNamed, bankResults, appsOfBank, finStageFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc, aiDocsHaveLines, aiDocsReadyNoApp } from '../src/utils/finDocList.js'
 import { journeyText } from '../src/utils/salesBoost.js'
-import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
-import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
+import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, isGenericPayAsk, payOverview, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
+import { VEHICLES as CATALOG, DEALER_BRANDS } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels, worryLines } from '../src/utils/modelQuestions.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
 import { modelKey } from '../src/utils/orderNeeds.js'
@@ -2004,9 +2004,9 @@ async function handleLineWebhook(request, env, cors) {
             lineCatalog(env, accessToken),
             runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []), // (v1.0.2940) ดอกเบี้ยจากแคมเปญ/ตารางที่โยนให้ AI อ่าน
           ])
-          const spec = withRealRates(parsePaySpec(cmd.q, catalog), banks, programs, todayBangkok())
+          const spec = cmd.all ? null : withRealRates(parsePaySpec(cmd.q, catalog), banks, programs, todayBangkok())
           const pm = spec?.car ? carPromo(programs, { car: spec.car, price: spec.discount ? 0 : spec.price, today: todayBangkok() }).text : '' // (v1.0.2942)
-          reply = spec ? clipLine(payAnswer(spec) + (pm ? '\n' + pm : '') + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียด/พิมพ์ใบเสนอในแอป')) : '🤔 ไม่พบรุ่น/ราคารถในคำถาม — ลองพิมพ์ เช่น "ผ่อน S07 ดาวน์ 20% 60 งวด" หรือ "ราคา 899,000 ดาวน์ 25% 72 งวด"'
+          reply = cmd.all ? clipLine(payOverview(catalog, sp => withRealRates(sp, banks, programs, todayBangkok()), { brands: DEALER_BRANDS }) + appPageLine(env, '/finance/loan-calc', 'คำนวณค่างวด')) : spec ? clipLine(payAnswer(spec) + (pm ? '\n' + pm : '') + '\n\n— ข้อความส่งลูกค้า (กดค้างคัดลอก) —\n' + payCustomerText(spec) + appPageLine(env, '/finance/loan-calc', 'คำนวณละเอียด/พิมพ์ใบเสนอในแอป')) : '🤔 ไม่พบรุ่น/ราคารถในคำถาม — ลองพิมพ์ เช่น "ผ่อน S07 ดาวน์ 20% 60 งวด" หรือ "ราคา 899,000 ดาวน์ 25% 72 งวด"'
         } catch { reply = '⚠️ คำนวณค่างวดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'paycust') {
@@ -2978,6 +2978,7 @@ function parseLineCommandRaw(text) {
   if (t.length <= 60 && !/ฟลอร์|floor/i.test(t) && (/^(?:เรท|อัตรา|ดอกเบี้ย)/.test(t) || /(?:แบงก์|แบงค์|ธนาคาร|ไฟแนนซ์|ที่)\s*ไหน.{0,12}ดอก/.test(t)) && isRateQuestion(t)) return { type: 'rates', q: t }
   // (v1.0.1742) ค่างวด: "ผ่อน S07 ดาวน์ 20% 60 งวด" · "ราคา 899,000 ดาวน์ 25% 72 งวดเท่าไหร่"
   if (maybePayQuestion(t) && parsePaySpec(t, CATALOG)) return { type: 'pay', q: t }
+  if (isGenericPayAsk(t)) return { type: 'pay', q: t, all: true } // (v1.0.3218) "ค่างวดเท่าไหร่" ไม่บอกรุ่น
   // (v1.0.2022) "วิภาผ่อนเท่าไหร่" / "ค่างวดวิภา ดาวน์ 20%" → ใช้รุ่นที่ลูกค้าสนใจในแอป
   { const c = parsePayChange(t); if (c) return { type: 'paycust', change: c, q: c.q } } // (v1.0.2969)
   { const c = t.length <= 90 ? parsePayCustomer(t) : null; if (c) return { type: 'paycust', ...c } }

@@ -3222,3 +3222,5 @@ export const BRANDS = [...new Set(VEHICLES.map(v => v.brand))].sort()
 export const FUEL_TYPES = [...new Set(VEHICLES.map(v => v.fuel))].sort()
 export const BODY_TYPES = [...new Set(VEHICLES.map(v => v.bodyType))].sort()
 
+// ยี่ห้อที่ร้านขาย (เรียงลำดับความสำคัญ) — ใช้ทั้งแอปและ LINE worker
+export const DEALER_BRANDS = ['deepal', 'aion', 'omoda', 'jaecoo', 'suzuki', 'nissan']
