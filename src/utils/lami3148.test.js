@@ -446,3 +446,10 @@ describe('v1.0.3199 LAMI "มาลีไม่ทดลองขับ" = จ�
     expect(parseLamiCommand('นัดมาลีทดลองขับพรุ่งนี้ 10 โมง', cs, '2026-12-26')[0].kind).toBe('td')
   })
 })
+
+describe('v1.0.3201 LAMI คำเรียก/คำลงท้าย', () => {
+  it('อ่านคำสั่งได้', async () => {
+    const { parseLamiCommand } = await import('./lamiCommands.js')
+    expect(parseLamiCommand('พี่ เบิกค่าน้ำมัน 500', [], '2026-12-26')[0].kind).toBe('claimreq')
+  })
+})

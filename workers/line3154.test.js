@@ -326,3 +326,12 @@ describe('v1.0.3200 LINE เล่าเรื่องลูกค้า → �
     expect(parseLineCommand('เลื่อนนัด มาลี พรุ่งนี้ 10 โมง').type).toBe('apptchange')
   })
 })
+
+describe('v1.0.3201 LINE คำเรียก/คำลงท้าย', () => {
+  it('อ่านคำสั่งได้เหมือนเดิม', () => {
+    expect(parseLineCommand('พี่ นัด มาลี พรุ่งนี้ 10 โมง').type).toBe('plan')
+    expect(parseLineCommand('น้องลามิ ขอลาป่วยพรุ่งนี้').type).toBe('leavereq')
+    expect(parseLineCommand('มาลีไม่รับสายค้าบ 🙏').type).toBe('noanswer')
+    expect(parseLineCommand('รบกวนเบิกค่าน้ำมัน 500').type).toBe('claimreq')
+  })
+})
