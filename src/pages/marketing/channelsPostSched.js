@@ -39,12 +39,21 @@ export function createPostSched({ getDraft, getPages, rerender }) {
     loading = true; err = ''
     try { data = await metaPostScheduled() } catch (e) { err = e.message || 'โหลดไม่สำเร็จ' }
     loading = false; rerender()
+    checkPending()
+  }
+
+  // (v1.0.3235) โปรอาจหมดหรือราคาเปลี่ยนหลังตั้งเวลา → ตรวจกับวันที่จะโพสต์อีกรอบ (แสดงรายการก่อน แล้วค่อยเติมคำเตือน)
+  async function checkPending() {
+    const list = data?.pending || []
+    for (const r of list) r.warns = await postWarnings(r.message, ymdBangkok(r.at))
+    if (list.some(r => r.warns?.length)) rerender()
   }
 
   const row = (r, pending) => `
     <div class="ch-sp-row">
       <div class="ch-sp-main"><b>${esc(formatDateTime(r.at))}</b> <small class="ch-muted">${esc((r.pageNames || []).join(', ') || `${r.pages} เพจ`)}${r.toInstagram ? ' + Instagram' : ''}${r.by ? ` · โดย ${esc(r.by)}` : ''}</small>
         <div class="ch-sp-msg">${r.imageUrl ? '🖼 ' : ''}${esc(cut(r.message, 140)) || '<i>(รูปอย่างเดียว)</i>'}</div>
+        ${pending && r.warns?.length ? warningsHtml(r.warns) : ''}
         ${pending ? '' : `<small class="ch-sp-st">${esc(STATUS_LABEL[r.status] || r.status)}${r.note ? ` · ${esc(r.note)}` : ''}</small>`}
       </div>
       ${pending && allowed ? `<button type="button" class="btn btn-ghost btn-sm" data-sp-cancel="${esc(r.id)}" ${busy ? 'disabled' : ''}>✖ ยกเลิก</button>` : ''}
