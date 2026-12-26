@@ -392,7 +392,8 @@ export async function loadAheadBrief(q, customersPromise) {
 export async function loadMonthBrief(q) {
   const mb = await import('./monthBrief.js')
   if (/สี/.test(q) && !/เดือน|ปี|สัปดาห์|วันนี้|เมื่อวาน/.test(q) && (await import('./opsQuestions.js')).isTopColorQuestion(q)) return null // (v1.0.2894) อันดับสี 90 วัน
-  if (/วัน\s*(?:ไหน|อะไร)|ช่วง\s*(?:ไหน|เวลา)|กี่โมง/.test(q) && (await import('./opsQuestions.js')).parseOpsSpec(q)?.kind === 'peak') return null // (v1.0.3219) "วันไหนขายดีสุดในสัปดาห์"
+  if (/วัน\s*(?:ไหน|อะไร)|ช่วง\s*(?:ไหน|เวลา)|กี่โมง/.test(q) && (await import('./opsQuestions.js')).parseOpsSpec(q)?.kind === 'peak') return null
+  if (/ถอน|ยกเลิก/.test(q) && /รุ่น/.test(q) && (await import('./opsQuestions.js')).parseOpsSpec(q)?.byModel) return null // (v1.0.3222) "รุ่นไหนถอนจองเยอะสุด" // (v1.0.3219) "วันไหนขายดีสุดในสัปดาห์"
   if (/สัปดาห์นี้|อาทิตย์นี้|7\s*วัน/.test(q) && (await import('./opsQuestions.js')).isTopModelQuestion(q)) return null // (v1.0.3217) "รุ่นไหนจองเยอะสุดสัปดาห์นี้" = อันดับรุ่น 7 วัน (เดิมได้สรุปทั้งเดือน)
   if (/เป้า/.test(q) && (await import('./dutyAsk.js')).dutyAsk(q)?.m === 'target') return null // (v1.0.3115) เป้าเดือนข้างหน้า/เป้าของฉัน = dutyAsk
   q = mb.currentMonthAsk(q, new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) || q // (v1.0.1674) "ยอดพฤศจิกายน" = ยอดเดือนนี้
@@ -1248,7 +1249,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.deliveredAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, period: spec.period })
   } else if (spec.kind === 'withdrawn' || spec.kind === 'finbank') {
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
-    res = spec.kind === 'withdrawn' ? (spec.bySeller ? oq.withdrawnBySellerAnswer(bks, { today }) : oq.withdrawnAnswer(bks, { today, prev: spec.prev, reasons: !!spec.reasons })) : oq.finBankAnswer(bks, { today })
+    res = spec.kind === 'withdrawn' ? (spec.bySeller ? oq.withdrawnBySellerAnswer(bks, { today }) : spec.byModel ? oq.withdrawnByModelAnswer(bks, { today }) : oq.withdrawnAnswer(bks, { today, prev: spec.prev, reasons: !!spec.reasons })) : oq.finBankAnswer(bks, { today })
     if (spec.kind === 'finbank') {
       // (v1.0.2131) + อัตราผ่านจากใบยื่นไฟแนนซ์ในแอป
       try { const fd = await import('./finDocList.js'); const x = fd.finBankRateLines(await listDocs('finance_applications', f, 'submittedDate', 'desc', 1500).catch(() => []), today); if (x.length) res = { ...res, n: (res.n || 0) + 1, text: (res.n ? res.text + '\n\n' : '') + x.join('\n') } } catch {}
