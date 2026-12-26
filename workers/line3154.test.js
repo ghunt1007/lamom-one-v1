@@ -282,3 +282,16 @@ describe('v1.0.3178 LINE โทรแล้วอะไร / เทิร์น�
     expect(parseLineCommand('ส่งมอบ 30 ธ.ค. มีใคร')).toMatchObject({ type: 'ops', kind: 'delivery', spec: { day: 'dom', dom: 30, mon: 12 } })
   })
 })
+
+describe('v1.0.3197 LINE คำถามที่ขึ้นต้นด้วยคำสั่ง ไม่บันทึกให้ลูกค้าชื่อ "วันที่"', () => {
+  it('ไม่เป็นคำสั่งบันทึก', () => {
+    for (const q of ['นัด วันที่ 30 มีใคร', 'นัด 28 ธ.ค. กี่คน', 'ส่งใบเสนอพรุ่งนี้ไหม', 'เลื่อนนัด วันที่ 30 กี่คน', 'ทีมทดลองขับวันที่ 30มีใคร', 'ขอลาวันนี้ไหม', 'จด วันที่ 30 ยัง'])
+      expect(['plan', 'tdbook', 'apptchange', 'quoteresult', 'leavereq', 'note'], q).not.toContain(parseLineCommand(q).type)
+  })
+  it('คำสั่งจริงยังทำงาน', () => {
+    expect(parseLineCommand('นัด มาลี พรุ่งนี้ 10 โมง').type).toBe('plan')
+    expect(parseLineCommand('ขอลาป่วย 28 ธ.ค.').type).toBe('leavereq')
+    expect(parseLineCommand('ขอลาพรุ่งนี้ได้ไหมครับ').type).toBe('leavereq')
+    expect(parseLineCommand('มาลีจองแล้ว').type).toBe('quoteresult')
+  })
+})

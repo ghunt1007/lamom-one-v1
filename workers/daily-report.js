@@ -2748,7 +2748,9 @@ export function parseLineCommand(text) {
     const lines = String(text || '').split(/\r?\n/).map(x => x.replace(/^\s*(?:[-•*·]|\d{1,2}[.)])\s*/, '').trim()).filter(Boolean)
     if (lines.length >= 2 && lines.length <= 15 && lines.filter(l => LINE_WRITE_TYPES.has(parseLineCommandRaw(l)?.type) || parseLineCommandRaw(l)?.type === 'temp').length >= 2) return { type: 'multicmd', lines }
   }
-  if (lineFillerCommand(r)) {
+  // (v1.0.3197) "นัด วันที่ 30 มีใคร" / "ส่งใบเสนอพรุ่งนี้ไหม" / "เลื่อนนัดวันที่ 30 กี่คน" = คำถาม (เดิมนัด/เลื่อนนัดให้ลูกค้าชื่อ "วันที่ 30")
+  const qTail = r && LINE_WRITE_TYPES.has(r.type) && !/\n/.test(String(text || '').trim()) && (/(?:มีใคร|ใครบ้าง|กี่คน|กี่ราย|กี่คัน|กี่ใบ|บ้าง|(?<!ได้\s*)(?:ไหม|มั้ย)|หรือเปล่า)\s*(?:ครับ|คะ|ค่ะ)?\s*[?？]?$/.test(String(text || '').trim()) || /^(?:วันที่|\d{1,2}\s*\/|ทีม\s)/.test(String(r.q || (r.type === 'note' && r.words && r.words[0]) || '').trim()))
+  if (qTail || lineFillerCommand(r)) {
     // (v1.0.3196) คำสั่งที่ชื่อลูกค้าเป็นคำถาม ("ส่งมอบ 30/12 มีใคร") → ลองตอบเป็นคำถามแทนการเงียบ
     const t = thaiMonthDates(String(text || '').trim())
     if (t.length <= 60 && !/\n/.test(t)) { let o = null; try { o = parseOpsSpec(normalizeQuery(t)) } catch { o = null } if (o?.kind && LINE_OPS[o.kind] && !LINE_OPS[o.kind].ownerOnly) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
