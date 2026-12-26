@@ -501,3 +501,15 @@ describe('v1.0.3206 รถเข้าศูนย์วันจันทร์
     expect(parseOpsSpec('รถเข้าศูนย์วันจันทร์มีใคร')).toMatchObject({ kind: 'service', day: 'dom', dom: t.getUTCDate(), mon: t.getUTCMonth() + 1 })
   })
 })
+
+describe('v1.0.3207 ใครลาเมื่อวาน / รถเข้าศูนย์เมื่อวาน', () => {
+  it('ตอบของเมื่อวาน', async () => {
+    const { parseOpsSpec, leaveAnswer, serviceAnswer } = await import('./opsQuestions.js')
+    expect(parseOpsSpec('ใครลาเมื่อวาน')).toMatchObject({ kind: 'leave', day: 'yesterday' })
+    expect(parseOpsSpec('รถเข้าศูนย์เมื่อวานมีใคร')).toMatchObject({ kind: 'service', day: 'yesterday' })
+    const lv = leaveAnswer([{ staff: 'วิภา', from: '2026-12-25', to: '2026-12-25', status: 'approved', type: 'sick' }], { today: '2026-12-26', day: 'yesterday' })
+    expect(lv.n).toBe(1); expect(lv.text).toContain('เมื่อวาน')
+    const sv = serviceAnswer([{ date: '2026-12-25', time: '09:00', customerName: 'มาลี', status: 'completed' }], [], { today: '2026-12-26', day: 'yesterday' })
+    expect(sv.text).toContain('25/12/2569'); expect(sv.text).toContain('มาลี')
+  })
+})
