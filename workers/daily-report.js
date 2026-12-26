@@ -2748,7 +2748,13 @@ export function parseLineCommand(text) {
     const lines = String(text || '').split(/\r?\n/).map(x => x.replace(/^\s*(?:[-•*·]|\d{1,2}[.)])\s*/, '').trim()).filter(Boolean)
     if (lines.length >= 2 && lines.length <= 15 && lines.filter(l => LINE_WRITE_TYPES.has(parseLineCommandRaw(l)?.type) || parseLineCommandRaw(l)?.type === 'temp').length >= 2) return { type: 'multicmd', lines }
   }
-  return lineFillerCommand(r) ? { type: 'none' } : r
+  if (lineFillerCommand(r)) {
+    // (v1.0.3196) คำสั่งที่ชื่อลูกค้าเป็นคำถาม ("ส่งมอบ 30/12 มีใคร") → ลองตอบเป็นคำถามแทนการเงียบ
+    const t = thaiMonthDates(String(text || '').trim())
+    if (t.length <= 60 && !/\n/.test(t)) { let o = null; try { o = parseOpsSpec(normalizeQuery(t)) } catch { o = null } if (o?.kind && LINE_OPS[o.kind] && !LINE_OPS[o.kind].ownerOnly) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
+    return { type: 'none' }
+  }
+  return r
 }
 function parseLineCommandRaw(text) {
   // (v1.0.1963) ตัดคำลงท้ายสุภาพ ("…ครับ" / "…ค่ะ") ก่อนแยกคำสั่ง — เดิม "ขอส่วนลด วิภา S07 20000 ครับ" ไม่เข้าใจ
@@ -3276,7 +3282,7 @@ function parseLineCommandRaw(text) {
       if (o?.kind === 'newcust' && ['today', 'yesterday'].includes(o.period) && !o.source) return { type: 'leads' }
       if (o?.kind === 'overdue') return { type: 'tasks' }
       // (v1.0.1661) ที่เหลือที่ LINE คำนวณเองได้ (ฟังก์ชันคำตอบเดียวกับ LAMI)
-      if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'leave' && !/ใคร|กี่|บ้าง|คนไหน|เยอะ|มาก/.test(t)) && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า|ปี/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
+      if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'leave' && !/ใคร|กี่|บ้าง|คนไหน|เยอะ|มาก/.test(t)) && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า|ปี|\d{1,2}\/\d{1,2}/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
     if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}), ...(o.no ? { no: o.no } : {}) }
     if (o?.kind === 'acc') return { type: 'acc', all: !!o.all, words: o.words || [] } // (v1.0.2722) ราคาของแต่ง

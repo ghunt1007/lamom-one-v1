@@ -423,4 +423,8 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     const { serviceAnswer } = await import('./opsQuestions.js')
     expect(serviceAnswer([{ customerName: 'มาลี', date: '2026-12-28', status: 'scheduled' }], [], { today: '2026-12-26', day: 'dom', dom: 28 }).text).toContain('มาลี')
   })
+  it('v1.0.3196 ส่งมอบ 30 ธ.ค. มีใคร → วันนั้น', () => {
+    expect(ask('ส่งมอบ 30 ธ.ค. มีใคร')).toMatchObject({ kind: 'delivery', day: 'dom', dom: 30, mon: 12 })
+    expect(ask('ทดลองขับ 2 มกราคม มีใคร')).toMatchObject({ kind: 'testdrive', day: 'dom', dom: 2, mon: 1 })
+  })
 })
