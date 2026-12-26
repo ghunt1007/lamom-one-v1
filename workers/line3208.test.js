@@ -18,3 +18,10 @@ describe('v1.0.3208 LINE', () => {
     expect(LINE_OPS.addonsales.run(d, { period: 'month', focus: 'acc' }, '2026-12-26').text).toContain('฿8,000')
   })
 })
+describe('v1.0.3209 LINE', () => {
+  it('route', () => {
+    expect(parseLineCommand('คาดการณ์ยอดเดือนหน้า')).toEqual({ type: 'dlvfc', next: true })
+    expect(parseLineCommand('รถส่งมอบแล้วยังไม่ได้เงินจากไฟแนนซ์')).toMatchObject({ type: 'finpay' })
+    expect(parseLineCommand('ทีมมีกี่คน')).toMatchObject({ kind: 'staffcount' })
+  })
+})
