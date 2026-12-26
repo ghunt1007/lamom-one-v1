@@ -34,3 +34,12 @@ describe('v1.0.3214 LINE', () => {
     expect(parseLineCommand('ลูกค้า hot เดือนนี้').type).not.toBe('none')
   })
 })
+describe('v1.0.3215 LINE', () => {
+  it('ทดลองขับ', () => {
+    expect(parseLineCommand('นัดทดลองขับวันเสาร์')).toMatchObject({ type: 'ops', kind: 'testdrive', spec: { day: 'wd', wd: 6 } })
+    expect(parseLineCommand('ทดลองขับแล้วจองกี่คน')).toMatchObject({ type: 'ops', kind: 'tdconv' })
+    expect(parseLineCommand('นัดทดลองขับมาลีวันเสาร์ 10 โมง')).toMatchObject({ type: 'tdbook', q: 'มาลี' })
+    const r = LINE_OPS.tdconv.run({ test_drives: [], bookings: [], customers: [] }, {}, '2026-12-26')
+    expect(typeof r.text).toBe('string')
+  })
+})
