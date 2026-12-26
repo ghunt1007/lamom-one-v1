@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { checkPost, endDates } from './postCheck.js'
+import { checkPost, endDates, postCheckAsk, postCheckReply } from './postCheck.js'
+import { parseLineCommand } from '../../workers/daily-report.js'
 
 const vehicles = [{ brand: 'ยี่ห้อ', model: 'Test X7 (2026)', price: 999000, year: 2026 }, { brand: 'ยี่ห้อ', model: 'Test X7 (2026)', price: 1099000, year: 2026 }]
 const programs = [
@@ -26,5 +27,19 @@ describe('ตรวจโพสต์ก่อนลงเพจ', () => {
   it('อ่านวันหมดเขต', () => {
     expect(endDates('ถึงวันที่ 15 มกราคม 2570', '2026-12-26')).toEqual(['2027-01-15'])
     expect(endDates('หมดเขต 5/1/70', '2026-12-26')).toEqual(['2027-01-05'])
+  })
+})
+
+describe('คำสั่งตรวจโพสต์', () => {
+  it('แยกข้อความโพสต์ออกมา รวมหลายบรรทัด', () => {
+    expect(postCheckAsk('ตรวจโพสต์ โปรแรง Test X7\nราคา 999,000')).toBe('โปรแรง Test X7\nราคา 999,000')
+    expect(postCheckAsk('เช็คแคปชั่น: Test X7 มาแล้ววันนี้')).toBe('Test X7 มาแล้ววันนี้')
+    expect(postCheckAsk('ตรวจโพสต์')).toBe('')
+    expect(postCheckAsk('โพสต์ล่าสุดเมื่อไหร่')).toBe('')
+    expect(parseLineCommand('ตรวจโพสต์ โปรแรง Test X7 ราคา 999,000')).toEqual({ type: 'postcheck', text: 'โปรแรง Test X7 ราคา 999,000' })
+  })
+  it('ข้อความตอบ', () => {
+    expect(postCheckReply([], '2026-12-26')).toContain('ไม่พบ')
+    expect(postCheckReply(['ก'], '2026-12-26')).toContain('พบ 1 จุด')
   })
 })

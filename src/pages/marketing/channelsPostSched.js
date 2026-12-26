@@ -120,12 +120,12 @@ export function createPostSched({ getDraft, getPages, rerender }) {
   return { html, buttonHtml, handleClick }
 }
 
-/** (v1.0.3230) คำเตือนก่อนโพสต์: ราคา/โปรในข้อความเทียบกับข้อมูลรถและแคมเปญ ณ วันที่จะโพสต์ (ดึงไม่ได้ = ไม่เตือน) */
+/** (v1.0.3230) คำเตือนก่อนโพสต์: ราคา/โปรในข้อความเทียบกับข้อมูลรถและแคมเปญ ณ วันที่จะโพสต์ (ดึงไม่ได้ = null) */
 export async function postWarnings(message, date) {
   try {
     const [{ listLive }, { getVehicles }, { checkPost }] = await Promise.all([import('../../core/db.js'), import('../../data/vehicleDatabase.js'), import('../../utils/postCheck.js')])
     const programs = await listLive('sales_programs', [], 'dateFrom', 'desc', 1000)
     return checkPost({ text: message, date, programs, vehicles: getVehicles() })
-  } catch { return [] }
+  } catch { return null }
 }
-export const warningsHtml = list => list.length ? `<div class="ch-note bad" role="alert">⚠️ ตรวจก่อนโพสต์<br>${list.map(w => '• ' + esc(w)).join('<br>')}</div>` : ''
+export const warningsHtml = list => !list ? '<div class="ch-note">ℹ️ ตอนนี้ตรวจราคา/โปรอัตโนมัติไม่ได้ — อ่านเทียบแคมเปญเองก่อนโพสต์</div>' : list.length ? `<div class="ch-note bad" role="alert">⚠️ ตรวจก่อนโพสต์<br>${list.map(w => '• ' + esc(w)).join('<br>')}</div>` : ''
