@@ -418,4 +418,9 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(normalizeQuery('ออกรถ ATTO 3 ใช้เงินเท่าไหร่')).toBe('ATTO 3 ผ่อนเดือนละเท่าไหร่')
     expect(normalizeQuery('ซื้อ SEAL ต้องใช้เงินเท่าไหร่')).toBe('SEAL ผ่อนเดือนละเท่าไหร่')
   })
+  it('v1.0.3195 นัดเข้าศูนย์วันที่ X', async () => {
+    expect(ask('นัดเข้าศูนย์วันที่ 28')).toMatchObject({ kind: 'service', day: 'dom', dom: 28 })
+    const { serviceAnswer } = await import('./opsQuestions.js')
+    expect(serviceAnswer([{ customerName: 'มาลี', date: '2026-12-28', status: 'scheduled' }], [], { today: '2026-12-26', day: 'dom', dom: 28 }).text).toContain('มาลี')
+  })
 })

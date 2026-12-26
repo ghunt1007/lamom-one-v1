@@ -155,9 +155,9 @@ export function owedAnswer(followups = [], { today = '' } = {}) {
 // (v1.0.3192) "ทดลองขับวันที่ 28" / "นัดเข้าโชว์รูม 30/12" → วันนั้น (เดิมตอบของวันนี้)
 export function parseOpsSpec(q) {
   const r = parseOpsSpecRaw(q) || (/^(?:มี)?(?:นัด)?ส่ง\s*มอบ(?:รถ)?\s*วันที่\s*\d{1,2}(?:\s*\/\s*\d{1,2})?\s*(?:มี)?\s*(?:ใคร|กี่คัน|คันไหน|อะไร)?\s*(?:บ้าง)?$/.test(String(q || '').trim()) ? { kind: 'delivery', day: 'today' } : null)
-  if (r && ['testdrive', 'showroom', 'delivery'].includes(r.kind) && (r.day || 'today') === 'today' && !r.model) {
+  if (r && ['testdrive', 'showroom', 'delivery', 'service'].includes(r.kind) && (r.day || 'today') === 'today' && !r.model && !r.parts && !r.slow) {
     const s = String(q || '')
-    const dm = s.match(/วันที่\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?/) || s.match(/(?:^|\s|ขับ|รูม|มอบ)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/)
+    const dm = s.match(/วันที่\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?/) || s.match(/(?:^|\s|ขับ|รูม|มอบ|ศูนย์)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/)
     if (dm && +dm[1] >= 1 && +dm[1] <= 31 && (!dm[2] || +dm[2] <= 12)) return { ...r, day: 'dom', dom: +dm[1], ...(dm[2] ? { mon: +dm[2] } : {}) }
   }
   return r
@@ -2360,7 +2360,7 @@ function lostAnswer0(customers, { today, prev = false }) {
 const APPT_DONE = ['cancelled', 'noshow']
 const JOB_OPEN = { waiting: '⏳ รอรับรถ', checkin: '🔑 รับรถแล้ว', diagnosing: '🔍 วินิจฉัย', inprogress: '🔧 กำลังซ่อม', waiting_parts: '📦 รออะไหล่', qc: '✅ QC', done: '🏁 เสร็จ รอส่งคืน' }
 // นัดเข้าศูนย์ของวัน + งานซ่อม (Job Card) ที่ยังไม่ส่งคืนลูกค้า แยกตามสถานะ
-export function serviceAnswer(appts, jobs, { today, day = 'today', parts = false, slow = false }) {
+export function serviceAnswer(appts, jobs, { today, day = 'today', parts = false, slow = false, dom = 0, mon = 0 }) {
   if (slow) { // (v1.0.3126) ระบบไม่มีวันนัดเสร็จ → นับวันตั้งแต่เปิดใบสั่งซ่อม เกิน 3 วันถือว่าช้า
     const ready = alive(jobs).filter(j => j.status === 'done').length
     const op = alive(jobs).filter(j => JOB_OPEN[j.status || 'waiting'] && j.status !== 'done').map(j => ({ j, n: ymd(j.createdAt) ? Math.max(0, Math.round((Date.parse(today) - Date.parse(ymd(j.createdAt))) / 86400000)) : null })).sort((a, b) => (b.n ?? -1) - (a.n ?? -1))
@@ -2388,7 +2388,7 @@ export function serviceAnswer(appts, jobs, { today, day = 'today', parts = false
       ...ap.filter(a => ymd(a.date) >= today).sort((a, b) => (ymd(a.date) + (a.time || '')).localeCompare(ymd(b.date) + (b.time || ''))).slice(0, MAX).map(a => `• ${dmy(ymd(a.date)).slice(0, 5)} ${a.time ? String(a.time).slice(0, 5) + ' ' : ''}${nm(a)}${a.plate ? ' · ' + a.plate : ''}`),
       open ? `🔧 งานซ่อมที่ยังไม่ส่งคืน ${open} งาน` : ''].filter(Boolean).join('\n') }
   }
-  const date = day === 'tomorrow' ? addDays(today, 1) : today
+  const date = day === 'tomorrow' ? addDays(today, 1) : day === 'dom' ? apptDate(today, { day, dom, mon }) : today
   const ap = alive(appts).filter(a => ymd(a.date) === date && !APPT_DONE.includes(a.status || ''))
     .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
   const open = alive(jobs).filter(j => JOB_OPEN[j.status || 'waiting'])
