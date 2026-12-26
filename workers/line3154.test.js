@@ -295,3 +295,15 @@ describe('v1.0.3197 LINE คำถามที่ขึ้นต้นด้ว�
     expect(parseLineCommand('มาลีจองแล้ว').type).toBe('quoteresult')
   })
 })
+
+describe('v1.0.3198 LINE ถามสี/รถเทิร์นของลูกค้า ไม่บันทึกค่า "ยัง"', () => {
+  it('เป็นคำถาม', () => {
+    expect(parseLineCommand('มาลีเลือกสียัง')).toEqual({ type: 'find', q: 'มาลี', ask: 'car' })
+    expect(parseLineCommand('คุณมาลี เทิร์นหรือยัง')).toEqual({ type: 'find', q: 'มาลี', ask: 'old' })
+    expect(parseLineCommand('มาลีเทิร์นได้ยัง').type).toBe('find')
+  })
+  it('คำสั่งจริงยังทำงาน', () => {
+    expect(parseLineCommand('มาลีเลือกสีขาว').type).toBe('setpref')
+    expect(parseLineCommand('มาลีเทิร์น city 2018').type).toBe('tradeinadd')
+  })
+})
