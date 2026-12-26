@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { parseOpsSpec, bodyWord, bodyOfModelFn, leadModelAnswer, testDriveAnswer } from './opsQuestions.js'
 import { normalizeQuery } from './queryNormalize.js'
+import { deliveryAnswer as oqDelivery } from './opsQuestions.js'
 import { parseQuoteSpec } from './quoteQuestions.js'
 import { VEHICLES } from '../data/vehicleList.js'
 
@@ -406,5 +407,11 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     const rows = [{ customerName: 'มาลี', date: '2026-12-28', status: 'scheduled', time: '10:00' }]
     expect(testDriveAnswer(rows, { today: '2026-12-26', day: 'dom', dom: 28 }).n).toBe(1)
     expect(testDriveAnswer(rows, { today: '2026-12-26', day: 'today' }).n).toBe(0)
+  })
+  it('v1.0.3193 ส่งมอบวันที่ X → วันนั้น', () => {
+    expect(ask('ส่งมอบวันที่ 30')).toMatchObject({ kind: 'delivery', day: 'dom', dom: 30 })
+    expect(ask('ส่งมอบ 30/12 มีใคร')).toMatchObject({ kind: 'delivery', day: 'dom', dom: 30, mon: 12 })
+    const bks = [{ customerName: 'มาลี', deliveryDate: '2026-12-30', status: 'รอส่งมอบ' }]
+    expect(oqDelivery(bks, { today: '2026-12-26', day: 'dom', dom: 30 }).n).toBe(1)
   })
 })

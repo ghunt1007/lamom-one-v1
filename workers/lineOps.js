@@ -61,7 +61,7 @@ export const LINE_OPS = {
   // (v1.0.2131) + อัตราผ่านจากใบยื่นไฟแนนซ์ในแอป
   finbank: { cols: { ...B, finance_applications: null }, run: (d, o, today) => { const r = oq.finBankAnswer(d.bookings, { today }); const x = finBankRateLines(d.finance_applications, today); if (!x.length) return r; return { n: (r.n || 0) + 1, text: (r.n ? r.text + '\n\n' : '') + x.join('\n') } } },
   bookday: { cols: B, run: (d, o, today) => oq.bookDayAnswer(d.bookings, { today, day: o.day }) },
-  delivery: { cols: B, run: (d, o, today) => oq.deliveryAnswer(d.bookings, { today, day: o.day, wd: o.wd, next: o.next }) },
+  delivery: { cols: B, run: (d, o, today) => oq.deliveryAnswer(d.bookings, { today, day: o.day, wd: o.wd, next: o.next, dom: o.dom, mon: o.mon }) },
   income: { cols: B, run: (d, o, today) => oq.incomeMissingAnswer(d.bookings, { today }) },
   downavg: { cols: B, run: (d, o, today) => oq.downAvgAnswer(d.bookings, { today }) },
   anniv: { cols: { ...B, ...C }, run: (d, o, today, ctx) => oq.annivAnswer(d.bookings, { today, plus: o.plus || 0, range: o.range, asked: ctx.q, nextMonth: !!o.nextMonth, customers: (d.customers || []).filter(c => ctx.mine(c, 'assignedTo')) }) },
