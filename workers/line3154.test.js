@@ -335,3 +335,9 @@ describe('v1.0.3201 LINE คำเรียก/คำลงท้าย', () => 
     expect(parseLineCommand('รบกวนเบิกค่าน้ำมัน 500').type).toBe('claimreq')
   })
 })
+
+describe('v1.0.3204 LINE นัด วันที่ 30 มีใคร', () => {
+  it('เป็นคำถามนัดของวันนั้น', () => {
+    expect(parseLineCommand('นัด วันที่ 30 มีใคร')).toMatchObject({ type: 'ops', kind: 'apptday', spec: { day: 'dom', dom: 30 } })
+  })
+})

@@ -472,3 +472,15 @@ describe('v1.0.3203 LAMI สถานะ/คำถามลูกค้า', () 
     expect(normalizeQuery('มาลีเลือกสียัง')).toBe('มาลีเลือกสีอะไร')
   })
 })
+
+describe('v1.0.3204 นัดตามวันที่', () => {
+  it('"นัด วันที่ 30 มีใคร" = นัดของวันนั้น', async () => {
+    const { parseOpsSpec, apptDayAnswer } = await import('./opsQuestions.js')
+    expect(parseOpsSpec('นัด วันที่ 30 มีใคร')).toMatchObject({ kind: 'apptday', day: 'dom', dom: 30 })
+    expect(parseOpsSpec('นัด 30 ธ.ค. มีใคร')).toMatchObject({ kind: 'apptday', day: 'dom', dom: 30, mon: 12 })
+    const r = apptDayAnswer([{ date: '2026-12-30', time: '10:00', customerName: 'มาลี', status: 'scheduled' }, { date: '2026-12-26', time: '10:00', customerName: 'วิภา', status: 'scheduled' }], [], { today: '2026-12-26', day: 'dom', dom: 30, mon: 12 })
+    expect(r.n).toBe(1)
+    expect(r.text).toContain('30/12/2569')
+    expect(apptDayAnswer([], [], { today: '2026-12-26', day: 'dom', dom: 30 }).text).toContain('วันที่ 30/12/2569')
+  })
+})

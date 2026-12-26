@@ -160,10 +160,10 @@ export function parseOpsSpec(q) {
   // (v1.0.3203) "มาลีไม่ทดลองขับ" / "มาลียังไม่ได้ทดลองขับ" = สถานะของมาลี ไม่ใช่ถามนัดทดลองขับวันนี้
   { const m = String(q).trim().match(/^(?:คุณ)?([ก-๙]{2,15}?)\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:ทดลองขับ|ลองขับ|ตัดสินใจ)$/)
     if (m && !/^(?:ลูกค้า|ใคร|ทีม|เซลส์|คน|ฉัน|ผม|หนู|เรา|ทุกคน|พวก|รายชื่อ|รายการ)/.test(m[1])) return null }
-  const r = parseOpsSpecRaw(q) || (/^(?:มี)?(?:นัด)?ส่ง\s*มอบ(?:รถ)?\s*วันที่\s*\d{1,2}(?:\s*\/\s*\d{1,2})?\s*(?:มี)?\s*(?:ใคร|กี่คัน|คันไหน|อะไร)?\s*(?:บ้าง)?$/.test(String(q || '').trim()) ? { kind: 'delivery', day: 'today' } : null)
-  if (r && ['testdrive', 'showroom', 'delivery', 'service'].includes(r.kind) && (r.day || 'today') === 'today' && !r.model && !r.parts && !r.slow) {
+  const r = parseOpsSpecRaw(q) || (/^(?:มี)?(?:นัด)?ส่ง\s*มอบ(?:รถ)?\s*วันที่\s*\d{1,2}(?:\s*\/\s*\d{1,2})?\s*(?:มี)?\s*(?:ใคร|กี่คัน|คันไหน|อะไร)?\s*(?:บ้าง)?$/.test(String(q || '').trim()) ? { kind: 'delivery', day: 'today' } : /^(?:มี)?\s*นัด\s*(?:ลูกค้า)?\s*(?:วันที่\s*\d{1,2}(?:\s*\/\s*\d{1,2})?|\d{1,2}\s*\/\s*\d{1,2})\s*(?:มี)?\s*(?:ใคร|กี่(?:คน|ราย|นัด)?|อะไร)?\s*(?:บ้าง)?$/.test(String(q || '').trim()) ? { kind: 'apptday', day: 'today' } : null) // (v1.0.3204) + "นัด วันที่ 30 มีใคร" / "นัด 30/12 มีใคร"
+  if (r && ['testdrive', 'showroom', 'delivery', 'service', 'apptday'].includes(r.kind) && (r.day || 'today') === 'today' && !r.model && !r.parts && !r.slow && !r.who) {
     const s = qd
-    const dm = s.match(/วันที่\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?/) || s.match(/(?:^|\s|ขับ|รูม|มอบ|ศูนย์)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/)
+    const dm = s.match(/วันที่\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?/) || s.match(/(?:^|\s|ขับ|รูม|มอบ|ศูนย์|นัด)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/)
     if (dm && +dm[1] >= 1 && +dm[1] <= 31 && (!dm[2] || +dm[2] <= 12)) return { ...r, day: 'dom', dom: +dm[1], ...(dm[2] ? { mon: +dm[2] } : {}) }
   }
   return r
@@ -1230,16 +1230,16 @@ export function custApptAnswer(who, { customers, followups, appointments, test_d
 }
 
 // (v1.0.1126) นัดลูกค้าของวัน: นัดเข้าโชว์รูม + นัดทดลองขับ รวมกัน เรียงตามเวลา
-export function apptDayAnswer(appts, drives, { today, day = 'today', wd = -1, next = false, fuDue = 0, seller = '' }) {
-  const date = apptDate(today, { day, wd, next })
+export function apptDayAnswer(appts, drives, { today, day = 'today', wd = -1, next = false, dom = 0, mon = 0, fuDue = 0, seller = '' }) {
+  const date = apptDate(today, { day, wd, next, dom, mon })
   const dw = (day === 'wd' ? dayWord(day, wd) + (date === today ? 'นี้ (วันนี้)' : '') : dayWord(day))
   const sw = seller ? ` · 👤 ${seller}` : ''
   const rows = [
     ...alive(appts).filter(a => ymd(a.date) === date && ['scheduled', 'confirmed', ''].includes(a.status || '')).map(a => ({ t: String(a.time || '').slice(0, 5), name: nm(a), what: '🏬 ' + (a.purpose || 'เข้าโชว์รูม'), staff: a.salesperson, phone: a.phone })),
     ...alive(drives).filter(t => ymd(t.date) === date && !['cancelled', 'canceled', 'no_show', 'noshow', 'completed', 'done'].includes(t.status)).map(t => ({ t: String(t.time || '').slice(0, 5), name: nm(t), what: '🚗 ทดลองขับ' + (t.model ? ' ' + t.model : ''), staff: t.staff, phone: t.phone })),
   ].sort((a, b) => (a.t || '99').localeCompare(b.t || '99'))
-  const fu = fuDue ? `📞 นัดโทรติดตาม${date === today ? 'วันนี้' : dw}อีก ${fuDue} ราย — ถาม "${day === 'tomorrow' ? 'พรุ่งนี้ต้องตามใครบ้าง' : 'วันนี้ควรโทรหาใคร'}"` : ''
-  if (!rows.length) return { n: 0, text: [`📅 ${dw} (${dmy(date)})${sw} ไม่มีนัดลูกค้าเข้าโชว์รูมหรือทดลองขับ`, fu].filter(Boolean).join('\n') }
+  const fu = fuDue ? `📞 นัดโทรติดตาม${date === today ? 'วันนี้' : day === 'dom' ? `วันที่ ${dmy(date)} ` : dw}อีก ${fuDue} ราย — ถาม "${day === 'tomorrow' ? 'พรุ่งนี้ต้องตามใครบ้าง' : 'วันนี้ควรโทรหาใคร'}"` : ''
+  if (!rows.length) return { n: 0, text: [`📅 ${day === 'dom' ? `วันที่ ${dmy(date)}` : `${dw} (${dmy(date)})`}${sw} ไม่มีนัดลูกค้าเข้าโชว์รูมหรือทดลองขับ`, fu].filter(Boolean).join('\n') }
   return { n: rows.length, text: [`📅 นัดลูกค้า${dw} ${dmy(date)}${sw} — ${rows.length} นัด`,
     ...rows.slice(0, MAX).map(r => `• ${r.t ? r.t + ' ' : ''}${r.name} · ${r.what}${r.staff ? ' · 👤 ' + r.staff : ''}${r.phone ? ' · 📞 ' + r.phone : ''}`), ...more(rows.length), fu].filter(Boolean).join('\n') }
 }
