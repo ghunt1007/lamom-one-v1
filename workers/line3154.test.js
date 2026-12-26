@@ -199,7 +199,7 @@ describe('v1.0.3173 LINE คำถามไม่กลายเป็นคำ�
 describe('v1.0.3174 LINE คำสั่งบันทึกที่ไม่มีชื่อจริง = ไม่ทำอะไร', () => {
   it('คำถาม/คำรวม แทนชื่อ', () => {
     for (const q of ['ขอลาวันนี้กี่ราย', 'ขอลาพรุ่งนี้ยัง', 'เตือนพรุ่งนี้ยัง', 'ส่งใบเสนอวันนี้แล้ว', 'ยื่นไฟแนนซ์เดือนนี้', 'ทีมเลื่อนนัดพรุ่งนี้', 'เซลส์โทรแล้ว', 'ลีดที่เทิร์นแล้ว', 'ส่งมอบวันนี้ยัง'])
-      expect(parseLineCommand(q).type, q).toBe('none')
+      expect(parseLineCommand(q).type, q).toMatch(/^(?:none|ops)$/) // (v1.0.3196) ไม่บันทึก — ตอบเป็นคำถามได้ถ้าเข้าใจ
   })
   it('คำสั่งจริงยังทำงาน', () => {
     expect(parseLineCommand('ขอลาพรุ่งนี้')).toMatchObject({ type: 'leavereq' })
@@ -277,5 +277,8 @@ describe('v1.0.3178 LINE โทรแล้วอะไร / เทิร์น�
     expect(parseLineCommand('ขอลาพักร้อน 2-3 ม.ค.')).toMatchObject({ type: 'leavereq', days: 2, leaveType: 'annual' })
     expect(parseLineCommand('ขอลากิจ วันที่ 5 ม.ค.')).toMatchObject({ type: 'leavereq', days: 1 })
     expect(parseLineCommand('ส่งมอบเดือน ธ.ค. กี่คัน').type).toBe('dlvmonth')
+  })
+  it('v1.0.3196 LINE ส่งมอบ 30 ธ.ค. มีใคร', () => {
+    expect(parseLineCommand('ส่งมอบ 30 ธ.ค. มีใคร')).toMatchObject({ type: 'ops', kind: 'delivery', spec: { day: 'dom', dom: 30, mon: 12 } })
   })
 })
