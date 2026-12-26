@@ -414,6 +414,10 @@ function parseOpsSpecBase(q) {
   // (v1.0.1118) "วันนี้ฉันโทรไปกี่คนแล้ว" / "เมื่อวานโทรไปกี่สาย" / "ทีมโทรไปกี่สายวันนี้" → นับจากบันทึกผลการโทรในแอป
   if (has(s, /โทร\s*(?:ไป|ออก)?\s*(?:หา)?\s*(?:ลูกค้า)?\s*(?:ไป|ได้)?\s*(?:แล้ว)?\s*กี่\s*(?:สาย|คน|ครั้ง|ราย)|ยอดโทร|จำนวนสาย|โทรไปแล้วกี่|(?:ใคร|คนไหน)\s*โทร\s*(?:ออก|หา)?\s*(?:ลูกค้า)?\s*(?:เยอะ|มาก|น้อย|บ่อย)|(?:ใคร|เซลส์|เซล|คนไหน)\s*(?:คนไหน)?\s*ยังไม่(?:ได้)?\s*โทร(?:\s*(?:เลย|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้))*$/) && !has(s, /ควร|ต้อง|นัด|ค่าโทร/))
     return { kind: 'calls', day: /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : /เดือนนี้/.test(s) ? 'month' : 'today', team: has(s, /ทีม|แต่ละคน|รายคน|ใครโทร|เซลส์|ใคร|คนไหน/) }
+  // (v1.0.3208) "มัดจำรวมเดือนนี้" / "ยอดเงินจองเดือนที่แล้ว" → เงินจองของใบที่จองในเดือนนั้น (เดิมไปถาม AI)
+  if (/^(?:ยอด)?\s*(?:เงิน)?\s*(?:มัดจำ|จอง)\s*(?:รวม|ทั้งหมด)?\s*(?:ของ)?\s*(เดือนนี้|เดือนที่แล้ว|เดือนก่อน)\s*(?:รวม|ทั้งหมด)?\s*(?:ได้)?\s*(?:เท่าไหร่|เท่าไร|กี่บาท)?$/.test(s) && /มัดจำ|เงินจอง|ยอดจอง\s*เงิน/.test(s)) return { kind: 'deposits', month: /ที่แล้ว|ก่อน/.test(s) ? 'prev' : 'this' }
+  // (v1.0.3208) "ของแต่งขายได้เท่าไหร่เดือนนี้" / "ยอดขายประกันเดือนนี้" → ยอดของแต่ง+ประกันในใบจองเดือนนั้น
+  if (/(?:ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)?|ประกัน(?:ภัย)?)/.test(s) && /ขาย\s*(?:ได้)?|ยอดขาย|รายได้/.test(s) && /เดือน(?:นี้|ที่แล้ว|ก่อน)|ปีนี้|เท่าไ|กี่บาท|รวม/.test(s) && !/ราคา|แถม|ฟรี|ใกล้หมด|หมดอายุ|ต่อ(?:อายุ)?|ชั้น/.test(s)) return { kind: 'addonsales', period: /ที่แล้ว|ก่อน/.test(s) ? 'prev' : /ปีนี้/.test(s) ? 'year' : 'month', focus: /ของแต่ง|อุปกรณ์/.test(s) && !/ประกัน/.test(s) ? 'acc' : /ประกัน/.test(s) && !/ของแต่ง|อุปกรณ์/.test(s) ? 'ins' : '' }
   // (v1.0.1515) "ยอดเงินจองรวมที่ถืออยู่" / "เงินมัดจำที่ร้านถืออยู่เท่าไหร่" → เงินจองของใบที่ยังเปิด + ที่รอคืน
   if (has(s, /(?:เงิน|ยอด)\s*(?:เงิน)?\s*(?:จอง|มัดจำ)/) && has(s, /รวม|ทั้งหมด|ถือ|เก็บ|เท่าไ|กี่บาท/) && !has(s, /คืน|ยังไม่|ไม่มี|ใบไหน|ใคร|เดือน(?:นี้|ก่อน)|ขั้นต่ำ|อย่างน้อย|ต้อง(?:จ่าย|วาง)/)) return { kind: 'deposits' }
   // (v1.0.1512) "ลูกค้า VIP มีใครบ้าง" → เกณฑ์เดียวกับหน้า VIP Club (ยอดซื้อรวม ≥ 800,000)
@@ -1035,8 +1039,9 @@ export function finBankAnswer(bookings, { today, months = 6 }) {
 
 const STAGE_L = { lead: '🧲 Lead', pp: '📇 Prospect', booked: '📝 จองแล้ว', booking: '📝 จองแล้ว', delivered: '✅ ส่งมอบแล้ว' }
 // (v1.0.1515) เงินจองที่ร้านถืออยู่ = ใบจองที่ยังไม่ส่งมอบ/ไม่ถอน (ยอดเงินจองที่กรอกไว้) + ใบถอนที่ยังรอคืนเงิน
-export function depositsAnswer(bookings) {
+export function depositsAnswer(bookings, { today = '', month = '' } = {}) {
   const live = alive(bookings)
+  if (month && today) return depositsMonthAnswer(live, { today, month })
   const open = live.filter(b => !CANCEL.test(b.status || '') && !isDelivered(b))
   const withDep = open.filter(b => Number(b.bookingDeposit) > 0)
   const held = withDep.reduce((a, b) => a + Number(b.bookingDeposit), 0)
@@ -1046,6 +1051,58 @@ export function depositsAnswer(bookings) {
   return { n: withDep.length, text: [`💵 เงินจองที่ร้านถืออยู่ ${thb(held + waitAmt)}`,
     `📝 ใบจองที่ยังไม่ส่งมอบ ${open.length} ใบ · มียอดเงินจอง ${withDep.length} ใบ รวม ${thb(held)}${open.length > withDep.length ? ` · ยังไม่กรอกยอด ${open.length - withDep.length} ใบ` : ''}`,
     wait.length ? `↩️ ถอนจองรอคืนเงิน ${wait.length} ใบ รวม ${thb(waitAmt)} — ถาม "ใครรอคืนเงินจอง"` : '✅ ไม่มีใบถอนที่รอคืนเงิน'].join('\n') }
+}
+
+// (v1.0.3208) เงินจองของใบที่ "จอง" ในเดือนนี้/เดือนก่อน (ไม่นับใบที่ถอนแล้ว) + เทียบเดือนก่อนช่วงเดียวกัน
+const ymShift = (ym, k) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + k, 1)); return d.toISOString().slice(0, 7) }
+function depositsMonthAnswer(live, { today, month }) {
+  const ym = month === 'prev' ? ymShift(today.slice(0, 7), -1) : today.slice(0, 7)
+  const label = month === 'prev' ? 'เดือนก่อน' : 'เดือนนี้'
+  const inMonth = (b, m, upto) => { const d = String(b.bookingDate || '').slice(0, 10); return d.slice(0, 7) === m && (!upto || d.slice(8) <= upto) }
+  const rows = live.filter(b => inMonth(b, ym))
+  const kept = rows.filter(b => !CANCEL.test(b.status || ''))
+  const dep = b => Number(b.bookingDeposit) || 0
+  const sum = l => l.reduce((a, b) => a + dep(b), 0)
+  const withDep = kept.filter(b => dep(b) > 0)
+  const span = `${thMonthLabel(ym)}`
+  if (!rows.length) return { n: 0, text: `💵 ${label} (${span}) ยังไม่มีใบจอง จึงยังไม่มีเงินจอง` + (month === 'prev' ? '' : '\n\n' + depositsMonthAnswer(live, { today, month: 'prev' }).text) }
+  if (!withDep.length) return { n: 0, text: `💵 ใบจอง${label} ${kept.length} ใบ ยังไม่ได้กรอกยอดเงินจอง — ใส่ "เงินจอง" ใน Sheet แล้วซิงก์` }
+  const cancelled = rows.filter(b => CANCEL.test(b.status || ''))
+  const by = {}; withDep.forEach(b => { const k = (b.salesName || 'ไม่ระบุเซลส์').trim(); (by[k] ||= { n: 0, amt: 0 }); by[k].n++; by[k].amt += dep(b) })
+  const prevYm = ymShift(ym, -1), upto = month === 'prev' ? '' : today.slice(8, 10)
+  const prevKept = live.filter(b => inMonth(b, prevYm, upto) && !CANCEL.test(b.status || ''))
+  const prevAmt = sum(prevKept)
+  return { n: withDep.length, text: [`💵 เงินจอง${label} (${span}) ${thb(sum(withDep))} · ${withDep.length} ใบ${kept.length > withDep.length ? ` · ยังไม่กรอกยอด ${kept.length - withDep.length} ใบ` : ''}`,
+    prevAmt ? `📊 เดือนก่อน${upto ? 'ช่วงเดียวกัน' : ''} ${thb(prevAmt)} (${sum(withDep) >= prevAmt ? '▲' : '▼'}${thb(Math.abs(sum(withDep) - prevAmt))})` : '',
+    cancelled.length ? `↩️ ถอนไปแล้ว ${cancelled.length} ใบ (ไม่นับ) — ถาม "ใครรอคืนเงินจอง"` : '',
+    Object.keys(by).length > 1 ? '' : null,
+    ...(Object.keys(by).length > 1 ? Object.entries(by).sort((a, b) => b[1].amt - a[1].amt).slice(0, 8).map(([k, v]) => `• ${k}: ${v.n} ใบ · ${thb(v.amt)}`) : []),
+    '💡 เงินจองที่ร้านถืออยู่ทั้งหมด ถาม "เงินจองรวมที่ถืออยู่"'].filter(x => x !== '' && x !== null).join('\n') }
+}
+const MONTH_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+const thMonthLabel = ym => `${MONTH_TH[+ym.slice(5, 7) - 1]} ${+ym.slice(0, 4) + 543}`
+
+// (v1.0.3208) ยอดขายของแต่ง/ประกันในใบจอง (ไม่นับที่ถอน) ตามวันจอง
+export function addonSalesAnswer(bookings, { today, period = 'month', focus = '' }) {
+  const live = alive(bookings).filter(b => !CANCEL.test(b.status || ''))
+  const ym = today.slice(0, 7)
+  const [test, label] = period === 'prev' ? [d => d.slice(0, 7) === ymShift(ym, -1), `เดือนก่อน (${thMonthLabel(ymShift(ym, -1))})`]
+    : period === 'year' ? [d => d.slice(0, 4) === today.slice(0, 4) && d <= today, `ปีนี้ (${+today.slice(0, 4) + 543})`]
+    : [d => d.slice(0, 7) === ym && d <= today, `เดือนนี้ (${thMonthLabel(ym)})`]
+  const rows = live.filter(b => test(String(b.bookingDate || '').slice(0, 10)))
+  const acc = b => Number(b.accessoryAmount) || 0, ins = b => Number(b.insuranceAmount) || 0
+  const pick = b => focus === 'acc' ? acc(b) : focus === 'ins' ? ins(b) : acc(b) + ins(b)
+  const name = focus === 'acc' ? 'ของแต่ง' : focus === 'ins' ? 'ประกัน' : 'ของแต่ง + ประกัน'
+  if (!rows.length) return { n: 0, text: `🧩 ${label} ยังไม่มีใบจอง จึงยังไม่มียอดขาย${name}` + (period === 'month' ? '\n\n' + addonSalesAnswer(bookings, { today, period: 'prev', focus }).text : '') }
+  const hit = rows.filter(b => pick(b) > 0)
+  if (!hit.length) return { n: 0, text: `🧩 ใบจอง${label} ${rows.length} ใบ ยังไม่มียอดขาย${name} — ติ๊กในใบจอง ส่วน "🛡 สินค้า F&I" แล้วระบบรวมให้` }
+  const tot = l => l.reduce((a, b) => a + pick(b), 0)
+  const by = {}; hit.forEach(b => { const k = (b.salesName || 'ไม่ระบุเซลส์').trim(); (by[k] ||= { n: 0, amt: 0 }); by[k].n++; by[k].amt += pick(b) })
+  return { n: hit.length, text: [`🧩 ยอดขาย${name} ${label} ${thb(tot(hit))}`,
+    focus ? '' : `🛠 ของแต่ง ${thb(rows.reduce((a, b) => a + acc(b), 0))} · 🛡 ประกัน ${thb(rows.reduce((a, b) => a + ins(b), 0))}`,
+    `📝 ขายได้ ${hit.length} จาก ${rows.length} ใบจอง (${Math.round(hit.length / rows.length * 100)}%) · เฉลี่ย ${thb(Math.round(tot(hit) / hit.length))}/คันที่ซื้อ`,
+    ...Object.entries(by).sort((a, b) => b[1].amt - a[1].amt).slice(0, 8).map(([k, v]) => `• ${k}: ${v.n} คัน · ${thb(v.amt)}`),
+    hit.length < rows.length ? `💡 อีก ${rows.length - hit.length} ใบจองยังไม่ได้ขาย${name} — เสนอก่อนวันส่งมอบ` : ''].filter(Boolean).join('\n') }
 }
 
 // (v1.0.1514) อันดับรุ่นที่ทดลองขับ (ไม่นับนัดที่ยกเลิก/ไม่มา และนัดในอนาคต)
@@ -1529,7 +1586,7 @@ export function plateNotifyAnswer(bookings, { today, days = 180 }) {
 const ACC_WORDS = /ของแต่ง|อุปกรณ์เสริม|อุปกรณ์ตกแต่ง|ฟิล์ม|เคลือบแก้ว|เคลือบเซรามิก|ceramic|wall\s*charger|ที่ชาร์จ|สายชาร์จ|พรม|ถาดท้าย|กล้องหน้า|กล้องติดรถ|แผ่นยาง|กันรอย/i
 export function accQuestion(q) {
   const s = String(q || '').trim()
-  if (!ACC_WORDS.test(s) || /แถม|โปร|ฟรี|แคมเปญ|ส่วนลด/.test(s)) return null
+  if (!ACC_WORDS.test(s) || /แถม|โปร|ฟรี|แคมเปญ|ส่วนลด|ขาย\s*ได้|ยอดขาย/.test(s)) return null // (v1.0.3208) "ของแต่งขายได้เท่าไหร่" = ยอดขาย (addonsales)
   const all = /(?:ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)).{0,12}(?:มีอะไร|ทั้งหมด|รายการ|อะไรบ้าง)|(?:มีอะไร|อะไรบ้าง).{0,12}(?:ของแต่ง|อุปกรณ์)/.test(s)
   if (!all && !/ราคา|กี่บาท|เท่าไห?ร่|เท่าไร|ค่า(?:ติด|ฟิล์ม|เคลือบ)/.test(s)) return null
   const words = s.replace(/ราคา|กี่บาท|เท่าไห?ร่|เท่าไร|ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)?|มีอะไรบ้าง|อะไรบ้าง|มีอะไร|ทั้งหมด|รายการ|ครับ|ค่ะ|คะ|หน่อย|ขอ|บอก|ดู|ของ|ตัว|ชุด|ติดตั้ง|\?/gi, ' ').split(/\s+/).filter(w => w.length >= 2)
@@ -2713,6 +2770,7 @@ export const OPS_LINKS = {
   vip: { path: '/crm/vip', label: '👑 เปิดหน้า VIP Club' },
   tdmodel: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   deposits: { path: '/finance/refund', label: '💵 เปิดหน้าคืนเงิน' },
+  addonsales: { path: '/crm/bookings', label: '📝 เปิดใบจอง' },
   daysum: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   findraft: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' },
   finsent: { path: '/finance/application', label: '🏦 เปิดหน้ายื่นไฟแนนซ์' },
@@ -2859,7 +2917,7 @@ export const OPS_LINKS = {
 }
 
 export function opsFollowUps(spec) {
-  const all = { journeyslow: 'รถเตรียมส่งมอบถึงขั้นไหนแล้ว', allocage: 'รถเตรียมส่งมอบถึงขั้นไหนแล้ว', prep: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', aftersales: 'ใครให้คะแนนต่ำ', payroll: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', mylink: 'ลีดใหม่วันนี้กี่คน', latemonth: 'ใครลาวันนี้', downavg: 'ไฟแนนซ์ไหนอนุมัติเยอะสุด', repeat: 'ใครครบรอบซื้อรถเดือนนี้', sboard: 'เดือนนี้จะส่งมอบได้กี่คัน', dlvfc: 'ใบจองไหนค้างนานสุด', aiteam: 'วันนี้มีอะไรบ้าง', nomodel: 'ลูกค้าคนไหนยังไม่ได้ใส่เบอร์', apptday: 'วันนี้ควรโทรหาใคร', petty: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', jobready: 'งานซ่อมค้างอยู่กี่งาน', noservice: 'รถคันไหนถึงรอบเช็คระยะเดือนนี้', metachat: 'มีลูกค้าทัก LINE รอตอบไหม', approvals: 'ใครลาวันนี้', staffcount: 'ใครมาสายวันนี้', recall: 'งานซ่อมค้างอยู่กี่งาน', servicetop: 'งานซ่อมค้างอยู่กี่งาน', calls: 'วันนี้ควรโทรหาใคร', mktspend: 'ลีดจากบูธเดือนนี้กี่คน', dup: 'ลูกค้าคนไหนยังไม่ได้ใส่เบอร์', debt: 'เงินสดย่อยเหลือเท่าไหร่', refund: 'มีใครถอนจองบ้าง', floorplan: 'รถค้างสต็อกนานมีคันไหน', late: 'ใครลาวันนี้', arrived: 'รถรุ่นไหนเหลือน้อย', plate: 'ลูกค้าที่ส่งมอบเดือนนี้', csat: 'เรื่องร้องเรียนค้างอยู่ไหม', expense: 'กำไรเดือนนี้เท่าไหร่', profit: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', leave: 'วันนี้มีอะไรบ้าง', incoming: 'รถรุ่นไหนเหลือน้อย', lowstock: 'คาดการณ์สั่งรถเดือนหน้า', forecast: 'ต้องสั่งรถรุ่นอะไรสีอะไรบ้าง', waiteta: 'รถว่างคันไหนให้ใคร', noanswer: 'ลูกค้า hot ที่ยังไม่มีนัด', hotbyseller: 'ลูกค้า hot มีใครบ้าง', pdi: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', stale: 'ลูกค้าคนไหนยังไม่ได้ทดลองขับ', tradein: 'ใครรอไฟแนนซ์', closerate: 'ลูกค้าใหม่เดือนนี้กี่คน', noquote: 'ใบเสนอราคาค้างอยู่กี่ใบ', bookmodel: 'รถรุ่นไหนขายดีสุดเดือนนี้', notd: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', claim: 'งานซ่อมค้างอยู่กี่งาน', parts: 'รถรออะไหล่มีคันไหน', servicerev: 'พรุ่งนี้มีรถเข้าศูนย์กี่คัน', svcfc: 'รถคันไหนถึงรอบเช็คระยะเดือนนี้', yesterday: 'วันนี้มีอะไรบ้าง', weeksum: 'ยอดเดือนนี้เป็นไง', custbyseller: 'ลูกค้า hot มีใครบ้าง', vip: 'ใครครบรอบซื้อรถเดือนนี้', tdmodel: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', deposits: 'มีใครถอนจองบ้าง', daysum: 'ยอดเดือนนี้เป็นไง', upgrade: 'ใครครบรอบซื้อรถเดือนนี้', referask: 'ใครครบรอบซื้อรถเดือนนี้', eventbest: 'ลีดจากบูธเดือนนี้กี่คน', campaignbest: 'โปรเดือนนี้มีอะไรบ้าง', leadspeed: 'ลีดที่ยังไม่มีใครโทร', delivered: 'ใครครบรอบซื้อรถเดือนนี้', mycust: 'ลูกค้า hot มีใครบ้าง', nophone: 'ลูกค้าที่ยังไม่มีผู้ดูแล', topscore: 'วันนี้ควรโทรหาใคร', withdrawn: 'ยอดเดือนนี้เป็นไง', finbank: 'ใครรอไฟแนนซ์', noshow: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', nobookseller: 'ทีมวันนี้เป็นไง', bookday: 'ยอดเดือนนี้เป็นไง', tdnobook: 'ลูกค้า hot มีใครบ้าง', tdconv: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', fcall: 'เดือนนี้จะส่งมอบได้กี่คัน', calltime: 'วันนี้ควรโทรหาใคร', discount: 'กำไรเดือนนี้เท่าไหร่', speedimpact: 'วันนี้ควรโทรหาใคร', modelfunnel: 'รถรุ่นไหนขายดีสุดเดือนนี้', cancelrisk: 'ใบจองไหนค้างนานสุด', testdrive: 'นัดทดลองขับพรุ่งนี้มีใครบ้าง', showroom: 'พรุ่งนี้มีใครนัดเข้าโชว์รูม', line: 'วันนี้มีอะไรบ้าง', complaint: 'มีลูกค้าทัก LINE รอตอบไหม', newcust: 'ลูกค้าใหม่สัปดาห์นี้กี่คน', qrleads: 'ลีดจากบูธเดือนนี้กี่คน', payday: 'ฉันเหลือวันลาเท่าไหร่', adleads: 'ลูกค้ามาจากช่องทางไหนมากสุด', back: 'วันนี้ควรโทรหาใคร', anniv: 'ใครครบรอบซื้อรถเดือนนี้', delivery: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', lost: 'ลูกค้า hot มีใครบ้าง', income: 'ค่าคอมเดือนนี้เท่าไหร่', service: 'พรุ่งนี้มีรถเข้าศูนย์กี่คัน', reminder: 'รถเข้าศูนย์วันนี้กี่คัน', insurance: 'รับประกันรถคันไหนใกล้หมด', walkin: 'walk in สัปดาห์นี้กี่คน', warranty: 'ประกันภัยใครใกล้หมด', overdue: 'วันนี้มีอะไรบ้าง', unassigned: 'ลูกค้าใหม่เดือนนี้กี่คน' }
+  const all = { addonsales: 'กำไรเดือนนี้เท่าไหร่', journeyslow: 'รถเตรียมส่งมอบถึงขั้นไหนแล้ว', allocage: 'รถเตรียมส่งมอบถึงขั้นไหนแล้ว', prep: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', aftersales: 'ใครให้คะแนนต่ำ', payroll: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', mylink: 'ลีดใหม่วันนี้กี่คน', latemonth: 'ใครลาวันนี้', downavg: 'ไฟแนนซ์ไหนอนุมัติเยอะสุด', repeat: 'ใครครบรอบซื้อรถเดือนนี้', sboard: 'เดือนนี้จะส่งมอบได้กี่คัน', dlvfc: 'ใบจองไหนค้างนานสุด', aiteam: 'วันนี้มีอะไรบ้าง', nomodel: 'ลูกค้าคนไหนยังไม่ได้ใส่เบอร์', apptday: 'วันนี้ควรโทรหาใคร', petty: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', jobready: 'งานซ่อมค้างอยู่กี่งาน', noservice: 'รถคันไหนถึงรอบเช็คระยะเดือนนี้', metachat: 'มีลูกค้าทัก LINE รอตอบไหม', approvals: 'ใครลาวันนี้', staffcount: 'ใครมาสายวันนี้', recall: 'งานซ่อมค้างอยู่กี่งาน', servicetop: 'งานซ่อมค้างอยู่กี่งาน', calls: 'วันนี้ควรโทรหาใคร', mktspend: 'ลีดจากบูธเดือนนี้กี่คน', dup: 'ลูกค้าคนไหนยังไม่ได้ใส่เบอร์', debt: 'เงินสดย่อยเหลือเท่าไหร่', refund: 'มีใครถอนจองบ้าง', floorplan: 'รถค้างสต็อกนานมีคันไหน', late: 'ใครลาวันนี้', arrived: 'รถรุ่นไหนเหลือน้อย', plate: 'ลูกค้าที่ส่งมอบเดือนนี้', csat: 'เรื่องร้องเรียนค้างอยู่ไหม', expense: 'กำไรเดือนนี้เท่าไหร่', profit: 'ค่าใช้จ่ายเดือนนี้เท่าไหร่', leave: 'วันนี้มีอะไรบ้าง', incoming: 'รถรุ่นไหนเหลือน้อย', lowstock: 'คาดการณ์สั่งรถเดือนหน้า', forecast: 'ต้องสั่งรถรุ่นอะไรสีอะไรบ้าง', waiteta: 'รถว่างคันไหนให้ใคร', noanswer: 'ลูกค้า hot ที่ยังไม่มีนัด', hotbyseller: 'ลูกค้า hot มีใครบ้าง', pdi: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', stale: 'ลูกค้าคนไหนยังไม่ได้ทดลองขับ', tradein: 'ใครรอไฟแนนซ์', closerate: 'ลูกค้าใหม่เดือนนี้กี่คน', noquote: 'ใบเสนอราคาค้างอยู่กี่ใบ', bookmodel: 'รถรุ่นไหนขายดีสุดเดือนนี้', notd: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', claim: 'งานซ่อมค้างอยู่กี่งาน', parts: 'รถรออะไหล่มีคันไหน', servicerev: 'พรุ่งนี้มีรถเข้าศูนย์กี่คัน', svcfc: 'รถคันไหนถึงรอบเช็คระยะเดือนนี้', yesterday: 'วันนี้มีอะไรบ้าง', weeksum: 'ยอดเดือนนี้เป็นไง', custbyseller: 'ลูกค้า hot มีใครบ้าง', vip: 'ใครครบรอบซื้อรถเดือนนี้', tdmodel: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', deposits: 'มีใครถอนจองบ้าง', daysum: 'ยอดเดือนนี้เป็นไง', upgrade: 'ใครครบรอบซื้อรถเดือนนี้', referask: 'ใครครบรอบซื้อรถเดือนนี้', eventbest: 'ลีดจากบูธเดือนนี้กี่คน', campaignbest: 'โปรเดือนนี้มีอะไรบ้าง', leadspeed: 'ลีดที่ยังไม่มีใครโทร', delivered: 'ใครครบรอบซื้อรถเดือนนี้', mycust: 'ลูกค้า hot มีใครบ้าง', nophone: 'ลูกค้าที่ยังไม่มีผู้ดูแล', topscore: 'วันนี้ควรโทรหาใคร', withdrawn: 'ยอดเดือนนี้เป็นไง', finbank: 'ใครรอไฟแนนซ์', noshow: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', nobookseller: 'ทีมวันนี้เป็นไง', bookday: 'ยอดเดือนนี้เป็นไง', tdnobook: 'ลูกค้า hot มีใครบ้าง', tdconv: 'ลูกค้าที่ทดลองขับแล้วยังไม่จอง', fcall: 'เดือนนี้จะส่งมอบได้กี่คัน', calltime: 'วันนี้ควรโทรหาใคร', discount: 'กำไรเดือนนี้เท่าไหร่', speedimpact: 'วันนี้ควรโทรหาใคร', modelfunnel: 'รถรุ่นไหนขายดีสุดเดือนนี้', cancelrisk: 'ใบจองไหนค้างนานสุด', testdrive: 'นัดทดลองขับพรุ่งนี้มีใครบ้าง', showroom: 'พรุ่งนี้มีใครนัดเข้าโชว์รูม', line: 'วันนี้มีอะไรบ้าง', complaint: 'มีลูกค้าทัก LINE รอตอบไหม', newcust: 'ลูกค้าใหม่สัปดาห์นี้กี่คน', qrleads: 'ลีดจากบูธเดือนนี้กี่คน', payday: 'ฉันเหลือวันลาเท่าไหร่', adleads: 'ลูกค้ามาจากช่องทางไหนมากสุด', back: 'วันนี้ควรโทรหาใคร', anniv: 'ใครครบรอบซื้อรถเดือนนี้', delivery: 'นัดส่งมอบสัปดาห์นี้มีใครบ้าง', lost: 'ลูกค้า hot มีใครบ้าง', income: 'ค่าคอมเดือนนี้เท่าไหร่', service: 'พรุ่งนี้มีรถเข้าศูนย์กี่คัน', reminder: 'รถเข้าศูนย์วันนี้กี่คัน', insurance: 'รับประกันรถคันไหนใกล้หมด', walkin: 'walk in สัปดาห์นี้กี่คน', warranty: 'ประกันภัยใครใกล้หมด', overdue: 'วันนี้มีอะไรบ้าง', unassigned: 'ลูกค้าใหม่เดือนนี้กี่คน' }
   const out = [all[spec.kind]]
   if (spec.kind === 'testdrive' && spec.day === 'tomorrow') out[0] = 'พรุ่งนี้มีใครนัดเข้าโชว์รูม'
   if (spec.kind === 'delivery' && spec.day === 'week') out[0] = 'มีนัดส่งมอบพรุ่งนี้ไหม'
