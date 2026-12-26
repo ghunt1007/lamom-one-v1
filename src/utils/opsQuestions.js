@@ -166,6 +166,8 @@ export function parseOpsSpec(q) {
   { const m = String(q).trim().match(/^(?:คุณ)?([ก-๙]{2,15}?)\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:ทดลองขับ|ลองขับ|ตัดสินใจ)$/)
     if (m && !/^(?:ลูกค้า|ใคร|ทีม|เซลส์|คน|ฉัน|ผม|หนู|เรา|ทุกคน|พวก|รายชื่อ|รายการ)/.test(m[1])) return null }
   const r = parseOpsSpecRaw(q) || (/^(?:มี)?(?:นัด)?ส่ง\s*มอบ(?:รถ)?\s*วันที่\s*\d{1,2}(?:\s*\/\s*\d{1,2})?\s*(?:มี)?\s*(?:ใคร|กี่คัน|คันไหน|อะไร)?\s*(?:บ้าง)?$/.test(String(q || '').trim()) ? { kind: 'delivery', day: 'today' } : /^(?:มี)?\s*นัด\s*(?:ลูกค้า)?\s*(?:วันที่\s*\d{1,2}(?:\s*\/\s*\d{1,2})?|\d{1,2}\s*\/\s*\d{1,2})\s*(?:มี)?\s*(?:ใคร|กี่(?:คน|ราย|นัด)?|อะไร)?\s*(?:บ้าง)?$/.test(String(q || '').trim()) ? { kind: 'apptday', day: 'today' } : null) // (v1.0.3204) + "นัด วันที่ 30 มีใคร" / "นัด 30/12 มีใคร"
+  // (v1.0.3207) "ใครลาเมื่อวาน" / "รถเข้าศูนย์เมื่อวาน" เคยตอบของวันนี้
+  if (r && ['leave', 'service'].includes(r.kind) && (r.day || 'today') === 'today' && /เมื่อวาน/.test(q) && !r.parts && !r.slow) return { ...r, day: 'yesterday' }
   if (r && ['testdrive', 'showroom', 'delivery', 'service', 'apptday'].includes(r.kind) && (r.day || 'today') === 'today' && !r.model && !r.parts && !r.slow && !r.who) {
     const s = q
     // (v1.0.3206) "รถเข้าศูนย์วันจันทร์มีใคร" เคยตอบของวันนี้ → วันที่ของวันจันทร์ที่จะถึง (เวลาไทย)
@@ -744,9 +746,10 @@ const WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังค�
 function weekdayOf(s) { const m = String(s || '').match(/วัน\s*(จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)|(?<!วัน)(จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)\s*(?:นี้|หน้า)/); return m ? WEEKDAYS.findIndex(w => (m[1] || m[2]).startsWith(w)) : -1 }
 // (v1.0.3203) "วันที่ 02/01/2570" (เดิม "วันที่ (02/01/2570)")
 const dayLabel = (day, wd, date) => day === 'dom' ? `วันที่ ${dmy(date)}` : `${dayWord(day, wd)} (${dmy(date)})`
-const dayWord = (day, wd) => day === 'dom' ? 'วันที่' : day === 'tomorrow' ? 'พรุ่งนี้' : day === 'wd' ? `วัน${WEEKDAYS[wd] || ''}` : 'วันนี้'
+const dayWord = (day, wd) => day === 'dom' ? 'วันที่' : day === 'yesterday' ? 'เมื่อวาน' : day === 'tomorrow' ? 'พรุ่งนี้' : day === 'wd' ? `วัน${WEEKDAYS[wd] || ''}` : 'วันนี้'
 // (v1.0.1484) วันที่ของนัดที่ถาม: วันนี้ / พรุ่งนี้ / วัน X ที่จะถึง (รวมวันนี้ · "หน้า" = ถัดไปอีกสัปดาห์)
 export function apptDate(today, { day = 'today', wd = -1, next = false, dom = 0, mon = 0 } = {}) {
+  if (day === 'yesterday') return addDays(today, -1) // (v1.0.3207)
   if (day === 'tomorrow') return addDays(today, 1)
   // (v1.0.3191) "วันที่ 30" / "วันที่ 2/1" → วันนั้นที่จะถึง (ผ่านไปแล้ว = เดือน/ปีถัดไป)
   if (day === 'dom' && dom >= 1 && dom <= 31) {
@@ -2406,8 +2409,8 @@ export function serviceAnswer(appts, jobs, { today, day = 'today', parts = false
       ...ap.filter(a => ymd(a.date) >= today).sort((a, b) => (ymd(a.date) + (a.time || '')).localeCompare(ymd(b.date) + (b.time || ''))).slice(0, MAX).map(a => `• ${dmy(ymd(a.date)).slice(0, 5)} ${a.time ? String(a.time).slice(0, 5) + ' ' : ''}${nm(a)}${a.plate ? ' · ' + a.plate : ''}`),
       open ? `🔧 งานซ่อมที่ยังไม่ส่งคืน ${open} งาน` : ''].filter(Boolean).join('\n') }
   }
-  const date = day === 'tomorrow' ? addDays(today, 1) : day === 'dom' ? apptDate(today, { day, dom, mon }) : today
-  const ap = alive(appts).filter(a => ymd(a.date) === date && !APPT_DONE.includes(a.status || ''))
+  const date = day === 'tomorrow' ? addDays(today, 1) : day === 'yesterday' ? addDays(today, -1) : day === 'dom' ? apptDate(today, { day, dom, mon }) : today
+  const ap = alive(appts).filter(a => ymd(a.date) === date && (day === 'yesterday' ? !['cancelled', 'canceled'].includes(a.status || '') : !APPT_DONE.includes(a.status || ''))) // (v1.0.3207) เมื่อวาน = นัดที่มาแล้วด้วย
     .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
   const open = alive(jobs).filter(j => JOB_OPEN[j.status || 'waiting'])
   const lines = []
