@@ -199,6 +199,7 @@ export const LINE_OPS = {
   schedposts: { cols: { broadcasts: null }, ownerOnly: true, run: d => oq.schedPostsAnswer({ posts: null, broadcasts: d.broadcasts }) },
   tdpending: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.tdPendingAnswer(d.test_drives, { today }) },
   tdnobook: { cols: { test_drives: 'staff', bookings: null, customers: null }, run: (d, o, today) => oq.tdNoBookAnswer(d.test_drives, d.bookings, { today, range: o.range, customers: d.customers }) },
+  tdconv: { cols: { test_drives: 'staff', bookings: null, customers: null }, run: (d, o, today) => oq.tdConvAnswer(d.test_drives, d.bookings, d.customers, { today }) }, // (v1.0.3215) "ทดลองขับแล้วจองกี่คน"
   tdmodel: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.tdModelAnswer(d.test_drives, { today }) },
   deposits: { cols: B, run: (d, o, today) => oq.depositsAnswer(d.bookings, { today, month: o.month || '' }) },
   addonsales: { cols: B, run: (d, o, today) => oq.addonSalesAnswer(d.bookings, { today, period: o.period, focus: o.focus, missing: !!o.missing }) }, // (v1.0.3208)
