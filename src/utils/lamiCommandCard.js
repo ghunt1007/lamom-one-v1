@@ -1242,7 +1242,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.accAnswer(getAccessories(), spec)
   } else if (spec.kind === 'plate') {
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
-    res = spec.notify ? oq.plateNotifyAnswer(bks, { today }) : oq.plateAnswer(bks, { today, no: spec.no })
+    res = spec.notify ? oq.plateNotifyAnswer(bks, { today }) : oq.plateAnswer(bks, { today, no: spec.no, vin: spec.vin })
   } else if (spec.kind === 'repeat') {
     res = oq.repeatAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)))
   } else if (spec.kind === 'delivered') {

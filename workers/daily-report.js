@@ -2352,7 +2352,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || isOwner) {
         try {
           const rows = (await runQuery(env, accessToken, 'bookings', null, null, 5000, PLATE_BOOKING_FIELDS)).filter(b => isOwner || String(b.salesName || '').trim() === me.name)
-          reply = clipLine((cmd.notify ? plateNotifyAnswer : plateAnswer)(rows, { today: todayBangkok(), no: cmd.no }).text.replace(cmd.no ? /^$/ : /\n💡 [^\n]*$/, ''))
+          reply = clipLine((cmd.notify ? plateNotifyAnswer : plateAnswer)(rows, { today: todayBangkok(), no: cmd.no, vin: cmd.vin }).text.replace(cmd.no || cmd.vin ? /^$/ : /\n💡 [^\n]*$/, ''))
         } catch { reply = '⚠️ ดึงข้อมูลใบจองไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'booth') {
@@ -2800,7 +2800,7 @@ function parseLineCommandRaw(text) {
   const t = nameJoinFix(raw.replace(tail, '').replace(/(?:\s*(?:ครับผม|ครับ|คับ|ค่ะ|คะ|จ้า|จ้ะ|(?<!มา|ถา|[ชธฒต])นะ))+$/, '').replace(tail, '').trim() || raw, { line: true })
   // (v1.0.3163) "ลูกค้าเบอร์ซ้ำ" (เดิมค้นชื่อ "ซ้ำ") · "เล่มทะเบียนที่ยังไม่ได้รับ" (เดิมเข้าใจว่าลูกค้าไม่รับสาย)
   if (/^(?:ลูกค้า)?\s*(?:เบอร์|ชื่อ|ข้อมูล)\s*(?:โทร)?\s*ซ้ำ(?:กัน)?\s*(?:มีไหม|บ้าง|กี่คน)?$/.test(t)) return { type: 'ops', kind: 'dup', spec: {}, q: t }
-  if (/^(?:เล่ม|เล่มทะเบียน|ป้ายขาว|ป้ายทะเบียน|ป้ายแดง)/.test(t) && /ยังไม่|ค้าง|รอ/.test(t)) { const o = parseOpsSpec(normalizeQuery(t)); if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}), ...(o.no ? { no: o.no } : {}) } }
+  if (/^(?:เล่ม|เล่มทะเบียน|ป้ายขาว|ป้ายทะเบียน|ป้ายแดง)/.test(t) && /ยังไม่|ค้าง|รอ/.test(t)) { const o = parseOpsSpec(normalizeQuery(t)); if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}), ...(o.no ? { no: o.no } : {}), ...(o.vin ? { vin: o.vin } : {}) } }
   // (v1.0.3166) "ส่งมอบแล้วยังไม่ได้ขอรีวิว" (เดิมเป็นคำสั่งจดโน้ต) · "รถติดฟิล์มเสร็จหรือยัง"
   if (!/\n/.test(t) && /^(?:ลูกค้า)?\s*(?:ที่)?\s*(?:ส่งมอบ|รับรถ)\s*(?:รถ)?\s*แล้ว\s*(?:แต่)?\s*ยังไม่.{0,12}(?:รีวิว|คะแนน|ประเมิน)|^(?:รถ)?\s*(?:ที่)?\s*(?:ติด)?\s*ฟิล์ม.{0,10}(?:ยัง|ค้าง|บ้าง)/.test(t)) { const o = parseOpsSpec(normalizeQuery(t)); if (o?.kind) return { type: 'ops', kind: o.kind, spec: o, q: t } }
   // (v1.0.3170) "นัดทดลองขับพรุ่งนี้" = ดูรายการนัด (เดิมเป็นคำสั่งนัดลูกค้าชื่อ "ทด")
@@ -3320,7 +3320,7 @@ function parseLineCommandRaw(text) {
       // (v1.0.1661) ที่เหลือที่ LINE คำนวณเองได้ (ฟังก์ชันคำตอบเดียวกับ LAMI)
       if (o?.kind && LINE_OPS[o.kind] && !(o.kind === 'leave' && !/ใคร|กี่|บ้าง|คนไหน|เยอะ|มาก/.test(t)) && !(o.kind === 'delivery' && !/เดือน|สัปดาห์|อาทิตย์|วัน|พรุ่งนี้|หน้า|ปี|\d{1,2}\/\d{1,2}/.test(t)) && !(o.kind === 'delivery' && ['today', 'tomorrow', 'week'].includes(o.day) && /วันนี้|พรุ่งนี้|สัปดาห์|อาทิตย์/.test(t) && !/หน้า/.test(t))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
     if (o?.kind === 'allocage') return { type: 'prep', alloc: true }
-    if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}), ...(o.no ? { no: o.no } : {}) }
+    if (o?.kind === 'plate') return { type: 'plate', ...(o.notify ? { notify: true } : {}), ...(o.no ? { no: o.no } : {}), ...(o.vin ? { vin: o.vin } : {}) }
     if (o?.kind === 'acc') return { type: 'acc', all: !!o.all, words: o.words || [] } // (v1.0.2722) ราคาของแต่ง
     if (o?.kind === 'journeyslow' || /^คอขวด$/.test(t.replace(/\s+/g, ''))) return { type: 'journeyslow' }
     // (v1.0.1732) ศูนย์บัญชาการแบบถามธรรมดา: "งานค้างฝ่ายการเงินมีอะไร" · "ฝ่ายไหนรับเรื่องช้า" · "จองถึงส่งมอบกี่วัน"
@@ -3707,7 +3707,7 @@ export function statusBoardLineAnswer(rows, today, { seller = '', logs = [], max
 }
 
 export const BOOTH_EVENT_FIELDS = ['title', 'venue', 'startDate', 'endDate', 'startTime', 'status', 'shifts', 'staff', 'deleted']
-export const PLATE_BOOKING_FIELDS = ['status', 'actualDeliveryDate', 'cutDate', 'deliveryDate', 'custName', 'brand', 'model', 'salesName', 'phone', 'redPlate', 'whitePlate', 'customerNotified', 'whitePlateReceived', 'deleted']
+export const PLATE_BOOKING_FIELDS = ['status', 'actualDeliveryDate', 'cutDate', 'deliveryDate', 'custName', 'brand', 'model', 'salesName', 'phone', 'redPlate', 'whitePlate', 'vin', 'customerNotified', 'whitePlateReceived', 'deleted']
 export const PREP_BOOKING_FIELDS = ['status', 'deliveryDate', 'allocateDate', 'actualDeliveryDate', 'cutDate', 'custName', 'brand', 'model', 'salesName', 'vin', 'deleted', ...PREP_FIELDS]
 export const REFUND_BOOKING_FIELDS = ['paidSlips', 'paymentSlip', 'paymentVerifyStatus', 'status', 'refundStatus', 'depositRefunded', 'refundDocsSent', 'refundDocsDate', 'refundAmount', 'bookingDeposit', 'down', 'cancelDate', 'bookingDate', 'custName', 'salesName', 'deleted']
 async function teamBoardReply(env, accessToken) {

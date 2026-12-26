@@ -287,6 +287,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1808) "ใครสนใจ S07 บ้าง" · "ลูกค้าที่สนใจ L07" · "ลีดสนใจ DEEPAL S05" → รายชื่อลีดที่สนใจรุ่นนั้น (ต้องมีชื่อรุ่นเป็นตัวอักษร/ตัวเลข)
   { const lm = leadModelSpec(s); if (lm) return lm }
   { const no = plateOwnerAsk(s); if (no) return { kind: 'plate', no } } // (v1.0.2956)
+  { const vin = vinOwnerAsk(s); if (vin) return { kind: 'plate', vin } } // (v1.0.3227) เดิมตอบขั้นเตรียมส่งมอบ
   // (v1.0.1808) "ตารางวันนี้" / "ตารางนัดพรุ่งนี้" = นัดวันนั้น · "รถเข้าวันนี้" = รถเข้าสต็อกวันนี้
   if (/^ตาราง\s*(?:งาน|นัด)?\s*(?:วันนี้|พรุ่งนี้)\s*(?:มี)?\s*(?:อะไร)?\s*(?:บ้าง)?$/.test(s)) return { kind: 'apptday', day: /พรุ่งนี้/.test(s) ? 'tomorrow' : 'today' }
   if (/^รถ\s*(?:เข้า|มา)\s*(?:ใหม่)?\s*(?:วันนี้|เมื่อวาน)\s*(?:กี่คัน|มี(?:อะไร|ไหม|มั้ย)?|อะไรบ้าง|บ้าง)?$/.test(s)) return { kind: 'arrived', days: /เมื่อวาน/.test(s) ? 'yesterday' : 1 }
@@ -1737,7 +1738,17 @@ export function plateOwnerAsk(s) {
     || String(s || '').trim().match(new RegExp(`^ใคร\\s*(?:ใช้|ถือ|ได้|เป็นเจ้าของ)\\s*(?:รถ)?\\s*(?:ป้ายแดง|ป้ายขาว|ป้ายทะเบียน|ป้าย|ทะเบียน)\\s*${P}`))
   return m ? m[1].replace(/\s+/g, ' ').trim() : ''
 }
-export function plateAnswer(bookings, { today, days = 180, no = '' }) {
+// (v1.0.3227) "VIN LVTDB24B5RD000123 ของใคร" / "เลขตัวถัง 000123 คันของใคร" → ใบจองที่ผูกเลขตัวถังนั้น (พิมพ์แค่เลขท้าย 6 ตัวก็ได้)
+export function vinOwnerAsk(s) {
+  const m = String(s || '').trim().match(/^(?:รถ)?\s*(?:vin|เลข\s*ตัว\s*ถัง|เลข\s*ถัง|ตัวถัง|เลข\s*vin)\s*(?:เลขท้าย|ลงท้าย)?\s*([A-Za-z0-9-]{6,20})\s*(?:คัน)?\s*(?:นี้)?\s*(?:คือ|เป็น)?\s*(?:ของ|รถ)?\s*(?:ใคร|ลูกค้าคนไหน|ใบไหน)$/i)
+  return m && /\d/.test(m[1]) ? m[1].toUpperCase() : ''
+}
+export function plateAnswer(bookings, { today, days = 180, no = '', vin = '' }) {
+  if (vin) {
+    const k = v => String(v || '').replace(/[^0-9A-Z]/gi, '').toUpperCase(), hit = alive(bookings).filter(b => !/ถอน|ยกเลิก/.test(b.status || '') && k(b.vin).endsWith(k(vin)))
+    if (!hit.length) return { n: 0, text: `🔎 ไม่พบเลขตัวถัง ${vin} ในใบจองที่คุณดูได้\n💡 รถที่ยังไม่ผูกลูกค้า ดูได้ที่หน้าสต็อก` }
+    return { n: hit.length, text: [`🔎 เลขตัวถัง ${vin}`, ...hit.slice(0, MAX).map(b => `• ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''} · ${b.status || '-'}${b.salesName ? ' · 👤 ' + b.salesName : ''}`), ...more(hit.length)].join('\n') }
+  }
   if (no) {
     const k = v => String(v || '').replace(/[^0-9ก-๙a-z]/gi, ''), hit = alive(bookings).filter(b => !/ถอน|ยกเลิก/.test(b.status || '') && [b.redPlate, b.whitePlate].some(p => k(p) && k(p) === k(no)))
       .sort((a, b) => (k(a.whitePlate) ? 1 : 0) - (k(b.whitePlate) ? 1 : 0) || String(deliveredOn(b)).localeCompare(String(deliveredOn(a))))
