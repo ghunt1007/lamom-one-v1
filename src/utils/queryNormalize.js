@@ -158,7 +158,9 @@ const isSelfRemind = q => !!parseSelfRemind(q, ymdBangkok(new Date()))
 const stripAddress = q => /\n/.test(String(q ?? '').trim()) ? q : String(q ?? '').trim()
   .replace(/^(?:(?:พี่|แอดมิน|admin|บอท|bot)\s+|(?:น้อง\s*)?(?:ลามิ|lami)\s*[,:]?\s*|รบกวน(?:หน่อย)?\s*)/i, '')
   .replace(/(?:\s*(?:ค้าบ|คับ|ครับผม|ครับ|ค่ะ|คะ|(?<![ก-๙])ค่า|(?<!ห)น้า|จ้า|จ้ะ|นะคะ|นะครับ)|\s*[🙏😊👍!~]+|\s*\.{2,})+\s*$/u, '').trim() || String(q ?? '').trim()
-export const normalizeQuery = q0 => { const q = stripAddress(q0); return isSelfRemind(q) || howtoAsk(q) ? String(q).trim() : lamiPhrase(nameJoinFix(normalizeWords(q))) }
+// (v1.0.3203) "มาลีเลือกสียัง" = ถามสีที่ลูกค้าเลือก · "มาลีเทิร์นหรือยัง" = ถามรถเก่า
+const custYetAsk = q => String(q).replace(/^((?:คุณ)?[ก-๙]{2,15}?)\s*(?:เลือก|อยากได้)สี\s*(?:(?:หรือ|แล้ว|ได้)\s*)?ยัง$/, '$1เลือกสีอะไร').replace(/^((?:คุณ)?[ก-๙]{2,15}?)\s*(?:เทิร์น|เทรด)\s*(?:(?:หรือ|แล้ว|ได้)\s*)?ยัง$/, '$1เทิร์นรถอะไร')
+export const normalizeQuery = q0 => { const q = custYetAsk(stripAddress(q0)); return isSelfRemind(q) || howtoAsk(q) ? String(q).trim() : lamiPhrase(nameJoinFix(normalizeWords(q))) }
 // ข้อความที่จดเก็บไว้ ใช้คำเดิมของคนพิมพ์
 const noteText = q => /^\s*(?:จด|บันทึก|โน้ต|note|แจ้ง|ประกาศ|ตอบ)/i.test(String(q ?? ''))
 function normalizeWords(q) {
