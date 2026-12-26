@@ -54,3 +54,11 @@ describe('สเปกในโพสต์', () => {
     expect(w[0]).toContain('485')
   })
 })
+
+describe('ข้อความถึงลูกค้ารายคน', () => {
+  it('prices:false ไม่เตือนราคา แต่ยังเตือนโปร', () => {
+    const w = checkPost({ text: 'Test X7 ราคา 899,000 บาท ฟรีประกัน', date: '2026-12-26', programs: [], vehicles: [{ model: 'Test X7 (2026)', price: 999000, year: 2026 }], prices: false })
+    expect(w).toHaveLength(1)
+    expect(w[0]).toContain('ไม่มีแคมเปญ')
+  })
+})

@@ -1853,7 +1853,9 @@ async function handleLineWebhook(request, env, cors) {
           facts = [...facts, ...said.map(x => `คำตอบของร้าน "${x.q}": ${x.a}`)]
           const ai = await lineDraft(env, cmd.text, { facts, programs, today }) || (said.length ? `สวัสดีครับ ${said[0].a}` : '')
           const out = ai || templateDraft(cmd.text, { c }) // (v1.0.2949) AI ไม่ว่าง → ข้อความสำเร็จรูป
-          reply = out ? [`✍️ ${ai ? 'ร่างให้แล้ว' : 'AI ไม่ว่าง ใช้ข้อความสำเร็จรูปให้ก่อน'}${c ? ` (ลูกค้า ${custFullName(c)})` : ''} — แตะค้างข้อความล่างเพื่อคัดลอก อ่านก่อนส่งทุกครั้งครับ`, out].join(MSG_SPLIT)
+          // (v1.0.3234) ข้อความที่ร่างพูดถึงโปร/สเปกที่ไม่ตรงข้อมูลในระบบ → บอกให้แก้ก่อนส่ง
+          const bad = out ? checkPost({ text: out, date: today, programs, vehicles: await lineCatalog(env, accessToken).catch(() => []), prices: !c }) : []
+          reply = out ? [`✍️ ${ai ? 'ร่างให้แล้ว' : 'AI ไม่ว่าง ใช้ข้อความสำเร็จรูปให้ก่อน'}${c ? ` (ลูกค้า ${custFullName(c)})` : ''} — แตะค้างข้อความล่างเพื่อคัดลอก อ่านก่อนส่งทุกครั้งครับ${bad.length ? `\n⚠️ ตรวจก่อนส่ง:\n${bad.map(w => '• ' + w.replace('แต่จะโพสต์', 'แต่วันนี้คือ')).join('\n')}` : ''}`, out].join(MSG_SPLIT)
             : `⚠️ AI ยังร่างให้ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง หรือถาม LAMI ในแอป:\n${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/?lami=${encodeURIComponent(cmd.text.slice(0, 120))}`
         } catch { reply = '⚠️ ร่างข้อความไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
