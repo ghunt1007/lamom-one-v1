@@ -38,6 +38,8 @@ export function createPostSched({ getDraft, getPages, rerender }) {
     if (loading || (data && !force)) return
     loading = true; err = ''
     try { data = await metaPostScheduled() } catch (e) { err = e.message || 'โหลดไม่สำเร็จ' }
+    // (v1.0.3235) โพสต์ที่ตั้งไว้: โปรอาจหมดหรือราคาเปลี่ยนหลังตั้งเวลา → ตรวจกับวันที่จะโพสต์อีกรอบ
+    for (const r of data?.pending || []) r.warns = await postWarnings(r.message, ymdBangkok(r.at))
     loading = false; rerender()
   }
 
@@ -45,6 +47,7 @@ export function createPostSched({ getDraft, getPages, rerender }) {
     <div class="ch-sp-row">
       <div class="ch-sp-main"><b>${esc(formatDateTime(r.at))}</b> <small class="ch-muted">${esc((r.pageNames || []).join(', ') || `${r.pages} เพจ`)}${r.toInstagram ? ' + Instagram' : ''}${r.by ? ` · โดย ${esc(r.by)}` : ''}</small>
         <div class="ch-sp-msg">${r.imageUrl ? '🖼 ' : ''}${esc(cut(r.message, 140)) || '<i>(รูปอย่างเดียว)</i>'}</div>
+        ${pending && r.warns?.length ? warningsHtml(r.warns) : ''}
         ${pending ? '' : `<small class="ch-sp-st">${esc(STATUS_LABEL[r.status] || r.status)}${r.note ? ` · ${esc(r.note)}` : ''}</small>`}
       </div>
       ${pending && allowed ? `<button type="button" class="btn btn-ghost btn-sm" data-sp-cancel="${esc(r.id)}" ${busy ? 'disabled' : ''}>✖ ยกเลิก</button>` : ''}
