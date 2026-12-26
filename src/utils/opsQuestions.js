@@ -229,7 +229,7 @@ function parseOpsSpecRaw(q) {
     if (/ทดลองขับ|ลองขับ|testdrive/i.test(z) && /ใบเสนอ|quotation/i.test(z) && /ยังไม่|ไม่มี|ไม่ได้/.test(z) && !/^ผล/.test(z)) return { kind: 'tdnoquote' }
     // (v1.0.1938) "ส่วนลดที่อนุมัติแล้ว / ส่วนลดอนุมัติแล้วยังไม่ออกใบเสนอ" (เดิม LINE เข้าใจเป็นค้นหาลูกค้าชื่อนี้)
     // (v1.0.1940) "รุ่นไหนขายดี / ยอดขายรายรุ่น / ยอดจองแต่ละรุ่น" → อันดับรุ่นตามใบจอง (เดิม LINE ตอบเป็นยอดของฉัน)
-    if (isTopModelQuestion(z)) return { kind: 'topmodel', period: /ปีนี้/.test(z) ? 'year' : /เดือนก่อน|เดือนที่แล้ว/.test(z) ? 'prevmonth' : /เดือนนี้/.test(z) ? 'month' : '90d' }
+    if (isTopModelQuestion(z)) return { kind: 'topmodel', period: /ปีนี้/.test(z) ? 'year' : /สัปดาห์นี้|อาทิตย์นี้|7\s*วัน/.test(z) ? 'week' : /เดือนก่อน|เดือนที่แล้ว/.test(z) ? 'prevmonth' : /เดือนนี้/.test(z) ? 'month' : '90d' }
     // (v1.0.1940) "จองวันนี้กี่คัน / จองเมื่อวานใครบ้าง"
     { const m = z.match(/^(?:ยอด)?(?:ใบ)?จอง(?:ใหม่)?(วันนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้)(?:มี|ได้)?(?:กี่|ใคร|บ้าง)/); if (m) return { kind: 'bookday', day: m[1] === 'เมื่อวาน' ? 'yesterday' : m[1] === 'วันนี้' ? 'today' : 'week' } }
     // (v1.0.1939) ถามสั้นๆ ที่เคยไม่มีคำตอบ: "ลูกค้าเงียบ" · "ปลุกลีดเก่า / ลีดเก่าที่ควรทัก" · "ลูกค้าที่ยังไม่มีนัด"
@@ -451,10 +451,10 @@ function parseOpsSpecBase(q) {
   { const m = s.match(/^(?:คุณ\s*)?([^\s\d]{2,20}?(?:\s[ก-๙]{2,20}?)?)\s*มี\s*นัด\s*(?:อะไร|กี่นัด)\s*(?:ไว้|อยู่|ค้าง)?\s*(?:บ้าง)?$/) || s.match(/^นัด\s*ของ\s*(?:คุณ\s*)?([^\s\d]{2,20}?)\s*(?:มี)?\s*(?:อะไร)?\s*(?:บ้าง)?$/)
     if (m && !/^(?:ลูกค้า|ใคร|ทีม|ทุก|เซล|คน|โชว์รูม|ร้าน|วัน|พรุ่งนี้|เมื่อ|สัปดาห์|อาทิตย์|เดือน|ฉัน|ผม|หนู|เรา|ตัวเอง|ไหน|รถ|ตอนนี้|นี้)/.test(m[1]) && !/ขับ|ส่งมอบ|ศูนย์|ซ่อม|วันนี้|พรุ่งนี้/.test(m[1])) return { kind: 'custappt', who: m[1].trim() } }
   // (v1.0.3216) "นัดสัปดาห์นี้มีใคร" / "สัปดาห์หน้ามีนัดกี่คน" / "ฉันมีนัดอะไรอาทิตย์นี้" → นัดเข้าโชว์รูม + ทดลองขับ ทั้งช่วง
-  if (has(s, /นัด/) && has(s, /สัปดาห์\s*(?:นี้|หน้า)|(?<!วัน)อาทิตย์\s*(?:นี้|หน้า)|7\s*วัน\s*(?:นี้|ข้างหน้า)/) && has(s, /ใคร|กี่|บ้าง|ไหม|มั้ย|มี|อะไร/) && !has(s, /ทดลองขับ|ลองขับ|โชว์รูม|ดูรถ|ส่งมอบ|รับรถ|ศูนย์|ซ่อม|เซอร์วิส|ยังไม่|ไม่มีนัด|ติดตาม|โทร|ลา|ยกเลิก|ยืนยัน|เยอะ|มากสุด|^(?:เพิ่ม|บันทึก|ลง|เลื่อน)/))
+  if (has(s, /นัด/) && has(s, /สัปดาห์\s*(?:นี้|หน้า)|(?<!วัน)อาทิตย์\s*(?:นี้|หน้า)|7\s*วัน\s*(?:นี้|ข้างหน้า)|เดือนนี้/) && has(s, /ใคร|กี่|บ้าง|ไหม|มั้ย|มี|อะไร/) && !has(s, /ทดลองขับ|ลองขับ|โชว์รูม|ดูรถ|ส่งมอบ|รับรถ|ศูนย์|ซ่อม|เซอร์วิส|ยังไม่|ไม่มีนัด|ติดตาม|โทร|ลา|ยกเลิก|ยืนยัน|เยอะ|มากสุด|^(?:เพิ่ม|บันทึก|ลง|เลื่อน)/))
   { const w = (s.match(/^(?:คุณ\s*)?([ก-๙A-Za-z]{2,20}?)\s*มี\s*นัด/) || [])[1] || ''
     const who = w && !/^(?:ลูกค้า|ใคร|ทีม|ทุก|เซล|คน|โชว์รูม|ร้าน|วัน|ฉัน|ผม|หนู|เรา|ตัวเอง|ไหน|สัปดาห์|อาทิตย์|นี้|เรา)/.test(w) && !/สัปดาห์|อาทิตย์/.test(w) ? w : ''
-    return { kind: 'apptday', day: /หน้า/.test(s) ? 'nextweek' : 'week', ...(who ? { who } : {}) } }
+    return { kind: 'apptday', day: /เดือนนี้/.test(s) ? 'restmonth' : /หน้า/.test(s) ? 'nextweek' : 'week', ...(who ? { who } : {}) } }
   // (v1.0.1484) "ใครมีนัดวันเสาร์นี้" / "นัดลูกค้าวันจันทร์มีใครบ้าง" → วันนั้นที่จะถึง (รวมวันนี้)
   { const wd = weekdayOf(s)
     if (wd >= 0 && has(s, /นัด/) && has(s, /ใคร|กี่|บ้าง|ไหม|มั้ย|มี/) && !has(s, /ทดลองขับ|ลองขับ|โชว์รูม|ส่งมอบ|รับรถ|ศูนย์|ซ่อม|เซอร์วิส|ยังไม่|ไม่มีนัด|ติดตาม|โทร|ลา|^(?:เพิ่ม|บันทึก)/) && !(has(s, /^นัด/) && !has(s, /ใคร|กี่|บ้าง/)))
@@ -684,7 +684,7 @@ function parseOpsSpecBase(q) {
   if (has(s, /ทดลองขับ|ลองขับ|test\s*drive|เทสไดร(?:ฟ|ว)์?/i) && !(has(s, /แล้ว(?:หรือ)?ยัง|รึยัง|หรือยัง|เคย/) && !has(s, /ใคร|กี่|บ้าง|มีใคร/))) {
     { const mm = s.match(/(?:^|[\sก-๙])([A-Za-z][A-Za-z0-9-]{1,12}(?:\s?\d{1,3})?)(?=$|[\sก-๙])/) // (v1.0.3170) "ลูกค้าที่ลองขับ SEAL" → 90 วันของรุ่นนั้น
       if (mm && !/^(?:test|drive|td|ot|hot|warm|cold|line)$/i.test(mm[1].trim()) && !/วันนี้|พรุ่งนี้|เมื่อวาน|สัปดาห์|อาทิตย์|เดือน|วัน(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์)/.test(s)) return { kind: 'testdrive', day: 'model', model: mm[1].trim() } }
-    return weekdayOf(s) >= 0 && !/พรุ่งนี้|วันนี้/.test(s) ? { kind: 'testdrive', day: 'wd', wd: weekdayOf(s), next: /หน้า/.test(s) } : { kind: 'testdrive', day: /เดือนนี้/.test(s) ? 'month' : /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : day }
+    return weekdayOf(s) >= 0 && !/พรุ่งนี้|วันนี้/.test(s) ? { kind: 'testdrive', day: 'wd', wd: weekdayOf(s), next: /หน้า/.test(s) } : { kind: 'testdrive', day: /เดือนนี้/.test(s) ? 'month' : /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์หน้า|อาทิตย์หน้า/.test(s) ? 'nextweek' : /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : day }
   }
   // (v1.0.1091) "ลูกค้ามาโชว์รูมเดือนนี้กี่คน" → นับ walk-in ตามช่วง (นัดโชว์รูมดูได้ทีละวัน)
   if (has(s, /โชว์รูม|showroom/i) && has(s, /เดือน|สัปดาห์|อาทิตย์|7 วัน/) && !has(s, /นัด/)) return { kind: 'walkin', day: /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'month' }
@@ -796,12 +796,14 @@ export function testDriveAnswer(rows, { today, day = 'today', wd = -1, next = fa
       `✅ ขับแล้ว ${done}${miss ? ` · ❌ ไม่มา ${miss}` : ''} · ⏳ รอ/อื่นๆ ${ml.length - done - miss}`,
       ...(top.length ? ['🚘 รุ่นที่ขับมากสุด: ' + top.map(([m, n]) => `${m} ${n}`).join(' · ')] : [])].join('\n') }
   }
-  if (day === 'week') {
-    const to = addDays(today, 6)
-    const wl = alive(rows).filter(t => ymd(t.date) >= today && ymd(t.date) <= to && ['scheduled', 'confirmed', 'in_progress', ''].includes(t.status || ''))
+  if (day === 'week' || day === 'nextweek') { // (v1.0.3217) + สัปดาห์หน้า (จันทร์–อาทิตย์)
+    const dw = new Date(Date.parse(today + 'T00:00:00Z')).getUTCDay()
+    const from = day === 'nextweek' ? addDays(today, ((8 - dw) % 7) || 7) : today, to = addDays(from, 6)
+    const lb = day === 'nextweek' ? 'สัปดาห์หน้า' : '7 วันนี้'
+    const wl = alive(rows).filter(t => ymd(t.date) >= from && ymd(t.date) <= to && ['scheduled', 'confirmed', 'in_progress', ''].includes(t.status || ''))
       .sort((a, b) => (ymd(a.date) + (a.time || '')).localeCompare(ymd(b.date) + (b.time || '')))
-    if (!wl.length) return { n: 0, text: `🚗 7 วันนี้ (${dmy(today)}–${dmy(to)}) ไม่มีนัดทดลองขับ` }
-    return { n: wl.length, text: [`🚗 นัดทดลองขับ 7 วันนี้ — ${wl.length} ราย`, ...wl.slice(0, MAX).map(t => `• ${dmy(ymd(t.date)).slice(0, 5)} ${t.time ? String(t.time).slice(0, 5) + ' ' : ''}${nm(t)}${t.model ? ' · ' + t.model : ''}`), ...more(wl.length)].join('\n') }
+    if (!wl.length) return { n: 0, text: `🚗 ${lb} (${dmy(from)}–${dmy(to)}) ไม่มีนัดทดลองขับ` }
+    return { n: wl.length, text: [`🚗 นัดทดลองขับ${lb} (${dmy(from)}–${dmy(to)}) — ${wl.length} ราย`, ...wl.slice(0, MAX).map(t => `• ${dmy(ymd(t.date)).slice(0, 5)} ${t.time ? String(t.time).slice(0, 5) + ' ' : ''}${nm(t)}${t.model ? ' · ' + t.model : ''}`), ...more(wl.length)].join('\n') }
   }
   if (day === 'model' && model) { // (v1.0.3170) ทดลองขับรุ่นนี้ 90 วันล่าสุด + นัดที่จะถึง
     const key = String(model).toLowerCase().replace(/\s+/g, ''), from = addDays(today, -90)
@@ -1165,12 +1167,12 @@ export function isTopModelQuestion(z = '') {
 export function topModelAnswer(bookings, { today, period = '90d' }) {
   const ym = today.slice(0, 7)
   const pm = (() => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7) })()
-  const span = { '90d': [addDays(today, -90), today], month: [ym + '-01', today], prevmonth: [pm + '-01', pm + '-31'], year: [today.slice(0, 4) + '-01-01', today] }[period] || [addDays(today, -90), today]
-  const label = { '90d': '90 วันล่าสุด', month: 'เดือนนี้', prevmonth: 'เดือนก่อน', year: 'ปีนี้' }[period] || '90 วันล่าสุด'
+  const span = { week: [addDays(today, -6), today], '90d': [addDays(today, -90), today], month: [ym + '-01', today], prevmonth: [pm + '-01', pm + '-31'], year: [today.slice(0, 4) + '-01-01', today] }[period] || [addDays(today, -90), today]
+  const label = { week: '7 วันล่าสุด', '90d': '90 วันล่าสุด', month: 'เดือนนี้', prevmonth: 'เดือนก่อน', year: 'ปีนี้' }[period] || '90 วันล่าสุด'
   const rows = alive(bookings).filter(b => !CANCEL.test(b.status || '')).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return d >= span[0] && d <= span[1] })
   if (!rows.length) {
     // (v1.0.3149) ต้นเดือน/เดือนนี้ยังไม่มีใบจอง → ดู 90 วันล่าสุดแทน (แบบเดียวกับ LAMI)
-    if (period === 'month' || period === 'year') { const r = topModelAnswer(bookings, { today, period: '90d' }); if (r.n) return { n: r.n, text: `ยังไม่มีใบจอง ${label.trim()} — ดู 90 วันล่าสุดแทน\n${r.text}` } }
+    if (period === 'month' || period === 'year' || period === 'week') { const r = topModelAnswer(bookings, { today, period: '90d' }); if (r.n) return { n: r.n, text: `ยังไม่มีใบจอง ${label.trim()} — ดู 90 วันล่าสุดแทน\n${r.text}` } }
     return { n: 0, text: `ยังไม่มีใบจอง ${label.trim()}` }
   }
   const g = {}
@@ -1331,12 +1333,13 @@ export function custApptAnswer(who, { customers, followups, appointments, test_d
 // (v1.0.1126) นัดลูกค้าของวัน: นัดเข้าโชว์รูม + นัดทดลองขับ รวมกัน เรียงตามเวลา
 export function apptDayAnswer(appts, drives, { today, day = 'today', wd = -1, next = false, dom = 0, mon = 0, fuDue = 0, seller = '' }) {
   // (v1.0.3216) "นัดสัปดาห์นี้มีใคร" (7 วันนับจากวันนี้) / "นัดสัปดาห์หน้า" (จันทร์–อาทิตย์หน้า) → รวมทุกวัน เรียงตามวัน-เวลา
-  if (day === 'week' || day === 'nextweek') {
+  if (day === 'week' || day === 'nextweek' || day === 'restmonth') {
     const dow = new Date(Date.parse(today + 'T00:00:00Z')).getUTCDay()
-    const from = day === 'week' ? today : addDays(today, ((8 - dow) % 7) || 7), to = addDays(from, 6)
+    const from = day === 'nextweek' ? addDays(today, ((8 - dow) % 7) || 7) : today
+    const to = day === 'restmonth' ? addDays((() => { const [y, m] = today.slice(0, 7).split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01` })(), -1) : addDays(from, 6)
     const inR = d => d >= from && d <= to
     const sw = seller ? ` · 👤 ${seller}` : ''
-    const word = day === 'week' ? `7 วันนี้ (${dmy(from)}–${dmy(to)})` : `สัปดาห์หน้า (${dmy(from)}–${dmy(to)})`
+    const word = day === 'week' ? `7 วันนี้ (${dmy(from)}–${dmy(to)})` : day === 'restmonth' ? `ที่เหลือเดือนนี้ (${dmy(from)}–${dmy(to)})` : `สัปดาห์หน้า (${dmy(from)}–${dmy(to)})`
     const rows = [
       ...alive(appts).filter(a => inR(ymd(a.date)) && ['scheduled', 'confirmed', ''].includes(a.status || '')).map(a => ({ d: ymd(a.date), t: String(a.time || '').slice(0, 5), name: nm(a), what: '🏬 ' + (a.purpose || 'เข้าโชว์รูม'), staff: a.salesperson, phone: a.phone })),
       ...alive(drives).filter(t => inR(ymd(t.date)) && !['cancelled', 'canceled', 'no_show', 'noshow', 'completed', 'done'].includes(t.status)).map(t => ({ d: ymd(t.date), t: String(t.time || '').slice(0, 5), name: nm(t), what: '🚗 ทดลองขับ' + (t.model ? ' ' + t.model : ''), staff: t.staff, phone: t.phone })),

@@ -3291,7 +3291,7 @@ function parseLineCommandRaw(text) {
     if (o?.kind === 'prep') return { type: 'prep', ...(o.focus ? { focus: o.focus } : {}), ...(o.bySeller ? { bySeller: true } : {}), ...(o.after ? { after: true } : {}), ...(o.done ? { done: true } : {}), ...(o.day ? { day: o.day } : {}), ...(!o.bySeller && !o.done && (!o.after || o.focus) ? { q: t } : {}) }
     if (o?.kind === 'sellerdlv') return { type: 'sellerdlv', q: t, year: o.year }
     // (v1.0.1660) คำถามแบบ LAMI ที่ LINE มีคำสั่งตอบอยู่แล้ว → ส่งไปคำสั่งนั้น (เดิมเงียบ)
-    { const DAYS = ['today', 'tomorrow', 'week', 'month', 'yesterday']
+    { const DAYS = ['today', 'tomorrow', 'week', 'nextweek', 'month', 'yesterday']
       if (o?.kind === 'testdrive' && !o.asOf && DAYS.includes(o.day || 'today')) return { type: 'testdrive', day: o.day || 'today' }
       if (o?.kind === 'leave' && /ใคร|กี่|บ้าง/.test(t) && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today')) return { type: 'leave', day: o.day || 'today' }
       if (o?.kind === 'service' && ['today', 'tomorrow', 'week', 'month'].includes(o.day || 'today') && !o.slow && !o.top) return { type: 'service', day: o.day || 'today' }
