@@ -437,3 +437,12 @@ describe('v1.0.3198 LAMI ถามสี/รถเทิร์นของลู
     expect(parseLamiCommand('มาลีเลือกสีขาว', cs, '2026-12-26').length).toBe(1)
   })
 })
+
+describe('v1.0.3199 LAMI "มาลีไม่ทดลองขับ" = จดโน้ต ไม่ใช่นัดลองขับ', () => {
+  it('note', async () => {
+    const { parseLamiCommand } = await import('./lamiCommands.js')
+    const cs = [{ id: 'c1', firstName: 'มาลี', lastName: 'ใจงาม', phone: '0811111111' }]
+    for (const q of ['มาลีไม่ทดลองขับ', 'มาลียังไม่ได้ทดลองขับ']) expect(parseLamiCommand(q, cs, '2026-12-26').map(x => x.kind), q).toEqual(['note'])
+    expect(parseLamiCommand('นัดมาลีทดลองขับพรุ่งนี้ 10 โมง', cs, '2026-12-26')[0].kind).toBe('td')
+  })
+})
