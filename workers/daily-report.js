@@ -2723,6 +2723,8 @@ export function parseLineCommand(text) {
   if (typeof text === 'string' && text.length <= 60 && !/\n/.test(text.trim())) { const t = text.trim(); const o = /ของแต่ง|อุปกรณ์|ประกัน|^อัตรา/.test(t) ? parseOpsSpec(normalizeQuery(t)) : null
     if (o && ['addonsales', 'closerate'].includes(o.kind)) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
   let r = parseLineCommandRaw(thaiMonthDates(text).replace(/^(\s*ขอ\s*ลา[^\n]*?)วันที่\s*(?=\d)/, '$1')) // (v1.0.3190) "28 ธ.ค." → "28/12" · "ขอลากิจ วันที่ 5 ม.ค."
+  // (v1.0.3214) "ลูกค้าที่บอกว่าแพง" เคยเป็นคำสั่งจดโน้ตให้ลูกค้าชื่อ "ลูกค้าที่…" · "ลูกค้าที่ปิดไม่ได้เพราะไฟแนนซ์" เคยหาลูกค้าชื่อนั้น → ถามรายการแทน
+  if ((!r || ['note', 'find', 'none'].includes(r.type)) && typeof text === 'string' && /^\s*ลูกค้า\s*(?:ที่|คนที่|คนไหน)/.test(text) && !/\n/.test(text.trim())) { const o = parseOpsSpec(normalizeQuery(text.trim())); if (o && LINE_OPS[o.kind]) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: text.trim() } } }
   if (r && LINE_WRITE_TYPES.has(r.type) && r.type !== 'promocust' && !/\n/.test(String(text || '').trim()) && /แล้ว\s*(?:หรือ|รึ)?\s*ยัง\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$|(?:เหรอ|หรอ|หรือ|หรือเปล่า|รึเปล่า|ใช่ไหม|ใช่มั้ย|เมื่อไหร่|เมื่อไร|ตอนไหน|กี่ครั้ง|กี่รอบ)\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$/.test(String(text || '').trim())) return { type: 'none' } // (v1.0.3176) "มาลีโทรแล้วยัง" = คำถาม (เดิมบันทึกว่าโทรแล้ว)
   // (v1.0.3183) "ร่างข้อความแจ้งรถมาถึงแล้ว" (เดิมหาใบจองชื่อ "ร่างข้อความแจ้ง") · "ลูกค้าบอกว่าไปซื้อที่อื่นแล้ว" (เดิมจะปิดลูกค้าชื่อ "บอกว่า") → ร่างข้อความ
   if (r && (r.type === 'dlvmsg' || r.type === 'lost') && /^(?:ร่าง|เขียน|ข้อความ|บอกว่า|ลูกค้า|แจ้ง)/.test(String(r.q || '').replace(/\s+/g, ''))) return { type: 'draft', text: String(text || '').trim() }
@@ -2747,7 +2749,7 @@ export function parseLineCommand(text) {
     } }
   // (v1.0.3186) "มาลีถามว่าจองแล้ว" → ร่างคำตอบ · "มาลีบอกว่าแพงไป" → จดที่มาลี (เดิมเป็นคำสั่งจอง/ปิด/มาถึง ให้ลูกค้าชื่อ "มาลีถามว่า")
   { const one = String(text || '').trim(), m = !/\n/.test(one) && one.replace(/\s+/g, '').match(/^(?:คุณ)?([ก-๙]{2,20}?)(บอก|ถาม|อยากรู้|สงสัย)ว่า(.{2,})$/)
-    if (m && !/^(?:ลูกค้า|ใคร|ทีม|เซลส์|หัวหน้า|ผู้จัดการ|เจ้าของ|ฉัน|ผม|หนู|เรา|แฟน|พี่|น้อง|เขา|คน|แอดมิน|บอส)$/.test(m[1]) && (!r || r.type !== 'draft')) {
+    if (m && !/^(?:ลูกค้า\S*|ใคร|ทีม|เซลส์|หัวหน้า|ผู้จัดการ|เจ้าของ|ฉัน|ผม|หนู|เรา|แฟน|พี่|น้อง|เขา|คน|แอดมิน|บอส)$/.test(m[1]) && (!r || r.type !== 'draft')) {
       if (m[2] !== 'บอก') { if (r && r.type !== 'none' && !LINE_WRITE_TYPES.has(r.type) && r.type !== 'dlvmsg' && /(?:ไหม|มั้ย|เท่าไหร่|เท่าไร|กี่|อะไร|ยังไง|หรือเปล่า|รึเปล่า)\s*[?？]?$/.test(one)) return r; return { type: 'draft', text: one } } // "วิภาถามว่ามีรถพร้อมส่งไหม" = ตอบสต็อก
       return { type: 'note', words: [m[1], 'บอกว่า' + one.replace(/^.*?บอก\s*ว่า\s*/, '')] }
     }
