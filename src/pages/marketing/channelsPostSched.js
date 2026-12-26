@@ -38,9 +38,15 @@ export function createPostSched({ getDraft, getPages, rerender }) {
     if (loading || (data && !force)) return
     loading = true; err = ''
     try { data = await metaPostScheduled() } catch (e) { err = e.message || 'โหลดไม่สำเร็จ' }
-    // (v1.0.3235) โพสต์ที่ตั้งไว้: โปรอาจหมดหรือราคาเปลี่ยนหลังตั้งเวลา → ตรวจกับวันที่จะโพสต์อีกรอบ
-    for (const r of data?.pending || []) r.warns = await postWarnings(r.message, ymdBangkok(r.at))
     loading = false; rerender()
+    checkPending()
+  }
+
+  // (v1.0.3235) โปรอาจหมดหรือราคาเปลี่ยนหลังตั้งเวลา → ตรวจกับวันที่จะโพสต์อีกรอบ (แสดงรายการก่อน แล้วค่อยเติมคำเตือน)
+  async function checkPending() {
+    const list = data?.pending || []
+    for (const r of list) r.warns = await postWarnings(r.message, ymdBangkok(r.at))
+    if (list.some(r => r.warns?.length)) rerender()
   }
 
   const row = (r, pending) => `
