@@ -5,7 +5,7 @@ describe('LAMI สรุปเงินเดือน (v1.0.1540)', () => {
   it('routes payroll questions, not own-salary ones', () => {
     expect(parseOpsSpec('เงินเดือนเดือนนี้รวมเท่าไหร่')).toEqual({ kind: 'payroll', prev: false })
     expect(parseOpsSpec('เงินเดือนเดือนก่อนเท่าไหร่')?.prev).toBe(true)
-    expect(parseOpsSpec('เงินเดือนของฉันเท่าไหร่')).toBeNull()
+    expect(parseOpsSpec('เงินเดือนของฉันเท่าไหร่')).toEqual({ kind: 'howto', what: 'myslip' }) // (v1.0.3225) ชี้หน้าสลิปของตัวเอง ไม่ใช่ยอดรวม
   })
   it('sums saved records only and says so when none', () => {
     expect(payrollAnswer([]).text).toContain('ยังไม่มีการบันทึก')

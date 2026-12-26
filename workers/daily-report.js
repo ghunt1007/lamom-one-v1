@@ -2720,7 +2720,7 @@ export function parseLineCommand(text) {
     if (t2 && t2 !== text.trim() && t2.length >= 3) return parseLineCommand(t2)
   }
   // (v1.0.3223) ขั้นตอนงานในร้าน — ต้องมาก่อน เพราะ "พิมพ์ใบจอง…" ถูกตัดคำว่า "พิมพ์" ออกด้านล่าง
-  { const h = typeof text === 'string' && !/\n/.test(text.trim()) ? howtoAsk(text.trim()) : ''; if (['wdsteps', 'bkprint', 'mkquote', 'dlvcheck', 'needincome'].includes(h)) return { type: 'howto', what: h } }
+  { const h = typeof text === 'string' && !/\n/.test(text.trim()) ? howtoAsk(text.trim()) : ''; if (['wdsteps', 'bkprint', 'mkquote', 'dlvcheck', 'needincome', 'myslip'].includes(h)) return { type: 'howto', what: h } }
   // (v1.0.3224) "walk in วันนี้" / "มีใครมาโชว์รูมบ้าง" → รายการ walk-in (เดิม LINE ไม่เข้าใจ)
   if (typeof text === 'string' && text.length <= 60 && !/\n/.test(text.trim())) { const n = normalizeQuery(text.trim()); if (/^(?:วันนี้|เมื่อวาน)?\s*(?:มี)?\s*(?:ใคร|ลูกค้า)?\s*(?:มา|เข้า(?:มา)?)?\s*(?:ที่)?\s*(?:walk\s*-?\s*in|โชว์รูม|วอล์?คอิน)\s*(?:วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้)?\s*(?:บ้าง|กี่คน|ไหม|มั้ย)?$/i.test(n)) { const o = parseOpsSpec(n); if (o?.kind === 'walkin') { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: text.trim() } } } }
   // (v1.0.3208) "ของแต่งขายได้เท่าไหร่เดือนนี้" (เคยเป็นยอดของเซลส์ชื่อ "ของแต่ง") · "อัตราลูกค้ามาโชว์รูมแล้วจอง"
