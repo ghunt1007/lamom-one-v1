@@ -453,3 +453,12 @@ describe('v1.0.3201 LAMI คำเรียก/คำลงท้าย', () => 
     expect(parseLamiCommand('พี่ เบิกค่าน้ำมัน 500', [], '2026-12-26')[0].kind).toBe('claimreq')
   })
 })
+
+describe('v1.0.3202 LAMI คำถามที่มีคำเรียก/คำลงท้าย', () => {
+  it('อ่านคำถามได้', async () => {
+    const { normalizeQuery } = await import('./queryNormalize.js')
+    expect(normalizeQuery('พี่ ยอดวันนี้ค้าบ')).toBe('ยอดวันนี้')
+    expect(normalizeQuery('รบกวนสรุปยอดเดือนนี้ครับ 🙏')).toBe('สรุปยอดเดือนนี้')
+    expect(normalizeQuery('รุ่นไหนขายดีเดือนหน้า')).toContain('หน้า')
+  })
+})

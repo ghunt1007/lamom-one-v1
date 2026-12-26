@@ -154,7 +154,11 @@ export function lamiPhrase(s) {
 // (v1.0.2927) "จดไว้ว่าต้องสั่งฟิล์ม" / "เตือนพรุ่งนี้ 9 โมง ส่งเอกสาร" = งานส่วนตัว ใช้คำเดิมทั้งประโยค
 const isSelfRemind = q => !!parseSelfRemind(q, ymdBangkok(new Date()))
 // (v1.0.2993) "ซื้อสดใช้เอกสารอะไร" มีคำตอบพร้อมส่งอยู่แล้ว — เดิมถูกแปลงเป็น "ซื้อสดขาดเอกสารอะไร" แล้วหาคำตอบไม่เจอ
-export const normalizeQuery = q => isSelfRemind(q) || howtoAsk(q) ? String(q).trim() : lamiPhrase(nameJoinFix(normalizeWords(q)))
+// (v1.0.3202) "พี่ ยอดวันนี้ค้าบ" / "แอดมิน สต็อก S07 เหลือกี่คัน" / "…ครับ 🙏" — ตัดคำเรียก/คำลงท้ายก่อนอ่านคำถาม
+const stripAddress = q => /\n/.test(String(q ?? '').trim()) ? q : String(q ?? '').trim()
+  .replace(/^(?:(?:พี่|แอดมิน|admin|บอท|bot)\s+|(?:น้อง\s*)?(?:ลามิ|lami)\s*[,:]?\s*|รบกวน(?:หน่อย)?\s*)/i, '')
+  .replace(/(?:\s*(?:ค้าบ|คับ|ครับผม|ครับ|ค่ะ|คะ|(?<![ก-๙])ค่า|(?<!ห)น้า|จ้า|จ้ะ|นะคะ|นะครับ)|\s*[🙏😊👍!~]+|\s*\.{2,})+\s*$/u, '').trim() || String(q ?? '').trim()
+export const normalizeQuery = q0 => { const q = stripAddress(q0); return isSelfRemind(q) || howtoAsk(q) ? String(q).trim() : lamiPhrase(nameJoinFix(normalizeWords(q))) }
 // ข้อความที่จดเก็บไว้ ใช้คำเดิมของคนพิมพ์
 const noteText = q => /^\s*(?:จด|บันทึก|โน้ต|note|แจ้ง|ประกาศ|ตอบ)/i.test(String(q ?? ''))
 function normalizeWords(q) {
