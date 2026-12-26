@@ -168,6 +168,11 @@ export function parseOpsSpec(q) {
   const r = parseOpsSpecRaw(q) || (/^(?:มี)?(?:นัด)?ส่ง\s*มอบ(?:รถ)?\s*วันที่\s*\d{1,2}(?:\s*\/\s*\d{1,2})?\s*(?:มี)?\s*(?:ใคร|กี่คัน|คันไหน|อะไร)?\s*(?:บ้าง)?$/.test(String(q || '').trim()) ? { kind: 'delivery', day: 'today' } : /^(?:มี)?\s*นัด\s*(?:ลูกค้า)?\s*(?:วันที่\s*\d{1,2}(?:\s*\/\s*\d{1,2})?|\d{1,2}\s*\/\s*\d{1,2})\s*(?:มี)?\s*(?:ใคร|กี่(?:คน|ราย|นัด)?|อะไร)?\s*(?:บ้าง)?$/.test(String(q || '').trim()) ? { kind: 'apptday', day: 'today' } : null) // (v1.0.3204) + "นัด วันที่ 30 มีใคร" / "นัด 30/12 มีใคร"
   if (r && ['testdrive', 'showroom', 'delivery', 'service', 'apptday'].includes(r.kind) && (r.day || 'today') === 'today' && !r.model && !r.parts && !r.slow && !r.who) {
     const s = q
+    // (v1.0.3206) "รถเข้าศูนย์วันจันทร์มีใคร" เคยตอบของวันนี้ → วันที่ของวันจันทร์ที่จะถึง (เวลาไทย)
+    { const WD = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์'], w = r.kind === 'service' && s.match(/วัน(อาทิตย์|จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)(นี้|หน้า)?/)
+      if (w) { const now = new Date(Date.now() + 7 * 3600e3), want = WD.indexOf(w[1].replace('บดี', ''))
+        let add = (want - now.getUTCDay() + 7) % 7; if (w[2] === 'หน้า') add += 7
+        const t = new Date(now.getTime() + add * 86400e3); return { ...r, day: 'dom', dom: t.getUTCDate(), mon: t.getUTCMonth() + 1 } } }
     const dm = s.match(/วันที่\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?/) || s.match(/(?:^|\s|ขับ|รูม|มอบ|ศูนย์|นัด)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/)
     if (dm && +dm[1] >= 1 && +dm[1] <= 31 && (!dm[2] || +dm[2] <= 12)) return { ...r, day: 'dom', dom: +dm[1], ...(dm[2] ? { mon: +dm[2] } : {}) }
   }
