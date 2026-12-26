@@ -147,11 +147,17 @@ export function parseModelSpec(q, vehicles = []) {
 const variantsOf = (model, vehicles) => vehicles.filter(v => v && String(v.model).trim() === model && Number(v.price) > 0).sort((a, b) => a.price - b.price)
 const isEv = v => Number(v.range) > 0 && /bev|ev|reev|phev/i.test(String(v.fuel))
 const priceText = vs => vs.length > 1 && vs[0].price !== vs[vs.length - 1].price ? `${baht(vs[0].price)} – ${baht(vs[vs.length - 1].price)}` : baht(vs[0].price)
-const rangeText = vs => {
+// (v1.0.3237) รุ่นที่มีทั้ง BEV และ REEV/PHEV ห้ามรวมช่วงระยะ — เดิม S05 บอก "170–550 กม." ลูกค้าเข้าใจผิด
+const isHybrid = v => /reev|phev|range extender/i.test(`${v.fuel} ${v.variant} ${v.engine || ''}`)
+const span = vs => {
   const r = vs.map(v => Number(v.range) || 0).filter(Boolean)
   if (!r.length) return ''
   const lo = Math.min(...r), hi = Math.max(...r)
   return lo === hi ? `${lo} กม.` : `${lo}–${hi} กม.`
+}
+const rangeText = vs => {
+  const hy = span(vs.filter(isHybrid)), ev = span(vs.filter(v => !isHybrid(v)))
+  return hy && ev ? `${ev} (รุ่น REEV/PHEV โหมดไฟฟ้า ${hy} มีเครื่องยนต์เสริม)` : ev || hy
 }
 const energyLine = vs => {
   const v = vs[0]
