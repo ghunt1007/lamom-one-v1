@@ -48,3 +48,12 @@ export function checkPost({ text = '', date = '', programs = [], vehicles = [] }
   }
   return [...new Set(warn)]
 }
+
+/** "ตรวจโพสต์ <ข้อความ>" (LINE / LAMI) → ข้อความโพสต์ ('' = ไม่ใช่) */
+export function postCheckAsk(q) {
+  const m = String(q || '').match(/^\s*(?:ช่วย\s*)?(?:ตรวจ|เช็ค|เช็ก)\s*(?:โพสต์|โพส(?!ต์)|แคปชั่น|แคปชัน)\s*(?:นี้)?(?:ให้)?(?:หน่อย)?\s*[:：]?\s+([\s\S]{8,})$/)
+  return m ? m[1].trim() : ''
+}
+export const postCheckReply = (warnings, today) => warnings.length
+  ? [`⚠️ ตรวจโพสต์ (เทียบข้อมูลวันที่ ${dmy(today)}) พบ ${warnings.length} จุด`, ...warnings.map(w => '• ' + w), 'แก้แล้วส่งมาตรวจซ้ำได้ครับ'].join('\n')
+  : `✅ ตรวจโพสต์ (วันที่ ${dmy(today)}): ไม่พบราคา โปร หรือวันหมดเขตที่ขัดกับข้อมูลในระบบ\nℹ️ สเปกรถ รูป และเงื่อนไขย่อย ยังต้องอ่านเองอีกรอบ`

@@ -374,7 +374,7 @@ export default async function SocialChannelsPage(container) {
     if (!postDraft.message.trim() && !postDraft.imageUrl) { showToast('พิมพ์ข้อความก่อน', 'error'); return }
     if (postDraft.toIg && !postDraft.imageUrl) { showToast('Instagram ต้องมีลิงก์รูป', 'error'); return }
     const names = (status?.meta?.pages || []).filter(p => postDraft.pages.has(p.id)).map(p => p.name).join(', ')
-    const warns = await postWarnings(postDraft.message, todayBangkok()) // (v1.0.3230) เตือนราคา/โปรที่ไม่ตรง
+    const warns = (await postWarnings(postDraft.message, todayBangkok())) || ['ตรวจราคา/โปรอัตโนมัติไม่ได้ อ่านเทียบแคมเปญเองก่อน'] // (v1.0.3230) เตือนราคา/โปรที่ไม่ตรง
     if (!(await confirmDialog({ title: 'โพสต์จริงเลยไหม?', message: `${warns.length ? '⚠️ ตรวจก่อน: ' + warns.map(esc).join(' · ') + ' — ' : ''}จะโพสต์ลง: ${names}${postDraft.toIg ? ' + Instagram' : ''} — ลูกค้าเห็นทันที`, confirmText: warns.length ? '🚀 ยังจะโพสต์' : '🚀 โพสต์' }))) return
     const btn = $('#ps-go'); btn.disabled = true; btn.textContent = '⏳ กำลังโพสต์…'
     try {

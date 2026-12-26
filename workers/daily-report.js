@@ -180,6 +180,7 @@ import { parseGiftCmd, giftText } from '../src/utils/giftForm.js'
 import { parseServiceSet, serviceSetPlan, serviceSetText } from '../src/utils/serviceSet.js'
 import { parseSelfRemind, remindTask, remindWhen, parseTaskDone, openTasksLike } from '../src/utils/selfRemind.js'
 import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
+import { postCheckAsk, checkPost, postCheckReply } from '../src/utils/postCheck.js'
 import { docHelpText } from '../src/utils/docHelp.js'
 import { askedBy, askedQuestion, offerQuestion, offerMissing } from '../src/utils/askedBy.js'
 import { parseBudgetAsk, budgetText } from '../src/utils/budgetPick.js'
@@ -1856,7 +1857,7 @@ async function handleLineWebhook(request, env, cors) {
             : `⚠️ AI ยังร่างให้ไม่ได้ตอนนี้ ลองใหม่อีกครั้ง หรือถาม LAMI ในแอป:\n${env.ALLOWED_ORIGIN || 'https://lamom-one.pages.dev'}/?lami=${encodeURIComponent(cmd.text.slice(0, 120))}`
         } catch { reply = '⚠️ ร่างข้อความไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
-    } else if (['bankacct', 'shoploc', 'howto', 'newcust', 'leadtime', 'withdrawlink', 'budget'].includes(cmd.type)) {
+    } else if (['bankacct', 'shoploc', 'howto', 'newcust', 'leadtime', 'withdrawlink', 'budget', 'postcheck'].includes(cmd.type)) {
       // (v1.0.2867) เลขบัญชีบริษัท · ลูกค้าใหม่วันนี้ · จองวันนี้ได้รถเมื่อไหร่ · เปิดฟอร์มถอนจอง — ทีมงานที่ลงทะเบียน/เจ้าของเท่านั้น
       const me = await readSalesTarget(env, accessToken, userId)
       const owner = env.LINE_TARGET_ID || await readLineTarget(env, accessToken)
@@ -1865,6 +1866,10 @@ async function handleLineWebhook(request, env, cors) {
         const own = c => isOwner || normSalesName(c.assignedTo) === normSalesName(me.name)
         try {
           if (cmd.type === 'bankacct') reply = bankAccountText(await runQuery(env, accessToken, 'org_companies', null, null, 50, ['name', 'bankName', 'bankAccount', 'bankAccountName', 'deleted']).catch(() => []))
+          else if (cmd.type === 'postcheck') {
+            const programs = await runQuery(env, accessToken, 'sales_programs', null, null, 1000)
+            reply = clipLine(postCheckReply(checkPost({ text: cmd.text, date: todayBangkok(), programs, vehicles: await lineCatalog(env, accessToken) }), todayBangkok()))
+          }
           else if (cmd.type === 'howto') reply = cmd.what.startsWith('doc:') ? docHelpText(cmd.what.slice(4)) : howtoText(cmd.what)
           else if (cmd.type === 'shoploc') { const s = await shopInfo(env, accessToken, fetch); reply = shopLocationText({ ...s, map: mapLink(s) }) }
           else if (cmd.type === 'newcust') reply = clipLine(newCustText((await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 500, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])).filter(c => own(c) || !String(c.assignedTo || '').trim()), todayBangkok(), cmd.back))
@@ -2719,6 +2724,8 @@ export function parseLineCommand(text) {
       .replace(/(?:\s*(?:ค้าบ|คับ|ครับผม|(?<![ก-๙])ค่า|(?<!ห)น้า|จ้า|จ้ะ|นะคะ|นะครับ)|\s*[🙏😊👍!~]+|\s*\.{2,})+\s*$/u, '').trim()
     if (t2 && t2 !== text.trim() && t2.length >= 3) return parseLineCommand(t2)
   }
+  // (v1.0.3232) "ตรวจโพสต์ <ข้อความ>" — ต้องมาก่อน เพราะข้อความโพสต์มีคำสั่งอื่นปนได้
+  { const p = typeof text === 'string' ? postCheckAsk(text) : ''; if (p) return { type: 'postcheck', text: p } }
   // (v1.0.3223) ขั้นตอนงานในร้าน — ต้องมาก่อน เพราะ "พิมพ์ใบจอง…" ถูกตัดคำว่า "พิมพ์" ออกด้านล่าง
   { const h = typeof text === 'string' && !/\n/.test(text.trim()) ? howtoAsk(text.trim()) : ''; if (['wdsteps', 'bkprint', 'mkquote', 'dlvcheck', 'needincome', 'myslip'].includes(h)) return { type: 'howto', what: h } }
   // (v1.0.3224) "walk in วันนี้" / "มีใครมาโชว์รูมบ้าง" → รายการ walk-in (เดิม LINE ไม่เข้าใจ)
@@ -5420,7 +5427,7 @@ export const LINE_HELP_TEXT = [
   '• ไฟแนนซ์ — ใบที่รอผล/รอเซ็นสัญญา · ไฟแนนซ์ไม่ผ่าน — ใบที่ถูกปฏิเสธ · "สมชาย เซ็นสัญญายัง"',
   '',
   '🏪 สต็อก / โปร / บูธ / ศูนย์',
-  '• สต็อก (สต็อก S07) — รถพร้อมขาย/กำลังมา · รถค้างสต็อก — คันที่จอดนานเกิน 60 วัน · รถปีเก่า — คันที่ปีรถเก่ากว่าปีนี้ · โปร (โปร S07 / โปรใกล้หมด)',
+  '• สต็อก (สต็อก S07) — รถพร้อมขาย/กำลังมา · รถค้างสต็อก — คันที่จอดนานเกิน 60 วัน · รถปีเก่า — คันที่ปีรถเก่ากว่าปีนี้ · โปร (โปร S07 / โปรใกล้หมด) · ตรวจโพสต์ <ข้อความ> — เช็คราคา/โปร/วันหมดเขตก่อนลงเพจ',
   '• ใครสนใจ S07 บ้าง — รายชื่อลีดที่สนใจรุ่นนั้น (HOT ก่อน) · รถสีขาวเหลือกี่คัน / สต็อก S07 สีเทา — กรองตามสี',
   '• บูธ / บูธพรุ่งนี้ / บูธครั้งหน้า — งานออกบูธ + ใครเข้าเวร',
   '• วันหยุด / พรุ่งนี้ธนาคารหยุดไหม — วันหยุดและวันที่ธนาคารปิด 60 วันข้างหน้า',
