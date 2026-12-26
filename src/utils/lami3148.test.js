@@ -428,3 +428,12 @@ describe('v1.0.3165 ไฟแนนซ์ + ไตรมาส', () => {
     expect(ask('ทดลองขับ 2 มกราคม มีใคร')).toMatchObject({ kind: 'testdrive', day: 'dom', dom: 2, mon: 1 })
   })
 })
+
+describe('v1.0.3198 LAMI ถามสี/รถเทิร์นของลูกค้า ไม่ขึ้นการ์ดบันทึก', () => {
+  it('ไม่มีคำสั่ง', async () => {
+    const { parseLamiCommand } = await import('./lamiCommands.js')
+    const cs = [{ id: 'c1', firstName: 'มาลี', lastName: 'ใจงาม', phone: '0811111111' }]
+    for (const q of ['มาลีเลือกสียัง', 'มาลีเทิร์นได้ยัง', 'คุณมาลี อยากได้สียัง']) expect(parseLamiCommand(q, cs, '2026-12-26'), q).toEqual([])
+    expect(parseLamiCommand('มาลีเลือกสีขาว', cs, '2026-12-26').length).toBe(1)
+  })
+})

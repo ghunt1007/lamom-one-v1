@@ -2749,6 +2749,10 @@ export function parseLineCommand(text) {
     if (lines.length >= 2 && lines.length <= 15 && lines.filter(l => LINE_WRITE_TYPES.has(parseLineCommandRaw(l)?.type) || parseLineCommandRaw(l)?.type === 'temp').length >= 2) return { type: 'multicmd', lines }
   }
   // (v1.0.3197) "นัด วันที่ 30 มีใคร" / "ส่งใบเสนอพรุ่งนี้ไหม" / "เลื่อนนัดวันที่ 30 กี่คน" = คำถาม (เดิมนัด/เลื่อนนัดให้ลูกค้าชื่อ "วันที่ 30")
+  // (v1.0.3198) "มาลีเลือกสียัง" / "มาลีเทิร์นหรือยัง" = ถาม (เดิมบันทึกสี "ยัง" / เปิดรถเทิร์นชื่อ "หรือยัง")
+  const qWord = /^(?:(?:หรือ|แล้ว|ได้)?ยัง|ไหม|มั้ย|หรือเปล่า|อะไร|รุ่นอะไร|รถอะไร|สีอะไร)\s*(?:ครับ|คะ|ค่ะ)?\s*[?？]?$/
+  if (r && r.q && ((r.type === 'setpref' && r.color && qWord.test(String(r.color).trim())) || (r.type === 'tradeinadd' && !r.year && r.car && qWord.test(String(r.car).trim()))))
+    return { type: 'find', q: r.q, ask: r.type === 'setpref' ? 'car' : 'old' }
   const qTail = r && LINE_WRITE_TYPES.has(r.type) && !/\n/.test(String(text || '').trim()) && (/(?:มีใคร|ใครบ้าง|กี่คน|กี่ราย|กี่คัน|กี่ใบ|บ้าง|(?<!ได้\s*)(?:ไหม|มั้ย)|หรือเปล่า)\s*(?:ครับ|คะ|ค่ะ)?\s*[?？]?$/.test(String(text || '').trim()) || /^(?:วันที่|\d{1,2}\s*\/|ทีม\s)/.test(String(r.q || (r.type === 'note' && r.words && r.words[0]) || '').trim()))
   if (qTail || lineFillerCommand(r)) {
     // (v1.0.3196) คำสั่งที่ชื่อลูกค้าเป็นคำถาม ("ส่งมอบ 30/12 มีใคร") → ลองตอบเป็นคำถามแทนการเงียบ
