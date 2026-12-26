@@ -493,3 +493,11 @@ describe('v1.0.3205 ถาม "มะรืน" ตอบของวันม�
       expect(parseOpsSpec(q), q).toMatchObject({ day: 'dom', dom: t.getUTCDate(), mon: t.getUTCMonth() + 1 })
   })
 })
+
+describe('v1.0.3206 รถเข้าศูนย์วันจันทร์', () => {
+  it('ตอบของวันจันทร์ที่จะถึง', async () => {
+    const { parseOpsSpec } = await import('./opsQuestions.js')
+    const now = new Date(Date.now() + 7 * 3600e3), t = new Date(now.getTime() + ((1 - now.getUTCDay() + 7) % 7) * 86400e3)
+    expect(parseOpsSpec('รถเข้าศูนย์วันจันทร์มีใคร')).toMatchObject({ kind: 'service', day: 'dom', dom: t.getUTCDate(), mon: t.getUTCMonth() + 1 })
+  })
+})
