@@ -183,7 +183,7 @@ const RULES = [
   R(`${LAZY}\\s*(?:ได้)?\\s*(?:อนุมัติ|ยอดอนุมัติ)\\s*(?:มา|ไป)?\\s*${MUCH}`, 'fin'),
   R(`(?:ใบ|ผล|ยอด)\\s*อนุมัติ\\s*(?:ของ)?\\s*${LAZY}\\s*(?:ได้|ผ่าน)?\\s*(?:ยอด|วงเงิน)?\\s*(?:มา)?\\s*${MUCH}`, 'fin'), // (v1.0.2913)
   R(`${LAZY}\\s*(?:ไฟแนนซ์|เคส)\\s*(?:ติด|ค้าง|ไป)?\\s*(?:อะไร|ถึงไหน|เป็นไง|ยังไง|ว่าไง|เรื่องอะไร)(?:แล้ว|อยู่|บ้าง)*`, 'fin'),
-  R(`${LAZY}\\s*(?:ทำ|ต่อ|ใช้)?\\s*ประกัน\\s*(?:รถ)?\\s*(?:ที่|กับ|ของ|บริษัท)?\\s*(?:ไหน|อะไร|เจ้าไหน|ชั้นอะไร|ชั้นไหน)`, 'insurance'),
+  R(`${LAZY}\\s*(?:ทำ|ต่อ|ใช้|ซื้อ)?\\s*ประกัน\\s*(?:รถ)?\\s*(?:ที่|กับ|ของ|บริษัท)?\\s*(?:ไหน|อะไร|เจ้าไหน|ชั้นอะไร|ชั้นไหน)`, 'insurance'),
   R(`${LAZY}\\s*(?:ได้)?\\s*(?:ดอกเบี้ย|ดอก|เรท)\\s*${MUCH}`, 'loan'),
   R(`(?:รถเก่า|รถเทิร์น)\\s*(?:ของ)?\\s*${LAZY}\\s*(?:ตี|ประเมิน|เทิร์น|ให้|ได้|ราคา)*\\s*(?:ได้|ที่)?\\s*${MUCH}`, 'old'),
   R(`${LAZY}\\s*(?:รถเก่า|รถเทิร์น|เทิร์น(?:รถ)?)\\s*(?:ตี|ประเมิน|ให้|ได้|ราคา)*\\s*(?:ได้|ที่)?\\s*${MUCH}`, 'old'),
@@ -347,6 +347,9 @@ export function custAskLine(topic, { visits = null, c = {}, b = null, quotes = n
   if (topic === 'insurance') {
     const p = (policies || []).filter(x => x && !x.deleted && x.status !== 'cancelled' && day(x.expiryDate)).sort((x, y) => day(y.expiryDate).localeCompare(day(x.expiryDate)))[0]
     if (p) return `🛡 ประกัน${p.insurer ? ' ' + p.insurer : ''} หมด ${dmy(day(p.expiryDate))}${today && day(p.expiryDate) < today ? ' (หมดแล้ว)' : ''}`
+    // (v1.0.3211) ยังไม่มีกรมธรรม์ แต่ใบจองระบุบริษัทประกัน/ขายประกันไว้ → บอกก่อน ("มาลีซื้อประกันที่ไหน")
+    const fiIns = (bk?.fiItems || []).filter(x => x && x.sold && /insurance|creditLife/.test(x.type || '')).map(x => String(x.name || '').trim()).filter(Boolean)
+    if (filled(bk?.insuranceCo) || fiIns.length || n(bk?.insuranceAmount) > 0) return `🛡 ประกันตามใบจอง: ${[filled(bk?.insuranceCo) ? bk.insuranceCo : '', ...fiIns].filter(Boolean).join(' · ') || 'ไม่ระบุบริษัท'}${n(bk?.insuranceAmount) > 0 ? ` · ยอด ${baht(n(bk.insuranceAmount))}` : ''}\nℹ️ ยังไม่มีวันหมดประกัน — โยนรูปหน้ากรมธรรม์ให้ AI ระบบเติมให้เอง`
     return '🛡 ยังไม่มีวันหมดประกันในระบบ — โยนรูปหน้ากรมธรรม์ให้ AI ระบบเติมให้เอง'
   }
   if (topic === 'car') {
@@ -375,9 +378,9 @@ export function custAskLine(topic, { visits = null, c = {}, b = null, quotes = n
     if (gone) return `ℹ️ ใบจอง${bk.status}แล้ว`
     const done = bk.status === 'ส่งมอบแล้ว', d = done ? day(bk.actualDeliveryDate) || day(bk.deliveryDate) : day(bk.deliveryDate)
     if (done) return `✅ รับรถแล้ว${d ? ' ' + dmy(d) : ''}`
-    if (d) return `📅 นัดรับรถ ${dmy(d)}${bk.deliveryTime ? ` เวลา ${bk.deliveryTime} น.` : ''}${today && d < today ? ' ⚠️ เลยวันนัดแล้ว ยังไม่ปิดส่งมอบ' : ''}`
-    const w = day(bk.deliveryWish?.date)
     const bd = day(bk.bookingDate), age = bd && today ? Math.round((Date.parse(today) - Date.parse(bd)) / 864e5) : 0
+    if (d) return `📅 นัดรับรถ ${dmy(d)}${bk.deliveryTime ? ` เวลา ${bk.deliveryTime} น.` : ''}${today && d < today ? ' ⚠️ เลยวันนัดแล้ว ยังไม่ปิดส่งมอบ' : ''}${age > 0 ? ` · จองมา ${age} วัน (${dmy(bd)})` : ''}` // (v1.0.3211) + จองมากี่วัน ("มาลีรอรถกี่วันแล้ว")
+    const w = day(bk.deliveryWish?.date)
     return `📅 ยังไม่ได้นัดวันรับรถ · ${age > 0 ? `จองมา ${age} วัน · ` : ''}${filled(bk.vin) || ['ได้รถแล้วรอสั่งแต่ง', 'รอส่งมอบ', 'ตัดตัวเลขรอส่งมอบ'].includes(bk.status) ? 'มีรถแล้ว' : 'ยังไม่ได้รถ'}${bk.status ? ` (${bk.status})` : ''}${w ? ` · ลูกค้าอยากรับ ${dmy(w)}` : ''}`
   }
   if (topic === 'finpaid') {
@@ -408,7 +411,11 @@ export function custAskLine(topic, { visits = null, c = {}, b = null, quotes = n
   if (topic === 'gift') {
     const it = (bk.sale?.items || []).filter(i => i && String(i.name || '').trim())
     const g = it.filter(i => !(n(i.salePrice) > 0)).map(i => String(i.name).trim()), sold = it.filter(i => n(i.salePrice) > 0).map(i => String(i.name).trim())
-    return g.length ? `🎁 ของแถม: ${g.join(' · ')}${sold.length ? `\n🛠 ของแต่งที่ซื้อเพิ่ม: ${sold.join(' · ')}` : ''}` : '🎁 ใบจองยังไม่ได้ใส่ของแถม/ของแต่ง — เพิ่มที่ใบจอง แท็บข้อมูลการขาย' + giftTip(c, bk)
+    // (v1.0.3211) มีแต่ของแต่งที่ซื้อ (ไม่มีของแถม) เคยตอบว่า "ยังไม่ได้ใส่" · รวมรายการ F&I/ยอดของแต่งในใบจองด้วย
+    const fiAcc = (bk.fiItems || []).filter(x => x && x.sold && /accessory|warranty/.test(x.type || '')).map(x => String(x.name || '').trim()).filter(Boolean)
+    const buy = [...new Set([...sold, ...fiAcc])], accAmt = n(bk.accessoryAmount)
+    if (!g.length && !buy.length && !(accAmt > 0)) return '🎁 ใบจองยังไม่ได้ใส่ของแถม/ของแต่ง — เพิ่มที่ใบจอง แท็บข้อมูลการขาย' + giftTip(c, bk)
+    return [g.length ? `🎁 ของแถม: ${g.join(' · ')}` : '🎁 ไม่มีของแถมในใบจอง', buy.length || accAmt > 0 ? `🛠 ของแต่งที่ซื้อเพิ่ม: ${buy.join(' · ') || 'ไม่ระบุรายการ'}${accAmt > 0 ? ` (ยอด ${baht(accAmt)})` : ''}` : ''].filter(Boolean).join('\n')
   }
   if (topic === 'discount') { const d = bookingDiscount(bk); return d ? `💰 ส่วนลด ${baht(d)}${gone}` : '💰 ใบจองไม่ได้ใส่ส่วนลด' }
   if (topic === 'plate') {
@@ -422,7 +429,7 @@ export const actualPayLine = b => b && !b.deleted && !GONE.includes(b.status) &&
 /** ลูกค้าคนนี้ในรายการทดลองขับ: รหัส → เบอร์ → ชื่อเต็ม */
 export const drivesOf = (rows, c) => { const p = v => String(v || '').replace(/\D/g, '').slice(-9), k = v => String(v || '').replace(/\s+/g, ''), nm = k([c?.firstName, c?.lastName].filter(Boolean).join('')); return (rows || []).filter(x => x && !x.deleted && (x.customerId ? x.customerId === c?.id : (p(x.phone).length === 9 && p(x.phone) === p(c?.phone)) || (nm && c?.lastName && k(x.customerName) === nm))) }
 /** ช่องใบจองที่คำตอบใช้ (LINE ดึงเฉพาะช่องที่ขอ) */
-export const CUST_ASK_FIELDS = ['contractNo', 'firstDueDate', 'colorOut', 'color', 'colorIn', 'variant', 'deliveryTime', 'deliveryWish', 'monthly', 'installments', 'interestRate', 'discount', 'whitePlate', 'redPlate', 'whitePlateReceived', 'registration', 'phone', 'address', 'source', 'signDate', 'finRecheck', 'payType', 'finPaidDate', 'finPaidAmount']
+export const CUST_ASK_FIELDS = ['contractNo', 'firstDueDate', 'colorOut', 'color', 'colorIn', 'variant', 'deliveryTime', 'deliveryWish', 'monthly', 'installments', 'interestRate', 'discount', 'whitePlate', 'redPlate', 'whitePlateReceived', 'registration', 'phone', 'address', 'source', 'signDate', 'finRecheck', 'payType', 'finPaidDate', 'finPaidAmount', 'accessoryAmount', 'insuranceAmount', 'insuranceCo', 'fiItems']
 
 /** (v1.0.2987) วันที่ลูกค้ามาโชว์รูม = นัดที่มาจริง + สมุดผู้มาเยือน + ทดลองขับแล้ว (วันเดียวกันนับครั้งเดียว) ใหม่สุดก่อน */
 export function visitsOf({ appts = [], walkins = [], drives = [] } = {}, c) {
