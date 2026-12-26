@@ -65,7 +65,8 @@ export function parseAheadSpec(q) {
 }
 const modeOf = w => w === 'พรุ่งนี้' ? 'tomorrow' : /^(?:สัปดาห์|อาทิตย์)หน้า$/.test(w) ? 'nextweek' : 'week'
 
-export function aheadStats({ customers = [], followups = [], bookings = [], today, mode = 'week', spec = null }) {
+// (v1.0.3217) appts/drives = นัดเข้าโชว์รูม + นัดทดลองขับ (เดิม LAMI นับแค่นัดโทรกับส่งมอบ ขณะที่ LINE "นัดสัปดาห์นี้" นับครบ)
+export function aheadStats({ customers = [], followups = [], bookings = [], appts = [], drives = [], today, mode = 'week', spec = null }) {
   const vis = new Map(), byBooking = new Map()
   customers.forEach(c => { if (!c || c.deleted) return; vis.set(c.id, c); if (c.bookingId) byBooking.set(c.bookingId, c) })
   // (v1.0.1118) สัปดาห์หน้า = จันทร์–อาทิตย์ถัดไป
@@ -76,14 +77,18 @@ export function aheadStats({ customers = [], followups = [], bookings = [], toda
   const pend = followups.filter(f => f && !f.deleted && f.status === 'pending' && vis.has(f.customerId) && isDate(f.dueDate))
   const bks = bookings.filter(b => b && !b.deleted && (byBooking.has(b.id) || vis.has(b.customerId)) && (isOpenBooking(b) || b.status === 'ตัดตัวเลขรอส่งมอบ') && isDate(b.deliveryDate))
   const custName = f => { const c = vis.get(f.customerId); return [c?.firstName, c?.lastName].filter(Boolean).join(' ') || f.customerName || 'ลูกค้า' }
+  const openAppts = (appts || []).filter(a => a && !a.deleted && ['scheduled', 'confirmed', ''].includes(a.status || ''))
+  const openDrives = (drives || []).filter(t => t && !t.deleted && ['scheduled', 'confirmed', ''].includes(t.status || ''))
   const days = []
   for (let d = from; d <= to; d = addDays(d, 1)) {
     const fu = pend.filter(f => f.dueDate.slice(0, 10) === d), dl = bks.filter(b => String(b.deliveryDate).slice(0, 10) === d)
-    days.push({ date: d, followups: fu.length, fuNames: fu.map(custName), deliveries: dl.length, delivNames: dl.map(b => b.custName || b.customerName || 'ลูกค้า') })
+    const ap = openAppts.filter(a => String(a.date || '').slice(0, 10) === d), dr = openDrives.filter(t => String(t.date || '').slice(0, 10) === d)
+    days.push({ date: d, followups: fu.length, fuNames: fu.map(custName), deliveries: dl.length, delivNames: dl.map(b => b.custName || b.customerName || 'ลูกค้า'),
+      appts: ap.length + dr.length, apptNames: [...ap.map(a => a.custName || a.customerName || 'ลูกค้า'), ...dr.map(t => `${t.customerName || t.custName || 'ลูกค้า'} (ทดลองขับ)`)] })
   }
   return {
     mode, from, to, days, label: span?.label || '',
-    followups: days.reduce((t, x) => t + x.followups, 0), deliveries: days.reduce((t, x) => t + x.deliveries, 0),
+    followups: days.reduce((t, x) => t + x.followups, 0), deliveries: days.reduce((t, x) => t + x.deliveries, 0), appts: days.reduce((t, x) => t + x.appts, 0),
     overdue: pend.filter(f => f.dueDate.slice(0, 10) < today).length,
   }
 }
@@ -97,19 +102,20 @@ export function aheadBriefText(s) {
   if (tm) {
     const d = s.days[0]
     lines.push(d.followups ? `📞 นัดติดตาม ${d.followups} นัด — ${some(d.fuNames, 6)}` : '📞 ยังไม่มีนัดติดตาม')
+    if (d.appts) lines.push(`🏬 ลูกค้านัดเข้าร้าน/ทดลองขับ ${d.appts} นัด — ${some(d.apptNames, 6)}`)
     if (d.deliveries) lines.push(`🚗 ส่งมอบ ${d.deliveries} คัน — ${some(d.delivNames, 6)}`)
   } else {
-    lines.push(`รวม 📞 นัดติดตาม ${s.followups} นัด · 🚗 ส่งมอบ ${s.deliveries} คัน`)
-    s.days.filter(d => d.followups || d.deliveries).forEach(d => {
-      const parts = [d.followups ? `📞 ${d.followups} นัด (${some(d.fuNames, 3)})` : '', d.deliveries ? `🚗 ส่งมอบ ${d.deliveries} คัน (${some(d.delivNames, 3)})` : ''].filter(Boolean)
+    lines.push(`รวม 📞 นัดติดตาม ${s.followups} นัด${s.appts ? ` · 🏬 ลูกค้านัดเข้าร้าน ${s.appts} นัด` : ''} · 🚗 ส่งมอบ ${s.deliveries} คัน`)
+    s.days.filter(d => d.followups || d.deliveries || d.appts).forEach(d => {
+      const parts = [d.followups ? `📞 ${d.followups} นัด (${some(d.fuNames, 3)})` : '', d.appts ? `🏬 ${d.appts} นัด (${some(d.apptNames, 3)})` : '', d.deliveries ? `🚗 ส่งมอบ ${d.deliveries} คัน (${some(d.delivNames, 3)})` : ''].filter(Boolean)
       lines.push(`• ${dow(d.date)} ${dm(d.date)} — ${parts.join(' · ')}`)
     })
-    const free = s.days.filter(d => !d.followups && !d.deliveries)
+    const free = s.days.filter(d => !d.followups && !d.deliveries && !d.appts)
     if (!one && s.label !== 'เดือนหน้า' && free.length && free.length < s.days.length) lines.push(`🟢 วันว่าง: ${free.map(d => `${dow(d.date)} ${dm(d.date)}`).join(', ')}`)
   }
   if (s.overdue) lines.push(`⚠️ ยังมีนัดเลยกำหนดค้างอยู่ ${s.overdue} นัด`)
   const tip = s.overdue ? 'เคลียร์นัดที่เลยกำหนดก่อน งานข้างหน้าจะไม่ทับกัน'
-    : !s.followups && !s.deliveries ? (span ? 'ช่วงนี้ยังไม่มีนัด นัดลูกค้าไว้ล่วงหน้าได้เลย' : tm ? 'พรุ่งนี้ยังว่าง — นัดลูกค้า HOT หรือหาลีดใหม่ได้เลย' : `${s.mode === 'nextweek' ? 'สัปดาห์หน้า' : 'สัปดาห์นี้'}ยังไม่มีนัด — เริ่มนัดลูกค้าที่ยังไม่มีนัด`)
+    : !s.followups && !s.deliveries && !s.appts ? (span ? 'ช่วงนี้ยังไม่มีนัด นัดลูกค้าไว้ล่วงหน้าได้เลย' : tm ? 'พรุ่งนี้ยังว่าง — นัดลูกค้า HOT หรือหาลีดใหม่ได้เลย' : `${s.mode === 'nextweek' ? 'สัปดาห์หน้า' : 'สัปดาห์นี้'}ยังไม่มีนัด — เริ่มนัดลูกค้าที่ยังไม่มีนัด`)
     : s.deliveries ? 'เช็กรถและเอกสารส่งมอบให้พร้อมล่วงหน้า 1 วัน' : ''
   if (tip) lines.push(`💡 ${tip}`)
   return lines.join('\n')

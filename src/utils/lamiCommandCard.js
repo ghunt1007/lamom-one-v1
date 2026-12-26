@@ -372,12 +372,18 @@ export async function loadAheadBrief(q, customersPromise) {
   const [{ listDocs, listAllDocs }, { companyScopeFilters }, { followupWindowFilters }, { todayBangkok }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('./customerFollowups.js'), import('./format.js')])
   const today = todayBangkok()
-  const [customers, followups, bookings] = await Promise.all([
+  const { getVisibilityScope, scopeIncludesRecord } = await import('../core/hierarchy.js')
+  const [customers, followups, bookings, appts, drives, vis] = await Promise.all([
     customersPromise || visibleCustomersForCommands(),
     listDocs('followups', [...companyScopeFilters(), ...followupWindowFilters(today)], 'dueDate', 'asc', 2000).catch(() => []),
     listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc').catch(() => []),
+    listDocs('appointments', companyScopeFilters(), 'date', 'desc', 300).catch(() => []),
+    listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 300).catch(() => []),
+    getVisibilityScope().catch(() => null),
   ])
-  const st = ab.aheadStats({ customers, followups, bookings, today, mode: spec.mode, spec })
+  // (v1.0.3217) นัดเข้าร้าน/ทดลองขับ ตามสิทธิ์ที่เห็น (แบบเดียวกับ "นัดวันนี้มีใคร")
+  const mine = (n, r) => !!vis && scopeIncludesRecord(vis, n, r)
+  const st = ab.aheadStats({ customers, followups, bookings, appts: appts.filter(a => mine(a.salesperson, a)), drives: drives.filter(t => mine(t.staff, t)), today, mode: spec.mode, spec })
   return { text: ab.aheadBriefText(st), next: ab.aheadFollowUps(st), go: { path: '/calendar', label: '🗓️ เปิดปฏิทินงาน' } }
 }
 
@@ -386,6 +392,7 @@ export async function loadAheadBrief(q, customersPromise) {
 export async function loadMonthBrief(q) {
   const mb = await import('./monthBrief.js')
   if (/สี/.test(q) && !/เดือน|ปี|สัปดาห์|วันนี้|เมื่อวาน/.test(q) && (await import('./opsQuestions.js')).isTopColorQuestion(q)) return null // (v1.0.2894) อันดับสี 90 วัน
+  if (/สัปดาห์นี้|อาทิตย์นี้|7\s*วัน/.test(q) && (await import('./opsQuestions.js')).isTopModelQuestion(q)) return null // (v1.0.3217) "รุ่นไหนจองเยอะสุดสัปดาห์นี้" = อันดับรุ่น 7 วัน (เดิมได้สรุปทั้งเดือน)
   if (/เป้า/.test(q) && (await import('./dutyAsk.js')).dutyAsk(q)?.m === 'target') return null // (v1.0.3115) เป้าเดือนข้างหน้า/เป้าของฉัน = dutyAsk
   q = mb.currentMonthAsk(q, new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)) || q // (v1.0.1674) "ยอดพฤศจิกายน" = ยอดเดือนนี้
   // (v1.0.1670) ระบุชื่อเดือน "ยอดจองตุลาคม" / "ยอด ก.ย. 2568" → สรุปทั้งเดือนนั้น (แบบเดียวกับเดือนก่อน)
