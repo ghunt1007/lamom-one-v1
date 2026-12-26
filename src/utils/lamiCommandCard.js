@@ -1271,6 +1271,13 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.noBookSellerAnswer({ sellers: staff, customers: (customers || []).filter(c => mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), today , dlv: !!spec.dlv })
   } else if (spec.kind === 'bookday') {
     res = oq.bookDayAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, day: spec.day, wd: spec.wd })
+  } else if (spec.kind === 'apptidle') { // (v1.0.3221)
+    const [appts, drives, customers] = await Promise.all([listDocs('appointments', f, 'date', 'desc', 500).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), customersPromise || visibleCustomersForCommands()])
+    const { getSalesStaff } = await import('../data/masterData.js')
+    const visible = (customers || []).filter(c => c && !c.deleted && mine(c.assignedTo, c)).map(c => c.assignedTo)
+    const listed = (getSalesStaff() || []).map(x => typeof x === 'string' ? x : x?.name).filter(n => n && mine(n, { salesperson: n }))
+    const staff = listed.length ? listed : visible
+    res = oq.apptIdleAnswer(appts.filter(a => mine(a.salesperson, a)), drives.filter(t => mine(t.staff, t)), { today, day: spec.day, staff })
   } else if (spec.kind === 'peak') { // (v1.0.3219)
     const [bks, wks] = await Promise.all([listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('walk_ins', [], 'visitTime', 'desc', 1000).catch(() => [])])
     res = oq.peakAnswer({ bookings: bks.filter(b => mine(b.salesName, b)), walkins: wks.filter(w => mine(w.staff, w)), today })
