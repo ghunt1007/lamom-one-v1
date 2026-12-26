@@ -173,7 +173,7 @@ export function worryLines(text = '', model = '', vehicles = []) {
   const f = (a, q = '') => focusLine(a, vs, q), daily = Number((s.match(/(?:ขับ|วิ่ง|ใช้รถ|ไปกลับ)\S{0,6}?\s*(?:วันละ|ต่อวัน)?\s*(?:ประมาณ|ราว)?\s*(\d{2,3})\s*(?:กม|กิโล)/) || [])[1])
   let out = []
   if (daily && !/เดือนละ|ปีละ/.test(s)) {
-    const lo = Math.min(...vs.map(v => Number(v.range) || Infinity)), d = Math.floor(lo * 0.8 / daily)
+    const ev = vs.filter(v => !isHybrid(v)), lo = Math.min(...(ev.length ? ev : vs).map(v => Number(v.range) || Infinity)), d = Math.floor(lo * 0.8 / daily) // (v1.0.3238) ไม่เอาระยะโหมดไฟฟ้าของ REEV มาคิดแทน BEV
     out = [d >= 1 ? `🔋 ขับวันละ ${daily} กม. ชาร์จเต็มครั้งหนึ่งใช้ได้ราว ${d} วัน (คิดที่ 80% ของ ${lo} กม.)` : `🔋 วิ่งได้ ${lo} กม./ชาร์จ ต้องชาร์จทุกวัน`, f('elec', `ขับวันละ ${daily} กม.`)]
   } else if (/แบต/.test(s)) out = [f('battery'), f('range')]
   else if (/ชาร์จ|คอนโด|หอพัก|อพาร์/.test(s)) out = [f('fast'), /คอนโด|ไม่มีที่|หอพัก|อพาร์/.test(s) ? '' : f('home'), f('range')]
