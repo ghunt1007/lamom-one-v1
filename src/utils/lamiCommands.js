@@ -204,6 +204,8 @@ function parseCustomerCommand(q, customers = [], today) {
   // (v1.0.2873) "วิภาขอเลื่อนรับรถ" (ยังไม่บอกวัน) = เล่าเรื่องลูกค้า → จดโน้ตด้านล่าง
   if (!/^จด\s/.test(s) && !isMove && !isUnfu && !isDeliv && !(nameFirstDeliveryStory(s) && !/ยกเลิก|ไม่ต้อง|ลบ/.test(s)) && !/ยกเลิกจอง|ยกเลิก\s*(?:สถานะ)?\s*เสียดีล/.test(s) && /ยกเลิก|เลื่อน|ไม่ต้อง|ไม่นัด|ลบ|cancel/i.test(s)) return []
   let hits = mentionedCustomers(s, customers, 3)
+  // (v1.0.3199) "มาลีไม่ทดลองขับ" / "มาลียังไม่ได้ทดลองขับ" = สถานะ → จดโน้ต (เดิมขึ้นการ์ดนัดลองขับ ตรงข้ามกับที่พิมพ์)
+  if (hits.length === 1 && /^\S.*?ไม่(?:ได้)?\s*(?:ทดลองขับ|ลองขับ|เทสไดรฟ์)\S{0,6}$/.test(String(s).trim()) && !/^(?:นัด|จอง|ลง)/.test(String(s).trim())) { const n = storyNote(s, hits); if (n.length) return n }
   // (v1.0.2929) "จด มาลี คนค้ำชื่อสมหมาย …" → คนที่จดให้ = ชื่อที่อยู่ติดคำว่าจด ไม่ใช่ทุกชื่อในข้อความ
   if (hits.length > 1) {
     const after = (s.match(/^(?:ช่วย\s*)?(?:จด(?:ไว้|โน้ต)?|โน้ต|note|บันทึก(?:ว่า|โน้ต)?)\s*(?:คุณ\s*)?([^]*)$/i) || [])[1]?.replace(/\s+/g, '')

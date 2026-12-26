@@ -307,3 +307,12 @@ describe('v1.0.3198 LINE ถามสี/รถเทิร์นของลู
     expect(parseLineCommand('มาลีเทิร์น city 2018').type).toBe('tradeinadd')
   })
 })
+
+describe('v1.0.3199 LINE ประโยคปฏิเสธของลูกค้า', () => {
+  it('ชื่อไม่ติด "ยัง" · สถานะไม่กลายเป็นรายการทั้งทีม', () => {
+    expect(parseLineCommand('มาลียังไม่รับสาย')).toMatchObject({ type: 'noanswer', q: 'มาลี' })
+    expect(parseLineCommand('มาลียังไม่มา')).toMatchObject({ type: 'apptarrive', q: 'มาลี' })
+    for (const q of ['มาลียังไม่ตัดสินใจ', 'มาลีไม่ทดลองขับ', 'มาลียังไม่ได้ทดลองขับ']) expect(parseLineCommand(q).type, q).toBe('none')
+    expect(parseLineCommand('ลูกค้ายังไม่ทดลองขับ').type).not.toBe('none')
+  })
+})
