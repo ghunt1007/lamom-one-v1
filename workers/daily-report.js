@@ -2720,8 +2720,8 @@ export function parseLineCommand(text) {
     if (t2 && t2 !== text.trim() && t2.length >= 3) return parseLineCommand(t2)
   }
   // (v1.0.3208) "ของแต่งขายได้เท่าไหร่เดือนนี้" (เคยเป็นยอดของเซลส์ชื่อ "ของแต่ง") · "อัตราลูกค้ามาโชว์รูมแล้วจอง"
-  if (typeof text === 'string' && text.length <= 60 && !/\n/.test(text.trim())) { const t = text.trim(); const o = /ของแต่ง|อุปกรณ์|ประกัน|^อัตรา|วัน\s*ไหน|ช่วง\s*(?:ไหน|เวลา)|กี่โมง/.test(t) ? parseOpsSpec(normalizeQuery(t)) : null
-    if (o && ['addonsales', 'closerate', 'peak'].includes(o.kind)) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
+  if (typeof text === 'string' && text.length <= 60 && !/\n/.test(text.trim())) { const t = text.trim(); const o = /ของแต่ง|อุปกรณ์|ประกัน|^อัตรา|วัน\s*ไหน|ช่วง\s*(?:ไหน|เวลา)|กี่โมง|รุ่น.*(?:ถอน|ยกเลิก)|(?:ถอน|ยกเลิก).*รุ่น/.test(t) ? parseOpsSpec(normalizeQuery(t)) : null
+    if (o && (['addonsales', 'closerate', 'peak'].includes(o.kind) || (o.kind === 'withdrawn' && o.byModel))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
   let r = parseLineCommandRaw(thaiMonthDates(text).replace(/^(\s*ขอ\s*ลา[^\n]*?)วันที่\s*(?=\d)/, '$1')) // (v1.0.3190) "28 ธ.ค." → "28/12" · "ขอลากิจ วันที่ 5 ม.ค."
   // (v1.0.3214) "ลูกค้าที่บอกว่าแพง" เคยเป็นคำสั่งจดโน้ตให้ลูกค้าชื่อ "ลูกค้าที่…" · "ลูกค้าที่ปิดไม่ได้เพราะไฟแนนซ์" เคยหาลูกค้าชื่อนั้น → ถามรายการแทน
   if ((!r || ['note', 'find', 'none'].includes(r.type)) && typeof text === 'string' && /^\s*ลูกค้า\s*(?:ที่|คนที่|คนไหน)/.test(text) && !/\n/.test(text.trim())) { const o = parseOpsSpec(normalizeQuery(text.trim())); if (o && LINE_OPS[o.kind]) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: text.trim() } } }
@@ -3256,6 +3256,10 @@ function parseLineCommandRaw(text) {
   }
   // (v1.0.2975) ค่าคอมทีมเดือนนี้ → รายได้รายเซลส์ทั้งโชว์รูม (เจ้าของ) · เซลส์เห็นของตัวเอง
   if (/^(?:ค่า)?คอม(?:มิชชั่น|มิชชัน)?\s*(?:ของ)?\s*(?:ทั้ง)?\s*(?:ทีม|ร้าน|ทุกคน|แต่ละคน|รายคน|เซลส์ทุกคน)\s*(?:เดือนนี้)?\s*(?:เท่าไหร่|เท่าไร)?$/.test(t)) return { type: 'incomemonth', ym: todayBangkok().slice(0, 7), q: t }
+  // (v1.0.3222) "ใครได้ค่าคอมเยอะสุด" / "ค่าคอมรวมทั้งทีม" / "ค่าคอมวิภาเดือนนี้" / "ค่าคอมเดือนนี้ของวิภา" → รายได้เดือนนี้ (เจ้าของเลือกเซลส์จากชื่อในคำถาม)
+  if (/^ใคร\s*(?:ได้)?\s*(?:ค่า)?คอม(?:มิชชั่น|มิชชัน)?\s*(?:เยอะ|มาก|สูง)\s*(?:ที่)?สุด\s*(?:เดือนนี้)?$|^(?:ค่า)?คอม(?:มิชชั่น|มิชชัน)?\s*(?:รวม)\s*(?:ทั้ง)?\s*(?:ทีม|ร้าน)?\s*(?:เดือนนี้)?\s*(?:เท่าไหร่|เท่าไร)?$/.test(t)) return { type: 'incomemonth', ym: todayBangkok().slice(0, 7), q: t }
+  { const m = t.match(/^(?:ค่า)?คอม(?:มิชชั่น|มิชชัน)?\s*(?:เดือนนี้)?\s*(?:ของ)?\s*(?:คุณ|เซลส์|น้อง|พี่)?\s*([ก-๙]{2,20}?)\s*(?:เดือนนี้)?\s*(?:ได้)?\s*(?:เท่าไหร่|เท่าไร)?$/)
+    if (m && /เดือนนี้/.test(t) && !/^(?:ฉัน|ผม|หนู|เรา|ทีม|ร้าน|ทั้ง|รวม|เดือน|ปี|ใคร|ทุก|แต่ละ|ราย|เซลส์|ของ|ได้|ค้าง|ยัง|จะ|ที่|ทำ|คิด|ต่อ|เท่า)/.test(m[1]) && !/เดือน|ปี|สัปดาห์/.test(m[1])) return { type: 'incomemonth', ym: todayBangkok().slice(0, 7), q: t } }
   // (v1.0.1673) "ค่าคอมเดือนตุลาคม" / "รายได้เดือน ก.ย. 2568" → รายได้ของเดือนนั้น
   if (t.length <= 60 && !/เดือน\s*(?:ก่อน|ที่แล้ว|นี้)/.test(t)) {
     const mm = monthMention(t, todayBangkok())
