@@ -626,7 +626,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'deposits') {
     res = oq.depositsAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, month: spec.month || '' })
   } else if (spec.kind === 'addonsales') {
-    res = oq.addonSalesAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, period: spec.period, focus: spec.focus })
+    res = oq.addonSalesAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, period: spec.period, focus: spec.focus, missing: !!spec.missing })
   } else if (spec.kind === 'tdresultcmd') {
     const tr = await import('./tdResultCmd.js')
     const hits = tr.pickTdForResult((await listDocs('test_drives', f, 'date', 'desc', 500).catch(() => [])).filter(t => mine(t.staff, t)), spec.q, today)

@@ -417,8 +417,10 @@ function parseOpsSpecBase(q) {
   if (has(s, /โทร\s*(?:ไป|ออก)?\s*(?:หา)?\s*(?:ลูกค้า)?\s*(?:ไป|ได้)?\s*(?:แล้ว)?\s*กี่\s*(?:สาย|คน|ครั้ง|ราย)|ยอดโทร|จำนวนสาย|โทรไปแล้วกี่|(?:ใคร|คนไหน)\s*โทร\s*(?:ออก|หา)?\s*(?:ลูกค้า)?\s*(?:เยอะ|มาก|น้อย|บ่อย)|(?:ใคร|เซลส์|เซล|คนไหน)\s*(?:คนไหน)?\s*ยังไม่(?:ได้)?\s*โทร(?:\s*(?:เลย|วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้))*$/) && !has(s, /ควร|ต้อง|นัด|ค่าโทร/))
     return { kind: 'calls', day: /เมื่อวาน/.test(s) ? 'yesterday' : /สัปดาห์|อาทิตย์|7\s*วัน/.test(s) ? 'week' : /เดือนนี้/.test(s) ? 'month' : 'today', team: has(s, /ทีม|แต่ละคน|รายคน|ใครโทร|เซลส์|ใคร|คนไหน/) }
   // (v1.0.3208) "มัดจำรวมเดือนนี้" / "ยอดเงินจองเดือนที่แล้ว" → เงินจองของใบที่จองในเดือนนั้น (เดิมไปถาม AI)
-  if (/^(?:ยอด)?\s*(?:เงิน)?\s*(?:มัดจำ|จอง)\s*(?:รวม|ทั้งหมด)?\s*(?:ของ)?\s*(เดือนนี้|เดือนที่แล้ว|เดือนก่อน)\s*(?:รวม|ทั้งหมด)?\s*(?:ได้)?\s*(?:เท่าไหร่|เท่าไร|กี่บาท)?$/.test(s) && /มัดจำ|เงินจอง|ยอดจอง\s*เงิน/.test(s)) return { kind: 'deposits', month: /ที่แล้ว|ก่อน/.test(s) ? 'prev' : 'this' }
+  if (/^(?:ยอด)?\s*(?:เงิน)?\s*(?:มัดจำ|จอง)\s*(?:รวม|ทั้งหมด)?\s*(?:ของ)?\s*(เดือนนี้|เดือนที่แล้ว|เดือนก่อน|วันนี้|เมื่อวาน)\s*(?:รวม|ทั้งหมด)?\s*(?:ได้)?\s*(?:เท่าไหร่|เท่าไร|กี่บาท)?$/.test(s) && /มัดจำ|เงินจอง|ยอดจอง\s*เงิน/.test(s)) return { kind: 'deposits', month: /วันนี้/.test(s) ? 'today' : /เมื่อวาน/.test(s) ? 'yesterday' : /ที่แล้ว|ก่อน/.test(s) ? 'prev' : 'this' }
   // (v1.0.3208) "ของแต่งขายได้เท่าไหร่เดือนนี้" / "ยอดขายประกันเดือนนี้" → ยอดของแต่ง+ประกันในใบจองเดือนนั้น
+  if (/^(?:ลูกค้า|ใบจอง)\s*(?:ที่|คนไหน|ใบไหน)?\s*ยัง\s*ไม่\s*(?:ได้)?\s*(?:ซื้อ|ขาย|ติด|เสนอ)\s*(?:ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)?)/.test(s)) return { kind: 'addonsales', missing: true, focus: 'acc', period: 'open' } // (v1.0.3210) ใบจองที่ยังไม่ได้ขายของแต่ง
+  if (/^(?:ยอด)?\s*(?:ขาย)?\s*(?:ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง))\s*(เดือนนี้|เดือนที่แล้ว|เดือนก่อน|ปีนี้)$/.test(s) || (/^(?:ใคร|เซลส์คนไหน|คนไหน)\s*ขาย\s*(?:ของแต่ง|อุปกรณ์|ประกัน)/.test(s) && /เยอะ|มาก|เก่ง|ดี|สุด/.test(s))) return { kind: 'addonsales', period: /ที่แล้ว|ก่อน/.test(s) ? 'prev' : /ปีนี้/.test(s) ? 'year' : 'month', focus: /ประกัน/.test(s) ? 'ins' : 'acc' } // (v1.0.3210)
   if (/(?:ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)?|ประกัน(?:ภัย)?)/.test(s) && /ขาย\s*(?:ได้)?|ยอดขาย|รายได้/.test(s) && /เดือน(?:นี้|ที่แล้ว|ก่อน)|ปีนี้|เท่าไ|กี่บาท|รวม/.test(s) && !/ราคา|แถม|ฟรี|ใกล้หมด|หมดอายุ|ต่อ(?:อายุ)?|ชั้น/.test(s)) return { kind: 'addonsales', period: /ที่แล้ว|ก่อน/.test(s) ? 'prev' : /ปีนี้/.test(s) ? 'year' : 'month', focus: /ของแต่ง|อุปกรณ์/.test(s) && !/ประกัน/.test(s) ? 'acc' : /ประกัน/.test(s) && !/ของแต่ง|อุปกรณ์/.test(s) ? 'ins' : '' }
   // (v1.0.1515) "ยอดเงินจองรวมที่ถืออยู่" / "เงินมัดจำที่ร้านถืออยู่เท่าไหร่" → เงินจองของใบที่ยังเปิด + ที่รอคืน
   if (has(s, /(?:เงิน|ยอด)\s*(?:เงิน)?\s*(?:จอง|มัดจำ)/) && has(s, /รวม|ทั้งหมด|ถือ|เก็บ|เท่าไ|กี่บาท/) && !has(s, /คืน|ยังไม่|ไม่มี|ใบไหน|ใคร|เดือน(?:นี้|ก่อน)|ขั้นต่ำ|อย่างน้อย|ต้อง(?:จ่าย|วาง)/)) return { kind: 'deposits' }
@@ -1058,6 +1060,7 @@ export function depositsAnswer(bookings, { today = '', month = '' } = {}) {
 // (v1.0.3208) เงินจองของใบที่ "จอง" ในเดือนนี้/เดือนก่อน (ไม่นับใบที่ถอนแล้ว) + เทียบเดือนก่อนช่วงเดียวกัน
 const ymShift = (ym, k) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + k, 1)); return d.toISOString().slice(0, 7) }
 function depositsMonthAnswer(live, { today, month }) {
+  if (month === 'today' || month === 'yesterday') return depositsDayAnswer(live, { day: month === 'today' ? today : addDays(today, -1), label: month === 'today' ? 'วันนี้' : 'เมื่อวาน' })
   const ym = month === 'prev' ? ymShift(today.slice(0, 7), -1) : today.slice(0, 7)
   const label = month === 'prev' ? 'เดือนก่อน' : 'เดือนนี้'
   const inMonth = (b, m, upto) => { const d = String(b.bookingDate || '').slice(0, 10); return d.slice(0, 7) === m && (!upto || d.slice(8) <= upto) }
@@ -1081,12 +1084,31 @@ function depositsMonthAnswer(live, { today, month }) {
     ...(Object.keys(by).length > 1 ? Object.entries(by).sort((a, b) => b[1].amt - a[1].amt).slice(0, 8).map(([k, v]) => `• ${k}: ${v.n} ใบ · ${thb(v.amt)}`) : []),
     '💡 เงินจองที่ร้านถืออยู่ทั้งหมด ถาม "เงินจองรวมที่ถืออยู่"'].filter(x => x !== '' && x !== null).join('\n') }
 }
+// (v1.0.3210) เงินจองของใบที่จองวันนี้/เมื่อวาน
+function depositsDayAnswer(live, { day, label }) {
+  const rows = live.filter(b => String(b.bookingDate || '').slice(0, 10) === day && !CANCEL.test(b.status || ''))
+  const dmy = day.split('-').reverse().map((x, i) => i === 2 ? String(+x + 543) : x).join('/')
+  if (!rows.length) return { n: 0, text: `💵 ${label} (${dmy}) ยังไม่มีใบจองใหม่ จึงยังไม่มีเงินจอง` }
+  const dep = b => Number(b.bookingDeposit) || 0
+  const has = rows.filter(b => dep(b) > 0)
+  return { n: has.length, text: [`💵 เงินจอง${label} (${dmy}) ${thb(has.reduce((a, b) => a + dep(b), 0))} · ${has.length}/${rows.length} ใบ`,
+    ...rows.slice(0, 10).map(b => `• ${String(b.custName || 'ลูกค้า').trim()}${b.model ? ` · ${b.model}` : ''} · ${dep(b) ? thb(dep(b)) : 'ยังไม่กรอกยอด'}${b.salesName ? ` · ${b.salesName}` : ''}`)].join('\n') }
+}
 const MONTH_TH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 const thMonthLabel = ym => `${MONTH_TH[+ym.slice(5, 7) - 1]} ${+ym.slice(0, 4) + 543}`
 
 // (v1.0.3208) ยอดขายของแต่ง/ประกันในใบจอง (ไม่นับที่ถอน) ตามวันจอง
-export function addonSalesAnswer(bookings, { today, period = 'month', focus = '' }) {
+export function addonSalesAnswer(bookings, { today, period = 'month', focus = '', missing = false }) {
   const live = alive(bookings).filter(b => !CANCEL.test(b.status || ''))
+  if (missing) { // (v1.0.3210) ใบจองที่ยังไม่ส่งมอบ และยังไม่มียอดของแต่ง → รายชื่อให้เสนอก่อนวันรับรถ
+    const open = live.filter(b => !isDelivered(b) && !(Number(b.accessoryAmount) > 0) && !(Array.isArray(b.accessories) && b.accessories.length))
+      .sort((a, b) => { const k = x => { const d = String(x.deliveryDate || '').slice(0, 10); return d ? (d >= today ? '0' : '1') + d : '2' }; return k(a).localeCompare(k(b)) })
+    if (!open.length) return { n: 0, text: '✅ ใบจองที่ยังไม่ส่งมอบมียอดของแต่งครบทุกใบ' }
+    const d = x => String(x || '').slice(0, 10).split('-').reverse().map((v, i) => i === 2 ? String(+v + 543) : v).join('/')
+    return { n: open.length, text: [`🧩 ใบจองที่ยังไม่ได้ขายของแต่ง ${open.length} ใบ (ยังไม่ส่งมอบ · นัดส่งมอบที่ใกล้ถึงก่อน)`,
+      ...open.slice(0, 10).map(b => `• ${String(b.custName || 'ลูกค้า').trim()}${b.model ? ` · ${b.model}` : ''}${b.deliveryDate ? ` · ส่งมอบ ${d(b.deliveryDate)}` : ''}${b.salesName ? ` · ${b.salesName}` : ''}`),
+      open.length > 10 ? `… อีก ${open.length - 10} ใบ` : '', '💡 เสนอฟิล์ม/กล้อง/พรมก่อนวันรับรถ — ถาม "ราคาของแต่งมีอะไรบ้าง"'].filter(Boolean).join('\n') }
+  }
   const ym = today.slice(0, 7)
   const [test, label] = period === 'prev' ? [d => d.slice(0, 7) === ymShift(ym, -1), `เดือนก่อน (${thMonthLabel(ymShift(ym, -1))})`]
     : period === 'year' ? [d => d.slice(0, 4) === today.slice(0, 4) && d <= today, `ปีนี้ (${+today.slice(0, 4) + 543})`]
