@@ -43,3 +43,14 @@ describe('คำสั่งตรวจโพสต์', () => {
     expect(postCheckReply(['ก'], '2026-12-26')).toContain('พบ 1 จุด')
   })
 })
+
+describe('สเปกในโพสต์', () => {
+  const cars = [{ model: 'Test X7 (2026)', price: 999000, year: 2026, range: 485, battery: '66.8 kWh LFP', power: 258 }]
+  const run = text => checkPost({ text, date: '2026-12-26', programs: [], vehicles: cars })
+  it('ตรง = ไม่เตือน', () => expect(run('Test X7 วิ่งไกลสูงสุด 485 กม. แบต 66.8 kWh 258 แรงม้า ชาร์จ 15 kWh/100')).toEqual([]))
+  it('ไม่ตรง = เตือนทีละข้อ', () => {
+    const w = run('Test X7 วิ่งได้ 600 กม. แบต 80 kWh 300 แรงม้า')
+    expect(w).toHaveLength(3)
+    expect(w[0]).toContain('485')
+  })
+})

@@ -1,4 +1,4 @@
-// (v1.0.3230) ตรวจโพสต์ขายรถก่อนลงเพจ: ราคา/โปร/ส่วนลด/ดอกเบี้ย/วันหมดเขต ต้องตรงกับข้อมูลรถและแคมเปญ ณ วันที่โพสต์
+// (v1.0.3230) ตรวจโพสต์ขายรถก่อนลงเพจ: ราคา/โปร/ส่วนลด/ดอกเบี้ย/วันหมดเขต/สเปก ต้องตรงกับข้อมูลรถและแคมเปญ ณ วันที่โพสต์
 // ฟังก์ชันล้วน ทดสอบได้ · เตือนเท่านั้น ไม่ห้ามโพสต์ (คนตัดสินใจ)
 import { normalizeProgram, CUSTOMER_TYPES, isActiveOn, matchesCar, carSummary } from './salesPrograms.js'
 import { findModels } from './modelQuestions.js'
@@ -46,6 +46,16 @@ export function checkPost({ text = '', date = '', programs = [], vehicles = [] }
       .filter(x => x.n >= 300000 && !/(?:ส่วนลด|ลด|คืนเงิน|ดาวน์|ยอดจัด)\s*(?:สูงสุด)?\s*$/.test(t.slice(0, x.at)))
     for (const { n } of stated) if (!prices.some(p => p === n || (cash && p - cash === n))) warn.push(`ราคา ${baht(n)} บาท ไม่ตรงกับราคา ${models.map(short).join(', ')} ในระบบ (${[...new Set(prices)].sort((a, b) => a - b).map(baht).join(' / ')})`)
   }
+  // (v1.0.3233) สเปก: ระยะวิ่ง / แบตเตอรี่ / แรงม้า — เทียบเมื่อพูดถึงรุ่นเดียว (หลายรุ่นแยกไม่ออกว่าเลขของรุ่นไหน)
+  const names = [...new Set(models.map(short))]
+  if (names.length === 1) {
+    const pool = vehicles.filter(v => v && short(v.model) === names[0])
+    const check = (re, have, label, unit) => { if (have.length) for (const m of t.matchAll(re)) if (!have.includes(num(m[1]))) warn.push(`${label} ${m[1]} ${unit} ไม่ตรงกับสเปก ${names[0]} ในระบบ (${[...new Set(have)].sort((a, b) => a - b).join(' / ')} ${unit})`) }
+    const nums = f => pool.map(v => parseFloat(v[f])).filter(n => n > 0)
+    if (!/REEV|รวมน้ำมัน/i.test(t)) check(/(?:วิ่ง(?:ได้)?(?:ไกล)?|ระยะ(?:ทาง)?(?:วิ่ง|ขับขี่)?)\s*(?:สูงสุด|ถึง|กว่า)?\s*(\d[\d,]{2,3})\s*(?:กม|กิโล|km)/gi, nums('range'), 'ระยะวิ่ง', 'กม.')
+    check(/(\d{2,3}(?:\.\d+)?)\s*kwh(?!\s*\/)/gi, nums('battery'), 'แบตเตอรี่', 'kWh')
+    check(/(\d{2,4})\s*(?:แรงม้า|hp(?![a-z]))/gi, nums('power'), 'กำลัง', 'แรงม้า')
+  }
   return [...new Set(warn)]
 }
 
@@ -56,4 +66,4 @@ export function postCheckAsk(q) {
 }
 export const postCheckReply = (warnings, today) => warnings.length
   ? [`⚠️ ตรวจโพสต์ (เทียบข้อมูลวันที่ ${dmy(today)}) พบ ${warnings.length} จุด`, ...warnings.map(w => '• ' + w), 'แก้แล้วส่งมาตรวจซ้ำได้ครับ'].join('\n')
-  : `✅ ตรวจโพสต์ (วันที่ ${dmy(today)}): ไม่พบราคา โปร หรือวันหมดเขตที่ขัดกับข้อมูลในระบบ\nℹ️ สเปกรถ รูป และเงื่อนไขย่อย ยังต้องอ่านเองอีกรอบ`
+  : `✅ ตรวจโพสต์ (วันที่ ${dmy(today)}): ไม่พบราคา โปร วันหมดเขต หรือระยะวิ่ง/แบต/แรงม้าที่ขัดกับข้อมูลในระบบ\nℹ️ สเปกอื่น รูป และเงื่อนไขย่อย ยังต้องอ่านเองอีกรอบ`
