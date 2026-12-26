@@ -628,7 +628,7 @@ function parseOpsSpecBase(q) {
   if (has(s, /ใคร\s*(?:ยัง)?\s*(?:ไม่)?\s*(?:ได้)?\s*(?:ลงเวลา\s*ออก|สแกน\s*ออก|เลิกงาน|กลับบ้าน)/) && !has(s, /ลูกค้า/)) return { kind: 'late', out: true }
   // (v1.0.1535) "พนักงานคนไหนลาเยอะสุดเดือนนี้" → การลาเดือนนี้ + อันดับคนที่ลาบ่อย
   if (/(?:พนักงาน|ใคร|คน)\s*(?:คนไหน|ไหน)?\s*ลา(?:งาน)?\s*(?:เยอะ|บ่อย|มาก)/.test(s)) return { kind: 'leave', day: 'month', rank: true, ...(/เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s) ? { prev: true } : {}) }
-  if (has(s, /ลา(?:งาน|ป่วย|กิจ|พักร้อน|หยุด)|ใครลา|มีคนลา|ลากี่คน|ขอลา|หยุดงาน|พนักงาน\s*(?:ที่)?\s*ลา|ลา\s*(?:วันนี้|พรุ่งนี้|สัปดาห์นี้)\s*(?:มี)?\s*(?:ใคร|กี่)/) && !has(s, /^(?:ขอ)?ลา(?:งาน|ป่วย|กิจ)?\s*(?:พรุ่งนี้|วันที่|\d)/)) { const dm = s.match(/วันที่\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?/) || s.match(/(?:^|\s|ลา)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/); if (dm && +dm[1] >= 1 && +dm[1] <= 31 && (!dm[2] || +dm[2] <= 12)) return { kind: 'leave', day: 'dom', dom: +dm[1], ...(dm[2] ? { mon: +dm[2] } : {}) }; const wd = weekdayOf(s); return wd >= 0 && !/พรุ่งนี้|เดือนนี้/.test(s) ? { kind: 'leave', day: 'wd', wd, next: /หน้า/.test(s) } : { kind: 'leave', day: /พรุ่งนี้/.test(s) ? 'tomorrow' : /เดือนนี้/.test(s) ? 'month' : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'today' } }
+  if (has(s, /ลา(?:งาน|ป่วย|กิจ|พักร้อน|หยุด)|ใครลา|มีคนลา|ลากี่คน|ขอลา|หยุดงาน|พนักงาน\s*(?:ที่)?\s*ลา|ลา\s*(?:วันนี้|พรุ่งนี้|สัปดาห์นี้)\s*(?:มี)?\s*(?:ใคร|กี่)/) && !has(s, /^(?:ขอ)?ลา(?:งาน|ป่วย|กิจ)?\s*(?:พรุ่งนี้|วันที่|\d)/)) { const dm = s.match(/วันที่\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?/) || s.match(/(?:^|\s|ลา)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/); if (dm && +dm[1] >= 1 && +dm[1] <= 31 && (!dm[2] || +dm[2] <= 12)) return { kind: 'leave', day: 'dom', dom: +dm[1], ...(dm[2] ? { mon: +dm[2] } : {}) }; const wd = weekdayOf(s); return wd >= 0 && !/พรุ่งนี้|เดือนนี้|เดือนหน้า/.test(s) ? { kind: 'leave', day: 'wd', wd, next: /หน้า/.test(s) } : { kind: 'leave', day: /พรุ่งนี้/.test(s) ? 'tomorrow' : /เดือนนี้/.test(s) ? 'month' : /เดือนหน้า/.test(s) ? 'nextmonth' : /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 'week' : 'today' } }
   // (v1.0.1097) "รถที่กำลังจะมาถึงมีกี่คัน" / "รถสั่งไว้มาเมื่อไหร่"
   // (v1.0.1107) "รถเข้าใหม่สัปดาห์นี้" / "เดือนนี้รับรถเข้าสต็อกกี่คัน"
   if (has(s, /รถ(?:เข้า|มา)\s*(?:มา)?\s*(?:ใหม่|แล้ว)|รถ(?:ที่)?เพิ่ง(?:เข้า|มา)|รับรถเข้า(?:สต็อก|สต๊อก)?|เข้าสต็อก|เข้าสต๊อก|รถล็อตใหม่|รถ\s*(?:ที่)?\s*(?:มา)?ถึง\s*(?:แล้ว)?\s*(?:วันนี้|เมื่อวาน|สัปดาห์|อาทิตย์|เดือน)?\s*(?:กี่|มี|คันไหน|อะไร|บ้าง)|^รถ\s*(?:เข้า)?\s*มา\s*ถึง\s*(?:วันนี้|เมื่อวาน|สัปดาห์นี้|อาทิตย์นี้|เดือนนี้)$/) && !has(s, /ลูกค้า|ศูนย์|ซ่อม|เมื่อไหร่|กำลัง|จะ/)) return { kind: 'arrived', days: /เดือน/.test(s) ? 'month' : /เมื่อวาน/.test(s) ? 'yesterday' : /วันนี้/.test(s) ? 1 : 7 }
@@ -1657,6 +1657,8 @@ const LEAVE_TH = { sick: '🤒 ลาป่วย', personal: '📋 ลากิ
 export function leaveAnswer(rows, { today, day = 'today', wd = -1, next = false, rank = false, prev = false, dom = 0, mon = 0 }) {
   // เดือนก่อน: ถอยวันอ้างอิงไปวันสุดท้ายของเดือนก่อน
   if (prev && day === 'month') today = addDays(today.slice(0, 8) + '01', -1)
+  let nextM = false // (v1.0.3213) "ใครลาพักร้อนเดือนหน้า" (เดิมตอบวันนี้)
+  if (day === 'nextmonth') { nextM = true; day = 'month'; today = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 1)).toISOString().slice(0, 10) }
   const from = apptDate(today, { day, wd, next, dom, mon })
   // (v1.0.1117) "ใครลางานเดือนนี้" → ทั้งเดือน (1 ถึงสิ้นเดือน)
   const mEnd = addDays(new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7), 1)).toISOString().slice(0, 10), -1)
@@ -1664,7 +1666,7 @@ export function leaveAnswer(rows, { today, day = 'today', wd = -1, next = false,
   const to = day === 'month' ? mEnd : day === 'week' ? addDays(today, 6) : from
   const list = alive(rows).filter(r => ['approved', 'pending'].includes(r.status) && ymd(r.from) <= to && (ymd(r.to) || ymd(r.from)) >= from0)
     .sort((a, b) => ymd(a.from).localeCompare(ymd(b.from)))
-  const word = day === 'month' ? `${prev ? 'เดือนก่อน' : 'เดือนนี้'} (${dmy(from0)}–${dmy(to)})` : day === 'week' ? `7 วันนี้ (${dmy(from)}–${dmy(to)})` : `${dayWord(day, wd)} ${dmy(from)}`
+  const word = day === 'month' ? `${prev ? 'เดือนก่อน' : nextM ? 'เดือนหน้า' : 'เดือนนี้'} (${dmy(from0)}–${dmy(to)})` : day === 'week' ? `7 วันนี้ (${dmy(from)}–${dmy(to)})` : `${dayWord(day, wd)} ${dmy(from)}`
   if (!list.length) return { n: 0, text: `👥 ${word} ไม่มีพนักงานลา` }
   const pend = list.filter(r => r.status === 'pending').length
   if (rank) {
