@@ -248,6 +248,24 @@ export function nextMonthOutlook({ bookings = [], vehicles = [], orders = [], et
   }
 }
 
+// (v1.0.3209) ข้อความ "คาดการณ์ยอดเดือนหน้า" (LAMI/LINE) — จากใบจองที่มีตอนนี้ · seller = กรองเฉพาะเซลส์คนนั้น
+const TH_MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+export function nextMonthOutlookText(nx, { seller = '', keep = null } = {}) {
+  if (!nx) return ''
+  const label = `${TH_MON[+nx.ym.slice(5, 7) - 1]} ${+nx.ym.slice(0, 4) + 543}`
+  const items = nx.items.filter(i => (!seller || i.sales === seller) && (!keep || keep(i)))
+  const sum = items.reduce((a, i) => a + i.p, 0)
+  if (!items.length || sum < 0.5) return `🔮 คาดการณ์ส่งมอบเดือนหน้า (${label})${seller ? ` ของ${seller}` : ''}: ใบจองที่มีตอนนี้ยังไม่น่าจะส่งมอบในเดือนหน้า — ต้องได้ใบจองใหม่เพิ่ม`
+  const sd = Math.sqrt(items.reduce((a, i) => a + i.p * (1 - i.p), 0))
+  const byCar = new Map(); items.forEach(i => byCar.set(i.car, (byCar.get(i.car) || 0) + i.p))
+  const top = items.filter(i => i.p >= 0.3).slice(0, 6)
+  return [`🔮 คาดการณ์ส่งมอบเดือนหน้า (${label})${seller ? ` ของ${seller}` : ''}`,
+    `🎯 จากใบจองที่มีตอนนี้ ≈ ${Math.round(sum)} คัน (แย่สุด ${Math.max(0, Math.floor(sum - 1.28 * sd))} · ดีสุด ${Math.min(items.length, Math.ceil(sum + 1.28 * sd))})`,
+    `🚗 รุ่นหลัก: ${[...byCar.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => v >= 1 ? `${k} ~${Math.round(v)} คัน` : k).join(' · ')}`,
+    ...(top.length ? ['', '🟢 ใบที่มีโอกาสส่งเดือนหน้าสูง:', ...top.map(i => `• ${String(i.name).split(/\s+/)[0]} · ${i.car} · ${i.status || '-'} · ${Math.round(i.p * 100)}%${seller ? '' : ` · ${i.sales}`}`)] : []),
+    '', '💡 ยังไม่รวมใบจองใหม่ที่จะเข้ามา — ยิ่งได้ใบจองต้นเดือนเยอะ ยอดเดือนหน้ายิ่งเพิ่ม'].join('\n')
+}
+
 // (v1.0.1389) โอกาสของ "ใบจองใบเดียว" สำหรับหน้ารายละเอียดใบจอง — เดือนนี้ + ภายในสิ้นเดือนหน้า
 // ใบที่จบแล้ว (ส่งมอบ/ถอนจอง) → null
 export function bookingOutlook(b, bookings = [], { today, eta = null, useSupply = false, fmt = dmyPlain } = {}) {

@@ -211,7 +211,7 @@ import { stockLineAnswer } from '../src/utils/stockList.js'
 import { promoLineAnswer, promoAnswer, promoLineSpec, carPromo } from '../src/utils/promoQuestions.js'
 import { serviceTodayLines, showroomVisitLine, jobsAwaitingPickupLines, serviceJobsAnswer, serviceEveningLines, serviceWeekLines } from '../src/utils/apptFacts.js'
 import { officeDigestLines } from '../src/utils/aiAgents.js'
-import { deliveryForecast, nextMonthOutlook } from '../src/utils/deliveryForecast.js'
+import { deliveryForecast, nextMonthOutlook, nextMonthOutlookText } from '../src/utils/deliveryForecast.js'
 import { statusCounts, statusBoard, pickPrevCounts } from '../src/utils/statusBoard.js'
 import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
@@ -2194,7 +2194,7 @@ async function handleLineWebhook(request, env, cors) {
             runQuery(env, accessToken, 'bookings', null, null, 5000, DLVFC_BOOKING_FIELDS),
             isOwner ? runQuery(env, accessToken, 'team_targets', null, null, 500).catch(() => []) : Promise.resolve([]),
           ])
-          reply = clipLine(deliveryForecastLineAnswer(rows, todayBangkok(), { seller: isOwner ? '' : me.name, teamTargets: targets }))
+          reply = clipLine(cmd.next ? nextMonthOutlookText(nextMonthOutlook({ bookings: rows.filter(b => b && !b.deleted), today: todayBangkok() }), { seller: isOwner ? '' : me.name }) : deliveryForecastLineAnswer(rows, todayBangkok(), { seller: isOwner ? '' : me.name, teamTargets: targets })) // (v1.0.3209) next = เดือนหน้า
         } catch { reply = '⚠️ ดึงข้อมูลคาดการณ์ส่งมอบไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'swing') {
@@ -3300,7 +3300,7 @@ function parseLineCommandRaw(text) {
       if (o?.kind === 'waiteta') return { type: 'waitcar' }
       if (o?.kind === 'forecast') return { type: 'forecast' }
       if (o?.kind === 'nobookseller') return { type: 'nobook', ...(o.dlv ? { dlv: true } : {}) }
-      if (o?.kind === 'dlvfc') return { type: 'dlvfc' }
+      if (o?.kind === 'dlvfc') return { type: 'dlvfc', ...(o.next ? { next: true } : {}) }
       if (o?.kind === 'fcall') return { type: 'fcall' }
       if (o?.kind === 'sboard') return { type: 'sboard' }
       if (o?.kind === 'boothshift') return { type: 'booth', day: o.next ? 'next' : o.day === 'today' ? 'today' : o.day === 'tomorrow' ? 'tomorrow' : 'week' }
