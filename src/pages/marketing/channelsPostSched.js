@@ -5,6 +5,7 @@ import { escHtml as esc } from '../../utils/escape.js'
 import { formatDateTime } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { isManagerRole } from '../../utils/managerRole.js'
+import { todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { metaPostSchedule, metaPostUnschedule, metaPostScheduled } from '../../utils/socialApi.js'
 
 export const STATUS_LABEL = { sent: '✅ โพสต์แล้ว', partial: '⚠️ โพสต์ได้บางส่วน', failed: '❌ โพสต์ไม่สำเร็จ', missed: '⏭ ข้าม (เลยเวลา)' }
@@ -73,10 +74,16 @@ export function createPostSched({ getDraft, getPages, rerender }) {
     const pages = getPages().filter(p => d.pageIds.includes(p.id))
     const problem = draftProblem(d)
     if (problem) { showToast(problem, 'error'); return }
+    const check = async () => {
+      const val = document.getElementById('sp-at')?.value
+      const list = await postWarnings(d.message, val ? ymdBangkok(new Date(val)) : todayBangkok())
+      const box = document.getElementById('sp-warn'); if (box) box.innerHTML = warningsHtml(list)
+    }
     openModal({
       title: '⏰ ตั้งเวลาโพสต์',
       size: 'sm',
       body: `<div class="input-group"><label class="input-label" for="sp-at">วันและเวลาที่ต้องการโพสต์ *</label><input class="input" type="datetime-local" id="sp-at"></div>
+        <div id="sp-warn" style="margin-top:8px"></div>
         <div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">จะโพสต์ลง: <b>${esc(pages.map(p => p.name).join(', '))}${d.toInstagram ? ' + Instagram' : ''}</b><br>ถึงเวลาแล้วระบบโพสต์ให้เอง ไม่ต้องกลับมากด · ยกเลิกได้ก่อนถึงเวลา · ถ้าระบบล่มเกิน 6 ชั่วโมงจะไม่โพสต์ย้อนหลัง</div>`,
       confirmText: '💾 บันทึกกำหนดการ',
       async onConfirm() {
@@ -92,6 +99,8 @@ export function createPostSched({ getDraft, getPages, rerender }) {
         } catch (e) { showToast(e.message || 'ตั้งเวลาไม่สำเร็จ', 'error'); return false }
       },
     })
+    document.getElementById('sp-at')?.addEventListener('change', check)
+    check()
   }
 
   async function cancel(id) {
@@ -110,3 +119,13 @@ export function createPostSched({ getDraft, getPages, rerender }) {
 
   return { html, buttonHtml, handleClick }
 }
+
+/** (v1.0.3230) คำเตือนก่อนโพสต์: ราคา/โปรในข้อความเทียบกับข้อมูลรถและแคมเปญ ณ วันที่จะโพสต์ (ดึงไม่ได้ = ไม่เตือน) */
+export async function postWarnings(message, date) {
+  try {
+    const [{ listLive }, { getVehicles }, { checkPost }] = await Promise.all([import('../../core/db.js'), import('../../data/vehicleDatabase.js'), import('../../utils/postCheck.js')])
+    const programs = await listLive('sales_programs', [], 'dateFrom', 'desc', 1000)
+    return checkPost({ text: message, date, programs, vehicles: getVehicles() })
+  } catch { return [] }
+}
+export const warningsHtml = list => list.length ? `<div class="ch-note bad" role="alert">⚠️ ตรวจก่อนโพสต์<br>${list.map(w => '• ' + esc(w)).join('<br>')}</div>` : ''
