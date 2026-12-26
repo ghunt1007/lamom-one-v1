@@ -25,3 +25,12 @@ describe('v1.0.3209 LINE', () => {
     expect(parseLineCommand('ทีมมีกี่คน')).toMatchObject({ kind: 'staffcount' })
   })
 })
+describe('v1.0.3214 LINE', () => {
+  it('ลูกค้าที่… = ถามรายการ ไม่ใช่จดโน้ต', () => {
+    expect(parseLineCommand('ลูกค้าที่บอกว่าแพง')).toMatchObject({ type: 'ops', kind: 'notesearch' })
+    expect(parseLineCommand('ลูกค้าที่ปิดไม่ได้เพราะไฟแนนซ์')).toMatchObject({ type: 'ops', kind: 'lost' })
+    expect(parseLineCommand('มาลีบอกว่าแพงไป')).toMatchObject({ type: 'note' })
+    expect(parseLineCommand('ลีดจากหน้าร้าน')).toMatchObject({ type: 'ops', kind: 'walkin' })
+    expect(parseLineCommand('ลูกค้า hot เดือนนี้').type).not.toBe('none')
+  })
+})
