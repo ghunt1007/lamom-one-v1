@@ -287,6 +287,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1808) "ใครสนใจ S07 บ้าง" · "ลูกค้าที่สนใจ L07" · "ลีดสนใจ DEEPAL S05" → รายชื่อลีดที่สนใจรุ่นนั้น (ต้องมีชื่อรุ่นเป็นตัวอักษร/ตัวเลข)
   { const lm = leadModelSpec(s); if (lm) return lm }
   { const no = plateOwnerAsk(s); if (no) return { kind: 'plate', no } } // (v1.0.2956)
+  { const mt = meetingAsk(s); if (mt) return mt } // (v1.0.3236)
   { const vin = vinOwnerAsk(s); if (vin) return { kind: 'plate', vin } } // (v1.0.3227) เดิมตอบขั้นเตรียมส่งมอบ
   // (v1.0.1808) "ตารางวันนี้" / "ตารางนัดพรุ่งนี้" = นัดวันนั้น · "รถเข้าวันนี้" = รถเข้าสต็อกวันนี้
   if (/^ตาราง\s*(?:งาน|นัด)?\s*(?:วันนี้|พรุ่งนี้)\s*(?:มี)?\s*(?:อะไร)?\s*(?:บ้าง)?$/.test(s)) return { kind: 'apptday', day: /พรุ่งนี้/.test(s) ? 'tomorrow' : 'today' }
@@ -1738,6 +1739,24 @@ export function plateOwnerAsk(s) {
     || String(s || '').trim().match(new RegExp(`^ใคร\\s*(?:ใช้|ถือ|ได้|เป็นเจ้าของ)\\s*(?:รถ)?\\s*(?:ป้ายแดง|ป้ายขาว|ป้ายทะเบียน|ป้าย|ทะเบียน)\\s*${P}`))
   return m ? m[1].replace(/\s+/g, ' ').trim() : ''
 }
+// (v1.0.3236) "ประชุมครั้งหน้าวันไหน" / "พรุ่งนี้มีประชุมไหม" → นัดประชุมในปฏิทิน (สรุป/มติประชุม = อีกเรื่อง)
+export function meetingAsk(q) {
+  const s = String(q || '').replace(/\s+/g, '').replace(/[?？]+$|(?:ครับ|คะ|ค่ะ)$/g, '')
+  const day = /พรุ่งนี้/.test(s) ? 'tomorrow' : /วันนี้/.test(s) ? 'today' : ''
+  const t = s.replace(/พรุ่งนี้|วันนี้/g, '')
+  const hit = /^(?:(?:นัด)?ประชุม(?:ทีม)?(?:ครั้ง(?:หน้า|ต่อไป))?(?:คือ)?(?:วันไหน|เมื่อไหร่|เมื่อไร|กี่โมง))$/.test(t) || /^(?:นัด)?ประชุม(?:ทีม)?ครั้ง(?:หน้า|ต่อไป)$/.test(t)
+    || (/^มี(?:นัด)?ประชุม(?:ทีม)?(?:ไหม|มั้ย|บ้างไหม|อะไรบ้าง|กี่โมง)$/.test(t)) || (!!day && /^มี(?:นัด)?ประชุม(?:ทีม)?$/.test(t))
+  return hit ? { kind: 'meetings', ...(day ? { day } : {}) } : null
+}
+export function meetingsAnswer(events, { today, day = '' }) {
+  const want = day === 'tomorrow' ? new Date(Date.parse(today) + 86400000).toISOString().slice(0, 10) : day ? today : ''
+  const list = alive(events).filter(e => e.type === 'meeting' && String(e.date || '') && (want ? e.date === want : e.date >= today))
+    .sort((a, b) => `${a.date} ${a.time || ''}`.localeCompare(`${b.date} ${b.time || ''}`))
+  const when = day === 'tomorrow' ? 'พรุ่งนี้' : day ? 'วันนี้' : ''
+  if (!list.length) return { n: 0, text: `👥 ${when ? `${when}ไม่มี` : 'ยังไม่มี'}นัดประชุมในปฏิทิน\n💡 เพิ่มได้ที่หน้าปฏิทิน เลือกประเภท "ประชุม"` }
+  const d = x => x.split('-').reverse().map((v, i) => i === 2 ? String(+v + 543) : v).join('/')
+  return { n: list.length, text: [`👥 ${when ? `ประชุม${when}` : 'ประชุมที่จะถึง'}`, ...list.slice(0, 5).map(e => `• ${d(e.date)}${e.time ? ' ' + e.time : ''} — ${e.title || 'ประชุม'}${e.assignee ? ' · 👤 ' + e.assignee : ''}`), ...(list.length > 5 ? [`…และอีก ${list.length - 5} นัด`] : [])].join('\n') }
+}
 // (v1.0.3227) "VIN LVTDB24B5RD000123 ของใคร" / "เลขตัวถัง 000123 คันของใคร" → ใบจองที่ผูกเลขตัวถังนั้น (พิมพ์แค่เลขท้าย 6 ตัวก็ได้)
 export function vinOwnerAsk(s) {
   const m = String(s || '').trim().match(/^(?:รถ)?\s*(?:vin|เลข\s*ตัว\s*ถัง|เลข\s*ถัง|ตัวถัง|เลข\s*vin)\s*(?:เลขท้าย|ลงท้าย)?\s*([A-Za-z0-9-]{6,20})\s*(?:คัน)?\s*(?:นี้)?\s*(?:คือ|เป็น)?\s*(?:ของ|รถ)?\s*(?:ใคร|ลูกค้าคนไหน|ใบไหน)$/i)
@@ -2978,6 +2997,7 @@ export const OPS_LINKS = {
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
   tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },
+  meetings: { path: '/calendar', label: '📅 เปิดปฏิทินงาน' },
   duty: { path: '/calendar', label: '📅 เปิดปฏิทินงาน' },
   bankin: { path: '/finance/bank-recon', label: '🏧 เปิดหน้ากระทบยอด' },
   greeting: { path: '/comms/broadcast', label: '📣 เปิดหน้าส่งข้อความกลุ่ม' },
