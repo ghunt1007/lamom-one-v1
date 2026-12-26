@@ -24,7 +24,8 @@ export function endDates(text, postDate) {
 }
 
 /** → รายการคำเตือน (ว่าง = ไม่พบจุดที่ขัดกับข้อมูลในระบบ) */
-export function checkPost({ text = '', date = '', programs = [], vehicles = [] } = {}) {
+// prices = false: ข้อความถึงลูกค้ารายคน (ราคาในใบเสนอราคาต่างจากราคาตั้งได้)
+export function checkPost({ text = '', date = '', programs = [], vehicles = [], prices: checkPrice = true } = {}) {
   const t = String(text || ''), warn = []
   if (!t.trim() || !date) return warn
   const models = findModels(t, vehicles)
@@ -40,7 +41,7 @@ export function checkPost({ text = '', date = '', programs = [], vehicles = [] }
   if (active.length) for (const n of off) if (n > cash) warn.push(`ส่วนลด ${baht(n)} บาท เกินกว่าที่แคมเปญวันนั้นให้ (${baht(cash)} บาท)`)
   const rates = active.filter(p => p.type === 'finance').flatMap(p => (p.rates || []).map(r => Number(r.rate)))
   for (const m of t.matchAll(/ดอกเบี้ย(?:พิเศษ)?\s*(?:เริ่ม(?:ต้น)?)?\s*(\d+(?:\.\d+)?)\s*%/g)) if (active.length && !rates.includes(Number(m[1]))) warn.push(`ดอกเบี้ย ${m[1]}% ไม่มีในแคมเปญไฟแนนซ์ที่ใช้ได้วันที่ ${dmy(date)}`)
-  if (cars.length) {
+  if (cars.length && checkPrice) {
     const prices = vehicles.filter(v => models.includes(String(v.model).trim())).map(v => Number(v.price)).filter(n => n > 0)
     const stated = [...t.matchAll(/(?<![\d,.])(\d{1,3}(?:,\d{3}){1,2}|\d{6,7})(?![\d,])/g)].map(m => ({ n: num(m[1]), at: m.index }))
       .filter(x => x.n >= 300000 && !/(?:ส่วนลด|ลด|คืนเงิน|ดาวน์|ยอดจัด)\s*(?:สูงสุด)?\s*$/.test(t.slice(0, x.at)))

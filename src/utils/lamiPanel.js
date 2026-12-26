@@ -238,6 +238,13 @@ export function openLamiPanel({ navigate } = {}) {
       body.querySelectorAll('.lp-asks').forEach(x => x.remove())
       wait.outerHTML = `<div class="lp-a">${formatAiText(ans)}</div>` + (next.length ? `<div class="lp-asks lp-next">${next.map(a => `<button class="lp-ask" type="button" data-q="${esc(a.q)}">${a.label}</button>`).join('')}</div>` : '')
       body.querySelectorAll('.lp-next .lp-ask').forEach(b => b.addEventListener('click', () => ask(b.dataset.q)))
+      // (v1.0.3234) ข้อความที่ AI ร่างให้ส่งลูกค้า พูดถึงโปร/สเปกที่ไม่ตรงข้อมูลในระบบ → เตือนใต้คำตอบ
+      if (msgAsk || /ร่าง|เขียน|ข้อความ|แคปชั่?น|โพสต์/.test(qRaw)) {
+        const at = [...body.querySelectorAll('.lp-a')].pop()
+        const [{ postWarnings }, { todayBangkok: day }] = await Promise.all([import('../pages/marketing/channelsPostSched.js'), import('./format.js')])
+        const bad = await postWarnings(ans, day(), { prices: false })
+        if (bad?.length) at?.insertAdjacentHTML('afterend', `<div class="lp-a lp-err">⚠️ ตรวจก่อนส่ง<br>${bad.map(w => '• ' + esc(w.replace('แต่จะโพสต์', 'แต่วันนี้คือ'))).join('<br>')}</div>`)
+      }
     } catch (e) {
       const { aiErrorText } = await import('./ai.js').catch(() => ({ aiErrorText: () => 'LAMI ตอบไม่ได้ตอนนี้ ลองใหม่อีกครั้ง' }))
       // (v1.0.2949) ขอร่างข้อความแต่ AI ล่ม → ข้อความสำเร็จรูปที่คัดลอกได้
