@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { followUpAsk } from './lamiFollow.js'
+import { followUpAsk, namedIn } from './lamiFollow.js'
 import { normalizeQuery } from './queryNormalize.js'
 import { parseOpsSpec } from './opsQuestions.js'
 
@@ -19,5 +19,12 @@ describe('v1.0.3228 ถามต่อ', () => {
   })
   it('ผลลัพธ์ตอบได้ในเครื่อง', () => {
     for (const [q, p] of [['แล้ววันนี้', 'นัดพรุ่งนี้มีใคร'], ['แล้วเดือนหน้า', 'ใครลาเดือนนี้']]) expect(parseOpsSpec(normalizeQuery(followUpAsk(q, p))), q).toBeTruthy()
+  })
+  it('(v1.0.3229) ลูกค้าคนเดิม', () => {
+    expect(followUpAsk('เขาเบอร์อะไร', 'มาลีจองรุ่นอะไร')).toBe('มาลีเบอร์อะไร')
+    expect(followUpAsk('แล้วสีอะไรล่ะ', 'มาลีเบอร์อะไร')).toBe('มาลีสีอะไร')
+    expect(followUpAsk('ไฟแนนซ์ผ่านยัง', 'มาลี ใจงามถึงไหนแล้ว')).toBe('มาลี ใจงามไฟแนนซ์ผ่านยัง')
+    expect(followUpAsk('เบอร์อะไร', 'ยอดจองเดือนนี้')).toBe('')
+    expect(namedIn('ใครจองรุ่นอะไร')).toBe('')
   })
 })
