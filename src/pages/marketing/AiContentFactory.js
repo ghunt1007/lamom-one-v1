@@ -6,6 +6,8 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
 import { generateSocialContent } from '../../utils/ai.js'
+import { postWarnings, warningsHtml } from './channelsPostSched.js'
+import './channels.css'
 import { todayBangkok } from '../../utils/format.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
@@ -107,6 +109,7 @@ export default async function AiContentFactoryPage(container) {
                 <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:4px">🖼 Alt Text (สำหรับ SEO)</div>
                 <div style="font-size:0.72rem">${esc(generated.alt)}</div>
               </div>
+              <div id="cf-warn" style="margin-bottom:10px"></div>
               <div style="display:flex;gap:8px">
                 <button class="btn btn-secondary" id="copy-btn" style="flex:1">📋 Copy ทั้งหมด</button>
                 <button class="btn btn-primary" id="schedule-btn" style="flex:1">📅 ตั้งเวลาโพสต์</button>
@@ -116,6 +119,9 @@ export default async function AiContentFactoryPage(container) {
           </div>
         </div>
       </div>`
+
+    // (v1.0.3230) เตือนถ้าราคา/โปรในแคปชันไม่ตรงกับข้อมูลรถและแคมเปญวันนี้
+    if (generated) postWarnings(`${generated.caption}\n${generated.hashtags}`, todayBangkok()).then(list => { const box = container.querySelector('#cf-warn'); if (box) box.innerHTML = warningsHtml(list) })
 
     container.querySelectorAll('.tmpl-btn').forEach(b => b.addEventListener('click', () => {
       selectedTemplate = TEMPLATES.find(t => t.id === b.dataset.id) || TEMPLATES[0]
