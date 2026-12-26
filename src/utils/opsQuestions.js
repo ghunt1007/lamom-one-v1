@@ -154,10 +154,10 @@ export function owedAnswer(followups = [], { today = '' } = {}) {
 // (v1.0.1651) "รถที่ส่งมอบวันนี้ขาดอะไร" / "ส่งมอบพรุ่งนี้ครบทุกขั้นยัง" → เตรียมส่งมอบเฉพาะคันที่นัดวันนั้น
 // (v1.0.3192) "ทดลองขับวันที่ 28" / "นัดเข้าโชว์รูม 30/12" → วันนั้น (เดิมตอบของวันนี้)
 export function parseOpsSpec(q) {
-  const r = parseOpsSpecRaw(q)
-  if (r && ['testdrive', 'showroom'].includes(r.kind) && (r.day || 'today') === 'today' && !r.model) {
+  const r = parseOpsSpecRaw(q) || (/^(?:มี)?(?:นัด)?ส่ง\s*มอบ(?:รถ)?\s*วันที่\s*\d{1,2}(?:\s*\/\s*\d{1,2})?\s*(?:มี)?\s*(?:ใคร|กี่คัน|คันไหน|อะไร)?\s*(?:บ้าง)?$/.test(String(q || '').trim()) ? { kind: 'delivery', day: 'today' } : null)
+  if (r && ['testdrive', 'showroom', 'delivery'].includes(r.kind) && (r.day || 'today') === 'today' && !r.model) {
     const s = String(q || '')
-    const dm = s.match(/วันที่\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?/) || s.match(/(?:^|\s|ขับ|รูม)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/)
+    const dm = s.match(/วันที่\s*(\d{1,2})(?:\s*[/.-]\s*(\d{1,2}))?/) || s.match(/(?:^|\s|ขับ|รูม|มอบ)(\d{1,2})\s*\/\s*(\d{1,2})(?!\d)/)
     if (dm && +dm[1] >= 1 && +dm[1] <= 31 && (!dm[2] || +dm[2] <= 12)) return { ...r, day: 'dom', dom: +dm[1], ...(dm[2] ? { mon: +dm[2] } : {}) }
   }
   return r
@@ -2293,11 +2293,11 @@ export function annivAnswer(bookings, { today, range = 0, asked = '', nextMonth 
 
 const DONE = ['ส่งมอบแล้ว', 'ถอนจอง', 'ยกเลิก']
 // นัดส่งมอบ วันนี้/พรุ่งนี้/7 วัน (ยังไม่ได้ส่งจริง · ไม่นับใบที่ถอนจอง)
-export function deliveryAnswer(bookings, { today, day = 'today', wd = -1, next = false }) {
+export function deliveryAnswer(bookings, { today, day = 'today', wd = -1, next = false, dom = 0, mon = 0 }) {
   // (v1.0.1095) สัปดาห์หน้า = จันทร์–อาทิตย์ถัดไป
   const dow = new Date(today + 'T00:00:00Z').getUTCDay()
   const nm1 = (() => { const y = +today.slice(0, 4), m = +today.slice(5, 7); return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}` })()
-  const from = day === 'wd' ? apptDate(today, { day, wd, next }) : day === 'tomorrow' ? addDays(today, 1) : day === 'nextweek' ? addDays(today, ((8 - dow) % 7) || 7) : day === 'nextmonth' ? nm1 + '-01' : today
+  const from = day === 'wd' || day === 'dom' ? apptDate(today, { day, wd, next, dom, mon }) : day === 'tomorrow' ? addDays(today, 1) : day === 'nextweek' ? addDays(today, ((8 - dow) % 7) || 7) : day === 'nextmonth' ? nm1 + '-01' : today
   const to = day === 'restyear' ? today.slice(0, 4) + '-12-31' : day === 'restmonth' ? addDays(nm1 + '-01', -1) : day === 'week' ? addDays(today, 6) : day === 'nextweek' ? addDays(from, 6) : day === 'nextmonth' ? addDays((() => { const [y, m] = nm1.split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01` })(), -1) : from
   const list = alive(bookings).filter(b => !DONE.includes(b.status) && ymd(b.deliveryDate) >= from && ymd(b.deliveryDate) <= to)
     .sort((a, b) => ymd(a.deliveryDate).localeCompare(ymd(b.deliveryDate)) || String(a.deliveryTime || '').localeCompare(String(b.deliveryTime || '')))
