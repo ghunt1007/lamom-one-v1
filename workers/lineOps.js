@@ -3,6 +3,7 @@
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
 import { closedDayAnswer } from '../src/utils/closedDay.js'
 import { callTimeAnswer } from '../src/utils/callTimes.js'
+const addDaysIso = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10)
 import { dutyAnswer, withPii } from '../src/utils/dutyAsk.js'
 import { rivalBrandsAnswer } from '../src/utils/rivalBrands.js'
 import { paydayAnswer } from '../src/utils/payDue.js'
@@ -63,6 +64,7 @@ export const LINE_OPS = {
   finbank: { cols: { ...B, finance_applications: null }, run: (d, o, today) => { const r = oq.finBankAnswer(d.bookings, { today }); const x = finBankRateLines(d.finance_applications, today); if (!x.length) return r; return { n: (r.n || 0) + 1, text: (r.n ? r.text + '\n\n' : '') + x.join('\n') } } },
   bookday: { cols: B, run: (d, o, today) => oq.bookDayAnswer(d.bookings, { today, day: o.day, wd: o.wd }) },
   calltime: { cols: { comm_logs: null }, limit: { comm_logs: 3000 }, run: d => callTimeAnswer(d.comm_logs) }, // (v1.0.3219) "ช่วงไหนโทรหาลูกค้าติดง่าย" (เดิม LINE ไม่ตอบ)
+  apptidle: { cols: { appointments: 'salesperson', test_drives: 'staff', customers: 'assignedTo' }, run: (d, o, today) => oq.apptIdleAnswer(d.appointments, d.test_drives, { today, day: o.day, staff: d.customers.filter(c => !c.deleted && String(c.createdAt || c.updatedAt || '').slice(0, 10) >= addDaysIso(today, -120)).map(c => c.assignedTo) }) }, // (v1.0.3221) เซลส์ที่ยังมีลูกค้าใหม่ใน 120 วัน (ไม่นับคนที่ออกไปแล้ว)
   peak: { cols: { ...B, walk_ins: 'staff' }, run: (d, o, today) => oq.peakAnswer({ bookings: d.bookings, walkins: d.walk_ins, today }) }, // (v1.0.3219)
   delivery: { cols: B, run: (d, o, today) => oq.deliveryAnswer(d.bookings, { today, day: o.day, wd: o.wd, next: o.next, dom: o.dom, mon: o.mon }) },
   income: { cols: B, run: (d, o, today) => oq.incomeMissingAnswer(d.bookings, { today }) },
