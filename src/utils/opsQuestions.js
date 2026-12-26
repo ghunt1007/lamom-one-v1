@@ -157,6 +157,9 @@ export function parseOpsSpec(q) {
   const TM = { 'ม.ค.': 1, 'ก.พ.': 2, 'มี.ค.': 3, 'เม.ย.': 4, 'พ.ค.': 5, 'มิ.ย.': 6, 'ก.ค.': 7, 'ส.ค.': 8, 'ก.ย.': 9, 'ต.ค.': 10, 'พ.ย.': 11, 'ธ.ค.': 12, มกรา: 1, กุมภา: 2, มีนา: 3, เมษา: 4, พฤษภา: 5, มิถุนา: 6, กรกฎา: 7, สิงหา: 8, กันยา: 9, ตุลา: 10, พฤศจิกา: 11, ธันวา: 12 }
   const qd = String(q || '').replace(/(^|\s)(\d{1,2})\s*(ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.|มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา)(?:คม|ยน|พันธ์)?/, (x, a, d, m) => `${a}${d}/${TM[m]}`) // "ส่งมอบ 30 ธ.ค. มีใคร"
   q = qd
+  // (v1.0.3203) "มาลีไม่ทดลองขับ" / "มาลียังไม่ได้ทดลองขับ" = สถานะของมาลี ไม่ใช่ถามนัดทดลองขับวันนี้
+  { const m = String(q).trim().match(/^(?:คุณ)?([ก-๙]{2,15}?)\s*(?:ยัง)?\s*ไม่(?:ได้)?\s*(?:ทดลองขับ|ลองขับ|ตัดสินใจ)$/)
+    if (m && !/^(?:ลูกค้า|ใคร|ทีม|เซลส์|คน|ฉัน|ผม|หนู|เรา|ทุกคน|พวก|รายชื่อ|รายการ)/.test(m[1])) return null }
   const r = parseOpsSpecRaw(q) || (/^(?:มี)?(?:นัด)?ส่ง\s*มอบ(?:รถ)?\s*วันที่\s*\d{1,2}(?:\s*\/\s*\d{1,2})?\s*(?:มี)?\s*(?:ใคร|กี่คัน|คันไหน|อะไร)?\s*(?:บ้าง)?$/.test(String(q || '').trim()) ? { kind: 'delivery', day: 'today' } : null)
   if (r && ['testdrive', 'showroom', 'delivery', 'service'].includes(r.kind) && (r.day || 'today') === 'today' && !r.model && !r.parts && !r.slow) {
     const s = qd
@@ -729,6 +732,8 @@ const more = (n) => n > MAX ? [`…และอีก ${n - MAX} ราย`] : [
 const nm = c => String(c?.name || [c?.firstName, c?.lastName].filter(Boolean).join(' ') || c?.customerName || c?.custName || 'ลูกค้า').trim()
 const WEEKDAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัส', 'ศุกร์', 'เสาร์']
 function weekdayOf(s) { const m = String(s || '').match(/วัน\s*(จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์|อาทิตย์)|(?<!วัน)(จันทร์|อังคาร|พุธ|พฤหัส(?:บดี)?|ศุกร์|เสาร์)\s*(?:นี้|หน้า)/); return m ? WEEKDAYS.findIndex(w => (m[1] || m[2]).startsWith(w)) : -1 }
+// (v1.0.3203) "วันที่ 02/01/2570" (เดิม "วันที่ (02/01/2570)")
+const dayLabel = (day, wd, date) => day === 'dom' ? `วันที่ ${dmy(date)}` : `${dayWord(day, wd)} (${dmy(date)})`
 const dayWord = (day, wd) => day === 'dom' ? 'วันที่' : day === 'tomorrow' ? 'พรุ่งนี้' : day === 'wd' ? `วัน${WEEKDAYS[wd] || ''}` : 'วันนี้'
 // (v1.0.1484) วันที่ของนัดที่ถาม: วันนี้ / พรุ่งนี้ / วัน X ที่จะถึง (รวมวันนี้ · "หน้า" = ถัดไปอีกสัปดาห์)
 export function apptDate(today, { day = 'today', wd = -1, next = false, dom = 0, mon = 0 } = {}) {
@@ -783,7 +788,7 @@ export function testDriveAnswer(rows, { today, day = 'today', wd = -1, next = fa
   const date = apptDate(today, { day, wd, next, dom, mon })
   const list = alive(rows).filter(t => ymd(t.date) === date && ['scheduled', 'confirmed', 'in_progress', ''].includes(t.status || ''))
     .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
-  if (!list.length) return { text: `🚗 ${dayWord(day, wd)} (${dmy(date)}) ไม่มีนัดทดลองขับ`, n: 0 }
+  if (!list.length) return { text: `🚗 ${dayLabel(day, wd, date)} ไม่มีนัดทดลองขับ`, n: 0 }
   return { n: list.length, text: [`🚗 นัดทดลองขับ${dayWord(day, wd)} ${dmy(date)} — ${list.length} ราย`, ...list.slice(0, MAX).map(t => `• ${t.time ? t.time.slice(0, 5) + ' ' : ''}${nm(t)}${t.model ? ' · ' + t.model : ''}${t.staff ? ' · 👤 ' + t.staff : ''}`), ...more(list.length)].join('\n') }
 }
 
@@ -798,7 +803,7 @@ export function showroomAnswer(rows, { today, day = 'today', wd = -1, next = fal
   const date = apptDate(today, { day, wd, next, dom, mon })
   const list = alive(rows).filter(a => ymd(a.date) === date && ['scheduled', 'confirmed', ''].includes(a.status || ''))
     .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
-  if (!list.length) return { text: `🏬 ${dayWord(day, wd)} (${dmy(date)}) ไม่มีนัดลูกค้าเข้าโชว์รูม`, n: 0 }
+  if (!list.length) return { text: `🏬 ${dayLabel(day, wd, date)} ไม่มีนัดลูกค้าเข้าโชว์รูม`, n: 0 }
   return { n: list.length, text: [`🏬 นัดเข้าโชว์รูม${dayWord(day, wd)} ${dmy(date)} — ${list.length} ราย`, ...list.slice(0, MAX).map(a => `• ${a.time ? a.time.slice(0, 5) + ' ' : ''}${nm(a)}${a.purpose ? ' · ' + a.purpose : ''}${a.salesperson ? ' · 👤 ' + a.salesperson : ''}`), ...more(list.length)].join('\n') }
 }
 
@@ -2871,7 +2876,7 @@ export function boothShiftAnswer(events = [], { today, day = 'week', wd = -1, ne
       up.length > 1 ? `ถัดจากนั้นอีก ${up.length - 1} งาน` : ''].filter(Boolean).join('\n') }
   }
   const days = day === 'week' ? Array.from({ length: 7 }, (_, i) => addDays(today, i)) : [apptDate(today, { day, wd, next })]
-  const label = day === 'week' ? ` 7 วันนี้ (${dmy(days[0])}–${dmy(days[6])})` : ` ${dayWord(day, wd)} (${dmy(days[0])})`
+  const label = day === 'week' ? ` 7 วันนี้ (${dmy(days[0])}–${dmy(days[6])})` : ` ${dayLabel(day, wd, days[0])}`
   const live = (events || []).filter(e => e && !e.deleted && e.status !== 'cancelled' && /^\d{4}-\d{2}-\d{2}/.test(e.startDate || ''))
   const out = []
   let n = 0, noShift = 0

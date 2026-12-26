@@ -462,3 +462,13 @@ describe('v1.0.3202 LAMI คำถามที่มีคำเรียก/ค
     expect(normalizeQuery('รุ่นไหนขายดีเดือนหน้า')).toContain('หน้า')
   })
 })
+
+describe('v1.0.3203 LAMI สถานะ/คำถามลูกค้า', () => {
+  it('ไม่ตอบเป็นรายการนัดทั้งร้าน · ถามสี = ถามข้อมูลลูกค้า', async () => {
+    const { normalizeQuery } = await import('./queryNormalize.js')
+    const { parseOpsSpec } = await import('./opsQuestions.js')
+    expect(parseOpsSpec(normalizeQuery('มาลีไม่ทดลองขับ'))).toBeNull()
+    expect(parseOpsSpec(normalizeQuery('ลูกค้ายังไม่ทดลองขับ'))).toMatchObject({ kind: 'notd' })
+    expect(normalizeQuery('มาลีเลือกสียัง')).toBe('มาลีเลือกสีอะไร')
+  })
+})
