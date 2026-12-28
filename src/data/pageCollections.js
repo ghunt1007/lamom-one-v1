@@ -1443,7 +1443,6 @@ export const PAGE_COLLECTIONS = {
   "notes"
  ],
  "/crm/voice-crm": [
-  "followups",
   "voice_notes"
  ],
  "/crm/clv": [
@@ -1461,8 +1460,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/model-year": [
   "model_year_changeovers",
-  "notifications",
-  "users"
+  "vehicles"
  ],
  "/dms/licenses": [
   "licenses",
@@ -1711,7 +1709,6 @@ export const PAGE_COLLECTIONS = {
  ],
  "/hr/mood-survey": [
   "mood_responses",
-  "notifications",
   "staff"
  ],
  "/finance/charging-revenue": [

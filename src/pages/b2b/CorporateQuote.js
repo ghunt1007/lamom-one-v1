@@ -38,7 +38,7 @@ export default async function CorporateQuotePage(container) {
 
   async function loadData() {
     loading = true
-    try { quotes = await listDocs('corporate_quotes', [], 'createDate', 'desc', 200) } catch (e) { quotes = [] }
+    try { quotes = (await listDocs('corporate_quotes', [], 'createDate', 'desc', 2000)).filter(q => !q.deleted) } catch (e) { quotes = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -58,20 +58,20 @@ export default async function CorporateQuotePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📄 Corporate Quotes</div>
-            <div class="page-subtitle">ใบเสนอราคา B2B — Fleet & Corporate</div>
+            <div class="page-title">📄 ใบเสนอราคาองค์กร</div>
+            <div class="page-subtitle">ซื้อหลายคันในนามบริษัท</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="create-quote-btn">+ สร้าง Quote</button>
+            <button class="btn btn-primary" id="create-quote-btn">+ สร้างใบ</button>
           </div>
         </div>
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('📄 Quote ทั้งหมด', quotes.length, 'primary')}
+          ${kpi('📄 ทั้งหมด', quotes.length, 'primary')}
           ${kpi('💰 มูลค่ารวม', formatCurrency(totalValue), 'primary')}
           ${kpi('✅ ได้งานรวม', formatCurrency(wonValue), 'success')}
-          ${kpi('🎯 อัตราได้งาน', wonRate + '%', wonRate >= 50 ? 'success' : 'warning')}
+          ${kpi('🎯 อัตราได้งาน', quotes.some(q => ['won', 'lost'].includes(q.status)) ? wonRate + '%' : '—', wonRate >= 50 ? 'success' : 'warning')}
         </div>
 
         <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
@@ -96,7 +96,7 @@ export default async function CorporateQuotePage(container) {
               ${list.map(q => {
                 const st = QUOTE_STATUS[q.status]
                 const total = calcTotal(q)
-                const expired = new Date(q.validUntil) < new Date()
+                const expired = !['won', 'lost'].includes(q.status) && !!q.validUntil && q.validUntil < todayBangkok()
                 return `<tr style="border-bottom:1px solid var(--border)">
                   <td style="padding:10px 14px">
                     <div style="font-weight:600;font-size:0.85rem">${escHtml(q.company)}</div>

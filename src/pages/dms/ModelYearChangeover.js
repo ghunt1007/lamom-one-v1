@@ -1,220 +1,65 @@
 /**
- * Model Year Changeover — บริหารการเปลี่ยน Model Year
+ * เปลี่ยนรุ่นปี — รุ่นไหนเปลี่ยนปีเมื่อไหร่ และรถปีเก่าที่ยังอยู่ในสต็อกจริง
  * Route: /dms/model-year
  */
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
-import { listDocs, updateDocData, createDoc, softDelete, seedDemoData } from '../../core/db.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { showToast, on } from '../../core/store.js'
+import { listLive } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
+import { confirmDialog } from '../../utils/modal.js'
 import { escHtml } from '../../utils/escape.js'
+import { kpi } from '../../utils/kpiCard.js'
+import { modelNames } from '../../utils/modelOptions.js'
+import { openRecord, editBtn, bindEdit } from '../../utils/recordForm.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
+import { modelYearView, ce } from '../../utils/modelYear.js'
 
-const SALES_NOTIFY_ROLES = ['sales', 'manager', 'owner', 'admin']
-async function notifySalesTeam(title, body, link) {
-  const users = await listDocs('users', [], 'createdAt', 'desc', 500).catch(() => [])
-  const targets = users.filter(u => u.uid && SALES_NOTIFY_ROLES.includes(u.role))
-  await Promise.all(targets.map(u => createDoc('notifications', { type: 'system', title, body, userId: u.uid, read: false, link }).catch(() => {})))
-  return targets.length
-}
-
-const ST = {
-  upcoming:  { label: 'กำลังจะมา', color: 'var(--text-muted)' },
-  announced: { label: 'ประกาศแล้ว', color: 'var(--warning)' },
-  active:    { label: 'เปลี่ยนแล้ว', color: 'var(--success)' },
-}
+const be = y => ce(y) + 543
 
 export default async function ModelYearChangeoverPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
-
-  let changeovers = []
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try { changeovers = (await listDocs('model_year_changeovers', [], 'effectiveDate', 'desc', 50)).filter(c => !c.deleted) } catch (e) { changeovers = [] }
-    loading = false
+  const myGen = container.__routerGen, today = todayBangkok(), nowBe = +today.slice(0, 4) + 543
+  let changes = [], vehicles = []
+  async function load() {
+    try { [changes, vehicles] = await Promise.all([listLive('model_year_changeovers', [], 'effectiveDate', 'desc', 300), listLive('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 5000)]) } catch { showToast('โหลดข้อมูลไม่สำเร็จ', 'error') }
     if (container.__routerGen === myGen) render()
   }
-
+  const FORM = {
+    icon: '🔄', addText: 'เพิ่มรุ่นที่เปลี่ยนปี', editText: 'แก้ไข', col: 'model_year_changeovers', nameOf: c => c.model,
+    fields: [{ key: 'model', label: 'รุ่นรถ', required: true, suggest: modelNames(), wide: true }, { key: 'oldYear', label: 'รุ่นปีเดิม (พ.ศ.)', type: 'number', required: true }, { key: 'newYear', label: 'รุ่นปีใหม่ (พ.ศ.)', type: 'number', required: true }, { key: 'oldPrice', label: 'ราคาเดิม (บาท)', type: 'number' }, { key: 'newPrice', label: 'ราคาใหม่ (บาท)', type: 'number' }, { key: 'effectiveDate', label: 'เริ่มขายรุ่นปีใหม่', type: 'date' }, { key: 'changes', label: 'มีอะไรเปลี่ยน (บรรทัดละข้อ)', type: 'textarea', list: '\n' }],
+    defaults: () => ({ oldYear: today.slice(5) >= '10-01' ? nowBe : nowBe - 1, newYear: today.slice(5) >= '10-01' ? nowBe + 1 : nowBe }),
+    formValue: c => ({ ...c, oldYear: be(c.oldYear), newYear: be(c.newYear) }),
+    check: r => ce(r.newYear) <= ce(r.oldYear) ? 'รุ่นปีใหม่ต้องมากกว่ารุ่นปีเดิม' : '',
+  }
+  async function tell(rows) {
+    const text = rows.map(c => `${c.model} รุ่นปี ${be(c.oldYear)} เหลือ ${c.free} คัน${c.effectiveDate ? ` ปีใหม่เริ่ม ${formatDate(c.effectiveDate)}` : ''}`).join(' · ')
+    if (!await confirmDialog({ title: 'แจ้งทีมขาย', message: escHtml(text), confirmText: '📣 แจ้ง' })) return
+    await notifyTeam({ title: '🔄 รถรุ่นปีเก่าที่ต้องเร่งขาย', body: text, link: '/dms/model-year', roles: ['sales', 'manager'] })
+    showToast('📣 แจ้งทีมขายแล้ว', 'success')
+  }
   function render() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const oldStockTotal = changeovers.reduce((s, c) => s + c.oldStockLeft, 0)
-    const announced = changeovers.filter(c => c.status === 'announced')
-
+    const g = modelYearView({ changes, vehicles, today }), push = g.rows.filter(c => c.free), next = g.rows.filter(c => !c.live).length
+    const car = v => `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:0.84rem"><span style="min-width:0;overflow-wrap:anywhere">${escHtml([v.name, v.color].filter(Boolean).join(' '))} <span style="color:var(--text-muted)">รุ่นปี ${be(v.year)}${v.vin ? ` · …${escHtml(v.vin.slice(-6))}` : ''}</span></span><span style="flex:none;color:var(--${v.booked ? 'success' : v.days >= 60 ? 'danger' : 'text-muted'})">${v.booked ? 'จองแล้ว' : v.days == null ? '—' : `${v.days} วัน`}</span></div>`
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🔄 Model Year Changeover</div>
-            <div class="page-subtitle">บริหารการเปลี่ยน MY · ระบายสต็อกเก่า · แจ้งลูกค้าและเซลส์</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-secondary" id="add-my-btn">+ เพิ่ม MY Changeover</button>
-            <button class="btn btn-primary" id="notify-btn">📣 แจ้งทีมขาย</button>
-          </div>
-        </div>
-        </section>
-
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
-          ${sc('🔄 MY เปลี่ยนทั้งหมด', changeovers.length + ' รุ่น', 'var(--primary)')}
-          ${sc('⚠️ ประกาศแล้ว/รอเปลี่ยน', announced.length + ' รุ่น', announced.length > 0 ? 'var(--warning)' : 'var(--success)')}
-          ${sc('📦 สต็อกรุ่นเก่าคงเหลือ', oldStockTotal + ' คัน', oldStockTotal > 0 ? 'var(--danger)' : 'var(--success)')}
-          ${sc('💸 มูลค่าสต็อกเก่า', formatCurrency(changeovers.reduce((s,c)=>s+c.oldStockLeft*c.oldPrice,0)), 'var(--text)')}
-        </div>
-
-        ${announced.length && oldStockTotal > 0 ? `
-          <div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning)">
-            <div style="font-size:0.76rem;font-weight:700;color:var(--warning);margin-bottom:4px">⚠️ สต็อก MY เก่าต้องระบายก่อน MY ใหม่มา</div>
-            <div style="font-size:0.78rem;color:var(--text-muted)">${announced.map(c=>`${escHtml(c.model)} MY${c.oldYear} เหลือ ${c.oldStockLeft} คัน (ขาย MY${c.oldYear} ถูกกว่าใหม่ ${formatCurrency(c.newPrice-c.oldPrice)})`).join(' · ')}</div>
-          </div>` : ''}
-
-        ${changeovers.length ? `<div style="display:flex;flex-direction:column;gap:12px">
-          ${changeovers.map(c => changeCard(c)).join('')}
-        </div>` : `<div class="empty-state" style="padding:48px"><div class="empty-icon">🔄</div><div class="empty-title">ยังไม่มีรายการ Model Year Changeover</div><div class="empty-desc">กดปุ่ม "➕ เพิ่ม MY Changeover" ด้านบนเพื่อเริ่มบันทึกรุ่นที่กำลังเปลี่ยนปี</div></div>`}
-      </div>
-    `
-
-    container.querySelectorAll('.del-my-btn').forEach(b => b.addEventListener('click', () => {
-      deleteChangeover(changeovers.find(x => x.id === b.dataset.id))
-    }))
-    container.querySelectorAll('.clear-stock-btn').forEach(b => b.addEventListener('click', () => {
-      const c = changeovers.find(x => x.model === b.dataset.model)
-      openModal({
-        title: '🏷 ระบายสต็อก ' + escHtml(c.model) + ' MY' + c.oldYear,
-        size: 'sm',
-        body: `<div style="font-size:0.82rem;margin-bottom:10px">เหลือ <strong>${c.oldStockLeft} คัน</strong> · ราคาปัจจุบัน <strong>${formatCurrency(c.oldPrice)}</strong></div>
-          <div class="input-group"><label class="input-label">ราคาโปรโมชั่น (ลดจาก MY ใหม่)</label><input class="input" type="number" id="my-promo" value="${c.newPrice - 30000}"></div>
-          <div class="input-group" style="margin-top:8px"><label class="input-label">แคมเปญ</label><input class="input" id="my-camp" value="Last Stock MY${c.oldYear} - ราคาพิเศษ"></div>`,
-        confirmText: '🎁 สร้างแคมเปญระบาย',
-        async onConfirm() {
-          const promo = parseInt(document.getElementById('my-promo').value) || c.oldPrice
-          const camp = document.getElementById('my-camp')?.value.trim() || `Last Stock MY${c.oldYear}`
-          try {
-            await updateDocData('model_year_changeovers', c.id, { oldPrice: promo, campaign: camp })
-            showToast(`🎁 สร้างแคมเปญระบาย ${c.model} MY${c.oldYear} ที่ ${formatCurrency(promo)} (${c.oldStockLeft} คัน) แล้ว`, 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
-      })
-    }))
-    document.getElementById('notify-btn')?.addEventListener('click', async () => {
-      const targets = changeovers.filter(c => c.status === 'announced' || c.status === 'upcoming')
-      try {
-        await Promise.all(targets.map(c => updateDocData('model_year_changeovers', c.id, { notified: true })))
-        // เดิมอ้างว่าส่งทาง LINE แต่ไม่มีการส่งจริง แก้ให้สร้างการแจ้งเตือนจริงในระบบให้ทีมขาย/ผู้จัดการ
-        const count = await notifySalesTeam('🔄 สรุป Model Year Changeover', `มีรุ่นที่กำลังเปลี่ยน MY ${targets.length} รุ่น — ${targets.slice(0,5).map(c=>c.model).join(', ')}${targets.length>5?' และอื่นๆ':''}`, '/dms/model-year')
-        showToast(`📣 ส่งการแจ้งเตือนสรุป MY Changeover ${targets.length} รุ่น ให้ทีมขาย/ผู้จัดการ ${count} คนแล้ว`, 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
-    document.getElementById('add-my-btn')?.addEventListener('click', openAddForm)
-  }
-
-  async function deleteChangeover(c) {
-    if (!c) return
-    const ok = await confirmDialog({ title: '🗑️ ลบ MY Changeover', message: `ยืนยันลบ "${escHtml(c.model)}" MY${c.oldYear} → MY${c.newYear}? การลบนี้ไม่สามารถย้อนกลับได้`, confirmText: 'ลบถาวร', danger: true })
-    if (!ok) return
-    await softDelete('model_year_changeovers', c.id)
-    showToast('🗑️ ลบแล้ว', 'success')
-    await loadData()
-  }
-
-  function openAddForm() {
-    const { el, close } = openModal({
-      title: '➕ เพิ่ม Model Year Changeover', size: 'md',
-      body: `<div style="display:flex;flex-direction:column;gap:10px">
-        <div class="input-group"><label class="input-label">รุ่นรถ *</label><input class="input" id="my-model"><span class="input-error" id="my-model-e"></span></div>
-        <div class="grid-2">
-          <div class="input-group"><label class="input-label">ปี MY เดิม *</label><input class="input" type="number" id="my-oldyear" value="${new Date().getFullYear()+543-1}"></div>
-          <div class="input-group"><label class="input-label">ปี MY ใหม่ *</label><input class="input" type="number" id="my-newyear" value="${new Date().getFullYear()+543}"></div>
-        </div>
-        <div class="grid-2">
-          <div class="input-group"><label class="input-label">วันประกาศ</label><input class="input" type="date" id="my-announced"></div>
-          <div class="input-group"><label class="input-label">วันมีผล</label><input class="input" type="date" id="my-effective"></div>
-        </div>
-        <div class="grid-2">
-          <div class="input-group"><label class="input-label">ราคา MY เดิม (บาท)</label><input class="input" type="number" id="my-oldprice"></div>
-          <div class="input-group"><label class="input-label">ราคา MY ใหม่ (บาท)</label><input class="input" type="number" id="my-newprice"></div>
-        </div>
-        <div class="input-group"><label class="input-label">สต็อกรุ่นเก่าคงเหลือ (คัน)</label><input class="input" type="number" id="my-stockleft" value="0"></div>
-        <div class="input-group"><label class="input-label">สิ่งที่เปลี่ยน (1 บรรทัดต่อ 1 ข้อ)</label><textarea class="input" id="my-changes" rows="3" placeholder="เช่น เพิ่มสีใหม่&#10;ปรับสเปคแบต"></textarea></div>
-        <div class="input-group"><label class="input-label">สถานะ</label>
-          <select class="input" id="my-status">
-            ${Object.entries(ST).map(([k,v]) => `<option value="${__escA(k)}">${v.label}</option>`).join('')}
-          </select>
-        </div>
-      </div>`,
-      footer: `<button class="btn btn-secondary" id="myc">ยกเลิก</button><button class="btn btn-primary" id="mys">💾 บันทึก</button>`
-    })
-    el.querySelector('#myc').addEventListener('click', close)
-    el.querySelector('#mys').addEventListener('click', async () => {
-      const model = el.querySelector('#my-model').value.trim()
-      const oldYear = Number(el.querySelector('#my-oldyear').value)
-      const newYear = Number(el.querySelector('#my-newyear').value)
-      if (!model) { el.querySelector('#my-model-e').textContent = 'กรุณาระบุ'; return }
-      const btn = el.querySelector('#mys'); btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
-      const data = {
-        model, oldYear, newYear,
-        announcedDate: el.querySelector('#my-announced').value || todayBangkok(),
-        effectiveDate: el.querySelector('#my-effective').value || todayBangkok(),
-        oldPrice: Number(el.querySelector('#my-oldprice').value) || 0,
-        newPrice: Number(el.querySelector('#my-newprice').value) || 0,
-        oldStockLeft: Number(el.querySelector('#my-stockleft').value) || 0,
-        changes: el.querySelector('#my-changes').value.split('\n').map(s => s.trim()).filter(Boolean),
-        status: el.querySelector('#my-status').value,
-        notified: false,
-      }
-      try {
-        await createDoc('model_year_changeovers', data)
-        showToast('✅ เพิ่ม Model Year Changeover แล้ว', 'success')
-        close(); await loadData()
-      } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
-  }
-
-  function changeCard(c) {
-    const s = ST[c.status] || { color: 'var(--text-muted)', label: 'ไม่ระบุ' }
-    const diff = c.newPrice - c.oldPrice
-    return `
-      <div class="card" style="padding:14px;--tone:${s.color}">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-          <div>
-            <div style="font-weight:700;font-size:0.92rem">${escHtml(c.model)}
-              <span style="font-size:0.7rem;color:var(--text-muted);margin-left:6px">MY${c.oldYear} → MY${c.newYear}</span>
-              <span style="font-size:0.66rem;background:${s.color};color:#fff;padding:1px 8px;border-radius:10px;margin-left:6px">${s.label}</span>
-            </div>
-            <div style="font-size:0.7rem;color:var(--text-muted)">ประกาศ ${formatDate(c.announcedDate)} · มีผล ${formatDate(c.effectiveDate)}</div>
-          </div>
-          <div style="text-align:right;font-size:0.8rem">
-            <div style="color:var(--text-muted)">ราคา MY${c.oldYear}: <del>${formatCurrency(c.oldPrice)}</del></div>
-            <div style="font-weight:700;color:var(--primary)">ราคา MY${c.newYear}: ${formatCurrency(c.newPrice)} ${diff>0?`<span style="color:var(--danger)">(+${formatCurrency(diff)})</span>`:`<span style="color:var(--success)">(${formatCurrency(diff)})</span>`}</div>
-            <button class="btn btn-xs btn-ghost del-my-btn" data-id="${c.id}" style="margin-top:4px">🗑️ ลบ</button>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr auto;gap:12px;align-items:start">
-          <div>
-            <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin-bottom:4px">✨ สิ่งที่เปลี่ยนใน MY${c.newYear}:</div>
-            ${(c.changes || []).map(ch => `<div style="font-size:0.76rem;padding:2px 0">• ${escHtml(ch)}</div>`).join('')}
-          </div>
-          <div style="text-align:right">
-            ${c.oldStockLeft > 0 ? `
-              <div style="font-size:0.8rem;font-weight:700;color:var(--danger)">📦 สต็อกเก่าเหลือ ${c.oldStockLeft} คัน</div>
-              <button class="btn btn-xs btn-primary clear-stock-btn" data-model="${escHtml(c.model)}" style="margin-top:6px">🏷 จัดโปรระบาย</button>` :
-              '<div style="font-size:0.76rem;color:var(--success)">✅ สต็อกเก่าหมดแล้ว</div>'}
-          </div>
-        </div>
+        <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">🔄 เปลี่ยนรุ่นปี</div><div class="page-subtitle">รถรุ่นปีเก่าที่ยังเหลือ นับจากสต็อกจริง</div></div><div class="page-actions">${push.length ? '<button class="btn btn-secondary" id="my-tell">📣 แจ้งทีมขาย</button>' : ''}<button class="btn btn-primary" id="my-add">+ เพิ่มรุ่น</button></div></div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">${kpi('📅 กำลังจะเปลี่ยน', next + ' รุ่น', next ? 'warning' : 'text-muted')}${kpi('📦 รถรุ่นปีเก่าเหลือ', g.oldCars + ' คัน', g.oldCars ? 'danger' : 'success')}${kpi('💰 ทุนที่จมอยู่', g.oldCars && g.noCost === g.oldCars ? '—' : formatCurrency(g.oldCost), 'primary')}</div>
+        ${g.noCost && g.noCost < g.oldCars ? `<div style="font-size:0.8rem;color:var(--text-muted);margin:-6px 0 12px">ยังไม่รวม ${g.noCost} คันที่ไม่ได้ใส่ต้นทุน</div>` : ''}
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:12px">${g.rows.map(c => `<div class="card" style="padding:14px 16px;--tone:var(--${c.free ? 'warning' : 'success'})">
+          <div style="display:flex;justify-content:space-between;gap:10px"><b style="min-width:0;overflow-wrap:anywhere">${escHtml(c.model)}</b><span style="flex:none;font-size:0.8rem;color:var(--${c.live ? 'success' : 'warning'})">${c.live ? '✅ เปลี่ยนแล้ว' : c.days == null ? 'ยังไม่ใส่วันเริ่ม' : `อีก ${c.days} วัน`}</span></div>
+          <div style="font-size:0.82rem;color:var(--text-muted);margin-top:4px">รุ่นปี ${be(c.oldYear)} เป็น ${be(c.newYear)}${c.effectiveDate ? ` · เริ่ม ${formatDate(c.effectiveDate)}` : ''}</div>
+          ${c.newPrice || c.oldPrice ? `<div style="font-size:0.86rem;margin-top:6px">${c.oldPrice ? `เดิม ${formatCurrency(c.oldPrice)}` : ''}${c.oldPrice && c.newPrice ? ' · ' : ''}${c.newPrice ? `ใหม่ <b>${formatCurrency(c.newPrice)}</b>` : ''}${c.gap ? ` <span style="color:var(--${c.gap > 0 ? 'danger' : 'success'})">(${c.gap > 0 ? 'แพงขึ้น' : 'ถูกลง'} ${formatCurrency(Math.abs(c.gap))})</span>` : ''}</div>` : ''}
+          ${(c.changes || []).length ? `<ul style="margin:7px 0 0;padding-left:20px;font-size:0.84rem">${c.changes.map(x => `<li>${escHtml(x)}</li>`).join('')}</ul>` : ''}
+          <div style="margin-top:9px;font-size:0.85rem;font-weight:700">${c.old.length ? `📦 รุ่นปีเก่าเหลือ ${c.old.length} คัน${c.old.length - c.free ? ` (จองแล้ว ${c.old.length - c.free})` : ''}` : '✅ ไม่มีรถรุ่นปีเก่าเหลือ'}</div>${c.old.slice(0, 8).map(car).join('')}
+          <div style="display:flex;gap:7px;margin-top:10px">${c.free ? '<a class="btn btn-sm btn-primary" href="/dms/aging">🏷 จัดโปรระบาย</a>' : ''}${editBtn(c.id)}</div></div>`).join('')}</div>
+        ${g.other.length ? `<div class="card" style="padding:14px 16px;margin-top:14px;--tone:var(--danger)"><b>รถรุ่นปีก่อนหน้านี้ที่ยังอยู่ในสต็อก ${g.other.length} คัน</b>${g.other.slice(0, 40).map(car).join('')}</div>` : ''}
+        ${!g.rows.length && !g.other.length ? '<div class="empty-state"><div class="empty-icon">🔄</div><div class="empty-title">ไม่มีรถรุ่นปีเก่าค้างสต็อก</div><div class="empty-desc">พอค่ายประกาศรุ่นปีใหม่ เพิ่มไว้ที่นี่ ระบบจะนับรถที่ต้องเร่งขายให้</div></div>' : ''}
       </div>`
+    container.querySelector('#my-add').addEventListener('click', () => openRecord(FORM, null, { rows: changes, reload: load }))
+    container.querySelector('#my-tell')?.addEventListener('click', () => tell(push))
+    bindEdit(container, FORM, changes, load)
   }
-
-  function sc(l, v, c) {
-    return `<div class="card" style="padding:14px 16px"><div style="font-size:0.72rem;color:var(--text-muted)">${l}</div><div style="font-size:1.3rem;font-weight:900;color:${c};margin-top:2px">${v}</div></div>`
-  }
-
-  await loadData()
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  await load()
+  const off = on('activeCompanyFilter', load)
+  return () => off()
 }
