@@ -1232,7 +1232,10 @@ export const PAGE_COLLECTIONS = {
   "followups",
   "voice_notes"
  ],
- "/crm/clv": [],
+ "/crm/clv": [
+  "job_cards",
+  "referrals"
+ ],
  "/crm/churn": [],
  "/dms/model-year": [
   "model_year_changeovers",

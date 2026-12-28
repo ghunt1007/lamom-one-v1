@@ -335,7 +335,7 @@ export default async function InsuranceRenewalPage(container) {
           await createDoc('insurance_renewals', {
             customerId: '', customerName: name, phone: document.getElementById('inf-phone')?.value||'',
             vehiclePlate: document.getElementById('inf-plate')?.value||'',
-            vehicleModel: document.getElementById('inf-model')?.value||'', vehicleYear: 2024,
+            vehicleModel: document.getElementById('inf-model')?.value||'', vehicleYear: '',
             insurer: document.getElementById('inf-insurer')?.value||'',
             policyNo: document.getElementById('inf-policy')?.value||'',
             type: document.getElementById('inf-type')?.value||'class1',

@@ -4,11 +4,13 @@
  */
 import { mineRows } from '../../utils/sellerView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
-import { formatCurrency } from '../../utils/format.js'
+import { formatCurrency, formatDate } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
-import { getSoldData } from '../../core/db.js'
+import { getSoldData, listDocs } from '../../core/db.js'
 import { openModal } from '../../utils/modal.js'
 import { escHtml } from '../../utils/escape.js'
+import { buyerValues } from '../../utils/buyerValue.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
 import { copyText } from '../../utils/copyText.js'
 
 const SEGMENTS = {
@@ -25,48 +27,27 @@ function getSegment(clv) {
   return 'bronze'
 }
 
-const CUSTOMERS = [] // (2026-11-03) เอารายชื่อ/ตัวเลขตัวอย่างออก — ไม่มียอดจริงก็แสดงว่าง
-
-// CLV = (ยอดซื้อรวม) + (ค่าบริการสะสม) + (มูลค่า Referral) + (ประมาณการอนาคต)
-function calcClv(c) {
-  const carValue   = c.cars * c.avgDeal
-  const svcValue   = c.services * 4500          // ค่าบริการเฉลี่ย 4,500/ครั้ง
-  const refValue   = c.referrals * 50000        // แต่ละ referral มูลค่าเฉลี่ย 50k
-  const futureEst  = c.avgDeal * (c.likelihood / 100) * 1.2
-  return Math.round(carValue + svcValue + refValue + futureEst)
-}
-
 export default async function CustomerLifetimeValuePage(container) {
   const myGen = container.__routerGen
-  let customers = [...CUSTOMERS]
+  let customers = []
   let dataSource = 'demo'
   let sort = 'clv'
 
   try {
-    const sales = await mineRows(getSoldData().catch(() => []), 'salesName')
+    // งานศูนย์/การแนะนำอ่านไม่ได้ (สิทธิ์ไม่ถึง) = null → หน้านี้แสดง "—" ไม่ใช่ 0
+    const [sales, jobs, refs] = await Promise.all([
+      mineRows(getSoldData().catch(() => []), 'salesName'),
+      listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => null),
+      listDocs('referrals', companyScopeFilters(), 'submitDate', 'desc', 1000).catch(() => null),
+    ])
     if (container.__routerGen !== myGen) return
-    if (sales.length >= 1) {
-      const byName = {}
-      for (const s of sales) {
-        const name = s.customerName || s.custName || ''
-        if (!name) continue
-        if (!byName[name]) byName[name] = { cars: 0, totalRev: 0, services: 0 }
-        byName[name].cars++
-        byName[name].totalRev += s.salePrice || 0
-      }
-      const live = Object.entries(byName).map(([name, d], i) => ({
-        id: `LV${i+1}`, name, cars: d.cars, services: 0, avgDeal: d.cars > 0 ? Math.round(d.totalRev / d.cars) : 0,
-        years: 1, referrals: 0, likelihood: Math.min(90, 40 + d.cars * 20),
-      }))
-      // เดิมต่อลูกค้าตัวอย่างเข้ากับของจริงเสมอเมื่อมีของจริง ทำให้ลูกค้าปลอมปนกับของจริงถาวร
-      customers = live
-      dataSource = 'live'
-    }
+    customers = buyerValues(sales, jobs, refs).map((c, i) => ({ ...c, id: `LV${i + 1}` }))
+    if (customers.length) dataSource = 'live'
   } catch {}
 
   function render() {
-    const data = customers.map(c => ({ ...c, clv: calcClv(c), seg: getSegment(calcClv(c)) }))
-      .sort((a, b) => sort === 'clv' ? b.clv - a.clv : b.likelihood - a.likelihood)
+    const data = customers.map(c => ({ ...c, seg: getSegment(c.clv) }))
+      .sort((a, b) => sort === 'clv' ? b.clv - a.clv : (b.last || '').localeCompare(a.last || ''))
 
     const totalClv = data.reduce((s, c) => s + c.clv, 0)
     const avgClv   = data.length ? Math.round(totalClv / data.length) : 0
@@ -82,7 +63,7 @@ export default async function CustomerLifetimeValuePage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary sort-btn" data-s="clv">เรียงตาม CLV</button>
-            <button class="btn btn-secondary sort-btn" data-s="likelihood">เรียงตามโอกาสซื้อซ้ำ</button>
+            <button class="btn btn-secondary sort-btn" data-s="last">เรียงตามซื้อล่าสุด</button>
           </div>
         </div>
         </section>
@@ -91,7 +72,7 @@ export default async function CustomerLifetimeValuePage(container) {
           ${sc('💰 CLV รวมทั้งหมด', formatCurrency(totalClv), 'var(--primary)')}
           ${sc('📊 CLV เฉลี่ย/คน', formatCurrency(avgClv), 'var(--primary)')}
           ${sc('💎 Platinum', platCount + ' ราย', 'var(--success)')}
-          ${sc('🔮 โอกาสซื้อซ้ำสูง (>70%)', data.filter(c=>c.likelihood>70).length + ' ราย', 'var(--warning)')}
+          ${sc('🔁 ซื้อมากกว่า 1 คัน', data.filter(c => c.cars > 1).length + ' ราย', 'var(--warning)')}
         </div>
 
         <!-- Segment distribution -->
@@ -113,7 +94,7 @@ export default async function CustomerLifetimeValuePage(container) {
             <thead><tr style="border-bottom:2px solid var(--border);font-size:0.72rem;color:var(--text-muted);text-align:left">
               <th style="padding:10px 12px">#</th><th>ลูกค้า</th>
               <th style="text-align:center">รถที่ซื้อ</th><th style="text-align:center">งานบริการ</th>
-              <th style="text-align:center">แนะนำ</th><th style="text-align:center">โอกาสซื้อซ้ำ</th>
+              <th style="text-align:center">แนะนำ</th><th style="text-align:center">ซื้อล่าสุด</th>
               <th style="text-align:right">CLV</th><th style="text-align:center">กลุ่ม</th><th></th>
             </tr></thead>
             <tbody>
@@ -122,17 +103,10 @@ export default async function CustomerLifetimeValuePage(container) {
                 return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
                   <td style="padding:9px 12px;color:var(--text-muted);font-weight:700">${i+1}</td>
                   <td style="font-weight:600">${escHtml(c.name)}</td>
-                  <td style="text-align:center" data-l="ซื้อ">${c.cars} คัน<div style="font-size:0.68rem;color:var(--text-muted)">${formatCurrency(c.avgDeal)} เฉลี่ย</div></td>
-                  <td style="text-align:center" data-l="บริการ">${c.services} ครั้ง</td>
-                  <td style="text-align:center" data-l="แนะนำ">${c.referrals} คน<div style="font-size:0.68rem;color:var(--success)">${formatCurrency(c.referrals*50000)}</div></td>
-                  <td style="text-align:center">
-                    <div style="display:flex;align-items:center;gap:6px;justify-content:center">
-                      <div style="width:50px;height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden">
-                        <div style="height:100%;width:${c.likelihood}%;background:${c.likelihood>70?'var(--success)':'var(--warning)'}"></div>
-                      </div>
-                      <span style="font-size:0.72rem;font-weight:700;color:${c.likelihood>70?'var(--success)':'var(--warning)'}">${c.likelihood}%</span>
-                    </div>
-                  </td>
+                  <td style="text-align:center" data-l="ซื้อ">${c.cars} คัน<div style="font-size:0.68rem;color:var(--text-muted)">${formatCurrency(c.carValue)}</div></td>
+                  <td style="text-align:center" data-l="บริการ">${c.jobs == null ? '—' : `${c.jobs} ครั้ง${c.service ? `<div style="font-size:0.68rem;color:var(--text-muted)">${formatCurrency(c.service)}</div>` : ''}`}</td>
+                  <td style="text-align:center" data-l="แนะนำ">${c.referrals == null ? '—' : c.referrals + ' คน'}</td>
+                  <td style="text-align:center" data-l="ล่าสุด">${c.last ? formatDate(c.last) : '—'}${c.lastModel ? `<div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(c.lastModel)}</div>` : ''}</td>
                   <td data-l="CLV" style="text-align:right;font-weight:900;font-size:0.9rem;color:${s.color}">${formatCurrency(c.clv)}</td>
                   <td style="text-align:center">
                     <span style="font-size:0.66rem;background:${s.color};color:#fff;padding:2px 8px;border-radius:10px">${s.label}</span>
@@ -143,7 +117,7 @@ export default async function CustomerLifetimeValuePage(container) {
             </tbody>
           </table>
         </div>
-        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 CLV = ยอดซื้อรวม + ค่าบริการสะสม + มูลค่า Referral + ประมาณการอนาคต (ตามโอกาสซื้อซ้ำ)</p>
+        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 CLV = ค่ารถที่ซื้อจริง + ค่างานศูนย์บริการจริง (ค่าแรง+อะไหล่) ไม่รวมการคาดการณ์</p>
       </div>
     `
 
@@ -154,7 +128,7 @@ export default async function CustomerLifetimeValuePage(container) {
       // ChurnPrediction.js) แก้ให้อ้างข้อมูลที่แสดงอยู่จริงเสมอ
       const c = customers.find(x => x.id === b.dataset.id)
       if (!c) return
-      const clv = calcClv(c); const seg = getSegment(clv)
+      const clv = c.clv; const seg = getSegment(clv)
       const strategies = {
         platinum: ['มอบของขวัญพิเศษ VIP ทุกปี','นำเสนอรุ่น Exclusive ก่อนใคร','Dedicated Sales Person','บริการรับ-ส่งรถฟรี'],
         gold: ['เชิญ VIP Event','ส่วนลดพิเศษรอบต่ออายุ','โทรถามความพึงพอใจทุกไตรมาส','เสนอ Service Package ราคาพิเศษ'],

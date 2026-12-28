@@ -173,7 +173,8 @@ export default async function EvStationPage(container) {
     const hc = healthColors[b.status] || 'var(--text-muted)'
     const healthLabels = { excellent:'ดีเยี่ยม', good:'ดี', fair:'ปานกลาง', warning:'ควรตรวจสอบ' }
     const degradeRate = b.cycles > 0 ? ((100 - b.health) / b.cycles * 100).toFixed(2) : '0.00'
-    const estCycles = b.health > 70 ? Math.round((b.health - 70) / (parseFloat(degradeRate) || 0.05)) : 0
+    // degradeRate = % ต่อ 100 รอบ → คูณ 100 กลับเป็นจำนวนรอบ · ยังไม่มีการเสื่อมให้คำนวณ = null
+    const estCycles = !(parseFloat(degradeRate) > 0) ? null : b.health > 70 ? Math.round((b.health - 70) / parseFloat(degradeRate) * 100) : 0
     openModal({
       title: `🔋 Battery Health — ${b.model}`,
       size: 'md',
@@ -199,7 +200,7 @@ export default async function EvStationPage(container) {
               </div>
               <div style="padding:8px 12px;background:var(--surface-2);border-radius:var(--radius-sm)">
                 <div style="font-size:0.7rem;color:var(--text-muted)">คาดเหลืออีก (>70%)</div>
-                <div style="font-weight:700;font-size:1rem;color:${estCycles<200?'var(--warning)':'var(--success)'}">${estCycles > 0 ? '~'+estCycles+' รอบ' : 'ต่ำกว่า 70%'}</div>
+                <div style="font-weight:700;font-size:1rem;color:${estCycles != null && estCycles<200?'var(--warning)':'var(--success)'}">${estCycles == null ? 'ยังคำนวณไม่ได้' : estCycles > 0 ? '~'+estCycles+' รอบ' : 'ต่ำกว่า 70%'}</div>
               </div>
             </div>
           </div>

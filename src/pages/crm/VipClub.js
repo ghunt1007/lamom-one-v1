@@ -2,6 +2,7 @@
  * VIP Club — ดูแลลูกค้า VIP
  * Route: /crm/vip
  */
+import { renameBuyers } from '../../utils/salesRows.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -27,12 +28,13 @@ export default async function VipClubPage(container) {
   let dataSource = 'demo'
 
   try {
-    const [sales, referralsRaw, careLog] = await Promise.all([
+    const [sales, referralsRaw, careLog0] = await Promise.all([
       mineRows(getSoldData().catch(() => []), 'salesName'),
       listDocs('referrals', companyScopeFilters(), 'submitDate', 'desc', 500).catch(() => []),
       listDocs('vip_care_log', [], 'createdAt', 'desc', 500).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
+    const careLog = renameBuyers(careLog0, sales)
     const referralCount = name => referralsRaw.filter(r => r.referrer === name).length
 
     const byName = {}

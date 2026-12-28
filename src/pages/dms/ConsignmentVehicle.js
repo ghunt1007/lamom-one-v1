@@ -72,7 +72,7 @@ export default async function ConsignmentVehiclePage(container) {
                   <td style="padding:9px 12px;font-weight:600">${i.id}</td>
                   <td>${escHtml(i.owner)}<div style="font-size:0.7rem;color:var(--text-muted)">${callLink(i.phone, '', { icon: '' })}</div></td>
                   <td>${escHtml(i.model)}<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(i.plate)}</div></td>
-                  <td style="text-align:right;font-weight:700">${formatCurrency(i.ask)}<div style="font-size:0.68rem;color:var(--text-muted);font-weight:400">ขั้นต่ำ ${formatCurrency(i.floor)}</div></td>
+                  <td style="text-align:right;font-weight:700">${formatCurrency(i.ask)}<div style="font-size:0.68rem;color:var(--text-muted);font-weight:400">${i.floor ? `ขั้นต่ำ ${formatCurrency(i.floor)}` : 'ยังไม่ระบุขั้นต่ำ'}</div></td>
                   <td style="text-align:center">${i.commPct}%<div style="font-size:0.68rem;color:var(--success)">${formatCurrency(Math.round((i.status==='sold'?i.soldAt:i.ask)*i.commPct/100))}</div></td>
                   <td style="text-align:center;${daysOn(i.start)>60&&i.status==='selling'?'color:var(--danger);font-weight:700':''}">${daysOn(i.start)} วัน</td>
                   <td style="text-align:center"><span style="font-size:0.66rem;background:${(ST[i.status] || UNKNOWN_STATUS).color};color:#fff;padding:2px 8px;border-radius:10px">${(ST[i.status] || UNKNOWN_STATUS).label}</span></td>
@@ -99,7 +99,8 @@ export default async function ConsignmentVehiclePage(container) {
       confirmText: '✅ ปิดการขาย',
       async onConfirm() {
         const price = parseInt(document.getElementById('cs-price').value)
-        if (!price || price < i.floor) { showToast(`❗ ราคาต่ำกว่าขั้นต่ำ ${formatCurrency(i.floor)}`, 'error'); return false }
+        if (!price) { showToast('❗ กรอกราคาขายจริง', 'error'); return false }
+        if (i.floor && price < i.floor) { showToast(`❗ ราคาต่ำกว่าขั้นต่ำ ${formatCurrency(i.floor)}`, 'error'); return false }
         const comm = Math.round(price * i.commPct / 100)
         try {
           await updateDocData('consignments', i.id, { status: 'sold', soldAt: price })
@@ -121,8 +122,9 @@ export default async function ConsignmentVehiclePage(container) {
         <div class="input-group"><label class="input-label">ทะเบียน</label><input class="input" id="cs-plate"></div>
         <div style="display:flex;gap:8px">
           <div class="input-group" style="flex:1"><label class="input-label">ราคาตั้งขาย *</label><input class="input" type="number" id="cs-ask"></div>
-          <div class="input-group" style="width:90px"><label class="input-label">ค่าคอม %</label><input class="input" type="number" id="cs-comm" value="5"></div>
+          <div class="input-group" style="width:90px"><label class="input-label">ค่าคอม % *</label><input class="input" type="number" step="0.1" id="cs-comm"></div>
         </div>
+        <div class="input-group"><label class="input-label">ราคาต่ำสุดที่ผู้ฝากยอมขาย (บาท)</label><input class="input" type="number" id="cs-floor" placeholder="เว้นว่างได้ถ้ายังไม่ได้ตกลง"></div>
       </div>`,
       confirmText: '💾 บันทึก',
       async onConfirm() {
@@ -130,11 +132,13 @@ export default async function ConsignmentVehiclePage(container) {
         const model = document.getElementById('cs-model').value.trim()
         const ask = parseInt(document.getElementById('cs-ask').value)
         if (!owner || !model || !ask) { showToast('❗ กรอกข้อมูลที่จำเป็น', 'error'); return false }
+        const commPct = parseFloat(document.getElementById('cs-comm').value)
+        if (!(commPct >= 0 && commPct <= 100)) { showToast('❗ กรอกค่าคอม % ที่ตกลงกับผู้ฝาก', 'error'); return false }
         try {
           await createDoc('consignments', {
             owner, phone: document.getElementById('cs-phone').value.trim(), model,
-            plate: document.getElementById('cs-plate').value.trim(), ask, floor: Math.round(ask*0.94),
-            commPct: parseInt(document.getElementById('cs-comm').value) || 5,
+            plate: document.getElementById('cs-plate').value.trim(), ask, floor: parseInt(document.getElementById('cs-floor').value) || 0,
+            commPct,
             start: todayBangkok(), status: 'selling',
           })
           showToast(`รับรถฝากขาย ${model} จาก ${owner} แล้ว`, 'success')

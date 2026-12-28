@@ -1,6 +1,7 @@
 import { listDocs, seedDemoData, getSoldData, getCommissionData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency, toDateStr, todayBangkok } from '../../utils/format.js'
+import { salesForecast3 } from '../../utils/salesForecast3.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
@@ -49,6 +50,7 @@ export default async function AnalyticsDashboard(container) {
   let BRAND_DATA = DEMO_BRAND
   let STAFF_PERF = DEMO_STAFF
   let FUNNEL = null
+  let soldAll = []
   let realData = { customers: 0, sales: 0, jobs: 0 }
 
   try {
@@ -59,6 +61,7 @@ export default async function AnalyticsDashboard(container) {
       getCommissionData().catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
+    soldAll = sales
     // softDelete() ไม่ลบเอกสารจริง แค่ตั้ง deleted:true — กรองออกกันลูกค้า/งานซ่อมที่ลบไปแล้วปนในสถิติ
     const customers = customersRaw.filter(x => !x.deleted)
     const jobs = jobsRaw.filter(x => !x.deleted)
@@ -128,19 +131,8 @@ export default async function AnalyticsDashboard(container) {
   const totalLeads = MONTHLY_DATA.reduce((a, r) => a + r.leads, 0)
   const convRate = totalLeads > 0 ? ((totalUnits / totalLeads) * 100).toFixed(1) : '0.0'
 
-  // Simple linear forecast for next 3 months
-  function forecast(data) {
-    const n = data.length
-    const last3avg = data.slice(-3).reduce((a, d) => a + d.sales, 0) / 3
-    const trend = (data[n - 1].sales - data[0].sales) / n * 0.8
-    const ny = String(YEAR + 1 + 543).slice(2)
-    return [
-      { m: `ม.ค.${ny}`, sales: Math.max(0, Math.round(last3avg + trend)), forecast: true },
-      { m: `ก.พ.${ny}`, sales: Math.max(0, Math.round(last3avg + trend * 1.1)), forecast: true },
-      { m: `มี.ค.${ny}`, sales: Math.max(0, Math.round(last3avg + trend * 1.2)), forecast: true },
-    ]
-  }
-  const forecastData = forecast(MONTHLY_DATA)
+  const forecastData = (salesForecast3(soldAll, todayBangkok()) || []).map(f => ({ ...f, m: `${MONTH_LABELS[Number(f.ym.slice(5)) - 1]}${String(Number(f.ym.slice(0, 4)) + 543).slice(2)}` }))
+  const forecastSpan = forecastData.length ? `${forecastData[0].m} – ${forecastData[2].m}` : ''
 
   function renderPage() {
     container.innerHTML = `
@@ -289,15 +281,17 @@ export default async function AnalyticsDashboard(container) {
   }
 
   function renderForecast() {
-    const allData = [...MONTHLY_DATA, ...forecastData]
+    if (!forecastData.length) return `<div class="card" style="padding:40px;text-align:center;color:var(--text-muted)"><div style="font-size:2rem">🔮</div><div style="font-size:0.85rem;margin-top:8px">ต้องมียอดส่งมอบอย่างน้อย 3 เดือนที่จบแล้ว จึงจะคาดยอดได้</div></div>`
+    const nowM = String(YEAR) === todayBangkok().slice(0, 4) ? Number(todayBangkok().slice(5, 7)) : 12
+    const allData = [...MONTHLY_DATA.slice(0, nowM), ...forecastData]
     const maxSales = Math.max(1, ...allData.map(d => d.sales))
     const fTotal = forecastData.reduce((a, d) => a + d.sales, 0)
     return `
       <div style="display:flex;flex-direction:column;gap:16px">
         <div class="card" style="padding:20px;border:1px solid var(--accent)">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-            <div style="font-weight:700">🔮 Sales Forecast Q1/${YEAR + 1 + 543}</div>
-            <div style="font-size:0.8rem;color:var(--text-muted)">อิง Linear Trend จากข้อมูล 12 เดือน</div>
+            <div style="font-weight:700">🔮 คาดยอดขาย ${forecastSpan}</div>
+            <div style="font-size:0.8rem;color:var(--text-muted)">จากยอดส่งมอบ 6 เดือนล่าสุดที่จบแล้ว</div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px">
             ${forecastData.map(d => `
@@ -308,7 +302,7 @@ export default async function AnalyticsDashboard(container) {
               </div>
             `).join('')}
           </div>
-          <div style="font-size:0.85rem;color:var(--text-muted)">รวม Q1/${YEAR + 1 + 543} คาดว่า: <strong style="color:var(--success)">${formatCurrency(fTotal)}</strong></div>
+          <div style="font-size:0.85rem;color:var(--text-muted)">รวม 3 เดือน คาดว่า: <strong style="color:var(--success)">${formatCurrency(fTotal)}</strong></div>
         </div>
 
         <div class="card" style="padding:20px">

@@ -2,6 +2,7 @@
  * Loyalty Tier Auto-upgrade — ระบบ Tier อัตโนมัติตามคะแนนสะสม
  * Route: /crm/loyalty-tiers
  */
+import { renameBuyers } from '../../utils/salesRows.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -28,11 +29,12 @@ export default async function LoyaltyTiersPage(container) {
   let filterTier = 'all'
 
   try {
-    const [sales, ledger] = await Promise.all([
+    const [sales, ledger0] = await Promise.all([
       mineRows(getSoldData().catch(() => []), 'salesName'),
       listDocs('loyalty_tier_ledger', [], 'createdAt', 'desc', 500).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
+    const ledger = renameBuyers(ledger0, sales)
     if (sales.length >= 1) {
       const byName = {}
       for (const s of sales) {
@@ -41,7 +43,7 @@ export default async function LoyaltyTiersPage(container) {
         if (!byName[name]) byName[name] = { pts: 0, history: [] }
         const spend = s.salePrice || 0
         byName[name].pts += Math.round(spend / 100)
-        byName[name].history.push({ date: s.bookingDate || s.deliveryDate || '', pts: Math.round(spend/100), desc: `ซื้อ ${s.model || 'รถ'}` })
+        byName[name].history.push({ date: s.date || s.bookingDate || '', pts: Math.round(spend/100), desc: `ซื้อ ${s.model || 'รถ'}` })
       }
       const live = Object.entries(byName).map(([name, d], i) => {
         const tier = d.pts >= 40000 ? 'Platinum' : d.pts >= 15000 ? 'Gold' : d.pts >= 5000 ? 'Silver' : 'Bronze'
