@@ -14,22 +14,12 @@ import { getVehicles } from '../../data/vehicleDatabase.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 
-const MODELS = {
-  'BYD Dolphin': 899000,
-  'BYD Atto 3': 1099000,
-  'BYD Atto 3 Pro': 1299000,
-  'BYD Seal AWD': 1699000,
-  'MG ZS EV': 799000,
-  'MG4 Electric': 949000,
-  'BYD Han': 2099000,
-}
-
 // (v1.0.3273) ไม่มีอัตราตัวอย่างแล้ว — เดิมใส่ชื่อธนาคารจริงคู่กับดอกเบี้ยที่ไม่ใช่ของธนาคารนั้น · ยังไม่ตั้ง = ใส่ดอกเบี้ยเองเพื่อลองคิด
 export const TERMS = [48, 60, 72, 84]
 
 export const trialRate = v => v === '' || v == null || !(Number(v) >= 0 && Number(v) <= 15) ? null : Number(v)
 
-// รุ่นรถ/ราคาจากฐานข้อมูลรถกลาง (Deepal ขึ้นก่อน) — ถ้าโหลดไม่ได้ใช้รายการตัวอย่างเดิม
+// รุ่นรถ/ราคาจากฐานข้อมูลรถกลาง (Deepal ขึ้นก่อน)
 export function catalogPriceList(vehicles) {
   const rows = (vehicles || []).filter(v => v && v.price > 0)
     .map(v => [`${v.brand} ${v.model}${v.variant ? ` ${v.variant}` : ''}`.trim(), v.price, v.brand])
@@ -67,8 +57,8 @@ function monthly(principal, flatRate, months) {
 
 export default async function LoanCalculatorPage(container) {
   const myGen = container.__routerGen
-  let models = MODELS
-  try { models = catalogPriceList(getVehicles()) || MODELS } catch {}
+  let models = {}
+  try { models = catalogPriceList(getVehicles()) || {} } catch {}
   // (v1.0.1062) เปิดจากคำตอบค่างวดของ LAMI (?model=&price=&down=&term=) → ตั้งเงื่อนไขเดียวกันให้เลย ไม่ต้องกรอกซ้ำ
   const qs = new URLSearchParams(window.location.search)
   const pre = loanPreset(qs)

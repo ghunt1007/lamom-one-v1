@@ -6,6 +6,8 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { askAiOfficer, isAiEnabled } from '../../utils/ai.js'
 import { escHtml } from '../../utils/escape.js'
+import { getVehicles } from '../../data/vehicleDatabase.js'
+import { productQA, productQuiz } from '../../utils/trainingFacts.js'
 
 // AI มักตอบด้วย **ตัวหนา** แม้ system prompt จะขอไม่ให้มี markdown ก็ตาม (โมเดลไม่เชื่อฟังเสมอไป) —
 // แปลงเป็น <b> หลัง escHtml() แล้วเท่านั้น (ปลอดภัยเพราะ escHtml ทำลาย tag จากข้อความ AI ไปก่อนแล้ว)
@@ -35,7 +37,7 @@ const ROLEPLAY_SCENARIOS = [
 ]
 
 const QUIZ_QUESTIONS = [
-  { q: 'BYD Dolphin มีระยะทางวิ่งสูงสุดเท่าไหร่?', opts: ['280 km','340 km','420 km','500 km'], ans: 1 },
+  ...productQuiz(getVehicles(), 3).map(x => ({ q: x.q, opts: x.choices, ans: x.answer })), // (v1.0.3277) จากรถที่ร้านขาย
   { q: 'เทคนิค FABE ย่อมาจากอะไร?', opts: ['Feature-Advantage-Benefit-Evidence','Fast-Action-Big-Easy','Focus-Area-Build-End','First-Always-Best-Excellent'], ans: 0 },
   { q: 'ข้อโต้แย้ง "แพงเกินไป" ควรตอบด้วยวิธีใดก่อน?', opts: ['ลดราคาทันที','ถามว่าแพงเมื่อเทียบกับอะไร','เสนอรุ่นถูกกว่า','โทษแบรนด์'], ans: 1 },
 ]
@@ -155,11 +157,11 @@ export default async function SalesCoachPage(container) {
   function openTopicModal(topic) {
     const CONTENT = {
       objection: `<b>5 เทคนิครับมือข้อโต้แย้ง:</b><br><br>1. <b>Feel-Felt-Found</b> — "ผมเข้าใจที่คุณรู้สึก... ลูกค้าหลายท่านก็รู้สึกแบบนั้น... แต่พอได้ใช้แล้วพบว่า..."<br><br>2. <b>Boomerang</b> — เปลี่ยนข้อโต้แย้งเป็นเหตุผลซื้อ<br><br>3. <b>ถามกลับ</b> — "แพงเมื่อเทียบกับอะไรครับ?"<br><br>4. <b>ให้ข้อมูลเพิ่ม</b> — คำนวณต้นทุนรวม ไม่ใช่แค่ราคา<br><br>5. <b>เงียบ</b> — บางครั้งการเงียบหลังปิดดีลดีที่สุด`,
-      closing: `<b>เทคนิคปิดการขาย:</b><br><br>1. <b>Alternative Close</b> — "คุณสนใจสีขาวหรือดำครับ?"<br><br>2. <b>Urgency Close</b> — "สต็อกเหลือแค่ 2 คันครับ"<br><br>3. <b>Summary Close</b> — สรุปประโยชน์ทั้งหมดก่อนปิด<br><br>4. <b>Trial Close</b> — "ถ้าราคาตรงใจ ตัดสินใจได้วันนี้เลยไหมครับ?"`,
-      presentation: `<b>กรอบ FABE สำหรับนำเสนอรถ:</b><br><br><b>F — Feature:</b> ระบุฟีเจอร์ที่โดดเด่น เช่น "Blade Battery ความจุ 60.5 kWh"<br><br><b>A — Advantage:</b> อธิบายข้อดี "ชาร์จเร็ว DC Fast 80 kW เต็มใน 45 นาที"<br><br><b>B — Benefit:</b> เชื่อมกับชีวิตลูกค้า "ออกเดินทางไกลได้สบาย ไม่กังวล"<br><br><b>E — Evidence:</b> ยืนยันด้วยข้อมูล "ลูกค้า 1,200+ คนในไทยใช้อยู่"<br><br><b>💡 เทคนิคเพิ่มเติม:</b><br>• เริ่มจากความต้องการลูกค้า ไม่ใช่สเปครถ<br>• ให้ลูกค้าสัมผัส-ทดลองนั่งจริงก่อนนำเสนอ<br>• ใช้ภาพ/VDO ประกอบ ดีกว่าพูดอย่างเดียว`,
+      closing: `<b>เทคนิคปิดการขาย:</b><br><br>1. <b>Alternative Close</b> — "คุณสนใจสีขาวหรือดำครับ?"<br><br>2. <b>Urgency Close</b> — บอกจำนวนรถหรือวันหมดโปรที่เช็กในระบบแล้วว่าจริงเท่านั้น<br><br>3. <b>Summary Close</b> — สรุปประโยชน์ทั้งหมดก่อนปิด<br><br>4. <b>Trial Close</b> — "ถ้าราคาตรงใจ ตัดสินใจได้วันนี้เลยไหมครับ?"`,
+      presentation: `<b>กรอบ FABE สำหรับนำเสนอรถ:</b><br><br><b>F — Feature:</b> ระบุฟีเจอร์ที่โดดเด่น ตามใบสเปคของรุ่นนั้น เช่น ขนาดแบตหรือความเร็วชาร์จ<br><br><b>A — Advantage:</b> อธิบายว่าดีกว่ายังไง เช่น แวะชาร์จสั้นลง<br><br><b>B — Benefit:</b> เชื่อมกับชีวิตลูกค้า "ออกเดินทางไกลได้สบาย ไม่กังวล"<br><br><b>E — Evidence:</b> ยืนยันด้วยของจริง เช่น ใบสเปค รีวิวลูกค้าของร้าน หรือให้ลองขับ<br><br><b>💡 เทคนิคเพิ่มเติม:</b><br>• เริ่มจากความต้องการลูกค้า ไม่ใช่สเปครถ<br>• ให้ลูกค้าสัมผัส-ทดลองนั่งจริงก่อนนำเสนอ<br>• ใช้ภาพ/VDO ประกอบ ดีกว่าพูดอย่างเดียว`,
       negotiation: `<b>เจรจาราคาโดยไม่เสียมาร์จิ้น:</b><br><br>1. <b>ห้ามลดราคาก่อนถาม</b> — "คุณต้องการราคาเท่าไหร่ครับ?" ก่อนเสมอ<br><br>2. <b>Trade Value แทน Cash Discount</b> — เสนอของแถมแทนลดเงินสด เช่น ฟิล์มกันรอย ประกันภัย พรม<br><br>3. <b>Bundle ราคา</b> — รวมของแถมในราคา "ผมจัดแพ็กเกจพิเศษมูลค่า 30,000 ให้ครับ"<br><br>4. <b>Two-step Concession</b> — ลดครั้งแรกน้อย แล้วค่อยๆ ให้เพิ่ม แต่ขอตอบแทนทุกครั้ง<br><br>5. <b>Anchor สูง</b> — เริ่มนำเสนอรุ่นแพงกว่าก่อน แล้วลงมาที่รุ่นที่ต้องการ`,
       followup: `<b>กลยุทธ์ Follow-up ที่ได้ผล:</b><br><br><b>⏱ Timeline ที่ควรทำ:</b><br>• ภายใน 2 ชม. หลัง Test Drive — ส่งขอบคุณ + สรุปจุดเด่น<br>• วันที่ 3 — ส่งรีวิวจากลูกค้าจริงที่ใช้รุ่นเดียวกัน<br>• วันที่ 7 — โทรถามความรู้สึก ไม่ถามว่า "ตัดสินใจแล้วยัง?"<br>• วันที่ 14 — แจ้งโปรโมชั่นหรือสต็อกใหม่<br><br><b>📱 ช่องทางที่ดีที่สุด:</b><br>LINE > โทร > Email ตามลำดับ<br><br><b>❌ สิ่งที่ต้องหลีกเลี่ยง:</b><br>• ส่งข้อความซ้ำๆ ภายใน 24 ชม.<br>• ถามตรงๆ ว่า "ซื้อหรือเปล่า?"<br>• Follow-up ช่วงเย็น-ดึก`,
-      ev_knowledge: `<b>คำถามที่ลูกค้าถามบ่อย:</b><br><br>Q: ชาร์จนานแค่ไหน? A: DC Fast Charge ~30 นาที, AC Home 4-8 ชม.<br><br>Q: แบตเสื่อมเร็วไหม? A: ค้ำประกัน 8 ปี หรือ 150,000 km<br><br>Q: ค่าไฟเดือนละเท่าไหร่? A: ~500-1,500 บาท/เดือน แทนน้ำมัน 3,000-5,000<br><br>Q: ซ่อมที่ไหน? A: เครือข่าย authorized dealer ทั่วประเทศ`,
+      ev_knowledge: `<b>คำถามที่ลูกค้าถามบ่อย:</b><br><br>${productQA(getVehicles()).map(x => `<b>${escHtml(x.q)}</b><br>${escHtml(x.a).replace(/\n/g, '<br>')}`).join('<br><br>')}`,
     }
     openModal({
       title: `${topic.icon} ${topic.title}`,

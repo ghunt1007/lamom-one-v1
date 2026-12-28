@@ -270,7 +270,7 @@ export const NAV = [
       { icon: '📚', label: 'คลังความรู้', labelEn: 'Knowledge Base', path: '/training/knowledge' },
       { icon: '🥊', label: 'เทียบคู่แข่ง', labelEn: 'Competitor Intel', path: '/training/competitor' },
       { icon: '📚', label: 'ความรู้สินค้า', labelEn: 'Product Knowledge', path: '/training/product-knowledge' },
-      { icon: '🤖', label: 'ผู้ช่วยอบรม (AI)', labelEn: 'TrainingBot AI', path: '/training/bot' },
+      { icon: '🎓', label: 'ถามตอบฝึกงานขาย', labelEn: 'Sales Q&A Training', path: '/training/bot' },
     ]
   },
   {

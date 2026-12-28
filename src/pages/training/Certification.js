@@ -20,11 +20,12 @@ const CERT_STATUS = {
   pending: { label: 'รอสอบ', color: 'warning' },
 }
 
+// (v1.0.3277) ใบรับรองที่ร้านออกเอง — เดิมพิมพ์ชื่อหน่วยงานอื่นเป็นผู้ออก (BYD Thailand ฯลฯ) ทั้งที่ออกจากระบบนี้
 const CERTS = [
-  { id: 'C001', name: 'BYD Product Expert', issuer: 'BYD Thailand', level: 'Gold', icon: '🥇', validMonths: 12 },
-  { id: 'C002', name: 'EV Technology Specialist', issuer: 'LAMOM Academy', level: 'Silver', icon: '⚡', validMonths: 24 },
-  { id: 'C003', name: 'Sales Excellence Level 2', issuer: 'LAMOM Academy', level: 'Certified', icon: '📈', validMonths: 18 },
-  { id: 'C004', name: 'Customer Service Pro', issuer: 'Thailand Automotive', level: 'Certified', icon: '🤝', validMonths: 12 },
+  { id: 'C001', name: 'ความรู้รถที่ร้านขาย', level: 'ผ่านเกณฑ์', icon: '🚗', validMonths: 12 },
+  { id: 'C002', name: 'ความรู้รถไฟฟ้า', level: 'ผ่านเกณฑ์', icon: '⚡', validMonths: 24 },
+  { id: 'C003', name: 'ทักษะงานขาย', level: 'ผ่านเกณฑ์', icon: '📈', validMonths: 18 },
+  { id: 'C004', name: 'งานบริการลูกค้า', level: 'ผ่านเกณฑ์', icon: '🤝', validMonths: 12 },
 ]
 
 // (v1.0.1327) ปุ่ม "ดู" ของใบรับรองที่ใช้งานอยู่ เดิมกดแล้วไม่มีอะไรเกิดขึ้น — ตอนนี้เปิดใบรับรองพร้อมพิมพ์ได้จริง
@@ -35,7 +36,7 @@ function printStaffCert(sc, cert) {
     '<div style="font-size:26px;font-weight:800;margin:8px 0">' + pesc(sc.staff || '') + '</div>' +
     '<div style="font-size:14px;color:#475569">ผ่านการทดสอบและได้รับใบรับรอง</div>' +
     '<div style="font-size:20px;font-weight:700;margin-top:8px">' + pesc(cert?.name || sc.certId || '') + '</div></div>' +
-    '<table class="kv"><tbody>' + row('ผู้ออกใบรับรอง', cert?.issuer) + row('ระดับ', cert?.level) +
+    '<table class="kv"><tbody>' + row('ระดับ', cert?.level) +
       row('คะแนน', sc.score != null ? sc.score + '%' : '') + row('วันที่ออก', sc.issueDate ? formatDate(sc.issueDate) : '') +
       row('หมดอายุ', sc.expDate ? formatDate(sc.expDate) : '') + '</tbody></table>' +
     '<div class="sign-row"><div class="sign-box"><div class="sign-line"></div><div class="sign-cap">ผู้จัดการ / ผู้ประเมิน</div></div></div>' +
@@ -125,7 +126,7 @@ export default async function CertificationPage(container) {
                   <td style="padding:10px 14px;font-weight:600;font-size:0.85rem">${escHtml(sc.staff)}</td>
                   <td style="padding:10px 14px;font-size:0.83rem">
                     <span style="font-size:1.1rem">${cert?.icon ?? ''}</span> ${cert?.name}
-                    <div style="font-size:0.68rem;color:var(--text-muted)">${cert?.issuer} · ${cert?.level}</div>
+                    <div style="font-size:0.68rem;color:var(--text-muted)">${cert?.level || ''}</div>
                   </td>
                   <td style="padding:10px 10px;text-align:center;font-weight:700;color:${sc.score >= 90 ? 'var(--success)' : sc.score >= 80 ? 'var(--primary)' : 'var(--warning)'}">${sc.score !== null ? sc.score + '%' : '-'}</td>
                   <td style="padding:10px 10px;text-align:center;font-size:0.75rem">
@@ -151,7 +152,7 @@ export default async function CertificationPage(container) {
             <div class="card" style="padding:12px 14px">
               <div style="font-size:1.4rem">${c.icon}</div>
               <div style="font-weight:700;font-size:0.85rem;margin:4px 0">${escHtml(c.name)}</div>
-              <div style="font-size:0.72rem;color:var(--text-muted)">${c.issuer} · ${c.level} · ${c.validMonths} เดือน</div>
+              <div style="font-size:0.72rem;color:var(--text-muted)">${c.level} · ${c.validMonths} เดือน</div>
             </div>
           `).join('')}
         </div>

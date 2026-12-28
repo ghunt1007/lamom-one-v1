@@ -1501,9 +1501,7 @@ export const PAGE_COLLECTIONS = {
   "vendors"
  ],
  "/analytics/seasonal": [],
- "/training/bot": [
-  "chat_training_bot"
- ],
+ "/training/bot": [],
  "/finance/compliance-calendar": [
   "compliance_events",
   "offboarding_staff",

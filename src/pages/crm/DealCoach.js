@@ -5,6 +5,8 @@
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { getVehicles } from '../../data/vehicleDatabase.js'
+import { objectionQA } from '../../utils/trainingFacts.js'
 import { getSalesStaff } from '../../data/masterData.js'
 import { navigate } from '../../core/router.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -253,14 +255,7 @@ export default async function DealCoachPage(container) {
   }
 
   function openTrainingModal() {
-    const OBJECTIONS = [
-      { obj: 'ราคาสูงไป', response: 'เปรียบ TCO 5 ปี: ค่าน้ำมัน ≈ ฿8,000/เดือน vs ชาร์จไฟ ≈ ฿800/เดือน ประหยัดได้ ฿432,000 ใน 5 ปี — ราคารถคุ้มทุนแล้ว' },
-      { obj: 'กลัวแบตเสื่อม', response: 'BYD รับประกันแบตเตอรี่ 8 ปี / 200,000 กม. และ Blade Battery ผ่าน Nail Penetration Test แบตแข็งแรงที่สุดในตลาด' },
-      { obj: 'ชาร์จไฟยาก', response: 'LAMOM ONE ติดตั้ง Wallbox ฟรีที่บ้าน + สถานีชาร์จสาธารณะ 2,000+ จุดทั่วไทย ชาร์จ DC Fast 30 นาทีได้ 80%' },
-      { obj: 'ยังเปรียบเทียบอยู่', response: 'ถามตรงๆ ว่า "รุ่นไหนที่กำลังเปรียบ?" แล้ว Present จุดแข็งของ BYD/MG เทียบโดยตรง พร้อม Test Drive ทันที' },
-      { obj: 'รอรุ่นใหม่', response: 'รุ่นใหม่มาอีก 6-12 เดือน ราคาปัจจุบันจะถูกกว่า ประหยัดค่าน้ำมันระหว่างรอได้ถึง ฿48,000 — ไม่คุ้มที่จะรอ' },
-      { obj: 'ไม่มีสีที่ต้องการ', response: 'เช็คสต็อกสาขาอื่น / สั่งจองล่วงหน้า 2-4 สัปดาห์ เสนอของแถม (ฟิล์ม / ยางสำรอง) เพื่อชดเชยระหว่างรอ' },
-    ]
+    const OBJECTIONS = objectionQA(getVehicles()) // (v1.0.3277) ตัวเลขมาจากรุ่นที่ร้านขาย
     openModal({
       title: '🎯 ฝึกตอบข้อโต้แย้งของลูกค้า',
       size: 'lg',
@@ -274,10 +269,10 @@ export default async function DealCoachPage(container) {
               <div class="card" style="padding:12px">
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
                   <span style="background:var(--danger-solid);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:700;flex-shrink:0">${i+1}</span>
-                  <span style="font-weight:700;color:var(--danger)">"${item.obj}"</span>
+                  <span style="font-weight:700;color:var(--danger)">"${escHtml(item.obj)}"</span>
                 </div>
                 <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:4px;padding-left:30px">✅ วิธีตอบ:</div>
-                <div style="font-size:0.76rem;line-height:1.6;padding-left:30px;border-left:3px solid var(--success);margin-left:11px;padding-right:4px">${item.response}</div>
+                <div style="font-size:0.76rem;line-height:1.6;padding-left:30px;border-left:3px solid var(--success);margin-left:11px;padding-right:4px;white-space:pre-line">${escHtml(item.response)}</div>
               </div>
             `).join('')}
           </div>

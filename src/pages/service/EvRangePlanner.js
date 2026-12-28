@@ -65,18 +65,19 @@ export default async function EvRangePlannerPage(container) {
     loaded = true
   }
 
-  function calcRange() {
+  // ระยะต่อแบตเต็มในสภาพขับจริง (แอร์ ทางด่วน คนนั่ง)
+  function fullRange() {
     if (!selVehicle) return 0
-    const base = selVehicle.range * (socPct / 100)
     const acPenalty = acOn ? 0.88 : 1
     const highwayPenalty = highway ? 0.85 : 1
     const passPenalty = 1 - (passengers - 1) * 0.015
-    return Math.round(base * acPenalty * highwayPenalty * passPenalty)
+    return selVehicle.range * acPenalty * highwayPenalty * passPenalty
   }
+  const calcRange = () => Math.round(fullRange() * socPct / 100)
 
   function calcCost(dist) {
     if (!selVehicle?.range || !selVehicle.battery || !price) return null
-    const kWh = (dist / selVehicle.range) * selVehicle.battery
+    const kWh = (dist / fullRange()) * selVehicle.battery // (v1.0.3277) เดิมคิดจากระยะตามสเปค ค่าไฟจึงต่ำกว่าจริง
     return Math.round(kWh * price)
   }
 
@@ -93,7 +94,7 @@ export default async function EvRangePlannerPage(container) {
     const range = calcRange()
     const canReach = range >= tripDist
     const remain = range - tripDist
-    const remainPct = Math.max(0, Math.round((remain / selVehicle.range) * 100))
+    const remainPct = Math.max(0, Math.round((remain / fullRange()) * 100))
     const tripCost = calcCost(tripDist)
 
     container.innerHTML = `
