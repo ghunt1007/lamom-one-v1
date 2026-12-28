@@ -1,5 +1,6 @@
 // (v1.0.1898) LINE: "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด 20000] [ดาวน์ 20%] [72 งวด]" → ใบเสนอราคา (ร่าง) ในระบบ
 // ทุกใบที่เสนอลูกค้าถูกบันทึก → เตือนตามผล 09:00 / ตอบผลใน LINE ได้ · ฟังก์ชันล้วน ทดสอบได้
+import { QUOTE_REG_FEE } from './regFee.js'
 import { flatPay, rateVal } from './shopRate.js'
 import { variantIn } from './variantPick.js'
 import { carLabel } from './carLabel.js'
@@ -59,17 +60,15 @@ export function pickVariant(catalog = [], model = '', text = '') {
   return variantIn(text, vs) || vs[0] || null
 }
 
-export const QUOTE_REG_FEE = 2900
 export const QUOTE_DEFAULT_DOWN = 25
 export const QUOTE_DEFAULT_MONTHS = 60
 
 // คำนวณเหมือนหน้า ใบเสนอราคา (finalPrice = ราคา + ค่าจด − ส่วนลด · ค่างวด flat)
 // approvedDiscount = ส่วนลดที่ผู้จัดการอนุมัติแล้วให้ลูกค้าคนนี้/รุ่นนี้ (v1.0.1905) → ใช้ได้ถึงยอดนั้นแม้เกิน 15%
-export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0, downPct, downAmount = 0, months, rate, sales = '', today, validUntil, approvedDiscount = 0, tradeIn = 0, cash = false }) {
+export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0, downPct, downAmount = 0, months, rate, sales = '', today, validUntil, approvedDiscount = 0, tradeIn = 0, cash = false, regFee = QUOTE_REG_FEE }) {
   const price = Number(v?.price) || 0
   if (!price) return null
   if (discount < 0 || discount > Math.max(price * 0.15, Number(approvedDiscount) || 0)) return null
-  const regFee = QUOTE_REG_FEE
   // (v1.0.2110) มูลค่ารถเทิร์นที่ประเมินแล้ว (สุทธิ) หักจากราคา เหมือนฟอร์มในแอป
   const ti = Number(tradeIn) > 0 && Number(tradeIn) < price ? Math.round(Number(tradeIn)) : 0
   const finalPrice = price + regFee - discount - ti

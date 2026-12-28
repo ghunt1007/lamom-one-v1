@@ -105,6 +105,7 @@ import { typedLoanPatch, finAmountFromText, shortLoanLine } from '../src/utils/s
 import { earlierQuote, inheritQuote } from '../src/utils/quoteCopy.js'
 import { splitInterest, carWanted, wantedPrice, variantChange } from '../src/utils/carWanted.js'
 import { variantIn, thaiCarWords, storeModel } from '../src/utils/variantPick.js'
+import { regFeeOf } from '../src/utils/regFee.js'
 import { parseQuoteCreate, splitNameModel, pickVariant, quoteRecordFromLine, approvedDiscountFor, approvedNoQuote, QUOTE_CREATE_HELP } from '../src/utils/quoteLineCmd.js'
 import { quoteText } from '../src/utils/quoteText.js'
 import { latestNegFor, negLine, negQuoteTip, quoteStatusLine, quotesByCustomer } from '../src/utils/customerSalesLines.js'
@@ -5718,7 +5719,7 @@ async function lineRevive(env, accessToken, c) {
 // พิมพ์ชื่อรุ่นย่อยมาเองไหม (พิมพ์มา = ไม่ใช้รุ่นย่อยของใบเดิม)
 const typedVariant = (catalog, sp) => !!variantIn(sp.modelText, catalog.filter(x => x && x.model === sp.model))
 export async function lineCreateQuote(env, accessToken, cmd, myName) {
-  const [catalog, banks, customers, staff, negs, oldQuotes, progRows] = await Promise.all([
+  const [catalog, banks, customers, staff, negs, oldQuotes, progRows, shopCfg] = await Promise.all([
     lineCatalog(env, accessToken),
     runQuery(env, accessToken, 'finance_banks', null, null, 50, null).then(r => r.filter(b => b && !b.deleted)).catch(() => []),
     runQuery(env, accessToken, 'customers', null, null, 5000, ['firstName', 'lastName', 'phone', 'lineId', 'assignedTo', 'companyId', 'isLost', 'lostReason', 'interestedModel', 'interestedVariant', 'interestedColor', 'deleted']).catch(() => []),
@@ -5726,6 +5727,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
     runQuery(env, accessToken, 'price_negotiations', null, null, 500, ['customer', 'customerId', 'phone', 'model', 'discount', 'status', 'sales', 'date', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 300, ['status', 'customerId', 'customerName', 'phone', 'vehicleLabel', 'brand', 'model', 'variant', 'color', 'regFee', 'accessories', 'discount', 'tradeIn', 'payType', 'downPayment', 'term', 'rate', 'promoUntil', 'createdDate', 'createdAt', 'bookingId', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []),
+    runQuery(env, accessToken, 'service_settings', null, null, 20, null).catch(() => []), // (v1.0.3275) ค่าจดทะเบียนที่ร้านตั้ง
   ])
   let sp = cmd.nameOnly ? null : splitNameModel(cmd.words, catalog, findModels)
   // (v1.0.2031) ไม่ใส่รุ่น → รุ่นที่ลูกค้าสนใจในแอป (ต้องเจอลูกค้าคนเดียว)
@@ -5764,7 +5766,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const discount = cmd.discount == null && appr ? appr.discount : cmd.discount == null && campCash ? campCash : cmd.discount
   // (v1.0.2110) ลูกค้ามีรถเทิร์นที่ประเมินราคาแล้ว → หักมูลค่าเทิร์น (สุทธิหลังหักหนี้) ในใบเสนอ
   const ti = c ? tradeInForCustomer(await runQuery(env, accessToken, 'trade_ins', null, null, 1000, ['customer', 'customerId', 'oldCar', 'offerPrice', 'outstandingLoan', 'status', 'date', 'deleted']).catch(() => []), { customerId: c.id, name: custFullName(c) }) : null
-  let rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, downAmount: cmd.downAmount || 0, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: Math.max(appr?.discount || 0, campCash), tradeIn: ti?.net || 0, cash: !!cmd.cash })
+  let rec = quoteRecordFromLine({ customer: c || {}, name: sp.name, v, discount: discount || 0, downPct: cmd.downPct, downAmount: cmd.downAmount || 0, months: cmd.months, rate, sales, today, validUntil, approvedDiscount: Math.max(appr?.discount || 0, campCash), tradeIn: ti?.net || 0, cash: !!cmd.cash, regFee: regFeeOf((shopCfg || []).find(d => d?.id === 'quote')) })
   if (!rec && cmd.downAmount) return `⚠️ ดาวน์ ฿${cmd.downAmount.toLocaleString('en-US')} ต้องน้อยกว่าราคารถหลังหักส่วนลด — ลองใหม่ เช่น ดาวน์ 2 แสน หรือ ดาวน์ 20%`
   if (!rec) return `⚠️ ส่วนลด ฿${(cmd.discount || 0).toLocaleString('en-US')} เกิน 15% ของราคา หรือไม่พบราคา ${sp.model} — ขอส่วนลดก่อน: ขอส่วนลด ${sp.name} ${sp.model} ${cmd.discount}`
   if (rec && camp) {

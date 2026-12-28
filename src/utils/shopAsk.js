@@ -11,6 +11,7 @@ export const SETTINGS = [
   { re: /ดอกเบี้ย.*(?:สต็อก|ฟลอร์|floor)|(?:floor|ฟลอร์|สินเชื่อสต็อก|วงเงิน).*(?:ดอกเบี้ย|วงเงิน|plan|แพลน)|วงเงินสต็อก/i, key: 'floor', path: '/dms/floorplan', label: 'สินเชื่อสต็อก', btn: '⚙️ ตั้งวงเงิน/ดอกเบี้ย', what: 'ดอกเบี้ยและวงเงินรถค้างสต็อก' },
   { re: /ค่าแรง/, key: 'labor', path: '/service/estimate', label: 'ประเมินค่าซ่อม', btn: '⚙ ค่าแรง/ชม.', what: 'ค่าแรงช่างต่อชั่วโมง' },
   { re: /ค่าไฟ|ค่าชาร์จ|ราคาชาร์จ/, key: 'charging', path: '/finance/charging-revenue', label: 'ค่าชาร์จรถ', btn: '⚙ ตั้งค่าไฟ', what: 'ค่าไฟชาร์จรถ' },
+  { re: /ค่า(?:จด)?ทะเบียน|ค่าจด/, key: 'regfee', path: '/crm/quotation', label: 'ใบเสนอราคา', btn: '⚙ ค่าจดทะเบียน', what: 'ค่าจดทะเบียนในใบเสนอราคา', note: 'ระหว่างนี้ใส่ให้ 2,900' },
   { re: /แต้ม|สมาชิก|ของรางวัล/, key: 'club', path: '/crm/loyalty', label: 'สมาชิกลูกค้า', btn: '⚙ ตั้งกติกา', what: 'กติกาแต้มและระดับสมาชิก' },
   { re: /อัตราแลก|ค่าเงิน|สกุลเงิน/, key: 'fx', path: '/finance/multi-currency', label: 'ราคารถหลายสกุลเงิน', btn: '✏️ แก้ไขอัตราแลกเปลี่ยน', what: 'อัตราแลกเปลี่ยน' },
   { re: /(?:ปี|ระยะ|เงื่อนไข|อายุ).{0,4}(?:รับ)?ประกัน(?:รถ|ศูนย์|ตัวรถ|แบต)|รับประกัน/, key: 'warranty', path: '/service/warranty', label: 'การรับประกัน', btn: '⚙️ เงื่อนไขต่อยี่ห้อ', what: 'ปีรับประกันแต่ละยี่ห้อ' },
@@ -34,13 +35,13 @@ export function shopAsk(q) {
 }
 
 /** ค่าที่ร้านต้องตั้งเอง ตั้งแล้วหรือยัง · v = ผลจาก loadShopSetup() · v[key] ว่าง = อ่านไม่ได้ */
-export const shopSetup = (v = {}) => SETTINGS.map(({ key, path, label, btn, what }) => ({ key, path, label, btn, what, state: v[key] === true ? 'ok' : v[key] === false ? 'todo' : 'unknown' }))
+export const shopSetup = (v = {}) => SETTINGS.map(({ key, path, label, btn, what, note }) => ({ key, path, label, btn, what, note, state: v[key] === true ? 'ok' : v[key] === false ? 'todo' : 'unknown' }))
 
 export function setupText(rows = []) {
   const todo = rows.filter(r => r.state === 'todo'), un = rows.filter(r => r.state === 'unknown')
   const tail = un.length ? [`❔ ตรวจไม่ได้ตอนนี้: ${un.map(r => r.what).join(', ')}`] : []
   if (!todo.length) return [un.length ? '⚙️ ค่าที่ตรวจได้ตั้งครบแล้ว' : '✅ ค่าที่ร้านต้องตั้งเองครบแล้ว', ...tail].join('\n')
-  return [`⚙️ ร้านยังไม่ได้ตั้ง ${todo.length} อย่าง`, ...todo.map(r => `• ${r.what} — หน้า ${r.label} กด "${r.btn}"`), ...tail, '💡 ช่องไหนยังไม่ตั้ง หน้านั้นจะเว้นว่างไว้ ไม่ใส่ตัวเลขเดาให้'].join('\n')
+  return [`⚙️ ร้านยังไม่ได้ตั้ง ${todo.length} อย่าง`, ...todo.map(r => `• ${r.what}${r.note ? ` (${r.note})` : ''} — หน้า ${r.label} กด "${r.btn}"`), ...tail, '💡 ช่องไหนยังไม่ตั้ง หน้านั้นจะเว้นว่างไว้ ไม่ใส่ตัวเลขเดาให้'].join('\n')
 }
 
 export const settingText = h => `⚙️ ตั้ง${h.what}ได้ที่หน้า "${h.label}"\nกดปุ่ม "${h.btn}" บนหัวหน้านั้น (ในมือถืออาจอยู่ในปุ่ม ⋯)`

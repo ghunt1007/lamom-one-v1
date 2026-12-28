@@ -1,6 +1,7 @@
 // (v1.0.1661) LINE ตอบคำถามแบบ LAMI เองได้ (เดิมได้แค่ลิงก์ไปเปิด LAMI) — ใช้ฟังก์ชันคำตอบชุดเดียวกับ LAMI (utils/opsQuestions.js)
 // แต่ละ kind: cols = { collection: ช่องชื่อผู้ดูแล (กรองให้เซลส์เห็นของตัวเอง) | null (ไม่กรอง) } · run(data, spec, today, ctx)
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
+import { giftSpendAnswer } from '../src/utils/giftSpend.js'
 import { unifyInsurance } from '../src/utils/insuranceAll.js'
 import { closedDayAnswer } from '../src/utils/closedDay.js'
 import { callTimeAnswer } from '../src/utils/callTimes.js'
@@ -75,6 +76,7 @@ export const LINE_OPS = {
   peak: { cols: { ...B, walk_ins: 'staff' }, run: (d, o, today) => oq.peakAnswer({ bookings: d.bookings, walkins: d.walk_ins, today }) }, // (v1.0.3219)
   delivery: { cols: B, run: (d, o, today) => oq.deliveryAnswer(d.bookings, { today, day: o.day, wd: o.wd, next: o.next, dom: o.dom, mon: o.mon }) },
   income: { cols: B, run: (d, o, today) => oq.incomeMissingAnswer(d.bookings, { today }) },
+  giftspend: { cols: B, run: (d, o, today) => giftSpendAnswer(d.bookings, { today, prev: o.prev, by: o.by }) },
   downavg: { cols: B, run: (d, o, today) => oq.downAvgAnswer(d.bookings, { today, rank: o.rank }) },
   anniv: { cols: { ...B, ...C }, run: (d, o, today, ctx) => oq.annivAnswer(d.bookings, { today, plus: o.plus || 0, range: o.range, asked: ctx.q, nextMonth: !!o.nextMonth, customers: (d.customers || []).filter(c => ctx.mine(c, 'assignedTo')) }) },
   collect: { cols: B, run: (d, o, today) => oq.collectAnswer(d.bookings, { today, day: o.day }) }, // (v1.0.2912)

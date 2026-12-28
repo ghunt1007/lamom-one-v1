@@ -939,6 +939,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.campaignBestAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today })
   } else if (spec.kind === 'csat') {
     res = oq.csatAnswer(await listDocs('csat', [], 'createdAt', 'desc', 500).catch(() => []), { today, prev: spec.prev, low: spec.low })
+  } else if (spec.kind === 'giftspend') { // (v1.0.3275)
+    res = (await import('./giftSpend.js')).giftSpendAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, prev: spec.prev, by: spec.by })
   } else if (spec.kind === 'downavg') {
     res = oq.downAvgAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, rank: spec.rank })
   } else if (spec.kind === 'vat') {

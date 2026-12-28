@@ -13,19 +13,35 @@ const STAGE = /^(?:ตอนนี้)?ลูกค้า(?:ทั้งหม�
 const STEPS = [['lead', '🧲 ลีดใหม่'], ['pp', '📇 กำลังคุย'], ['booking', '📝 จองแล้ว'], ['delivered', '✅ ส่งมอบแล้ว']]
 const NOT_AREA = /^(?:ไหน|ขั้น|สถานะ|ระหว่าง|กับ|ใคร|นี้|ตอนนี้|เซลส์|ไกล|ใกล้|ดูแล|คิว|รายการ|ระบบ|โชว์รูม|ร้าน)/
 
-/** → { kind:'custgroup', by:'promo'|'occ'|'area'|'stage', v } หรือ null */
+/** → { kind:'custgroup', by:'promo'|'occ'|'area'|'stage'|'line'|'areatop'|'agetop', v } หรือ null */
 export function custGroupAsk(q = '') {
   const s = String(q).trim().replace(/(?:\s*(?:ครับ|คับ|ค่ะ|คะ))+$/, '')
   if (s.length < 6 || s.length > 60) return null
   if (STAGE.test(s.replace(/\s+/g, ''))) return { kind: 'custgroup', by: 'stage' }
   if (PROMO.test(s.replace(/\s+/g, ''))) return { kind: 'custgroup', by: 'promo' }
   if (/^(?:ลูกค้า)?\s*(?:กลุ่ม)?\s*อาชีพ\s*(?:ไหน|อะไร)\s*(?:ที่)?\s*(?:ซื้อ|จอง|ออก)\s*(?:รถ)?\s*(?:เยอะ|มาก|บ่อย)/.test(s)) return { kind: 'custgroup', by: 'occtop' } // (v1.0.3272)
+  // (v1.0.3275) ผูก LINE แล้ว/ยัง · อยู่ที่ไหนเยอะ · อายุเท่าไหร่ซื้อเยอะ
+  const t = s.replace(/\s+/g, '').replace(/ไลน์/g, 'LINE').replace(/line/gi, 'LINE')
+  if (/^(?:มี)?(?:ลูกค้า|ใคร|คนไหน)(?:ที่|คนไหน)?(?:ยัง)?(?:ไม่|ไม่ได้)?(?:มี|ใช้|ผูก|ต่อ|เชื่อม)(?:กับ)?LINE(?:แล้ว|กับร้าน|ไว้|เลย)*(?:มี)?(?:ใครบ้าง|กี่คน|บ้าง)?[?？]?$/.test(t)) return { kind: 'custgroup', by: 'line', no: /ไม่/.test(t) }
+  if (/^ลูกค้า(?:ส่วนใหญ่|ที่ซื้อ|ของเรา)*(?:อยู่|มาจาก|บ้านอยู่)(?:ที่|แถว)?(?:จังหวัด|อำเภอ|เขต|แถว|ย่าน|โซน|พื้นที่)?(?:ไหน)(?:เยอะ|มาก|บ้าง|บ่อย)?(?:ที่?สุด|สุด)?[?？]?$/.test(t)) return { kind: 'custgroup', by: 'areatop' }
+  if (/^ลูกค้า(?:ส่วนใหญ่|ที่ซื้อ|ของเรา|ช่วง)*อายุ(?:ประมาณ|ช่วง|ราว)?(?:เท่าไ(?:หร่|ร)|ไหน|กี่ปี)(?:ที่)?(?:ซื้อ|จอง|ออก)?(?:รถ)?(?:เยอะ|มาก|บ่อย)?(?:ที่?สุด|สุด)?[?？]?$/.test(t)) return { kind: 'custgroup', by: 'agetop' }
   const o = s.match(OCC)
   if (o) return { kind: 'custgroup', by: 'occ', v: o[1] }
   const a = s.match(AREA)
   return a && !NOT_AREA.test(a[1]) ? { kind: 'custgroup', by: 'area', v: a[1] } : null
 }
 
+// อำเภอ/เขต + จังหวัดจากที่อยู่ในแฟ้ม (อ่านไม่ออก = '' ไม่เดา)
+export function areaOf(c = {}) {
+  const a = String(c.address || ''), d = a.match(/(?:อำเภอ|เขต|อ\.)\s*([ก-๙]{2,25})/)?.[1] || '', p = (String(c.province || '').trim() || a.match(/(?:จังหวัด|จ\.)\s*([ก-๙]{2,25})/)?.[1] || (/กรุงเทพ|กทม/.test(a) ? 'กรุงเทพมหานคร' : '')).replace(/^(?:จังหวัด|จ\.)\s*/, '')
+  return [d, p].filter(Boolean).join(' ')
+}
+export function ageBand(birth, today) {
+  const m = String(birth || '').match(/^(\d{4})-(\d{2})-(\d{2})/), t = String(today || '').slice(0, 10)
+  if (!m || !t) return ''
+  const y = Number(m[1]) > 2400 ? Number(m[1]) - 543 : Number(m[1]), age = Number(t.slice(0, 4)) - y - (t.slice(5) < `${m[2]}-${m[3]}` ? 1 : 0)
+  return age < 18 || age > 100 ? '' : age < 25 ? 'อายุ 18–24 ปี' : age >= 65 ? 'อายุ 65 ปีขึ้นไป' : (lo => `อายุ ${lo}–${lo + 9} ปี`)(Math.floor((age - 25) / 10) * 10 + 25)
+}
 const nm = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ไม่มีชื่อ'
 const MAX = 10
 /** customers = เฉพาะที่ผู้ถามเห็นได้ */
@@ -50,6 +66,23 @@ export function custGroupAnswer(customers = [], spec = {}, { programs = [], toda
     filled.forEach(c => { const k = String(c.occupation).trim(); by.set(k, (by.get(k) || 0) + 1) })
     if (!filled.length) return { n: 0, text: `👥 ลูกค้าที่จองหรือซื้อ ${buy.length} คน ยังไม่มีใครใส่อาชีพไว้\n💡 ใส่อาชีพในแฟ้มลูกค้า แล้วระบบจะบอกได้ว่ากลุ่มไหนซื้อเยอะ` }
     return { n: filled.length, text: [`👥 อาชีพของลูกค้าที่จองหรือซื้อรถ ${filled.length} คน`, ...[...by].sort((a, b) => b[1] - a[1]).slice(0, MAX).map(([k, n], i) => `${i + 1}. ${k} ${n} คน (${Math.round(n / filled.length * 100)}%)`), ...(buy.length > filled.length ? [`ℹ️ อีก ${buy.length - filled.length} คนยังไม่ได้ใส่อาชีพ`] : [])].join('\n') }
+  }
+  if (spec.by === 'line') {
+    const open = live.filter(c => !c.isLost), on = open.filter(c => c.lineUserId), l = spec.no ? open.filter(c => !c.lineUserId) : on
+    const sort = c => ({ booking: 0, booked: 0, pp: 1 }[c.stage] ?? 2) * 10 + ({ hot: 0, warm: 1 }[c.temperature] ?? 2)
+    l.sort((a, b) => sort(a) - sort(b))
+    return { n: l.length, text: [`💚 ลูกค้าที่ผูก LINE กับร้านแล้ว ${on.length} จาก ${open.length} คน`, ...(spec.no && l.length ? ['ยังไม่ผูก (จองอยู่/กำลังคุยขึ้นก่อน)'] : []),
+      ...l.slice(0, MAX).map(c => `• ${nm(c)}${c.interestedModel ? ` · 🚗 ${c.interestedModel}` : ''}${c.phone ? ` · 📞 ${c.phone}` : ''}`), ...more(l.length),
+      ...(on.length < open.length ? ['💡 ชวนผูกได้ในหน้าใบจอง กด "🔗 ยังไม่ผูก LINE" ผูกแล้วระบบแจ้งสถานะรถและเตือนนัดให้เอง'] : [])].join('\n') }
+  }
+  if (spec.by === 'areatop' || spec.by === 'agetop') {
+    const buy = live.filter(c => !c.isLost && ['booked', 'booking', 'delivered'].includes(c.stage)), age = spec.by === 'agetop'
+    const of = c => age ? ageBand(c.birthDate, today) : areaOf(c), rows = buy.map(of).filter(Boolean), by = new Map()
+    rows.forEach(k => by.set(k, (by.get(k) || 0) + 1))
+    const what = age ? 'วันเกิด' : 'ที่อยู่', head = age ? '🎂 อายุของลูกค้าที่จองหรือซื้อรถ' : '📍 ลูกค้าที่จองหรือซื้อรถมาจาก'
+    if (!rows.length) return { n: 0, text: `👥 ลูกค้าที่จองหรือซื้อ ${buy.length} คน ยังไม่มีใครมี${what}ในแฟ้ม\n💡 ถ่ายบัตรประชาชนตอนจอง ระบบกรอกให้เอง` }
+    return { n: rows.length, text: [`${head} (${rows.length} คน)`, ...[...by].sort((a, b) => b[1] - a[1]).slice(0, MAX).map(([k, n], i) => `${i + 1}. ${k} ${n} คน (${Math.round(n / rows.length * 100)}%)`),
+      ...(rows.length < buy.length ? [`ℹ️ อีก ${buy.length - rows.length} คนยังไม่มี${what}ในแฟ้ม`] : [])].join('\n') }
   }
   const occ = spec.by === 'occ' ? occupationFromText(spec.v) : ''
   const hit = live.filter(c => spec.by === 'occ' ? (String(c.occupation || '').includes(spec.v) || (occ && c.occupation === occ)) : String(c.address || '').replace(/\s+/g, '').includes(spec.v))
