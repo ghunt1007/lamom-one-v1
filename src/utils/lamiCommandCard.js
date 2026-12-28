@@ -1851,6 +1851,15 @@ export async function loadShopAsk(q) {
     const f = companyScopeFilters(), [cars, books] = await Promise.all([listDocs('vehicles', f, 'arrivedAt', 'desc', 1000), listDocs('bookings', f, 'createdAt', 'desc', 2000)])
     return { text: ps.paceText(ps.paceRows(cars, books, todayBangkok()), a), next: ['รุ่นไหนค้างสต็อกนานสุด'], go: go('/ai/pricing', '💲 ดูก่อนปรับราคา') }
   }
+  if (a.kind === 'care') {
+    const [{ loadCare }, { careText }] = await Promise.all([import('./careLoad.js'), import('./careSignals.js')]), c = await loadCare()
+    return { text: careText(c.rows, { only: a.only, noJobs: c.noJobs }), next: a.only ? ['ลูกค้าเก่าคนไหนควรดูแล'] : ['ลูกค้าเก่าคนไหนไม่ได้เข้าศูนย์นาน'], go: go('/crm/churn', '🤝 เปิดลูกค้าเก่าที่ควรดูแล') }
+  }
+  if (a.kind === 'tech') {
+    const [{ listLive }, { companyScopeFilters }, { monthBangkok }, tf] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('./format.js'), import('./techFacts.js')])
+    const [jobs, csat] = await Promise.all([listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000), listLive('csat', [], 'date', 'desc', 2000).catch(() => [])])
+    return { text: tf.techText(tf.techFacts(jobs, csat, monthBangkok(a.prev ? -1 : 0)), a.prev ? 'เดือนก่อน' : 'เดือนนี้', { back: a.back }), next: a.back ? ['ผลงานช่างเดือนนี้'] : ['รถกลับมาซ่อมซ้ำมีกี่คัน'], go: go('/service/tech-kpi', '🔧 เปิดผลงานช่าง') }
+  }
   const vis = await (await import('../core/hierarchy.js')).getVisibilityScope().catch(() => null)
   if (!vis) return null
   if (a.kind === 'breakeven') {
