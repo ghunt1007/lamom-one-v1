@@ -2,6 +2,7 @@
  * Model Profitability — รุ่นไหนทำกำไรสูงสุด
  * Route: /analytics/model-profit
  */
+import { formatCurrency } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { getSalesData } from '../../core/db.js'
 import { openModal } from '../../utils/modal.js'
@@ -11,13 +12,12 @@ import { escHtml } from '../../utils/escape.js'
 
 // (v1.0.1310) เดิมเป็นรุ่น BYD/MG สมมติ 6 รุ่น (ยอดขาย/ราคา/ต้นทุน/F&I แต่งขึ้น) และเอาข้อมูลจริงไปทับเฉพาะชื่อที่ตรงกัน
 // รุ่นที่ขายจริง (เช่น Deepal) จึงไม่เคยขึ้น — ตอนนี้สร้างจากใบจองที่ขายแล้วจริงล้วน
-function calcRow(m) {
-  const vehicleGross = m.avgPrice - m.avgCost
-  const totalGross = vehicleGross + m.finance
-  const grossPct = m.avgPrice > 0 ? Math.round(totalGross / m.avgPrice * 100) : 0
+// (v1.0.3281) กำไรคิดเฉพาะคันที่รู้ต้นทุน (known) · ไม่รู้สักคัน = null แล้วหน้าจอขึ้น "ไม่มีต้นทุน"
+export function calcRow(m) {
   const totalRevenue = m.sold * m.avgPrice
-  const totalProfit = m.sold * totalGross
-  return { ...m, vehicleGross, totalGross, grossPct, totalRevenue, totalProfit }
+  if (!m.known) return { ...m, vehicleGross: null, totalGross: null, grossPct: null, totalRevenue, totalProfit: null }
+  const vehicleGross = m.knownPrice - m.avgCost, totalGross = vehicleGross + m.finance
+  return { ...m, vehicleGross, totalGross, grossPct: Math.round(totalGross / m.knownPrice * 100), totalRevenue, totalProfit: m.known * totalGross }
 }
 
 export function modelsFromSales(sales = []) {
@@ -25,16 +25,16 @@ export function modelsFromSales(sales = []) {
   for (const s of sales) {
     if (!s || !s.delivered || !(Number(s.salePrice) > 0)) continue
     const key = s.model || s.vehicleModel || 'ไม่ระบุ'
-    if (!byCar[key]) byCar[key] = { model: key, brand: s.brand || '', sold: 0, rev: 0, cost: 0, fin: 0 }
+    if (!byCar[key]) byCar[key] = { model: key, brand: s.brand || '', sold: 0, rev: 0, known: 0, kRev: 0, cost: 0, fin: 0 }
     const m = byCar[key]
     m.sold++
     m.rev += Number(s.salePrice) || 0
-    m.cost += saleCost(s)
+    if (Number(s.cost) > 0 || s.costRatio > 0) { m.known++; m.kRev += Number(s.salePrice); m.cost += saleCost(s) }
     m.fin += Number(s.comFinance || s.finance) || 0
   }
   return Object.values(byCar).map(m => ({
     model: m.model, brand: m.brand, sold: m.sold,
-    avgPrice: Math.round(m.rev / m.sold), avgCost: Math.round(m.cost / m.sold), finance: Math.round(m.fin / m.sold),
+    avgPrice: Math.round(m.rev / m.sold), known: m.known, knownPrice: m.known ? Math.round(m.kRev / m.known) : 0, avgCost: m.known ? Math.round(m.cost / m.known) : null, finance: Math.round(m.fin / m.sold),
   }))
 }
 
@@ -68,11 +68,11 @@ export default async function ModelProfitabilityPage(container) {
         '<div style="font-size:0.66rem;color:var(--text-muted)">'+escHtml(r.brand)+'</div>' +
       '</td>' +
       '<td style="padding:10px 10px;text-align:right;font-size:0.76rem">'+r.sold+'</td>' +
-      '<td style="padding:10px 10px;text-align:right;font-size:0.76rem">฿'+Math.round(r.vehicleGross/1000)+'k</td>' +
+      '<td style="padding:10px 10px;text-align:right;font-size:0.76rem">'+(r.vehicleGross == null ? 'ไม่มีต้นทุน' : '฿'+Math.round(r.vehicleGross/1000)+'k')+'</td>' +
       '<td style="padding:10px 10px;text-align:right;font-size:0.76rem;color:var(--primary)">'+(r.finance ? '+฿'+Math.round(r.finance/1000)+'k' : '-')+'</td>' +
-      '<td style="padding:10px 10px;text-align:right;font-size:0.78rem;font-weight:700;color:'+color+'">'+r.grossPct+'%</td>' +
+      '<td style="padding:10px 10px;text-align:right;font-size:0.78rem;font-weight:700;color:'+(r.grossPct == null ? 'var(--text-muted)' : color)+'">'+(r.grossPct == null ? '—' : r.grossPct+'%')+'</td>' +
       '<td style="padding:10px 10px;min-width:140px">' +
-        '<div style="font-size:0.74rem;font-weight:700;color:var(--success)">฿'+Math.round(r.totalProfit/1000)+'k</div>' +
+        '<div style="font-size:0.74rem;font-weight:700;color:var(--success)">'+(r.totalProfit == null ? '—' : '฿'+Math.round(r.totalProfit/1000)+'k')+'</div>' +
         bar(barW,'var(--success)') +
       '</td>' +
     '</tr>'
@@ -80,12 +80,12 @@ export default async function ModelProfitabilityPage(container) {
 
   function render() {
     const rows = liveModels.map(calcRow)
-    rows.sort((a,b)=> sortBy==='grossPct' ? b.grossPct-a.grossPct : sortBy==='sold' ? b.sold-a.sold : b.totalProfit-a.totalProfit)
+    rows.sort((a,b)=> sortBy==='grossPct' ? (b.grossPct ?? -999)-(a.grossPct ?? -999) : sortBy==='sold' ? b.sold-a.sold : b.totalProfit-a.totalProfit)
     const maxProfit = Math.max(0, ...rows.map(r=>r.totalProfit))
     const totalProfit = rows.reduce((s,r)=>s+r.totalProfit,0)
     const totalRev = rows.reduce((s,r)=>s+r.totalRevenue,0)
     const totalSold = rows.reduce((s,r)=>s+r.sold,0)
-    const avgMargin = rows.length ? Math.round(rows.reduce((s,r)=>s+r.grossPct,0)/rows.length) : 0
+    const avgMargin = ((k) => k.length ? Math.round(k.reduce((s,r)=>s+r.grossPct,0)/k.length) : null)(rows.filter(r => r.grossPct != null))
     const topModel = rows[0] || { model: '-' }
 
     const sortBtns = [['totalProfit','💰 กำไรรวม'],['grossPct','📊 Margin %'],['sold','🚗 ยอดขาย']].map(([k,l])=>'<button class="btn btn-sm '+(sortBy===k?'btn-primary':'btn-secondary')+' sort-btn" data-k="'+k+'">'+l+'</button>').join('')
@@ -105,9 +105,9 @@ export default async function ModelProfitabilityPage(container) {
         </section>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:14px">
-          ${sc('💰 กำไรรวม', totalSold ? '฿'+Math.round(totalProfit/1000000*10)/10+'M' : '-', 'var(--success)')}
+          ${sc('💰 กำไรรวม', rows.some(r => r.totalProfit != null) ? formatCurrency(totalProfit) : 'ยังไม่มีต้นทุน', 'var(--success)')}
           ${sc('📈 Revenue รวม', totalSold ? '฿'+Math.round(totalRev/1000000*10)/10+'M' : '-', 'var(--primary)')}
-          ${sc('📊 Avg Gross Margin', totalSold ? avgMargin+'%' : '-', avgMargin>=12?'var(--success)':'var(--warning)')}
+          ${sc('📊 กำไรเฉลี่ยต่อคัน %', avgMargin == null ? 'ยังไม่มีต้นทุน' : avgMargin+'%', avgMargin>=12?'var(--success)':'var(--warning)')}
           ${sc('🏆 รุ่นกำไรสูงสุด', escHtml(topModel.model.split(' ').slice(0,2).join(' ')), 'var(--warning)')}
         </div>
 
@@ -183,9 +183,9 @@ export default async function ModelProfitabilityPage(container) {
                       <div style="font-size:0.66rem;color:var(--text-muted)">${escHtml(r.brand)}</div>
                     </td>
                     <td style="padding:6px 8px;text-align:right">${r.sold}</td>
-                    <td style="padding:6px 8px;text-align:right">฿${Math.round(r.totalGross/1000)}k</td>
-                    <td style="padding:6px 8px;text-align:right;color:${c};font-weight:700">${r.grossPct}%</td>
-                    <td style="padding:6px 8px;text-align:right;color:var(--success);font-weight:700">฿${Math.round(r.totalProfit/1000)}k</td>
+                    <td style="padding:6px 8px;text-align:right">${r.totalGross == null ? '—' : `฿${Math.round(r.totalGross/1000)}k`}</td>
+                    <td style="padding:6px 8px;text-align:right;color:${c};font-weight:700">${r.grossPct == null ? '—' : r.grossPct + '%'}</td>
+                    <td style="padding:6px 8px;text-align:right;color:var(--success);font-weight:700">${r.totalProfit == null ? '—' : `฿${Math.round(r.totalProfit/1000)}k`}</td>
                   </tr>`
                 }).join('')}
               </tbody>

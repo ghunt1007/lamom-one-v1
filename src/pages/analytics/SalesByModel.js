@@ -7,7 +7,7 @@ import { openModal } from '../../utils/modal.js'
 import { getSoldData } from '../../core/db.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
-import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
+import { knownGross, costEstimateNote } from '../../utils/saleCost.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 
@@ -47,10 +47,10 @@ export default async function SalesByModelPage(container) {
         if (mo < 0 || mo > 11 || isNaN(mo)) return
         const brand = s.brand || '', model = s.model || ''
         const key = (brand + ' ' + model).trim().toLowerCase()
-        if (!realMonthly[key]) realMonthly[key] = { brand, model, units: Array(12).fill(0), revenue: Array(12).fill(0), cost: Array(12).fill(0) }
+        if (!realMonthly[key]) realMonthly[key] = { brand, model, units: Array(12).fill(0), revenue: Array(12).fill(0), sales: [] }
         realMonthly[key].units[mo]++
         realMonthly[key].revenue[mo] += s.salePrice || 0
-        realMonthly[key].cost[mo] += saleCost(s) // ใช้ต้นทุนจริงถ้ามี ไม่มีค่อยประมาณ (utils/saleCost.js)
+        realMonthly[key].sales.push(s)
       })
       dataSource = 'live'
       // สร้างรายการรุ่นรถจากยอดขายจริงทั้งหมด ไม่จำกัดแค่ 5 รุ่นใน DEMO_MODELS อีกต่อไป — ลองจับคู่กับ
@@ -59,13 +59,12 @@ export default async function SalesByModelPage(container) {
       MODELS = Object.entries(realMonthly).map(([key, r], i) => {
         const units = r.units.reduce((a, v) => a + v, 0) || 1
         const revenue = r.revenue.reduce((a, v) => a + v, 0)
-        const cost = r.cost.reduce((a, v) => a + v, 0)
         const cat = catalog.find(v => (v.brand + ' ' + v.model).toLowerCase() === key)
         return {
           model: (r.brand + ' ' + r.model).trim() || key, brand: r.brand || '-', type: cat?.fuel === 'BEV' ? 'EV' : (cat?.fuel || '-'),
           color: PALETTE[i % PALETTE.length], icon: ICONS[i % ICONS.length],
           price: Math.round(revenue / units), monthly: r.units, colors: cat?.colors || [],
-          margin: revenue > 0 ? Math.round((revenue - cost) / revenue * 1000) / 10 : 0,
+          margin: knownGross(r.sales).pct, // นับเฉพาะคันที่รู้ต้นทุน · null = ยังไม่มีคันไหนกรอก
         }
       })
     }
@@ -99,7 +98,7 @@ export default async function SalesByModelPage(container) {
       if (sortBy === 'units') return modelUnits(b, periodIdx) - modelUnits(a, periodIdx)
       if (sortBy === 'revenue') return modelRevenue(b, periodIdx) - modelRevenue(a, periodIdx)
       if (sortBy === 'ytd') return modelYtd(b).units - modelYtd(a).units
-      return b.margin - a.margin
+      return (b.margin ?? -999) - (a.margin ?? -999)
     })
 
     const totalUnits = MODELS.reduce((a, m) => a + modelUnits(m, periodIdx), 0)
@@ -158,7 +157,7 @@ export default async function SalesByModelPage(container) {
                 <div style="width:${barPct}%;background:${m.color};height:10px;border-radius:4px;transition:width 0.3s"></div>
               </div>
               <div style="display:flex;justify-content:space-between;font-size:0.68rem;color:var(--text-muted);margin-top:3px">
-                <span>Margin ${m.margin}%</span>
+                <span>Margin ${m.margin == null ? '—' : m.margin + '%'}</span>
                 <span>YTD ${ytd.units} คัน · ${formatCurrency(ytd.revenue)}</span>
               </div>
             </div>`
@@ -193,7 +192,7 @@ export default async function SalesByModelPage(container) {
                       return `<td style="padding:6px 8px;text-align:right;font-size:0.8rem;${i===periodIdx?'font-weight:900;color:'+m.color:''}">${v}${i>0&&v!==prev?`<span style="font-size:0.55rem;color:var(--${up?'success':'danger'})">${up?'▲':'▼'}</span>`:''}</td>`
                     }).join('')}
                     <td style="padding:8px 12px;text-align:right;font-weight:700;color:var(--primary)">${ytd.units}</td>
-                    <td style="padding:8px 12px;text-align:right;color:var(--success)">${m.margin}%</td>
+                    <td style="padding:8px 12px;text-align:right;color:var(--success)">${m.margin == null ? '—' : m.margin + '%'}</td>
                   </tr>`
                 }).join('')}
               </tbody>
@@ -209,7 +208,7 @@ export default async function SalesByModelPage(container) {
             return `<div class="card card-lift" style="padding:14px;--tone:${m.color};cursor:pointer" data-model="${escAttr(m.model)}">
               <div style="font-size:1.8rem;margin-bottom:6px">${m.icon}</div>
               <div style="font-weight:700;font-size:0.9rem">${escHtml(m.model)}</div>
-              <div style="font-size:0.71rem;color:var(--text-muted)">${escHtml(m.brand)} · ${escHtml(m.type)} · Margin ${m.margin}%</div>
+              <div style="font-size:0.71rem;color:var(--text-muted)">${escHtml(m.brand)} · ${escHtml(m.type)} · Margin ${m.margin == null ? '—' : m.margin + '%'}</div>
               <div style="margin-top:8px;font-size:1.2rem;font-weight:900;color:color-mix(in srgb, ${m.color} 62%, var(--text))">${units} คัน</div>
               <div style="font-size:0.71rem;color:var(--text-muted)">${formatCurrency(m.price)}/คัน</div>
               <div style="font-size:0.75rem;color:var(--success);margin-top:3px">${formatCurrency(modelRevenue(m, periodIdx))}</div>
@@ -249,7 +248,7 @@ export default async function SalesByModelPage(container) {
           ${r ? '<span class="badge badge-success" style="margin-left:4px">● ข้อมูลจริง</span>' : ''}
         </div>
         ${row('ราคา', formatCurrency(m.price))}
-        ${row('Margin', m.margin + '%')}
+        ${row('Margin', m.margin == null ? 'ยังไม่กรอกต้นทุน' : m.margin + '%')}
         ${row('ยอดขาย YTD', ytd.units + ' คัน')}
         ${row('รายได้ YTD', formatCurrency(ytd.revenue))}
         <div style="margin-top:12px">

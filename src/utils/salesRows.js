@@ -2,6 +2,7 @@
 import { toDateStr } from './format.js'
 import { stripTitle } from '../../workers/greetName.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
+import { withCostRatio } from './saleCost.js'
 
 const vinKey = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 export const needsCost = b => !!b && !b.deleted && !(Number(b.cost) > 0) && Number(b.price) > 0 && vinKey(b.vin).length >= 11
@@ -12,7 +13,7 @@ export function withStockCost(bookings = [], vehicles = []) {
 }
 
 export function salesRowsFromBookings(bookings = []) {
-  return (bookings || [])
+  return withCostRatio((bookings || [])
     // softDelete() ไม่ได้ลบเอกสารจริง แค่ตั้ง deleted:true — ถ้าไม่กรองออกตรงนี้ ใบจองที่ "ลบ" ไปแล้วจะยัง
     // ปนอยู่ใน Dashboard/คอมมิชชั่น/รายงานการเงินทุกหน้าที่เรียกใช้ฟังก์ชันกลางนี้
     // (v1.0.1159) ใช้นิยามกลางจาก bookingStatus.js — เดิมกรองแค่ 'ถอนจอง' (หลุด 'ยกเลิก' ข้อมูลเก่า)
@@ -44,7 +45,7 @@ export function salesRowsFromBookings(bookings = []) {
       // รถที่ตัดตัวเลขเดือนหนึ่งแล้วรับรถอีกเดือนจะไปโผล่คนละเดือนกับหน้าอื่น · คันที่ยังไม่ขาย = ''
       soldDate: isDelivered(b) ? String(b.cutDate || b.actualDeliveryDate || '').slice(0, 10) : '',
       createdAt: b.createdAt, createdByUid: b.createdByUid || '',
-    }))
+    })))
 }
 
 /** (v1.0.3257) เฉพาะคันที่ขายแล้ว (ส่งมอบ/ตัดตัวเลข) โดย date = วันที่ขายได้ — ใช้กับทุกหน้าที่เขียนว่า "ยอดขาย/รายได้"

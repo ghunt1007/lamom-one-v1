@@ -1,4 +1,4 @@
-import { saleCost } from '../../utils/saleCost.js'
+import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { navigate } from '../../core/router.js'
 import { openModal, promptDialog } from '../../utils/modal.js'
@@ -77,6 +77,7 @@ function buildCategoriesFromDefaults(zeroActuals) {
 
 export default async function BudgetPlanningPage(container) {
   const myGen = container.__routerGen
+  let costNote = ''
   let viewMode = 'annual' // annual | monthly
   let selectedMonth = new Date().getMonth() // 0-based
   let catView = 'all'
@@ -105,6 +106,7 @@ export default async function BudgetPlanningPage(container) {
   try {
     const sales = await getSoldData().catch(() => [])
     if (container.__routerGen !== myGen) return
+    costNote = costEstimateNote(sales.filter(s => String(s.date || '').startsWith(String(budget.year))))
     if (sales.length >= 1) {
       const byMonth = Array(12).fill(0), costByMonth = Array(12).fill(0) // (v1.0.3258) ต้นทุนรถคู่กับยอดขาย ไม่งั้นกำไรจริงจะสูงเท่ายอดขาย
       for (const s of sales) {
@@ -186,7 +188,7 @@ export default async function BudgetPlanningPage(container) {
           ${kpi('💰 รายได้ Actual', formatCurrency(totalRevActual), 'success')}
           ${kpi('📊 กำไรสุทธิตามงบ', formatCurrency(totalNetBudget), 'primary')}
           ${kpi('📊 กำไรสุทธิจริง', formatCurrency(totalNetActual), totalNetActual >= totalNetBudget ? 'success' : 'danger')}
-        </div>
+        </div>${costNote}
 
         ${viewMode === 'annual' ? renderAnnual() : renderMonthly()}
       </div>

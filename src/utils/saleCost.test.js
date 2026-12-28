@@ -1,15 +1,29 @@
 import { describe, it, expect } from 'vitest'
-import { saleCost, isCostEstimated, costEstimateNote } from './saleCost.js'
+import { saleCost, isCostEstimated, costEstimateNote, withCostRatio, costGapText, knownGross } from './saleCost.js'
 
 describe('saleCost', () => {
   it('uses real cost when present', () => {
     expect(saleCost({ cost: 700000, salePrice: 1000000 })).toBe(700000)
     expect(isCostEstimated({ cost: 700000, salePrice: 1000000 })).toBe(false)
   })
-  it('estimates 82% when missing', () => {
-    expect(saleCost({ salePrice: 1000000 })).toBe(820000)
-    expect(saleCost({ cost: '', salePrice: '500000' })).toBe(410000)
+  it('ยังไม่กรอกต้นทุนและไม่มีคันเทียบ = ยังไม่นับกำไร (v1.0.3281)', () => {
+    expect(saleCost({ salePrice: 1000000 })).toBe(1000000)
+    expect(saleCost({ cost: '', salePrice: '500000' })).toBe(500000)
     expect(isCostEstimated({ salePrice: 1000000 })).toBe(true)
+  })
+  it('ประมาณจากคันที่กรอกแล้วของร้าน: รุ่นเดียวกันก่อน แล้วทั้งร้าน', () => {
+    const r = (model, salePrice, cost) => ({ brand: 'DEEPAL', model, salePrice, cost })
+    const base = [r('S05', 1000000, 940000), r('S05', 1000000, 950000), r('S05', 1000000, 960000)]
+    const a = withCostRatio([...base, r('S05', 800000), r('S07', 1000000)])
+    expect(saleCost(a[3])).toBe(760000); expect(saleCost(a[4])).toBe(1000000) // S07 ไม่มีคันเทียบ และทั้งร้านยังไม่ถึง 5 คัน
+    expect(costGapText(a)).toBe('1 คันยังไม่ได้กรอกต้นทุนรถ ประมาณจากคันอื่นของร้านที่กรอกแล้ว · 1 คันยังไม่ได้กรอกต้นทุนรถ จึงยังไม่นับกำไรของคันนั้น')
+    expect(saleCost(withCostRatio([...base, r('L07', 1000000, 900000), r('L07', 1000000, 900000), r('S07', 1000000)])[5])).toBe(940000)
+    // ทุนที่พิมพ์ขาดหลัก ไม่เอามาเป็นฐาน
+    expect(saleCost(withCostRatio([r('S05', 1000000, 94000), ...base, r('S05', 1000000)])[4])).toBe(950000)
+  })
+  it('กำไรนับเฉพาะคันที่รู้ต้นทุน', () => {
+    expect(knownGross([{ salePrice: 1000000, cost: 950000 }, { salePrice: 1000000 }])).toEqual({ cost: 950000, gross: 50000, pct: 5 })
+    expect(knownGross([{ salePrice: 1000000 }])).toEqual({ cost: null, gross: null, pct: null })
   })
   it('handles empty', () => {
     expect(saleCost({})).toBe(0)

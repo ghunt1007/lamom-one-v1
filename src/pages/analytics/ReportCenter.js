@@ -5,7 +5,7 @@ import { exportToExcel } from '../../utils/importExport.js'
 import { showToast } from '../../core/store.js'
 import { getSoldData, getCommissionData, listDocs } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
-import { saleCost } from '../../utils/saleCost.js'
+import { knownGross, costEstimateNote } from '../../utils/saleCost.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -21,13 +21,13 @@ const REPORT_CATEGORIES = {
 
 const REPORT_TEMPLATES = [
   { id:'R001', cat:'sales', name:'รายงานยอดขายรายเดือน', desc:'สรุปยอดขาย จำนวนคัน กำไร Commission แต่ละเดือน', fields:['เดือน','จำนวนคัน','ยอดขาย','ต้นทุน','กำไรรวม','Margin%'] },
-  { id:'R002', cat:'sales', name:'รายงาน Salesperson Performance', desc:'เปรียบเทียบผลงานเซลส์แต่ละคน', fields:['เซลส์','จำนวนคัน','ยอดขาย','Commission','Conversion Rate'] },
-  { id:'R003', cat:'crm', name:'รายงาน Lead Conversion', desc:'Lead → Booking → Sale funnel', fields:['Lead','Pipeline','Booking','ปิดการขาย','อัตราแปลง%'] },
-  { id:'R004', cat:'service', name:'รายงานงานซ่อมประจำเดือน', desc:'จำนวนงาน รายได้ Rework Rate', fields:['เดือน','จำนวนงาน','รายได้','Rework%','CSAT'] },
-  { id:'R005', cat:'finance', name:'รายงานกระแสเงินสด', desc:'Cash In / Out ประจำเดือน', fields:['เดือน','รายรับ','รายจ่าย','Net Cash','ยอดคงเหลือ'] },
+  { id:'R002', cat:'sales', name:'ผลงานเซลส์รายคน', desc:'เปรียบเทียบผลงานเซลส์แต่ละคน', fields:['เซลส์','จำนวนคัน','ยอดขาย','Commission'] },
+  { id:'R003', cat:'crm', name:'จากลูกค้าใหม่ถึงปิดการขาย', desc:'ลูกค้าหายไปที่ขั้นไหน', fields:[], go:'/analytics/funnel' },
+  { id:'R004', cat:'service', name:'งานซ่อมและรายได้ศูนย์', desc:'งานที่ปิดแล้ว รายได้ และประวัติรถแต่ละคัน', fields:[], go:'/service/history' },
+  { id:'R005', cat:'finance', name:'กระแสเงินสด', desc:'เงินเข้า เงินออก และยอดคงเหลือแต่ละเดือน', fields:[], go:'/finance/cashflow' },
   { id:'R006', cat:'hr', name:'รายงานการมาทำงาน', desc:'สรุปการมา-ขาด-สาย ของพนักงาน', fields:['พนักงาน','มา','ขาด','สาย','อัตรา%'] },
-  { id:'R007', cat:'marketing', name:'รายงาน Campaign ROI', desc:'ประสิทธิภาพแต่ละแคมเปญ', fields:['แคมเปญ','งบ','ใช้ไป','Leads','Sales','ROI%'] },
-  { id:'R008', cat:'sales', name:'รายงาน Lost Deal', desc:'วิเคราะห์ดีลที่เสียไป', fields:['วันที่','ลูกค้า','รุ่น','สาเหตุ','มูลค่า'] },
+  { id:'R007', cat:'marketing', name:'ผลตอบแทนแคมเปญ', desc:'งบที่ใช้เทียบลูกค้าและยอดขายที่ได้', fields:[], go:'/marketing/roi' },
+  { id:'R008', cat:'sales', name:'ดีลที่เสียไป', desc:'ใบจองที่ถอน พร้อมสาเหตุ', fields:['วันที่','ลูกค้า','รุ่น','สาเหตุ','มูลค่า'] },
 ]
 
 // Demo data for each report
@@ -52,25 +52,31 @@ export default async function ReportCenterPage(container) {
   let liveR001 = false, liveR002 = false, liveR006 = false, liveR008 = false
   let salesData = []
 
+  // (v1.0.3281) ตามช่วงวันที่ที่เลือก (นับเป็นเดือน) และ "ยอดขาย" = ราคารถที่ขาย — เดิมรวมทุกเดือนและเอารายได้รวมของเซลส์มาแสดงเป็นยอดขาย
+  let comRows = []
+  function rebuildR002() {
+    const byName = {}
+    comRows.filter(c => c.salesName && c.month >= dateFrom.slice(0, 7) && c.month <= dateTo.slice(0, 7)).forEach(c => {
+      const r = byName[c.salesName] ||= { เซลส์: c.salesName, จำนวนคัน: 0, ยอดขาย: 0, Commission: 0 }
+      r.จำนวนคัน += c.carsSold || 0
+      r.ยอดขาย += c.salePriceTotal || 0
+      // ค่าคอมจริง = com70 + คอมไฟแนนซ์ (สูตรเดียวกับหน้า Payroll/Analytics)
+      r.Commission += (c.com70Total || 0) + (c.comFinanceTotal || 0)
+    })
+    reportData.R002 = Object.values(byName).sort((a, b) => b.จำนวนคัน - a.จำนวนคัน)
+    liveR002 = reportData.R002.length > 0
+  }
+
   function rebuildR001() {
     const inRange = salesData.filter(s => s.date >= dateFrom && s.date <= dateTo)
-    if (inRange.length < 2) { liveR001 = false; return }
-    const byMonth = {}
-    inRange.forEach(s => {
-      const mo = parseInt((s.date || '').slice(5, 7)) - 1
-      if (isNaN(mo) || mo < 0 || mo > 11) return
-      if (!byMonth[mo]) byMonth[mo] = { เดือน: MONTHS_TH[mo], จำนวนคัน: 0, ยอดขาย: 0, ต้นทุน: 0, กำไรรวม: 0 }
-      byMonth[mo].จำนวนคัน++
-      byMonth[mo].ยอดขาย += s.salePrice || 0
-      // ต้นทุนจริงต่อคัน (s.cost จากใบจอง) ถ้าไม่มีค่อย fallback ประมาณ 82% ของราคาขาย — pattern เดียวกับ
-      // CashFlow.js/VatReport.js ไม่ใช่ประมาณ 82% ตายตัวทุกคันอีกต่อไป
-      byMonth[mo].ต้นทุน += saleCost(s)
-    })
-    const r001 = Object.keys(byMonth).sort((a, b) => +a - +b).map(k => {
-      const m = byMonth[k]
-      m.กำไรรวม = m.ยอดขาย - m.ต้นทุน
-      m['Margin%'] = m.ยอดขาย ? (m.กำไรรวม / m.ยอดขาย * 100).toFixed(1) + '%' : '0%'
-      return m
+    if (!inRange.length) { liveR001 = false; reportData.R001 = []; return } // (v1.0.3281) เดิมช่วงที่ขาย 1 คันขึ้นว่าง และช่วงที่ไม่มียอดค้างตัวเลขของช่วงก่อน
+    const byMonth = {}, sameYear = dateFrom.slice(0, 4) === dateTo.slice(0, 4)
+    inRange.forEach(s => { const mo = String(s.date || '').slice(0, 7); if (/^\d{4}-(0[1-9]|1[0-2])$/.test(mo)) (byMonth[mo] ||= []).push(s) })
+    // แยกปีด้วย: เลือกช่วงข้ามปีแล้วเดือนเดียวกันคนละปีต้องไม่รวมกัน · ต้นทุน/กำไรนับเฉพาะคันที่รู้ต้นทุน (saleCost.js)
+    const r001 = Object.keys(byMonth).sort().map(mo => {
+      const rows = byMonth[mo], g = knownGross(rows), name = MONTHS_TH[Number(mo.slice(5)) - 1]
+      return { เดือน: sameYear ? name : `${name} ${(Number(mo.slice(0, 4)) + 543) % 100}`, จำนวนคัน: rows.length, ยอดขาย: rows.reduce((a, s) => a + (s.salePrice || 0), 0),
+        ต้นทุน: g.cost ?? '-', กำไรรวม: g.gross ?? '-', 'Margin%': g.pct == null ? '-' : g.pct.toFixed(1) + '%' }
     })
     if (r001.length) { reportData.R001 = r001; liveR001 = true } else { liveR001 = false }
   }
@@ -84,19 +90,8 @@ export default async function ReportCenterPage(container) {
     salesData = sales
     rebuildR001()
 
-    if (coms.length) {
-      const byName = {}
-      coms.forEach(c => {
-        if (!c.salesName) return
-        if (!byName[c.salesName]) byName[c.salesName] = { เซลส์: c.salesName, จำนวนคัน: 0, ยอดขาย: 0, Commission: 0, 'Conversion Rate': '-' }
-        byName[c.salesName].จำนวนคัน += c.carsSold || 0
-        byName[c.salesName].ยอดขาย += c.incomeTotal || 0
-        // ค่าคอมจริง = com70 + คอมไฟแนนซ์ (สูตรเดียวกับหน้า Payroll/Analytics) — เดิมเดาเป็น 1% ของรายได้
-        byName[c.salesName].Commission += (c.com70Total || 0) + (c.comFinanceTotal || 0)
-      })
-      const r002 = Object.values(byName).sort((a, b) => b.จำนวนคัน - a.จำนวนคัน)
-      if (r002.length) { reportData.R002 = r002; liveR002 = true }
-    }
+    comRows = coms
+    rebuildR002()
   } catch {}
 
   // R006 รายงานการมาทำงาน — สรุปจริงจาก attendance ต่อพนักงาน (มา/ขาด/สาย) ไม่ผูกช่วงวันที่จาก
@@ -183,8 +178,8 @@ export default async function ReportCenterPage(container) {
       exportToExcel(data, activeReport.name)
       showToast('📥 Export แล้ว!', 'success')
     })
-    document.getElementById('date-from')?.addEventListener('change', e => { dateFrom = e.target.value; rebuildR001(); renderPage() })
-    document.getElementById('date-to')?.addEventListener('change', e => { dateTo = e.target.value; rebuildR001(); renderPage() })
+    document.getElementById('date-from')?.addEventListener('change', e => { dateFrom = e.target.value; rebuildR001(); rebuildR002(); renderPage() })
+    document.getElementById('date-to')?.addEventListener('change', e => { dateTo = e.target.value; rebuildR001(); rebuildR002(); renderPage() })
   }
 
   function renderReportList(filtered) {
@@ -208,8 +203,8 @@ export default async function ReportCenterPage(container) {
               </div>
             </div>
             <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px;line-height:1.4">${r.desc}</div>
-            <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">Fields: ${r.fields.join(' · ')}</div>
-            <button class="btn btn-sm btn-primary open-report-btn" data-id="${r.id}" style="width:100%">📊 ดูรายงาน</button>
+            ${r.fields.length ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">${r.fields.join(' · ')}</div>` : ''}
+            ${r.go ? `<a class="btn btn-sm btn-primary" href="${r.go}" data-link style="width:100%">📊 เปิดหน้ารายงาน</a>` : `<button class="btn btn-sm btn-primary open-report-btn" data-id="${r.id}" style="width:100%">📊 ดูรายงาน</button>`}
           </div>`
         }).join('')}
       </div>
@@ -233,9 +228,9 @@ export default async function ReportCenterPage(container) {
               ${isLive ? ' <span style="color:var(--success);font-size:0.7rem">● ข้อมูลจริง</span>' : ' <span style="color:var(--text-muted);font-size:0.7rem">● รายงานนี้ยังไม่เชื่อมข้อมูลจริง</span>'}
             </div>
           </div>
-          <!-- Date range — มีผลเฉพาะรายงานที่มีข้อมูลจริงตามวันที่ (R001) -->
-          ${r.id === 'R001' ? `
-          <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+          <!-- Date range — มีผลเฉพาะรายงานที่นับตามวันที่ -->
+          ${['R001', 'R002'].includes(r.id) ? `
+          <div style="margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px">
             <input type="date" class="input" id="date-from" value="${__escA(dateFrom)}" style="width:140px">
             <span style="font-size:0.82rem;color:var(--text-muted)">ถึง</span>
             <input type="date" class="input" id="date-to" value="${__escA(dateTo)}" style="width:140px">
@@ -272,14 +267,13 @@ export default async function ReportCenterPage(container) {
     if (r.id === 'R001') {
       const totSales = data.reduce((a, d) => a + (d.ยอดขาย || 0), 0)
       const totUnits = data.reduce((a, d) => a + (d.จำนวนคัน || 0), 0)
-      const totProfit = data.reduce((a, d) => a + (d.กำไรรวม || 0), 0)
-      const avgMargin = totSales ? (totProfit / totSales * 100).toFixed(1) : '0.0'
+      const shown = salesData.filter(s => s.date >= dateFrom && s.date <= dateTo), g = knownGross(shown)
       return `<div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
         ${kpi('🚗 รวมคัน', totUnits + (isLive ? ' ●' : ''), 'primary')}
         ${kpi('💰 ยอดขายรวม', formatCurrency(totSales), 'success')}
-        ${kpi('📊 กำไรรวม', formatCurrency(totProfit), 'success')}
-        ${kpi('📈 กำไรเฉลี่ย', avgMargin + '%', 'primary')}
-      </div>`
+        ${kpi('📊 กำไรรวม', g.gross == null ? 'ยังไม่มีต้นทุน' : formatCurrency(g.gross), 'success')}
+        ${kpi('📈 กำไรเฉลี่ย', g.pct == null ? '—' : g.pct + '%', 'primary')}
+      </div>${costEstimateNote(shown)}`
     }
     if (r.id === 'R002') {
       const totUnits = data.reduce((a, d) => a + (d.จำนวนคัน || 0), 0)
