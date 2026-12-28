@@ -1,3 +1,4 @@
+import { invoiceStatus } from '../../utils/cashierFlow.js'
 import { listInsurance } from '../../utils/insuranceLoad.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
@@ -30,7 +31,7 @@ const JOB_TYPE_LABEL = {
 const DOC_TYPE_LABEL = {
   quotation: 'ใบเสนอราคา', invoice: 'ใบแจ้งหนี้', receipt: 'ใบเสร็จ', tax_invoice: 'ใบกำกับภาษี', credit_note: 'ใบลดหนี้',
 }
-const DOC_STATUS_LABEL = { draft: 'Draft', sent: 'ส่งแล้ว', paid: 'ชำระแล้ว', overdue: 'เกินกำหนด', cancelled: 'ยกเลิก' }
+const DOC_STATUS_LABEL = { draft: 'ฉบับร่าง', sent: 'รอชำระ', issued: 'ออกแล้ว', paid: 'ชำระแล้ว', overdue: 'เกินกำหนด', cancelled: 'ยกเลิก' }
 
 const SERVICE_TYPES = [
   'เช็กระยะ 10,000 km', 'เช็กระยะ 20,000 km', 'เปลี่ยนถ่ายน้ำมัน', 'ตรวจสภาพรถ',
@@ -142,7 +143,7 @@ export default async function CustomerPortalPage(container) {
     let documents = []
     try {
       const all = await listDocs('invoices', companyScopeFilters(), 'date', 'desc', 500).catch(() => [])
-      documents = all.filter(d => d.custName && d.custName.trim() === name.trim())
+      documents = all.map(d => ({ ...d, status: invoiceStatus(d, todayBangkok()) })).filter(d => !['draft', 'cancelled'].includes(d.status) && d.custName && d.custName.trim() === name.trim())
     } catch {}
 
     return { id: c.id, raw: c, name, phone, email: c.email || '', vehicles, jobs, insurance, documents }
@@ -227,7 +228,7 @@ export default async function CustomerPortalPage(container) {
               <div style="font-size:0.76rem;color:var(--text-muted);margin-top:2px">${escHtml(doc.no)}</div>
             </div>
             <div style="display:flex;flex-direction:column;gap:8px">
-              <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">วันที่</span><span>${escHtml(doc.date || '-')}</span></div>
+              <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">วันที่</span><span>${doc.date ? formatDate(doc.date) : '-'}</span></div>
               <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">ลูกค้า</span><span>${escHtml(cust.name)}</span></div>
               <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">รายการ</span><span>${escHtml(cust.vehicles[0]?.model || '-')}</span></div>
               <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:8px;margin-top:4px">
@@ -379,7 +380,7 @@ export default async function CustomerPortalPage(container) {
           ${c.documents.map(d => `<tr>
             <td style="font-family:monospace;font-size:0.8rem">${escHtml(d.no)}</td>
             <td style="font-size:0.82rem">${escHtml(DOC_TYPE_LABEL[d.type] || d.type || '-')}</td>
-            <td style="font-size:0.8rem">${escHtml(d.date || '-')}</td>
+            <td style="font-size:0.8rem">${d.date ? formatDate(d.date) : '-'}</td>
             <td class="text-right" style="font-weight:700">${formatCurrency(docTotal(d))}</td>
             <td><span class="badge badge-${d.status === 'paid' ? 'success' : d.status === 'overdue' ? 'danger' : 'primary'}">${escHtml(DOC_STATUS_LABEL[d.status] || d.status || '-')}</span></td>
             <td><button class="btn btn-xs btn-secondary dl-btn" data-id="${d.id}">📥</button></td>

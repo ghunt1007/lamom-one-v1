@@ -2,15 +2,8 @@
 // ซึ่งพิมพ์ทั้งหน้าจอแอป (เมนู/ปุ่ม/กล่องป๊อปอัป) ออกมา ไม่ใช่ตัวเอกสาร ตอนนี้สร้างเอกสาร A4 พร้อมหัวบริษัท
 import { docHeader, docFooter, money, bahtText, esc, printDocument } from './print.js'
 import { formatDate } from './format.js'
-
-export function calcDoc(doc) {
-  const r2 = n => Math.round(n * 100) / 100
-  const items = doc?.items || []
-  const subtotal = r2(items.reduce((a, i) => a + (+i.qty || 0) * (+i.price || 0), 0))
-  const vat = r2(items.reduce((a, i) => a + (+i.qty || 0) * (+i.price || 0) * ((+i.vat || 0) / 100), 0))
-  // ราคาจากใบจองรวม VAT แล้ว → ยอดรวม = ราคาเดิมพอดี (ไม่ปัดเศษเพี้ยน)
-  return { subtotal, vat, total: doc?.grossTotal != null ? doc.grossTotal : r2(subtotal + vat) }
-}
+import { calcDoc } from './invoiceTotal.js'
+export { calcDoc }
 
 const m2 = n => (Number(n) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 

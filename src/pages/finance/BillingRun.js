@@ -3,21 +3,22 @@
  * Route: /finance/billing-run
  */
 import { formatCurrency, formatDate, timeAgo, todayBangkok, addDaysBangkok } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
+import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { nextDocNo } from '../../utils/nextDocNo.js'
-import { printBillingRun } from '../../utils/financeDocs.js'
+import { printBillingRun, calcDoc } from '../../utils/financeDocs.js'
+import { runState, isOpenInvoice, invoiceLeft } from '../../utils/cashierFlow.js'
+import { navigate } from '../../core/router.js'
 
 // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
 // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
 function today() { return todayBangkok() }
 
 const RUN_STATUS = {
-  draft:     { label: 'ร่าง', color: 'secondary', icon: '📝' },
   submitted: { label: 'วางบิลแล้ว', color: 'primary', icon: '📑' },
   overdue:   { label: 'เกินกำหนดเก็บเงิน', color: 'danger', icon: '⚠️' },
   collected: { label: 'เก็บเงินแล้ว', color: 'success', icon: '✅' },
@@ -35,21 +36,18 @@ export default async function BillingRunPage(container) {
   async function loadData() {
     loading = true
     try {
-      runs = await listDocs('billing_runs', companyScopeFilters(), 'createdAt', 'desc', 500)
-      invoices = await listDocs('invoices', companyScopeFilters(), 'date', 'desc', 500)
+      runs = await listLive('billing_runs', companyScopeFilters(), 'createdAt', 'desc', 500)
+      invoices = await listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000)
     } catch (e) { runs = []; invoices = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }
 
-  function effStatus(r) {
-    if (r.status === 'submitted' && r.dueDate < today()) return 'overdue'
-    return r.status
-  }
+  const effStatus = r => runState(r, invoices, today()).status
 
   function unbilledInvoices() {
     const billedIds = new Set(runs.flatMap(r => r.invoiceIds || []))
-    return invoices.filter(i => i.type === 'invoice' && i.status !== 'paid' && !billedIds.has(i.id))
+    return invoices.filter(i => isOpenInvoice(i) && invoiceLeft(i) > 0 && !billedIds.has(i.id))
   }
 
   function render() {
@@ -58,7 +56,7 @@ export default async function BillingRunPage(container) {
       return
     }
     const list = statusFilter === 'all' ? runs : runs.filter(r => effStatus(r) === statusFilter)
-    const totalOutstanding = runs.filter(r => ['submitted','overdue'].includes(effStatus(r))).reduce((a, r) => a + r.totalAmount, 0)
+    const totalOutstanding = runs.filter(r => ['submitted','overdue'].includes(effStatus(r))).reduce((a, r) => a + runState(r, invoices, today()).left, 0)
     const overdueCount = runs.filter(r => effStatus(r) === 'overdue').length
     const collectedThisMonth = runs.filter(r => r.status === 'collected' && (r.collectedDate||'').slice(0,7) === today().slice(0,7)).reduce((a, r) => a + r.totalAmount, 0)
     const unbilled = unbilledInvoices()
@@ -69,7 +67,7 @@ export default async function BillingRunPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📑 ระบบวางบิล</div>
-            <div class="page-subtitle">Billing Run — รวมใบแจ้งหนี้เป็นรอบเพื่อวางบิลเก็บเงินลูกค้า</div>
+            <div class="page-subtitle">รวมใบแจ้งหนี้ของลูกค้ารายเดียวเป็นชุด แล้วเก็บเงินครั้งเดียวที่จุดรับเงิน</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="new-run-btn" ${!unbilled.length?'disabled':''}>+ วางบิลใหม่ (${unbilled.length} ใบรอวางบิล)</button>
@@ -90,23 +88,23 @@ export default async function BillingRunPage(container) {
         </div>
 
         <div class="card" style="padding:0;overflow:hidden">
-          <div class="table-wrap"><table class="table">
+          <div class="table-wrap tbl-cards-wrap"><table class="table tbl-cards">
             <thead><tr><th>เลขที่วางบิล</th><th>ลูกค้า</th><th>จำนวนใบแจ้งหนี้</th><th>วันที่วางบิล</th><th>กำหนดชำระ</th><th class="text-right">ยอดรวม</th><th>สถานะ</th><th></th></tr></thead>
             <tbody>
               ${list.map(r => {
                 const st = RUN_STATUS[effStatus(r)]
                 return `<tr>
-                  <td style="font-family:monospace;font-size:0.8rem">${esc(r.runNo)}</td>
+                  <td style="font-size:0.8rem">${esc(r.runNo)}</td>
                   <td style="font-size:0.85rem">${esc(r.customerName)}</td>
                   <td style="font-size:0.82rem">${(r.invoiceIds||[]).length} ใบ</td>
-                  <td style="font-size:0.8rem">${formatDate(r.submittedDate || r.createdAt)}</td>
-                  <td style="font-size:0.8rem">${formatDate(r.dueDate)}</td>
+                  <td data-l="วางบิล" style="font-size:0.8rem">${formatDate(r.submittedDate || r.createdAt)}</td>
+                  <td data-l="กำหนดชำระ" style="font-size:0.8rem">${formatDate(r.dueDate)}</td>
                   <td class="text-right" style="font-weight:700">${formatCurrency(r.totalAmount)}</td>
                   <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.icon ?? ''} ${st?.label ?? '-'}</span></td>
                   <td>
                     <div style="display:flex;gap:4px">
                       <button class="btn btn-xs btn-secondary view-run-btn" data-id="${r.id}">ดู</button>
-                      ${r.status !== 'collected' ? `<button class="btn btn-xs btn-success collect-btn" data-id="${r.id}">✅ เก็บเงินแล้ว</button>` : ''}
+                      ${effStatus(r) !== 'collected' ? `<button class="btn btn-xs btn-primary collect-btn" data-id="${r.id}">💵 รับเงิน</button>` : ''}
                     </div>
                   </td>
                 </tr>`
@@ -123,28 +121,7 @@ export default async function BillingRunPage(container) {
     container.querySelectorAll('.view-run-btn').forEach(b => b.addEventListener('click', () => {
       const r = runs.find(x => x.id === b.dataset.id); if (r) openDetailModal(r)
     }))
-    container.querySelectorAll('.collect-btn').forEach(b => b.addEventListener('click', async () => {
-      const r = runs.find(x => x.id === b.dataset.id)
-      if (!r) return
-      const ok = await confirmDialog({ title: '✅ ยืนยันเก็บเงินแล้ว', message: `ยืนยันว่าเก็บเงินตามบิล ${r.runNo} ครบแล้ว?`, confirmText: 'เก็บเงินแล้ว' })
-      if (!ok) return
-      try {
-        await updateDocData('billing_runs', r.id, { status: 'collected', collectedDate: today() })
-      } catch (e) { showToast('บันทึกรอบวางบิลไม่สำเร็จ — ยังไม่เก็บเงิน', 'error'); return }
-      // เดิมวนลูป updateDocData ต่อใบแจ้งหนี้แบบไม่มี atomicity — ถ้าพังกลางทางจะเหลือสถานะไม่สอดคล้องกันโดย
-      // เงียบๆ (บิลรวมบอกว่า "เก็บเงินแล้ว" แต่บางใบแจ้งหนี้ยังเป็น unpaid) ไม่มีทางรู้ว่าใบไหนพลาด แก้ให้ใช้
-      // Promise.allSettled แล้วบอกผู้ใช้ตรงๆว่าใบไหนอัปเดตไม่สำเร็จ เพื่อให้ไปแก้ไขเองได้
-      const invIds = r.invoiceIds || []
-      const results = await Promise.allSettled(invIds.map(invId => updateDocData('invoices', invId, { status: 'paid', paidDate: today() })))
-      const failedIds = invIds.filter((_, i) => results[i].status === 'rejected')
-      if (failedIds.length) {
-        const failedNos = invoices.filter(i => failedIds.includes(i.id)).map(i => i.no || i.id)
-        showToast(`⚠️ บันทึกเก็บเงิน ${r.runNo} แล้ว แต่มี ${failedIds.length} ใบแจ้งหนี้อัปเดตสถานะไม่สำเร็จ: ${failedNos.join(', ')} — กรุณาแก้ไขด้วยตนเอง`, 'warning')
-      } else {
-        showToast(`✅ บันทึกเก็บเงิน ${r.runNo} แล้ว`, 'success')
-      }
-      await loadData()
-    }))
+    container.querySelectorAll('.collect-btn').forEach(b => b.addEventListener('click', () => navigate('/finance/cashier?pay=run:' + encodeURIComponent(b.dataset.id))))
   }
 
   function openDetailModal(r) {
@@ -155,7 +132,7 @@ export default async function BillingRunPage(container) {
       body: `
         <table class="table" style="font-size:0.8rem">
           <thead><tr><th>เลขที่ใบแจ้งหนี้</th><th>วันที่</th><th class="text-right">มูลค่า</th></tr></thead>
-          <tbody>${items.map(i => `<tr><td>${esc(i.no)}</td><td>${formatDate(i.date)}</td><td class="text-right">${formatCurrency((i.items||[]).reduce((a,x)=>a+x.qty*x.price*(1+x.vat/100),0))}</td></tr>`).join('')}</tbody>
+          <tbody>${items.map(i => `<tr><td>${esc(i.no)}</td><td>${formatDate(i.date)}</td><td class="text-right">${formatCurrency(calcDoc(i).total)}</td></tr>`).join('')}</tbody>
           <tfoot><tr style="font-weight:700"><td colspan="2">รวมทั้งสิ้น</td><td class="text-right" style="color:var(--primary)">${formatCurrency(r.totalAmount)}</td></tr></tfoot>
         </table>
       `,
@@ -182,7 +159,7 @@ export default async function BillingRunPage(container) {
         const checked = [...document.querySelectorAll('.br-inv-check:checked')].map(c => c.dataset.id)
         if (!checked.length) { showToast('❗ กรุณาเลือกใบแจ้งหนี้อย่างน้อย 1 ใบ', 'error'); return false }
         const items = unbilled.filter(i => checked.includes(i.id))
-        const totalAmount = items.reduce((a, i) => a + (i.items||[]).reduce((s,x)=>s+x.qty*x.price*(1+x.vat/100),0), 0)
+        const totalAmount = items.reduce((a, i) => a + invoiceLeft(i), 0)
         try {
           const runNo = nextDocNo('BR', runs.map(r => r.runNo), { pad: 4 })
           await createDoc('billing_runs', {
@@ -201,7 +178,7 @@ export default async function BillingRunPage(container) {
         document.getElementById('br-invoice-list').innerHTML = filtered.map(i => `
           <label style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);cursor:pointer;font-size:0.8rem">
             <span><input type="checkbox" class="br-inv-check" data-id="${i.id}" checked> ${esc(i.no)} — ${formatDate(i.date)}</span>
-            <strong>${formatCurrency((i.items||[]).reduce((s,x)=>s+x.qty*x.price*(1+x.vat/100),0))}</strong>
+            <strong>${formatCurrency(invoiceLeft(i))}</strong>
           </label>
         `).join('') || '<div style="color:var(--text-muted);font-size:0.8rem">ไม่มีใบแจ้งหนี้ค้างของลูกค้ารายนี้</div>'
       }

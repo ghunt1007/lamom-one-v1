@@ -1,14 +1,10 @@
-// Integrations Hub — สรุปภาพรวมการเชื่อมต่อระบบภายนอกจากข้อมูลจริง + ทางลัดไปหน้าที่ใช้งานจริง
-// เดิมไฟล์นี้เป็น UI จำลอง (localStorage, hardcoded integration list, "Demo Mode" เท่านั้น) ซ้ำซ้อนกับ
-// IntegrationSettings.js (Firestore จริง, /integrations/settings) และ WebhookBuilder.js (/integrations/webhooks)
-// แก้ให้เป็นหน้ารวมที่ดึงตัวเลขจริงมาสรุป แล้วพาไปหน้าที่ใช้งานจริงแทน ไม่ซ้ำงาน
+// ภาพรวมการเชื่อมต่อระบบภายนอกจากข้อมูลจริง + ทางลัดไปหน้าที่ใช้งานจริง
 import { listDocs } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { kpi } from '../../utils/kpiCard.js'
 
 const LINKS = [
   { icon: '⚙️', title: 'ตั้งค่าการเชื่อมต่อ', path: '/integrations/settings', desc: 'เชื่อมต่อ/ตัดการเชื่อม Payment, Messaging, CRM, Accounting, AI, Logistics' },
-  { icon: '🔗', title: 'Webhook Builder', path: '/integrations/webhooks', desc: 'สร้าง Webhook รับข้อมูลจาก Platform ภายนอก' },
   { icon: '🔵', title: 'เว็บดีลเลอร์ DEEPAL', path: '/crm/deepal-portal', desc: 'ซิงก์ใบจองกับ dealer.infinite-automobile.com · คัดลอกข้อมูลไปคีย์ใบจองในเว็บ' },
 ]
 

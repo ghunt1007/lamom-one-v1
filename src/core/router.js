@@ -303,7 +303,6 @@ const routes = {
   // Document extras
   '/documents/templates': () => import('../pages/documents/DocumentTemplates.js'),
   // Settings extras
-  '/settings/api-keys': () => import('../pages/settings/ApiKeys.js'),
   // Training extras
   '/training/quiz': () => import('../pages/training/TrainingQuiz.js'),
   // CRM extras
@@ -473,7 +472,6 @@ const routes = {
   '/dms/qr-vehicle':     () => import('../pages/dms/QrVehicle.js'),
   '/dms/homologation':   () => import('../pages/dms/Homologation.js'),
   // Integrations
-  '/integrations/webhooks': () => import('../pages/integrations/WebhookBuilder.js'),
   // Documents extras
   '/documents/form-builder': () => import('../pages/documents/FormBuilder.js'),
   // Settings extras
@@ -492,7 +490,6 @@ const routes = {
   // B2B extras
   '/b2b/fleet-gps':      () => import('../pages/b2b/FleetGps.js'),
   // Settings extras
-  '/settings/sms-otp':   () => import('../pages/settings/SmsOtp.js'),
   // Batch 9 extras
   '/marketing/lead-sources':   () => import('../pages/marketing/LeadSources.js'),
   '/dms/td-cert':              () => import('../pages/dms/TdCert.js'),
@@ -510,13 +507,11 @@ const routes = {
   // Batch 15
   '/service/bp':               () => import('../pages/service/BodyRepair.js'),
   '/marketing/ai-content':     () => import('../pages/marketing/AiContentFactory.js'),
-  '/finance/payment':          () => import('../pages/finance/PaymentGateway.js'),
   '/comms/meetings':           () => import('../pages/comms/MeetingMinutes.js'),
   '/insurance/policy':         () => import('../pages/insurance/Insurance.js'),
   '/documents/checklist':      () => import('../pages/documents/ChecklistEngine.js'),
   // Batch 14
   '/analytics/model-profit':       () => import('../pages/analytics/ModelProfitability.js'),
-  '/comms/escalation':             () => import('../pages/comms/EscalationRules.js'),
   '/b2b/leasing':                  () => import('../pages/b2b/LeasingManagement.js'),
   '/gamification/missions':        () => import('../pages/gamification/DailyMissions.js'),
   '/analytics/report-builder':     () => import('../pages/analytics/ReportBuilder.js'),
@@ -538,7 +533,6 @@ const routes = {
   // Batch 11
   '/marketing/utm-tracker':      () => import('../pages/marketing/UtmTracker.js'),
   '/marketing/digital-showroom': () => import('../pages/marketing/DigitalShowroom.js'),
-  '/finance/receipt-auto':       () => import('../pages/finance/ReceiptAuto.js'),
   '/finance/energy':             () => import('../pages/finance/EnergyUtility.js'),
   '/quality/maintenance':        () => import('../pages/quality/Maintenance.js'),
   '/training/product-knowledge': () => import('../pages/training/ProductKnowledge.js'),
@@ -626,7 +620,7 @@ export function refreshPage() {
 }
 
 // (v1.0.3269) หน้าที่ถูกรวมแล้ว → พาไปที่อยู่ใหม่ (ชื่อหัวจอ เมนู และแท็บจะถูกต้อง ลิงก์เก่ายังใช้ได้) · ใส่เฉพาะคู่ที่อยู่หมวดสิทธิ์เดียวกัน
-export const MERGED_ROUTES = { '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt', '/hr/performance-review': '/hr/performance', '/hr/kpi': '/hr/performance' }
+export const MERGED_ROUTES = { '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt', '/hr/performance-review': '/hr/performance', '/hr/kpi': '/hr/performance', '/finance/payment': '/finance/cashier', '/finance/receipt-auto': '/finance/cashier', '/comms/escalation': '/crm/command', '/settings/sms-otp': '/settings/security', '/settings/api-keys': '/integrations/settings', '/integrations/webhooks': '/integrations/settings' }
 
 let lastRenderedPath = null
 
