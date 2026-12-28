@@ -1,5 +1,6 @@
 // แปลงใบจองเป็นแถวยอดขาย — แหล่งกลางของหน้าการเงิน/แดชบอร์ด (ย้ายมาจาก core/db.js v1.0.1664)
 import { toDateStr } from './format.js'
+import { stripTitle } from '../../workers/greetName.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
 
 const vinKey = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -48,7 +49,25 @@ export function salesRowsFromBookings(bookings = []) {
 
 /** (v1.0.3257) เฉพาะคันที่ขายแล้ว (ส่งมอบ/ตัดตัวเลข) โดย date = วันที่ขายได้ — ใช้กับทุกหน้าที่เขียนว่า "ยอดขาย/รายได้"
  *  แถวจาก salesRowsFromBookings มีใบจองที่ยังไม่ส่งมอบปนอยู่ (หน้ามาร์จิ้น/กรวยการขายต้องใช้) นับตรงๆ แล้วยอดขายจะเกินจริง */
-export const soldRows = (rows = []) => (rows || []).filter(r => r && r.delivered).map(r => ({ ...r, date: r.soldDate || r.date }))
+export const soldRows = (rows = []) => sameBuyerName((rows || []).filter(r => r && r.delivered).map(r => ({ ...r, date: r.soldDate || r.date })))
+
+/** (v1.0.3261) ลูกค้าคนเดียวซื้อหลายคันแต่พิมพ์ชื่อไม่เหมือนกัน ("คุณสมชาย ใจดี" / "สมชาย  ใจดี") → ใช้ชื่อของคันล่าสุด
+ *  หน้า VIP/สะสมแต้ม/มูลค่าลูกค้า/ลูกค้าเสี่ยงหาย รวมยอดตามชื่อ เดิมจึงแตกเป็นคนละคน
+ *  รวมเฉพาะเมื่อชื่อต้นตรงกัน และเบอร์เดียวกัน — เบอร์เดียวแต่คนละชื่อ เช่น สามีภรรยา ไม่รวม */
+export function sameBuyerName(rows) {
+  const clean = n => stripTitle(String(n || '').trim()).replace(/\s+/g, ' ').trim()
+  const tel = r => { const t = String(r.phone || r.custPhone || '').replace(/\D/g, ''); return t.length >= 9 ? t.slice(-9) : '' }
+  const best = {}
+  for (const r of [...rows].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))) {
+    const n = clean(r.custName); if (!n) continue
+    const t = tel(r)
+    if (t) best[t + '|' + n.split(' ')[0]] ||= r.custName
+  }
+  return rows.map(r => {
+    const n = clean(r.custName), t = tel(r), to = n && t && best[t + '|' + n.split(' ')[0]]
+    return to && to !== r.custName ? { ...r, custName: to, custNameRaw: r.custName } : r
+  })
+}
 
 // จำนวนรถที่เซลส์ส่งมอบในงวดประเมิน ("Q4/2026" หรือ "ประจำปี 2026") · ไม่ใช่เซลส์/ไม่มียอด = 0
 export function soldInReviewPeriod(sold, name, period) {
@@ -56,4 +75,10 @@ export function soldInReviewPeriod(sold, name, period) {
   if (!y || !name) return 0
   return sold.filter(s => s.salesName === name && String(s.date || '').startsWith(y) &&
     (!q || Math.ceil(Number(String(s.date).slice(5, 7)) / 3) === Number(q[1]))).length
+}
+
+/** สมุดบันทึกเดิม (แต้ม/ดูแล VIP) ที่จดไว้ใต้ชื่อแบบเก่าของลูกค้าคนเดียวกัน → ใช้ชื่อปัจจุบัน ไม่ให้ประวัติหาย */
+export function renameBuyers(entries, rows) {
+  const now = new Set((rows || []).map(r => r.custName)), to = new Map((rows || []).filter(r => r.custNameRaw && !now.has(r.custNameRaw)).map(r => [r.custNameRaw, r.custName]))
+  return to.size ? (entries || []).map(e => to.has(e.custName) ? { ...e, custName: to.get(e.custName) } : e) : entries || []
 }

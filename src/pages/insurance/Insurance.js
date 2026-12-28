@@ -16,6 +16,15 @@ const INS_STATUS = {
   cancelled:{ label: '🚫 ยกเลิก',        badge: 'primary' },
 }
 
+// สถานะคิดจากวันสิ้นสุดเสมอ (เดิมที่บันทึกไว้ว่า "ใกล้หมด" จะค้างแบบนั้นตลอดแม้หมดอายุไปแล้ว) · วันสุดท้ายยังคุ้มครองอยู่
+export function policyStatus(p, today = todayBangkok()) {
+  if (p.status === 'cancelled') return 'cancelled'
+  const end = String(p.endDate || '').slice(0, 10)
+  if (!end) return p.status || 'active'
+  if (end < today) return 'expired'
+  return (Date.parse(end) - Date.parse(today)) / 864e5 <= 30 ? 'expiring' : 'active'
+}
+
 export default async function InsurancePage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -33,16 +42,7 @@ export default async function InsurancePage(container) {
   async function loadData() {
     try { policies = await listDocs('insurance_policies', [], 'endDate', 'asc', 500) } catch {}
     // Auto-calculate status by date
-    const today = new Date()
-    const in30 = new Date(today.getTime() + 30 * 86400000)
-    policies.forEach(p => {
-      if (!p.status || p.status === 'active') {
-        const end = new Date(p.endDate)
-        if (end < today) p.status = 'expired'
-        else if (end < in30) p.status = 'expiring'
-        else p.status = 'active'
-      }
-    })
+    policies.forEach(p => { p.status = policyStatus(p) })
     updateStats(); applyFilter()
   }
 
@@ -52,8 +52,8 @@ export default async function InsurancePage(container) {
     Object.entries(counts).forEach(([k, v]) => {
       const el = document.getElementById(`is-${k}`); if (el) el.textContent = v
     })
-    const totalPrem = policies.filter(p => p.status === 'active').reduce((s, p) => s + (p.premium||0), 0)
-    const totalComm = policies.filter(p => p.status === 'active').reduce((s, p) => s + (p.commission||0), 0)
+    const totalPrem = policies.filter(p => p.status === 'active' || p.status === 'expiring').reduce((s, p) => s + (p.premium||0), 0)
+    const totalComm = policies.filter(p => p.status === 'active' || p.status === 'expiring').reduce((s, p) => s + (p.commission||0), 0)
     const premEl = document.getElementById('ins-total-prem'); if (premEl) premEl.textContent = `เบี้ยรวม: ${formatCurrency(totalPrem)}`
     const commEl = document.getElementById('ins-total-comm'); if (commEl) commEl.textContent = `ค่าคอมรวม: ${formatCurrency(totalComm)}`
     const totEl = document.getElementById('ins-total'); if (totEl) totEl.textContent = `${policies.length} กรมธรรม์`
@@ -62,7 +62,7 @@ export default async function InsurancePage(container) {
   function applyFilter() {
     filtered = policies.filter(p => {
       const ss = statusFilter === 'all' || p.status === statusFilter
-      const qs = !search || `${p.policyNo} ${p.custName} ${p.brand} ${p.model} ${p.plate} ${p.insurer}`.toLowerCase().includes(search)
+      const qs = !search || `${p.policyNo || ''} ${p.custName} ${p.brand} ${p.model} ${p.plate} ${p.insurer}`.toLowerCase().includes(search)
       return ss && qs
     })
     renderTable()
@@ -109,7 +109,7 @@ export default async function InsurancePage(container) {
     const daysLeft = Math.ceil((new Date(p.endDate) - new Date()) / 86400000)
     return `
       <tr class="ins-row" data-id="${p.id}" style="cursor:pointer">
-        <td><span style="font-weight:600;color:var(--primary);font-size:0.85rem">${escHtml(p.policyNo)}</span></td>
+        <td><span style="font-weight:600;color:var(--primary);font-size:0.85rem">${escHtml(p.policyNo || 'รอเลขกรมธรรม์')}</span></td>
         <td style="font-weight:600">${escHtml(p.custName)}</td>
         <td>
           <div style="font-size:0.85rem">${escHtml(carOf(p))}</div>
@@ -139,7 +139,7 @@ export default async function InsurancePage(container) {
     const st = INS_STATUS[p.status] || INS_STATUS.active
     const daysLeft = Math.ceil((new Date(p.endDate) - new Date()) / 86400000)
     openModal({
-      title: '🛡 ' + escHtml(p.policyNo), size: 'md',
+      title: '🛡 ' + escHtml(p.policyNo || p.custName || ''), size: 'md',
       body: `
         <div style="display:flex;flex-direction:column;gap:10px">
           <div style="display:flex;justify-content:space-between;align-items:center">
@@ -186,8 +186,9 @@ export default async function InsurancePage(container) {
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">เบี้ยประกัน (บาท)</label><input class="input" type="number" id="rn-prem" value="${__escA(p.premium)}"></div>
-            <div class="input-group"><label class="input-label">ค่าคอม (บาท)</label><input class="input" type="number" id="rn-comm" value="${Math.round(p.premium * 0.2)}"></div>
+            <div class="input-group"><label class="input-label">ค่าคอม (บาท)</label><input class="input" type="number" id="rn-comm" value="${Number(p.commission) || ''}" placeholder="ใส่ตามที่บริษัทประกันจ่ายจริง"></div>
           </div>
+          <div class="input-group"><label class="input-label">เลขกรมธรรม์ใหม่</label><input class="input" id="rn-no" placeholder="เว้นว่างได้ ใส่ทีหลังเมื่อได้เล่ม"></div>
           <div class="input-group"><label class="input-label">บริษัทประกัน</label>
             <select class="input" id="rn-insurer">
               ${keepOpt(p.insurer, INSURERS, p)}${INSURERS.map(i => `<option value="${__escA(i)}" ${i===p.insurer?'selected':''}>${i}</option>`).join('')}
@@ -206,15 +207,16 @@ export default async function InsurancePage(container) {
       const comm = Number(el.querySelector('#rn-comm').value) || 0
       const insurer = el.querySelector('#rn-insurer').value
       // Create new policy
-      const newPolicyNo = `INS-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`
+      const newPolicyNo = el.querySelector('#rn-no').value.trim()
       const data = { ...p, policyNo: newPolicyNo, startDate: newStartDate, endDate: newEndDate, premium: prem, commission: comm, insurer, status: 'active' }
-      delete data.id
+      // ประวัติแจ้งเตือน/โทรตามของกรมธรรม์เก่าไม่ติดไปเล่มใหม่ ไม่งั้นปีหน้าระบบนึกว่าตามแล้ว
+      for (const k of ['id', 'createdAt', 'updatedAt', 'renewNoticeAt', 'renewNoticeVia', 'insCallAt', 'insCallCount', 'insCallNote']) delete data[k]
       try {
         const id = await createDoc('insurance_policies', data)
         policies.unshift({ ...data, id })
         await updateDocData('insurance_policies', p.id, { status: 'cancelled' })
         p.status = 'cancelled'
-        showToast(`✅ ต่ออายุกรมธรรม์แล้ว — ${newPolicyNo}`, 'success')
+        showToast(`✅ ต่ออายุกรมธรรม์แล้ว${newPolicyNo ? ` — ${newPolicyNo}` : ''}`, 'success')
         close(); updateStats(); applyFilter()
       } catch { showToast('เกิดข้อผิดพลาด','error') }
     })
@@ -260,6 +262,7 @@ export default async function InsurancePage(container) {
             <div class="input-group"><label class="input-label">เบี้ยประกัน (บาท)</label><input class="input" type="number" id="if-prem" value="${__escA(existing?.premium||'')}"></div>
             <div class="input-group"><label class="input-label">ค่าคอม (บาท)</label><input class="input" type="number" id="if-comm" value="${__escA(existing?.commission||'')}"></div>
           </div>
+          <div class="input-group"><label class="input-label">เลขกรมธรรม์</label><input class="input" id="if-no" value="${escHtml(existing?.policyNo||'')}" placeholder="เว้นว่างได้ ใส่ทีหลังเมื่อได้เล่ม"></div>
           <div class="input-group"><label class="input-label">เซลส์ผู้รับผิดชอบ</label><input class="input" id="if-sales" value="${escHtml(existing?.salesName||'')}"></div>
         </div>
       `,
@@ -273,12 +276,9 @@ export default async function InsurancePage(container) {
       const startDate = el.querySelector('#if-start').value
       const endDate = el.querySelector('#if-end').value
       const premium = Number(el.querySelector('#if-prem').value)||0
-      const today2 = new Date()
-      const end2 = new Date(endDate)
-      const in30 = new Date(today2.getTime() + 30 * 86400000)
-      const status = end2 < today2 ? 'expired' : end2 < in30 ? 'expiring' : 'active'
+      const status = existing?.status === 'cancelled' ? 'cancelled' : policyStatus({ endDate })
       const data = {
-        policyNo: existing?.policyNo || `INS-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`,
+        policyNo: el.querySelector('#if-no').value.trim(),
         custName: cust, plate: el.querySelector('#if-plate').value.trim(),
         brand: el.querySelector('#if-brand').value.trim(), model: el.querySelector('#if-model').value.trim(),
         insurer: el.querySelector('#if-insurer').value, type: el.querySelector('#if-type').value,

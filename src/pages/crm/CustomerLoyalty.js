@@ -1,3 +1,4 @@
+import { renameBuyers } from '../../utils/salesRows.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
@@ -59,11 +60,12 @@ export default async function CustomerLoyaltyPage(container) {
   let dataSource = 'demo'
 
   try {
-    const [sales, ledger] = await Promise.all([
+    const [sales, ledger0] = await Promise.all([
       mineRows(getSoldData().catch(() => []), 'salesName'),
       listDocs('loyalty_ledger', [], 'createdAt', 'desc', 500).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
+    const ledger = renameBuyers(ledger0, sales)
 
     if (sales.length) {
       const byCustomer = {}
