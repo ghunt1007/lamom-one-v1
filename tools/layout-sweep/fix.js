@@ -146,6 +146,11 @@ globalThis.__FIX = {
   fleet_quotes: [{ id: 'fq1', quoteNo: 'FQ-1', company: 'บริษัททดสอบ', contact: 'กมล', status: 'draft', created: d(-1).slice(0, 10), model: 'DEEPAL S07', units: 3, unitPrice: 1000000, discount: 2, expiry: d(20).slice(0, 10) }],
   test_drive_certs: [{ id: 'tc1', customer: 'ลูกค้าทดสอบ', phone: '0810000004', model: 'DEEPAL S07', plate: 'รอกำหนด', date: d(0).slice(0, 10), time: '10:00', km: 0, staff: 'กมล', fuel: '100%', damage: 'ไม่มี', signed: false }],
   gamification_rewards: [{ id: 'gr1', name: 'บัตรกาแฟ 100 บาท', cat: 'cash', points: 200, stock: 5 }, { id: 'gr2', name: 'หยุดเพิ่มครึ่งวัน', cat: 'time', points: 800, stock: 99 }],
+  skill_definitions: ['เช็คระยะ', 'ยื่นไฟแนนซ์', 'ส่งมอบรถ'].map((name, k) => ({ id: 'sk' + k, name, icon: '🔧', category: 'ช่าง', order: k + 1 })),
+  staff_skills: [{ id: 'ss1', name: 'วิภา ทดสอบ', role: 'เซลส์', skills: { sk0: 2, sk1: 4 } }],
+  five_s_areas: [{ id: 'fv1', name: 'โชว์รูมหลัก', owner: 'กมล', scores: { s1: 4, s2: 3, s3: 5, s4: 4, s5: 2 }, note: 'ป้ายราคาบังทางเดิน', lastAudit: d(-20).slice(0, 10) }, { id: 'fv2', name: 'ห้องอะไหล่', owner: '-', scores: { s1: 0, s2: 0, s3: 0, s4: 0, s5: 0 }, lastAudit: d(0).slice(0, 10) }],
+  keys: [{ id: 'ky1', vehicle: 'DEEPAL S07 ขาว', slot: 'A1', vin: 'LVTTEST0000000000', status: 'checked_out', holder: 'กมล', purpose: 'พาลูกค้าดูรถ', since: d(-2) }, { id: 'ky2', vehicle: 'AION V เทา', slot: 'A2', vin: '', status: 'in_cabinet' }],
+  pdi: [{ id: 'pd1', brand: 'DEEPAL', model: 'S07', color: 'ขาว', vin: 'LVTTEST0000000000', vehicleId: 'v0', techName: 'ช่างเอก', status: 'failed', items: { '0-0': 'fail', '0-1': 'pass' }, defects: ['รอยขีดประตูซ้าย'], startDate: d(-1).slice(0, 10) }],
   staff_points: [{ id: 'sp1', name: 'วิภา ทดสอบ', points: 950 }, { id: 'sp2', name: 'กมล', points: 120 }],
   reward_redemptions: [{ id: 'rd1', staff: 'วิภา ทดสอบ', staffId: 'sp1', reward: 'บัตรกาแฟ 100 บาท', rewardId: 'gr1', points: 200, status: 'pending', stocked: true, createdAt: ago(2) }, { id: 'rd2', staff: 'กมล', reward: 'บัตรกาแฟ 100 บาท', points: 200, createdAt: ago(9) }],
 }
