@@ -36,6 +36,7 @@ import { programRates, bestProgramRate } from '../src/utils/liveRates.js'
 import { festivalAsk } from '../src/utils/festivalTemplates.js'
 import { waitSlipLine } from '../src/utils/docWait.js'
 import { docWorkRows } from '../src/utils/docWork.js'
+import { looksFollowUp, resolveFollowUp, readLastAsk, saveLastAsk } from './lineFollowMem.js'
 import { signDayAsk } from '../src/utils/signDay.js'
 import { finDayAsk } from '../src/utils/finDay.js'
 import { insOfferAsk } from '../src/utils/insOffer.js'
@@ -902,6 +903,11 @@ async function handleLineWebhook(request, env, cors) {
   for (const ev of events) {
     const userId = ev.source?.userId
     if (!userId || !accessToken) continue
+    // (v1.0.3239) คำถามต่อ "แล้วเดือนก่อนล่ะ" / "เขาเบอร์อะไร" → ต่อกับคำถามก่อนหน้าของคนนี้ (10 นาที) — เดิม LINE ไม่เข้าใจ
+    if (ev.type === 'message' && ev.message?.type === 'text' && (!ev.source?.type || ev.source.type === 'user') && looksFollowUp(ev.message.text)) {
+      const full = resolveFollowUp(ev.message.text, await readLastAsk(env, accessToken, userId).catch(() => null))
+      if (full) ev.message = { ...ev.message, text: full }
+    }
     // (v1.0.2507) 📥 ทีมส่งรูป/ไฟล์ (บูโรติน ตารางดอกเบี้ย เอกสารลูกค้า) → AI อ่าน สรุป + แตะ ✅ บันทึก — ลูกค้าส่งมา = แบบเดิม
     if (ev.type === 'message' && (!ev.source?.type || ev.source.type === 'user') && !ev.deliveryContext?.isRedelivery) {
       const tx = ev.message?.type === 'text' ? String(ev.message.text || '') : ''
@@ -2657,6 +2663,7 @@ async function handleLineWebhook(request, env, cors) {
         await afterCustomerLine(env, accessToken, ev, null)
       }
     }
+    if (reply && !/^🤖 (?:คำถามนี้ LINE ยังตอบ|ยังไม่เข้าใจ)|^⚠️/.test(reply) && ev.message?.type === 'text' && (!ev.source?.type || ev.source.type === 'user')) await saveLastAsk(env, accessToken, userId, ev.message.text).catch(() => false)
     // ข้อความอื่น (เช่น ลูกค้าทักมา) ไม่ตอบอะไร — OA นี้อาจเป็นช่องทางคุยกับลูกค้าด้วย
     if (reply && ev.replyToken && env.LINE_CHANNEL_ACCESS_TOKEN) {
       await fetch('https://api.line.me/v2/bot/message/reply', {
