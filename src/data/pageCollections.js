@@ -202,6 +202,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/service/jobs": [
   "job_cards",
+  "loaner_loans",
   "parts",
   "repair_estimates",
   "service_reminders"
@@ -387,6 +388,7 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/service/loaner": [
+  "job_cards",
   "loaner_cars",
   "loaner_loans"
  ],

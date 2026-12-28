@@ -5,6 +5,7 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { getVisibilityScope, scopeIncludesRecord, normName } from '../../core/hierarchy.js'
 import { formatDate, formatCurrency, timeAgo, todayBangkok, dmy } from '../../utils/format.js'
 import { statusStamp, jobTurnaround, slowJobs, daysText } from '../../utils/jobTurnaround.js'
+import { openLoanOfJob } from '../../utils/loanerFlow.js'
 import { nextServiceReminder } from '../../utils/nextService.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -19,6 +20,8 @@ import { printJobCard } from '../../utils/jobCardDoc.js'
 import { jobReadyText } from '../../../workers/jobReadyLine.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
+
+const navigate = p => import('../../core/router.js').then(m => m.navigate(p)) // โหลดตอนกด ไฟล์ทดสอบเรียกหน้านี้โดยไม่มีหน้าจอ
 
 const JOB_STATUS = {
   waiting:    { label: '⏳ รอรับรถ',      badge: 'primary' },
@@ -264,6 +267,7 @@ export default async function JobCardsPage(container) {
             ${dRow('🔧','ช่าง',j.techName||'-')}
             ${dRow('🅿️','เบย์',j.bay||'-')}
             ${dRow('🗓','เปิดเมื่อ',formatDate(j.createdAt))}
+            <div id="j-loaner"></div>
           </div>
           <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:10px">
             <div style="font-weight:600">รายการซ่อม</div>
@@ -282,9 +286,26 @@ export default async function JobCardsPage(container) {
       footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button>
                ${j.status === 'done' && !j.lineReadySent && j.phone ? '<button class="btn btn-success" id="j-ready">💬 แจ้งลูกค้ารถเสร็จ</button>' : ''}
                <button class="btn btn-secondary" id="j-print">🖨 พิมพ์ใบรับรถ</button>
+               <button class="btn btn-secondary" id="j-claim">🛡 เคลมประกัน</button>
                <button class="btn btn-secondary" id="j-edit">✏️ แก้ไข</button>
                <button class="btn btn-danger" id="j-delete">🗑️ ลบ</button>`
     })
+    // (v1.0.3276) เคลมกับค่ายจากใบงานนี้ ไม่ต้องกรอกรถและอะไหล่ซ้ำ
+    document.getElementById('j-claim')?.addEventListener('click', () => {
+      sessionStorage.setItem('lamom_warranty_prefill', JSON.stringify({ jobNo: j.jobNo, plate: j.plate || '', brand: j.brand || '', model: j.model || '', vin: j.vin || '', vehicleId: j.vehicleId || null, issue: j.desc || '', parts: parts.map(p => p.name + (p.qty > 1 ? ` × ${p.qty}` : '')).join(', '), partCost: partsSum(j) || '' }))
+      document.querySelector('.modal-overlay')?.remove(); navigate('/service/warranty-claim')
+    })
+    // (v1.0.3276) รถสำรองของใบงานนี้: ยืมอยู่ = บอกคันและกำหนดคืน · ยังไม่ยืม = กดให้ยืมได้เลย
+    let loan = null
+    listDocs('loaner_loans', [['jobCard', '==', j.jobNo]], 'loanDate', 'desc', 20).then(l => {
+      loan = openLoanOfJob(l, j.jobNo)
+      const box = document.getElementById('j-loaner'); if (!box) return
+      if (loan) box.innerHTML = dRow('🚙', 'รถสำรอง', `${[loan.carModel, loan.carPlate].filter(Boolean).join(' ')} กำหนดคืน ${formatDate(loan.returnDate)}`)
+      else if (j.status !== 'delivered') {
+        box.innerHTML = '<button class="btn btn-ghost btn-sm" id="j-lend">🚙 ให้ยืมรถสำรอง</button>'
+        document.getElementById('j-lend').addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); navigate('/service/loaner?job=' + encodeURIComponent(j.jobNo)) })
+      }
+    }).catch(() => {})
     document.getElementById('j-advance')?.addEventListener('click', async () => {
       if (!next) return
       try {
@@ -292,7 +313,7 @@ export default async function JobCardsPage(container) {
         await updateDocData('job_cards', j.id, { status: next, ...stamp })
         Object.assign(j, stamp); j.status = next; showToast(`→ ${JOB_STATUS[next]?.label ?? '-'}`, 'success')
         document.querySelector('.modal-overlay')?.remove(); updateStats(); applyFilter()
-        if (next === 'delivered') setNextServiceReminder(j)
+        if (next === 'delivered') { setNextServiceReminder(j); if (loan) showToast(`🚙 อย่าลืมรับรถสำรอง ${loan.carPlate || ''} คืนจากลูกค้า`, 'warning') }
       } catch { showToast('เกิดข้อผิดพลาด','error') }
     })
     // (v1.0.1372) รถเสร็จแล้ว → แจ้งลูกค้าเองได้ทันที (ผูก LINE = ส่ง LINE ฟรี · ไม่ผูก = SMS) แม้ยังไม่เปิดสวิตช์แจ้งอัตโนมัติ
