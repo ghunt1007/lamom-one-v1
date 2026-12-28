@@ -3,15 +3,15 @@
  * Route: /quality/satisfaction
  */
 import { formatDate } from '../../utils/format.js'
-import { openModal } from '../../utils/modal.js'
+import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { lineMulticast } from '../../utils/socialApi.js'
-import { listVoices, saveVoiceReply } from '../../utils/voiceLoad.js'
+import { listVoices, saveVoiceReply, addReview, REVIEW_PLATFORMS } from '../../utils/voiceLoad.js'
 import { voiceStats, needsReply } from '../../utils/voiceRows.js'
 import { pickReviewTargets, reviewMessage, isHttpsLink } from '../../utils/reviewRequest.js'
 
@@ -45,6 +45,9 @@ export default async function CustomerSatisfactionPage(container) {
 
   let reviews = []
   let scoreFilter = 'all'
+  // เปิดจากเมนูรีวิว (/marketing/reviews) = เริ่มที่รีวิว · หน้าเดียวกัน ตัวเลขเดียวกัน
+  let srcFilter = location.pathname === '/marketing/reviews' ? 'review' : 'all'
+  const inSrc = r => srcFilter === 'all' || (srcFilter === 'staff' ? !['csat', 'review'].includes(r.type) : r.type === srcFilter)
   let loading = true
 
   async function loadData() {
@@ -60,12 +63,13 @@ export default async function CustomerSatisfactionPage(container) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return
     }
-    const list = reviews.filter(r => scoreFilter === 'all' || +scoreFilter === r.score)
-    const st = voiceStats(reviews), avgScore = st.avg == null ? '—' : st.avg.toFixed(1), excellent = st.good, poor = st.bad, unreplied = st.toReply
+    const pool = reviews.filter(inSrc)
+    const list = pool.filter(r => scoreFilter === 'all' || +scoreFilter === r.score)
+    const st = voiceStats(pool), avgScore = st.avg == null ? '—' : st.avg.toFixed(1), excellent = st.good, poor = st.bad, unreplied = st.toReply
 
     const scoreDist = [5,4,3,2,1].map(s => ({
-      s, count: reviews.filter(r => r.score === s).length,
-      pct: reviews.length ? Math.round(reviews.filter(r => r.score === s).length / reviews.length * 100) : 0
+      s, count: pool.filter(r => r.score === s).length,
+      pct: pool.length ? Math.round(pool.filter(r => r.score === s).length / pool.length * 100) : 0
     }))
 
     container.innerHTML = `
@@ -83,6 +87,7 @@ export default async function CustomerSatisfactionPage(container) {
         </div>
         </section>
 
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${[['all', 'ทุกช่องทาง'], ['csat', '📋 แบบสำรวจ'], ['review', '🌟 รีวิว'], ['staff', '✍️ พนักงานบันทึก']].map(([k, l]) => `<button class="btn btn-sm ${srcFilter === k ? 'btn-primary' : 'btn-secondary'} src-btn" data-k="${k}">${l}</button>`).join('')}</div>
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('⭐ คะแนนเฉลี่ย', avgScore + ' / 5', 'warning')}
           ${kpi('😊 พอใจมาก (4-5)', excellent, 'success')}
@@ -108,7 +113,7 @@ export default async function CustomerSatisfactionPage(container) {
           <!-- Monthly trend -->
           <div class="card" style="padding:14px">
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">📈 คะแนนรายเดือน</div>
-            ${computeMonthlyTrend(reviews).map(m => `
+            ${computeMonthlyTrend(pool).map(m => `
               <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)">
                 <span style="font-size:0.78rem">${m.label}</span>
                 <div style="display:flex;align-items:center;gap:6px">
@@ -145,7 +150,8 @@ export default async function CustomerSatisfactionPage(container) {
               <div style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap">
                 ${(r.tags||[]).map(t => `<span class="badge badge-secondary" style="font-size:0.62rem">${t}</span>`).join('')}
               </div>
-              ${needsReply(r) ? `<button class="btn btn-xs btn-primary reply-btn" data-id="${r.id}">💬 ตอบรีวิว</button>` : ''}
+              ${r.response ? `<div style="background:var(--surface-2);padding:8px 10px;border-radius:var(--radius-sm);font-size:0.78rem;margin-bottom:8px">💬 ${escHtml(r.response)}</div>` : ''}
+              <div style="display:flex;gap:6px">${needsReply(r) ? `<button class="btn btn-xs btn-primary reply-btn" data-id="${r.id}">💬 ตอบรีวิว</button>` : ''}${r.type === 'review' ? `<button class="btn btn-xs btn-ghost del-rv-btn" data-id="${escHtml(r.id)}">🗑 ลบ</button>` : ''}</div>
             </div>
           `).join('')}
           ${!list.length ? `<div class="empty-state"><div class="empty-icon">⭐</div><div class="empty-title">ไม่มีรีวิว</div>${!reviews.length ? '<div class="empty-desc">กดปุ่ม "➕ บันทึกรีวิว" ด้านบนเพื่อลงรีวิวที่ลูกค้าให้ทางโทรศัพท์/โซเชียล</div>' : ''}</div>` : ''}
@@ -153,6 +159,12 @@ export default async function CustomerSatisfactionPage(container) {
       </div>
     `
 
+    container.querySelectorAll('.src-btn').forEach(b => b.addEventListener('click', () => { srcFilter = b.dataset.k; renderPage() }))
+    container.querySelectorAll('.del-rv-btn').forEach(b => b.addEventListener('click', async () => {
+      const r = reviews.find(x => x.id === b.dataset.id)
+      if (!r || !await confirmDialog({ title: 'ลบรีวิว', message: `ลบรีวิวของ "${escHtml(r.customer)}" ออกจากแอป? (รีวิวจริงบน Google/Facebook ไม่ถูกลบ)`, confirmText: 'ลบ', danger: true })) return
+      try { await softDelete(r.src, r.id); showToast('🗑 ลบแล้ว', 'success'); await loadData() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+    }))
     container.querySelectorAll('.score-btn').forEach(b => b.addEventListener('click', () => { scoreFilter = b.dataset.s; renderPage() }))
     document.getElementById('request-review-btn')?.addEventListener('click', openReviewRequest)
     container.querySelectorAll('.reply-btn').forEach(b => b.addEventListener('click', () => {
@@ -228,10 +240,10 @@ export default async function CustomerSatisfactionPage(container) {
         <div class="input-group"><label class="input-label">ลูกค้า *</label><input class="input" id="rv-customer"><span class="input-error" id="rv-customer-e"></span></div>
         <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="rv-model"></div>
         <div class="input-group"><label class="input-label">ช่องทาง</label>
-          <select class="input" id="rv-channel"><option>โทรศัพท์</option><option>Facebook</option><option>Google Review</option><option>LINE</option><option>ในร้าน</option></select>
+          <select class="input" id="rv-channel">${Object.entries(REVIEW_PLATFORMS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
         </div>
         <div class="input-group"><label class="input-label">คะแนน</label>
-          <select class="input" id="rv-score">${[5,4,3,2,1].map(s=>`<option value="${__escA(s)}">${s} ดาว</option>`).join('')}</select>
+          <select class="input" id="rv-score"><option value="">— เลือกดาว —</option>${[5,4,3,2,1].map(s => `<option value="${s}">${s} ดาว</option>`).join('')}</select>
         </div>
         <div class="input-group"><label class="input-label">ความคิดเห็น</label><textarea class="input" id="rv-comment" rows="3"></textarea></div>
       </div>`,
@@ -241,15 +253,10 @@ export default async function CustomerSatisfactionPage(container) {
     el.querySelector('#rvs').addEventListener('click', async () => {
       const customer = el.querySelector('#rv-customer').value.trim()
       if (!customer) { el.querySelector('#rv-customer-e').textContent = 'กรุณาระบุ'; return }
+      if (!el.querySelector('#rv-score').value) { showToast('❗ เลือกจำนวนดาวก่อนบันทึก', 'error'); return }
       const btn = el.querySelector('#rvs'); btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
       try {
-        await createDoc('customer_reviews', {
-          customer, model: el.querySelector('#rv-model').value.trim() || '-',
-          channel: el.querySelector('#rv-channel').value,
-          score: Number(el.querySelector('#rv-score').value),
-          comment: el.querySelector('#rv-comment').value.trim(),
-          date: new Date().toISOString(), replied: false, tags: [],
-        })
+        await addReview({ author: customer, platform: el.querySelector('#rv-channel').value, rating: Number(el.querySelector('#rv-score').value), text: el.querySelector('#rv-comment').value.trim(), model: el.querySelector('#rv-model').value.trim() })
         showToast('✅ บันทึกรีวิวแล้ว', 'success')
         close(); await loadData()
       } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -263,13 +270,16 @@ export default async function CustomerSatisfactionPage(container) {
       body: `
         <div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);margin-bottom:12px;font-size:0.82rem;font-style:italic">"${escHtml(r.comment)}"</div>
         <div class="input-group"><label class="input-label">ข้อความตอบกลับ *</label>
-          <textarea class="input" id="reply-text" rows="4" placeholder="ขอบคุณที่ใช้บริการ..."></textarea>
+          <textarea class="input" id="reply-text" rows="4" placeholder="ขอบคุณที่ใช้บริการ...">${escHtml(r.draft || '')}</textarea>
+          ${r.draft ? '<div style="font-size:0.74rem;color:var(--text-muted);margin-top:4px">✨ AI ร่างไว้ให้ แก้ได้ก่อนบันทึก</div>' : ''}
         </div>
+        <div style="font-size:0.76rem;color:var(--text-muted)">บันทึกในแอปแล้วคัดลอกข้อความให้ ไปวางตอบบน Google/Facebook ได้เลย</div>
       `,
       async onConfirm() {
         const text = document.getElementById('reply-text')?.value?.trim()
         if (!text) { showToast('❗ กรุณากรอกข้อความ', 'error'); return false }
         try { await saveVoiceReply(r, text) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        await navigator.clipboard?.writeText(text).catch(() => {})
         showToast(`✅ ตอบรีวิว ${r.customer} แล้ว!`, 'success'); await loadData()
       }
     })

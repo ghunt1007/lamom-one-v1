@@ -7,8 +7,10 @@ const star = v => { const n = Number(v); return n >= 1 && n <= 5 ? n : null }
 const npsOf = v => (typeof v === 'number' && v >= 0 && v <= 10 ? v : null)
 const nm = s => String(s || '').replace(/^คุณ\s*/, '').replace(/\s+/g, '').toLowerCase()
 
+const PLATFORM = { google: 'Google', facebook: 'Facebook', tiktok: 'TikTok', internal: 'ในระบบ' }
+
 /** → แถวทุกช่องทาง ใหม่สุดก่อน · score = ดาว 1–5 หรือ null (ไม่มีคะแนน) · nps = 0–10 หรือ null */
-export function voiceRows({ csat = [], reviews = [], feedback = [], responses = [] } = {}) {
+export function voiceRows({ csat = [], reviews = [], mkReviews = [], feedback = [], responses = [] } = {}) {
   const live = a => (a || []).filter(r => r && !r.deleted)
   const ans = new Map(live(responses).map(r => [r.feedbackId, r.response || '']))
   const out = []
@@ -22,6 +24,12 @@ export function voiceRows({ csat = [], reviews = [], feedback = [], responses = 
     id: r.id, src: 'customer_reviews', type: 'review', customerId: r.customerId || '', customerName: r.customer || 'ลูกค้า', phone: r.phone || '', model: r.model && r.model !== '-' ? r.model : '',
     channel: r.channel || 'รีวิว', department: 'general', score: star(r.score), nps: null, comment: r.comment || '', date: day(r.date || r.createdAt),
     salesperson: '', responded: !!r.replied || ans.has(r.id), response: r.replyText || ans.get(r.id) || '', tags: r.tags || [],
+  })
+  // รีวิวที่ AI อ่านจากรูป/เพิ่มจากหน้ารีวิว (marketing_reviews) — มีข้อความตอบที่ AI ร่างไว้ด้วย
+  for (const r of live(mkReviews)) out.push({
+    id: r.id, src: 'marketing_reviews', type: 'review', customerId: r.customerId || '', customerName: r.author || 'ลูกค้า', phone: r.phone || '', model: r.model || '',
+    channel: PLATFORM[r.platform] || r.platform || 'รีวิว', department: 'general', score: star(r.rating), nps: null, comment: r.text || '', date: day(r.time || r.createdAt),
+    salesperson: '', responded: !!r.reply || r.status === 'replied', response: r.reply || '', draft: r.draftReply || '', tags: [],
   })
   for (const f of live(feedback)) {
     const ten = Number(f.maxScore) === 10

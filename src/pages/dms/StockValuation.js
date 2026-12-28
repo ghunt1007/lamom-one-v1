@@ -9,7 +9,6 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { carOf } from '../../utils/carLabel.js'
 
-const BRANDS = ['BYD','MG','Neta','ORA','AION','GWM','Chery']
 const STATUS_MAP = {
   available: { label: 'พร้อมขาย', color: 'success' },
   reserved:  { label: 'จอง', color: 'warning' },

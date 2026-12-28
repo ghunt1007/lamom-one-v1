@@ -553,8 +553,7 @@ export const PAGE_COLLECTIONS = {
  "/crm/feedback": [
   "bookings",
   "csat",
-  "customer_feedback",
-  "customer_reviews"
+  "customer_feedback"
  ],
  "/hr/performance": [
   "performance_scorecards"
@@ -659,6 +658,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/analytics/profit": [],
  "/dms/transfer": [
+  "branches",
   "vehicle_transfers",
   "vehicles"
  ],
@@ -721,8 +721,9 @@ export const PAGE_COLLECTIONS = {
  ],
  "/quality/satisfaction": [
   "company_profile",
-  "customer_reviews",
-  "customers"
+  "csat",
+  "customers",
+  "staff"
  ],
  "/settings/activity": [],
  "/service/charging": [
@@ -814,7 +815,10 @@ export const PAGE_COLLECTIONS = {
   "ev_battery_vehicles"
  ],
  "/marketing/reviews": [
-  "marketing_reviews"
+  "company_profile",
+  "csat",
+  "customers",
+  "staff"
  ],
  "/marketing/monthly-goals": [
   "marketing_campaigns",

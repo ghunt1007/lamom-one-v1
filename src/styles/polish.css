@@ -682,3 +682,10 @@ html:not([data-mode="light"]) :is(.ch-chip.on, .field-chip.chip-selected, .tt-bt
 .jp-row .jp-f { font-size: 0.7rem; color: var(--text-muted); width: 92px; flex-shrink: 0; }
 .jp-row .jp-f:first-of-type { width: 68px; }
 .jp-sum { padding-top: 8px; font-size: 0.82rem; font-weight: 700; text-align: right; }
+
+/* (v1.0.3266) เทียบคู่แข่ง */
+.ci-grid { display: grid; grid-template-columns: 1fr minmax(76px, auto) 1fr; gap: 8px; align-items: center; padding: 5px 0; font-size: 0.86rem; }
+.ci-grid > span { text-align: center; font-size: 0.74rem; color: var(--text-muted); }
+.ci-grid .ci-v { padding: 7px 8px; border-radius: 8px; background: var(--surface-2); text-align: center; overflow-wrap: anywhere; min-width: 0; }
+.ci-grid .ci-v.win { background: color-mix(in srgb, var(--success) 18%, transparent); font-weight: 700; }
+.ci-head b { text-align: center; font-size: 0.9rem; overflow-wrap: anywhere; min-width: 0; }

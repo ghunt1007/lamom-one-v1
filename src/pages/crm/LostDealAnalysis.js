@@ -25,8 +25,6 @@ const LOST_REASONS = {
   other:       { label: '📋 อื่นๆ', color: 'primary' },
 }
 
-const BRANDS = ['BYD', 'MG', 'DEEPAL', 'Neta', 'อื่นๆ']
-
 const DEMO_LOST_DEALS = [] // (2026-11-02) เอาข้อมูลสมมติออก — ไม่มีข้อมูลจริงให้โชว์ว่าง ไม่ใช่ตัวเลขปลอม
 
 export default async function LostDealAnalysisPage(container) {

@@ -13,7 +13,7 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
-import { listVoices, saveVoiceReply } from '../../utils/voiceLoad.js'
+import { listVoices, saveVoiceReply, addReview } from '../../utils/voiceLoad.js'
 import { awaitingVoice, voiceStats, needsReply, avgScore } from '../../utils/voiceRows.js'
 
 const FEEDBACK_TYPES = {
@@ -342,7 +342,7 @@ export default async function CustomerFeedbackPage(container) {
         const base = { customer: name, phone, comment, date: todayBangkok(), companyId: myEffectiveCompanyId(), ...link }
         try {
           if (type === 'csat' || type === 'nps') await createDoc('csat', { ...base, csat: type === 'csat' ? score : 0, ...(type === 'nps' ? { nps: score } : {}), salesName: seller, surveyed: true, kind: dept === 'service' ? 'service' : 'delivery' })
-          else if (type === 'review') await createDoc('customer_reviews', { ...base, channel: 'Google Review', score, replied: false, tags: [] })
+          else if (type === 'review') await addReview({ author: name, rating: score, text: comment, phone, ...link })
           else await createDoc('customer_feedback', { type, customerId: bk?.customerId || '', customerName: name, phone, department: dept, score, maxScore: 5, comment, date: todayBangkok(), salesperson: seller, responded: false, response: '', companyId: myEffectiveCompanyId() })
           showToast('✅ บันทึกแล้ว', 'success')
           await load(); renderPage()
