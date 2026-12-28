@@ -220,7 +220,8 @@ export default async function PLPage(container) {
     const sales = await (salesP ||= getSalesData())
     if (container.__routerGen !== myGen) return
     const byMonth = {}
-    const yearSales = sales.filter(s => String(s.date || '').startsWith(selectedYear + '-'))
+    // (v1.0.3250) รายได้ = คันที่ส่งมอบ/ตัดตัวเลขแล้วเท่านั้น (เดิมนับใบจองที่ยังไม่ส่งมอบเป็นรายได้ตั้งแต่วันจอง)
+    const yearSales = sales.filter(s => s.delivered && String(s.date || '').startsWith(selectedYear + '-'))
     costNote = costEstimateNote(yearSales)
     yearSales.forEach(s => {
       const m = (s.date || '').slice(0, 7); if (!m) return
@@ -273,7 +274,7 @@ export default async function PLPage(container) {
   // ต้นปียังไม่มียอดปีนี้ แต่มีปีที่แล้ว → เปิดปีที่แล้ว
   try {
     const sales = await (salesP ||= getSalesData())
-    if (!sales.some(x => String(x.date || '').startsWith(thisYear + '-')) && sales.some(x => String(x.date || '').startsWith((+thisYear - 1) + '-'))) selectedYear = String(+thisYear - 1)
+    if (!sales.some(x => x.delivered && String(x.date || '').startsWith(thisYear + '-')) && sales.some(x => x.delivered && String(x.date || '').startsWith((+thisYear - 1) + '-'))) selectedYear = String(+thisYear - 1)
   } catch {}
   if (container.__routerGen !== myGen) return
   await loadYear()

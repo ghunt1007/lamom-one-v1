@@ -141,7 +141,9 @@ export default async function FinanceDashboard(container) {
   // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
   const thisMonth = todayBangkok().slice(0, 7)
   // (v1.0.3248) "ขายได้เดือนนี้" = คันที่ส่งมอบ/ตัดตัวเลขในเดือนนี้ (ตามวันตัดตัวเลข) เหมือนแดชบอร์ด — เดิมปนใบจองที่ยังไม่ส่งมอบ (นับตามวันจอง)
-  const thisMonthSales = sales.filter(s => s.delivered && (s.soldDate || '').startsWith(thisMonth))
+  // (v1.0.3250) "รถขายรวม/ยอดขายรวม/กำไร" นับเฉพาะคันที่ส่งมอบ/ตัดตัวเลขแล้ว — เดิมรวมใบจองที่ยังรอรถด้วย
+  sales = sales.filter(s => s.delivered)
+  const thisMonthSales = sales.filter(s => (s.soldDate || '').startsWith(thisMonth))
   const revenue = sales.reduce((t, s) => t + (s.salePrice || 0), 0)
   // กำไรนับเฉพาะคันที่กรอกต้นทุนแล้ว — คันที่ยังไม่มีต้นทุนเคยถูกนับเป็นกำไรเต็มราคา ทำให้ Margin ขึ้น 100%
   const costed = sales.filter(s => (s.cost || 0) > 0)

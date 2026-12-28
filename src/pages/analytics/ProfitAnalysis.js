@@ -34,7 +34,7 @@ export default async function ProfitAnalysisPage(container) {
   let costNote = ''
 
   try {
-    const all = await getSalesData()
+    const all = (await getSalesData()).filter(s => s.delivered) // (v1.0.3250) กำไรนับเฉพาะคันที่ขายแล้ว
     if (!all.some(s => String(s.date || '').startsWith(String(year))) && all.some(s => String(s.date || '').startsWith(String(year - 1)))) { year -= 1; lastYearView = true }
     const sales = all.filter(s => String(s.date || '').startsWith(String(year)))
     if (container.__routerGen !== myGen) return
