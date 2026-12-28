@@ -2,6 +2,7 @@
  * Staff Bonus Pool — คำนวณ Bonus รายปีตาม KPI
  * Route: /hr/bonus-pool
  */
+import { numVal } from '../../utils/numInput.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -227,21 +228,23 @@ export default async function BonusPoolPage(container) {
         <div class="input-group"><label class="input-label">ชื่อ-นามสกุล *</label><input class="input" id="ns-name"></div>
         <div class="input-group"><label class="input-label">ตำแหน่ง</label><input class="input" id="ns-role"></div>
         <div class="input-group"><label class="input-label">แผนก</label><input class="input" id="ns-dept"></div>
-        <div class="input-group"><label class="input-label">เงินเดือนฐาน (บาท)</label><input class="input" type="number" id="ns-base" value="20000"></div>
+        <div class="input-group"><label class="input-label">เงินเดือนฐาน (บาท) *</label><input class="input" type="number" inputmode="numeric" id="ns-base"></div>
         <div class="input-group"><label class="input-label">Multiplier</label><input class="input" type="number" step="0.5" id="ns-mult" value="1"></div>
-        <div class="input-group"><label class="input-label">KPI Score (%)</label><input class="input" type="number" id="ns-kpi" value="80" min="0" max="100"></div>
+        <div class="input-group"><label class="input-label">KPI Score (%) *</label><input class="input" type="number" id="ns-kpi" min="0" max="100"></div>
       </div>`,
       async onConfirm() {
         const name = document.getElementById('ns-name')?.value?.trim()
         if (!name) { showToast('❗ กรุณากรอกชื่อพนักงาน', 'error'); return false }
+        const base = numVal('#ns-base', 0), kpiScore = numVal('#ns-kpi', -1)
+        if (base <= 0 || kpiScore < 0) { showToast('❗ กรอกเงินเดือนฐานและ KPI ให้ครบ โบนัสจะได้คิดถูก', 'error'); return false }
         try {
           await createDoc('bonus_pool_staff', {
             name,
             role: document.getElementById('ns-role')?.value?.trim() || '-',
             dept: document.getElementById('ns-dept')?.value?.trim() || '-',
-            base: parseInt(document.getElementById('ns-base')?.value) || 20000,
-            multiplier: parseFloat(document.getElementById('ns-mult')?.value) || 1,
-            kpi: parseInt(document.getElementById('ns-kpi')?.value) || 80,
+            base,
+            multiplier: numVal('#ns-mult', 1),
+            kpi: kpiScore,
             paid: false,
             companyId: myEffectiveCompanyId(),
           })

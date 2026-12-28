@@ -141,7 +141,7 @@ export default async function FleetManagementPage(container) {
             ${row('อุตสาหกรรม', escHtml(f.industry))}${row('ผู้ติดต่อ', escHtml(f.contact))}${row('โทร', callLink(f.phone, '', { icon: '' }))}${row('Email', escHtml(f.email))}${row('เซลส์', escHtml(f.salesperson))}${row('สถานะ', `<span class="badge badge-${fs?.color ?? 'secondary'}">${fs?.label ?? '-'}</span>`)}
           </div>
           <div>
-            ${row('กองรถปัจจุบัน', f.fleetSize + ' คัน')}${row('EV ในกอง', f.evCount + ' คัน')}${row('เป้าหมายกอง', f.targetFleet + ' คัน')}${row('ส่วนลด', f.discount + '%')}${row('เครดิต', f.creditTerms + ' วัน')}${f.lastOrderDate ? row('สั่งซื้อล่าสุด', formatDate(f.lastOrderDate)) : ''}
+            ${row('กองรถปัจจุบัน', f.fleetSize + ' คัน')}${row('EV ในกอง', f.evCount + ' คัน')}${row('เป้าหมายกอง', f.targetFleet + ' คัน')}${row('ส่วนลด', f.discount ? f.discount + '%' : 'ยังไม่ตกลง')}${row('เครดิต', f.creditTerms ? f.creditTerms + ' วัน' : 'เงินสด')}${f.lastOrderDate ? row('สั่งซื้อล่าสุด', formatDate(f.lastOrderDate)) : ''}
           </div>
         </div>
         ${vehicles.length ? `
@@ -183,6 +183,8 @@ export default async function FleetManagementPage(container) {
           <div class="input-group"><label class="input-label">Email</label><input class="input" id="ff-email" placeholder="fleet@company.co.th"></div>
           <div class="input-group"><label class="input-label">กองรถปัจจุบัน</label><input type="number" class="input" id="ff-fleet" value="0"></div>
           <div class="input-group"><label class="input-label">เป้าหมายกอง</label><input type="number" class="input" id="ff-target" value="10"></div>
+          <div class="input-group"><label class="input-label">ส่วนลดที่ตกลง (%)</label><input type="number" class="input" id="ff-disc" min="0" max="100" step="0.1" placeholder="ยังไม่ตกลง เว้นว่าง"></div>
+          <div class="input-group"><label class="input-label">เครดิต (วัน)</label><input type="number" class="input" id="ff-credit" min="0" placeholder="เงินสด เว้นว่าง"></div>
           <div class="input-group"><label class="input-label">เซลส์</label><input class="input" id="ff-sales" placeholder="ชื่อเซลส์"></div>
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">หมายเหตุ</label><textarea class="input" id="ff-notes" rows="2" placeholder="บันทึก..."></textarea></div>
         </div>
@@ -202,7 +204,7 @@ export default async function FleetManagementPage(container) {
             evCount: 0,
             targetFleet: +document.getElementById('ff-target')?.value || 10,
             totalRevenue: 0, lastOrderDate: null, vehicles: [],
-            discount: 2, creditTerms: 30,
+            discount: Number(document.getElementById('ff-disc')?.value) || 0, creditTerms: Number(document.getElementById('ff-credit')?.value) || 0,
             salesperson: document.getElementById('ff-sales')?.value || '',
             notes: document.getElementById('ff-notes')?.value || ''
           })

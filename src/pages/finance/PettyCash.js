@@ -3,10 +3,10 @@
  * Route: /finance/petty-cash
  */
 import { toMoney } from '../../utils/money.js'
-import { formatCurrency, formatDate, timeAgo } from '../../utils/format.js'
+import { formatCurrency, formatDate, timeAgo, todayBangkok, toDateStr } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, readDoc, setDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -23,18 +23,21 @@ const PC_CATS = {
   other:    { label: 'อื่นๆ', icon: '📌' },
 }
 
-const FLOAT_AMOUNT = 20000 // วงเงินตั้งต้น
+const DEFAULT_FLOAT = 20000 // วงเงินตั้งต้นที่ใช้จนกว่าจะตั้งเองในหน้านี้ (finance_settings/petty_cash)
 
 export default async function PettyCashPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
   let txns = []
+  let floatAmount = DEFAULT_FLOAT
   let loading = true
 
   async function loadData() {
     loading = true
-    try { txns = await listDocs('petty_cash', companyScopeFilters(), 'time', 'desc', 500) } catch (e) { txns = [] }
+    const cfg = await readDoc('finance_settings', 'petty_cash').catch(() => null)
+    if (Number(cfg?.float) > 0) floatAmount = Number(cfg.float)
+    try { txns = (await listDocs('petty_cash', companyScopeFilters(), 'time', 'desc', 2000)).filter(t => !t.deleted) } catch (e) { txns = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -44,7 +47,7 @@ export default async function PettyCashPage(container) {
     // เป็นจริง ฿10,000 ตลอดเวลา (รวมถึงเกณฑ์เตือน "ยอดต่ำ" ที่จะเตือนเร็วเกินจริงไปด้วย) แก้ให้คำนวณตรงตาม
     // วงเงินตั้งต้น + รายรับ - รายจ่ายที่อนุมัติแล้วเท่านั้น
     const settled = txns.filter(t => t.status !== 'pending' && t.status !== 'rejected')
-    return FLOAT_AMOUNT + settled.reduce((a, t) => a + (t.type === 'in' ? t.amount : -t.amount), 0)
+    return floatAmount + settled.reduce((a, t) => a + (t.type === 'in' ? t.amount : -t.amount), 0)
   }
 
   function renderPage() {
@@ -55,9 +58,9 @@ export default async function PettyCashPage(container) {
     const bal = balance()
     const settled = txns.filter(t => t.status !== 'pending' && t.status !== 'rejected')
     const pending = txns.filter(t => t.status === 'pending')
-    const spentMonth = settled.filter(t => t.type === 'out').reduce((a, t) => a + t.amount, 0)
+    const spentMonth = settled.filter(t => t.type === 'out' && toDateStr(t.time).startsWith(todayBangkok().slice(0, 7))).reduce((a, t) => a + t.amount, 0)
     const noReceipt = settled.filter(t => t.type === 'out' && !t.receipt).length
-    const lowBalance = bal < FLOAT_AMOUNT * 0.25
+    const lowBalance = bal < floatAmount * 0.25
     const sorted = [...settled].sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')))
 
     // spending by category
@@ -72,9 +75,10 @@ export default async function PettyCashPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">💵 Petty Cash</div>
-            <div class="page-subtitle">เงินสดย่อย — วงเงิน ${formatCurrency(FLOAT_AMOUNT)}</div>
+            <div class="page-subtitle">เงินสดย่อย — วงเงิน ${formatCurrency(floatAmount)}</div>
           </div>
           <div class="page-actions">
+            <button class="btn btn-secondary" id="float-btn">⚙ ตั้งวงเงิน</button>
             <button class="btn btn-secondary" id="refill-btn">💰 เติมเงิน</button>
             <button class="btn btn-primary" id="add-txn-btn">+ ขอเบิกเงิน</button>
           </div>
@@ -179,13 +183,28 @@ export default async function PettyCashPage(container) {
         }
       })
     })
+    // (v1.0.3258) วงเงินเคยตายตัว 20,000 บาทในโค้ด — ตั้งเองได้ และ LAMI/ไลน์ใช้ค่าเดียวกัน
+    document.getElementById('float-btn')?.addEventListener('click', () => openModal({
+      title: '⚙ ตั้งวงเงินเงินสดย่อย', size: 'sm',
+      body: `<div class="input-group"><label class="input-label">วงเงิน (บาท)</label><input class="input" type="number" inputmode="numeric" id="pc-float" value="${floatAmount}"></div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">คงเหลือ = วงเงิน + เงินที่เติม − รายการที่อนุมัติแล้ว</div>`,
+      async onConfirm() {
+        const v = toMoney(document.getElementById('pc-float')?.value)
+        if (v <= 0) { showToast('❗ กรอกวงเงินมากกว่า 0', 'error'); return false }
+        try {
+          await setDocData('finance_settings', 'petty_cash', { float: v })
+          floatAmount = v
+          showToast('✅ บันทึกวงเงินแล้ว', 'success'); renderPage()
+        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+      }
+    }))
     document.getElementById('refill-btn')?.addEventListener('click', () => {
-      const need = FLOAT_AMOUNT - balance()
+      const need = floatAmount - balance()
       openModal({
         title: '💰 เติมเงินสดย่อย',
         size: 'sm',
         body: `<div style="display:grid;gap:10px">
-          <div style="font-size:0.8rem">คงเหลือ: <strong>${formatCurrency(balance())}</strong> / วงเงิน ${formatCurrency(FLOAT_AMOUNT)}</div>
+          <div style="font-size:0.8rem">คงเหลือ: <strong>${formatCurrency(balance())}</strong> / วงเงิน ${formatCurrency(floatAmount)}</div>
           <div class="input-group"><label class="input-label">จำนวนที่เติม</label><input class="input" type="number" id="rf-amount" value="${Math.max(need, 0)}"></div>
         </div>`,
         async onConfirm() {

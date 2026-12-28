@@ -205,7 +205,7 @@ export const LINE_OPS = {
   service: { cols: { job_cards: null, service_appointments: null }, run: (d, o, today) => oq.serviceAnswer(d.service_appointments, d.job_cards, { today, day: o.day || 'today', parts: !!o.parts, slow: !!o.slow, dom: o.dom, mon: o.mon }) }, // (v1.0.3126) เฉพาะที่ type service ไม่รับ (slow)
   servicetop: { cols: { job_cards: null }, run: (d, o, today) => oq.serviceTopAnswer(d.job_cards, { today, by: o.by, free: !!o.free }) },
   floorplan: { cols: { floor_plan: null }, ownerOnly: true, run: (d, o, today) => oq.floorPlanAnswer(d.floor_plan, { today }) },
-  petty: { cols: { petty_cash: null }, ownerOnly: true, run: (d, o, today) => oq.pettyAnswer(d.petty_cash, { today }) },
+  petty: { cols: { petty_cash: null, finance_settings: null }, ownerOnly: true, run: (d, o, today) => oq.pettyAnswer(d.petty_cash, { today, float: (d.finance_settings || []).find(x => x.id === 'petty_cash')?.float }) },
   vat: { cols: { bookings: null, purchase_orders: null }, ownerOnly: true, run: (d, o, today) => oq.vatAnswer({ sales: salesRowsFromBookings(d.bookings), pos: d.purchase_orders, today, prev: o.prev }) },
   schedposts: { cols: { broadcasts: null }, ownerOnly: true, run: d => oq.schedPostsAnswer({ posts: null, broadcasts: d.broadcasts }) },
   tdpending: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.tdPendingAnswer(d.test_drives, { today }) },

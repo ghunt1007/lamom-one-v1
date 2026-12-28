@@ -4,12 +4,13 @@ import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { getCommissionData, listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { getSoldData, listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { soldInReviewPeriod } from '../../utils/salesRows.js'
 import { numVal } from '../../utils/numInput.js'
 
 const PERF_RATING = {
@@ -51,22 +52,10 @@ export default async function PerformancePage(container) {
     loading = true
     try {
       employees = (await listDocs('performance_scorecards', companyScopeFilters(), 'reviewDate', 'desc', 300)).filter(e => !e.deleted)
-      const coms = await getCommissionData().catch(() => [])
-      if (coms.length) {
-        coms.forEach(com => {
-          const emp = employees.find(e => e.name === com.salesName)
-          if (emp) {
-            emp.actual = com.carsSold
-            emp.revenue = com.incomeTotal
-            emp.kpiScore = Math.min(100, Math.round(com.carsSold / (emp.target || 8) * 100))
-            emp.overallScore = Math.min(100, Math.round(
-              emp.kpiScore * 0.5 +
-              Math.min(100, Math.round(com.incomeTotal / (emp.revenueTarget || 8000000) * 100)) * 0.5
-            ))
-            emp._live = true
-          }
-        })
-      }
+      // (v1.0.3258) เดิมเอาคะแนนที่หัวหน้ากรอกไว้ไปเขียนทับด้วยยอดค่าคอมทุกงวดรวมกัน (และเทียบกับเป้ารายได้สมมติ 8 ล้าน)
+      // คะแนนประเมินจึงไม่ตรงกับที่บันทึก — ตอนนี้ใช้คะแนนที่บันทึกจริง และโชว์จำนวนรถที่ส่งมอบในงวดนั้นไว้ประกอบ
+      const sold = employees.length ? await getSoldData().catch(() => []) : []
+      employees.forEach(e => { e.soldInPeriod = soldInReviewPeriod(sold, e.name, e.period) })
     } catch (e) { employees = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
@@ -130,7 +119,7 @@ export default async function PerformancePage(container) {
               <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.9rem">${escHtml(e.name)}</div>
-                  <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(e.dept)} · ${escHtml(e.role)}</div>
+                  <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(e.dept)} · ${escHtml(e.role)}${e.soldInPeriod ? ` · 🚗 ส่งมอบในงวดนี้ ${e.soldInPeriod} คัน` : ''}</div>
                 </div>
                 <span class="badge badge-${pr?.color ?? 'secondary'}">${pr?.label ?? '-'}</span>
               </div>

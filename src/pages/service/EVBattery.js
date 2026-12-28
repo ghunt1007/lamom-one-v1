@@ -2,6 +2,7 @@
  * EV Battery Health — ตรวจสอบแบตเตอรี่ EV
  * Route: /service/ev-battery
  */
+import { numVal } from '../../utils/numInput.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -112,17 +113,17 @@ export default async function EVBatteryPage(container) {
               <div style="margin-bottom:10px">
                 <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:3px">
                   <span style="color:var(--text-muted)">SOC (ชาร์จปัจจุบัน)</span>
-                  <strong>${v.soc}%</strong>
+                  <strong>${v.soc == null ? 'ยังไม่วัด' : v.soc + '%'}</strong>
                 </div>
                 <div style="background:var(--surface-2);border-radius:4px;height:6px">
-                  <div style="width:${v.soc}%;background:var(--primary);height:6px;border-radius:4px"></div>
+                  <div style="width:${v.soc || 0}%;background:var(--primary);height:6px;border-radius:4px"></div>
                 </div>
               </div>
 
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.73rem;margin-bottom:10px">
                 ${mini('Capacity', v.capacity + '/' + v.originalCapacity + ' kWh')}
                 ${mini('Cycles', v.cycles + ' รอบ')}
-                ${mini('Range', v.range + ' km')}
+                ${mini('Range', v.range ? v.range + ' km' : '—')}
                 ${mini('ตรวจครั้งหน้า', isOverdue ? '⚠️ เกินกำหนด' : formatDate(v.nextCheck))}
               </div>
 
@@ -167,21 +168,25 @@ export default async function EVBatteryPage(container) {
         <div class="input-group"><label class="input-label">รุ่นรถ *</label><input class="input" id="nv-model" placeholder="BYD Seal"></div>
         <div class="input-group"><label class="input-label">ปี</label><input class="input" type="number" id="nv-year" value="${new Date().getFullYear()+543}"></div>
         <div class="input-group"><label class="input-label">เจ้าของ</label><input class="input" id="nv-owner" placeholder="ชื่อลูกค้า"></div>
-        <div class="input-group"><label class="input-label">Capacity เดิม (kWh)</label><input class="input" type="number" id="nv-cap" value="82"></div>
+        <div class="input-group"><label class="input-label">Capacity เดิม (kWh) *</label><input class="input" type="number" step="0.1" id="nv-cap" placeholder="ดูจากสเปกรถ"></div>
+        <div class="input-group"><label class="input-label">SOH ที่วัดได้ (%) *</label><input class="input" type="number" min="1" max="100" id="nv-soh"></div>
+        <div class="input-group"><label class="input-label">SOC ตอนตรวจ (%)</label><input class="input" type="number" min="0" max="100" id="nv-soc"></div>
       </div>`,
       async onConfirm() {
         const plate = document.getElementById('nv-plate')?.value?.trim()
         const model = document.getElementById('nv-model')?.value?.trim()
         if (!plate || !model) { showToast('❗ กรุณากรอกทะเบียนและรุ่นรถ', 'error'); return false }
-        const originalCapacity = parseFloat(document.getElementById('nv-cap')?.value) || 82
+        // (v1.0.3258) เดิมเว้นว่างแล้วได้ความจุ 82 kWh / SOH 100% / SOC 80% ที่ไม่มีใครวัด
+        const originalCapacity = numVal('#nv-cap', 0), soh = numVal('#nv-soh', 0)
+        if (originalCapacity <= 0 || soh <= 0 || soh > 100) { showToast('❗ กรอกความจุแบต และ SOH ที่วัดได้ (1–100)', 'error'); return false }
         try {
           await createDoc('ev_battery_vehicles', {
             plate, model,
             year: parseInt(document.getElementById('nv-year')?.value) || new Date().getFullYear()+543,
             owner: document.getElementById('nv-owner')?.value?.trim() || '-',
-            soh: 100, soc: 80, cycles: 0,
-            capacity: originalCapacity, originalCapacity,
-            range: Math.round(originalCapacity * 6),
+            soh, soc: numVal('#nv-soc', null), cycles: 0,
+            capacity: Math.round(originalCapacity * soh) / 100, originalCapacity,
+            range: null, // ระยะวิ่งไม่เดาจากความจุ
             lastCheck: addDays(0), nextCheck: addDays(90),
           })
           showToast(`✅ เพิ่มรถ "${plate}" เข้าระบบแล้ว`, 'success')
@@ -203,8 +208,8 @@ export default async function EVBatteryPage(container) {
             ${vehicles.map(x => `<option value="${__escA(x.id)}">${escHtml(x.plate)} — ${escHtml(x.model)} (${escHtml(x.owner)})</option>`).join('')}
           </select>
         </div>`}
-        <div class="input-group"><label class="input-label">SOH (%)</label><input class="input" id="bat-soh" type="number" min="0" max="100" value="${__escA(v?.soh||90)}"></div>
-        <div class="input-group"><label class="input-label">SOC (%)</label><input class="input" id="bat-soc" type="number" min="0" max="100" value="${__escA(v?.soc||80)}"></div>
+        <div class="input-group"><label class="input-label">SOH (%)</label><input class="input" id="bat-soh" type="number" min="0" max="100" value="${__escA(v?.soh ?? '')}"></div>
+        <div class="input-group"><label class="input-label">SOC (%)</label><input class="input" id="bat-soc" type="number" min="0" max="100" value="${__escA(v?.soc ?? '')}"></div>
         <div class="input-group"><label class="input-label">จำนวนรอบชาร์จ</label><input class="input" id="bat-cycles" type="number" value="${__escA(v?.cycles||0)}"></div>
         <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="bat-note" placeholder="ผลการตรวจ..."></div>
       </div>`,
@@ -214,10 +219,13 @@ export default async function EVBatteryPage(container) {
           v = vehicles.find(x => x.id === selId)
           if (!v) { showToast('❗ กรุณาเลือกรถจากรายการ', 'error'); return false }
         }
+        const soh = numVal('#bat-soh', 0)
+        if (soh <= 0 || soh > 100) { showToast('❗ กรอก SOH ที่วัดได้ (1–100)', 'error'); return false }
         const patch = {
-          soh: parseInt(document.getElementById('bat-soh')?.value) || v.soh,
-          soc: parseInt(document.getElementById('bat-soc')?.value) || v.soc,
-          cycles: parseInt(document.getElementById('bat-cycles')?.value) || v.cycles,
+          soh,
+          capacity: Math.round((Number(v.originalCapacity) || 0) * soh) / 100,
+          soc: numVal('#bat-soc', v.soc ?? null),
+          cycles: numVal('#bat-cycles', v.cycles || 0),
           note: document.getElementById('bat-note')?.value.trim() || '',
           lastCheck: addDays(0),
           nextCheck: addDays(90),

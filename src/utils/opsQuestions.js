@@ -1873,18 +1873,19 @@ export function dupAnswer(customers) {
 const DEBT_TH = { current: 'ปกติ', overdue_7: 'ค้าง 1-7 วัน', overdue_30: 'ค้าง 8-30 วัน', overdue_60: 'ค้าง 31-60 วัน', bad_debt: 'หนี้เสีย' }
 // (v1.0.1125) ยอดเงินสดย่อยคงเหลือ — สูตรเดียวกับหน้าเงินสดย่อย (วงเงิน 20,000 + รับ − จ่าย ที่ไม่ใช่รออนุมัติ/ไม่อนุมัติ)
 export const PETTY_FLOAT = 20000
-export function pettyAnswer(rows, { today }) {
+export function pettyAnswer(rows, { today, float }) {
+  const limit = Number(float) > 0 ? Number(float) : PETTY_FLOAT
   const ts = alive(rows)
   const settled = ts.filter(t => t.status !== 'pending' && t.status !== 'rejected')
-  const bal = PETTY_FLOAT + settled.reduce((a, t) => a + (t.type === 'in' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0)), 0)
+  const bal = limit + settled.reduce((a, t) => a + (t.type === 'in' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0)), 0)
   const pend = ts.filter(t => t.status === 'pending' && t.type === 'out')
   const pendSum = pend.reduce((a, t) => a + (Number(t.amount) || 0), 0)
   const m = today.slice(0, 7)
   const outMonth = settled.filter(t => t.type !== 'in' && ymd(t.time).startsWith(m)).reduce((a, t) => a + (Number(t.amount) || 0), 0)
-  return { n: 1, text: [`💵 เงินสดย่อยคงเหลือ ${thb(bal)} (วงเงิน ${thb(PETTY_FLOAT)})`,
+  return { n: 1, text: [`💵 เงินสดย่อยคงเหลือ ${thb(bal)} (วงเงิน ${thb(limit)})`,
     `• จ่ายไปแล้วเดือนนี้ ${thb(outMonth)}`,
     pend.length ? `• รออนุมัติ ${pend.length} รายการ · ${thb(pendSum)}${bal - pendSum < 0 ? ' ⚠️ ถ้าอนุมัติทั้งหมดเงินไม่พอ' : ''}` : '• ไม่มีรายการรออนุมัติ',
-    bal < PETTY_FLOAT * 0.2 ? `💡 เหลือน้อยแล้ว — เบิกเติมอีก ${thb(PETTY_FLOAT - bal)} ให้เต็มวงเงิน` : ''].filter(Boolean).join('\n') }
+    bal < limit * 0.2 ? `💡 เหลือน้อยแล้ว — เบิกเติมอีก ${thb(limit - bal)} ให้เต็มวงเงิน` : ''].filter(Boolean).join('\n') }
 }
 
 export function debtAnswer(rows) {
