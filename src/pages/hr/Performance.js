@@ -18,7 +18,7 @@ import { RATING, overallOf, quarterOf, reviewPeriods, reviewRows } from '../../u
 
 const SCORES = [['kpiScore', 'ผลงาน', 50], ['behaviorScore', 'พฤติกรรม', 30], ['attendanceScore', 'การเข้างาน', 20]]
 const NOTES = [['strengths', '💪 จุดแข็ง'], ['improvements', '📈 สิ่งที่ควรพัฒนา'], ['nextGoals', '🚀 เป้าหมายงวดหน้า']]
-const factsOf = r => [r.cars ? `🚗 ส่งมอบ ${r.cars} คัน` : '', r.leads ? `🧲 ลูกค้าใหม่ ${r.leads} ราย` : '', r.jobs ? `🔧 ปิดงานซ่อม ${r.jobs} งาน` : '', r.stars ? `⭐ ${r.stars.avg.toFixed(1)} จาก ${r.stars.n} เสียง` : '', r.att ? `⏰ ตรงเวลา ${r.att.present} จาก ${r.att.days} วัน${r.att.absent ? ` ขาด ${r.att.absent}` : ''}` : ''].filter(Boolean)
+const factsOf = r => [r.cars ? `🚗 ส่งมอบ ${r.cars} คัน` : '', r.leads ? `🧲 ลูกค้าใหม่ ${r.leads} ราย` : '', r.jobs ? `🔧 ปิดงานซ่อม ${r.jobs} งาน` : '', r.stars ? `⭐ ${r.stars.avg.toFixed(1)} จาก ${r.stars.n} เสียง` : '', r.att ? `⏰ ตรงเวลา ${r.att.present} จาก ${r.att.days} วัน${r.att.absent ? ` ขาด ${r.att.absent}` : ''}` : '', r.evals ? `📋 ประเมินรายวัน/เดือนเฉลี่ย ${r.evals.avg} (${r.evals.n} ครั้ง)` : ''].filter(Boolean)
 
 export default async function PerformancePage(container) {
   const myGen = container.__routerGen, today = todayBangkok()
@@ -119,6 +119,6 @@ export default async function PerformancePage(container) {
   }
 
   const f = companyScopeFilters()
-  ;[data.staff, data.attendance, data.sold, data.customers, data.jobs, data.voice] = await Promise.all([listLive('staff', f, 'createdAt', 'desc', 500).catch(() => []), listLive('attendance', [], 'date', 'desc', 5000).catch(() => []), getSoldData().catch(() => []), listLive('customers', f, 'createdAt', 'desc', 5000).catch(() => []), listLive('job_cards', f, 'createdAt', 'desc', 3000).catch(() => []), listVoices().catch(() => []), loadReviews()])
+  ;[data.staff, data.attendance, data.sold, data.customers, data.jobs, data.voice, data.evals] = await Promise.all([listLive('staff', f, 'createdAt', 'desc', 500).catch(() => []), listLive('attendance', [], 'date', 'desc', 5000).catch(() => []), getSoldData().catch(() => []), listLive('customers', f, 'createdAt', 'desc', 5000).catch(() => []), listLive('job_cards', f, 'createdAt', 'desc', 3000).catch(() => []), listVoices().catch(() => []), listLive('employee_evaluations', f, 'periodValue', 'desc', 1000).catch(() => []), loadReviews()])
   if (container.__routerGen === myGen) render()
 }

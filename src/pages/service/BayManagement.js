@@ -1,285 +1,99 @@
 /**
- * Bay Management — บริหารช่องซ่อม ไม่ให้งานล้น
+ * ช่องซ่อม — ช่องไหนว่าง คันไหนรอ
  * Route: /service/bay
+ * (v1.0.3288) ใช้ใบงานซ่อมจริง จ่ายงานที่นี่ = ใบงานเปลี่ยนเป็นกำลังซ่อม และทุกเครื่องเห็นพร้อมกัน
  */
-import { keepOpt } from '../../utils/keepOpt.js'
-import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { watchDocs, createDoc, setDocData, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { watchDocs, listLive, setDocData, updateDocData, softDelete } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
+import { navigate } from '../../core/router.js'
 import { escHtml } from '../../utils/escape.js'
+import { kpi } from '../../utils/kpiCard.js'
+import { bayBoard } from '../../utils/bayBoard.js'
+import { normJobStatus } from '../../utils/jobStatus.js'
+import { statusStamp } from '../../utils/jobTurnaround.js'
+import { timeAgo } from '../../utils/format.js'
 
-const STATUS = {
-  free:     { label: 'ว่าง',       color: 'var(--success)' },
-  busy:     { label: 'กำลังซ่อม',  color: 'var(--primary)' },
-  waiting:  { label: 'รออะไหล่',   color: 'var(--warning)' },
-  cleaning: { label: 'ทำความสะอาด', color: 'var(--text-muted)' },
-}
+const WORD = { waiting: 'รอรับรถ', checkin: 'รับรถแล้ว', diagnosing: 'วินิจฉัย', inprogress: 'กำลังซ่อม', waiting_parts: 'รออะไหล่', qc: 'ตรวจคุณภาพ' }
+const TONE = { waiting_parts: 'danger', qc: 'success' }
+const field = (label, input) => `<div class="input-group" style="margin:0"><label class="input-label">${label}</label>${input}</div>`
+const carText = j => [j.plate, j.model].filter(Boolean).join(' · ') || 'ไม่ระบุรถ'
 
-export default async function BayManagementPage(container) {
+export default async function BayPage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
-
-  let BAYS = []
-  let QUEUE = []
-  let baysReady = false, queueReady = false
-  let loading = true
-
-  // เดิมใช้ listDocs (โหลดครั้งเดียว) ทั้งที่หน้านี้เป็นหน้าที่ช่างหลายคนเปิดดูพร้อมกันจากหลายเครื่องเพื่อดูว่า
-  // ช่องไหนว่าง — ถ้าช่างคนหนึ่งอัปเดตสถานะช่อง/จ่ายงานจากเครื่องตัวเอง เครื่องอื่นจะไม่เห็นการเปลี่ยนแปลงเลย
-  // จนกว่าจะมีคนไปกดอะไรสักอย่างให้ re-render เปลี่ยนเป็น watchDocs ให้ทุกเครื่องเห็นสถานะช่องซ่อมสดตรงกัน
-  const unsubBays = watchDocs('service_bays', [], 'id', 'asc', 200, rows => {
-    if (container.__routerGen !== myGen) { unsubBays(); return }
-    BAYS = rows.filter(b => !b.deleted); baysReady = true
-    loading = !(baysReady && queueReady)
-    render()
-  })
-  const unsubQueue = watchDocs('service_bay_queue', [], 'job', 'asc', 200, rows => {
-    if (container.__routerGen !== myGen) { unsubQueue(); return }
-    QUEUE = rows.filter(q => !q.deleted); queueReady = true
-    loading = !(baysReady && queueReady)
-    render()
-  })
+  let defs = null, jobs = null, techs = []
+  const watch = (col, f, by, dir, n, set) => { const off = watchDocs(col, f, by, dir, n, rows => { if (container.__routerGen !== myGen) return off?.(); set(rows); if (defs && jobs) render() }); return off }
+  const offBays = watch('service_bays', [], 'id', 'asc', 200, r => { defs = r })
+  const offJobs = watch('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500, r => { jobs = r.map(j => ({ ...j, status: normJobStatus(j.status) })) })
+  listLive('staff', companyScopeFilters(), 'firstName', 'asc', 500).then(r => { techs = r.filter(s => /บริการ|ช่าง|service/i.test(`${s.dept || ''} ${s.position || ''}`) && s.status !== 'inactive').map(s => [s.firstName, s.lastName].filter(Boolean).join(' ')) }).catch(() => {})
 
   function render() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const free = BAYS.filter(b => b.status === 'free').length
-    const busy = BAYS.filter(b => b.status === 'busy').length
-    const util = BAYS.length ? Math.round(busy / BAYS.length * 100) : 0
-
+    const { bays, queue, free } = bayBoard(defs, jobs), busy = bays.length - free.length
+    const jobLine = j => `<div style="font-weight:600;overflow-wrap:anywhere">${escHtml(carText(j))}</div><div style="font-size:0.8rem;color:var(--text-muted);overflow-wrap:anywhere">${[j.jobNo, j.desc, j.techName].filter(Boolean).map(escHtml).join(' · ')}</div>`
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🏗 Bay Management</div>
-            <div class="page-subtitle">บริหารช่องซ่อม ${BAYS.length} ช่อง · จัดคิวงานไม่ให้ล้น</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-secondary" id="add-bay-btn">+ เพิ่มช่องซ่อม</button>
-            <button class="btn btn-secondary" id="add-queue-btn">+ เพิ่มงานเข้าคิว</button>
-            <button class="btn btn-primary" id="assign-btn" ${free===0||QUEUE.length===0?'disabled':''}>+ จ่ายงานเข้าช่อง</button>
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">🏗 ช่องซ่อม</div><div class="page-subtitle">${queue.length ? `รอเข้าช่อง ${queue.length} คัน` : 'ไม่มีรถรอเข้าช่อง'}</div></div>
+          <div class="page-actions"><button class="btn btn-secondary" id="by-add">+ เพิ่มช่อง</button><button class="btn btn-primary" id="by-job">+ เปิดใบงาน</button></div>
+        </div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:16px">
+          ${kpi('ว่าง', `${free.length} ช่อง`, 'success')}${kpi('ใช้อยู่', `${busy} ช่อง`, 'primary')}${kpi('รอเข้าช่อง', `${queue.length} คัน`, 'warning')}
         </div>
-        </section>
-
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
-          ${statCard('🟢 ว่าง', free, 'var(--success)')}
-          ${statCard('🔵 กำลังซ่อม', busy, 'var(--primary)')}
-          ${statCard('⏳ คิวรอ', QUEUE.length, 'var(--warning)')}
-          ${statCard('📊 อัตราใช้ช่องซ่อม', util + '%', util > 80 ? 'var(--danger)' : 'var(--primary)')}
+        ${queue.length || !busy ? `<h2 style="font-size:0.95rem;font-weight:700;margin:0 0 10px">รอเข้าช่อง</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px">
+          ${queue.map(j => `<div class="card" style="padding:14px;display:flex;gap:10px;align-items:center"><div style="flex:1;min-width:0">${jobLine(j)}<div style="font-size:0.76rem;color:var(--text-muted)">${WORD[j.status]} · ${timeAgo(j.createdAt)}</div></div><button class="btn btn-sm btn-primary" data-in="${escHtml(j.id)}" style="flex:none">เข้าช่อง</button></div>`).join('') || '<div style="color:var(--text-muted);font-size:0.85rem">ใบงานที่รับรถแล้วจะขึ้นที่นี่เอง</div>'}
+        </div><div style="height:20px"></div>` : ''}
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:10px;">
+          ${bays.map(b => `<div class="card" style="padding:14px;--tone:var(--${b.jobs.length || b.old ? 'primary' : 'success'})">
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><b style="flex:1;min-width:0;overflow-wrap:anywhere">${escHtml(b.id)}</b>${b.type ? `<span style="font-size:0.75rem;color:var(--text-muted)">${escHtml(b.type)}</span>` : ''}
+              ${b.def && !b.jobs.length && !b.old ? `<button class="btn btn-xs btn-ghost" data-del="${escHtml(b.id)}" aria-label="ลบช่อง ${escHtml(b.id)}">🗑</button>` : ''}</div>
+            ${b.jobs.map(j => `${jobLine(j)}<div style="display:flex;gap:6px;align-items:center;margin:8px 0 4px;flex-wrap:wrap"><span class="badge badge-${TONE[j.status] || 'primary'}">${WORD[j.status]}</span><button class="btn btn-sm btn-primary" data-done="${escHtml(j.id)}">✅ เสร็จ</button><button class="btn btn-sm btn-secondary" data-wait="${escHtml(j.id)}">${j.status === 'waiting_parts' ? '🔧 ซ่อมต่อ' : '📦 รออะไหล่'}</button></div>`).join('')
+              || (b.old ? `<div style="font-weight:600">${escHtml(b.old.car || '')}</div><div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px">${[b.old.job, b.old.tech].filter(Boolean).map(escHtml).join(' · ')}</div><button class="btn btn-sm btn-primary" data-clear="${escHtml(b.id)}">✅ เสร็จ</button>`
+                : `<div style="font-size:0.85rem;color:var(--success)">ว่าง พร้อมรับรถ</div>`)}
+          </div>`).join('')}
         </div>
-
-        <div style="display:grid;grid-template-columns:2fr 1fr;gap:14px">
-          <div class="card" style="padding:14px">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">🏗 ผังช่องซ่อม</div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">
-              ${BAYS.map(b => bayCard(b)).join('')}
-            </div>
-          </div>
-          <div class="card" style="padding:14px;height:fit-content">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">⏳ คิวรอเข้าช่อง (${QUEUE.length})</div>
-            ${QUEUE.length === 0 ? '<div style="text-align:center;color:var(--text-muted);padding:20px;font-size:0.8rem">ไม่มีคิวรอ 🎉</div>' :
-              QUEUE.map(q => `
-                <div style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 11px;margin-bottom:8px">
-                  <div style="display:flex;justify-content:space-between;align-items:start;gap:6px">
-                    <div style="font-weight:700;font-size:0.8rem">${escHtml(q.job)} <span style="font-weight:400;color:var(--text-muted)">· ${escHtml(q.need)}</span></div>
-                    <button class="btn btn-xs btn-secondary del-queue-btn" data-id="${q.id}" title="ลบออกจากคิว" style="font-size:0.65rem;color:var(--danger);flex-shrink:0">🗑</button>
-                  </div>
-                  <div style="font-size:0.74rem;color:var(--text-muted)">${escHtml(q.car)}</div>
-                  <div style="font-size:0.72rem;color:var(--primary)">${escHtml(q.service)}</div>
-                </div>
-              `).join('')}
-          </div>
-        </div>
-      </div>
-    `
-
-    container.querySelectorAll('.bay-card').forEach(c => c.addEventListener('click', () => openBay(c.dataset.id)))
-    document.getElementById('assign-btn')?.addEventListener('click', openAssign)
-    document.getElementById('add-bay-btn')?.addEventListener('click', openAddBay)
-    document.getElementById('add-queue-btn')?.addEventListener('click', openAddQueue)
-    container.querySelectorAll('.del-queue-btn').forEach(b => b.addEventListener('click', async e => {
-      e.stopPropagation()
-      const q = QUEUE.find(x => x.id === b.dataset.id)
-      if (!q) return
-      const ok = await confirmDialog({ title: '🗑 ลบงานออกจากคิว', message: `ยืนยันลบงาน "${escHtml(q.job)}" ออกจากคิวหรือไม่?`, confirmText: 'ลบ', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('service_bay_queue', q.id)
-        showToast('🗑 ลบงานออกจากคิวแล้ว', 'success')
-        // ไม่ต้องเรียก reload เอง — watchDocs ด้านบนจะ push ข้อมูลใหม่ + render() ให้อัตโนมัติทันทีที่ Firestore อัปเดต
-      } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
-    }))
-  }
-
-  // เดิม 'service_bays' และ 'service_bay_queue' อ่าน/แก้ไขสถานะได้เท่านั้น ไม่มีทางเพิ่มช่องซ่อมใหม่หรือเพิ่ม
-  // งานเข้าคิวเลยจากในแอป (ต้องเข้า Firestore console ตรงหรือรอ seed data เก่า) ทำให้หน้านี้ใช้งานจริงไม่ได้เลย
-  // ถ้าไม่มีข้อมูลมาก่อน — เพิ่มฟอร์มให้ทั้งสองอย่าง
-  function openAddBay() {
-    openModal({
-      title: '➕ เพิ่มช่องซ่อม',
-      size: 'sm',
-      body: `
-        <div class="input-group" style="margin-bottom:10px">
-          <label class="input-label">ชื่อ/รหัสช่อง *</label>
-          <input class="input" id="nb-id" placeholder="เช่น A1, ช่อง6">
-        </div>
-        <div class="input-group">
-          <label class="input-label">ประเภทช่อง</label>
-          <input class="input" id="nb-type" placeholder="เช่น ช่องเปลี่ยนน้ำมันเครื่อง">
-        </div>`,
-      confirmText: '➕ เพิ่ม',
-      async onConfirm() {
-        const bayId = document.getElementById('nb-id')?.value?.trim()
-        if (!bayId) { showToast('❗ กรุณากรอกชื่อ/รหัสช่อง', 'error'); return false }
-        if (BAYS.some(b => b.id === bayId)) { showToast('❗ มีช่องนี้อยู่แล้ว', 'error'); return false }
-        const type = document.getElementById('nb-type')?.value?.trim() || 'ทั่วไป'
-        try {
-          // ใช้ setDocData (ไม่ใช่ createDoc) เพราะ query ของหน้านี้ทำ orderBy('id','asc') บน field 'id' จริง
-          // (ไม่ใช่ doc key อัตโนมัติ) — ต้องกำหนด id เองให้ตรงกับ doc key เพื่อให้ query เจอเอกสารนี้
-          await setDocData('service_bays', bayId, { id: bayId, type, status: 'free', job: '', car: '', tech: '', etaMin: 0 })
-          showToast(`✅ เพิ่มช่อง ${bayId} แล้ว`, 'success')
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  function openAddQueue() {
-    openModal({
-      title: '➕ เพิ่มงานเข้าคิว',
-      size: 'sm',
-      body: `<div style="display:grid;gap:10px">
-        <div class="input-group"><label class="input-label">ชื่องาน *</label><input class="input" id="nq-job" placeholder="เช่น เปลี่ยนยาง"></div>
-        <div class="input-group"><label class="input-label">รถ *</label><input class="input" id="nq-car" placeholder="ทะเบียน / รุ่นรถ"></div>
-        <div class="input-group"><label class="input-label">ประเภทบริการ</label><input class="input" id="nq-service" placeholder="เช่น ซ่อมทั่วไป"></div>
-        <div class="input-group"><label class="input-label">สิ่งที่ต้องใช้/รอ</label><input class="input" id="nq-need" placeholder="เช่น รออะไหล่"></div>
-      </div>`,
-      confirmText: '➕ เพิ่ม',
-      async onConfirm() {
-        const job = document.getElementById('nq-job')?.value?.trim()
-        const car = document.getElementById('nq-car')?.value?.trim()
-        if (!job || !car) { showToast('❗ กรุณากรอกชื่องานและรถ', 'error'); return false }
-        try {
-          await createDoc('service_bay_queue', {
-            job, car,
-            service: document.getElementById('nq-service')?.value?.trim() || '',
-            need: document.getElementById('nq-need')?.value?.trim() || '',
-          })
-          showToast(`✅ เพิ่ม "${job}" เข้าคิวแล้ว`, 'success')
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  function bayCard(b) {
-    const s = STATUS[b.status] || UNKNOWN_STATUS
-    return `
-      <div class="bay-card" data-id="${escHtml(b.id)}" style="border:2px solid ${s.color};border-radius:var(--radius-sm);padding:11px;cursor:pointer;background:var(--surface)">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <strong style="font-size:0.95rem">${escHtml(b.id)}</strong>
-          <span style="font-size:0.66rem;background:${s.color};color:#fff;padding:1px 7px;border-radius:10px">${s.label}</span>
-        </div>
-        <div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px">${escHtml(b.type)}</div>
-        ${b.job ? `
-          <div style="margin-top:7px;font-size:0.74rem">
-            <div style="font-weight:600">${escHtml(b.job)}</div>
-            <div style="color:var(--text-muted)">${escHtml(b.car)}</div>
-            <div style="color:var(--text-muted)">👷 ${escHtml(b.tech)}${b.etaMin?` · เหลือ ~${b.etaMin} น.`:''}</div>
-          </div>` : '<div style="margin-top:7px;font-size:0.74rem;color:var(--success)">พร้อมรับงาน</div>'}
       </div>`
+    const on = (k, fn) => container.querySelectorAll(`[data-${k}]`).forEach(b => b.addEventListener('click', () => fn(b.dataset[k], b)))
+    const job = id => jobs.find(j => j.id === id)
+    container.querySelector('#by-job').addEventListener('click', () => navigate('/service/jobs'))
+    container.querySelector('#by-add').addEventListener('click', addBay)
+    on('in', id => assign(job(id), free))
+    on('done', id => save(job(id), { status: 'done', ...statusStamp(job(id), 'done') }, 'ซ่อมเสร็จ ช่องว่างแล้ว'))
+    on('wait', id => save(job(id), { status: job(id).status === 'waiting_parts' ? 'inprogress' : 'waiting_parts' }, 'บันทึกแล้ว'))
+    on('clear', async id => { try { await updateDocData('service_bays', id, { status: 'free', job: '', car: '', tech: '', etaMin: 0 }) } catch { showToast('บันทึกไม่สำเร็จ', 'error') } })
+    on('del', async id => { if (await confirmDialog({ title: 'ลบช่องซ่อม', message: `ลบช่อง "${escHtml(id)}"?`, confirmText: 'ลบ', danger: true })) try { await softDelete('service_bays', id); showToast('ลบแล้ว', 'success') } catch { showToast('ลบไม่สำเร็จ', 'error') } })
   }
-
-  function openBay(id) {
-    const b = BAYS.find(x => x.id === id)
-    if (!b) return
-    const { el, close } = openModal({
-      title: `🏗 ช่อง ${escHtml(b.id)} · ${escHtml(b.type)}`,
-      size: 'sm',
-      body: `
-        <div class="input-group" style="margin-bottom:10px">
-          <label class="input-label">สถานะ</label>
-          <select class="input" id="bm-status">
-            ${keepOpt(b.status, Object.keys(STATUS))}${Object.entries(STATUS).map(([k, v]) => `<option value="${__escA(k)}" ${b.status===k?'selected':''}>${v.label}</option>`).join('')}
-          </select>
-        </div>
-        ${b.job ? `<div style="background:var(--surface-2);padding:10px 12px;border-radius:var(--radius-sm);font-size:0.78rem">
-          <div>งาน: <strong>${escHtml(b.job)}</strong></div>
-          <div>รถ: ${escHtml(b.car)}</div>
-          <div>ช่าง: ${escHtml(b.tech)}</div>
-        </div>` : '<div style="color:var(--text-muted);font-size:0.8rem">ช่องนี้ว่าง</div>'}
-        <div style="margin-top:12px;text-align:right"><button class="btn btn-xs btn-secondary" id="bm-del" style="color:var(--danger)">🗑 ลบช่องนี้</button></div>`,
-      confirmText: '💾 บันทึก',
-      async onConfirm() {
-        const ns = document.getElementById('bm-status').value
-        const patch = { status: ns }
-        if (ns === 'free') { patch.job = ''; patch.car = ''; patch.tech = ''; patch.etaMin = 0 }
-        try {
-          await updateDocData('service_bays', b.id, patch)
-          showToast(`อัปเดตช่อง ${b.id} → ${STATUS[ns].label}`, 'success')
-          // ไม่ต้องเรียก reload เอง — watchDocs ด้านบนจะ push ข้อมูลใหม่ + render() ให้อัตโนมัติทันทีที่ Firestore อัปเดต
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-    // ปุ่มลบแยกจาก footer ปกติของ openModal (ไม่ใช้ onConfirm เพราะการลบไม่ควรผูกกับปุ่ม "บันทึก" สถานะ)
-    el.querySelector('#bm-del')?.addEventListener('click', async () => {
-      const ok = await confirmDialog({ title: '🗑 ลบช่องซ่อม', message: `ยืนยันลบช่อง "${escHtml(b.id)}" ออกจากระบบหรือไม่?${b.job ? ' ⚠️ ช่องนี้มีงานอยู่ระหว่างซ่อม' : ''}`, confirmText: 'ลบ', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('service_bays', b.id)
-        showToast('🗑 ลบช่องซ่อมแล้ว', 'success')
-        close()
-      } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
-    })
+  async function save(j, patch, msg) {
+    try { await updateDocData('job_cards', j.id, patch); showToast('✅ ' + msg, 'success') } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
   }
-
-  function openAssign() {
+  function assign(j, free) {
+    if (!free.length) return showToast('ไม่มีช่องว่าง กดเสร็จที่ช่องที่ซ่อมเสร็จแล้วก่อน', 'warning')
     openModal({
-      title: '➕ จ่ายงานเข้าช่องซ่อม',
-      size: 'sm',
-      body: `
-        <div class="input-group" style="margin-bottom:10px">
-          <label class="input-label">งานในคิว</label>
-          <select class="input" id="bm-job">${QUEUE.map((q, i) => `<option value="${__escA(i)}">${escHtml(q.job)} · ${escHtml(q.car)} (${escHtml(q.need)})</option>`).join('')}</select>
-        </div>
-        <div class="input-group" style="margin-bottom:10px">
-          <label class="input-label">ช่องว่าง</label>
-          <select class="input" id="bm-bay">${BAYS.filter(b => b.status==='free').map(b => `<option value="${escHtml(b.id)}">${escHtml(b.id)} · ${escHtml(b.type)}</option>`).join('')}</select>
-        </div>
-        <div class="input-group">
-          <label class="input-label">ช่างผู้รับผิดชอบ</label>
-          <input class="input" id="bm-tech" placeholder="ชื่อช่าง">
-        </div>`,
-      confirmText: '✅ จ่ายงาน',
+      title: '🏗 เข้าช่องซ่อม', size: 'sm', confirmText: '🔧 เริ่มซ่อม',
+      body: `<div style="display:grid;gap:12px"><div><b>${escHtml(carText(j))}</b><div style="font-size:0.82rem;color:var(--text-muted)">${escHtml(j.desc || '')}</div></div>
+        ${field('ช่อง', `<select class="input" id="by-bay">${free.map(b => `<option value="${escHtml(b.id)}" ${b.id === j.bay ? 'selected' : ''}>${escHtml([b.id, b.type].filter(Boolean).join(' · '))}</option>`).join('')}</select>`)}
+        ${field('ช่าง *', `<input class="input" id="by-tech" list="by-techs" autocomplete="off" value="${escHtml(j.techName || '')}"><datalist id="by-techs">${techs.map(t => `<option value="${escHtml(t)}"></option>`).join('')}</datalist>`)}</div>`,
       async onConfirm() {
-        const qi = parseInt(document.getElementById('bm-job').value)
-        const bid = document.getElementById('bm-bay').value
-        const tech = document.getElementById('bm-tech').value.trim()
-        if (!tech) { showToast('❗ ระบุชื่อช่าง', 'error'); return false }
-        const q = QUEUE[qi]; const b = BAYS.find(x => x.id === bid)
-        if (!q || !b) { showToast('❗ ไม่พบข้อมูลงานหรือช่อง', 'error'); return false }
-        try {
-          await updateDocData('service_bays', b.id, { status: 'busy', job: q.job, car: q.car, tech, etaMin: 60 })
-          await softDelete('service_bay_queue', q.id)
-          showToast(`จ่าย ${q.job} เข้าช่อง ${bid} (${tech}) แล้ว`, 'success')
-          // ไม่ต้องเรียก reload เอง — watchDocs ด้านบนจะ push ข้อมูลใหม่ + render() ให้อัตโนมัติทันทีที่ Firestore อัปเดต
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
+        const bay = document.getElementById('by-bay').value, techName = document.getElementById('by-tech').value.trim()
+        if (!techName) { showToast('❗ ใส่ชื่อช่าง', 'error'); return false }
+        return save(j, { bay, techName, status: ['waiting', 'checkin'].includes(j.status) ? 'inprogress' : j.status }, `เข้า ${bay} แล้ว`)
+      },
+    })
+  }
+  function addBay() {
+    openModal({
+      title: '+ เพิ่มช่องซ่อม', size: 'sm', confirmText: '✅ เพิ่ม',
+      body: `<div style="display:grid;gap:12px">${field('ชื่อช่อง *', '<input class="input" id="by-id">')}${field('ใช้ทำอะไร', '<input class="input" id="by-type">')}${defs.length ? '' : '<div style="font-size:0.82rem;color:var(--text-muted)">พอเพิ่มช่องแรก รายชื่อช่องในใบงานจะใช้ช่องที่ตั้งเองแทนชุดเริ่มต้น</div>'}</div>`,
+      async onConfirm() {
+        const id = document.getElementById('by-id').value.trim().replace(/\//g, '-')
+        if (!id) { showToast('❗ ใส่ชื่อช่อง', 'error'); return false }
+        if (defs.some(b => b.id === id && !b.deleted)) { showToast('❗ มีช่องนี้แล้ว', 'error'); return false }
+        try { await setDocData('service_bays', id, { id, type: document.getElementById('by-type').value.trim(), status: 'free', job: '', car: '', tech: '', etaMin: 0, deleted: false }); showToast('✅ เพิ่มช่องแล้ว', 'success') } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+      },
     })
   }
 
-  function statCard(label, value, color) {
-    return `<div class="card" style="padding:14px 16px">
-      <div style="font-size:0.72rem;color:var(--text-muted)">${label}</div>
-      <div style="font-size:1.5rem;font-weight:900;color:${color};margin-top:2px">${value}</div>
-    </div>`
-  }
-
-  render() // แสดง skeleton "กำลังโหลด..." ทันทีระหว่างรอ snapshot แรกจาก watchDocs (bays + queue)
-
-  return function cleanupBayManagement() { unsubBays(); unsubQueue() }
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  return () => { offBays?.(); offJobs?.() }
 }

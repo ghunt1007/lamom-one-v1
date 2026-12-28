@@ -205,6 +205,7 @@ export const PAGE_COLLECTIONS = {
   "loaner_loans",
   "parts",
   "repair_estimates",
+  "service_bays",
   "service_reminders"
  ],
  "/service/parts": [
@@ -487,8 +488,12 @@ export const PAGE_COLLECTIONS = {
   "warranty_service_claims"
  ],
  "/dms/suppliers": [
+  "notes",
+  "parts",
+  "purchase_orders",
   "supplier_pos",
-  "suppliers"
+  "suppliers",
+  "vendors"
  ],
  "/dms/stockvalue": [
   "vehicles"
@@ -608,6 +613,7 @@ export const PAGE_COLLECTIONS = {
   "customer_feedback",
   "customer_reviews",
   "customers",
+  "employee_evaluations",
   "feedback_responses",
   "job_cards",
   "marketing_reviews",
@@ -793,6 +799,7 @@ export const PAGE_COLLECTIONS = {
   "charging_stations"
  ],
  "/dms/pricelist": [
+  "price_history",
   "stock",
   "vehicle_models",
   "vehicles"
@@ -803,7 +810,10 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/po": [
   "purchase_orders",
-  "staff"
+  "staff",
+  "supplier_pos",
+  "suppliers",
+  "vendors"
  ],
  "/ai/sales-coach": [],
  "/b2b/quotes": [
@@ -872,6 +882,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/ai/pricing": [
   "bookings",
+  "price_history",
   "vehicle_models",
   "vehicles"
  ],
@@ -1337,8 +1348,9 @@ export const PAGE_COLLECTIONS = {
   "special_editions"
  ],
  "/service/bay": [
-  "service_bay_queue",
-  "service_bays"
+  "job_cards",
+  "service_bays",
+  "staff"
  ],
  "/service/surveyor": [
   "surveyor_appointments"
@@ -1509,10 +1521,6 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/gov-docs": [
   "gov_docs"
- ],
- "/finance/vendor": [
-  "purchase_orders",
-  "vendors"
  ],
  "/analytics/seasonal": [],
  "/training/bot": [],

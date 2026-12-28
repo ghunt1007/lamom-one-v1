@@ -7,6 +7,8 @@ import { formatDate, formatCurrency, timeAgo, todayBangkok, dmy } from '../../ut
 import { statusStamp, jobTurnaround, slowJobs, daysText } from '../../utils/jobTurnaround.js'
 import { openLoanOfJob } from '../../utils/loanerFlow.js'
 import { nextServiceReminder } from '../../utils/nextService.js'
+import { normJobStatus } from '../../utils/jobStatus.js'
+import { DEFAULT_BAYS, bayNames } from '../../utils/bayBoard.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -36,8 +38,7 @@ const JOB_STATUS = {
 
 // (v1.0.2333) ข้อมูลที่ย้ายมา/นำเข้าบางส่วนเก็บสถานะเป็นคำอื่น (in_progress, pending, กำลังซ่อม …) → เดิมป้ายโชว์คำอังกฤษดิบ
 // และนับ/กรองไม่เจอ · แปลงตอนอ่านอย่างเดียว (ไม่เขียนกลับ) — กดเลื่อนขั้นเมื่อไรจะบันทึกเป็นคีย์มาตรฐานเอง
-const JOB_STATUS_ALIAS = { in_progress: 'inprogress', 'in-progress': 'inprogress', working: 'inprogress', 'กำลังซ่อม': 'inprogress', pending: 'waiting', received: 'checkin', 'checked_in': 'checkin', 'check-in': 'checkin', diagnosis: 'diagnosing', ready: 'done', open: 'waiting', 'รอรับรถ': 'waiting', 'รออะไหล่': 'waiting_parts', completed: 'done', complete: 'done', closed: 'done', 'เสร็จแล้ว': 'done', 'ส่งคืนแล้ว': 'delivered' }
-export function normJobStatus(s) { return JOB_STATUS[s] ? s : (JOB_STATUS_ALIAS[String(s || '').trim().toLowerCase()] || JOB_STATUS_ALIAS[String(s || '').trim()] || s) }
+export { normJobStatus }
 
 const JOB_TYPE = {
   warranty: '🛡 ซ่อมรับประกัน',
@@ -47,7 +48,7 @@ const JOB_TYPE = {
   recall: '📋 Recall',
 }
 
-const BAYS = ['เบย์ 1', 'เบย์ 2', 'เบย์ 3', 'เบย์ 4', 'เบย์ลิฟต์', 'เบย์ล้าง']
+let BAYS = DEFAULT_BAYS
 
 
 // (v1.0.459) หน้าลูกค้า (Customers.js) เขียน sessionStorage key นี้เป็น JSON {customerId, custName, phone}
@@ -95,6 +96,8 @@ export default async function JobCardsPage(container) {
     })
   }
   startWatchJobs()
+  // (v1.0.3288) รายชื่อช่องซ่อมตรงกับหน้าช่องซ่อม
+  listDocs('service_bays', [], 'id', 'asc', 200).then(r => { BAYS = bayNames(r) }).catch(() => {})
   const offCompanyFilter = on('activeCompanyFilter', startWatchJobs)
 
   function updateStats() {
@@ -376,7 +379,7 @@ export default async function JobCardsPage(container) {
             </div>
             <div class="input-group"><label class="input-label">เบย์</label>
               <select class="input" id="jf-bay">
-                ${keepOpt(existing?.bay, BAYS, existing)}${BAYS.map(b => `<option value="${__escA(b)}" ${existing?.bay===b?'selected':''}>${b}</option>`).join('')}
+                <option value="">ยังไม่เข้าช่อง</option>${keepOpt(existing?.bay, BAYS, existing)}${BAYS.map(b => `<option value="${__escA(b)}" ${existing?.bay===b?'selected':''}>${b}</option>`).join('')}
               </select>
             </div>
           </div>

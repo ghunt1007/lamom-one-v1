@@ -5,12 +5,13 @@
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { allOrders, vendorRows } from '../../utils/vendorBook.js'
 import { myName } from '../../utils/myName.js'
 
 
@@ -39,15 +40,18 @@ export default async function PurchaseOrderPage(container) {
   seedDemoData()
   const myRole = getState('role') || getState('user')?.role || 'staff'
   const canApprove = PO_APPROVE_ROLES.includes(myRole)
-  let orders = []
+  let orders = [], vendors = [], preset = new URLSearchParams(location.search).get('supplier') || ''
   let statusFilter = 'all'
   let loading = true
 
   async function loadData() {
     loading = true
-    try { orders = await listDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc', 200) } catch (e) { orders = [] }
+    // (v1.0.3288) ใบสั่งซื้อที่สร้างจากหน้าผู้จำหน่ายเดิมอยู่คนละที่ ไม่เคยขึ้นหน้านี้ · รวมไว้ด้วยกันแล้ว
+    const f = companyScopeFilters(), g = (c, ff, by, d, n) => listLive(c, ff, by, d, n).catch(() => [])
+    const [po, old, sup, ven] = await Promise.all([g('purchase_orders', f, 'requestDate', 'desc', 500), g('supplier_pos', [], 'date', 'desc', 500), g('suppliers', [], 'name', 'asc', 500), g('vendors', f, 'name', 'asc', 500)])
+    orders = allOrders(po, old); vendors = vendorRows({ suppliers: sup, vendors: ven, orders, year: todayBangkok().slice(0, 4) })
     loading = false
-    if (container.__routerGen === myGen) renderPage()
+    if (container.__routerGen === myGen) { renderPage(); if (preset) { const n = preset; preset = ''; openAddForm(n) } }
   }
 
   function renderPage() {
@@ -65,17 +69,17 @@ export default async function PurchaseOrderPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📋 Purchase Orders</div>
-            <div class="page-subtitle">ใบสั่งซื้อ — อนุมัติและติดตาม</div>
+            <div class="page-title">🛒 ใบสั่งซื้อ</div>
+            <div class="page-subtitle">ขอซื้อ อนุมัติ และติดตามจนรับของ</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-po-btn">+ สร้าง PO</button>
+            <button class="btn btn-primary" id="add-po-btn">+ ขอซื้อ</button>
           </div>
         </div>
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('📋 PO ทั้งหมด', orders.length, 'primary')}
+          ${kpi('📋 ใบสั่งซื้อทั้งหมด', orders.length, 'primary')}
           ${kpi('⏳ รออนุมัติ', pending + ' (' + formatCurrency(pendingAmount) + ')', pending > 0 ? 'warning' : 'secondary')}
           ${kpi('💰 มูลค่ารวม', formatCurrency(totalAmount), 'success')}
           ${kpi('🚚 กำลังจัดส่ง', orders.filter(o=>o.status==='ordered').length, 'primary')}
@@ -97,7 +101,7 @@ export default async function PurchaseOrderPage(container) {
                     <span style="font-size:1.1rem">${cat?.icon ?? ''}</span>
                     <div>
                       <div style="font-weight:600;font-size:0.87rem">${escHtml(o.title)}</div>
-                      <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(o.id)} · ${escHtml(o.supplier)} · ${timeAgo(o.requestDate)}</div>
+                      <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(o.supplier)} · ${timeAgo(o.requestDate)}</div>
                     </div>
                   </div>
                 </div>
@@ -107,7 +111,7 @@ export default async function PurchaseOrderPage(container) {
                 </div>
               </div>
               <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px">
-                📅 Expected: ${formatDate(o.expectedDate)}
+                📅 กำหนดรับ ${formatDate(o.expectedDate)}
                 ${o.approvedBy ? ` · ✓ ${escHtml(o.approvedBy)}` : ''}
               </div>
               <div style="display:flex;gap:6px">
@@ -118,13 +122,13 @@ export default async function PurchaseOrderPage(container) {
                 ${o.status === 'ordered' ? `<button class="btn btn-xs btn-success receive-btn" data-id="${o.id}">📦 รับแล้ว</button>` : ''}
               </div>
             </div>`
-          }).join('')}
+          }).join('') || '<div class="empty-state"><div class="empty-icon">🛒</div><div class="empty-title">ไม่มีใบสั่งซื้อในกลุ่มนี้</div></div>'}
         </div>
       </div>
     `
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
-    document.getElementById('add-po-btn')?.addEventListener('click', openAddForm)
+    document.getElementById('add-po-btn')?.addEventListener('click', () => openAddForm())
     container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => {
       const o = orders.find(x => x.id === b.dataset.id); if (o) openDetail(o)
     }))
@@ -132,11 +136,11 @@ export default async function PurchaseOrderPage(container) {
       const o = orders.find(x => x.id === b.dataset.id)
       if (!o) return
       if (!canApprove) { showToast('⛔ ไม่มีสิทธิ์อนุมัติ PO', 'error'); return }
-      const ok = await confirmDialog({ title: '✓ อนุมัติ PO', message: `ยืนยันอนุมัติ ${o.id} — ${escHtml(o.title)} มูลค่า ${formatCurrency(o.amount)}?`, confirmText: 'อนุมัติ' })
+      const ok = await confirmDialog({ title: '✓ อนุมัติ PO', message: `ยืนยันอนุมัติ ${escHtml(o.title)} มูลค่า ${formatCurrency(o.amount)}?`, confirmText: 'อนุมัติ' })
       if (!ok) return
       try {
-        await updateDocData('purchase_orders', o.id, { status: 'approved', approvedBy: myName() })
-        showToast(`✅ อนุมัติ ${o.id} แล้ว`, 'success')
+        await updateDocData(o._col, o.id, { status: 'approved', approvedBy: myName() })
+        showToast(`✅ อนุมัติแล้ว`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -144,11 +148,11 @@ export default async function PurchaseOrderPage(container) {
       const o = orders.find(x => x.id === b.dataset.id)
       if (!o) return
       if (!canApprove) { showToast('⛔ ไม่มีสิทธิ์ยกเลิก PO', 'error'); return }
-      const ok = await confirmDialog({ title: '✗ ยกเลิก PO', message: `ยืนยันยกเลิก ${o.id} — ${escHtml(o.title)}?`, confirmText: 'ยกเลิก', danger: true })
+      const ok = await confirmDialog({ title: '✗ ยกเลิก PO', message: `ยืนยันยกเลิก ${escHtml(o.title)}?`, confirmText: 'ยกเลิก', danger: true })
       if (!ok) return
       try {
-        await updateDocData('purchase_orders', o.id, { status: 'cancelled' })
-        showToast(`❌ ยกเลิก ${o.id}`, 'warning')
+        await updateDocData(o._col, o.id, { status: 'cancelled' })
+        showToast(`❌ ยกเลิกแล้ว`, 'warning')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -156,8 +160,8 @@ export default async function PurchaseOrderPage(container) {
       const o = orders.find(x => x.id === b.dataset.id)
       if (!o) return
       try {
-        await updateDocData('purchase_orders', o.id, { status: 'ordered' })
-        showToast(`📤 สั่งซื้อ ${o.id} แล้ว`, 'success')
+        await updateDocData(o._col, o.id, { status: 'ordered' })
+        showToast(`📤 บันทึกว่าสั่งซื้อแล้ว`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -165,8 +169,8 @@ export default async function PurchaseOrderPage(container) {
       const o = orders.find(x => x.id === b.dataset.id)
       if (!o) return
       try {
-        await updateDocData('purchase_orders', o.id, { status: 'received' })
-        showToast(`📦 รับสินค้า ${o.id} แล้ว`, 'success')
+        await updateDocData(o._col, o.id, { status: 'received' })
+        showToast(`📦 รับสินค้าแล้ว`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -176,7 +180,7 @@ export default async function PurchaseOrderPage(container) {
     const st = PO_STATUS[o.status]
     const cat = PO_CATS[o.cat]
     openModal({
-      title: `📋 ${o.id}`,
+      title: '🛒 ใบสั่งซื้อ',
       size: 'sm',
       body: `
         <div style="display:flex;gap:6px;margin-bottom:12px">
@@ -187,15 +191,15 @@ export default async function PurchaseOrderPage(container) {
         ${row('ผู้จัดหา', escHtml(o.supplier))}
         ${row('มูลค่า', formatCurrency(o.amount))}
         ${row('วันที่ขอ', timeAgo(o.requestDate))}
-        ${row('Expected', formatDate(o.expectedDate))}
+        ${row('กำหนดรับ', formatDate(o.expectedDate))}
         ${o.approvedBy ? row('อนุมัติโดย', escHtml(o.approvedBy)) : ''}
       `
     })
   }
 
-  function openAddForm() {
+  function openAddForm(supplierName = '') {
     openModal({
-      title: '+ สร้าง PO ใหม่',
+      title: '🛒 ขอซื้อ',
       size: 'md',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -203,7 +207,7 @@ export default async function PurchaseOrderPage(container) {
           <div class="input-group"><label class="input-label">ประเภท</label>
             <select class="input" id="po-cat">${Object.entries(PO_CATS).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
           </div>
-          <div class="input-group"><label class="input-label">ผู้จัดหา *</label><input class="input" id="po-supplier"></div>
+          <div class="input-group"><label class="input-label">ผู้จัดหา *</label><input class="input" id="po-supplier" list="po-vendors" autocomplete="off" value="${__escA(supplierName)}"><datalist id="po-vendors">${vendors.filter(v => v.status === 'active').map(v => `<option value="${__escA(v.name)}"></option>`).join('')}</datalist></div>
           <div class="input-group"><label class="input-label">มูลค่า (บาท) *</label><input type="number" class="input" id="po-amount"></div>
           <div class="input-group"><label class="input-label">กำหนดรับ</label><input type="date" class="input" id="po-date" value="${addDays(14)}"></div>
         </div>
@@ -212,6 +216,8 @@ export default async function PurchaseOrderPage(container) {
         const title = document.getElementById('po-title')?.value?.trim()
         const supplier = document.getElementById('po-supplier')?.value?.trim()
         const amount = +document.getElementById('po-amount')?.value || 0
+        if (!(amount > 0)) { showToast('❗ ใส่มูลค่า', 'error'); return false }
+        if (vendors.find(v => v.name === supplier)?.status === 'blacklist') { showToast('❗ ผู้ขายรายนี้ตั้งไว้ว่าไม่ซื้ออีก', 'error'); return false }
         if (!title || !supplier) { showToast('❗ กรุณากรอกข้อมูล', 'error'); return false }
         try {
           await createDoc('purchase_orders', {
@@ -221,9 +227,9 @@ export default async function PurchaseOrderPage(container) {
             expectedDate: document.getElementById('po-date')?.value||addDays(14),
             companyId: myEffectiveCompanyId(),
           })
-          showToast('✅ สร้าง PO แล้ว!', 'success')
+          showToast('✅ ส่งขอซื้อแล้ว รออนุมัติ', 'success')
           await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }
     })
   }
