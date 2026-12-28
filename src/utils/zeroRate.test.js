@@ -23,7 +23,7 @@ describe('ผ่อน 0% (v1.0.2825)', () => {
   it('a quote without a rate still gets the default', () => {
     const w = quoteToWizard({ ...q, rate: 0, monthlyPayment: 0 }, [])
     expect('interestRate' in w).toBe(false)
-    expect(quickBookingFields(w).interestRate).toBe(2.99)
+    expect(quickBookingFields(w).interestRate).toBe(0); expect(quickBookingFields(w).monthly).toBe(0)
     expect(quoteRate({ ...q, rate: 1.5 })).toBe(1.5)
     expect(bookingRate({ interestRate: 0, financeAmount: 0 })).toBe(null)
   })

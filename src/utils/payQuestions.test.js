@@ -41,7 +41,7 @@ describe('payAnswer', () => {
     expect(t).toContain('🧮 ราคา ฿899,000')
     expect(t).toContain('ดาวน์ 25% = ฿224,750 · ยอดจัด ฿674,250')
     expect(t).toContain('• 72 งวด → ฿10,932/เดือน')
-    expect(t).toContain('ดอกเบี้ยคงที่ 2.79% ต่อปี (ค่าเริ่มต้น')
+    expect(t).toContain('สมมติดอกเบี้ยคงที่ 2.79% ต่อปี (ร้านยังไม่ได้ตั้งเรทจริง')
   })
   it('shows a grid when down or months are not given', () => {
     const t = payAnswer(parsePaySpec('ผ่อน AION V เดือนละเท่าไหร่', vs))

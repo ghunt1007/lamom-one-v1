@@ -2,6 +2,8 @@
  * Quotation Compare — เปรียบเทียบใบเสนอราคาให้ลูกค้า
  * Route: /crm/quote-compare
  */
+import { pickShopRate } from '../../utils/shopRate.js'
+import { loadShopRates } from '../../utils/shopRateLoad.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -28,9 +30,11 @@ export default async function QuotationComparePage(container) {
   // ตอนนี้เซลส์ใส่ส่วนลดจริงเอง (บาท ค่าเริ่ม 0) และแก้ดอกเบี้ยได้ — จำค่าที่ใช้ล่าสุดไว้ในเครื่อง
   const ls = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return Number.isFinite(v) ? v : d } catch { return d } }
   let discount = 0
-  let FLAT_RATE = ls('qc_rate', 2.69)
+  let FLAT_RATE = ls('qc_rate', null) // (v1.0.3274) ไม่เคยใส่ = เรทที่ร้านตั้ง · ไม่มี = เว้นว่าง
+  if (FLAT_RATE === null) FLAT_RATE = pickShopRate({ ...(await loadShopRates()), programs: [] }, { months: 60, downPct: 20 })?.rate ?? null
   const net = v => Math.max(0, (v.price || 0) - discount)
 
+  const payText = v => FLAT_RATE == null ? '' : `${formatCurrency(monthly(Math.round(net(v) * (1 - downPct / 100))))}`
   function monthly(principal) {
     const interest = principal * (FLAT_RATE / 100) * (term / 12)
     return Math.round((principal + interest) / term)
@@ -38,8 +42,8 @@ export default async function QuotationComparePage(container) {
 
   function compareText(chosen, name) {
     return [`ใบเปรียบเทียบรุ่นรถสำหรับคุณ${stripTitle(name)}`,
-      ...chosen.map(v => `🚗 ${vehicleLabel(v)}\n   ราคา ${formatCurrency(net(v))}${discount > 0 ? ` (หักส่วนลด ${formatCurrency(discount)})` : ''}\n   ดาวน์ ${downPct}% ${formatCurrency(Math.round(net(v) * downPct / 100))} · ผ่อน ${term} งวด ประมาณ ${formatCurrency(monthly(Math.round(net(v) * (1 - downPct / 100))))}/เดือน`),
-      `(ค่างวดเป็นการประมาณ ดอกเบี้ย ${FLAT_RATE}% ต่อปี ยืนยันกับไฟแนนซ์อีกครั้ง)`].join('\n')
+      ...chosen.map(v => `🚗 ${vehicleLabel(v)}\n   ราคา ${formatCurrency(net(v))}${discount > 0 ? ` (หักส่วนลด ${formatCurrency(discount)})` : ''}\n   ดาวน์ ${downPct}% ${formatCurrency(Math.round(net(v) * downPct / 100))} ${FLAT_RATE == null ? '' : ` · ผ่อน ${term} งวด ประมาณ ${payText(v)}/เดือน`}`),
+      ...(FLAT_RATE == null ? [] : [`(ค่างวดเป็นการประมาณ ดอกเบี้ย ${FLAT_RATE}% ต่อปี ยืนยันกับไฟแนนซ์อีกครั้ง)`])].join('\n')
   }
 
   function vehicleLabel(v) {
@@ -103,7 +107,7 @@ export default async function QuotationComparePage(container) {
           <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;color:var(--text-muted)">ส่วนลด (บาท)
             <input class="input" id="qc-disc" type="number" min="0" step="1000" inputmode="numeric" value="${discount || ''}" placeholder="0" style="width:110px"></label>
           <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;color:var(--text-muted)">ดอกเบี้ย flat %
-            <input class="input" id="qc-rate" type="number" min="0" max="15" step="0.01" inputmode="decimal" value="${FLAT_RATE}" style="width:80px"></label>
+            <input class="input" id="qc-rate" type="number" min="0" max="15" step="0.01" inputmode="decimal" value="${FLAT_RATE ?? ''}" placeholder="ใส่" style="width:80px"></label>
         </div>
 
         <!-- Compare table -->
@@ -126,11 +130,11 @@ export default async function QuotationComparePage(container) {
                 ${specRow('💺 ที่นั่ง', chosen.map(v => (v.seats || '-') + ' ที่นั่ง'))}
                 ${specRow('🛡 การรับประกัน', chosen.map(v => v.warranty || '—'))}
                 ${specRow('💵 เงินดาวน์ ' + downPct + '%', chosen.map(v => formatCurrency(Math.round(net(v) * downPct / 100))))}
-                ${specRow('📅 ค่างวด ' + term + ' เดือน', chosen.map(v => `<strong style="color:var(--primary)">${formatCurrency(monthly(Math.round(net(v) * (1 - downPct / 100))))}</strong>/ด.`), true)}
+                ${specRow('📅 ค่างวด ' + term + ' เดือน', chosen.map(v => FLAT_RATE == null ? '<span style="color:var(--text-muted)">ใส่ดอกเบี้ยก่อน</span>' : `<strong style="color:var(--primary)">${payText(v)}</strong>/ด.`), true)}
               </tbody>
             </table>
           </div>
-          <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 ช่องไฮไลต์เขียว = ดีที่สุดในแถวนั้น · ดอกเบี้ย flat ${FLAT_RATE}% · ค่างวดเป็นการประมาณ ยืนยันดอกเบี้ยจริงกับไฟแนนซ์ก่อนเสนอลูกค้า</p>
+          <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 ช่องไฮไลต์เขียว = ดีที่สุดในแถวนั้น ${FLAT_RATE == null ? '' : `· ดอกเบี้ย flat ${FLAT_RATE}% `}· ค่างวดเป็นการประมาณ ยืนยันดอกเบี้ยจริงกับไฟแนนซ์ก่อนเสนอลูกค้า</p>
         `}
       </div>
     `
@@ -153,7 +157,7 @@ export default async function QuotationComparePage(container) {
     document.getElementById('down-slider')?.addEventListener('change', e => { downPct = parseInt(e.target.value); renderPage() })
     container.querySelectorAll('.term-btn').forEach(b => b.addEventListener('click', () => { term = parseInt(b.dataset.t); renderPage() }))
     document.getElementById('qc-disc')?.addEventListener('change', e => { discount = Math.max(0, parseFloat(e.target.value) || 0); renderPage() })
-    document.getElementById('qc-rate')?.addEventListener('change', e => { const r = parseFloat(e.target.value); if (Number.isFinite(r) && r >= 0 && r <= 15) { FLAT_RATE = r; try { localStorage.setItem('qc_rate', String(r)) } catch {} } renderPage() })
+    document.getElementById('qc-rate')?.addEventListener('change', e => { const r = parseFloat(e.target.value); if (e.target.value.trim() === '') { FLAT_RATE = null; try { localStorage.removeItem('qc_rate') } catch {} } else if (Number.isFinite(r) && r >= 0 && r <= 15) { FLAT_RATE = r; try { localStorage.setItem('qc_rate', String(r)) } catch {} } renderPage() })
     document.getElementById('send-btn')?.addEventListener('click', () => {
       // (v1.0.xxx) เดิมไม่อ่านช่องทางที่เลือกเลย แค่ toast สำเร็จหลอกๆทุกครั้ง — ตอนนี้อ่านช่องทางจริง:
       // "พิมพ์เอกสาร" เปิดหน้าต่างพิมพ์จริงผ่าน printDocument() (utils/print.js), "อีเมล" ส่งจริงผ่าน
@@ -178,7 +182,7 @@ export default async function QuotationComparePage(container) {
               `<p>ลูกค้า: ${esc(name)}</p>` +
               `<table style="width:100%;border-collapse:collapse;margin-top:10px">
                 <tr>${chosen.map(v => `<th style="border:1px solid #ccc;padding:6px;text-align:left">${esc(v.brand || '')} ${esc(v.model || '')}</th>`).join('')}</tr>
-                <tr>${chosen.map(v => `<td style="border:1px solid #ccc;padding:6px">${formatCurrency(net(v))} (ดาวน์ ${downPct}% / ${term} เดือน: ${formatCurrency(monthly(Math.round(net(v) * (1 - downPct / 100))))}/ด.)</td>`).join('')}</tr>
+                <tr>${chosen.map(v => `<td style="border:1px solid #ccc;padding:6px">${formatCurrency(net(v))} (ดาวน์ ${downPct}%${FLAT_RATE == null ? '' : ` / ${term} เดือน: ${payText(v)}/ด.`})</td>`).join('')}</tr>
               </table>` + docFooter()
             printDocument(html, { title: 'ใบเปรียบเทียบรุ่นรถ ' + name })
             showToast(`🖨️ เปิดหน้าต่างพิมพ์ใบเปรียบเทียบ ${chosen.length} รุ่นสำหรับ ${name} แล้ว`, 'success')

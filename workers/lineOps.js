@@ -31,7 +31,7 @@ import { bookingTargets, bookingListIntro, bookingListCommands } from '../src/ut
 import * as more from '../src/utils/moreAsk.js'
 import { pickVehicle } from '../src/utils/quoteCopy.js'
 import { carWanted } from '../src/utils/carWanted.js'
-import { AFFORD_PCT, DEFAULT_RATE } from '../src/utils/payQuestions.js'
+import { AFFORD_PCT } from '../src/utils/payQuestions.js'
 import * as oq from '../src/utils/opsQuestions.js'
 import * as hr from '../src/utils/hrAsk.js'
 import { custGroupAnswer } from '../src/utils/custGroupAsk.js'
@@ -220,7 +220,7 @@ export const LINE_OPS = {
   // (v1.0.2959)
   findraft: { cols: { finance_applications: null }, run: (d, o, today, { mine }) => more.finDraftAnswer(d.finance_applications.filter(a => !a.salesperson || mine(a, 'salesperson')), today) },
   finsent: { cols: { finance_applications: null }, run: (d, o, today, { mine }) => more.finSentAnswer(d.finance_applications.filter(a => !a.salesperson || mine(a, 'salesperson')), { day: o.day, today }) },
-  canafford: { cols: C, catalog: true, run: (d, o, today, { catalog }) => more.canAffordAnswer(d.customers, { no: o.no, priceOf: c => pickVehicle(catalog, carWanted(c))?.price, pct: AFFORD_PCT, rate: DEFAULT_RATE }) },
+  canafford: { cols: C, catalog: true, run: (d, o, today, { catalog }) => more.canAffordAnswer(d.customers, { no: o.no, priceOf: c => pickVehicle(catalog, carWanted(c))?.price, pct: AFFORD_PCT }) },
   usedcars: { cols: { used_cars: null }, run: (d, o, today) => more.usedCarsAnswer(d.used_cars, { today, month: !!o.month }) },
   commrule: { cols: { commission_rules: null, ...B }, run: (d, o, today) => more.commRuleAnswer(d.commission_rules, { units: o.units || 0, more: !!o.more, sold: o.more ? more.soldThisMonth(d.bookings, today) : null }) },
   referpay: { cols: { referrals: null, bookings: null }, run: d => more.referPayAnswer(d.referrals, d.bookings) },

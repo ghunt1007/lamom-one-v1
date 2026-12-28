@@ -140,9 +140,9 @@ const rateNote = (spec, months, down) => {
   if (hit.some(Boolean)) {
     const p = hit.filter(r => r && 'until' in r), low = p.length ? Math.max(...p.map(r => r.down)) : 0
     const src = p.length ? `ดอกเบี้ยต่ำสุดจากแคมเปญ${p.length < hit.filter(Boolean).length ? '/เรทที่ตั้งไว้' : 'ที่ใช้อยู่'} (${[...new Set(p.map(r => r.name))].slice(0, 3).join(', ')}${low ? ` · ดาวน์ ${low}% ขึ้นไป` : ''}${p.some(r => r.until) ? ` · ถึง ${shortDateTh(p.map(r => r.until).filter(Boolean).sort()[0])}` : ''}) ` : 'ดอกเบี้ยต่ำสุดจากเรทไฟแนนซ์ที่ตั้งไว้ '
-    return src + months.map((m, i) => `${m} งวด ${rateOf(spec, m, down)}%${hit[i] ? '' : '*'}`).join(' · ') + (hit.some(r => !r) ? ` (*ไม่มีเรท ใช้ ${DEFAULT_RATE}%)` : '')
+    return src + months.map((m, i) => `${m} งวด ${rateOf(spec, m, down)}%${hit[i] ? '' : '*'}`).join(' · ') + (hit.some(r => !r) ? ` (*ไม่มีเรท สมมติ ${DEFAULT_RATE}%)` : '')
   }
-  return `ดอกเบี้ยคงที่ ${DEFAULT_RATE}% ต่อปี`
+  return `สมมติดอกเบี้ยคงที่ ${DEFAULT_RATE}% ต่อปี`
 }
 
 export function payAnswer(spec) {
@@ -175,14 +175,14 @@ export function payAnswer(spec) {
     const m = spec.months || 60, a = flatMonthly(spec.price, downs[0], m, rateOf(spec, m, downs[0])), b = flatMonthly(spec.price, downs[downs.length - 1], m, rateOf(spec, m, downs[downs.length - 1]))
     lines.push(`⚖️ ดาวน์ ${downs[downs.length - 1]}% จ่ายก้อนแรกเพิ่ม ${baht(b.down - a.down)} แต่ผ่อนลดเดือนละ ${baht(a.monthly - b.monthly)} (${m} งวด)`)
   }
-  lines.push(`ℹ️ ประมาณการ ${rateNote(spec, monthsList, Math.max(...downs))}${spec.rate == null && !spec.real && !spec.prog ? ' (ค่าเริ่มต้น พิมพ์ "ดอก 2.5" เพื่อเปลี่ยน · ตั้งเรทจริงได้ที่หน้าคำนวณค่างวด)' : ''} · อัตราจริงขึ้นกับไฟแนนซ์อนุมัติ`)
+  lines.push(`ℹ️ ประมาณการ ${rateNote(spec, monthsList, Math.max(...downs))}${spec.rate == null && !spec.real && !spec.prog ? ' (ร้านยังไม่ได้ตั้งเรทจริง · พิมพ์ "ดอก 2.5" เพื่อเปลี่ยน · ตั้งเรทได้ที่หน้าคำนวณค่างวด)' : ''} · อัตราจริงขึ้นกับไฟแนนซ์อนุมัติ`)
   return lines.join('\n')
 }
 
 // (v1.0.2157) ค่าที่ใช้กับ 📺 โชว์ลูกค้า (showCustomer.modelShowCard)
 export function payShowArgs(spec) {
   const term = spec.months || 60
-  return { title: spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') : '', price: spec.price, downPct: spec.downPct ?? 20, term, rate: rateOf(spec, term, spec.downPct ?? 20) }
+  return { title: spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') : '', price: spec.price, downPct: spec.downPct ?? 20, term, rate: spec.rate ?? pickRate(spec, term, spec.downPct ?? 20)?.rate ?? null } // ไม่มีเรทจริง = ไม่โชว์ค่างวดให้ลูกค้า
 }
 
 // (v1.0.1057) ข้อความสำหรับส่งให้ลูกค้า (LINE/แชต) — ตัวเลขชุดเดียวกับคำตอบ ไม่มีคำแนะนำภายใน
@@ -191,7 +191,8 @@ export function payCustomerText(spec) {
   body[0] = `ตารางผ่อนเบื้องต้น ${spec.car ? spec.car.replace(' (รุ่นเริ่มต้น)', '') + ' ' : ''}${spec.loanOnly ? 'ยอดจัด' : 'ราคา'} ${spec.discount ? `${baht(spec.price + spec.discount)} ลด ${baht(spec.discount)} เหลือ ` : ''}${baht(spec.price)}`
   const months = spec.months ? [spec.months] : [48, 60, 72, 84]
   const rt = [...new Set(months.flatMap(m => (spec.wantMonthly ? [100] : spec.downs || (spec.downPct != null ? [spec.downPct] : spec.months ? [10, 15, 20, 25, 30] : [15, 20, 25])).map(d => rateOf(spec, m, d))))].sort((a, b) => a - b)
-  return [...body, `*ตัวเลขประมาณการ ดอกเบี้ย ${rt.length === 1 ? rt[0] + '%' : rt[0] + '–' + rt[rt.length - 1] + '%'} ต่อปี (คงที่) ค่างวดจริงขึ้นกับการอนุมัติของไฟแนนซ์`, 'สนใจนัดดูรถหรือทดลองขับ แจ้งได้เลย 🙏'].join('\n')
+  const guess = spec.rate == null && !spec.real && !spec.prog ? ' (อัตราสมมติ)' : ' (คงที่)'
+  return [...body, `*ตัวเลขประมาณการ ดอกเบี้ย ${rt.length === 1 ? rt[0] + '%' : rt[0] + '–' + rt[rt.length - 1] + '%'} ต่อปี${guess} ค่างวดจริงขึ้นกับการอนุมัติของไฟแนนซ์`, 'สนใจนัดดูรถหรือทดลองขับ แจ้งได้เลย 🙏'].join('\n')
 }
 
 // ปุ่มถามต่อ: ลองเงื่อนไขอื่นในแตะเดียว
@@ -254,7 +255,7 @@ export function affordLine(spec, income, debt = 0) {
 }
 
 // (v1.0.2098) ดอกเบี้ยที่ใช้คิดของ spec นี้ (สำหรับเปิดใบยื่นไฟแนนซ์จาก LINE)
-export const specRate = (spec, m, down) => rateOf(spec, m, down)
+export const realSpecRate = (spec, m, down) => spec.rate ?? pickRate(spec, m, down)?.rate ?? null // (v1.0.3274) ไม่มีเรทจริง = null
 
 // (v1.0.3218) "ค่างวดเท่าไหร่" (ไม่บอกรุ่น) → ตารางค่างวดทุกรุ่นในแคตตาล็อก ดาวน์ 25% 60 งวด (เดิมไม่ตอบ)
 export const isGenericPayAsk = q => /^(?:ค่างวด|ผ่อน|งวดละ)\s*(?:รถ)?\s*(?:เดือนละ|ต่อเดือน|งวดละ)?\s*(?:ประมาณ|ราวๆ?)?\s*(?:เท่าไหร่|เท่าไร|กี่บาท|ยังไง|เท่าไหร่บ้าง)\s*(?:ครับ|คะ|ค่ะ)?\s*[?？]*$/.test(String(q || '').trim())

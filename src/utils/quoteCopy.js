@@ -1,3 +1,4 @@
+import { flatPay } from './shopRate.js'
 import { findModels } from './modelQuestions.js'
 import { variantIn } from './variantPick.js'
 // (v1.0.2829) แก้ใบเสนอเดิม / ออกใบใหม่จากใบเดิม — ยกทุกช่องของใบเดิมมาใส่ฟอร์ม ไม่ต้องพิมพ์ใหม่
@@ -98,12 +99,12 @@ export function inheritQuote(rec, old, { cmd = {}, today = '', keepDiscount = fa
     if (!typedDown && num(old.downPayment) > 0) { out.downPayment = num(old.downPayment); kept.push('ดาวน์') }
     if (!cmd.months && num(old.term) > 0) {
       out.term = num(old.term); kept.push('งวด')
-      if (old.rate != null && old.rate !== '' && Number.isFinite(Number(old.rate)) && !promoOver) out.rate = Number(old.rate)
+      if (old.rate != null && old.rate !== '' && Number.isFinite(Number(old.rate)) && !promoOver && cmd.rate == null) out.rate = Number(old.rate)
     }
   }
   if (cmd.downPct != null) out.downPayment = Math.round(out.finalPrice * cmd.downPct / 100 / 1000) * 1000
   const loan = out.finalPrice - out.downPayment
   if (loan < 0) return { rec, kept: [] } // ตัวเลขเดิมใช้กับราคาใหม่ไม่ได้ → ใช้ค่าที่คำนวณปกติ
-  out.monthlyPayment = loan > 0 ? Math.round(loan * (1 + out.rate / 100 * out.term / 12) / out.term) : 0
+  out.monthlyPayment = flatPay(loan, out.rate, out.term)
   return { rec: out, kept }
 }

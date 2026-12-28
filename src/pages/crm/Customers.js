@@ -1,3 +1,5 @@
+import { pickShopRate, rateVal } from '../../utils/shopRate.js'
+import { loadShopRates } from '../../utils/shopRateLoad.js'
 import { programRates, bestProgramRate } from '../../utils/liveRates.js'
 import { carWanted } from '../../utils/carWanted.js'
 import { bookingCar, quoteFitsCar } from '../../utils/quickBooking.js'
@@ -113,7 +115,7 @@ function calcHtml(c) {
       <select class="input" id="wk-calc-v" style="font-size:0.76rem">${vs.map((v, i) => `<option value="${__escA(i)}" data-p="${v.price}" ${i === fit ? 'selected' : ''}>${escHtml(v.variant || v.model)} · ${Number(v.price).toLocaleString('en-US')}</option>`).join('')}</select>
       <select class="input" id="wk-calc-d" style="font-size:0.76rem">${opt([0, 10, 15, 20, 25, 30, 40], 20, x => `ดาวน์ ${x}%`)}</select>
       <select class="input" id="wk-calc-m" style="font-size:0.76rem">${opt([48, 60, 72, 84], 72, x => `${x} งวด`)}</select>
-      <label style="display:flex;align-items:center;gap:4px;font-size:0.72rem;white-space:nowrap">ดอก <input class="input" id="wk-calc-r" type="number" step="0.01" value="2.79" style="width:72px;font-size:0.76rem" title="ดอกเบี้ยต่อปี (flat)"> %/ปี</label>
+      <label style="display:flex;align-items:center;gap:4px;font-size:0.72rem;white-space:nowrap">ดอก <input class="input" id="wk-calc-r" type="number" step="0.01" min="0" placeholder="?" value="" style="width:72px;font-size:0.76rem" title="ดอกเบี้ยต่อปี (flat)"> %/ปี</label>
     </div>
     <div id="wk-calc-out" style="margin-top:6px"></div>
   </div>`
@@ -135,6 +137,7 @@ function bindCalc(root, c) {
   const run = () => {
     const sel = $('wk-calc-v').selectedOptions[0]
     const price = Number(sel?.dataset.p) || 0
+    if (rateVal($('wk-calc-r').value) === null) { $('wk-calc-out').innerHTML = `<div style="color:var(--text-muted)">ดาวน์ ${Math.round(price * $('wk-calc-d').value / 100).toLocaleString('en-US')} บาท · ใส่ดอกเบี้ยเพื่อดูค่างวด</div>`; return }
     const r = flatMonthly(price, $('wk-calc-d').value, $('wk-calc-m').value, $('wk-calc-r').value)
     const txt = `${sel?.textContent.split(' · ')[0] || ''} ราคา ${price.toLocaleString('en-US')} บาท\nดาวน์ ${$('wk-calc-d').value}% (${r.down.toLocaleString('en-US')} บาท) ผ่อน ${$('wk-calc-m').value} งวด\nประมาณเดือนละ ${r.monthly.toLocaleString('en-US')} บาท (ดอกเบี้ย ${$('wk-calc-r').value}% ต่อปี)\n*ตัวเลขเบื้องต้น อัตราจริงขึ้นกับการอนุมัติของไฟแนนซ์`
     $('wk-calc-out').innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><div>ยอดจัด ${r.loan.toLocaleString('en-US')} · <b style="font-size:1rem;color:var(--primary)">≈ ${r.monthly.toLocaleString('en-US')} บาท/เดือน</b></div><span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-secondary btn-xs" id="wk-calc-show" title="หันจอให้ลูกค้าดูค่างวดตัวใหญ่">📺 โชว์ลูกค้า</button><button type="button" class="btn btn-secondary btn-xs" id="wk-calc-copy">📋 คัดลอกส่งลูกค้า</button>${lineSendBtnHtml(c, 'wk-calc-line')}</span></div>`
@@ -150,8 +153,19 @@ function bindCalc(root, c) {
     })
     $('wk-calc-line')?.addEventListener('click', e => sendLineFromDetail(c, txt, e.currentTarget))
   }
+  // (v1.0.3274) ดอกเบี้ยเริ่มจากเรทที่ร้านตั้งไว้ (แคมเปญของรุ่นนี้ทับทีหลังใน fillPromos) · ไม่มี = เว้นว่าง ไม่ใส่ 2.79 ให้เอง
+  let banks = null, typed = false
+  const fitShop = () => {
+    if (!banks) return
+    const r = pickShopRate({ banks }, { months: Number($('wk-calc-m').value) })
+    if (r) $('wk-calc-r').dataset.shop = r.rate; else delete $('wk-calc-r').dataset.shop
+    if (!typed && !$('wk-calc-r').dataset.camp) $('wk-calc-r').value = r?.rate ?? ''
+  }
+  $('wk-calc-r').addEventListener('input', e => { if (e.isTrusted) typed = true })
+  $('wk-calc-m').addEventListener('input', fitShop)
   ;['wk-calc-v', 'wk-calc-d', 'wk-calc-m', 'wk-calc-r'].forEach(id => $(id).addEventListener('input', run))
   run()
+  loadShopRates().then(r => { banks = r.banks; if (box.isConnected) { fitShop(); run() } }).catch(() => {})
 }
 
 // 🎁 แคมเปญที่ลูกค้าได้วันนี้สำหรับรุ่นที่สนใจ (โหลดครั้งเดียวต่อ 10 นาที) — เซลส์ตอบลูกค้าได้ทันทีไม่ต้องเปิดหน้าแคมเปญ
@@ -185,6 +199,7 @@ async function fillPromos(root, c) {
   box.dataset.lines = JSON.stringify(r.lines)
   const rate = root.querySelector('#wk-calc-r')
   if (r.s.bestRate && rate) {
+    rate.dataset.camp = '1'
     rate.value = r.s.bestRate.rate
     const m = root.querySelector('#wk-calc-m'), d = root.querySelector('#wk-calc-d')
     if (m && [...m.options].some(o => +o.value === r.s.bestRate.months)) m.value = r.s.bestRate.months
@@ -195,7 +210,7 @@ async function fillPromos(root, c) {
     rate.addEventListener('input', e => { if (e.isTrusted) typed = true })
     ;[m, d].forEach(x => x?.addEventListener('input', () => {
       if (typed) return
-      rate.value = bestProgramRate(programRates(r.list, { today: todayBangkok() }), m.value, d.value)?.rate ?? 2.79
+      rate.value = bestProgramRate(programRates(r.list, { today: todayBangkok() }), m.value, d.value)?.rate ?? rate.dataset.shop ?? ''
       rate.dispatchEvent(new Event('input'))
     }))
   }

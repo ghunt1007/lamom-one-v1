@@ -7,7 +7,7 @@ const baht = n => '฿' + Math.round(Number(n) || 0).toLocaleString('en-US')
 
 // (v1.0.2155) ตารางดาวน์ → ค่างวด (ดอกเบี้ยคงที่ flat แบบเดียวกับหน้าคำนวณค่างวด) — ลูกค้าถามบ่อยสุด "ดาวน์เท่านี้ผ่อนเท่าไหร่"
 export function downOptions(price, rate, term, current = null, downs = [10, 15, 20, 25, 30]) {
-  const P = Number(price) || 0, r = Number(rate), n = Number(term)
+  const P = Number(price) || 0, r = rate == null || rate === '' ? NaN : Number(rate), n = Number(term)
   if (!P || !(r >= 0) || !n) return []
   const list = [...new Set([...downs, ...(current != null && current >= 0 && current < 100 ? [Math.round(current)] : [])])].sort((a, b) => a - b)
   return list.map(d => {
@@ -82,7 +82,7 @@ export function modelShowCard({ title = '', customerName = '', price = 0, downPc
 }
 
 // (v1.0.2167) เทียบหลายรุ่นในจอเดียว — ราคา + ค่างวดที่ดาวน์/งวดเดียวกัน (ลูกค้าลังเลระหว่าง 2–4 รุ่น)
-export function compareShowCard(cars = [], { downPct = 20, term = 72, rate = 2.79, customerName = '' } = {}) {
+export function compareShowCard(cars = [], { downPct = 20, term = 72, rate = null, customerName = '' } = {}) {
   const list = (cars || []).filter(c => c && Number(c.price) > 0)
   const pay = c => downOptions(c.price, rate, term, downPct).find(o => o.current)
   const cheapest = Math.min(...list.map(c => pay(c)?.pay || Infinity))
@@ -91,7 +91,7 @@ export function compareShowCard(cars = [], { downPct = 20, term = 72, rate = 2.7
     sub: customerName ? `สำหรับคุณ${String(customerName).replace(/^คุณ\s*/, '')}` : '',
     big: null,
     rows: list.map(c => [c.title, baht(c.price)]),
-    table: list.length ? { title: `ผ่อนต่อเดือน (ดาวน์ ${downPct}% · ${term} งวด · ดอกเบี้ย ${rate}%)`, rows: list.map(c => { const o = pay(c); return [`${c.title} (ดาวน์ ${baht(o?.down)})`, baht(o?.pay) + '/ด.', o?.pay === cheapest && list.length > 1 ? 'cur' : ''] }) } : null,
+    table: list.length && pay(list[0]) ? { title: `ผ่อนต่อเดือน (ดาวน์ ${downPct}% · ${term} งวด · ดอกเบี้ย ${rate}%)`, rows: list.map(c => { const o = pay(c); return [`${c.title} (ดาวน์ ${baht(o?.down)})`, baht(o?.pay) + '/ด.', o?.pay === cheapest && list.length > 1 ? 'cur' : ''] }) } : null,
     note: 'ตัวเลขเบื้องต้น อัตราจริงขึ้นกับการอนุมัติของไฟแนนซ์ · โปรเป็นไปตามเงื่อนไขบริษัท',
   }
 }
