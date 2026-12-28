@@ -6,7 +6,7 @@ import { formatDate, todayBangkok } from '../../utils/format.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
 import { escHtml as esc } from '../../utils/escape.js'
@@ -53,7 +53,7 @@ export default async function SopManagementPage(container) {
 
   async function loadData() {
     loading = true
-    try { sops = await listDocs('sop_documents', [], 'updatedDate', 'desc', 300) } catch (e) { sops = [] }
+    try { sops = await listLive('sop_documents', [], 'updatedDate', 'desc', 300) } catch (e) { sops = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

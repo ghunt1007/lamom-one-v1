@@ -7,7 +7,7 @@ import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { openRecord } from '../../utils/recordForm.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { carOf } from '../../utils/carLabel.js'
@@ -38,7 +38,7 @@ export default async function UsedCarPage(container) {
 
   async function loadData() {
     loading = true
-    try { usedCars = await listDocs('used_cars', [], 'date', 'desc', 200) } catch (e) { usedCars = [] }
+    try { usedCars = await listLive('used_cars', [], 'date', 'desc', 200) } catch (e) { usedCars = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }

@@ -44,7 +44,7 @@ async function loadRealBookEntries() {
 }
 
 async function listAllDocsSafe() {
-  try { return await listDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc', 300) } catch (e) { return [] }
+  try { return await listLive('purchase_orders', companyScopeFilters(), 'requestDate', 'desc', 300) } catch (e) { return [] }
 }
 
 export default async function BankReconciliationPage(container) {

@@ -6,7 +6,7 @@ import { formatDate, timeAgo } from '../../utils/format.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { db } from '../../core/firebase.js'
 import { doc, updateDoc, arrayUnion } from 'firebase/firestore'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -57,9 +57,9 @@ export default async function AnnouncementsPage(container) {
 
   async function loadData() {
     loading = true
-    try { anns = await listDocs('announcements_hr', [], 'time', 'desc', 200) } catch (e) { anns = [] }
+    try { anns = await listLive('announcements_hr', [], 'time', 'desc', 200) } catch (e) { anns = [] }
     try { allUsers = await listDocs('users', [], 'createdAt', 'desc', 500) } catch (e) { allUsers = [] }
-    try { companiesList = await listDocs('org_companies', [], 'name', 'asc', 50) } catch (e) { companiesList = [] }
+    try { companiesList = await listLive('org_companies', [], 'name', 'asc', 50) } catch (e) { companiesList = [] }
     anns = anns.filter(isInScope)
     // readBy เดิมตั้ง 0 ไว้ตอนสร้างแล้วไม่มีจุดไหนเพิ่มค่าเลยตลอดกาล ("อ่านแล้ว 0/X" ค้างตลอดไป) —
     // แก้ให้นับจริงจาก readByUids (ผู้ใช้ที่เปิดหน้านี้แล้วเห็นประกาศ = อ่านแล้ว) ใช้ arrayUnion กันแย่งเขียนทับกัน

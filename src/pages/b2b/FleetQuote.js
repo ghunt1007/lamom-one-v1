@@ -6,13 +6,14 @@ import { modelOptionsHtml, modelStartPrice } from '../../utils/modelOptions.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
 import { corpQuoteText, printCorpQuote } from '../../utils/corpQuote.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { delBtn, bindDel } from '../../utils/recordForm.js'
 
 // ป้องกัน XSS — หมายเหตุ (note) เป็นข้อความที่ผู้ใช้พิมพ์เอง ต้อง escape ก่อนแสดงผลเสมอ
 
@@ -37,7 +38,7 @@ export default async function FleetQuotePage(container) {
 
   async function loadData() {
     loading = true
-    try { quotes = await listDocs('fleet_quotes', [], 'created', 'desc', 500) } catch (e) { quotes = [] }
+    try { quotes = await listLive('fleet_quotes', [], 'created', 'desc', 500) } catch (e) { quotes = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -107,6 +108,7 @@ export default async function FleetQuotePage(container) {
                 <button class="btn btn-xs btn-secondary print-btn" data-id="${q.id}">🖨 พิมพ์ / PDF</button>
                 <button class="btn btn-xs btn-secondary copy-btn" data-id="${q.id}">📋 ข้อความ</button>
                 <button class="btn btn-xs btn-secondary edit-btn" data-id="${q.id}">✏️ แก้ไข</button>
+                ${q.status !== 'approved' ? delBtn(q.id) : ''}
               </div>
             </div>`
           }).join('')}
@@ -114,6 +116,7 @@ export default async function FleetQuotePage(container) {
       </div>
     `
 
+    bindDel(container, { col: 'fleet_quotes', nameOf: r => r.company || r.quoteNo || 'ใบเสนอราคา' }, quotes, loadData)
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     const setStatus = async (id, status, msg, type) => {
       try {

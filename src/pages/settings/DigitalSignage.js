@@ -174,7 +174,7 @@ export default async function DigitalSignagePage(container) {
       n++; clearTimeout(t); t = setTimeout(next, slideSecs(s) * 1000)
     }
     const poll = setInterval(load, RELOAD_MS)
-    const stopWatch = watchDocs('signage_slides', [], 'title', 'asc', 200, rows => { raw.slides = rows })
+    const stopWatch = watchDocs('signage_slides', [], 'title', 'asc', 200, rows => { raw.slides = rows.filter(s => !s.deleted) })
     const wake = () => { try { navigator.wakeLock?.request('screen').then(l => { lock = l }).catch(() => {}) } catch { /* จอดับตามเครื่องตั้งไว้ */ } }
     const seen = () => { if (document.visibilityState === 'visible') wake() }
     const full = () => el.requestFullscreen?.().catch?.(() => {})

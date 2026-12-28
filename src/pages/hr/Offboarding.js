@@ -6,7 +6,7 @@ import { openHandover } from '../../utils/handoverModal.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { exitPay, EXIT_TYPES } from '../../utils/severance.js'
 import { loadLeavePolicy } from '../../utils/leaveForm.js'
 import { formatCurrency } from '../../utils/format.js'
@@ -15,6 +15,7 @@ import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { isManagerRole } from '../../utils/managerRole.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 // ป้องกัน XSS — เหตุผลลาออก (reason) เป็นข้อความที่ผู้ใช้พิมพ์เอง ต้อง escape ก่อนแสดงผลเสมอ
 
@@ -31,6 +32,18 @@ const OFFBOARD_TASKS = [
   { id: 'T10', cat: '🤝 ส่งมอบงาน', task: 'Exit interview — เก็บ feedback' },
 ]
 
+const LEAVER_FORM = {
+  icon: '👋', editText: 'แก้ข้อมูลพนักงานลาออก', col: 'offboarding_staff', nameOf: r => r.name,
+  fields: [
+    { key: 'name', label: 'ชื่อพนักงาน', required: true },
+    { key: 'role', label: 'ตำแหน่ง' },
+    { key: 'dept', label: 'แผนก' },
+    { key: 'lastDay', label: 'วันทำงานวันสุดท้าย', type: 'date', required: true },
+    { key: 'successor', label: 'ผู้รับช่วงงาน' },
+    { key: 'reason', label: 'เหตุผล', wide: true },
+  ],
+}
+
 export default async function OffboardingPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -42,7 +55,7 @@ export default async function OffboardingPage(container) {
 
   async function loadData() {
     loading = true
-    try { list = await listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200) } catch (e) { list = [] }
+    try { list = await listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200) } catch (e) { list = [] }
     // (v1.0.3008) ข้อมูลคิดเงินตอนออก (อ่านไม่ได้ตามสิทธิ์ = ไม่โชว์ยอดเงิน)
     const [st, sal, lv, pol] = await Promise.all([
       listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500).catch(() => []),
@@ -138,6 +151,7 @@ export default async function OffboardingPage(container) {
                 <div style="font-weight:700;font-size:1rem">${esc(o.name)}</div>
                 <div style="font-size:0.73rem;color:var(--text-muted)">${esc(o.role)} · ${esc(o.dept)} · วันสุดท้าย ${formatDate(o.lastDay)}</div>
                 <div style="font-size:0.73rem;color:var(--text-muted)">📌 เหตุผล: ${esc(o.reason)} · 🤝 ผู้รับช่วง: ${esc(o.successor)}</div>
+                <div style="margin-top:6px">${editBtn(o.id)}</div>
               </div>
               <div style="font-size:1.5rem;font-weight:900;color:var(--${pct===100?'success':'warning'})">${pct}%</div>
             </div>
@@ -154,12 +168,13 @@ export default async function OffboardingPage(container) {
                 `).join('')}
               </div>
             `).join('')}
-            ${pct === 100 ? '<div style="padding:10px;background:var(--success)11;border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success);text-align:center">✅ Offboarding ครบถ้วน — ปิดเคสได้</div>' : ''}
+            ${pct === 100 ? '<div style="padding:10px;background:var(--success)11;border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success);text-align:center">✅ ทำครบทุกข้อแล้ว ปิดเรื่องได้</div>' : ''}
           </div>` : ''}
         </div>
       </div>
     `
 
+    bindEdit(container, LEAVER_FORM, list, loadData)
     container.querySelectorAll('.ob-exit').forEach(sl => sl.addEventListener('change', async () => {
       const x = list.find(z => z.id === sl.dataset.oid); if (!x) return
       try { await updateDocData('offboarding_staff', x.id, { exitType: sl.value }); x.exitType = sl.value; renderPage() } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -218,7 +233,7 @@ export default async function OffboardingPage(container) {
               companyId: myEffectiveCompanyId(),
             })
             selected = newId
-            showToast('👋 เริ่ม Offboarding แล้ว', 'primary'); await loadData()
+            showToast('👋 เริ่มขั้นตอนลาออกแล้ว', 'primary'); await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         }
       })

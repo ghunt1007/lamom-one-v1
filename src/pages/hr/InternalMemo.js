@@ -67,7 +67,7 @@ export default async function InternalMemoPage(container) {
     loading = true
     try { memos = await listLive('internal_memos', [], 'time', 'desc', 200) } catch (e) { memos = [] }
     try { allUsers = await listDocs('users', [], 'createdAt', 'desc', 500) } catch (e) { allUsers = [] }
-    try { companiesList = await listDocs('org_companies', [], 'name', 'asc', 50) } catch (e) { companiesList = [] }
+    try { companiesList = await listLive('org_companies', [], 'name', 'asc', 50) } catch (e) { companiesList = [] }
     memos = memos.filter(isInScope)
     const myUid = getState('user')?.uid || ''
     memos.forEach(m => {

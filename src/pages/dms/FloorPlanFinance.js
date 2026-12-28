@@ -12,6 +12,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { carOf } from '../../utils/carLabel.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 // (v1.0.951) เดิมวงเงิน ฿50 ล้าน @ 6.5% เป็นตัวเลขตายตัวในโค้ด (ไม่ใช่วงเงินจริงของบริษัท) ตอนนี้ตั้งเองได้
 // เก็บใน floor_plan/settings-<companyId> (kind:'settings', drawDate '9999-12-31' ให้ติดอันดับแรกของ query เสมอ)
@@ -26,6 +27,19 @@ export function splitFloorPlanDocs(docs) {
 
 function daysHeld(u) { return Math.round((new Date() - new Date(u.drawDate)) / 86400000) }
 function interestAccrued(u) { return Math.round(u.principal * (FP_RATE / 100) * daysHeld(u) / 365) }
+
+const DRAW_FORM = {
+  icon: '🏦', editText: 'แก้รายการเบิกวงเงิน', col: 'floor_plan', nameOf: r => r.model,
+  // วันที่เบิกอยู่บนรถในสต็อกด้วย — แก้หรือลบแล้วต้องตามกัน
+  after: (r, data) => r.vehicleId && data?.drawDate && updateDocData('vehicles', r.vehicleId, { floorPlanCutDate: data.drawDate }),
+  afterDelete: r => r.vehicleId && updateDocData('vehicles', r.vehicleId, { floorPlanCutDate: '' }),
+  fields: [
+    { key: 'model', label: 'รุ่นรถ', required: true },
+    { key: 'vin', label: 'เลขตัวถัง' },
+    { key: 'principal', label: 'ยอดที่เบิก (บาท)', type: 'number', required: true },
+    { key: 'drawDate', label: 'วันที่เบิก', type: 'date', required: true },
+  ],
+}
 
 export default async function FloorPlanFinancePage(container) {
   const myGen = container.__routerGen
@@ -134,6 +148,7 @@ export default async function FloorPlanFinancePage(container) {
                   <td style="padding:8px 10px;text-align:right;font-size:0.72rem;color:var(--text-muted)">${u.status==='active' && FP_RATE != null ? formatCurrency(perDay) : '—'}</td>
                   <td style="padding:8px 14px;text-align:right">
                     ${u.status === 'active' ? `<button class="btn btn-xs btn-success payoff-btn" data-id="${u.id}">💵 ขายแล้ว — ปิดยอด</button>` : '<span class="badge badge-success" style="font-size:0.6rem">✅ ปิดแล้ว</span>'}
+                    ${u.status === 'active' ? editBtn(u.id) : ''}
                   </td>
                 </tr>`
               }).join('')}
@@ -145,6 +160,7 @@ export default async function FloorPlanFinancePage(container) {
       </div>
     `
 
+    bindEdit(container, DRAW_FORM, units, loadData)
     container.querySelectorAll('.payoff-btn').forEach(b => b.addEventListener('click', () => {
       const u = units.find(x => x.id === b.dataset.id)
       if (u) openModal({

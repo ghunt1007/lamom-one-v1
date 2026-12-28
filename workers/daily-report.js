@@ -184,6 +184,7 @@ import { parseGiftCmd, giftText } from '../src/utils/giftForm.js'
 import { parseServiceSet, serviceSetPlan, serviceSetText } from '../src/utils/serviceSet.js'
 import { parseSelfRemind, remindTask, remindWhen, parseTaskDone, openTasksLike } from '../src/utils/selfRemind.js'
 import { howtoAsk, howtoText } from '../src/utils/saleHowto.js'
+import { appHowto } from '../src/utils/appHowto.js'
 import { postCheckAsk, checkPost, postCheckReply } from '../src/utils/postCheck.js'
 import { docHelpText } from '../src/utils/docHelp.js'
 import { askedBy, askedQuestion, offerQuestion, offerMissing } from '../src/utils/askedBy.js'
@@ -1887,7 +1888,7 @@ async function handleLineWebhook(request, env, cors) {
             const programs = await runQuery(env, accessToken, 'sales_programs', null, null, 1000)
             reply = clipLine(postCheckReply(checkPost({ text: cmd.text, date: todayBangkok(), programs, vehicles: await lineCatalog(env, accessToken) }), todayBangkok()))
           }
-          else if (cmd.type === 'howto') reply = cmd.what.startsWith('doc:') ? docHelpText(cmd.what.slice(4)) : howtoText(cmd.what)
+          else if (cmd.type === 'howto') reply = cmd.what.startsWith('doc:') ? docHelpText(cmd.what.slice(4)) : howtoText(cmd.what) + (appHowto(cmd.what)?.go && env.ALLOWED_ORIGIN ? `\n\n👉 ${env.ALLOWED_ORIGIN}${appHowto(cmd.what).go.path}` : '')
           else if (cmd.type === 'shoploc') { const s = await shopInfo(env, accessToken, fetch); reply = shopLocationText({ ...s, map: mapLink(s) }) }
           else if (cmd.type === 'newcust') reply = clipLine(newCustText((await runQuery(env, accessToken, 'customers', 'createdAt', 'DESCENDING', 500, ['firstName', 'lastName', 'phone', 'assignedTo', 'interestedModel', 'interestedVariant', 'createdAt', 'lastContactAt', 'isLost', 'deleted'])).filter(c => own(c) || !String(c.assignedTo || '').trim()), todayBangkok(), cmd.back))
           else if (cmd.type === 'budget') {

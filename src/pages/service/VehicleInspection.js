@@ -3,13 +3,14 @@ import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { carOf } from '../../utils/carLabel.js'
 import { printInspection } from '../../utils/inspectionDoc.js'
+import { delBtn, bindDel } from '../../utils/recordForm.js'
 
 const INSPECTION_TYPES = {
   pdi:       { label: 'Pre-Delivery (PDI)', icon: '🚗', color: 'primary' },
@@ -70,7 +71,7 @@ export default async function VehicleInspectionPage(container) {
   async function loadData() {
     loading = true
     try {
-      const rows = await listDocs('vehicle_inspections', companyScopeFilters(), 'date', 'desc', 500)
+      const rows = await listLive('vehicle_inspections', companyScopeFilters(), 'date', 'desc', 500)
       inspections = rows.map(ins => ({ ...ins, items: ins.items || buildDefaultItems() }))
     } catch (e) { inspections = [] }
     loading = false
@@ -150,6 +151,7 @@ export default async function VehicleInspectionPage(container) {
       exportToExcel(inspections.map(i => ({ ID: i.id, ประเภท: INSPECTION_TYPES[i.type]?.label, รถ: `${i.brand} ${i.model}`, VIN: i.vin, ลูกค้า: i.customerName, ช่าง: i.techName, วันที่: i.date, เลขไมล์: i.mileage, สถานะ: INS_STATUS[i.status]?.label, ผล: i.overallResult === 'pass' ? 'ผ่าน' : i.overallResult === 'fail' ? 'ไม่ผ่าน' : '-' })), 'inspections')
       showToast('📥 Export แล้ว!', 'success')
     })
+    bindDel(container, { col: 'vehicle_inspections', nameOf: r => `${r.vehiclePlate} ${r.model || ''}`.trim() }, inspections, loadData)
     document.querySelectorAll('.open-ins-btn').forEach(b => b.addEventListener('click', () => { const ins = inspections.find(x => x.id === b.dataset.id); if (ins) openChecklist(ins) }))
     document.querySelectorAll('.start-ins-btn').forEach(b => b.addEventListener('click', async () => {
       const ins = inspections.find(x => x.id === b.dataset.id)
@@ -192,7 +194,8 @@ export default async function VehicleInspectionPage(container) {
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;margin-left:12px">
           ${ins.status === 'pending' ? `<button class="btn btn-sm btn-primary start-ins-btn" data-id="${ins.id}">▶ เริ่มตรวจ</button>` : ''}
-          <button class="btn btn-sm btn-secondary open-ins-btn" data-id="${ins.id}">${ins.status === 'inprog' ? '📝 ตรวจต่อ' : '🔍 ดู Checklist'}</button>
+          <button class="btn btn-sm btn-secondary open-ins-btn" data-id="${ins.id}">${ins.status === 'inprog' ? '📝 ตรวจต่อ' : '🔍 ดูรายการตรวจ'}</button>
+          ${ins.status === 'pending' ? delBtn(ins.id) : ''}
         </div>
       </div>
     </div>`

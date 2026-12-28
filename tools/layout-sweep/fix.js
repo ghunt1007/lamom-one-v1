@@ -136,5 +136,11 @@ globalThis.__FIX = {
   parts: [['ผ้าเบรกหน้า', 6, 800, 1200], ['กรองแอร์', 12, 100, 250], ['น้ำยาหล่อเย็น', 0, 90, 0]].map(([name, qty, unitCost, unitPrice], k) => ({ id: 'pt' + k, sku: 'SKU-' + k, name, qty, minQty: 2, unitCost, unitPrice, unit: 'ชิ้น', category: 'อื่นๆ', createdAt: d(-200 + k * 90) })),
   parts_orders: [{ id: 'po1', supplier: 'ร้านทดสอบ', status: 'ordered', createdDate: d(-5).slice(0, 10), expectedDate: d(2).slice(0, 10), total: 1100, items: [{ partNo: '', name: 'กรองแอร์', qty: 5, unit: 'ชิ้น', unitCost: 100, received: 0 }, { partNo: '', name: 'ใบปัดน้ำฝน', qty: 2, unit: 'ชิ้น', unitCost: 300, received: 0 }] }],
   comm_logs: customers.slice(0, 40).flatMap((c, k) => [{ id: 'cl' + k, customerId: c.id, type: k % 2 ? 'line' : 'call', note: k % 2 ? 'ส่งรูปรถ + ค่างวดแล้ว' : 'ไม่รับสาย', createdBy: 'วิภา', createdAt: d(-1) }, { id: 'clb' + k, customerId: c.id, type: 'call', note: 'ไม่รับสาย', createdBy: 'วิภา', createdAt: d(-3) }]),
-
+  floor_plan: [{ id: 'fp1', model: 'DEEPAL S07 รุ่นทดสอบ', vin: 'TESTVIN0000000001', principal: 900000, drawDate: d(-20).slice(0, 10), status: 'active', sold: false }],
+  event_visitors: [{ id: 'ev1', name: 'ผู้เยี่ยมชมทดสอบ', phone: '0810000001', model: 'DEEPAL S05', interest: 'hot', staff: 'กมล', time: ago(0) }],
+  referrals: [{ id: 'rf1', referrer: 'ผู้แนะนำทดสอบ', referrerPhone: '0810000002', referee: 'เพื่อนทดสอบ', refereePhone: '0810000003', model: 'DEEPAL S07', status: 'pending', reward: 0, submitDate: ago(2) }],
+  referrers: [{ id: 'rr1', name: 'ผู้แนะนำทดสอบ', phone: '0810000002', code: 'TEST01', clicks: 0, leads: 0, sales: 0, commission: 0, paid: 0, createdAt: d(-3).slice(0, 10) }],
+  vehicle_inspections: [{ id: 'vi1', type: 'pdi', vehiclePlate: '1กก 1234', model: 'DEEPAL S07', date: d(0).slice(0, 10), status: 'pending', mileage: 10, items: [] }],
+  fleet_quotes: [{ id: 'fq1', quoteNo: 'FQ-1', company: 'บริษัททดสอบ', contact: 'กมล', status: 'draft', created: d(-1).slice(0, 10), items: [] }],
+  test_drive_certs: [{ id: 'tc1', customer: 'ลูกค้าทดสอบ', phone: '0810000004', model: 'DEEPAL S07', plate: 'รอกำหนด', date: d(0).slice(0, 10), time: '10:00', km: 0, staff: 'กมล', fuel: '100%', damage: 'ไม่มี', signed: false }],
 }

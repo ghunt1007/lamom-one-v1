@@ -662,6 +662,7 @@ export const PAGE_COLLECTIONS = {
  "/insurance/renewal": [
   "insurance_policies",
   "insurance_renewals",
+  "notes",
   "policy_renewals"
  ],
  "/training/courses": [
@@ -1267,7 +1268,8 @@ export const PAGE_COLLECTIONS = {
  ],
  "/marketing/event-checkin": [
   "event_visitors",
-  "marketing_events"
+  "marketing_events",
+  "staff"
  ],
  "/finance/charging-cost": [
   "charging_sessions",

@@ -14,7 +14,7 @@
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, listLive } from '../../core/db.js'
 import { getInsurers } from '../../data/masterData.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
@@ -42,7 +42,7 @@ export default async function InsuranceComparePage(container) {
   async function loadData() {
     loading = true
     try { rateCards = await listDocs('insurance_rate_cards', [], 'insurer', 'asc', 100) } catch { rateCards = [] }
-    offers = await listDocs('insurance_proposals', [], 'createdAt', 'desc', 1000).catch(() => [])
+    offers = await listLive('insurance_proposals', [], 'createdAt', 'desc', 1000).catch(() => [])
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

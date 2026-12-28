@@ -1,6 +1,6 @@
 // (v1.0.2428) 🎆 สรุปทั้งปี — ส่งมอบ/จอง/ถอน ทั้งปี เทียบปีก่อน · เดือนที่ขายดีสุด · อันดับเซลส์ รุ่น สี
 // Route: /analytics/year-summary (?y=YYYY) · ตัวเลขจาก utils/yearSummary.js (สูตรเดียวกับหน้าภาพรวม) · ปุ่มคัดลอกส่งกลุ่มทีม
-import { listDocs, readDoc } from '../../core/db.js'
+import { listDocs, readDoc, listLive } from '../../core/db.js'
 import { targetFor, SALES_TARGETS_COLLECTION } from '../../utils/salesTargets.js'
 import { navigate } from '../../core/router.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
@@ -136,10 +136,10 @@ export default async function YearSummaryPage(container) {
       if (!(y in hrCache)) {
         const [staff, off, pay, ot, lv] = await Promise.all([
           listDocs('staff', companyScopeFilters(), 'startDate', 'asc', 1000),
-          listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 500).catch(() => []),
+          listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 500).catch(() => []),
           listDocs('payroll_records', [['month', '>=', `${y}-01`], ['month', '<=', `${y}-12`]], 'month', 'asc', 3000),
-          listDocs('overtime_records', companyScopeFilters(), 'date', 'desc', 3000).catch(() => []),
-          listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
+          listLive('overtime_records', companyScopeFilters(), 'date', 'desc', 3000).catch(() => []),
+          listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
         ])
         hrCache[y] = hrYearSummary({ staff, offboarding: off, payroll: pay, overtime: ot, leaves: lv, year: y })
       }
