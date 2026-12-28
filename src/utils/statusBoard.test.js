@@ -66,3 +66,12 @@ describe('statusCounts / pickPrevCounts (v1.0.1393)', () => {
     expect(pickPrevCounts([], '2026-11-20')).toBeNull()
   })
 })
+
+import { awaitingHandover } from './dashStats.js'
+describe('การ์ดค้างส่งมอบ = แถบค้างอยู่ตอนนี้ (v1.0.3252)', () => {
+  it('นับตัดตัวเลขรอส่งมอบด้วยเหมือนกัน', () => {
+    const rows = [{ status: 'รอรถ' }, { status: 'ตัดตัวเลขรอส่งมอบ' }, { status: 'ส่งมอบแล้ว' }, { status: 'ถอนจอง' }, { status: 'รอส่งมอบ', deleted: true }]
+    expect(awaitingHandover(rows).length).toBe(2)
+    expect(statusBoard(rows.filter(b => !b.deleted), ['2026-12'], { today: '2026-12-28' }).summary.pending).toBe(2)
+  })
+})

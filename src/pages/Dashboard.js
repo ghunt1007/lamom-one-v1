@@ -14,7 +14,7 @@ import { DELIVERED_STATUSES as DELIVERED_ST } from '../utils/deliveryIncome.js'
 import { businessFacts } from '../utils/bizFacts.js'
 import { SOURCE_INFO, normSource } from '../utils/sourcePerformance.js'
 import { cancelledMonth } from '../utils/bookingStatus.js'
-import { monthStats, openBookings, isCancelled, isDelivered, stockSince, pctChange, sparkPath, rangeStats, statRows, periodMonths, prevPeriodAnchor, periodLabel, shiftYm, pipelineStages, salesBoard } from '../utils/dashStats.js'
+import { monthStats, openBookings, awaitingHandover, isCancelled, isDelivered, stockSince, pctChange, sparkPath, rangeStats, statRows, periodMonths, prevPeriodAnchor, periodLabel, shiftYm, pipelineStages, salesBoard } from '../utils/dashStats.js'
 import { exportToExcel } from '../utils/importExport.js'
 import { DASH_SECTIONS, loadDashLayout, saveDashLayout, applyDashLayout, moveSection, normalizeLayout } from '../utils/dashLayout.js'
 import { openModal } from '../utils/modal.js'
@@ -969,7 +969,7 @@ export default async function DashboardPage(container) {
       const ttl = document.getElementById('hero-period')
       if (ttl) ttl.innerHTML = `${periodLabel(selectedMonth, period)}<small>เทียบ ${cmp}</small>`
       const cur = rangeStats(bookings, curMonths()), prev = rangeStats(bookings, cmpMonths(), upTo)
-      const open = openBookings(bookings)
+      const open = awaitingHandover(bookings)
       const delta = (c, p) => {
         const pct = pctChange(c, p)
         if (pct == null) return c ? `<span class="dash-delta up">ใหม่</span>` : `<span class="dash-delta flat">—</span>`
