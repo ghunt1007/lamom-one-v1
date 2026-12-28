@@ -503,10 +503,12 @@ export async function getSalesData() {
   if (bookings.some(needsCost)) { try { bookings = withStockCost(bookings, await listAllDocs('vehicles', companyScopeFilters(), 'createdAt', 'desc')) } catch { /* ใช้ค่าประมาณเหมือนเดิม */ } }
   return salesRowsFromBookings(bookings)
 }
+/** (v1.0.3257) ยอดขายจริง = เฉพาะคันที่ส่งมอบ/ตัดตัวเลขแล้ว (date = วันที่ขายได้) */
+export const getSoldData = async () => soldRows(await getSalesData())
 
 // (v1.0.1159) แปลงใบจอง → แถวยอดขายกลาง (ฟังก์ชันล้วน ทดสอบได้)
 // (v1.0.1664) ย้ายไป utils/salesRows.js (ให้ LINE worker ใช้สูตรเดียวกันได้)
-import { salesRowsFromBookings, needsCost, withStockCost } from '../utils/salesRows.js'
+import { salesRowsFromBookings, soldRows, needsCost, withStockCost } from '../utils/salesRows.js'
 
 // (v1.0.2834) แถวจากฐานข้อมูล → ข้อมูลที่หน้าใช้ (ลูกค้าที่ขั้นขายถูกเขียนผิดจากหน้า Lifecycle รุ่นก่อน ซ่อมให้ตอนอ่าน)
 const toRow = (colName, d) => { const r = { id: d.id, ...d.data() }; return colName === 'customers' ? healStage(r) : r }

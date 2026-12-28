@@ -4,9 +4,9 @@
  */
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData } from '../../core/db.js'
+import { getSoldData } from '../../core/db.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { saleCost } from '../../utils/saleCost.js'
+import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
 
 const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 
@@ -23,6 +23,7 @@ export default async function MonthlyTrendPage(container) {
   // ทุกปีคำนวณจากใบจองจริง (เดิมมีปี 2023/2024 เป็นตัวเลขตัวอย่าง และยอดจริงของปีอื่นนอกจากปีนี้ถูกทิ้ง)
   const blankYear = () => ({ sales: Array(12).fill(0), revenue: Array(12).fill(0), service: Array(12).fill(0), gross: Array(12).fill(0) })
   let liveData = {}
+  let costNote = ''
   let year = Number(todayBangkok().slice(0, 4))
   let metric = 'sales'
   let compareYear = true
@@ -30,13 +31,14 @@ export default async function MonthlyTrendPage(container) {
   let liveYear = null
 
   try {
-    const sales = await getSalesData().catch(() => [])
+    const sales = await getSoldData().catch(() => [])
     if (container.__routerGen !== myGen) return
-    if (sales.length >= 2) {
+    if (sales.length >= 1) {
       liveYear = year
+      costNote = costEstimateNote(sales)
       liveData[year] = blankYear()
       sales.forEach(s => {
-        const ds = String(s.bookingDate || s.date || '').slice(0, 10)
+        const ds = String(s.date || '').slice(0, 10)
         if (!/^\d{4}-\d{2}/.test(ds)) return
         const y = Number(ds.slice(0, 4)), mo = Number(ds.slice(5, 7)) - 1
         if (mo < 0 || mo > 11) return
@@ -83,8 +85,11 @@ export default async function MonthlyTrendPage(container) {
     const spanNote = span > 0 && span < 12 ? `เทียบ ${MONTHS[0]}${span > 1 ? '–' + MONTHS[span - 1] : ''} ปีก่อน` : ''
     const future = i => year > nowY || (year === nowY && i > nowM)
     const doneN = year < nowY ? 12 : year === nowY ? nowM : 0
-    const past = values.slice(0, doneN)
-    const minIdx = past.length ? past.indexOf(Math.min(...past)) : -1
+    // (v1.0.3257) ปีแรกที่ใช้ระบบ: เริ่มนับจากเดือนแรกที่มียอด — เดือนก่อนหน้านั้นคือยังไม่มีข้อมูล ไม่ใช่ขายได้ต่ำสุด
+    const hasOlder = Object.keys(liveData).some(y => Number(y) < year && liveData[y].sales.some(v => v > 0))
+    const first = hasOlder ? 0 : values.findIndex(v => v > 0)
+    const past = first < 0 ? [] : values.slice(first, doneN)
+    const minIdx = past.length ? first + past.indexOf(Math.min(...past)) : -1
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -92,7 +97,7 @@ export default async function MonthlyTrendPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📈 แนวโน้มรายเดือน</div>
-            <div class="page-subtitle">แนวโน้มรายเดือน — เปรียบเทียบปีต่อปี${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}${autoPrev && year === nowY - 1 ? `<br><span style="font-size:0.75rem">ปี ${nowY + 543} ยังไม่มียอด — แสดงปี ${year + 543} ก่อน</span>` : ''}</div>
+            <div class="page-subtitle">แนวโน้มรายเดือน — เปรียบเทียบปีต่อปี${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}${autoPrev && year === nowY - 1 ? `<br><span style="font-size:0.75rem">ปี ${nowY + 543} ยังไม่มียอด — แสดงปี ${year + 543} ก่อน</span>` : ''}</div>${metric === 'gross' ? costNote : ''}
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary btn-xs" id="prev-yr">◀ ${year-1+543}</button>

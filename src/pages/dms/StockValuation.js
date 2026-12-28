@@ -62,6 +62,8 @@ export default async function StockValuationPage(container) {
 
   let branches = [...new Set(stock.map(s => s.branch))]
 
+  // (v1.0.3257) รถระหว่างขนส่งยังไม่ถึงร้าน ไม่มีอายุสต็อก (เดิมนับเป็นรถค้าง 90+ วันด้วย)
+  const ageOf = s => s.status === 'transit' ? null : getAge(s.stockDate)
   function getAge(stockDate) {
     return Math.round((Date.now() - new Date(stockDate)) / 86400000)
   }
@@ -73,7 +75,7 @@ export default async function StockValuationPage(container) {
       if (branchFilter !== 'all' && s.branch !== branchFilter) return false
       return true
     }).sort((a, b) => {
-      if (sortBy === 'daysInStock') return getAge(b.stockDate) - getAge(a.stockDate)
+      if (sortBy === 'daysInStock') return (ageOf(b) ?? -1) - (ageOf(a) ?? -1)
       if (sortBy === 'cost') return b.cost - a.cost
       if (sortBy === 'margin') return marginOf(b) - marginOf(a)
       return 0
@@ -85,8 +87,8 @@ export default async function StockValuationPage(container) {
     const totalCost = list.reduce((a, s) => a + s.cost, 0)
     const totalList = list.reduce((a, s) => a + s.listPrice, 0)
     const totalMargin = sumMargin(list)
-    const avgAge = list.length ? Math.round(list.reduce((a, s) => a + getAge(s.stockDate), 0) / list.length) : 0
-    const aged90 = list.filter(s => getAge(s.stockDate) >= 90).length
+    const avgAge = (ages => ages.length ? Math.round(ages.reduce((a, n) => a + n, 0) / ages.length) : 0)(list.map(ageOf).filter(n => n != null))
+    const aged90 = list.filter(s => ageOf(s) >= 90).length
 
     // By brand summary
     const byBrand = {}
@@ -161,7 +163,7 @@ export default async function StockValuationPage(container) {
       exportToExcel(list.map(s => ({
         ID: s.id, แบรนด์: s.brand, รุ่น: s.model, Variant: s.variant, สี: s.color, VIN: s.vin,
         ต้นทุน: s.cost, ราคาขาย: s.listPrice, Margin: hasBoth(s) ? s.listPrice - s.cost : '', 'Margin%': s.cost > 0 && s.listPrice > 0 ? (((s.listPrice - s.cost) / s.cost) * 100).toFixed(1) + '%' : '-',
-        วันที่รับ: s.stockDate, วันในสต็อก: getAge(s.stockDate), สาขา: s.branch, สถานะ: STATUS_MAP[s.status]?.label
+        วันที่รับ: s.stockDate, วันในสต็อก: ageOf(s) ?? '', สาขา: s.branch, สถานะ: STATUS_MAP[s.status]?.label
       })), 'stock_valuation')
       showToast('📥 Export แล้ว!', 'success')
     })
@@ -183,7 +185,7 @@ export default async function StockValuationPage(container) {
               const margin = s.listPrice - s.cost
               const hasPrice = s.cost > 0 && s.listPrice > 0
               const marginPct = hasPrice ? (margin / s.cost * 100).toFixed(1) + '%' : '-'
-              const age = getAge(s.stockDate)
+              const age = ageOf(s)
               const st = STATUS_MAP[s.status] || STATUS_MAP.available
               const ageColor = age >= 90 ? 'var(--danger)' : age >= 60 ? 'var(--warning)' : 'var(--text-muted)'
               return `<tr>
@@ -202,7 +204,7 @@ export default async function StockValuationPage(container) {
                 <td class="text-right" style="font-size:0.83rem;color:var(--success);font-weight:600">${hasPrice ? formatCurrency(margin) : '-'}</td>
                 <td class="text-right" style="font-size:0.83rem;color:var(--success)">${marginPct}</td>
                 <td>
-                  <div style="font-size:0.85rem;font-weight:700;color:${ageColor}">${age} วัน</div>
+                  <div style="font-size:0.85rem;font-weight:700;color:${ageColor}">${age == null ? 'ยังไม่ถึงร้าน' : age + ' วัน'}</div>
                   <div style="font-size:0.68rem;color:var(--text-muted)">${formatDate(s.stockDate)}</div>
                 </td>
                 <td><span class="badge badge-${st.color}">${st.label}</span></td>
@@ -229,7 +231,8 @@ export default async function StockValuationPage(container) {
     // Age buckets
     const buckets = { '0-30 วัน': 0, '31-60 วัน': 0, '61-90 วัน': 0, '90+ วัน': 0 }
     list.forEach(s => {
-      const age = getAge(s.stockDate)
+      const age = ageOf(s)
+      if (age == null) return
       if (age <= 30) buckets['0-30 วัน']++
       else if (age <= 60) buckets['31-60 วัน']++
       else if (age <= 90) buckets['61-90 วัน']++

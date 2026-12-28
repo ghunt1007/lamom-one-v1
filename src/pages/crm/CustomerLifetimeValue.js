@@ -6,7 +6,7 @@ import { mineRows } from '../../utils/sellerView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData } from '../../core/db.js'
+import { getSoldData } from '../../core/db.js'
 import { openModal } from '../../utils/modal.js'
 import { escHtml } from '../../utils/escape.js'
 import { copyText } from '../../utils/copyText.js'
@@ -43,9 +43,9 @@ export default async function CustomerLifetimeValuePage(container) {
   let sort = 'clv'
 
   try {
-    const sales = await mineRows(getSalesData().catch(() => []), 'salesName')
+    const sales = await mineRows(getSoldData().catch(() => []), 'salesName')
     if (container.__routerGen !== myGen) return
-    if (sales.length >= 2) {
+    if (sales.length >= 1) {
       const byName = {}
       for (const s of sales) {
         const name = s.customerName || s.custName || ''

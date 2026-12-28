@@ -57,7 +57,7 @@ export default async function VatReportPage(container) {
     const out = []
     const inp = []
     try {
-      const sales = await getSalesData()
+      const sales = (await getSalesData()).filter(s => s.delivered) // (v1.0.3257) ออกใบกำกับเมื่อส่งมอบ — ตรงกับหน้าภาษีและคำตอบ VAT ของ LAMI
       sales.forEach(s => {
         const d = (s.date || '').slice(0, 10)
         if (!d) return

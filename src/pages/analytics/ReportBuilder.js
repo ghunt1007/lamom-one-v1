@@ -3,7 +3,7 @@
  * Route: /analytics/report-builder
  */
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, getSalesData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, getSoldData } from '../../core/db.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml as esc } from '../../utils/escape.js'
@@ -92,7 +92,7 @@ export default async function ReportBuilderPage(container) {
         return null
       }}))
     } else if (primaryGroup === 'ยอดขาย') {
-      const sales = await getSalesData()
+      const sales = await getSoldData()
       const bySales = {}
       sales.forEach(s => { const k = s.salesName || 'ไม่ระบุ'; (bySales[k] = bySales[k] || []).push(s) })
       entities = Object.entries(bySales).map(([name, list]) => ({ key: name, get: (f) => {

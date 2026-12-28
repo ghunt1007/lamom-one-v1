@@ -6,7 +6,7 @@ import { carOf } from '../../utils/carLabel.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData, listDocs, listAllDocs, createDoc, softDelete } from '../../core/db.js'
+import { getSoldData, listDocs, listAllDocs, createDoc, softDelete } from '../../core/db.js'
 import { OCCUPATIONS } from '../../utils/financeMatch.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { rfmSegments, RFM_RULES } from '../../utils/rfm.js'
@@ -70,7 +70,7 @@ export default async function CustomerSegmentationPage(container) {
   let sales = []
 
   try {
-    sales = await getSalesData().catch(() => [])
+    sales = await getSoldData().catch(() => [])
     if (container.__routerGen !== myGen) return
     if (sales.length) {
       // แบ่งกลุ่มจากประวัติซื้อจริง ลูกค้า 1 คนอยู่ได้กลุ่มเดียว (utils/rfm.js) — เดิม Potential/At Risk

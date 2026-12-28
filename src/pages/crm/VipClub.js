@@ -6,7 +6,7 @@ import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData, listDocs, createDoc } from '../../core/db.js'
+import { getSoldData, listDocs, createDoc } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -28,7 +28,7 @@ export default async function VipClubPage(container) {
 
   try {
     const [sales, referralsRaw, careLog] = await Promise.all([
-      mineRows(getSalesData().catch(() => []), 'salesName'),
+      mineRows(getSoldData().catch(() => []), 'salesName'),
       listDocs('referrals', companyScopeFilters(), 'submitDate', 'desc', 500).catch(() => []),
       listDocs('vip_care_log', [], 'createdAt', 'desc', 500).catch(() => []),
     ])

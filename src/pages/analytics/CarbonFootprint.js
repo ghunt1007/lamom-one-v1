@@ -5,7 +5,7 @@ import { monthBangkok } from '../../utils/format.js'
  */
 import { showToast } from '../../core/store.js'
 import { openModal } from '../../utils/modal.js'
-import { getSalesData, listDocs, createDoc, seedDemoData } from '../../core/db.js'
+import { getSoldData, listDocs, createDoc, seedDemoData } from '../../core/db.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 
@@ -31,11 +31,11 @@ export default async function CarbonFootprintPage(container) {
       CERT_OFFSET = await listDocs('carbon_credits', [], 'cost', 'desc', 200)
     } catch (e) { CERT_OFFSET = [] }
     try {
-      const sales = await getSalesData().catch(() => [])
-      if (sales.length >= 2) {
+      const sales = await getSoldData().catch(() => [])
+      if (sales.length >= 1) {
         const byMonth = ZERO6()
         for (const s of sales) {
-          const i = LAST6.indexOf(String(s.bookingDate || s.deliveryDate || '').slice(0, 7))
+          const i = LAST6.indexOf(String(s.date || '').slice(0, 7))
           if (i >= 0) byMonth[i]++
         }
         if (byMonth.some(v => v > 0)) {

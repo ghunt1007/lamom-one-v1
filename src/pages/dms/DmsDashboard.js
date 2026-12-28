@@ -102,7 +102,7 @@ export default async function DmsDashboard(container) {
   const available = stock.filter(v => v.status === 'available').length
   const activeOrders = orders.filter(o => !['cancelled', 'arrived'].includes(o.status)).length
   const pendingPdi = pdis.filter(p => ['pending', 'inprogress'].includes(p.status)).length
-  const salesValue = sales.reduce((s, b) => s + (b.salePrice || 0), 0)
+  const salesValue = sales.filter(b => b.delivered).reduce((s, b) => s + (b.salePrice || 0), 0)
 
   const kpiEl = document.getElementById('dms-kpis')
   if (kpiEl) kpiEl.innerHTML = `

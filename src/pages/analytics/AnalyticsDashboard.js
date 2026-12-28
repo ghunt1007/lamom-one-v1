@@ -1,4 +1,4 @@
-import { listDocs, seedDemoData, getSalesData, getCommissionData } from '../../core/db.js'
+import { listDocs, seedDemoData, getSoldData, getCommissionData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency, toDateStr, todayBangkok } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -54,7 +54,7 @@ export default async function AnalyticsDashboard(container) {
   try {
     const [customersRaw, sales, jobsRaw, commission] = await Promise.all([
       listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => []),
-      getSalesData().catch(() => []),
+      getSoldData().catch(() => []),
       listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => []),
       getCommissionData().catch(() => []),
     ])

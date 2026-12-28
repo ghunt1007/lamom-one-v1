@@ -5,10 +5,10 @@
 import { formatCurrency, formatDate, toDateStr, toDate, todayBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { openModal } from '../../utils/modal.js'
-import { getSalesData, getCommissionData, listLive } from '../../core/db.js'
+import { getSoldData, getCommissionData, listLive } from '../../core/db.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
-import { saleCost } from '../../utils/saleCost.js'
+import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
 import { escHtml } from '../../utils/escape.js'
 import { PUBLIC_ORIGIN } from '../../utils/publicLinks.js'
 
@@ -131,13 +131,14 @@ export default async function ExecutiveSummaryPage(container) {
   ])
   if (container.__routerGen !== myGen) return
 
+  let costNote = ''
   try {
     const [sales, coms] = await Promise.all([
-      getSalesData().catch(() => []),
+      getSoldData().catch(() => []),
       getCommissionData().catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
-    if (sales.length >= 2) {
+    if (sales.length >= 1) {
       const now = new Date()
       const thisMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`
       const lastMonth = (() => { const d = new Date(now); d.setMonth(d.getMonth()-1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}` })()
@@ -145,6 +146,7 @@ export default async function ExecutiveSummaryPage(container) {
       // เทียบช่วงเดียวกันของเดือนก่อน (วันที่ 1 ถึงวันนี้) — ต้นเดือนจะได้ไม่ขึ้น -100% ทุกครั้ง
       const dayNow = String(now.getDate()).padStart(2, '0')
       const prevSales = sales.filter(s => (s.date||'').startsWith(lastMonth) && (s.date||'').slice(8, 10) <= dayNow)
+      costNote = costEstimateNote(currSales)
       const totalRevenue = currSales.reduce((a, s) => a + (s.salePrice || 0), 0)
       // (v1.0.xxx) เดิมประมาณ Gross Profit ที่ 12% ของรายได้เสมอ ทั้งที่ getSalesData() มี field cost จริง
       // ต่อใบจอง (b.cost) — เปลี่ยนมาคำนวณจาก salePrice - cost จริงต่อคัน เหมือน pattern เดียวกับ
@@ -184,7 +186,7 @@ export default async function ExecutiveSummaryPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📋 สรุปผู้บริหาร</div>
-            <div class="page-subtitle">สรุปผู้บริหารหน้าเดียว — ${s.month}${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
+            <div class="page-subtitle">สรุปผู้บริหารหน้าเดียว — ${s.month}${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>${costNote}
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="share-btn">📤 ส่งให้เจ้าของ</button>

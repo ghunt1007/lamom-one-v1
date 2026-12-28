@@ -8,7 +8,7 @@
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, getSalesData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, getSoldData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -60,7 +60,7 @@ export default async function MonthlyCampaignGoalsPage(container) {
         listDocs('monthly_campaign_goals', [], 'month', 'desc', 60),
         listDocs('promotions', [], 'startDate', 'desc', 200),
         listDocs('marketing_campaigns', [], 'startDate', 'desc', 200),
-        getSalesData(),
+        getSoldData(),
       ])
       goal = goals.find(g => !g.deleted && g.month === selectedMonth) || null
       promos = promoDocs.filter(p => !p.deleted && overlapsMonth(p.startDate, p.endDate, selectedMonth))

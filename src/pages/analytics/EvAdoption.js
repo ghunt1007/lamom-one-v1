@@ -3,7 +3,7 @@
  * Route: /analytics/ev-adoption
  */
 import { showToast } from '../../core/store.js'
-import { getSalesData } from '../../core/db.js'
+import { getSoldData } from '../../core/db.js'
 import { openModal } from '../../utils/modal.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { escHtml } from '../../utils/escape.js'
@@ -39,14 +39,14 @@ export default async function EvAdoptionPage(container) {
   let selMonth = 'มิ.ย.'
 
   try {
-    const sales = await getSalesData().catch(() => [])
+    const sales = await getSoldData().catch(() => [])
     if (container.__routerGen !== myGen) return
-    if (sales.length >= 2) {
+    if (sales.length >= 1) {
       const now = new Date()
       const byMonth = Array(6).fill(0)
       const byModel = {}
       for (const s of sales) {
-        const d = s.bookingDate || s.deliveryDate || ''
+        const d = s.date || ''
         if (!d) continue
         const yr = parseInt(d.slice(0,4)), mo = parseInt(d.slice(5,7))-1
         for (let i = 0; i < 6; i++) {

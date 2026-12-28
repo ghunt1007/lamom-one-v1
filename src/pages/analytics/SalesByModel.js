@@ -4,10 +4,10 @@
  */
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
-import { getSalesData } from '../../core/db.js'
+import { getSoldData } from '../../core/db.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
-import { saleCost } from '../../utils/saleCost.js'
+import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 
@@ -37,7 +37,7 @@ export default async function SalesByModelPage(container) {
   try {
     // ปีนี้ (เวลาไทย) เท่านั้น — ตารางเป็นรายเดือน ม.ค.–ธ.ค. เดิมรวมยอดทุกปีเข้าเดือนเดียวกัน
     const yr = todayBangkok().slice(0, 4)
-    const sales = (await getSalesData()).filter(s => String(s.date || s.bookingDate || '').startsWith(yr))
+    const sales = (await getSoldData()).filter(s => String(s.date || s.bookingDate || '').startsWith(yr))
     if (container.__routerGen !== myGen) return
     if (sales.length >= 1) {
       allSales = sales
@@ -105,7 +105,8 @@ export default async function SalesByModelPage(container) {
     const totalUnits = MODELS.reduce((a, m) => a + modelUnits(m, periodIdx), 0)
     const totalRevenue = MODELS.reduce((a, m) => a + modelRevenue(m, periodIdx), 0)
     const maxUnits = Math.max(...MODELS.map(m => modelUnits(m, periodIdx)), 1)
-    const best = sorted[0]
+    // (v1.0.3257) เดือนที่ยังขายไม่ได้ = ไม่มีรุ่นขายดี (เดิมขึ้นชื่อรุ่นแรกทั้งที่ 0 คัน)
+    const best = [...MODELS].sort((a, b) => modelUnits(b, periodIdx) - modelUnits(a, periodIdx)).find(m => modelUnits(m, periodIdx) > 0)
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -113,7 +114,7 @@ export default async function SalesByModelPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📊 ยอดขายตามรุ่น</div>
-            <div class="page-subtitle">ยอดขายแยกตามรุ่นรถ — เปรียบเทียบรายเดือน${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
+            <div class="page-subtitle">ยอดขายแยกตามรุ่นรถ — เปรียบเทียบรายเดือน${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>${costEstimateNote(allSales)}
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
@@ -125,7 +126,7 @@ export default async function SalesByModelPage(container) {
           ${kpi('🚗 รุ่นรถทั้งหมด', MODELS.length + ' รุ่น', 'primary')}
           ${kpi('📦 ยอดขาย ' + MONTH_LABELS[periodIdx], totalUnits + ' คัน', 'success')}
           ${kpi('💰 รายได้รวม', formatCurrency(totalRevenue), 'accent')}
-          ${kpi('⭐ ขายดีที่สุด', escHtml(best?.model?.split(' ').slice(1).join(' ') || '-'), 'warning')}
+          ${kpi('⭐ ขายดีที่สุด', escHtml(best?.model?.split(' ').slice(1).join(' ') || '—'), 'warning')}
         </div>
 
         <!-- Period & Sort -->

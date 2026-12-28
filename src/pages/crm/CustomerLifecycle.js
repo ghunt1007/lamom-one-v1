@@ -7,7 +7,7 @@ import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, timeAgo, fullName, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData, listDocs, createDoc, updateDocData } from '../../core/db.js'
+import { getSoldData, listDocs, createDoc, updateDocData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -60,7 +60,7 @@ export default async function CustomerLifecyclePage(container) {
     // คำแนะนำตรงสถานการณ์จริงของลูกค้าคนนั้นๆ ไม่ใช่แค่ label ตายตัวตาม stage
     const [realCustomersRaw, sales, warranties, openComplaints] = await Promise.all([
       mineRows(listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []), 'assignedTo'),
-      mineRows(getSalesData().catch(() => []), 'salesName'),
+      mineRows(getSoldData().catch(() => []), 'salesName'),
       listDocs('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 500).catch(() => []),
       listDocs('complaints', companyScopeFilters(), 'openDate', 'desc', 300).catch(() => []),
     ])

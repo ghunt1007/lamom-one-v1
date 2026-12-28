@@ -3,6 +3,7 @@ import { formatCurrency, toDateStr } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { getSalesData, listDocs } from '../../core/db.js'
+import { soldRows } from '../../utils/salesRows.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { loadSalesBudget, sumMonths } from '../../utils/salesBudget.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -127,7 +128,7 @@ export default async function CompanyKpiPage(container) {
   }
 
   function computeSalesKpis() {
-    const periodSales = sales.filter(s => inRange(s.date))
+    const periodSales = soldRows(sales).filter(s => inRange(s.date)) // (v1.0.3257) "จำนวนคันที่ขาย" = ส่งมอบ/ตัดตัวเลขแล้ว (เดิมนับใบจองที่ยังไม่ส่งมอบด้วย)
     const totalRev = periodSales.reduce((a, s) => a + (s.salePrice || 0), 0)
     const totalUnits = periodSales.length
     const avgDeal = totalUnits ? Math.round(totalRev / totalUnits) : null
@@ -135,8 +136,9 @@ export default async function CompanyKpiPage(container) {
     const marginPct = totalRev > 0
       ? Math.round(marginsArr.reduce((a, s) => a + (s.margin || 0), 0) / totalRev * 1000) / 10
       : null
-    const delivered = periodSales.filter(s => s.delivered).length
-    const convRate = totalUnits > 0 ? Math.round(delivered / totalUnits * 1000) / 10 : null
+    // ใบที่จองในไตรมาสนี้ ส่งมอบไปแล้วกี่ %
+    const booked = sales.filter(s => inRange(s.bookingDate))
+    const convRate = booked.length ? Math.round(booked.filter(s => s.delivered).length / booked.length * 1000) / 10 : null
     return { revenue: totalRev || null, units: totalUnits || null, margin: marginPct, convRate, avgDeal }
   }
 

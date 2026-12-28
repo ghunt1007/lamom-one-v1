@@ -45,3 +45,7 @@ export function salesRowsFromBookings(bookings = []) {
       createdAt: b.createdAt, createdByUid: b.createdByUid || '',
     }))
 }
+
+/** (v1.0.3257) เฉพาะคันที่ขายแล้ว (ส่งมอบ/ตัดตัวเลข) โดย date = วันที่ขายได้ — ใช้กับทุกหน้าที่เขียนว่า "ยอดขาย/รายได้"
+ *  แถวจาก salesRowsFromBookings มีใบจองที่ยังไม่ส่งมอบปนอยู่ (หน้ามาร์จิ้น/กรวยการขายต้องใช้) นับตรงๆ แล้วยอดขายจะเกินจริง */
+export const soldRows = (rows = []) => (rows || []).filter(r => r && r.delivered).map(r => ({ ...r, date: r.soldDate || r.date }))

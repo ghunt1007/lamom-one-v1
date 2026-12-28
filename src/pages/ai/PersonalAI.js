@@ -2,7 +2,7 @@ import { askPersonalAI, extractMemories } from '../../utils/ai.js'
 import { createSTT, speak, stopSpeaking, canSTT } from '../../utils/voice.js'
 import { loadMemories, addMemory, deleteMemory, saveMessage, loadRecentMessages, memoriesToContext } from '../../utils/memory.js'
 import { getState, showToast } from '../../core/store.js'
-import { getSalesData, listDocs } from '../../core/db.js'
+import { getSoldData, listDocs } from '../../core/db.js'
 import { todayBangkok, formatCurrency } from '../../utils/format.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml as esc } from '../../utils/escape.js'
@@ -41,7 +41,7 @@ export default async function PersonalAIPage(container) {
   async function loadBusinessSnapshot() {
     try {
       const [sales, vehicles] = await Promise.all([
-        getSalesData().catch(() => []),
+        getSoldData().catch(() => []),
         listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500).catch(() => []),
       ])
       const today = todayBangkok()

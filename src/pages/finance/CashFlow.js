@@ -5,7 +5,7 @@ import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { getSalesData, listDocs, createDoc, softDelete, readDoc, setDocData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-import { saleCost } from '../../utils/saleCost.js'
+import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -53,19 +53,22 @@ export default async function CashFlowPage(container) {
   // เดิม startBalance ผูกค่าคงที่ 850000 ตายตัวในโค้ด ไม่มีทางแก้ในหน้า UI เลย ทั้งที่บวกเข้าไปใน KPI
   // "ยอดคงเหลือ" หลักตรงๆทุกครั้ง — แก้ให้แก้ไขได้จริงและบันทึกลง Firestore (finance_settings/cash_flow)
   // ผ่าน setDocData (upsert ด้วย id คงที่ — ตั้งค่าระดับระบบ ไม่ใช่รายการที่ต้องมี id สุ่ม)
-  let startBalance = 850000
+  let startBalance = 0, hasStart = false // (v1.0.3257) ยังไม่ตั้งยอดยกมา = 0 (เดิมใส่ตัวเลขสมมติ 850,000 บาทให้เอง)
+  let costNote = ''
 
   async function loadStartBalance() {
     try {
       const doc = await readDoc('finance_settings', 'cash_flow')
-      if (doc && typeof doc.startBalance === 'number') startBalance = doc.startBalance
+      if (doc && typeof doc.startBalance === 'number') { startBalance = doc.startBalance; hasStart = true }
     } catch (e) {}
   }
 
   async function loadData() {
     const liveFlows = []
+    costNote = ''
     try {
-      const sales = await getSalesData()
+      const sales = (await getSalesData()).filter(s => s.delivered) // (v1.0.3257) เงินค่ารถเข้าเมื่อส่งมอบ ใบจองที่ยังไม่ส่งมอบไม่ใช่รายรับ
+      costNote = costEstimateNote(sales)
       sales.forEach(s => {
         if (!s.date || !(s.salePrice > 0)) return
         const d = s.date.slice(0, 10)
@@ -133,7 +136,7 @@ export default async function CashFlowPage(container) {
             <div class="page-title">💸 Cash Flow</div>
             <div class="page-subtitle">กระแสเงินสดรายวัน
               ${dataSource === 'live' ? '<span style="font-size:0.72rem;color:var(--success);margin-left:8px">● ข้อมูลจริง</span>' : '<span style="font-size:0.72rem;color:var(--text-muted);margin-left:8px">ยังไม่มีข้อมูล</span>'}
-            </div>
+            </div>${costNote}
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="cf-export">📥 ส่งออก</button>
@@ -148,7 +151,7 @@ export default async function CashFlowPage(container) {
           ${kpi('💰 รายรับรวม', formatCurrency(s.income), 'success')}
           ${kpi('💸 รายจ่ายรวม', formatCurrency(s.expense), 'danger')}
           ${kpi('📊 กระแสเงินสดสุทธิ', formatCurrency(s.net), s.net >= 0 ? 'success' : 'danger')}
-          ${kpi('🏦 ยอดคงเหลือ', formatCurrency(s.balance), 'primary')}
+          ${kpi(hasStart ? '🏦 ยอดคงเหลือ' : '🏦 ยอดคงเหลือ (ยังไม่ตั้งยอดยกมา)', formatCurrency(s.balance), 'primary')}
         </div>
 
         <!-- Cash Flow Chart (waterfall-style) -->
@@ -282,7 +285,7 @@ export default async function CashFlowPage(container) {
       if (isNaN(val)) { showToast('❗ กรุณากรอกตัวเลข', 'error'); return }
       try {
         await setDocData('finance_settings', 'cash_flow', { startBalance: val })
-        startBalance = val
+        startBalance = val; hasStart = true
         showToast('💾 บันทึกยอดยกมาแล้ว', 'success')
         close(); renderPage()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

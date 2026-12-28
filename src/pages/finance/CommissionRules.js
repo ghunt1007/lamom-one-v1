@@ -5,7 +5,7 @@
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, getSalesData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, softDelete, getSoldData } from '../../core/db.js'
 import { getPositions } from '../../data/masterData.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -148,7 +148,7 @@ export default async function CommissionRulesPage(container) {
   try {
     const [docs, sales] = await Promise.all([
       loadOrSeedRules().catch(() => []),
-      getSalesData().catch(() => []),
+      getSoldData().catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
     rules = docs

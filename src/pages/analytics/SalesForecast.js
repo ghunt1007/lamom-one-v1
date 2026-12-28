@@ -1,7 +1,7 @@
 import { formatCurrency, toDateStr, todayBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { getSalesData, listDocs } from '../../core/db.js'
+import { getSoldData, listDocs } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { loadSalesBudget, sumMonths } from '../../utils/salesBudget.js'
@@ -68,7 +68,7 @@ export default async function SalesForecastPage(container) {
   // Load real monthly sales from bookings
   try {
     const [sales, customersRaw] = await Promise.all([
-      getSalesData(),
+      getSoldData(),
       listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
