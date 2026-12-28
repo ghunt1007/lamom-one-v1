@@ -170,7 +170,9 @@
 .fx-page .kpi-card { background: var(--fx-glass); border-color: var(--fx-line); border-radius: 18px; -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .fx-page .kpi-card::before { inset: auto -25% -55% auto; width: 130px; height: 130px; border-radius: 50%; opacity: 1;
   background: radial-gradient(circle, color-mix(in srgb, var(--primary) 22%, transparent), transparent 70%); pointer-events: none; }
-.fx-page .kpi-grid:not(.kpi-quiet) .kpi-value { font-size: clamp(1.6rem, 1.1rem + 1.2vw, 2.2rem); font-weight: 800; text-shadow: 0 0 22px color-mix(in srgb, currentColor 35%, transparent); }
+/* (v1.0.3257) ยอดเงินยาว (฿16,500,000) ย่อตามความกว้างการ์ด ไม่โดนตัดท้าย */
+.fx-page .kpi-grid > .kpi-card { container-type: inline-size; }
+.fx-page .kpi-grid:not(.kpi-quiet) .kpi-value { font-size: min(clamp(1.6rem, 1.1rem + 1.2vw, 2.2rem), max(1rem, 14cqi)); font-weight: 800; text-shadow: 0 0 22px color-mix(in srgb, currentColor 35%, transparent); }
 .fx-page .kpi-grid.kpi-quiet { opacity: .85; }
 .fx-hero .page-header { margin-bottom: 0 !important; }
 

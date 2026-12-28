@@ -4,7 +4,7 @@ import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { getSalesData, listDocs, createDoc } from '../../core/db.js'
+import { getSoldData, listDocs, createDoc } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { callLink } from '../../utils/callLink.js'
@@ -60,7 +60,7 @@ export default async function CustomerLoyaltyPage(container) {
 
   try {
     const [sales, ledger] = await Promise.all([
-      mineRows(getSalesData().catch(() => []), 'salesName'),
+      mineRows(getSoldData().catch(() => []), 'salesName'),
       listDocs('loyalty_ledger', [], 'createdAt', 'desc', 500).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return

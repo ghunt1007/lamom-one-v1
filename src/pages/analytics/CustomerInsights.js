@@ -2,7 +2,7 @@ import { formatCurrency, formatDate } from '../../utils/format.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData } from '../../core/db.js'
+import { getSoldData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 
@@ -22,7 +22,7 @@ export default async function CustomerInsightsPage(container) {
   const COLORS = ['primary','success','warning','secondary','danger']
 
   try {
-    const sales = await getSalesData()
+    const sales = await getSoldData()
     if (container.__routerGen !== myGen) return
 
     if (sales.length) {

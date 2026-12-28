@@ -4,7 +4,7 @@ import { movedBannerHtml, bindMovedBanner } from '../../utils/movedBanner.js'
  * Promotion Engine — กิจกรรมส่งเสริมการขาย
  * Route: /marketing/promotions
  */
-import { getSalesData, listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
+import { getSoldData, listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
@@ -71,7 +71,7 @@ export default async function PromotionEnginePage(container) {
 
   // โหลดข้อมูลการขายจริง + โปรโมชั่นจริงจาก Firestore
   try {
-    allSales = await getSalesData()
+    allSales = await getSoldData()
   } catch {}
   try {
     const real = await listDocs('promotions', [], 'startDate', 'desc', 200)

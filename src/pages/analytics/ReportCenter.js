@@ -3,7 +3,7 @@ import { carOf } from '../../utils/carLabel.js'
 import { formatCurrency, formatDate, todayBangkok, toDateStr } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData, getCommissionData, listDocs } from '../../core/db.js'
+import { getSoldData, getCommissionData, listDocs } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { saleCost } from '../../utils/saleCost.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -77,7 +77,7 @@ export default async function ReportCenterPage(container) {
 
   try {
     const [sales, coms] = await Promise.all([
-      getSalesData().catch(() => []),
+      getSoldData().catch(() => []),
       getCommissionData().catch(() => []),
     ])
     if (container.__routerGen !== myGen) return

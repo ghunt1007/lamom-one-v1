@@ -1,6 +1,6 @@
 import { recordFacts, isFollowUpQuestion } from '../../utils/recordFacts.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, softDelete, seedDemoData, getSalesData, readDoc } from '../../core/db.js'
+import { listDocs, createDoc, softDelete, seedDemoData, getSoldData, readDoc } from '../../core/db.js'
 import { SALES_TARGETS_COLLECTION, targetFor } from '../../utils/salesTargets.js'
 import { confirmDialog } from '../../utils/modal.js'
 import { askLami, isAiEnabled, aiErrorText } from '../../utils/ai.js'
@@ -105,7 +105,7 @@ export default async function AiAssistantChatPage(container) {
       const today = todayBangkok()
       const thisMonth = today.slice(0, 7)
       const [sales, vehicles, customers, debts, csat, staff, jobs, followups, bookings, testDrives, programs, events, budget, threads, socialAccts, showroomAppts, serviceAppts] = await Promise.all([
-        getSalesData().catch(() => []),
+        getSoldData().catch(() => []),
         listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500).catch(() => []),
         listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
         listDocs('debts', companyScopeFilters(), 'dueDate', 'asc', 200).catch(() => []),

@@ -110,10 +110,10 @@ export default async function SalesChannelComparisonPage(container) {
               ${cmpRow('👥 จำนวนพนักงาน', showroomStats.staffCount, onlineStats.staffCount)}
               ${cmpRow('🚗 จำนวนดีล', showroomStats.dealCount, onlineStats.dealCount)}
               ${cmpRow('📦 ส่งมอบแล้ว', showroomStats.deliveredCount + ` (${showroomStats.deliveryRate}%)`, onlineStats.deliveredCount + ` (${onlineStats.deliveryRate}%)`)}
-              ${cmpRow('💰 รายได้รวม', formatCurrency(showroomStats.revenue), formatCurrency(onlineStats.revenue))}
+              ${cmpRow('💰 มูลค่าดีลรวม', formatCurrency(showroomStats.revenue), formatCurrency(onlineStats.revenue))}
               ${cmpRow('💵 มูลค่าดีลเฉลี่ย', formatCurrency(showroomStats.avgDealSize), formatCurrency(onlineStats.avgDealSize))}
               ${cmpRow('📈 ดีล/พนักงาน', showroomStats.dealsPerStaff, onlineStats.dealsPerStaff)}
-              ${cmpRow('💸 รายได้/พนักงาน', formatCurrency(showroomStats.revenuePerStaff), formatCurrency(onlineStats.revenuePerStaff))}
+              ${cmpRow('💸 มูลค่าดีล/พนักงาน', formatCurrency(showroomStats.revenuePerStaff), formatCurrency(onlineStats.revenuePerStaff))}
               ${cmpRow('🏆 กำไรขั้นต้นรวม', formatCurrency(showroomStats.margin), formatCurrency(onlineStats.margin))}
             </tbody>
           </table></div>
@@ -130,7 +130,7 @@ export default async function SalesChannelComparisonPage(container) {
             <div style="font-size:0.78rem;font-weight:700;color:var(--primary);margin-bottom:6px">📊 สรุปผลจำลองรวมทั้งสองช่องทาง</div>
             <div style="display:flex;gap:20px;flex-wrap:wrap;font-size:0.8rem">
               <span>🚗 ดีลรวม: <b>${showroomStats.dealCount + onlineStats.dealCount}</b> → <b style="color:var(--primary)">${showroomProj.dealCount + onlineProj.dealCount}</b></span>
-              <span>💰 รายได้รวม: <b>${formatCurrency(showroomStats.revenue + onlineStats.revenue)}</b> → <b style="color:var(--primary)">${formatCurrency(showroomProj.revenue + onlineProj.revenue)}</b></span>
+              <span>💰 มูลค่าดีลรวม: <b>${formatCurrency(showroomStats.revenue + onlineStats.revenue)}</b> → <b style="color:var(--primary)">${formatCurrency(showroomProj.revenue + onlineProj.revenue)}</b></span>
             </div>
           </div>
         </div>
@@ -183,7 +183,7 @@ export default async function SalesChannelComparisonPage(container) {
       <div style="border-top:1px solid var(--border-subtle);padding-top:8px;font-size:0.78rem">
         <div style="display:flex;justify-content:space-between"><span>พนักงาน</span><b>${base.staffCount} → ${proj.staffCount}</b></div>
         <div style="display:flex;justify-content:space-between"><span>ดีลคาดการณ์</span><b style="color:${dealDiff>=0?'var(--success)':'var(--danger)'}">${proj.dealCount} (${dealDiff>=0?'+':''}${dealDiff})</b></div>
-        <div style="display:flex;justify-content:space-between"><span>รายได้คาดการณ์</span><b style="color:${revDiff>=0?'var(--success)':'var(--danger)'}">${formatCurrency(proj.revenue)}</b></div>
+        <div style="display:flex;justify-content:space-between"><span>มูลค่าดีลคาดการณ์</span><b style="color:${revDiff>=0?'var(--success)':'var(--danger)'}">${formatCurrency(proj.revenue)}</b></div>
       </div>
     </div>`
   }
@@ -191,8 +191,8 @@ export default async function SalesChannelComparisonPage(container) {
   function flattenStats(s) {
     return {
       จำนวนพนักงาน: s.staffCount, จำนวนดีล: s.dealCount, ส่งมอบแล้ว: s.deliveredCount,
-      อัตราส่งมอบ: s.deliveryRate + '%', รายได้รวม: s.revenue, มูลค่าดีลเฉลี่ย: s.avgDealSize,
-      ดีลต่อพนักงาน: s.dealsPerStaff, รายได้ต่อพนักงาน: s.revenuePerStaff, กำไรขั้นต้นรวม: s.margin,
+      อัตราส่งมอบ: s.deliveryRate + '%', มูลค่าดีลรวม: s.revenue, มูลค่าดีลเฉลี่ย: s.avgDealSize,
+      ดีลต่อพนักงาน: s.dealsPerStaff, มูลค่าดีลต่อพนักงาน: s.revenuePerStaff, กำไรขั้นต้นรวม: s.margin,
     }
   }
 
@@ -203,8 +203,8 @@ export default async function SalesChannelComparisonPage(container) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div><div style="font-size:0.68rem;color:var(--text-muted)">พนักงาน</div><div style="font-size:1.2rem;font-weight:800">${stats.staffCount} คน</div></div>
         <div><div style="font-size:0.68rem;color:var(--text-muted)">จำนวนดีล</div><div style="font-size:1.2rem;font-weight:800;color:var(--${c.color})">${stats.dealCount}</div></div>
-        <div><div style="font-size:0.68rem;color:var(--text-muted)">รายได้รวม</div><div style="font-size:1.05rem;font-weight:800;color:var(--success)">${formatCurrency(stats.revenue)}</div></div>
-        <div><div style="font-size:0.68rem;color:var(--text-muted)">รายได้/พนักงาน</div><div style="font-size:1.05rem;font-weight:700">${formatCurrency(stats.revenuePerStaff)}</div></div>
+        <div><div style="font-size:0.68rem;color:var(--text-muted)">มูลค่าดีลรวม</div><div style="font-size:1.05rem;font-weight:800;color:var(--success)">${formatCurrency(stats.revenue)}</div></div>
+        <div><div style="font-size:0.68rem;color:var(--text-muted)">มูลค่าดีล/พนักงาน</div><div style="font-size:1.05rem;font-weight:700">${formatCurrency(stats.revenuePerStaff)}</div></div>
       </div>
     </div>`
   }

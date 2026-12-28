@@ -8,7 +8,7 @@ import { showToast } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
 import { isAiEnabled } from '../../utils/ai.js'
 import { formatAiText } from '../../utils/aiFormat.js'
-import { listDocs, createDoc, seedDemoData, getSalesData } from '../../core/db.js'
+import { listDocs, createDoc, seedDemoData, getSoldData } from '../../core/db.js'
 import { heuristicScore } from './LeadScoring.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
@@ -144,7 +144,7 @@ export default async function LamiBrainPage(container) {
         listDocs('vehicle_models', [], 'brand', 'asc', 200).catch(() => []),
         listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
         listDocs('complaints', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
-        getSalesData().catch(() => []),
+        getSoldData().catch(() => []),
         listDocs('debts', companyScopeFilters(), 'dueDate', 'asc', 200).catch(() => []),
         listDocs('csat', [], 'createdAt', 'desc', 100).catch(() => []),
         listDocs('staff', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),

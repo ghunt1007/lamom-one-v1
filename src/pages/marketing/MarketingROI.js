@@ -4,7 +4,7 @@
  */
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData, listDocs, createDoc, updateDocData } from '../../core/db.js'
+import { getSoldData, listDocs, createDoc, updateDocData } from '../../core/db.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { openModal } from '../../utils/modal.js'
 import { escHtml, escHtml as __escA } from '../../utils/escape.js'
@@ -62,7 +62,7 @@ export default async function MarketingROIPage(container) {
   if (container.__routerGen !== myGen) return
 
   try {
-    const s = await getSalesData()
+    const s = await getSoldData()
     if (container.__routerGen !== myGen) return
     if (s.length >= 1) {
       allSales = s

@@ -5,7 +5,7 @@ import { monFull } from '../../utils/monthShort.js'
  */
 import { formatCurrency, formatDate, todayBangkok, toDateStr } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData, listDocs } from '../../core/db.js'
+import { getSoldData, listDocs } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { escHtml } from '../../utils/escape.js'
@@ -39,14 +39,14 @@ function buildWeek(sales, endDate) {
     const d = new Date(endDate)
     d.setUTCDate(d.getUTCDate() - (6 - i))
     const ds = dateStr(d)
-    const day = sales.filter(s => (s.date || s.bookingDate || s.deliveryDate || '').slice(0, 10) === ds)
+    const day = sales.filter(s => (s.date || '').slice(0, 10) === ds)
     return { date: ds, units: day.length, revenue: day.reduce((a, s) => a + (s.salePrice || 0), 0) }
   })
 }
 
 
 function buildTop(sales, date) {
-  const day = sales.filter(s => (s.date || s.bookingDate || s.deliveryDate || '').slice(0, 10) === date)
+  const day = sales.filter(s => (s.date || '').slice(0, 10) === date)
   const by = {}
   day.forEach(s => {
     const n = s.salesperson || s.salesName || 'ไม่ระบุ'
@@ -84,7 +84,7 @@ export default async function DailyReportPage(container) {
 
   try {
     const [sales, budgetDocs, jobs, walkins, testdrives, appts] = await Promise.all([
-      getSalesData().catch(() => []),
+      getSoldData().catch(() => []),
       loadSalesBudget(new Date().getFullYear()),
       listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
       listDocs('walk_ins', [], 'visitTime', 'desc', 500).catch(() => []),
@@ -110,11 +110,11 @@ export default async function DailyReportPage(container) {
     const weekData = buildWeek(allSales, viewDate)
 
     // (v1.0.1317) โหลดข้อมูลไม่สำเร็จ = แสดง 0 (เดิมโชว์ตัวเลข/ชื่อเซลส์/การแจ้งเตือนตัวอย่าง เช่น "วิชัย ยอดขาย" ฿3,897,000)
-    const daySales = allSales.filter(s => (s.date || s.bookingDate || s.deliveryDate || '').slice(0, 10) === viewDate)
+    const daySales = allSales.filter(s => (s.date || '').slice(0, 10) === viewDate)
     const dayUnits = daySales.length
     const dayRevenue = daySales.reduce((a, s) => a + (s.salePrice || 0), 0)
 
-    const monthSales = allSales.filter(s => (s.date || s.bookingDate || s.deliveryDate || '').slice(0, 7) === month)
+    const monthSales = allSales.filter(s => (s.date || '').slice(0, 7) === month)
     const monthRevenue = monthSales.reduce((a, s) => a + (s.salePrice || 0), 0)
     const monthPct = monthTarget ? Math.min(100, Math.round(monthRevenue / monthTarget * 100)) : 0
     const monthUnits = monthSales.length

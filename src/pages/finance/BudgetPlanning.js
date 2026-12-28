@@ -3,7 +3,7 @@ import { navigate } from '../../core/router.js'
 import { openModal, promptDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { getSalesData, listDocs, createDoc, updateDocData } from '../../core/db.js'
+import { getSoldData, listDocs, createDoc, updateDocData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -102,12 +102,12 @@ export default async function BudgetPlanningPage(container) {
   // ทับ actuals ของ "ยอดขายรถยนต์" (แถวแรกของ revenue) ด้วยยอดขายจริงเดือนที่มีข้อมูลจริง — ไม่บันทึกทับ
   // ค่าที่คำนวณสดนี้ลง Firestore (คำนวณใหม่ทุกครั้งที่โหลดหน้า ไม่ใช่ค่าที่แก้ไขเองผ่าน edit-cell)
   try {
-    const sales = await getSalesData().catch(() => [])
+    const sales = await getSoldData().catch(() => [])
     if (container.__routerGen !== myGen) return
-    if (sales.length >= 2) {
+    if (sales.length >= 1) {
       const byMonth = Array(12).fill(0)
       for (const s of sales) {
-        const d = s.bookingDate || s.deliveryDate || ''
+        const d = s.date || ''
         if (!d) continue
         const yr = parseInt(d.slice(0, 4))
         const mo = parseInt(d.slice(5, 7)) - 1

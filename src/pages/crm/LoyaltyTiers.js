@@ -6,7 +6,7 @@ import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData, listDocs, createDoc } from '../../core/db.js'
+import { getSoldData, listDocs, createDoc } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 
 const TIERS = [
@@ -29,11 +29,11 @@ export default async function LoyaltyTiersPage(container) {
 
   try {
     const [sales, ledger] = await Promise.all([
-      mineRows(getSalesData().catch(() => []), 'salesName'),
+      mineRows(getSoldData().catch(() => []), 'salesName'),
       listDocs('loyalty_tier_ledger', [], 'createdAt', 'desc', 500).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
-    if (sales.length >= 2) {
+    if (sales.length >= 1) {
       const byName = {}
       for (const s of sales) {
         const name = s.customerName || s.custName || ''

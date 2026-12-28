@@ -4,7 +4,7 @@
  */
 import { formatCurrency } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData } from '../../core/db.js'
+import { getSoldData } from '../../core/db.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { escHtml } from '../../utils/escape.js'
@@ -26,9 +26,9 @@ export default async function BranchComparisonPage(container) {
   let metric = 'revenue'
 
   try {
-    const sales = await getSalesData().catch(() => [])
+    const sales = await getSoldData().catch(() => [])
     if (container.__routerGen !== myGen) return
-    if (sales.length >= 2) {
+    if (sales.length >= 1) {
       const byBranch = {}
       for (const s of sales) {
         const br = s.branch || s.branchName || 'สาขาหลัก'

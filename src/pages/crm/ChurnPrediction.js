@@ -6,7 +6,7 @@ import { mineRows } from '../../utils/sellerView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData } from '../../core/db.js'
+import { getSoldData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { confirmDialog } from '../../utils/modal.js'
 import { loadContactPrefs, splitByConsent, phoneKey } from '../../utils/marketingOptOut.js'
@@ -47,9 +47,9 @@ export default async function ChurnPredictionPage(container) {
   let filter = 'all'
 
   try {
-    const sales = await mineRows(getSalesData().catch(() => []), 'salesName')
+    const sales = await mineRows(getSoldData().catch(() => []), 'salesName')
     if (container.__routerGen !== myGen) return
-    if (sales.length >= 2) {
+    if (sales.length >= 1) {
       const today = Date.now()
       const byName = {}
       for (const s of sales) {
