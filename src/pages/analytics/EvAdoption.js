@@ -50,7 +50,7 @@ export default async function EvAdoptionPage(container) {
         if (!d) continue
         const yr = parseInt(d.slice(0,4)), mo = parseInt(d.slice(5,7))-1
         for (let i = 0; i < 6; i++) {
-          const tgt = new Date(now); tgt.setMonth(tgt.getMonth()-(5-i))
+          const tgt = new Date(now.getFullYear(), now.getMonth()-(5-i), 1) // วันที่ 1 กันเดือนล้นตอนวันที่ 29–31
           if (yr === tgt.getFullYear() && mo === tgt.getMonth()) { byMonth[i]++; break }
         }
         const model = s.model || s.vehicleModel || ''

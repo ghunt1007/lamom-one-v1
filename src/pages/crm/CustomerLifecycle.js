@@ -2,6 +2,7 @@
  * Customer Lifecycle — วงจรชีวิตลูกค้า
  * Route: /crm/lifecycle
  */
+import { addMonthsYmd } from '../../utils/nextService.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, timeAgo, fullName, todayBangkok } from '../../utils/format.js'
@@ -15,8 +16,7 @@ import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
 function addMonths(n) {
-  const [y, m, d] = todayBangkok().split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1 + n, d)).toISOString().slice(0, 10)
+  return addMonthsYmd(todayBangkok(), n)
 }
 
 const LIFECYCLE_STAGES = {

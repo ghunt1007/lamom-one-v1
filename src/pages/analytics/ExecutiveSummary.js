@@ -2,7 +2,7 @@
  * Executive Summary — สรุปผู้บริหารหน้าเดียว
  * Route: /analytics/executive
  */
-import { formatCurrency, formatDate, toDateStr, toDate, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, toDateStr, toDate, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { openModal } from '../../utils/modal.js'
 import { getSoldData, getCommissionData, listLive } from '../../core/db.js'
@@ -141,7 +141,7 @@ export default async function ExecutiveSummaryPage(container) {
     if (sales.length >= 1) {
       const now = new Date()
       const thisMonth = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`
-      const lastMonth = (() => { const d = new Date(now); d.setMonth(d.getMonth()-1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}` })()
+      const lastMonth = monthBangkok(-1) // (v1.0.3259) เดิมวันที่ 31 ได้เดือนนี้ซ้ำแทนเดือนก่อน
       const currSales = sales.filter(s => (s.date||'').startsWith(thisMonth))
       // เทียบช่วงเดียวกันของเดือนก่อน (วันที่ 1 ถึงวันนี้) — ต้นเดือนจะได้ไม่ขึ้น -100% ทุกครั้ง
       const dayNow = String(now.getDate()).padStart(2, '0')

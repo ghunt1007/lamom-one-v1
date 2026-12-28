@@ -1,3 +1,4 @@
+import { addMonthsYmd } from '../../utils/nextService.js'
 import { listLive, seedDemoData, updateDocData, readDoc } from '../../core/db.js'
 import { payrollDue, payDueText } from '../../utils/payDue.js'
 import { staffGaps } from '../../utils/staffGaps.js'
@@ -11,7 +12,7 @@ import { probationList } from '../../utils/probation.js'
 import { showToast } from '../../core/store.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { navigate } from '../../core/router.js'
-import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { getState } from '../../core/store.js'
 import { escHtml } from '../../utils/escape.js'
 
@@ -129,7 +130,7 @@ export default async function HrDashboard(container) {
     const in7Days = new Date(); in7Days.setDate(in7Days.getDate() + 7)
     const endingProbation = staff.filter(s => {
       if (s.status !== 'probation' || !s.startDate) return false
-      const endDate = new Date(s.startDate); endDate.setMonth(endDate.getMonth() + 3)
+      const endDate = new Date(addMonthsYmd(ymdBangkok(s.startDate), 3))
       return endDate >= now && endDate <= in7Days
     })
     const activeStaffCount = staff.filter(s => s.status !== 'inactive').length

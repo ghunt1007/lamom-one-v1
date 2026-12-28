@@ -3,7 +3,7 @@ import { monFull } from '../../utils/monthShort.js'
  * VAT Report — รายงานภาษีมูลค่าเพิ่ม
  * Route: /finance/vat
  */
-import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { getSalesData, listAllDocs } from '../../core/db.js'
@@ -15,8 +15,7 @@ import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
 function addMonths(n) {
-  const [y, m, d] = todayBangkok().split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1 + n, d)).toISOString().slice(0, 7)
+  return monthBangkok(n)
 }
 
 // (v1.0.487) ราคา/ต้นทุนรถและมูลค่า PO ในระบบเก็บเป็น "ราคารวม VAT แล้ว" เสมอ (ตามกฎหมายไทยที่ราคาสินค้า

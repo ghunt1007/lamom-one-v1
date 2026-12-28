@@ -73,7 +73,7 @@ export default async function EscalationRulesPage(container) {
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
           ${sc('📋 กฎทั้งหมด', rules.length+' กฎ', 'var(--primary)')}
           ${sc('✅ เปิดใช้งาน', active+' กฎ', 'var(--success)')}
-          ${sc('🔔 Triggered เดือนนี้', totalTriggered+' ครั้ง', 'var(--warning)')}
+          ${sc('🔔 แจ้งเตือนไปแล้วรวม', totalTriggered+' ครั้ง', 'var(--warning)')}
           ${sc('🏢 แผนกที่ครอบคลุม', [...new Set(rules.map(r=>r.dept))].length+' แผนก', 'var(--text-muted)')}
         </div>
 

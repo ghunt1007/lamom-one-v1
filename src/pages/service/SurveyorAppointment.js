@@ -4,7 +4,7 @@
  */
 import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
-import { formatDate, formatDateTime, todayBangkok } from '../../utils/format.js'
+import { formatDate, formatDateTime, todayBangkok, isMonthBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -59,7 +59,7 @@ export default async function SurveyorAppointmentPage(container) {
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📅 นัดวันนี้', todayAppts.length, 'var(--primary)')}
           ${sc('⏳ รอยืนยัน', pending.length, pending.length > 0 ? 'var(--warning)' : 'var(--success)')}
-          ${sc('✅ ตรวจแล้วเดือนนี้', APPTS.filter(a=>a.status==='done').length, 'var(--success)')}
+          ${sc('✅ ตรวจแล้วเดือนนี้', APPTS.filter(a=>a.status==='done' && isMonthBangkok(a.date)).length, 'var(--success)')}
           ${sc('💰 วงเงินอนุมัติรวม', '฿' + APPTS.filter(a=>a.estimateApproved).reduce((s,a)=>s+a.estimateApproved,0).toLocaleString(), 'var(--success)')}
         </div>
 

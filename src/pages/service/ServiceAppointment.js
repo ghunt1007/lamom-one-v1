@@ -1,5 +1,5 @@
 import { keepOpt } from '../../utils/keepOpt.js'
-import { formatDate, todayBangkok } from '../../utils/format.js'
+import { formatDate, todayBangkok, weekDatesOf } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -58,10 +58,8 @@ export default async function ServiceAppointmentPage(container) {
     if (statusFilter !== 'all') list = list.filter(a => a.status === statusFilter)
     if (viewMode === 'day') list = list.filter(a => a.date === viewDate)
     else if (viewMode === 'week') {
-      const d = new Date(viewDate)
-      const mon = new Date(d); mon.setDate(d.getDate() - d.getDay() + 1)
-      const sun = new Date(mon); sun.setDate(mon.getDate() + 6)
-      list = list.filter(a => a.date >= mon.toISOString().slice(0,10) && a.date <= sun.toISOString().slice(0,10))
+      const wk = weekDatesOf(viewDate)
+      list = list.filter(a => a.date >= wk[0] && a.date <= wk[6])
     }
     return list.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
   }

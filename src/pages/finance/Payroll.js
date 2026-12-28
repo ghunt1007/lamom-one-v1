@@ -213,7 +213,7 @@ export default async function PayrollPage(container) {
     }
     // (v1.0.3019) ใบเบิกที่คืนพร้อมเงินเดือน → จ่ายแล้ว (payrollMonth = เดือนนี้) ไม่โผล่ซ้ำเดือนหน้า
     for (const x of (s.reimburseItems || []).filter(x => !x.already && x.id)) {
-      try { await updateDocData('expense_claims', x.id, { status: 'paid', paidDate: new Date().toISOString().slice(0, 10), payrollMonth: selectedMonth }); x.already = true } catch { fail++ }
+      try { await updateDocData('expense_claims', x.id, { status: 'paid', paidDate: todayBangkok(), payrollMonth: selectedMonth }); x.already = true } catch { fail++ }
     }
     // (v1.0.3030) โบนัสที่จ่ายพร้อมรอบนี้ → จ่ายแล้วในหน้า Bonus Pool
     for (const x of (s.bonusItems || []).filter(x => !x.already && x.id)) {

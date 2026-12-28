@@ -2,6 +2,7 @@
  * Installment Tracking — ติดตามงวดผ่อนลูกค้าที่ซื้อตรง
  * Route: /finance/installment
  */
+import { addMonthsYmd } from '../../utils/nextService.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { showToast, getState, setState } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -34,13 +35,11 @@ function addMonths(dateStr, n) {
   if (!dateStr) {
     const [y, m, day] = todayBangkok().split('-').map(Number)
     const dt = new Date(Date.UTC(y, m - 1, day))
-    dt.setUTCMonth(dt.getUTCMonth() + n)
-    return dt.toISOString().slice(0, 10)
+    return addMonthsYmd(dt.toISOString().slice(0, 10), n)
   }
   const d = new Date(dateStr)
   if (isNaN(d.getTime())) return todayBangkok()
-  d.setMonth(d.getMonth() + n)
-  return d.toISOString().slice(0, 10)
+  return addMonthsYmd(d.toISOString().slice(0, 10), n) // งวดวันที่ 31 → เดือนที่มี 30 วันได้วันที่ 30 (เดิมข้ามไปเดือนถัดไป)
 }
 
 // ── แจ้งเตือนฝ่ายที่เกี่ยวข้อง — ใช้ pattern เดียวกับ notifyDept() ใน Bookings.js ──
