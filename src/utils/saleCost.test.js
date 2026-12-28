@@ -45,3 +45,10 @@ describe('hasCost / costedNote (v1.0.2819)', () => {
     expect(costedNote([{ salePrice: 2 }])).toContain('ยังไม่ได้กรอกต้นทุน')
   })
 })
+
+describe('knowsCost', () => {
+  it('unknown only when there is a price but no cost and no shop ratio', async () => {
+    const { knowsCost } = await import('./saleCost.js')
+    expect([{ salePrice: 9 }, { salePrice: 9, cost: 5 }, { salePrice: 9, costRatio: 0.9 }, {}].map(knowsCost)).toEqual([false, true, true, true])
+  })
+})

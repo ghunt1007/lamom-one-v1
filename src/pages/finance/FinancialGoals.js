@@ -17,7 +17,7 @@ const GOAL_CATS = {
   profit:   { label: 'กำไร', icon: '📈', color: 'primary' },
   units:    { label: 'ยอดขาย (คัน)', icon: '🚗', color: 'warning' },
   service:  { label: 'รายได้บริการ', icon: '🔧', color: 'secondary' },
-  cashflow: { label: 'Cash Flow', icon: '💸', color: 'primary' },
+  cashflow: { label: 'กระแสเงินสด', icon: '💸', color: 'primary' },
 }
 
 function pct(g) { return Math.min(100, Math.round(g.current / g.target * 100)) }

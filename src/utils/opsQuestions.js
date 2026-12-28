@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { isClosedJob, closedDay } from './serviceRev.js'
 import { costGapText } from './saleCost.js'
 import { downRankAsk, downRankAnswer } from './downRank.js'
 import { giftSpendAsk } from './giftSpend.js'
@@ -2325,7 +2326,7 @@ export function partsLowAnswer(parts) {
 export function serviceRevAnswer(jobs, { today, prev = false }) {
   const [from, to, label] = monthRange(today, prev)
   const fmt = n => '฿' + Math.round(n).toLocaleString('th-TH')
-  const done = alive(jobs).filter(j => ['done', 'delivered'].includes(j.status)).filter(j => { const d = ymd(j.updatedAt || j.createdAt); return d >= from && d <= to })
+  const done = (jobs || []).filter(isClosedJob).filter(j => { const d = closedDay(j); return d >= from && d <= to })
   const opened = alive(jobs).filter(j => { const d = ymd(j.createdAt); return d >= from && d <= to }).length
   const labor = done.reduce((a, j) => a + (Number(j.labor) || 0), 0), parts = done.reduce((a, j) => a + partsSum(j), 0), sum = labor + parts
   if (!done.length) return { n: 0, text: `🔧 รายได้ศูนย์บริการ${label}: ยังไม่มีงานซ่อมที่ปิดงาน (${dmy(from)}–${dmy(to)}) · เปิดงานใหม่ ${opened} งาน` }

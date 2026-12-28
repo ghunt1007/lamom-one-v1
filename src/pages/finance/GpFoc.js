@@ -100,7 +100,7 @@ export default async function GpFocPage(container) {
       '<section class="fx-hero fx-compact">' +
       '<div class="page-header"><div>' +
         '<div class="page-title">💎 GP & FOC — กำไรขั้นต้น และของแถม</div>' +
-        '<div class="page-subtitle">วิเคราะห์ Gross Profit และ Free of Charge ต่อคัน (อิงใบจองกลาง)</div>' +
+        '<div class="page-subtitle">กำไรขั้นต้นและของแถมต่อคัน จากใบจอง</div>' +
       '</div><div class="page-actions"><button class="btn btn-secondary btn-sm" id="gpfoc-export">📥 ส่งออก</button></div></div>' +
       '</section>' +
       '<div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:10px">💡 GP = ราคาขาย − ต้นทุน · FOC = มูลค่าของแถม/งบที่ใช้แถม · GP สุทธิ = GP − FOC</div>' +

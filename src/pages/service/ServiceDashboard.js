@@ -1,4 +1,4 @@
-import { jobTotal } from '../../utils/partsFlow.js'
+import { closedIn, serviceRevenue } from '../../utils/serviceRev.js'
 import { listDocs, seedDemoData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -7,22 +7,22 @@ import { escHtml } from '../../utils/escape.js'
 import { carOf } from '../../utils/carLabel.js'
 
 const QUICK_LINKS = [
-  { icon:'🗂️', label:'Job Card', sub:'งานซ่อมทุกคัน', path:'/service/jobs', color:'primary' },
+  { icon:'🗂️', label:'ใบงานซ่อม', sub:'เปิดงานและตามงานทุกคัน', path:'/service/jobs', color:'primary' },
   { icon:'🔩', label:'คลังอะไหล่', sub:'สต็อกและสั่งซื้อ', path:'/service/parts', color:'accent' },
-  { icon:'📅', label:'นัดหมาย', sub:'Service Appointment', path:'/service/appointment', color:'success' },
-  { icon:'📦', label:'สั่งซื้ออะไหล่', sub:'Parts Order', path:'/service/parts-order', color:'warning' },
-  { icon:'🛡', label:'การรับประกัน', sub:'Warranty Management', path:'/service/warranty', color:'primary' },
-  { icon:'🕒', label:'ประวัติซ่อม', sub:'Service History', path:'/service/history', color:'accent' },
-  { icon:'⚡', label:'EV Diagnostic', sub:'วินิจฉัยรถไฟฟ้า', path:'/service/ev-diagnostic', color:'success' },
-  { icon:'👨‍🔧', label:'ตารางช่าง', sub:'Technician Schedule', path:'/service/technicians', color:'warning' },
-  { icon:'🅿️', label:'Bay Management', sub:'จัดการเบย์ซ่อม', path:'/service/bay', color:'danger' },
-  { icon:'📋', label:'Recall', sub:'การเรียกคืนรถ', path:'/service/recall', color:'primary' },
-  { icon:'💰', label:'ใบประเมินราคา', sub:'Repair Estimate', path:'/service/estimate', color:'accent' },
+  { icon:'📅', label:'นัดหมาย', sub:'ลูกค้านัดเข้าศูนย์', path:'/service/appointment', color:'success' },
+  { icon:'📦', label:'สั่งซื้ออะไหล่', sub:'ใบสั่งซื้อและรับของ', path:'/service/parts-order', color:'warning' },
+  { icon:'🛡', label:'การรับประกัน', sub:'ปีรับประกันและงานเคลม', path:'/service/warranty', color:'primary' },
+  { icon:'🕒', label:'ประวัติซ่อม', sub:'ดูย้อนหลังรายคัน', path:'/service/history', color:'accent' },
+  { icon:'⚡', label:'ตรวจรถไฟฟ้า', sub:'ผลตรวจระบบไฟฟ้า', path:'/service/ev-diagnostic', color:'success' },
+  { icon:'👨‍🔧', label:'ตารางช่าง', sub:'ใครเข้างานวันไหน', path:'/service/technicians', color:'warning' },
+  { icon:'🅿️', label:'ช่องซ่อม', sub:'ว่างหรือใช้อยู่', path:'/service/bay', color:'danger' },
+  { icon:'📋', label:'เรียกคืนรถ', sub:'ประกาศจากผู้ผลิต', path:'/service/recall', color:'primary' },
+  { icon:'💰', label:'ใบประเมินราคา', sub:'เสนอราคางานซ่อม', path:'/service/estimate', color:'accent' },
   { icon:'🎯', label:'KPI ช่าง', sub:'ผลงานช่างรายคน', path:'/service/tech-kpi', color:'success' },
-  { icon:'🚗', label:'รถรับรอง', sub:'Loaner Car', path:'/service/loaner', color:'warning' },
-  { icon:'🚿', label:'คิวล้างรถ', sub:'Wash Queue', path:'/service/wash', color:'primary' },
-  { icon:'🔔', label:'Service Reminder', sub:'แจ้งเตือนลูกค้า', path:'/service/reminders', color:'accent' },
-  { icon:'🔋', label:'EV Battery', sub:'ตรวจสุขภาพแบต', path:'/service/ev-battery', color:'success' },
+  { icon:'🚗', label:'รถรับรอง', sub:'รถให้ลูกค้ายืม', path:'/service/loaner', color:'warning' },
+  { icon:'🚿', label:'คิวล้างรถ', sub:'คิววันนี้', path:'/service/wash', color:'primary' },
+  { icon:'🔔', label:'เตือนเช็กระยะ', sub:'คันที่ใกล้ครบกำหนด', path:'/service/reminders', color:'accent' },
+  { icon:'🔋', label:'แบตเตอรี่รถไฟฟ้า', sub:'ตรวจสุขภาพแบต', path:'/service/ev-battery', color:'success' },
 ]
 
 const STATUS_COLORS = {
@@ -94,7 +94,7 @@ export default async function ServiceDashboard(container) {
   let jobs = [], parts = [], appts = []
   try {
     ;[jobs, parts, appts] = await Promise.all([
-      listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
+      listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => []),
       listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).catch(() => []),
       listDocs('service_appointments', companyScopeFilters(), 'date', 'desc', 300).catch(() => []),
     ])
@@ -105,17 +105,17 @@ export default async function ServiceDashboard(container) {
   if (container.__routerGen !== myGen) return
 
   const active = jobs.filter(j => !['done', 'delivered'].includes(j.status))
-  const done = jobs.filter(j => j.status === 'done' || j.status === 'delivered')
-  const revenue = done.reduce((s, j) => s + jobTotal(j), 0)
+  const done = closedIn(jobs, todayBangkok().slice(0, 7)) // (v1.0.3282) เดิมรวมทุกงานตั้งแต่เริ่มใช้ โดยไม่บอกช่วงเวลา
+  const revenue = serviceRevenue(done)
   // เดิม "lowParts || 3" — ถ้าอะไหล่ใกล้หมดจริง 0 รายการ (ค่าจริงคือ 0 ซึ่งเป็นค่า falsy) จะโชว์เลข 3
   // ปลอมแทนทันที ทำให้เข้าใจผิดว่ามีปัญหาทั้งที่ไม่มี แก้ให้ใช้ค่าจริงตรงๆ
   const lowParts = parts.filter(p => (p.qty || 0) <= (p.minQty || 0)).length
 
   const kpiEl = document.getElementById('svc-kpis')
   if (kpiEl) kpiEl.innerHTML = `
-    ${kCard('🔧', 'งาน Active', active.length, 'warning', '/service/jobs')}
-    ${kCard('✅', 'เสร็จแล้ว', done.length, 'success', '/service/jobs')}
-    ${kCard('💰', 'รายได้ค่าแรง + อะไหล่', formatCurrency(revenue), 'accent', '/service/jobs')}
+    ${kCard('🔧', 'งานที่กำลังทำ', active.length, 'warning', '/service/jobs')}
+    ${kCard('✅', 'เสร็จเดือนนี้', done.length, 'success', '/service/jobs')}
+    ${kCard('💰', 'รายได้เดือนนี้ (ค่าแรง + อะไหล่)', formatCurrency(revenue), 'accent', '/service/jobs')}
     ${kCard('⚠️', 'อะไหล่ใกล้หมด', lowParts, lowParts > 0 ? 'danger' : 'success', '/service/parts')}
   `
 

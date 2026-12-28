@@ -4,7 +4,9 @@
  */
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
-import { getSoldData } from '../../core/db.js'
+import { getSoldData, listLive } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
+import { isClosedJob, closedDay, serviceRevenue } from '../../utils/serviceRev.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
 
@@ -15,7 +17,7 @@ const METRICS = [
   { key: 'sales', label: 'ยอดขาย (คัน)', unit: '', color: 'primary', format: v => v + ' คัน' },
   { key: 'revenue', label: 'รายได้', unit: '฿', color: 'success', format: v => formatCurrency(v) },
   { key: 'service', label: 'รายได้บริการ', unit: '฿', color: 'warning', format: v => formatCurrency(v) },
-  { key: 'gross', label: 'Gross Profit', unit: '฿', color: 'secondary', format: v => formatCurrency(v) },
+  { key: 'gross', label: 'กำไรขั้นต้น', unit: '฿', color: 'secondary', format: v => formatCurrency(v) },
 ]
 
 export default async function MonthlyTrendPage(container) {
@@ -31,12 +33,19 @@ export default async function MonthlyTrendPage(container) {
   let liveYear = null
 
   try {
-    const sales = await getSoldData().catch(() => [])
+    const [sales, jobs] = await Promise.all([getSoldData().catch(() => []), listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => [])])
     if (container.__routerGen !== myGen) return
+    // (v1.0.3282) รายได้บริการเคยเป็น 0 ทุกเดือน เพราะไม่ได้อ่านใบงานซ่อมเลย
+    for (const j of jobs.filter(isClosedJob)) {
+      const d = closedDay(j), y = Number(d.slice(0, 4)), mo = Number(d.slice(5, 7)) - 1
+      if (!y) continue
+      liveData[y] ||= blankYear()
+      liveData[y].service[mo] += serviceRevenue([j])
+    }
     if (sales.length >= 1) {
       liveYear = year
       costNote = costEstimateNote(sales)
-      liveData[year] = blankYear()
+      liveData[year] ||= blankYear()
       sales.forEach(s => {
         const ds = String(s.date || '').slice(0, 10)
         if (!/^\d{4}-\d{2}/.test(ds)) return
@@ -47,8 +56,7 @@ export default async function MonthlyTrendPage(container) {
           liveData[y].sales[mo] = (liveData[y].sales[mo] || 0) + 1
           const rev = s.salePrice || 0
           liveData[y].revenue[mo] = (liveData[y].revenue[mo] || 0) + rev
-          // กำไรขั้นต้นจริงต่อคัน (rev - ต้นทุนจริง s.cost) ถ้าไม่มี cost ค่อย fallback ประมาณ 82% ของราคาขาย
-          // (pattern เดียวกับ CashFlow.js/VatReport.js) ไม่ใช่ประมาณ margin 12% ตายตัวทุกคันอีกต่อไป
+          // กำไรขั้นต้น = ราคาขาย - ต้นทุน เฉพาะคันที่รู้ต้นทุน (utils/saleCost.js)
           liveData[y].gross[mo] = (liveData[y].gross[mo] || 0) + (rev - saleCost(s))
         }
       })
@@ -111,7 +119,7 @@ export default async function MonthlyTrendPage(container) {
         <div style="display:flex;gap:4px;margin-bottom:16px;flex-wrap:wrap">
           ${METRICS.map(mx => `<button class="btn btn-xs ${metric===mx.key?'btn-'+mx.color:'btn-secondary'} mx-btn" data-m="${mx.key}">${mx.label}</button>`).join('')}
           <button class="btn btn-xs ${compareYear?'btn-secondary':'btn-secondary'}" id="toggle-compare">
-            ${compareYear ? '👁 เปรียบเทียบ ON' : '👁 เปรียบเทียบ OFF'}
+            ${compareYear ? '👁 ซ่อนปีก่อน' : '👁 เทียบปีก่อน'}
           </button>
         </div>
 
@@ -124,7 +132,7 @@ export default async function MonthlyTrendPage(container) {
 
         <!-- Bar chart -->
         <div class="card" style="padding:16px;margin-bottom:14px">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:14px">📊 ${m?.label ?? '-'} — ${year + 543}${compareYear && prevData ? ' vs ' + (year - 1 + 543) : ''}</div>
+          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:14px">📊 ${m?.label ?? '-'} — ${year + 543}${compareYear && prevData ? ' เทียบ ' + (year - 1 + 543) : ''}</div>
           <div style="display:flex;gap:6px;align-items:flex-end;height:120px">
             ${MONTHS.map((mo, i) => {
               const v = values[i]
@@ -192,10 +200,10 @@ export default async function MonthlyTrendPage(container) {
           'ยอดขาย (คัน)': d?.sales[i] ?? 0,
           'รายได้ (บาท)': d?.revenue[i] ?? 0,
           'รายได้บริการ (บาท)': d?.service[i] ?? 0,
-          'Gross Profit (บาท)': d?.gross[i] ?? 0,
+          'กำไรขั้นต้น (บาท)': d?.gross[i] ?? 0,
         })),
-        `Monthly_Trend_${year}.xlsx`,
-        `Trend ${year}`
+        `แนวโน้มรายเดือน_${year + 543}.xlsx`,
+        `ปี ${year + 543}`
       )
       showToast(`📥 ส่งออกแนวโน้มรายเดือน ปี ${year + 543} แล้ว`, 'success')
     })

@@ -583,6 +583,21 @@ let renderGen = 0  // increments on every navigate — stale async renders abort
 
 let routerApp = null
 let popBound = false
+// (v1.0.3282) ลิงก์ในหน้า (<a href="/finance/pl">) เปิดหน้าใหม่ในตัว ไม่โหลดทั้งโปรแกรมซ้ำ · Ctrl/⌘/คลิกกลาง = แท็บใหม่ตามปกติ
+export function pageOfLink(e, a, origin) {
+  if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return ''
+  if ((a.target && a.target !== '_self') || a.hasAttribute('download')) return ''
+  let u
+  try { u = new URL(a.href, origin) } catch { return '' }
+  return u.origin === origin && (routes[u.pathname] || MERGED_ROUTES[u.pathname]) ? u.pathname + u.search + u.hash : ''
+}
+function onPageLink(e) {
+  const to = pageOfLink(e, e.target.closest?.('a[href]'), location.origin)
+  if (!to || !getState('user')) return
+  e.preventDefault()
+  document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+  navigate(to)
+}
 export function initRouter(appEl) {
   // (v1.0.965) กดย้อนกลับ/ไปข้างหน้า = ออกจากหน้าเดิม → ปิดหน้าต่างที่ค้างจากหน้าเดิม (เช่น รายละเอียดใบจองที่เปิดจากปฏิทิน)
   // ไม่งั้นกลับมาแล้วยังมีหน้าต่างเก่าบังอยู่ — ทำเฉพาะปุ่มย้อนกลับจริงของเบราว์เซอร์ (isTrusted) — popstate ที่โค้ดยิงเองเพื่อวาดหน้าใหม่ไม่แตะ
@@ -593,6 +608,7 @@ export function initRouter(appEl) {
   if (!popBound) {
     popBound = true
     window.addEventListener('popstate', e => { if (consumeModalBack(e)) return; if (e.isTrusted) document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); render(routerApp) })
+    document.addEventListener('click', onPageLink)
   }
   render(appEl)
 }

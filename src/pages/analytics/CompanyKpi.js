@@ -17,7 +17,7 @@ const COMPANY_KPIS = {
     kpis: [
       { key: 'revenue', name: 'ยอดขายรถยนต์', unit: 'บาท', target: null, fromBudget: 'targets', format: 'currency', lowerIsBetter: false },
       { key: 'units', name: 'จำนวนคันที่ขาย', unit: 'คัน', target: null, fromBudget: 'units', format: 'number', lowerIsBetter: false },
-      { key: 'margin', name: 'Gross Margin', unit: '%', target: 15, format: 'percent', lowerIsBetter: false },
+      { key: 'margin', name: 'อัตรากำไรขั้นต้น', unit: '%', target: 15, format: 'percent', lowerIsBetter: false },
       { key: 'convRate', name: 'อัตราส่งมอบ (ส่งมอบ/จอง)', unit: '%', target: 80, format: 'percent', lowerIsBetter: false },
       { key: 'avgDeal', name: 'Avg Deal Size', unit: 'บาท', target: 1100000, format: 'currency', lowerIsBetter: false },
     ]
@@ -51,9 +51,9 @@ const COMPANY_KPIS = {
   finance: {
     label: '💳 การเงิน', color: 'accent', icon: '💳', hasRealData: false,
     kpis: [
-      { name: 'Net Profit Margin', unit: '%', target: 8, format: 'percent' },
+      { name: 'อัตรากำไรสุทธิ', unit: '%', target: 8, format: 'percent' },
       { name: 'ROI', unit: '%', target: 15, format: 'percent' },
-      { name: 'Cash Flow Net', unit: 'บาท', target: 5000000, format: 'currency' },
+      { name: 'เงินสดสุทธิ', unit: 'บาท', target: 5000000, format: 'currency' },
       { name: 'DSO (วันเก็บเงิน)', unit: 'วัน', target: 30, format: 'number' },
     ]
   },

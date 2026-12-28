@@ -520,7 +520,8 @@ export const PAGE_COLLECTIONS = {
   "vehicle_inspections"
  ],
  "/finance/budget": [
-  "budget_planning"
+  "budget_planning",
+  "job_cards"
  ],
  "/marketing/events": [
   "bookings",
@@ -890,7 +891,9 @@ export const PAGE_COLLECTIONS = {
  "/dms/reservation": [
   "vehicle_reservations"
  ],
- "/analytics/monthly": [],
+ "/analytics/monthly": [
+  "job_cards"
+ ],
  "/hr/salary-scale": [
   "salary_scale_staff",
   "staff",
@@ -1190,6 +1193,7 @@ export const PAGE_COLLECTIONS = {
   "job_cards",
   "policy_renewals",
   "purchase_orders",
+  "sales_budgets",
   "staff",
   "vehicles"
  ],

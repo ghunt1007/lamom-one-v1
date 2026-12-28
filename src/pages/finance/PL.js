@@ -1,7 +1,7 @@
 import { listDocs, seedDemoData, getSalesData, listLive } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
-import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
+import { saleCost, knowsCost, costEstimateNote } from '../../utils/saleCost.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { opexEntries, payrollOpexEntries } from '../../utils/opex.js'
 
@@ -10,7 +10,7 @@ const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','�
 // (v1.0.950) เดิมหลังเอาตัวเลขตัวอย่างออก (v1.0.907) ตารางเดือนกลายเป็นว่าง → ยอดขายจริงไม่มีเดือนให้ "ทับ" เลย
 // หน้า P&L จึงเป็น 0 ตลอดแม้มีใบจองจริง ตอนนี้เริ่มจาก 12 เดือนของปีที่เลือก (ค่า 0) แล้วเติมยอดจริง
 function emptyYear(year) {
-  return MONTHS.map((label, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, label, revenue: 0, cogs: 0, opex: 0 }))
+  return MONTHS.map((label, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, label, revenue: 0, cogs: 0, opex: 0, cars: 0, gap: 0 }))
 }
 
 
@@ -41,6 +41,8 @@ export default async function PLPage(container) {
         revenue: rows.reduce((s,r) => s + r.revenue, 0),
         cogs: rows.reduce((s,r) => s + r.cogs, 0),
         opex: rows.reduce((s,r) => s + r.opex, 0),
+        cars: rows.reduce((s,r) => s + (r.cars || 0), 0),
+        gap: rows.reduce((s,r) => s + (r.gap || 0), 0),
       }
     })
   }
@@ -48,7 +50,7 @@ export default async function PLPage(container) {
   function getDisplayData() {
     if (viewMode === 'quarter') return getQuarterData()
     if (viewMode === 'year') {
-      const t = plData.reduce((a,r) => ({ label:`${selectedYear} ทั้งปี`, revenue: a.revenue+r.revenue, cogs: a.cogs+r.cogs, opex: a.opex+r.opex }), { revenue:0,cogs:0,opex:0 })
+      const t = plData.reduce((a,r) => ({ label:`ทั้งปี ${Number(selectedYear) + 543}`, revenue: a.revenue+r.revenue, cogs: a.cogs+r.cogs, opex: a.opex+r.opex, cars: a.cars+(r.cars||0), gap: a.gap+(r.gap||0) }), { revenue:0,cogs:0,opex:0,cars:0,gap:0 })
       return [t]
     }
     return plData
@@ -59,7 +61,8 @@ export default async function PLPage(container) {
     const grossPct = r.revenue > 0 ? (gross / r.revenue * 100).toFixed(1) : 0
     const net = gross - r.opex
     const netPct = r.revenue > 0 ? (net / r.revenue * 100).toFixed(1) : 0
-    return { gross, grossPct, net, netPct }
+    // (v1.0.3282) gap = คันที่ไม่รู้ต้นทุน · ไม่รู้สักคัน = ยังบอกกำไรไม่ได้ (เดิมขึ้นเป็นขาดทุนเท่าค่าใช้จ่าย)
+    return { gross, grossPct, net, netPct, blind: r.gap > 0 && r.gap >= r.cars, gap: r.gap || 0 }
   }
 
   function renderPage() {
@@ -68,8 +71,13 @@ export default async function PLPage(container) {
       revenue: a.revenue + r.revenue,
       cogs: a.cogs + r.cogs,
       opex: a.opex + r.opex,
-    }), { revenue: 0, cogs: 0, opex: 0 })
+      cars: a.cars + (r.cars || 0),
+      gap: a.gap + (r.gap || 0),
+    }), { revenue: 0, cogs: 0, opex: 0, cars: 0, gap: 0 })
     const tc = calc(totals)
+    const money = (c, v) => c.blind ? '<span style="color:var(--text-muted);font-weight:400">รอต้นทุน</span>' : formatCurrency(v)
+    const badge = (c, v, p) => c.blind || !Number(p) ? '<span class="badge badge-secondary">—</span>' : `<span class="badge badge-${v>=0?'success':'danger'}">${p}%</span>`
+    const part = p => tc.gap ? `ยังขาดต้นทุน ${tc.gap} จาก ${totals.cars} คัน` : `${p}% ของรายได้`
 
     const maxRev = Math.max(...data.map(r => r.revenue))
 
@@ -81,9 +89,8 @@ export default async function PLPage(container) {
             <div class="page-title">📉 กำไร-ขาดทุน (P&L)</div>
             <div class="pl-years" role="group" aria-label="เลือกปี" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px">${[String(+thisYear - 1), thisYear].map(y => `<button class="btn btn-sm ${y === selectedYear ? 'btn-primary' : 'btn-secondary'}" data-ply="${y}">ปี ${+y + 543}</button>`).join('')}</div>
             <div class="page-subtitle">ปี ${Number(selectedYear) + 543}
-              <span style="font-size:0.72rem;color:var(--text-muted);margin-left:6px">· รายได้/ต้นทุนจากใบจองจริง · ค่าใช้จ่ายจากใบเบิก+เงินสดย่อย (ยังไม่รวมเงินเดือน)</span>
-              ${costNote}
-            </div>
+              <span style="font-size:0.72rem;color:var(--text-muted);margin-left:6px">· รายได้/ต้นทุนจากใบจองจริง · ค่าใช้จ่ายจากใบเบิก เงินสดย่อย และเงินเดือนที่กดจ่ายแล้ว · ยังไม่รวมรายได้ศูนย์บริการ</span>
+            </div>${costNote}
           </div>
           <div class="page-actions">
             <div style="display:flex;gap:4px">
@@ -98,10 +105,10 @@ export default async function PLPage(container) {
 
         <!-- Summary KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
-          ${kpiCard('💰 รายได้รวม', formatCurrency(totals.revenue), 'primary')}
-          ${kpiCard('📦 ต้นทุนสินค้า', formatCurrency(totals.cogs), 'warning', `COGS ${totals.revenue>0?(totals.cogs/totals.revenue*100).toFixed(1):0}%`)}
-          ${kpiCard('✅ กำไรขั้นต้น', formatCurrency(tc.gross), tc.gross>=0?'success':'danger', `Margin ${tc.grossPct}%`)}
-          ${kpiCard('🏆 กำไรสุทธิ', formatCurrency(tc.net), tc.net>=0?'success':'danger', `Net Margin ${tc.netPct}%`)}
+          ${kpiCard('💰 รายได้ขายรถ', formatCurrency(totals.revenue), 'primary')}
+          ${kpiCard('📦 ต้นทุนสินค้า', tc.blind ? 'ยังไม่กรอก' : formatCurrency(totals.cogs), 'warning', part(totals.revenue>0?(totals.cogs/totals.revenue*100).toFixed(1):0))}
+          ${kpiCard('✅ กำไรขั้นต้น', tc.blind ? 'รอต้นทุน' : formatCurrency(tc.gross), tc.blind?'text-muted':tc.gross>=0?'success':'danger', part(tc.grossPct))}
+          ${kpiCard('🏆 กำไรสุทธิ', tc.blind ? 'รอต้นทุน' : formatCurrency(tc.net), tc.blind?'text-muted':tc.net>=0?'success':'danger', part(tc.netPct))}
         </div>
 
         <!-- Chart + OPEX breakdown -->
@@ -117,8 +124,8 @@ export default async function PLPage(container) {
                 return `
                   <div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;flex:1;min-width:0">
                     <div style="display:flex;align-items:flex-end;justify-content:center;gap:2px;height:160px;width:100%">
-                      <div style="width:40%;max-width:12px;flex-shrink:0;align-self:flex-end;height:${rh}px;background:var(--primary);border-radius:2px 2px 0 0" title="Revenue: ${formatCurrency(r.revenue)}"></div>
-                      <div style="width:40%;max-width:12px;flex-shrink:0;align-self:flex-end;height:${Math.max(gh,1)}px;background:${c.gross>=0?'var(--success)':'var(--danger)'};border-radius:2px 2px 0 0" title="GP: ${formatCurrency(c.gross)}"></div>
+                      <div style="width:40%;max-width:12px;flex-shrink:0;align-self:flex-end;height:${rh}px;background:var(--primary);border-radius:2px 2px 0 0" title="รายได้: ${formatCurrency(r.revenue)}"></div>
+                      <div style="width:40%;max-width:12px;flex-shrink:0;align-self:flex-end;height:${Math.max(gh,1)}px;background:${c.gross>=0?'var(--success)':'var(--danger)'};border-radius:2px 2px 0 0" title="กำไรขั้นต้น: ${formatCurrency(c.gross)}"></div>
                     </div>
                     <div style="font-size:0.6rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;max-width:100%">${r.label}</div>
                   </div>`
@@ -157,7 +164,7 @@ export default async function PLPage(container) {
                 <th class="text-right">รายได้</th>
                 <th class="text-right">ต้นทุนขาย</th>
                 <th class="text-right">กำไรขั้นต้น</th>
-                <th class="text-right">GP%</th>
+                <th class="text-right">ขั้นต้น%</th>
                 <th class="text-right">ค่าใช้จ่าย</th>
                 <th class="text-right">กำไรสุทธิ</th>
                 <th class="text-right">สุทธิ%</th>
@@ -167,14 +174,14 @@ export default async function PLPage(container) {
               ${data.map(r => {
                 const c = calc(r)
                 return `<tr>
-                  <td style="font-weight:600">${r.label}${r.actual ? ' <span title="Revenue/COGS จากข้อมูลจริง" style="color:var(--success);font-weight:400;font-size:0.7rem">✓ จริง</span>' : ''}</td>
+                  <td style="font-weight:600">${r.label}${r.actual ? ' <span title="รายได้และต้นทุนจากใบจองจริง" style="color:var(--success);font-weight:400;font-size:0.7rem">✓ จริง</span>' : ''}</td>
                   <td class="text-right">${formatCurrency(r.revenue)}</td>
-                  <td class="text-right" style="color:var(--text-muted)">${formatCurrency(r.cogs)}</td>
-                  <td class="text-right" style="color:var(--${c.gross>=0?'success':'danger'})">${formatCurrency(c.gross)}</td>
-                  <td class="text-right"><span class="badge badge-${c.gross>=0?'success':'danger'}">${c.grossPct}%</span></td>
+                  <td class="text-right" style="color:var(--text-muted)">${c.blind ? '—' : formatCurrency(r.cogs)}</td>
+                  <td class="text-right" style="color:var(--${c.gross>=0?'success':'danger'})">${money(c, c.gross)}</td>
+                  <td class="text-right">${badge(c, c.gross, c.grossPct)}</td>
                   <td class="text-right" style="color:var(--text-muted)">${formatCurrency(r.opex)}${r.opexActual ? ' <span title="รวมค่าใช้จ่ายที่เบิกผ่านระบบจริง (Petty Cash + เบิกพนักงานที่อนุมัติแล้ว + เงินเดือนที่กดจ่ายแล้ว) — ค่าใช้จ่ายอื่นนอกระบบยังไม่รวม" style="color:var(--success);font-weight:400;font-size:0.62rem">✓ บางส่วน</span>' : ''}</td>
-                  <td class="text-right" style="color:var(--${c.net>=0?'success':'danger'});font-weight:700">${formatCurrency(c.net)}</td>
-                  <td class="text-right"><span class="badge badge-${c.net>=0?'success':'danger'}">${c.netPct}%</span></td>
+                  <td class="text-right" style="color:var(--${c.net>=0?'success':'danger'});font-weight:700">${money(c, c.net)}</td>
+                  <td class="text-right">${badge(c, c.net, c.netPct)}</td>
                 </tr>`
               }).join('')}
             </tbody>
@@ -182,12 +189,12 @@ export default async function PLPage(container) {
               <tr style="background:var(--surface-2);font-weight:700">
                 <td>รวม</td>
                 <td class="text-right">${formatCurrency(totals.revenue)}</td>
-                <td class="text-right">${formatCurrency(totals.cogs)}</td>
-                <td class="text-right" style="color:var(--${tc.gross>=0?'success':'danger'})">${formatCurrency(tc.gross)}</td>
-                <td class="text-right"><span class="badge badge-${tc.gross>=0?'success':'danger'}">${tc.grossPct}%</span></td>
+                <td class="text-right">${tc.blind ? '—' : formatCurrency(totals.cogs)}</td>
+                <td class="text-right" style="color:var(--${tc.gross>=0?'success':'danger'})">${money(tc, tc.gross)}</td>
+                <td class="text-right">${badge(tc, tc.gross, tc.grossPct)}</td>
                 <td class="text-right">${formatCurrency(totals.opex)}</td>
-                <td class="text-right" style="color:var(--${tc.net>=0?'success':'danger'})">${formatCurrency(tc.net)}</td>
-                <td class="text-right"><span class="badge badge-${tc.net>=0?'success':'danger'}">${tc.netPct}%</span></td>
+                <td class="text-right" style="color:var(--${tc.net>=0?'success':'danger'})">${money(tc, tc.net)}</td>
+                <td class="text-right">${badge(tc, tc.net, tc.netPct)}</td>
               </tr>
             </tfoot>
           </table></div>
@@ -203,7 +210,7 @@ export default async function PLPage(container) {
     document.getElementById('pl-export')?.addEventListener('click', () => {
       exportToExcel(data.map(r => {
         const c = calc(r)
-        return { 'ช่วงเวลา': r.label, 'Revenue': r.revenue, 'COGS': r.cogs, 'Gross Profit': c.gross, 'GP%': c.grossPct, 'OPEX': r.opex, 'Net Profit': c.net, 'Net%': c.netPct }
+        return { 'ช่วงเวลา': r.label, 'รายได้': r.revenue, 'ต้นทุนรถ': c.blind ? '' : r.cogs, 'กำไรขั้นต้น': c.blind ? '' : c.gross, 'กำไรขั้นต้น %': c.blind ? '' : c.grossPct, 'ค่าใช้จ่าย': r.opex, 'กำไรสุทธิ': c.blind ? '' : c.net, 'กำไรสุทธิ %': c.blind ? '' : c.netPct, 'คันที่ยังไม่กรอกต้นทุน': c.gap }
       }), `PL_${selectedYear}`)
     })
   }
@@ -225,12 +232,12 @@ export default async function PLPage(container) {
     costNote = costEstimateNote(yearSales)
     yearSales.forEach(s => {
       const m = (s.date || '').slice(0, 7); if (!m) return
-      if (!byMonth[m]) byMonth[m] = { revenue: 0, cogs: 0 }
-      byMonth[m].revenue += s.salePrice || 0; byMonth[m].cogs += saleCost(s)
+      if (!byMonth[m]) byMonth[m] = { revenue: 0, cogs: 0, cars: 0, gap: 0 }
+      byMonth[m].revenue += s.salePrice || 0; byMonth[m].cogs += saleCost(s); byMonth[m].cars++; if (!knowsCost(s)) byMonth[m].gap++
     })
     let changed = false
     plData = plData.map(r => {
-      if (byMonth[r.month]) { changed = true; return { ...r, revenue: byMonth[r.month].revenue, cogs: byMonth[r.month].cogs, actual: true } }
+      if (byMonth[r.month]) { changed = true; return { ...r, ...byMonth[r.month], actual: true } }
       return r
     })
     if (changed) renderPage()
