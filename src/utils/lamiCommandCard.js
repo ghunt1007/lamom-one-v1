@@ -206,7 +206,7 @@ export async function loadCustomerBrief(q, customersPromise) {
     if (text) return { text, cmds: [], chips: [], customer: null }
     c = hits[0]
   }
-  const [{ listDocs, readDoc }, { companyScopeFilters }, { followupWindowFilters }, { todayBangkok }, { quickChips }] = await Promise.all([
+  const [{ listDocs, listLive, readDoc }, { companyScopeFilters }, { followupWindowFilters }, { todayBangkok }, { quickChips }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('./customerFollowups.js'), import('./format.js'), import('./lamiCommands.js')])
   const today = todayBangkok()
   const [followups, booking, drives, logs, { customerCallHint }, quotesById, recentQuotes, { quotesByCustomer }] = await Promise.all([
@@ -225,7 +225,7 @@ export async function loadCustomerBrief(q, customersPromise) {
   // (v1.0.2101) ใบยื่นไฟแนนซ์ล่าสุดของลูกค้าคนนี้ (สถานะ + เอกสารที่ยังขาด)
   let finApp = null
   let tradeInRows = null // (v1.0.2113) รถเทิร์นของลูกค้า
-  try { tradeInRows = await listDocs('trade_ins', companyScopeFilters(), 'date', 'desc', 500) } catch { tradeInRows = null }
+  try { tradeInRows = await listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 500) } catch { tradeInRows = null }
   try { const fd = await import('./finDocList.js'); finApp = fd.pickFinApp(await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300), c, { withRejected: true }) } catch { finApp = null }
   const quotes = quotesById == null && !recentQuotes.length ? null : quotesByCustomer([...(quotesById || []), ...recentQuotes])(c)
   // (v1.0.1928) คำขอส่วนลดของลูกค้าคนนี้ (เฉพาะลีด/Prospect)
@@ -612,7 +612,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     const who = q.match(/^(?:คุณ\s*)?([ก-๙]{2,20}?)\s*(?:ได้|มี)?\s*เงินเดือน\s*(?:เท่าไหร่|เท่าไร|กี่บาท)/)?.[1]
     if (who && (await customersPromise || []).some(c => c && !c.deleted && [c.firstName, c.nickname].includes(who)) && !(await import('./monthBrief.js')).findSeller(who, (await import('../data/masterData.js')).getSalesStaff() || [])) return null
   }
-  const [{ listDocs, listAllDocs, readDoc }, { companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord }, { todayBangkok }] = await Promise.all([
+  const [{ listDocs, listLive, listAllDocs, readDoc }, { companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord }, { todayBangkok }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js')])
   const today = spec.asOf || todayBangkok() // (v1.0.1672) asOf = สิ้นเดือนที่ถามย้อนหลัง
   const f = companyScopeFilters()
@@ -750,7 +750,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (spec.kind === 'sellervs') res = (await import('./managerRole.js')).isManagerRole() ? m.sellerVsAnswer(bks, (await (customersPromise || visibleCustomersForCommands())) || [], { ...spec, today }) : { n: 0, text: '🔒 เทียบเซลส์ดูได้เฉพาะเจ้าของหรือผู้จัดการครับ' }
     else res = m[{ discsum: 'discSumAnswer', collectsum: 'collectSumAnswer', modelsales: 'modelSalesAnswer' }[spec.kind]](own, { ...spec, today })
   } else if (spec.kind === 'visitnobook') { // (v1.0.2973)
-    const [w, a, t, bks, cs] = await Promise.all([listDocs('walk_ins', [], 'visitTime', 'desc', 500).catch(() => []), listDocs('appointments', f, 'date', 'desc', 500).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
+    const [w, a, t, bks, cs] = await Promise.all([listLive('walk_ins', [], 'visitTime', 'desc', 500).catch(() => []), listDocs('appointments', f, 'date', 'desc', 500).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = (await import('./shopLook.js')).visitNoBookAnswer({ walkIns: w.filter(x => mine(x.staff, x)), appointments: a.filter(x => mine(x.salesperson, x)), drives: t.filter(x => mine(x.staff, x)), bookings: bks, customers: cs || [] }, { today })
   } else if (spec.kind === 'giftprep') {
     res = (await import('./giftPrep.js')).giftPrepAnswer(spec, (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), today)
@@ -835,13 +835,13 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'servicerev') {
     res = oq.serviceRevAnswer(await listDocs('job_cards', f, 'createdAt', 'desc', 1000).catch(() => []), { today, prev: spec.prev })
   } else if (spec.kind === 'yesterday') {
-    const [customers, bks, walkins, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('walk_ins', [], 'visitTime', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 300).catch(() => [])])
+    const [customers, bks, walkins, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listLive('walk_ins', [], 'visitTime', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 300).catch(() => [])])
     res = oq.yesterdayAnswer({ customers: (customers || []).filter(c => mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), walkins: walkins.filter(w => mine(w.staff, w)), drives: drives.filter(t => mine(t.staff, t)) }, { today })
   } else if (spec.kind === 'daysum') {
-    const [customers, bks, walkins, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('walk_ins', [], 'visitTime', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 300).catch(() => [])])
+    const [customers, bks, walkins, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listLive('walk_ins', [], 'visitTime', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 300).catch(() => [])])
     res = oq.daySummaryAnswer({ customers: (customers || []).filter(c => mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), walkins: walkins.filter(w => mine(w.staff, w)), drives: drives.filter(t => mine(t.staff, t)) }, { today, day: spec.day })
   } else if (spec.kind === 'weeksum') {
-    const [customers, bks, walkins, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('walk_ins', [], 'visitTime', 'desc', 1000).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 1000).catch(() => [])])
+    const [customers, bks, walkins, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listLive('walk_ins', [], 'visitTime', 'desc', 1000).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 1000).catch(() => [])])
     res = oq.weekSummaryAnswer({ customers: (customers || []).filter(c => mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), walkins: walkins.filter(w => mine(w.staff, w)), drives: drives.filter(t => mine(t.staff, t)) }, { today, prev: spec.prev })
   } else if (spec.kind === 'upgrade') {
     res = oq.upgradeAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today })
@@ -981,7 +981,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'debt') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ข้อมูลลูกหนี้ดูได้เฉพาะผู้บริหาร/บัญชี' }
     else {
-      const [debts, invoices, runs, bills, plans] = await Promise.all([import('./debtLoad.js').then(m => m.loadDebts()).catch(() => []), listDocs('invoices', f, 'date', 'desc', 1000).catch(() => []), listDocs('billing_runs', f, 'createdAt', 'desc', 500).catch(() => []), listDocs('cashier_pending_bills', f, 'createdAt', 'desc', 500).catch(() => []), listDocs('installment_plans', f, 'nextDate', 'asc', 500).catch(() => [])])
+      const [debts, invoices, runs, bills, plans] = await Promise.all([import('./debtLoad.js').then(m => m.loadDebts()).catch(() => []), listDocs('invoices', f, 'date', 'desc', 1000).catch(() => []), listLive('billing_runs', f, 'createdAt', 'desc', 500).catch(() => []), listDocs('cashier_pending_bills', f, 'createdAt', 'desc', 500).catch(() => []), listLive('installment_plans', f, 'nextDate', 'asc', 500).catch(() => [])])
       res = oq.debtAnswer(debts, today, { invoices, runs, bills, plans, inv: spec.inv })
     }
   } else if (spec.kind === 'cashday') {
@@ -1178,7 +1178,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'stale') {
     res = oq.staleProspectAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { today, ...(spec.min ? { min: spec.min } : {}), silent: !!spec.silent })
   } else if (spec.kind === 'tradein') {
-    const [tiRows, tiCusts] = await Promise.all([listDocs('trade_ins', f, 'date', 'desc', 300).catch(() => []), listDocs('customers', f, 'createdAt', 'desc', 5000).catch(() => [])])
+    const [tiRows, tiCusts] = await Promise.all([listLive('trade_ins', f, 'date', 'desc', 300).catch(() => []), listDocs('customers', f, 'createdAt', 'desc', 5000).catch(() => [])])
     res = oq.tradeInAnswer(visibleTradeIns(tiRows, tiCusts, c => !c.assignedTo || mine(c.assignedTo, c)), { today, month: !!spec.month })
   } else if (spec.kind === 'closerate') {
     const [customers, bks] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])])
@@ -1210,7 +1210,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'custbudget') { // (v1.0.2873)
     res = oq.custBudgetAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { min: spec.min, max: spec.max })
   } else if (spec.kind === 'oldcar') { // (v1.0.2918)
-    res = (await import('./oldCarAsk.js')).oldCarAnswer(await listDocs('trade_ins', f, 'date', 'desc', 2000).catch(() => []), spec)
+    res = (await import('./oldCarAsk.js')).oldCarAnswer(await listLive('trade_ins', f, 'date', 'desc', 2000).catch(() => []), spec)
   } else if (spec.kind === 'calledwho') {
     const [logs, cs] = await Promise.all([listDocs('comm_logs', f, 'createdAt', 'desc', 1500).catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = (await import('./calledWho.js')).calledWhoAnswer(logs.filter(l => mine(l.createdBy, l)), (cs || []).filter(c => mine(c.assignedTo, c)), { today, day: spec.day, calls: spec.calls })
@@ -1307,7 +1307,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     const staff = listed.length ? listed : visible
     res = oq.apptIdleAnswer(appts.filter(a => mine(a.salesperson, a)), drives.filter(t => mine(t.staff, t)), { today, day: spec.day, staff })
   } else if (spec.kind === 'peak') { // (v1.0.3219)
-    const [bks, wks] = await Promise.all([listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('walk_ins', [], 'visitTime', 'desc', 1000).catch(() => [])])
+    const [bks, wks] = await Promise.all([listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listLive('walk_ins', [], 'visitTime', 'desc', 1000).catch(() => [])])
     res = oq.peakAnswer({ bookings: bks.filter(b => mine(b.salesName, b)), walkins: wks.filter(w => mine(w.staff, w)), today })
   } else if (spec.kind === 'delivery' || spec.kind === 'income') {
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
@@ -1321,7 +1321,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'workdays') {
     res = oq.workdaysAnswer(await listDocs('holidays', [], 'date', 'asc', 500).catch(() => []), { today })
   } else if (spec.kind === 'walkin') {
-    res = oq.walkinAnswer((await listDocs('walk_ins', [], 'visitTime', 'desc', 500).catch(() => [])).filter(w => mine(w.staff, w)), { today, day: spec.day })
+    res = oq.walkinAnswer((await listLive('walk_ins', [], 'visitTime', 'desc', 500).catch(() => [])).filter(w => mine(w.staff, w)), { today, day: spec.day })
   } else if (spec.kind === 'insurance') {
     const ins = await import('./insuranceLoad.js').then(m => m.listInsurance()).catch(() => [])
     res = oq.insuranceAnswer(ins, { today, range: spec.range })

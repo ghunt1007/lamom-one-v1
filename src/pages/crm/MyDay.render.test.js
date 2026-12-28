@@ -10,7 +10,7 @@ vi.mock('../../core/db.js', () => ({
     ? [{ id: 'c1', firstName: 'สมชาย', lastName: 'ทดสอบ', stage: 'lead', createdAt: today + 'T02:00:00Z', phone: '0800000000', assignedTo: 'เซลส์ A' },
        { id: 'c2', firstName: 'วิภา', stage: 'pp', temperature: 'hot', createdAt: '2026-10-01T02:00:00Z', assignedTo: 'เซลส์ A' }]
     : col === 'bookings' ? [{ id: 'b1', custName: 'มานี', status: 'รอส่งมอบ', deliveryDate: today, salesName: 'เซลส์ A' }, ...extra.bookings] : [],
-  listDocs: async () => [],
+  listDocs: async () => [], listLive: async () => [],
   updateDocData: async () => {},
   readDoc: async () => null,
 }))

@@ -46,7 +46,7 @@ export const NAV = [
       { icon: '🗺', label: 'แผนที่ลูกค้า', labelEn: 'Customer Map', path: '/crm/map' },
       { icon: '⚖️', label: 'เทียบใบเสนอราคา', labelEn: 'Quotation Compare', path: '/crm/quote-compare' },
       { icon: '🎙', label: 'พูดบันทึกลูกค้า', labelEn: 'Voice-to-CRM', path: '/crm/voice-crm' },
-      { icon: '🏢', label: 'ลูกค้าองค์กร/ฟลีต', labelEn: 'Fleet & Corporate', path: '/crm/fleet' },
+      { icon: '🏢', label: 'ดีลลูกค้าองค์กร', labelEn: 'Fleet & Corporate', path: '/crm/fleet' },
       { icon: '💎', label: 'มูลค่าลูกค้าตลอดอายุ', labelEn: 'Customer CLV', path: '/crm/clv' },
       { icon: '🔮', label: 'ทำนายลูกค้าหาย', labelEn: 'Churn Prediction', path: '/crm/churn' },
       { icon: '🔗', label: 'QR แนะนำเพื่อน', labelEn: 'Referral QR', path: '/crm/referral-qr' },
@@ -209,7 +209,7 @@ export const NAV = [
       { icon: '🧲', label: 'ที่มาลูกค้าและความคุ้มค่า', labelEn: 'Lead Sources', path: '/marketing/lead-sources' },
       { icon: '🧠', label: 'อารมณ์ลูกค้า (AI)', labelEn: 'Sentiment AI', path: '/marketing/sentiment' },
       { icon: '🌐', label: 'หน้าเว็บแคมเปญ', labelEn: 'Landing Pages', path: '/marketing/landing-pages' },
-      { icon: '🔗', label: 'ติดตามลิงก์ (UTM)', labelEn: 'UTM Tracker', path: '/marketing/utm-tracker' },
+      { icon: '🔗', label: 'ลิงก์วัดผล', labelEn: 'UTM Tracker', path: '/marketing/utm-tracker' },
       { icon: '🚗', label: 'QR ประจำรุ่นรถ (โชว์รูม)', labelEn: 'Showroom QR', path: '/marketing/digital-showroom' },
       { icon: '✨', label: 'สร้างคอนเทนต์ (AI)', labelEn: 'AI Content Factory', path: '/marketing/ai-content' },
     ]
@@ -368,7 +368,7 @@ export const NAV = [
     group: 'B2B & Partner', groupEn: 'B2B & Partner', groupZh: 'B2B 与合作伙伴',
     items: [
       { icon: '🤝', label: 'ภาพรวมลูกค้าองค์กร', labelEn: 'B2B Portal', path: '/b2b' },
-      { icon: '🏢', label: 'ฟลีต & ลีสซิ่ง', labelEn: 'Fleet & Leasing', path: '/b2b/fleet' },
+      { icon: '🏢', label: 'บริษัทลูกค้าองค์กร', labelEn: 'Fleet & Leasing', path: '/b2b/fleet' },
       { icon: '🚙', label: 'ลีสซิ่ง', labelEn: 'Leasing', path: '/b2b/leasing' },
       { icon: '🤝', label: 'พันธมิตร', labelEn: 'Partners', path: '/b2b/partners' },
       { icon: '📄', label: 'ใบเสนอราคา & ประมูล', labelEn: 'Quotes & Bidding', path: '/b2b/quotes' },

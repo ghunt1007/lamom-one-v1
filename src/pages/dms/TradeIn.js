@@ -2,6 +2,7 @@
  * Trade-In — รับเทิร์นรถเก่า
  * Route: /dms/tradein
  */
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { pastOffers } from '../../utils/oldCarAsk.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { saveOrAsk, ASKED_TEXT } from '../../utils/askManager.js'
@@ -54,6 +55,12 @@ const CHECKLIST_ITEMS = [
   ['exterior', '🚗 ตัวถัง/สี'], ['interior', '💺 ภายใน'], ['mechanical', '🔧 เครื่องยนต์/ระบบ'],
   ['tires', '🛞 ยาง/ช่วงล่าง'], ['documents', '📄 เอกสาร/เล่มทะเบียนครบ'],
 ]
+
+const TRADE_FORM = {
+  col: 'trade_ins', nameOf: t => `${t.oldCar || 'รถเทิร์น'} ${t.customer || ''}`, keep: t => ['received', 'sold'].includes(t.status) ? 'รับรถเข้าร้านแล้ว จึงลบไม่ได้' : '',
+  formValue: t => Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v === '—' ? '' : v])),
+  fields: [{ key: 'customer', label: 'ลูกค้า', required: true }, { key: 'oldCar', label: 'รถที่นำมาเทิร์น', required: true }, { key: 'plate', label: 'ทะเบียน' }, { key: 'mileage', label: 'เลขไมล์', type: 'number' }, { key: 'newCar', label: 'ซื้อรถรุ่น' }, { key: 'outstandingLoan', label: 'หนี้ค้างไฟแนนซ์ (บาท)', type: 'number' }],
+}
 
 export default async function TradeInPage(container) {
   const myGen = container.__routerGen
@@ -155,7 +162,7 @@ export default async function TradeInPage(container) {
               <div style="display:flex;gap:6px">
                 ${next ? `<button class="btn btn-xs btn-${TRADEIN_STATUS[next]?.color ?? 'secondary'} next-btn" data-id="${t.id}">${TRADEIN_STATUS[next]?.icon ?? ''} → ${TRADEIN_STATUS[next]?.label ?? '-'}</button>` : ''}
                 ${t.status === 'offered' ? `<button class="btn btn-xs btn-danger decline-btn" data-id="${t.id}">❌ ปฏิเสธ</button>` : ''}
-                ${['appraisal', 'offered'].includes(t.status) ? `<button class="btn btn-xs btn-secondary regrade-btn" data-id="${t.id}">🔍 ประเมินใหม่</button>` : ''}
+                ${['appraisal', 'offered'].includes(t.status) ? `<button class="btn btn-xs btn-secondary regrade-btn" data-id="${t.id}">🔍 ประเมินใหม่</button>` : ''}${editBtn(t.id)}
               </div>
             </div>`
           }).join('')}
@@ -164,6 +171,7 @@ export default async function TradeInPage(container) {
     `
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
+    bindEdit(container, TRADE_FORM, items, loadData)
     container.querySelectorAll('.next-btn').forEach(b => b.addEventListener('click', async () => {
       const t = items.find(x => x.id === b.dataset.id)
       if (!t) return

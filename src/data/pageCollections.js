@@ -673,10 +673,13 @@ export const PAGE_COLLECTIONS = {
   "sop_documents"
  ],
  "/b2b/fleet": [
-  "fleet_accounts"
+  "fleet_accounts",
+  "fleet_deals",
+  "notes"
  ],
  "/service/ev-diagnostic": [
-  "ev_diagnostic_scans"
+  "ev_diagnostic_scans",
+  "notes"
  ],
  "/gamification/leaderboard": [],
  "/ai/lami": [
@@ -836,6 +839,8 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/walkin": [
   "customers",
+  "notes",
+  "staff",
   "walk_ins"
  ],
  "/analytics/daily": [
@@ -1375,7 +1380,8 @@ export const PAGE_COLLECTIONS = {
   "policy_renewals"
  ],
  "/crm/fleet": [
-  "fleet_deals"
+  "fleet_deals",
+  "notes"
  ],
  "/crm/voice-crm": [
   "followups",

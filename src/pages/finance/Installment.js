@@ -2,10 +2,11 @@
  * Installment Tracking — ติดตามงวดผ่อนลูกค้าที่ซื้อตรง
  * Route: /finance/installment
  */
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { addMonthsYmd } from '../../utils/nextService.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { showToast, getState, setState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { sendToCustomer } from '../../utils/customerSend.js'
@@ -50,6 +51,13 @@ async function notifyInstallment(title, body) {
   } catch { /* แจ้งเตือนพลาดได้ ไม่กระทบข้อมูลหลักที่บันทึกไปแล้ว */ }
 }
 
+const PLAN_FORM = {
+  col: 'installment_plans', nameOf: p => `${p.customer} ${p.model}`, keep: p => Number(p.paid) > 0 ? 'รับเงินไปแล้วบางงวด จึงลบไม่ได้' : '',
+  fields: [{ key: 'customer', label: 'ลูกค้า', required: true }, { key: 'phone', label: 'เบอร์โทร', type: 'tel' }, { key: 'model', label: 'รุ่นรถ', required: true }, { key: 'total', label: 'ยอดรวม (บาท)', type: 'number', required: true },
+    { key: 'monthly', label: 'งวดละ (บาท)', type: 'number', required: true }, { key: 'totalInst', label: 'จำนวนงวด', type: 'number', required: true }, { key: 'nextDate', label: 'งวดถัดไป', type: 'date', required: true }],
+  check: (r, old) => r.totalInst < (Number(old?.paid) || 0) ? 'จำนวนงวดน้อยกว่าที่จ่ายไปแล้ว' : '',
+}
+
 export default async function InstallmentPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -60,7 +68,7 @@ export default async function InstallmentPage(container) {
   async function loadData() {
     loading = true
     if (container.__routerGen === myGen) renderLoading()
-    try { plans = await listDocs('installment_plans', companyScopeFilters(), 'createdAt', 'desc', 200) } catch (e) { plans = [] }
+    try { plans = await listLive('installment_plans', companyScopeFilters(), 'createdAt', 'desc', 200) } catch (e) { plans = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }
@@ -107,7 +115,7 @@ export default async function InstallmentPage(container) {
             ยอดค้างอยู่ ฿${balance.toLocaleString()} · ${nextStr}
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">${remindBtn}${payBtn}</div>
+        <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">${remindBtn}${payBtn}${editBtn(p.id)}</div>
       </div>
     </div>`
   }
@@ -179,6 +187,7 @@ export default async function InstallmentPage(container) {
     }))
 
     // (v1.0.3287) เดิมกดแล้วนับงวดเลยโดยไม่ลงยอดรับเงินประจำวัน · รับที่จุดรับเงิน แล้วเลื่อนงวดให้เอง
+    bindEdit(container, PLAN_FORM, plans, loadData)
     container.querySelectorAll('.pay-btn').forEach(b => b.addEventListener('click', () => navigate('/finance/cashier?pay=inst:' + b.dataset.id)))
 
     document.getElementById('remind-all-btn')?.addEventListener('click', async () => {

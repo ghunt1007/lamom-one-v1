@@ -1,5 +1,5 @@
 import { carWanted } from '../../utils/carWanted.js'
-import { watchDocs, updateDocData, seedDemoData, listDocs } from '../../core/db.js'
+import { watchDocs, updateDocData, seedDemoData, listDocs, listLive } from '../../core/db.js'
 import { showToast, on } from '../../core/store.js'
 import { formatCurrency, initials, fullName, timeAgo, todayBangkok, formatDate } from '../../utils/format.js'
 import { navigate } from '../../core/router.js'
@@ -382,7 +382,7 @@ export default async function PipelinePage(container) {
     if (container.__routerGen !== myGen) return
     finApps = (rows || []).filter(a => a && !a.deleted); if (finApps.length) safeRenderBoard()
   }).catch(() => {})
-  listDocs('trade_ins', companyScopeFilters(), 'date', 'desc', 500).then(rows => {
+  listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 500).then(rows => {
     if (container.__routerGen !== myGen) return
     tradeIns = (rows || []).filter(t => t && !t.deleted); if (tradeIns.length) safeRenderBoard()
   }).catch(() => {})

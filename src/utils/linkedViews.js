@@ -77,7 +77,7 @@ export const LINKED_VIEWS = [
   [{ path: '/quality/incidents', label: '🚨 เหตุการณ์' }, { path: '/quality/5s', label: '🧹 5ส' }, { path: '/quality/maintenance', label: '🛠 ซ่อมบำรุงอุปกรณ์' }],
   [{ path: '/training/courses', label: '📚 หลักสูตร' }, { path: '/training/progress', label: '📈 ความคืบหน้า' }, { path: '/training/quiz', label: '📝 แบบทดสอบ' }, { path: '/training/certification', label: '🎓 ใบรับรอง' }],
   [{ path: '/training/knowledge', label: '📖 คลังความรู้' }, { path: '/training/product-knowledge', label: '🚗 ความรู้สินค้า' }, { path: '/training/competitor', label: '🥊 คู่แข่ง' }, { path: '/training/bot', label: '🎓 ถามตอบ' }],
-  [{ path: '/b2b/fleet', label: '🚚 ฟลีต' }, { path: '/b2b/fleet-quote', label: '🧾 ใบเสนอราคาฟลีต' }, { path: '/b2b/fleet-gps', label: '📍 GPS' }, { path: '/b2b/leasing', label: '📄 ลีสซิ่ง' }],
+  [{ path: '/b2b/fleet', label: '🏢 บริษัท' }, { path: '/crm/fleet', label: '📈 ดีล' }, { path: '/b2b/fleet-quote', label: '🧾 ใบเสนอราคาฟลีต' }, { path: '/b2b/fleet-gps', label: '📍 GPS' }, { path: '/b2b/leasing', label: '📄 ลีสซิ่ง' }],
   [{ path: '/b2b/partners', label: '🤝 พันธมิตร' }, { path: '/b2b/partner-commission', label: '💰 ค่าคอมพันธมิตร' }],
   [{ path: '/b2b/quotes', label: '🧾 ใบเสนอราคาองค์กร' }, { path: '/b2b/gov-bidding', label: '🏛 ประมูลราชการ' }],
   [{ path: '/comms/broadcast', label: '📢 ส่งกลุ่ม' }, { path: '/comms/sms', label: '📱 SMS' }, { path: '/comms/templates', label: '📋 ข้อความสำเร็จรูป' }],
