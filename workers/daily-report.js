@@ -3491,7 +3491,7 @@ async function buildReportText(env, accessToken) {
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'done']),
     runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt', 'status', 'result', 'resultVia', 'resultAt', 'startedVia', 'startedAt', 'customerName', 'customerId', 'phone', 'model', 'staff', 'time', 'shareToken', 'custConfirmedAt', 'moveWish', 'tdCallAt']),
-    runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target']),
+    runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target', 'deleted']),
   ])
   const [events, socialAccounts, appointments, referrers, jobCards] = await Promise.all([
     runQuery(env, accessToken, 'marketing_events', null, null, 300, ['title', 'venue', 'startDate', 'endDate', 'status', 'targetLeads', 'budget', 'spent', 'deleted']).catch(() => []),
@@ -3695,7 +3695,7 @@ export function forecastReportLines(bookings, today, target = 0) {
 // (v1.0.1386) ภาพถ่ายตัวเลขคาดการณ์ 1 วัน → delivery_forecast_log/{YYYY-MM-DD}
 export function forecastSnapshot(bookings, today, teamTargets = [], defaultTarget = 0) {
   const ym = today.slice(0, 7)
-  const tgt = (teamTargets || []).filter(t => t && t.period === ym && t.metric === 'units').reduce((s, t) => s + (Number(t.target) || 0), 0) || defaultTarget
+  const tgt = (teamTargets || []).filter(t => t && !t.deleted && t.period === ym && t.metric === 'units').reduce((s, t) => s + (Number(t.target) || 0), 0) || defaultTarget
   const live = (bookings || []).filter(b => b && !b.deleted)
   const fc = deliveryForecast({ bookings: live, today, target: tgt > 0 ? tgt : null })
   // (v1.0.1393) จำนวนใบค้างแต่ละหมวด ให้หน้าภาพรวมเทียบกับสัปดาห์ก่อน
@@ -3909,7 +3909,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
   const cancelTodayList = cancelled.filter(b => (b.cancelDate || '').slice(0, 10) === today)
 
   // เป้า: เป้าแบบ "ยอดขาย (คัน)" ของเดือนนี้จากหน้าเป้าหมายทีม รวมทุกทีม ถ้าไม่มีใช้ค่าตั้งต้นของ worker
-  const unitTargets = (data.teamTargets || []).filter(t => t.period === thisMonth && t.metric === 'units')
+  const unitTargets = (data.teamTargets || []).filter(t => !t.deleted && t.period === thisMonth && t.metric === 'units')
   const target = unitTargets.reduce((s, t) => s + (Number(t.target) || 0), 0) || defaultTarget
   const [y, m, d] = today.split('-').map(Number)
   const daysLeft = new Date(Date.UTC(y, m, 0)).getUTCDate() - d

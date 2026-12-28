@@ -13,7 +13,6 @@ const LINKS = [
   { icon: '🚗', title: 'ความรู้ผลิตภัณฑ์', path: '/training/product-knowledge', desc: 'สเปครถ จุดขาย เปรียบเทียบรุ่น' },
   { icon: '🏆', title: 'ใบรับรอง (Certification)', path: '/training/certification', desc: 'ใบรับรองพนักงาน วันหมดอายุ' },
   { icon: '📋', title: 'SOP มาตรฐานการทำงาน', path: '/quality/sop', desc: 'ขั้นตอนมาตรฐานทุกแผนก' },
-  { icon: '📈', title: 'ความคืบหน้าการเรียนรู้', path: '/training/progress', desc: 'ภาพรวมความคืบหน้ารายบุคคล/ทีม' },
   { icon: '🔍', title: 'เทียบคู่แข่ง', path: '/training/competitor', desc: 'วิเคราะห์คู่แข่งสำหรับทีมขาย' },
   { icon: '🎓', title: 'ถามตอบฝึกงานขาย', path: '/training/bot', desc: 'คำตอบเรื่องรถจากรุ่นที่ร้านขายจริง ถาม LAMI ต่อได้' },
 ]

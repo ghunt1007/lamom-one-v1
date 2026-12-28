@@ -4,6 +4,7 @@ export const PAGE_COLLECTIONS = {
   "appointments",
   "bookings",
   "compliance_events",
+  "csat",
   "customers",
   "delivery_forecast_log",
   "finance_applications",
@@ -376,6 +377,9 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/hr/targets": [
+  "csat",
+  "customers",
+  "job_cards",
   "team_targets"
  ],
  "/hr/employee-kpi": [
@@ -690,6 +694,7 @@ export const PAGE_COLLECTIONS = {
   "policy_renewals"
  ],
  "/training/courses": [
+  "staff",
   "training_courses"
  ],
  "/quality/sop": [
@@ -767,9 +772,6 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/assets": [
   "assets"
- ],
- "/training/progress": [
-  "training_courses"
  ],
  "/analytics/journey": [
   "customers",
@@ -1306,7 +1308,8 @@ export const PAGE_COLLECTIONS = {
   "job_cards"
  ],
  "/dms/photos": [
-  "car_photos"
+  "car_photos",
+  "vehicles"
  ],
  "/analytics/parts": [
   "job_cards",

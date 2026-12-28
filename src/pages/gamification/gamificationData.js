@@ -11,6 +11,7 @@ import { getState } from '../../core/store.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { todayBangkok } from '../../utils/format.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
+import { fillActuals } from '../../utils/teamTargetLoad.js'
 import { fuelOfSale } from '../../utils/fuelMix.js'
 
 // check(ctx) === null ➜ ยังไม่มีข้อมูลจริงมาผูกได้แบบน่าเชื่อถือ (เช่น B004 ต้องจับคู่ model ที่พนักงานพิมพ์เอง
@@ -62,7 +63,7 @@ async function computeKpiChampionMonths(uid) {
   try { staffList = await listDocs('staff', companyScopeFilters(), 'createdAt', 'desc', 500) } catch { return 0 }
   const me = staffList.find(s => s.uid === uid && !s.deleted)
   if (!me?.dept) return 0
-  try { targets = await listDocs('team_targets', companyScopeFilters(), 'period', 'desc', 500) } catch { return 0 }
+  try { targets = await fillActuals((await listDocs('team_targets', companyScopeFilters(), 'period', 'desc', 500)).filter(t => !t.deleted && t.department === me.dept)) } catch { return 0 }
   const myTargets = targets.filter(t => t.department === me.dept)
   if (!myTargets.length) return 0
 
@@ -76,7 +77,7 @@ async function computeKpiChampionMonths(uid) {
     const period = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
     const monthTargets = byMonth[period]
     if (!monthTargets?.length) break // ไม่มีเป้าหมายตั้งไว้เดือนนั้น = สายขาด หยุดนับ
-    const allHit = monthTargets.every(t => t.target > 0 && t.actual >= t.target)
+    const allHit = monthTargets.every(t => t.target > 0 && t.actual != null && t.actual >= t.target)
     if (!allHit) break
     months++
   }

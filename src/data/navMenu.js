@@ -252,7 +252,6 @@ export const NAV = [
     items: [
       { icon: '🎓', label: 'ภาพรวมการอบรม', labelEn: 'Training', path: '/training' },
       { icon: '📚', label: 'หลักสูตร & ทดสอบ', labelEn: 'Courses & Quizzes', labelZh: '课程', path: '/training/courses' },
-      { icon: '📊', label: 'ความคืบหน้าการอบรม', labelEn: 'Training Progress', path: '/training/progress' },
       { icon: '🏆', label: 'ใบรับรอง', labelEn: 'Certification', path: '/training/certification' },
       { icon: '📝', label: 'แบบทดสอบ', labelEn: 'Training Quiz', path: '/training/quiz' },
       { icon: '📚', label: 'คลังความรู้', labelEn: 'Knowledge Base', path: '/training/knowledge' },
