@@ -160,7 +160,7 @@ export default async function CustomerSegmentationPage(container) {
 
         <!-- Tabs -->
         <div style="display:flex;gap:2px;margin-bottom:14px;border-bottom:1px solid var(--border)">
-          ${[['rfm','📊 RFM Analysis'],['geo','📍 Geographic'],['vehicle','🚗 By Vehicle'],['occupation','💼 อาชีพ']].map(([tab,label]) =>
+          ${[['rfm','📊 กลุ่มตามการซื้อ (RFM)'],['geo','📍 ตามพื้นที่'],['vehicle','🚗 ตามรุ่นรถ'],['occupation','💼 อาชีพ']].map(([tab,label]) =>
             `<button class="btn btn-xs ${activeTab===tab?'btn-primary':'btn-ghost'} tab-btn" data-tab="${tab}" style="border-radius:var(--radius) var(--radius) 0 0">${label}</button>`
           ).join('')}
         </div>

@@ -1,17 +1,9 @@
 // (v1.0.3277) เนื้อหาฝึกอบรมที่พูดกับลูกค้าได้จริง — ตัวเลขรถดึงจากฐานข้อมูลรถของร้าน ไม่เขียนสเปคหรือโปรไว้ในโค้ด
 // (เดิมสอนว่า "ติดตั้ง Wallbox ฟรี" "แบตประกัน 8 ปี 200,000 กม." "สต็อกเหลือ 2 คัน" และยกรุ่น BYD ที่ร้านไม่ได้ขาย)
-import { DEALER_BRANDS } from '../data/vehicleList.js'
+import { ev, mine, shopModels } from './shopModels.js'
+export { shopModels }
 import { parseModelSpec, modelAnswer } from './modelQuestions.js'
 
-const ev = v => String(v?.fuel || '').toUpperCase() === 'BEV'
-const mine = v => v && Number(v.price) > 0 && DEALER_BRANDS.includes(String(v.brand || '').toLowerCase())
-
-/** รุ่นที่ร้านขาย ปีใหม่สุดก่อน (ไฟฟ้าล้วนขึ้นก่อน) */
-export function shopModels(vehicles = []) {
-  const by = new Map()
-  vehicles.filter(mine).forEach(v => { const k = `${v.brand} ${v.model}`, o = by.get(k); if (!o || (Number(v.year) || 0) > o.year) by.set(k, { brand: v.brand, model: String(v.model), year: Number(v.year) || 0, ev: ev(v), n: (o?.n || 0) }) ; by.get(k).n++ })
-  return [...by.values()].sort((a, b) => b.year - a.year || Number(b.ev) - Number(a.ev) || b.n - a.n)
-}
 const ask = (q, vehicles) => { const s = parseModelSpec(q, vehicles); return s ? String(modelAnswer(s, vehicles)?.text || '').trim() : '' }
 
 /** คำถามเรื่องรถ + คำตอบจากข้อมูลรุ่นในระบบ (ไม่มีข้อมูล = ไม่มีคำถามนั้น) */

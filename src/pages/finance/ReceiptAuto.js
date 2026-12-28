@@ -104,7 +104,7 @@ export default async function ReceiptAutoPage(container) {
 
     const tabBtns = [
       {key:'receipts', label:'🧾 ใบเสร็จ'},
-      {key:'rules',    label:'⚙️ Auto Rules'},
+      {key:'rules',    label:'⚙️ กติกาออกเอง'},
     ].map(t=>'<button class="btn btn-sm ' + (tab===t.key?'btn-primary':'btn-secondary') + ' tab-btn" data-t="' + t.key + '">' + t.label + '</button>').join('')
 
     const rulesHtml = AUTO_RULES.map(r=>ruleRow(r)).join('') +

@@ -107,7 +107,7 @@ export default async function SupplierManagementPage(container) {
 
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:16px">
-          ${[['suppliers','🤝 ซัพพลายเออร์'],['po','📋 Purchase Orders'],['performance','📊 Performance']].map(([t,l]) => `<button class="btn btn-sm ${tab===t?'btn-primary':'btn-secondary'} tab-btn" data-t="${t}">${l}</button>`).join('')}
+          ${[['suppliers','🤝 ซัพพลายเออร์'],['po','📋 ใบสั่งซื้อ'],['performance','📊 ผลงานผู้ขาย']].map(([t,l]) => `<button class="btn btn-sm ${tab===t?'btn-primary':'btn-secondary'} tab-btn" data-t="${t}">${l}</button>`).join('')}
         </div>
 
         ${tab === 'suppliers' ? renderSuppliers(list) : tab === 'po' ? renderPOs() : renderPerformance()}

@@ -104,7 +104,7 @@ export default async function SalaryScalePage(container) {
 
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:14px">
-          <button class="btn btn-xs ${activeTab==='structure'?'btn-primary':'btn-secondary'} tab-btn" data-t="structure">📊 Grade Structure</button>
+          <button class="btn btn-xs ${activeTab==='structure'?'btn-primary':'btn-secondary'} tab-btn" data-t="structure">📊 โครงสร้างเงินเดือน</button>
           <button class="btn btn-xs ${activeTab==='individual'?'btn-primary':'btn-secondary'} tab-btn" data-t="individual">👤 รายบุคคล</button>
         </div>
 

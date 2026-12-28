@@ -115,7 +115,7 @@ export default async function WinBackPage(container) {
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${escHtml(t.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(t.phone, t.customer)}</span></div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">หายไป ${timeAgo(t.lastVisit)} · สาเหตุ: ${CHURN_REASONS[t.reason] || CHURN_REASONS.unknown}</div>
-                  ${t.offer ? `<div style="font-size:0.72rem;color:var(--warning)">🎁 ข้อเสนอ: ${t.offer}</div>` : ''}
+                  ${t.offer ? `<div style="font-size:0.72rem;color:var(--warning)">🎁 ข้อเสนอ: ${escHtml(t.offer)}</div>` : ''}
                   ${t.attempts > 0 ? `<div style="font-size:0.68rem;color:var(--text-muted)">📞 ติดต่อแล้ว ${t.attempts} ครั้ง</div>` : ''}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
@@ -147,13 +147,8 @@ export default async function WinBackPage(container) {
         size: 'sm',
         body: `<div style="display:grid;gap:10px">
           <div style="font-size:0.78rem;color:var(--text-muted)">สาเหตุที่หาย: <strong>${CHURN_REASONS[t.reason] || CHURN_REASONS.unknown}</strong></div>
-          <div class="input-group"><label class="input-label">ข้อเสนอ</label>
-            <select class="input" id="wb-offer">
-              <option>ส่วนลดบริการ 20% + ตรวจฟรี 30 รายการ</option>
-              <option>บริการรถรับ-ส่งฟรี + ส่วนลด 15%</option>
-              <option>แพ็กเกจเช็คระยะ 50% ครั้งแรก</option>
-              <option>ส่วนลดรถใหม่ 30,000 บาท</option>
-            </select>
+          <div class="input-group"><label class="input-label" for="wb-offer">ข้อเสนอ *</label>
+            <input class="input" id="wb-offer" list="wb-offers" placeholder="พิมพ์ข้อเสนอที่ร้านให้ได้จริง"><datalist id="wb-offers">${[...new Set(targets.map(x => x.offer).filter(Boolean))].map(o => `<option value="${escHtml(o)}"></option>`).join('')}</datalist>
           </div>
           <div class="input-group"><label class="input-label">ช่องทาง</label>
             <select class="input" id="wb-channel"><option>โทรศัพท์ (ผู้จัดการ)</option><option>LINE</option><option>SMS</option></select>
@@ -161,7 +156,8 @@ export default async function WinBackPage(container) {
         </div>`,
         confirmText: '💾 บันทึกว่าเสนอแล้ว',
         async onConfirm() {
-          const offer = document.getElementById('wb-offer')?.value || ''
+          const offer = document.getElementById('wb-offer')?.value?.trim() || ''
+          if (!offer) { showToast('❗ ใส่ข้อเสนอ', 'error'); return false }
           const channel = document.getElementById('wb-channel')?.value || ''
           try {
             await persistTarget(t, { offer, channel, status: 'contacted', attempts: 1 })

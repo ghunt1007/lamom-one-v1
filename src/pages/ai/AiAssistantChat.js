@@ -338,7 +338,7 @@ export default async function AiAssistantChatPage(container) {
           <div style="display:flex;align-items:center;gap:10px;overflow-x:visible;min-width:0">
             <div style="width:36px;height:36px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.3rem">🤖</div>
             <div>
-              <div class="page-title" style="margin:0">LAMI<span class="hide-sm"> — AI Business Assistant</span><span class="show-sm"> ผู้ช่วย AI</span></div>
+              <div class="page-title" style="margin:0">LAMI<span class="hide-sm"> ผู้ช่วยของร้าน</span><span class="show-sm"> ผู้ช่วย AI</span></div>
               <div style="font-size:0.72rem;color:var(--success);font-weight:600">${isAiEnabled() ? '● พร้อมใช้งาน · ขับเคลื่อนด้วย Gemini AI จริง' : '● Demo Mode · ล็อกอินด้วยบัญชีจริงเพื่อเปิดใช้งาน AI จริง'}</div>
             </div>
           </div>

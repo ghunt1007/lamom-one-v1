@@ -61,7 +61,7 @@ export default async function SalesCoachPage(container) {
 
         <!-- Tabs -->
         <div style="display:flex;gap:2px;margin-bottom:14px;border-bottom:1px solid var(--border)">
-          ${[['topics','📚 บทเรียน'],['roleplay','🎭 Roleplay'],['quiz','🧠 Quiz']].map(([tab, label]) =>
+          ${[['topics','📚 บทเรียน'],['roleplay','🎭 ซ้อมคุยกับลูกค้า'],['quiz','🧠 แบบทดสอบ']].map(([tab, label]) =>
             `<button class="btn btn-xs ${activeTab===tab?'btn-primary':'btn-ghost'} tab-btn" data-tab="${tab}" style="border-radius:var(--radius) var(--radius) 0 0">${label}</button>`
           ).join('')}
         </div>
@@ -179,7 +179,7 @@ export default async function SalesCoachPage(container) {
     const notEnabled = !isAiEnabled()
 
     const { el, close } = openModal({
-      title: `🎭 Roleplay: ${escHtml(scenario.title)}`,
+      title: `🎭 ซ้อมคุยกับลูกค้า: ${escHtml(scenario.title)}`,
       size: 'md',
       body: `
         ${notEnabled ? `<div style="font-size:0.7rem;color:var(--warning);margin-bottom:8px;padding:6px 10px;background:var(--surface-2);border-radius:6px">⚠️ ต้องล็อกอินด้วยบัญชีจริงเพื่อคุยกับ AI ลูกค้าจำลอง</div>` : ''}

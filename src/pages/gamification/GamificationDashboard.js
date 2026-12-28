@@ -130,7 +130,7 @@ export default async function GamificationDashboard(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🎮 Gamification</div>
-            <div class="page-subtitle">XP · Level · LAMI Pet · Mood · Leaderboard</div>
+            <div class="page-subtitle">แต้ม ระดับ และอันดับของทีม</div>
           </div>
         </div>
         </section>
