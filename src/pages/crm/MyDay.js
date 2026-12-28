@@ -525,7 +525,7 @@ export default async function MyDayPage(container) {
         <div class="page-header">
           <div class="fx-hero-text"><div class="fx-kicker"><span class="page-title">☀️ งานของฉันวันนี้</span><span class="fx-date">${formatDate(today)}</span></div>
             <h1 class="fx-hero-greet">${hello}</h1>
-            <div class="fx-hero-sub">${d.total ? pill('📋', `งานค้าง <b>${d.total}</b> รายการ`) : pill('🎉', 'ไม่มีงานค้าง')}${d.testDrives.length + d.appts.length ? pill('🤝', `วันนี้มีนัดลูกค้า <b>${d.testDrives.length + d.appts.length}</b> ราย`) : ''}${d.tomorrow ? pill('📅', `พรุ่งนี้มีนัด <b>${d.tomorrow}</b> ราย`) : ''}${d.contactedToday ? pill('💪', `ติดต่อแล้ว <b>${d.contactedToday}</b> ราย`) : ''}</div></div>
+            <div class="fx-hero-sub">${d.total ? '' : pill('🎉', 'ไม่มีงานค้าง')}${d.testDrives.length + d.appts.length ? pill('🤝', `วันนี้มีนัดลูกค้า <b>${d.testDrives.length + d.appts.length}</b> ราย`) : ''}${d.tomorrow ? pill('📅', `พรุ่งนี้มีนัด <b>${d.tomorrow}</b> ราย`) : ''}${d.contactedToday ? pill('💪', `ติดต่อแล้ว <b>${d.contactedToday}</b> ราย`) : ''}</div></div>
           <div class="page-actions">
             ${canPick ? `<select class="input" id="md-seller" style="width:auto"><option value="all">ทุกคน</option>${sellerNames().map(n => `<option value="${escHtml(n)}" ${n === seller ? 'selected' : ''}>${escHtml(n)}</option>`).join('')}</select>` : ''}
             ${me.uid && me.displayName ? '<button class="btn btn-secondary btn-sm" id="md-card" title="QR ให้ลูกค้าสแกนฝากชื่อ-เบอร์ ลีดเข้าชื่อคุณทันที (พิมพ์ติดนามบัตร/ส่งทาง LINE)">📇 QR ของฉัน</button>' : ''}

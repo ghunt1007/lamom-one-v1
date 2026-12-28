@@ -187,9 +187,11 @@ export default async function QuotationBuilderPage(container) {
       return
     }
     const list = filtered()
-    const totalValue = quotes.filter(q => q.status === 'accepted').reduce((a, q) => a + (Number(q.finalPrice) || 0), 0)
     // (v1.0.1943) อัตราปิดได้ = ตกลง ÷ ใบที่รู้ผลแล้ว (ตกลง+ไม่เอา) — ตรงกับ Quote Win Rate ในหน้าวิเคราะห์ ไม่นับใบที่ยังรอผล
-    const nWon = quotes.filter(q => q.status === 'accepted' || q.bookingId || sheetBooked.has(q.id)).length
+    // (v1.0.3255) "ยอมรับ" กับมูลค่าใช้ชุดเดียวกับอัตราปิดได้ — ใบที่กลายเป็นใบจองแล้วนับด้วย
+    const won = quotes.filter(q => q.status === 'accepted' || q.bookingId || sheetBooked.has(q.id))
+    const nWon = won.length
+    const totalValue = won.reduce((a, q) => a + (Number(q.finalPrice) || 0), 0)
     const nLost = quotes.filter(q => q.status === 'rejected' && !q.bookingId && !sheetBooked.has(q.id)).length
     const convRate = nWon + nLost ? Math.round(nWon / (nWon + nLost) * 100) : 0
     const qtActions = q => `<div style="display:flex;gap:4px;flex-wrap:wrap">
@@ -227,9 +229,9 @@ export default async function QuotationBuilderPage(container) {
         <div ${quotes.length ? '' : 'hidden'}>
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));margin-bottom:16px">
           ${kpi('📄 ทั้งหมด', quotes.length, 'primary')}
-          ${kpi('✅ ยอมรับ', quotes.filter(q=>q.status==='accepted').length, 'success')}
+          ${kpi('✅ ยอมรับ', nWon, 'success')}
           ${kpi('💰 มูลค่ายอมรับ', formatCurrency(totalValue), 'success')}
-          ${kpi('📈 อัตราปิดได้', (nWon + nLost ? convRate + '%' : '—'), convRate >= 50 ? 'success' : 'warning')}
+          ${kpi(nWon + nLost ? `📈 อัตราปิดได้ (${nWon} จาก ${nWon + nLost} ใบที่รู้ผล)` : '📈 อัตราปิดได้', (nWon + nLost ? convRate + '%' : '—'), convRate >= 50 ? 'success' : 'warning')}
         </div>
 
         <div class="chip-scroll" style="overflow-x:auto;display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
