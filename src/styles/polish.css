@@ -674,3 +674,11 @@ html:not([data-mode="light"]) :is(.ch-chip.on, .field-chip.chip-selected, .tt-bt
 .wk-col > #wk-fu-list-panel { order: 6; }
 .wk-main > .c360-info { order: 7; }
 .wk-main > .wk-acts { order: 8; margin-top: 0 !important; }
+
+/* (v1.0.3265) อะไหล่ในใบงานซ่อม */
+.jp-row { display: flex; gap: 8px; align-items: flex-end; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.jp-row .jp-name { flex: 1; min-width: 0; align-self: center; font-size: 0.85rem; overflow-wrap: anywhere; }
+.jp-row .jp-name small { display: block; font-size: 0.72rem; }
+.jp-row .jp-f { font-size: 0.7rem; color: var(--text-muted); width: 92px; flex-shrink: 0; }
+.jp-row .jp-f:first-of-type { width: 68px; }
+.jp-sum { padding-top: 8px; font-size: 0.82rem; font-weight: 700; text-align: right; }

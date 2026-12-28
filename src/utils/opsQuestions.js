@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { partsSum } from './partsFlow.js'
 import { dutyAsk } from './dutyAsk.js'
 import { moreAsk } from './moreAsk.js'
 import { reviewAskName } from './reviewAsk.js'
@@ -2324,11 +2325,11 @@ export function serviceRevAnswer(jobs, { today, prev = false }) {
   const fmt = n => '฿' + Math.round(n).toLocaleString('th-TH')
   const done = alive(jobs).filter(j => ['done', 'delivered'].includes(j.status)).filter(j => { const d = ymd(j.updatedAt || j.createdAt); return d >= from && d <= to })
   const opened = alive(jobs).filter(j => { const d = ymd(j.createdAt); return d >= from && d <= to }).length
-  const labor = done.reduce((a, j) => a + (Number(j.labor) || 0), 0)
+  const labor = done.reduce((a, j) => a + (Number(j.labor) || 0), 0), parts = done.reduce((a, j) => a + partsSum(j), 0), sum = labor + parts
   if (!done.length) return { n: 0, text: `🔧 รายได้ศูนย์บริการ${label}: ยังไม่มีงานซ่อมที่ปิดงาน (${dmy(from)}–${dmy(to)}) · เปิดงานใหม่ ${opened} งาน` }
   // (v1.0.1481) ปิดงานแล้วแต่ไม่มีงานไหนใส่ค่าแรง → บอกตรงๆ ไม่โชว์ ฿0
-  if (!done.some(j => Number(j.labor) > 0)) return { n: done.length, text: [`🔧 รายได้ศูนย์บริการ${label}: ปิดงาน ${done.length} งาน · เปิดงานใหม่ ${opened} งาน`, `⚠️ ยังไม่มีงานไหนใส่ค่าแรง จึงยังบอกยอดเงินไม่ได้ — ใส่ค่าแรงในใบสั่งซ่อมก่อนปิดงาน`, `📅 ${dmy(from)}–${dmy(to)}`].join('\n') }
-  return { n: done.length, text: [`🔧 รายได้ศูนย์บริการ${label} ${fmt(labor)} (ค่าแรง)`, `✅ ปิดงาน ${done.length} งาน · เฉลี่ย ${fmt(labor / done.length)}/งาน · เปิดงานใหม่ ${opened} งาน`, `📅 ${dmy(from)}–${dmy(to)} · นับเหมือนหน้างานซ่อม (งานเสร็จ/ส่งคืนแล้ว)`].join('\n') }
+  if (!sum) return { n: done.length, text: [`🔧 รายได้ศูนย์บริการ${label}: ปิดงาน ${done.length} งาน · เปิดงานใหม่ ${opened} งาน`, `⚠️ ยังไม่มีงานไหนใส่ค่าแรง จึงยังบอกยอดเงินไม่ได้ — ใส่ค่าแรงในใบสั่งซ่อมก่อนปิดงาน`, `📅 ${dmy(from)}–${dmy(to)}`].join('\n') }
+  return { n: done.length, text: [`🔧 รายได้ศูนย์บริการ${label} ${fmt(sum)} (${parts ? `ค่าแรง ${fmt(labor)} + อะไหล่ ${fmt(parts)}` : 'ค่าแรง'})`, `✅ ปิดงาน ${done.length} งาน · เฉลี่ย ${fmt(sum / done.length)}/งาน · เปิดงานใหม่ ${opened} งาน`, `📅 ${dmy(from)}–${dmy(to)} · นับเหมือนหน้างานซ่อม (งานเสร็จ/ส่งคืนแล้ว)`].join('\n') }
 }
 
 function rangeCounts({ customers = [], bookings = [], walkins = [], drives = [] }, from, to) {

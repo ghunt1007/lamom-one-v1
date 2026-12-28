@@ -1,3 +1,4 @@
+import { jobTotal } from '../../utils/partsFlow.js'
 import { monFull } from '../../utils/monthShort.js'
 /**
  * Daily Report — รายงานประจำวัน
@@ -237,7 +238,7 @@ export default async function DailyReportPage(container) {
                   <td style="padding:8px 14px">${escHtml(j.plate || '-')}</td>
                   <td style="padding:8px 10px;color:var(--text-muted)">${escHtml(`${j.brand || ''} ${j.model || ''}`.trim() || '-')}</td>
                   <td style="padding:8px 10px">${escHtml(j.desc || '-')}</td>
-                  <td style="padding:8px 14px;text-align:right;font-weight:700;color:var(--success)">${formatCurrency(j.labor || 0)}</td>
+                  <td style="padding:8px 14px;text-align:right;font-weight:700;color:var(--success)">${formatCurrency(jobTotal(j))}</td>
                   <td style="padding:8px 14px;text-align:right">
                     <span class="badge badge-${isDone ? 'success' : 'warning'}" style="font-size:0.6rem">${isDone ? 'เสร็จ' : 'กำลังซ่อม'}</span>
                   </td>

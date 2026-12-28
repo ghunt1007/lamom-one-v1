@@ -191,6 +191,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/service/jobs": [
   "job_cards",
+  "parts",
   "service_reminders"
  ],
  "/service/parts": [
@@ -542,6 +543,7 @@ export const PAGE_COLLECTIONS = {
   "invoices"
  ],
  "/service/parts-order": [
+  "parts",
   "parts_orders"
  ],
  "/service/history": [
@@ -552,7 +554,7 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "csat",
   "customer_feedback",
-  "feedback_responses"
+  "customer_reviews"
  ],
  "/hr/performance": [
   "performance_scorecards"
@@ -1146,7 +1148,8 @@ export const PAGE_COLLECTIONS = {
   "car_photos"
  ],
  "/analytics/parts": [
-  "parts_inventory"
+  "job_cards",
+  "parts"
  ],
  "/marketing/event-checkin": [
   "event_visitors",

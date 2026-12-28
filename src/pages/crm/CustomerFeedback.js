@@ -1,6 +1,6 @@
 import { mineRows } from '../../utils/sellerView.js'
 import { bookingPhone } from '../../utils/bookingFields.js'
-import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
+import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -13,7 +13,8 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
-import { numVal } from '../../utils/numInput.js'
+import { listVoices, saveVoiceReply } from '../../utils/voiceLoad.js'
+import { awaitingVoice, voiceStats, needsReply, avgScore } from '../../utils/voiceRows.js'
 
 const FEEDBACK_TYPES = {
   csat:   { label: 'CSAT', color: 'primary', icon: '⭐' },
@@ -25,51 +26,23 @@ const FEEDBACK_TYPES = {
 
 const DEPARTMENTS = { sales: 'ฝ่ายขาย', service: 'ศูนย์บริการ', delivery: 'ส่งมอบรถ', finance: 'ไฟแนนซ์', general: 'ทั่วไป' }
 
-const DEMO_FEEDBACK = [] // (2026-11-02) เอาข้อมูลสมมติออก — ไม่มีข้อมูลจริงให้โชว์ว่าง ไม่ใช่ตัวเลขปลอม
 
 export default async function CustomerFeedbackPage(container) {
   const myGen = container.__routerGen
   let tab = 'list'
   let typeFilter = 'all'
-  let feedbacks = DEMO_FEEDBACK.map(f => ({ ...f }))
-  let dataSource = 'demo'
-
-  try {
-    const bookings = await mineRows(listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []), 'salesName')
-    if (container.__routerGen !== myGen) return
-    const delivered = bookings.filter(b => b.status === 'ส่งมอบแล้ว')
-    // แสดงเฉพาะ Feedback จริงเมื่อมีจริง — ห้ามเอา DEMO_FEEDBACK มาปนกับข้อมูลจริง
-    // (ป้ายกำกับ "รวมจากใบจองจริง" ต้องเป็นจริงตามที่บอก — DEMO_FEEDBACK ใช้เป็นตัวอย่างก็ต่อเมื่อยังไม่มีใบจองที่ส่งมอบแล้วเลย)
-    if (delivered.length) {
-      feedbacks = delivered.map(b => ({
-        id: 'FB-' + b.id, type: 'csat',
-        customerId: b.id, customerName: b.custName || 'ลูกค้า',
-        phone: bookingPhone(b), department: 'delivery',
-        score: 0, maxScore: 5, comment: '',
-        date: (b.actualDeliveryDate || b.updatedAt?.toDate?.()?.toISOString() || addDays(0)).slice(0, 10),
-        salesperson: b.salesName || '', responded: false, response: '', pending: true, _live: true,
-      }))
-      dataSource = 'live'
-    }
-  } catch {}
-
-  // เดิม Feedback ที่พิมพ์เพิ่มเอง (openFeedbackForm) และคำตอบที่ตอบกลับ (openResponseModal) อยู่ใน
-  // หน่วยความจำเท่านั้น รีเฟรชหน้าแล้วหายทั้งคู่ — แก้ให้บันทึกจริงลง Firestore แล้วโหลดกลับมาซ้อนทับ
-  try {
-    const manual = await listLive('customer_feedback', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => [])
-    if (container.__routerGen !== myGen) return
-    if (manual.length) feedbacks.push(...manual.map(m => ({ ...m, _persisted: true })))
-  } catch {}
-  try {
-    const responses = await listLive('feedback_responses', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => [])
-    if (container.__routerGen !== myGen) return
-    const byFeedbackId = {}
-    responses.forEach(r => { byFeedbackId[r.feedbackId] = r })
-    feedbacks.forEach(f => {
-      const r = byFeedbackId[f.id]
-      if (r) { f.responded = true; f.response = r.response }
-    })
-  } catch {}
+  // (v1.0.3265) อ่านจากทุกช่องทาง (แบบสำรวจ/รีวิว/ที่พนักงานบันทึก) — ใบส่งมอบที่ยังไม่มีคะแนนแยกไว้ตามขอ ไม่นับเป็น 0 ดาว
+  let feedbacks = [], waiting = [], failed = false
+  async function load() {
+    const [voices, bookings] = await Promise.all([
+      listVoices().catch(() => { failed = true; return [] }),
+      mineRows(listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []), 'salesName').catch(() => []),
+    ])
+    feedbacks = voices
+    waiting = awaitingVoice(bookings, voices, { today: todayBangkok() })
+  }
+  await load()
+  if (container.__routerGen !== myGen) return
 
   function filtered() {
     return feedbacks.filter(f => typeFilter === 'all' || f.type === typeFilter)
@@ -78,13 +51,7 @@ export default async function CustomerFeedbackPage(container) {
 
   function renderPage() {
     const list = filtered()
-    const avgScore = feedbacks.length ? (feedbacks.reduce((a, f) => a + (f.score / f.maxScore) * 5, 0) / feedbacks.length).toFixed(1) : 0
-    const promoters = feedbacks.filter(f => f.type === 'nps' && f.score >= 9).length
-    const detractors = feedbacks.filter(f => f.type === 'nps' && f.score <= 6).length
-    const npsTotal = feedbacks.filter(f => f.type === 'nps').length
-    const nps = npsTotal ? Math.round(((promoters - detractors) / npsTotal) * 100) : 0
-    const complaints = feedbacks.filter(f => f.type === 'complaint' && !f.responded).length
-    const unresponded = feedbacks.filter(f => !f.responded).length
+    const st = voiceStats(feedbacks), avg = st.avg
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -92,7 +59,7 @@ export default async function CustomerFeedbackPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">💬 ความเห็นลูกค้า</div>
-            <div class="page-subtitle">CSAT / NPS / รีวิว / แบบสอบถาม${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง (รอให้คะแนนหลังส่งมอบ)</span>' : ' <span style="color:var(--warning);font-size:0.75rem">● ยังไม่มีใบจองที่ส่งมอบแล้ว</span>'}</div>
+            <div class="page-subtitle">CSAT / NPS / รีวิว / แบบสอบถาม${st.split ? ' · ' + escHtml(st.split) : ''}</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
@@ -102,11 +69,11 @@ export default async function CustomerFeedbackPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:16px">
-          ${kpi('⭐ ความพึงพอใจเฉลี่ย', `${avgScore}/5.0`, avgScore >= 4.5 ? 'success' : avgScore >= 3.5 ? 'warning' : 'danger')}
-          ${kpi('📊 คะแนน NPS', nps + '%', nps >= 50 ? 'success' : nps >= 0 ? 'warning' : 'danger')}
+          ${kpi('⭐ คะแนนเฉลี่ยทุกช่องทาง', avg == null ? 'ยังไม่มีคะแนน' : `${avg.toFixed(1)}/5`, avg == null ? 'secondary' : avg >= 4.5 ? 'success' : avg >= 3.5 ? 'warning' : 'danger')}
+          ${kpi('📊 คะแนน NPS', st.nps == null ? 'ยังไม่มี' : st.nps, st.nps == null ? 'secondary' : st.nps >= 50 ? 'success' : st.nps >= 0 ? 'warning' : 'danger')}
           ${kpi('💬 ทั้งหมด', feedbacks.length, 'primary')}
-          ${kpi('❗ ร้องเรียนค้าง', complaints, complaints > 0 ? 'danger' : 'secondary')}
-          ${kpi('📩 ยังไม่ตอบ', unresponded, unresponded > 0 ? 'warning' : 'secondary')}
+          ${kpi('❗ ร้องเรียนค้าง', st.complaints, st.complaints > 0 ? 'danger' : 'secondary')}
+          ${kpi('📩 ยังไม่ตอบ', st.toReply, st.toReply > 0 ? 'warning' : 'secondary')}
         </div>
 
         <!-- Tabs -->
@@ -120,13 +87,16 @@ export default async function CustomerFeedbackPage(container) {
 
     container.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; renderPage() }))
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
-    document.getElementById('add-fb-btn')?.addEventListener('click', openFeedbackForm)
+    document.getElementById('add-fb-btn')?.addEventListener('click', () => openFeedbackForm())
     document.getElementById('export-btn')?.addEventListener('click', () => {
-      exportToExcel(feedbacks.map(f => ({ ID: f.id, ลูกค้า: f.customerName, ประเภท: FEEDBACK_TYPES[f.type]?.label, แผนก: DEPARTMENTS[f.department]||f.department, คะแนน: f.score, ความเห็น: f.comment, วันที่: f.date })), 'customer_feedback')
+      exportToExcel(feedbacks.map(f => ({ ID: f.id, ลูกค้า: f.customerName, ประเภท: FEEDBACK_TYPES[f.type]?.label, แผนก: DEPARTMENTS[f.department]||f.department, ช่องทาง: f.channel, คะแนน: f.score ?? '', NPS: f.nps ?? '', ความเห็น: f.comment, วันที่: f.date })), 'customer_feedback')
       showToast('📥 Export แล้ว!', 'success')
     })
     container.querySelectorAll('.open-fb-btn').forEach(b => b.addEventListener('click', () => {
       const f = feedbacks.find(x => x.id === b.dataset.id); if (f) openFeedbackDetail(f)
+    }))
+    container.querySelectorAll('.score-bk-btn').forEach(b => b.addEventListener('click', () => {
+      const bk = waiting.find(x => x.id === b.dataset.id); if (bk) openFeedbackForm(bk)
     }))
     container.querySelectorAll('.respond-btn').forEach(b => b.addEventListener('click', () => {
       const f = feedbacks.find(x => x.id === b.dataset.id); if (f) openResponseModal(f)
@@ -139,11 +109,15 @@ export default async function CustomerFeedbackPage(container) {
         <button class="btn btn-sm ${typeFilter==='all'?'btn-primary':'btn-secondary'} tf-btn" data-t="all">ทั้งหมด</button>
         ${Object.entries(FEEDBACK_TYPES).map(([k,v]) => `<button class="btn btn-sm ${typeFilter===k?'btn-'+v.color:'btn-secondary'} tf-btn" data-t="${k}">${v.icon} ${v.label}</button>`).join('')}
       </div>
+      ${waiting.length && typeFilter === 'all' ? `<details class="card" style="padding:12px 14px;margin-bottom:10px"><summary style="cursor:pointer;font-size:0.85rem;font-weight:700">⏳ รับรถแล้วยังไม่มีคะแนน ${waiting.length} ราย <span style="font-weight:400;color:var(--text-muted)">(60 วันล่าสุด · ไม่นับในค่าเฉลี่ย)</span></summary>
+        <div style="margin-top:8px">${waiting.slice(0, 30).map(b => `<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:0.82rem">
+          <div style="min-width:0"><b>${escHtml(b.custName || 'ลูกค้า')}</b> <span style="color:var(--text-muted)">${escHtml(b.model || '')} · รับรถ ${escHtml(formatDate(b.actualDeliveryDate))}${b.salesName ? ' · ' + escHtml(b.salesName) : ''}</span></div>
+          <button class="btn btn-xs btn-secondary score-bk-btn" data-id="${escHtml(b.id)}" style="flex-shrink:0">⭐ ใส่คะแนน</button></div>`).join('')}${waiting.length > 30 ? `<div style="font-size:0.75rem;color:var(--text-muted);padding-top:6px">และอีก ${waiting.length - 30} ราย</div>` : ''}</div></details>` : ''}
       <div style="display:flex;flex-direction:column;gap:8px">
         ${list.map(f => {
           const ft = FEEDBACK_TYPES[f.type]
-          const scoreColor = f.score / f.maxScore >= 0.8 ? 'success' : f.score / f.maxScore >= 0.6 ? 'warning' : 'danger'
-          const stars = f.maxScore === 5 ? '⭐'.repeat(f.score) + '☆'.repeat(5 - f.score) : null
+          const scoreColor = toneOf(f)
+          const stars = f.score != null ? starStr(f.score) : null
           return `<div class="card" style="padding:12px 14px;--tone:var(--${ft?.color ?? 'secondary'})">
             <div style="display:flex;align-items:flex-start;gap:12px">
               <div style="font-size:1.5rem">${ft?.icon ?? ''}</div>
@@ -151,13 +125,13 @@ export default async function CustomerFeedbackPage(container) {
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
                   <span style="font-weight:700;font-size:0.88rem">${escHtml(f.customerName)}</span>
                   <span class="badge badge-${ft?.color ?? 'secondary'}" style="font-size:0.68rem">${ft?.label ?? '-'}</span>
-                  <span class="badge badge-secondary" style="font-size:0.68rem">${escHtml(DEPARTMENTS[f.department]||f.department)}</span>
-                  ${!f.responded ? `<span class="badge badge-warning" style="font-size:0.65rem">รอตอบ</span>` : ''}
+                  <span class="badge badge-secondary" style="font-size:0.68rem">${escHtml(f.type === 'review' ? f.channel : DEPARTMENTS[f.department]||f.department)}</span>
+                  ${needsReply(f) ? `<span class="badge badge-warning" style="font-size:0.65rem">รอตอบ</span>` : ''}
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-                  <span class="badge badge-${scoreColor}" style="font-size:0.75rem;font-weight:700">${f.score}/${f.maxScore}</span>
+                  <span class="badge badge-${scoreColor}" style="font-size:0.75rem;font-weight:700">${scoreText(f)}</span>
                   ${stars ? `<span style="font-size:0.85rem">${stars}</span>` : ''}
-                  <span style="font-size:0.75rem;color:var(--text-muted)">${timeAgo(f.date)}</span>
+                  <span style="font-size:0.75rem;color:var(--text-muted)">${escHtml(formatDate(f.date))}${f.model ? ' · 🚗 ' + escHtml(f.model) : ''}</span>
                 </div>
                 ${f.comment ? `<div style="font-size:0.83rem;color:var(--text-muted);line-height:1.5;margin-bottom:8px">&quot;${escHtml(f.comment)}&quot;</div>` : ''}
                 ${f.responded ? `<div style="font-size:0.78rem;padding:6px 10px;background:var(--surface-2);border-radius:var(--radius-sm);--tone:var(--success)">💬 ${escHtml(f.response)}</div>` : ''}
@@ -169,21 +143,22 @@ export default async function CustomerFeedbackPage(container) {
             </div>
           </div>`
         }).join('')}
-        ${!list.length ? `<div class="empty-state"><div class="empty-state-icon">💬</div><div class="empty-title">ไม่พบ Feedback</div></div>` : ''}
+        ${!list.length ? `<div class="empty-state"><div class="empty-state-icon">💬</div><div class="empty-title">${failed ? 'โหลดไม่สำเร็จ ลองเปิดใหม่อีกครั้ง' : 'ยังไม่มีความเห็นจากลูกค้า'}</div></div>` : ''}
       </div>
     </div>`
   }
 
   function renderAnalytics() {
+    const from30 = addDays(-30), last30 = feedbacks.filter(f => f.date >= from30)
     const byDept = Object.entries(DEPARTMENTS).map(([key, label]) => {
       const items = feedbacks.filter(f => f.department === key)
-      const avg = items.length ? (items.reduce((a, f) => a + f.score / f.maxScore * 5, 0) / items.length).toFixed(1) : null
+      const avg = avgScore(items)?.toFixed(1) ?? null
       return { key, label, count: items.length, avg }
     }).filter(d => d.count > 0)
 
     const byType = Object.entries(FEEDBACK_TYPES).map(([key, meta]) => {
       const items = feedbacks.filter(f => f.type === key)
-      const avg = items.length ? (items.reduce((a, f) => a + f.score / f.maxScore * 5, 0) / items.length).toFixed(1) : null
+      const avg = avgScore(items)?.toFixed(1) ?? null
       return { key, label: meta.label, icon: meta.icon, color: meta.color, count: items.length, avg }
     }).filter(d => d.count > 0)
 
@@ -216,11 +191,11 @@ export default async function CustomerFeedbackPage(container) {
       <div class="card" style="padding:14px;grid-column:1/-1">
         <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📈</span> แนวโน้ม (ล่าสุด 30 วัน)</div>
         <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px">
-          ${[['⭐ ดีมาก (5/5)',feedbacks.filter(f=>f.score/f.maxScore===1).length,'success'],
-             ['✅ ดี (4/5)',feedbacks.filter(f=>f.score/f.maxScore>=0.8&&f.score/f.maxScore<1).length,'primary'],
-             ['👍 ปานกลาง (3/5)',feedbacks.filter(f=>f.score/f.maxScore>=0.6&&f.score/f.maxScore<0.8).length,'warning'],
-             ['👎 ต่ำกว่าเกณฑ์',feedbacks.filter(f=>f.score/f.maxScore<0.6).length,'danger'],
-             ['❗ ยังไม่ตอบ',feedbacks.filter(f=>!f.responded).length,'warning']
+          ${[['⭐ ดีมาก (5/5)', last30.filter(f => f.score === 5).length, 'success'],
+             ['✅ ดี (4/5)', last30.filter(f => f.score === 4).length, 'primary'],
+             ['👍 ปานกลาง (3/5)', last30.filter(f => f.score === 3).length, 'warning'],
+             ['👎 ต่ำกว่าเกณฑ์', last30.filter(f => f.score != null && f.score < 3).length, 'danger'],
+             ['❗ ยังไม่ตอบ', last30.filter(needsReply).length, 'warning'],
           ].map(([l,v,c]) => kpi(l, v, c)).join('')}
         </div>
       </div>
@@ -263,7 +238,7 @@ export default async function CustomerFeedbackPage(container) {
   function openFeedbackDetail(f) {
     const ft = FEEDBACK_TYPES[f.type]
     openModal({
-      title: '💬 ' + escHtml(f.id) + ' — ' + escHtml(f.customerName),
+      title: '💬 ' + escHtml(f.customerName),
       size: 'md',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px">
@@ -274,8 +249,8 @@ export default async function CustomerFeedbackPage(container) {
             ${row('วันที่', formatDate(f.date))}
           </div>
           <div>
-            ${row('คะแนน', `<span style="font-size:1.1rem;font-weight:800">${escHtml(f.score)}/${escHtml(f.maxScore)}</span>`)}
-            ${f.maxScore === 5 ? `<div style="font-size:1.2rem;margin:6px 0">` + '⭐'.repeat(Math.max(0, Math.min(5, Number(f.score) || 0))) + '☆'.repeat(5 - Math.max(0, Math.min(5, Number(f.score) || 0))) + `</div>` : ''}
+            ${row('คะแนน', `<span style="font-size:1.1rem;font-weight:800">${scoreText(f)}</span>`)}
+            ${f.score != null ? `<div style="font-size:1.2rem;margin:6px 0">` + starStr(f.score) + `</div>` : ''}
           </div>
         </div>
         ${f.comment ? `<div style="padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.85rem;line-height:1.6;margin-bottom:12px;--tone:var(--${ft?.color ?? 'secondary'})">&quot;${escHtml(f.comment)}&quot;</div>` : ''}
@@ -314,7 +289,7 @@ export default async function CustomerFeedbackPage(container) {
         if (!txt) { showToast('❗ กรุณากรอกข้อความ', 'error'); return }
         const wantSms = document.getElementById('resp-sms')?.checked && f.phone
         try {
-          await createDoc('feedback_responses', { feedbackId: f.id, customerName: f.customerName, response: txt, companyId: myEffectiveCompanyId() })
+          await saveVoiceReply(f, txt)
           let smsOk = false, ch = ''
           if (wantSms) {
             try { ch = await sendToCustomer(f.phone, txt, await loadContactPrefs()); smsOk = true } catch { /* แจ้งด้านล่าง */ }
@@ -329,53 +304,55 @@ export default async function CustomerFeedbackPage(container) {
     })
   }
 
-  function openFeedbackForm() {
-    openModal({
+  const scoreOpts = type => '<option value="">— เลือกคะแนนที่ลูกค้าให้ —</option>' + (type === 'nps' ? [10,9,8,7,6,5,4,3,2,1,0].map(n => `<option value="${n}">${n}</option>`) : [5,4,3,2,1].map(n => `<option value="${n}">${starStr(n)} (${n})</option>`)).join('')
+
+  function openFeedbackForm(bk = null) {
+    const m = openModal({
       title: '+ บันทึก Customer Feedback',
       size: 'md',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="fbf-name" placeholder="ชื่อลูกค้า"></div>
-          <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="fbf-phone" placeholder="08x-xxx-xxxx"></div>
+          <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="fbf-name" value="${escHtml(bk?.custName || '')}" placeholder="ชื่อลูกค้า"></div>
+          <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="fbf-phone" value="${escHtml(bk ? bookingPhone(bk) : '')}" placeholder="08x-xxx-xxxx"></div>
           <div class="input-group">
             <label class="input-label">ประเภท</label>
             <select class="input" id="fbf-type">${Object.entries(FEEDBACK_TYPES).map(([k,v]) => `<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
           </div>
           <div class="input-group">
             <label class="input-label">แผนก</label>
-            <select class="input" id="fbf-dept">${Object.entries(DEPARTMENTS).map(([k,v]) => `<option value="${__escA(k)}">${v}</option>`).join('')}</select>
+            <select class="input" id="fbf-dept">${Object.entries(DEPARTMENTS).map(([k,v]) => `<option value="${__escA(k)}" ${bk && k === 'delivery' ? 'selected' : ''}>${v}</option>`).join('')}</select>
           </div>
           <div class="input-group">
-            <label class="input-label">คะแนน (1-5)</label>
-            <input type="range" id="fbf-score" min="1" max="5" value="5" style="width:100%" oninput="document.getElementById('fbf-score-val').textContent=this.value">
-            <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted)"><span>1</span><span id="fbf-score-val" style="color:var(--success);font-weight:700">5</span><span>5</span></div>
+            <label class="input-label" for="fbf-score" id="fbf-score-l">คะแนน (1–5 ดาว)</label>
+            <select class="input" id="fbf-score">${scoreOpts('csat')}</select>
           </div>
-          <div class="input-group"><label class="input-label">เซลส์/ช่างผู้ดูแล</label><input class="input" id="fbf-sales" placeholder="ชื่อ"></div>
+          <div class="input-group"><label class="input-label">เซลส์/ช่างผู้ดูแล</label><input class="input" id="fbf-sales" value="${escHtml(bk?.salesName || '')}" placeholder="ชื่อ"></div>
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">ความเห็น</label><textarea class="input" id="fbf-comment" rows="3" placeholder="ความเห็นของลูกค้า..."></textarea></div>
         </div>
       `,
       async onConfirm() {
         const name = document.getElementById('fbf-name')?.value?.trim()
         if (!name) { showToast('❗ กรุณากรอกชื่อลูกค้า', 'error'); return }
-        const newFb = {
-          type: document.getElementById('fbf-type')?.value || 'csat',
-          customerId: '', customerName: name,
-          phone: document.getElementById('fbf-phone')?.value || '',
-          department: document.getElementById('fbf-dept')?.value || 'general',
-          score: numVal('#fbf-score', 5),
-          maxScore: 5, comment: document.getElementById('fbf-comment')?.value || '',
-          date: addDays(0),
-          salesperson: document.getElementById('fbf-sales')?.value || '',
-          responded: false, response: '',
-          companyId: myEffectiveCompanyId()
-        }
+        const type = document.getElementById('fbf-type')?.value || 'csat', raw = document.getElementById('fbf-score')?.value ?? ''
+        if (raw === '' && type !== 'complaint') { showToast('❗ เลือกคะแนนที่ลูกค้าให้ก่อนบันทึก', 'error'); return false }
+        const score = raw === '' ? null : Number(raw), phone = document.getElementById('fbf-phone')?.value?.trim() || '', comment = document.getElementById('fbf-comment')?.value?.trim() || ''
+        const seller = document.getElementById('fbf-sales')?.value?.trim() || '', dept = document.getElementById('fbf-dept')?.value || 'general'
+        // (v1.0.3265) เก็บลงที่เดียวกับช่องทางนั้น — แบบสำรวจไปรวมกับ CSAT (Dashboard/LAMI/LINE เห็นด้วย) รีวิวไปรวมกับหน้ารีวิว
+        const link = bk ? { bookingId: bk.id, ...(bk.customerId ? { customerId: bk.customerId } : {}), model: bk.model || '' } : {}
+        const base = { customer: name, phone, comment, date: todayBangkok(), companyId: myEffectiveCompanyId(), ...link }
         try {
-          const id = await createDoc('customer_feedback', newFb)
-          feedbacks.unshift({ id, ...newFb, _persisted: true })
-          showToast('✅ บันทึก Feedback แล้ว!', 'success')
-          renderPage()
+          if (type === 'csat' || type === 'nps') await createDoc('csat', { ...base, csat: type === 'csat' ? score : 0, ...(type === 'nps' ? { nps: score } : {}), salesName: seller, surveyed: true, kind: dept === 'service' ? 'service' : 'delivery' })
+          else if (type === 'review') await createDoc('customer_reviews', { ...base, channel: 'Google Review', score, replied: false, tags: [] })
+          else await createDoc('customer_feedback', { type, customerId: bk?.customerId || '', customerName: name, phone, department: dept, score, maxScore: 5, comment, date: todayBangkok(), salesperson: seller, responded: false, response: '', companyId: myEffectiveCompanyId() })
+          showToast('✅ บันทึกแล้ว', 'success')
+          await load(); renderPage()
         } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
+    })
+    const ty = m?.el?.querySelector('#fbf-type')
+    ty?.addEventListener('change', () => {
+      m.el.querySelector('#fbf-score').innerHTML = scoreOpts(ty.value)
+      m.el.querySelector('#fbf-score-l').textContent = ty.value === 'nps' ? 'โอกาสแนะนำต่อ (0–10)' : ty.value === 'complaint' ? 'คะแนน (ไม่บังคับ)' : 'คะแนน (1–5 ดาว)'
     })
   }
 
@@ -433,4 +410,7 @@ export default async function CustomerFeedbackPage(container) {
 // ส่งข้อความเดียวถึงทุกคน → ไม่ส่ง "[ชื่อลูกค้า]" ตัวอักษรตรงๆ ไปให้ลูกค้าเห็น
 function bulkText(msg) { return String(msg || '').replace(/\s*\[ชื่อลูกค้า\]/g, 'ลูกค้า') }
 
+const starStr = n => '⭐'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n))
+const scoreText = f => f.score != null ? `${f.score}/5${f.nps != null ? ` · NPS ${f.nps}/10` : ''}` : f.nps != null ? `NPS ${f.nps}/10` : 'ไม่มีคะแนน'
+const toneOf = f => { const p = f.score != null ? f.score / 5 : f.nps != null ? f.nps / 10 : null; return p == null ? 'secondary' : p >= 0.8 ? 'success' : p >= 0.6 ? 'warning' : 'danger' }
 function row(l, v) { return `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.82rem"><span style="color:var(--text-muted)">${l}</span><span>${v}</span></div>` }

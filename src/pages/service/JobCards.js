@@ -1,5 +1,5 @@
 import { keepOpt } from '../../utils/keepOpt.js'
-import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData, listDocs } from '../../core/db.js'
+import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData, listDocs, incrementField } from '../../core/db.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord, normName } from '../../core/hierarchy.js'
@@ -13,6 +13,8 @@ import { escHtml } from '../../utils/escape.js'
 import { carOf } from '../../utils/carLabel.js'
 import { callLink } from '../../utils/callLink.js'
 import { nextDocNo } from '../../utils/nextDocNo.js'
+import { jobParts, jobTotal, partsSum, stockMoves, overdrawn } from '../../utils/partsFlow.js'
+import { mountJobParts } from '../../utils/jobPartsEditor.js'
 import { printJobCard } from '../../utils/jobCardDoc.js'
 import { jobReadyText } from '../../../workers/jobReadyLine.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
@@ -109,7 +111,7 @@ export default async function JobCardsPage(container) {
     const sc = document.getElementById('job-search-card')
     if (sc) sc.style.display = scoped.length ? '' : 'none'
     const revEl = document.getElementById('job-revenue')
-    const rev = scoped.filter(j => j.status === 'done' || j.status === 'delivered').reduce((s, j) => s + (j.labor || 0), 0)
+    const rev = scoped.filter(j => j.status === 'done' || j.status === 'delivered').reduce((s, j) => s + jobTotal(j), 0)
     if (revEl) revEl.textContent = `รายได้: ${formatCurrency(rev)}`
     // (v1.0.1433) งานค้างนานกว่าปกติของร้าน (ปกติ = 80% ของงานที่เสร็จใน 90 วัน · ต้องมี ≥ 5 งาน)
     turnaround = jobTurnaround(jobs, todayBangkok())
@@ -180,11 +182,14 @@ export default async function JobCardsPage(container) {
   }
 
   async function deleteJob(j) {
-    const ok = await confirmDialog({ title: '🗑️ ลบ Job Card', message: `ยืนยันลบ "${escHtml(j.jobNo)}" — ${escHtml(j.custName)}? การลบนี้ไม่สามารถย้อนกลับได้`, confirmText: 'ลบถาวร', danger: true })
+    // งานยังไม่เสร็จ = อะไหล่ยังไม่ถูกใช้จริง → คืนเข้าคลังตอนลบ · งานที่เสร็จแล้วของติดรถไปแล้ว ไม่คืน
+    const back = ['done', 'delivered'].includes(j.status) ? [] : stockMoves(j.parts, [])
+    const ok = await confirmDialog({ title: '🗑️ ลบ Job Card', message: `ยืนยันลบ "${escHtml(j.jobNo)}" — ${escHtml(j.custName)}?${back.length ? ' อะไหล่ที่เบิกไว้จะคืนเข้าคลัง' : ''} การลบนี้ไม่สามารถย้อนกลับได้`, confirmText: 'ลบถาวร', danger: true })
     if (!ok) return
     await softDelete('job_cards', j.id)
     jobs = jobs.filter(x => x.id !== j.id)
-    showToast('🗑️ ลบ Job Card แล้ว', 'success')
+    const backOk = await moveStock(back)
+    showToast(backOk ? '🗑️ ลบ Job Card แล้ว' + (back.length ? ' และคืนอะไหล่เข้าคลังแล้ว' : '') : 'ลบใบงานแล้ว แต่คืนอะไหล่เข้าคลังไม่ครบ — เช็กยอดที่หน้าคลังอะไหล่', backOk ? 'success' : 'error')
     document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
     updateStats(); applyFilter()
   }
@@ -239,7 +244,7 @@ export default async function JobCardsPage(container) {
     if (!j) return
     const st = JOB_STATUS[j.status] || { label: j.status || 'ไม่ระบุสถานะ', badge: 'secondary' }
     const next = getNextStatus(j.status)
-    const parts = j.parts || []
+    const parts = jobParts(j)
     openModal({
       title: '🔧 ' + escHtml(j.jobNo) + ' — ' + escHtml(j.custName), size: 'lg',
       body: `
@@ -264,11 +269,12 @@ export default async function JobCardsPage(container) {
             <div style="font-weight:600">รายการซ่อม</div>
             <div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-md);font-size:0.85rem">${escHtml(j.desc||'-')}</div>
             <div style="font-weight:600">อะไหล่ที่ใช้</div>
-            ${parts.length ? parts.map(p => `<div style="font-size:0.83rem;padding:4px 8px;background:var(--surface-2);border-radius:4px">🔩 ${escHtml(p)}</div>`).join('') : '<div style="font-size:0.83rem;color:var(--text-muted)">-</div>'}
+            ${parts.length ? parts.map(p => `<div style="font-size:0.83rem;padding:6px 8px;background:var(--surface-2);border-radius:4px;display:flex;gap:8px;justify-content:space-between"><span>🔩 ${escHtml(p.name)}${p.qty > 1 ? ` × ${p.qty}` : ''}</span>${p.price ? `<b>${formatCurrency(p.price * p.qty)}</b>` : ''}</div>`).join('') : '<div style="font-size:0.83rem;color:var(--text-muted)">ยังไม่มี — กด ✏️ แก้ไข เพื่อเลือกจากคลัง</div>'}
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
               <span style="font-weight:600">ค่าแรง</span>
               <span style="font-size:1.1rem;font-weight:700;color:var(--accent)">${formatCurrency(j.labor)}</span>
             </div>
+            ${partsSum(j) > 0 ? `<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600">รวมทั้งใบ</span><span style="font-size:1.1rem;font-weight:800;color:var(--success)">${formatCurrency(jobTotal(j))}</span></div>` : ''}
             ${next ? `<button class="btn btn-primary" id="j-advance">→ ${JOB_STATUS[next]?.label ?? '-'}</button>` : ''}
           </div>
         </div>
@@ -314,6 +320,11 @@ export default async function JobCardsPage(container) {
     document.getElementById('j-delete')?.addEventListener('click', () => deleteJob(j))
   }
 
+  async function moveStock(moves) {
+    const r = await Promise.allSettled(moves.map(m => incrementField('parts', m.partId, 'qty', m.delta)))
+    return r.every(x => x.status === 'fulfilled')
+  }
+
   function openForm(existing = null, prefill = null) {
     const isEdit = !!existing
     const today = todayBangkok()
@@ -353,6 +364,7 @@ export default async function JobCardsPage(container) {
             <div class="input-group"><label class="input-label">ค่าแรง (บาท)</label><input class="input" type="number" id="jf-labor" value="${__escA(existing?.labor||0)}"></div>
           </div>
           <div class="input-group"><label class="input-label">รายละเอียดงาน *</label><textarea class="input" id="jf-desc" rows="3">${escHtml(existing?.desc||'')}</textarea><span class="input-error" id="jf-desc-e"></span></div>
+          <div class="input-group" id="jf-parts"></div>
           <div class="input-group"><label class="input-label">สถานะ</label>
             <select class="input" id="jf-status">
               ${keepOpt(existing?.status, Object.keys(JOB_STATUS))}${Object.entries(JOB_STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v.label}</option>`).join('')}
@@ -363,12 +375,24 @@ export default async function JobCardsPage(container) {
       footer: `<button class="btn btn-secondary" id="jfc">ยกเลิก</button><button class="btn btn-primary" id="jfs">💾 บันทึก</button>`
     })
     el.querySelector('#jfc').addEventListener('click', close)
+    // (v1.0.3265) อะไหล่ที่ใช้ → เลือกจากคลัง ตัด/คืนสต็อกตามส่วนต่างตอนบันทึก
+    const laborEl = el.querySelector('#jf-labor')
+    let stock = [], partsEd = mountJobParts(el.querySelector('#jf-parts'), { initial: existing?.parts || [], labor: () => Number(laborEl.value) || 0 })
+    laborEl.addEventListener('input', () => partsEd.refresh())
+    const stockReady = listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).then(rows => {
+      stock = rows.filter(p => !p.deleted)
+      if (stock.length && el.isConnected) partsEd = mountJobParts(el.querySelector('#jf-parts'), { stock, initial: partsEd.value(), before: existing?.parts || [], labor: () => Number(laborEl.value) || 0 })
+    }).catch(() => {})
     el.querySelector('#jfs').addEventListener('click', async () => {
       const cust = el.querySelector('#jf-cust').value.trim()
       const desc = el.querySelector('#jf-desc').value.trim()
       if (!cust) { el.querySelector('#jf-cust-e').textContent = 'กรุณาระบุ'; return }
       if (!desc) { el.querySelector('#jf-desc-e').textContent = 'กรุณาระบุ'; return }
-      const btn = el.querySelector('#jfs'); btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
+      const btn = el.querySelector('#jfs'); btn.disabled = true
+      await Promise.race([stockReady, new Promise(r => setTimeout(r, 5000))])
+      const newParts = partsEd.value(), moves = stockMoves(existing?.parts, newParts), over = overdrawn(moves, stock)
+      if (over.length) { showToast(`❗ อะไหล่ในคลังไม่พอ: ${over.map(o => `${o.name} เหลือ ${o.have}`).join(' · ')}`, 'error'); btn.disabled = false; return }
+      btn.innerHTML = '<span class="spinner spinner-sm"></span>'
       // (v1.0.1339) เดิมตัวนับเริ่มที่ 5 ทุกครั้งที่เปิดหน้า → ใบงานใหม่ได้เลขซ้ำกัน · ตอนนี้ใช้เลขมากสุดของปีนั้น +1
       const jobNo = isEdit ? existing.jobNo : nextDocNo('JOB', jobs.map(x => x.jobNo))
       const data = {
@@ -382,7 +406,7 @@ export default async function JobCardsPage(container) {
         type: el.querySelector('#jf-type').value, bay: el.querySelector('#jf-bay').value,
         techName: el.querySelector('#jf-tech').value.trim(), labor: Number(el.querySelector('#jf-labor').value)||0,
         desc, status: el.querySelector('#jf-status').value,
-        parts: existing?.parts || [], createdAt: existing?.createdAt || new Date().toISOString(),
+        parts: newParts, partsCost: newParts.reduce((s, p) => s + p.price * p.qty, 0), createdAt: existing?.createdAt || new Date().toISOString(),
         customerId: existing?.customerId || prefill?.customerId || null,
         vehicleId: existing?.vehicleId || prefill?.vehicleId || null,
       }
@@ -391,7 +415,9 @@ export default async function JobCardsPage(container) {
       try {
         if (isEdit) { await updateDocData('job_cards', existing.id, data); Object.assign(existing, data) }
         else { const id = await createDoc('job_cards', data); jobs.unshift({ ...data, id }) }
-        showToast(isEdit ? 'แก้ไขแล้ว' : '✅ เปิด Job Card แล้ว', 'success')
+        const stockOk = await moveStock(moves)
+        if (stockOk) showToast((isEdit ? 'แก้ไขแล้ว' : '✅ เปิด Job Card แล้ว') + (moves.length ? ' และปรับสต็อกอะไหล่แล้ว' : ''), 'success')
+        else showToast('บันทึกใบงานแล้ว แต่ปรับสต็อกอะไหล่ไม่ครบ — เช็กยอดที่หน้าคลังอะไหล่', 'error', 7000)
         close(); updateStats(); applyFilter()
       } catch { showToast('บันทึกไม่สำเร็จ','error') }
     })
