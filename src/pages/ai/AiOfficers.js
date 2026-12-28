@@ -150,7 +150,7 @@ export default async function AiOfficersPage(container) {
     ])
     const leads = cust.filter(c => c.stage === 'lead' || c.stage === 'pp')
     const thisMonth = todayBangkok().slice(0, 7)
-    const monthDeliveredSales = sales.filter(s => s.delivered && (s.date || '').startsWith(thisMonth))
+    const monthDeliveredSales = sales.filter(s => s.delivered && (s.soldDate || s.date || '').startsWith(thisMonth))
     const monthRevenue = monthDeliveredSales.reduce((sum, s) => sum + (s.salePrice || 0), 0)
     const monthProfit = monthDeliveredSales.reduce((sum, s) => sum + (s.totalIncome || 0), 0)
     const monthCommission = monthDeliveredSales.reduce((sum, s) => sum + (s.com70 || 0) + (s.comFinance || 0), 0)
