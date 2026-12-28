@@ -376,7 +376,7 @@ const routes = {
   // DMS extras
   '/dms/plates': () => import('../pages/dms/PlateTracking.js'),
   // CRM extras
-  '/crm/vip': () => import('../pages/crm/VipClub.js'),
+  '/crm/vip': () => import('../pages/crm/CustomerLoyalty.js'),
   // Gamification extras
   '/gamification/rewards': () => import('../pages/gamification/RewardStore.js'),
   // Training extras
@@ -489,7 +489,7 @@ const routes = {
   '/service/ev-range':   () => import('../pages/service/EvRangePlanner.js'),
   '/service/recall-tracker': () => import('../pages/service/RecallTracker.js'),
   // CRM extras
-  '/crm/loyalty-tiers':  () => import('../pages/crm/LoyaltyTiers.js'),
+  '/crm/loyalty-tiers':  () => import('../pages/crm/CustomerLoyalty.js'),
   // HR extras
   '/hr/expense-ocr':     () => import('../pages/hr/ExpenseOcr.js'),
   // B2B extras
@@ -612,10 +612,15 @@ export function refreshPage() {
   if (target && getState('user')) render(target)
 }
 
+// (v1.0.3269) หน้าที่ถูกรวมแล้ว → พาไปที่อยู่ใหม่ (ชื่อหัวจอ เมนู และแท็บจะถูกต้อง ลิงก์เก่ายังใช้ได้) · ใส่เฉพาะคู่ที่อยู่หมวดสิทธิ์เดียวกัน
+export const MERGED_ROUTES = { '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue' }
+
 let lastRenderedPath = null
 
 async function render(appEl) {
   const gen = ++renderGen
+  const moved = MERGED_ROUTES[window.location.pathname]
+  if (moved) window.history.replaceState(window.history.state, '', moved + window.location.search)
   const path = window.location.pathname
   setState('currentRoute', path)
   // (v1.0.2295) ลูกเล่นเลื่อนขึ้นของการ์ด (futura.css .fx-page > *) เล่นแค่ตอนเปิดหน้า — ข้อมูลอัปเดตสดแล้ววาดใหม่จะไม่กระพริบซ้ำ

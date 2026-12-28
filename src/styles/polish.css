@@ -698,3 +698,11 @@ html:not([data-mode="light"]) :is(.ch-chip.on, .field-chip.chip-selected, .tt-bt
   .est-grid { grid-template-columns: minmax(0, 1fr); }
   .est-row { flex-wrap: wrap; }
 }
+
+/* (v1.0.3269) สมาชิกลูกค้า */
+.club-row { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--border); color: inherit; font: inherit; text-align: left; cursor: pointer; flex-wrap: nowrap; }
+.club-row:last-child { border-bottom: 0; }
+.club-row small { display: block; font-size: 0.75rem; color: var(--text-muted); }
+.club-t { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 6px; margin-bottom: 6px; }
+.club-r { display: grid; grid-template-columns: 2fr 1fr; gap: 6px; margin-bottom: 6px; }
+@media (max-width: 480px) { .club-t { grid-template-columns: 1fr 1fr; } .club-t input:last-child { grid-column: 1 / -1; margin-bottom: 6px; } }
