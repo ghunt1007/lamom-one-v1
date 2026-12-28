@@ -71,8 +71,8 @@ export default async function LeadScoringPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🤖 AI Lead Scoring</div>
-            <div class="page-subtitle">จัดอันดับ Lead จากข้อมูลจริง — โฟกัสที่คนพร้อมซื้อ</div>
+            <div class="page-title">🤖 ให้คะแนนลีด</div>
+            <div class="page-subtitle">จัดอันดับลีดจากข้อมูลจริง — โฟกัสที่คนพร้อมซื้อ</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="factors-btn">⚙️ เกณฑ์คะแนน</button>
@@ -81,10 +81,10 @@ export default async function LeadScoringPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('🔥 ลีดร้อน', hot, hot > 0 ? 'danger' : 'secondary')}
+          ${kpi('🔥 คะแนน 80 ขึ้นไป', hot, hot > 0 ? 'danger' : 'secondary')}
           ${kpi('💰 มูลค่าลีดอุ่นขึ้นไป', formatCurrency(pipeline), 'success')}
           ${kpi('📊 คะแนนเฉลี่ย', avgScore, avgScore >= 60 ? 'success' : 'warning')}
-          ${kpi('🧲 Leads ทั้งหมด', leads.length, 'primary')}
+          ${kpi('🧲 ลีดทั้งหมด', leads.length, 'primary')}
         </div>
 
         ${leadConv ? `<div class="card" id="ls-conv" style="padding:12px 14px;margin-bottom:14px">

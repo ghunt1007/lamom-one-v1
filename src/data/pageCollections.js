@@ -394,7 +394,14 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/cashflow": [
   "cash_flow",
+  "cashier_payments",
+  "energy_readings",
+  "expense_claims",
   "finance_settings",
+  "job_cards",
+  "partner_commissions",
+  "payroll_records",
+  "petty_cash",
   "staff"
  ],
  "/finance/invoice": [
@@ -874,11 +881,17 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/finance/monthly-close": [
+  "cash_flow",
+  "cashier_payments",
   "compliance_events",
+  "energy_readings",
   "expense_claims",
   "financial_closings",
+  "job_cards",
   "monthly_close_items",
-  "payroll_records"
+  "partner_commissions",
+  "payroll_records",
+  "petty_cash"
  ],
  "/quality/audit-schedule": [
   "quality_audits"
@@ -1109,6 +1122,7 @@ export const PAGE_COLLECTIONS = {
  "/gamification/rewards": [
   "gamification_rewards",
   "reward_redemptions",
+  "staff",
   "staff_points",
   "stock"
  ],

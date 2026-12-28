@@ -19,6 +19,7 @@ export default async function CustomerInsightsPage(container) {
   let liveTopBuyers = null
   let liveTotalSales = 0
   let liveDistinctCustomers = 0
+  let liveRepeaters = 0
   const COLORS = ['primary','success','warning','secondary','danger']
 
   try {
@@ -53,6 +54,7 @@ export default async function CustomerInsightsPage(container) {
       // "👥 ลูกค้าทั้งหมด" ควรนับจำนวนลูกค้าจริง (distinct) ไม่ใช่จำนวนธุรกรรม (liveTotalSales) — byCustomer
       // ด้านล่างนี้คำนวณอยู่แล้ว ใช้จำนวน key ของมันแทน
       liveDistinctCustomers = Object.keys(byCustomer).length
+      liveRepeaters = Object.values(byCustomer).filter(c => c.purchases > 1 && c.name !== 'ไม่ระบุ').length // % ของคน ไม่ใช่ของจำนวนคันที่เกิน
       liveTopBuyers = Object.values(byCustomer).filter(c => named[c.name]).sort((a, b) => b.totalSpend - a.totalSpend).slice(0, 10).map(c => ({
         ...c, type: 'Individual', tier: c.totalSpend >= 3000000 ? 'Platinum' : c.totalSpend >= 1500000 ? 'Gold' : 'Silver'
       }))
@@ -63,7 +65,7 @@ export default async function CustomerInsightsPage(container) {
     const totalCustomers = liveDistinctCustomers
     const totalRevenue = (liveSourceData || []).reduce((a, x) => a + x.revenue, 0)
     const avgLTV = totalCustomers ? Math.round(totalRevenue / totalCustomers) : 0
-    const repeat = liveDistinctCustomers ? Math.round((liveTotalSales - liveDistinctCustomers) / liveDistinctCustomers * 100) : 0
+    const repeat = liveDistinctCustomers ? Math.round(liveRepeaters / liveDistinctCustomers * 100) : 0
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -81,7 +83,7 @@ export default async function CustomerInsightsPage(container) {
 
         ${liveTotalSales ? `<div style="margin-bottom:10px;padding:7px 12px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success)">● ข้อมูลจริง: ${liveTotalSales} ธุรกรรมจากใบจอง</div>` : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('👥 ลูกค้าทั้งหมด', totalCustomers, 'primary')}
+          ${kpi('👥 ลูกค้าที่จองรถ', totalCustomers, 'primary')}
           ${kpi('🧾 ใบจอง', liveTotalSales, 'success')}
           ${kpi('💰 มูลค่าเฉลี่ย/ลูกค้า', formatCurrency(avgLTV), 'warning')}
           ${kpi('🔄 ซื้อซ้ำ', repeat + '%', 'secondary')}

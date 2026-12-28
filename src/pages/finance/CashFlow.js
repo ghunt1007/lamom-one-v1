@@ -1,340 +1,152 @@
-import { carOf } from '../../utils/carLabel.js'
-import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+/**
+ * กระแสเงินสด — เงินเข้า-ออกจากทั้งโปรแกรมในหน้าเดียว
+ * Route: /finance/cashflow
+ * (v1.0.3300) เดิมดึงมาแค่ค่ารถ ที่เหลือต้องกรอกเอง ตอนนี้ดึงจากจุดรับเงิน ใบเบิก เงินสดย่อย ค่าน้ำค่าไฟ พาร์ทเนอร์ และเงินเดือนให้เอง (utils/moneyBook.js)
+ */
+import { formatCurrency, formatDate, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
+import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { getSalesData, listDocs, createDoc, softDelete, readDoc, setDocData } from '../../core/db.js'
-import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { readDoc, setDocData } from '../../core/db.js'
+import { costEstimateNote } from '../../utils/saleCost.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { moneyRows, likelyDoubles, isCarMoney } from '../../utils/moneyBook.js'
+import { loadMoney } from '../../utils/moneyLoad.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { monthChipValues, monthChipLabel } from '../../utils/monthChips.js'
+import { toMoney } from '../../utils/money.js'
 
-const CATEGORIES = {
-  income: {
-    vehicle_sale: { label: '🚗 ขายรถ', color: 'success' },
-    service:      { label: '🔧 ค่าซ่อม', color: 'success' },
-    parts:        { label: '🔩 อะไหล่', color: 'success' },
-    insurance:    { label: '🛡 ประกัน', color: 'success' },
-    finance_comm: { label: '💳 Commission ไฟแนนซ์', color: 'success' },
-    other_income: { label: '💰 รายได้อื่น', color: 'success' },
-  },
-  expense: {
-    cogs:         { label: '📦 ต้นทุนรถ (COGS)', color: 'danger' },
-    salary:       { label: '👤 เงินเดือน', color: 'danger' },
-    rent:         { label: '🏢 ค่าเช่า', color: 'danger' },
-    marketing:    { label: '📣 การตลาด', color: 'danger' },
-    parts_purch:  { label: '🔩 ซื้ออะไหล่', color: 'danger' },
-    utilities:    { label: '💡 สาธารณูปโภค', color: 'danger' },
-    other_exp:    { label: '📋 อื่นๆ', color: 'danger' },
-  },
+const INCOME = { vehicle_sale: '🚗 ขายรถ', service: '🔧 งานซ่อม', parts: '🔩 อะไหล่', insurance: '🛡 ประกัน', finance_comm: '💳 ค่าคอมไฟแนนซ์', other_income: '💰 รายรับอื่น' }
+const EXPENSE = { cogs: '📦 ต้นทุนรถ', salary: '👤 เงินเดือน', rent: '🏢 ค่าเช่า', marketing: '📣 การตลาด', parts_purch: '🔩 ซื้ออะไหล่', utilities: '💡 ค่าน้ำค่าไฟ', other_exp: '📋 รายจ่ายอื่น' }
+const LABEL = { ...INCOME, ...EXPENSE }
+const PAGE = 60
+
+const FORM = {
+  icon: '💸', addText: 'เพิ่มรายการเงิน', editText: 'แก้รายการเงิน', col: 'cash_flow', scoped: true, nameOf: r => r.desc,
+  fields: [
+    { key: 'cat', label: 'หมวด', type: 'select', required: true, options: { ...Object.fromEntries(Object.entries(INCOME).map(([k, v]) => [k, `รับ ${v}`])), ...Object.fromEntries(Object.entries(EXPENSE).map(([k, v]) => [k, `จ่าย ${v}`])) } },
+    { key: 'date', label: 'วันที่', type: 'date', required: true },
+    { key: 'desc', label: 'รายละเอียด', required: true, wide: true },
+    { key: 'amount', label: 'จำนวนเงิน (บาท)', type: 'number', required: true },
+  ],
+  defaults: () => ({ cat: 'rent', date: todayBangkok() }),
+  toSave: row => ({ ...row, type: row.cat in INCOME ? 'income' : 'expense' }),
 }
-
-// (v1.0.319) เดิมรายการปลอมด้านล่างนี้ (DEMO_FLOWS) ถูกผสมเข้ากับข้อมูลจริงถาวรทุกครั้งที่มีข้อมูลจริง
-// (เก็บแค่ vehicle_sale/cogs ไว้เป็นของจริง แต่เงินเดือน/ค่าเช่า/การตลาด/ค่าซ่อม/ประกัน/อะไหล่/ค่าน้ำ-ไฟ
-// ยังเป็นของปลอมเดือน มิ.ย.2025 ตายตัวเสมอ ไม่มีทางตัดออก) ทำให้ Net Cash Flow/ยอดคงเหลือผิดจากความจริง
-// แก้ให้ใช้แค่ตอนยังไม่มีข้อมูลจริงเลย (dataSource==='demo' อย่างเดียว) — รายการอื่นๆนอกจากขายรถใช้การ
-// บันทึกมือผ่านปุ่ม "➕ บันทึกรายการ" ที่ตอนนี้เขียนลง Firestore จริงแล้ว (เดิมแค่ push เข้า array
-// ในหน่วยความจำ หายหมดทันทีที่รีเฟรชหน้า) ใช้ collection ชื่อ cash_flow ที่มี Firestore Rules
-// (isFinance()||isManager() อ่าน, isFinance() เขียน) เตรียมไว้อยู่แล้วแต่ยังไม่มีหน้าไหนใช้จริงมาก่อน
-const CASH_FLOW_MANAGE_ROLES = ['owner', 'admin', 'manager', 'finance']
-
-// Demo weekly data (ใช้แสดงตัวอย่างเฉพาะตอนยังไม่มีข้อมูลจริงเลยเท่านั้น)
-const DEMO_FLOWS = [] // (2026-11-02) เอาข้อมูลสมมติออก — ไม่มีข้อมูลจริงให้โชว์ว่าง ไม่ใช่ตัวเลขปลอม
 
 export default async function CashFlowPage(container) {
   const myGen = container.__routerGen
-  const myRole = getState('role') || getState('user')?.role || 'staff'
-  const canManage = CASH_FLOW_MANAGE_ROLES.includes(myRole)
-  let flows = DEMO_FLOWS.map(f => ({ ...f }))
-  let showType = 'all'
-  let dataSource = 'demo'
+  const canManage = ['owner', 'admin', 'manager', 'finance'].includes(getState('role') || getState('user')?.role || 'staff')
+  let rows = [], raw = { missing: [] }, start = null, loading = true
+  let period = '', type = 'all', limit = PAGE
 
-  // เดิม startBalance ผูกค่าคงที่ 850000 ตายตัวในโค้ด ไม่มีทางแก้ในหน้า UI เลย ทั้งที่บวกเข้าไปใน KPI
-  // "ยอดคงเหลือ" หลักตรงๆทุกครั้ง — แก้ให้แก้ไขได้จริงและบันทึกลง Firestore (finance_settings/cash_flow)
-  // ผ่าน setDocData (upsert ด้วย id คงที่ — ตั้งค่าระดับระบบ ไม่ใช่รายการที่ต้องมี id สุ่ม)
-  let startBalance = 0, hasStart = false // (v1.0.3257) ยังไม่ตั้งยอดยกมา = 0 (เดิมใส่ตัวเลขสมมติ 850,000 บาทให้เอง)
-  let costNote = ''
-
-  async function loadStartBalance() {
-    try {
-      const doc = await readDoc('finance_settings', 'cash_flow')
-      if (doc && typeof doc.startBalance === 'number') { startBalance = doc.startBalance; hasStart = true }
-    } catch (e) {}
-  }
-
-  async function loadData() {
-    const liveFlows = []
-    costNote = ''
-    try {
-      const sales = (await getSalesData()).filter(s => s.delivered) // (v1.0.3257) เงินค่ารถเข้าเมื่อส่งมอบ ใบจองที่ยังไม่ส่งมอบไม่ใช่รายรับ
-      costNote = costEstimateNote(sales)
-      sales.forEach(s => {
-        if (!s.date || !(s.salePrice > 0)) return
-        const d = s.date.slice(0, 10)
-        const label = carOf(s)
-        liveFlows.push({ id: 'CF-' + s.id, date: d, type: 'income', cat: 'vehicle_sale',
-          desc: 'ขาย ' + label + (s.salesName ? ' — ' + s.salesName : ''), amount: s.salePrice, _live: true })
-        // ต้นทุนจากใบจอง ถ้ายังไม่กรอก ดู utils/saleCost.js
-        liveFlows.push({ id: 'CF-C-' + s.id, date: d, type: 'expense', cat: 'cogs',
-          desc: 'ต้นทุน ' + label + (s.cost > 0 ? '' : s.costRatio > 0 ? ' (ประมาณจากคันอื่นของร้าน)' : ' (ยังไม่กรอก ใส่เท่าราคาขายไว้ก่อน)'), amount: saleCost(s), _live: true })
-      })
-    } catch {}
-
-    let manualFlows = []
-    try {
-      const docs = await listDocs('cash_flow', companyScopeFilters(), 'date', 'desc', 500)
-      manualFlows = docs.filter(d => !d.deleted).map(d => ({ ...d, _manual: true }))
-    } catch {} // permission-denied ได้ถ้า role ไม่ใช่ finance/manager ขึ้นไป — ไม่ใช่ error จริง
-
+  async function load() {
+    const [d, s] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'bills', 'payroll', 'manual']), readDoc('finance_settings', 'cash_flow').catch(() => null)])
     if (container.__routerGen !== myGen) return
-    if (liveFlows.length || manualFlows.length) {
-      flows = [...liveFlows, ...manualFlows]
-      dataSource = 'live'
-    } else {
-      flows = DEMO_FLOWS.map(f => ({ ...f }))
-      dataSource = 'demo'
-    }
-  }
-  await loadStartBalance()
-  await loadData()
-
-  function getFiltered() {
-    if (showType === 'all') return flows
-    return flows.filter(f => f.type === showType)
+    raw = d; rows = moneyRows(d); loading = false
+    start = typeof s?.startBalance === 'number' ? { amount: s.startBalance, date: s.startDate || '' } : null
+    const months = [...new Set(rows.map(r => r.date.slice(0, 7)))], now = monthBangkok()
+    if (!period) period = months.includes(now) || !months.length ? now : months.filter(m => m <= now).pop() || months[0]
+    render()
   }
 
-  function calcRunning(sorted) {
-    let bal = startBalance
-    return sorted.map(f => {
-      if (f.type === 'income') bal += f.amount
-      else bal -= f.amount
-      return { ...f, balance: bal }
-    })
+  const total = (list, t) => list.reduce((a, r) => a + (r.type === t ? r.amount : 0), 0)
+  // ยอดคงเหลือนับต่อจากวันที่ตั้งยอดยกมา รายการก่อนวันนั้นรวมอยู่ในยอดยกมาแล้ว
+  const balanceAt = day => start?.date && day >= start.date ? start.amount + rows.filter(r => r.date <= day && r.date >= start.date).reduce((a, r) => a + (r.type === 'income' ? r.amount : -r.amount), 0) : null
+
+  function bars(list) {
+    const year = period.length === 4, by = {}
+    for (const r of list) { const k = year ? r.date.slice(0, 7) : r.date; (by[k] ||= { income: 0, expense: 0 })[r.type] += r.amount }
+    const keys = Object.keys(by).sort(), max = Math.max(1, ...keys.flatMap(k => [by[k].income, by[k].expense]))
+    if (!keys.length) return ''
+    const h = v => v ? Math.max(3, Math.round(v / max * 110)) : 0
+    return `<div class="card" style="padding:16px;margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px"><b>📊 ${year ? 'รายเดือน' : 'รายวัน'}</b>
+        <span style="font-size:0.75rem;color:var(--text-muted)"><span style="color:var(--success)">■</span> รับ <span style="color:var(--danger);margin-left:8px">■</span> จ่าย</span></div>
+      <div style="display:flex;align-items:flex-end;gap:6px;overflow-x:auto">
+        ${keys.map(k => `<div style="flex:1 0 26px;max-width:64px;text-align:center" title="${escHtml(year ? monthChipLabel(k) : formatDate(k))} รับ ${formatCurrency(by[k].income)} จ่าย ${formatCurrency(by[k].expense)}">
+          <div style="display:flex;align-items:flex-end;justify-content:center;gap:2px;height:112px"><i style="display:block;width:45%;height:${h(by[k].income)}px;background:var(--success);border-radius:3px 3px 0 0"></i><i style="display:block;width:45%;height:${h(by[k].expense)}px;background:var(--danger);border-radius:3px 3px 0 0"></i></div>
+          <div style="font-size:0.65rem;color:var(--text-muted);margin-top:4px;white-space:nowrap">${year ? monthChipLabel(k).split(' ')[0] : +k.slice(8)}</div></div>`).join('')}
+      </div></div>`
   }
 
-  function getSummary() {
-    const income = flows.filter(f => f.type === 'income').reduce((a, f) => a + f.amount, 0)
-    const expense = flows.filter(f => f.type === 'expense').reduce((a, f) => a + f.amount, 0)
-    return { income, expense, net: income - expense, balance: startBalance + income - expense }
+  function split(list, t, title) {
+    const sum = total(list, t), by = {}
+    for (const r of list) if (r.type === t) by[r.cat] = (by[r.cat] || 0) + r.amount
+    return `<div class="card" style="padding:16px"><b style="color:var(--${t === 'income' ? 'success' : 'danger'})">${title}</b>
+      ${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => { const pct = Math.round(v / sum * 100); return `<div style="margin-top:12px"><div style="display:flex;justify-content:space-between;gap:8px;font-size:0.8rem"><span>${LABEL[k] || escHtml(k)}</span><span>${formatCurrency(v)} (${pct}%)</span></div>
+        <div style="background:var(--surface-3);height:5px;border-radius:99px;overflow:hidden;margin-top:4px"><div style="height:100%;width:${pct}%;background:var(--${t === 'income' ? 'success' : 'danger'})"></div></div></div>` }).join('') || '<div style="font-size:0.8rem;color:var(--text-muted);margin-top:10px">ยังไม่มีรายการ</div>'}</div>`
   }
 
-  function renderPage() {
-    const s = getSummary()
-    const sorted = [...flows].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))
-    const running = calcRunning(sorted)
-    const filtered = showType === 'all' ? running : running.filter(f => f.type === showType)
-    const maxAmt = Math.max(...flows.map(f => f.amount))
-
+  function render() {
+    if (loading) { container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'; return }
+    const list = rows.filter(r => r.date.startsWith(period)), inn = total(list, 'income'), out = total(list, 'expense'), today = todayBangkok()
+    const endDay = period.length === 4 ? `${period}-12-31` : `${period}-31`, bal = balanceAt(endDay < today ? endDay : today)
+    const doubles = new Set(likelyDoubles(rows).map(r => r.id)), nDouble = list.filter(r => doubles.has(r.id)).length
+    const shown = list.filter(r => type === 'all' || r.type === type).reverse()
+    const carDesk = (raw.payments || []).filter(p => isCarMoney(p)).length
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">💸 กระแสเงินสด</div>
-            <div class="page-subtitle">กระแสเงินสดรายวัน
-              ${dataSource === 'live' ? '<span style="font-size:0.72rem;color:var(--success);margin-left:8px">● ข้อมูลจริง</span>' : '<span style="font-size:0.72rem;color:var(--text-muted);margin-left:8px">ยังไม่มีข้อมูล</span>'}
-            </div>${costNote}
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">💸 กระแสเงินสด</div>
+            <div class="page-subtitle">รวมค่ารถ จุดรับเงิน ใบเบิก เงินสดย่อย ค่าน้ำค่าไฟ พาร์ทเนอร์ และเงินเดือนให้เอง</div>${costEstimateNote((raw.sales || []).filter(s => s.delivered && String(s.date || '').startsWith(period)))}</div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="cf-export">📥 ส่งออก</button>
-            ${canManage ? `<button class="btn btn-secondary" id="edit-balance-btn">✏️ ยอดยกมา</button>` : ''}
-            ${canManage ? `<button class="btn btn-primary" id="new-flow-btn">+ บันทึกรายการ</button>` : ''}
-          </div>
+            ${canManage ? '<button class="btn btn-secondary" id="cf-start">✏️ ยอดยกมา</button><button class="btn btn-primary" id="cf-new">+ เพิ่มรายการ</button>' : ''}
+          </div></div></section>
+        ${raw.missing.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--warning);font-size:0.82rem">⚠️ อ่านไม่ได้: ${escHtml(raw.missing.join(', '))} ยอดด้านล่างจึงยังไม่ครบ</div>` : ''}
+        <div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px">${[...new Set([...monthChipValues([...rows.map(r => r.date), monthBangkok()], period), period.slice(0, 4)])].map(m => `<button class="btn btn-sm ${m === period ? 'btn-primary' : 'btn-secondary'}" data-period="${m}" style="flex:none">${monthChipLabel(m)}</button>`).join('')}</div>
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+          ${kpi('💰 เงินเข้า', formatCurrency(inn), 'success')}
+          ${kpi('💸 เงินออก', formatCurrency(out), 'danger')}
+          ${kpi('📊 สุทธิ', formatCurrency(inn - out), inn >= out ? 'success' : 'danger')}
+          ${kpi('🏦 ยอดคงเหลือ', bal == null ? '—' : formatCurrency(bal), bal == null || bal >= 0 ? 'primary' : 'danger')}
         </div>
-        </section>
-
-        <!-- KPI -->
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
-          ${kpi('💰 รายรับรวม', formatCurrency(s.income), 'success')}
-          ${kpi('💸 รายจ่ายรวม', formatCurrency(s.expense), 'danger')}
-          ${kpi('📊 กระแสเงินสดสุทธิ', formatCurrency(s.net), s.net >= 0 ? 'success' : 'danger')}
-          ${kpi(hasStart ? '🏦 ยอดคงเหลือ' : '🏦 ยอดคงเหลือ (ยังไม่ตั้งยอดยกมา)', formatCurrency(s.balance), 'primary')}
+        ${bal == null ? `<div style="font-size:0.8rem;color:var(--text-muted);margin:-6px 0 14px">${start?.date ? `เริ่มนับยอดตั้งแต่ ${formatDate(start.date)} ช่วงก่อนหน้านั้นจึงไม่มียอดคงเหลือ` : `ยังไม่ตั้งยอดยกมา จึงยังบอกยอดคงเหลือไม่ได้${canManage ? ' กด ✏️ ยอดยกมา ใส่เงินในบัญชีวันที่เริ่มนับ' : ''}`}</div>` : ''}
+        ${nDouble ? `<div class="card" style="padding:10px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.82rem">⚠️ มี ${nDouble} รายการที่กรอกเองยอดตรงกับที่ระบบดึงมา อาจนับซ้ำ ดูที่ป้าย "อาจซ้ำ" ถ้าซ้ำกดแก้แล้วลบได้</div>` : ''}
+        ${bars(list)}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-bottom:16px">${split(list, 'income', '💰 เงินเข้าจากไหน')}${split(list, 'expense', '💸 เงินออกไปไหน')}</div>
+        <div style="display:flex;gap:6px;margin-bottom:10px">${Object.entries({ all: 'ทั้งหมด', income: 'เงินเข้า', expense: 'เงินออก' }).map(([k, l]) => `<button class="btn btn-sm ${type === k ? 'btn-primary' : 'btn-secondary'}" data-type="${k}">${l}</button>`).join('')}</div>
+        <div class="card" style="padding:4px 14px">
+          ${shown.slice(0, limit).map(r => `<div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
+            <div style="flex:1;min-width:0"><div style="font-size:0.86rem;overflow-wrap:anywhere">${escHtml(r.desc || LABEL[r.cat] || '')}</div>
+              <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">${formatDate(r.date)} · ${LABEL[r.cat] || escHtml(r.cat || '')} · ${escHtml(r.from)}${doubles.has(r.id) ? ' <span class="badge badge-warning" style="font-size:0.65rem">อาจซ้ำ</span>' : ''}</div></div>
+            <b style="white-space:nowrap;color:var(--${r.type === 'income' ? 'success' : 'danger'})">${r.type === 'income' ? '+' : '−'}${formatCurrency(r.amount)}</b>
+            ${r.manual && canManage ? `<button class="btn btn-xs btn-secondary" data-edit="${escHtml(r.id)}" aria-label="แก้ไข">✏️</button>` : ''}</div>`).join('') || '<div class="empty-state" style="padding:28px"><div class="empty-icon">💸</div><div class="empty-title">ช่วงนี้ยังไม่มีรายการ</div></div>'}
+          ${shown.length > limit ? `<button class="btn btn-secondary" id="cf-more" style="margin:12px auto;display:block">ดูเพิ่มอีก ${shown.length - limit} รายการ</button>` : ''}
         </div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-top:10px">ค่ารถและต้นทุนรถนับวันส่งมอบ${carDesk ? ` เงินจองและดาวน์ที่รับที่จุดรับเงิน ${carDesk} รายการรวมอยู่ในราคารถแล้ว จึงไม่นับซ้ำ` : ' เงินจองและดาวน์รวมอยู่ในราคารถแล้ว จึงไม่นับซ้ำ'}</div>
+      </div>`
 
-        <!-- Cash Flow Chart (waterfall-style) -->
-        <div class="card" style="padding:20px;margin-bottom:16px">
-          <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">📊</span> กราฟกระแสเงินสด</div>
-          <div style="display:flex;align-items:flex-end;gap:3px;height:140px;border-bottom:1px solid var(--border);padding-bottom:8px;overflow-x:auto">
-            ${flows.slice().sort((a,b)=>String(a.date || '').localeCompare(String(b.date || ''))).map(f => {
-              const h = Math.max(4, Math.round(f.amount / maxAmt * 120))
-              const isIncome = f.type === 'income'
-              return `<div style="flex:1;min-width:24px;display:flex;flex-direction:column;align-items:center;gap:2px">
-                <div style="font-size:0.55rem;color:var(--text-muted)">${(f.amount/1000).toFixed(0)}k</div>
-                <div style="width:100%;height:${h}px;background:${isIncome?'var(--success)':'var(--danger)'};border-radius:3px 3px 0 0;opacity:0.8" title="${escHtml(f.desc)}: ${formatCurrency(f.amount)}"></div>
-              </div>`
-            }).join('')}
-          </div>
-          <div style="display:flex;gap:12px;margin-top:8px;font-size:0.75rem">
-            <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;background:var(--success);border-radius:2px;display:inline-block"></span>รายรับ</span>
-            <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;background:var(--danger);border-radius:2px;display:inline-block"></span>รายจ่าย</span>
-          </div>
-        </div>
-
-        <!-- Category Breakdown -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
-          <div class="card" style="padding:16px">
-            <div class="dash-h" style="font-weight:700;color:var(--success);margin-bottom:12px"><span class="fx-chip fx-chip-sm">💰</span> รายรับตามประเภท</div>
-            ${Object.entries(CATEGORIES.income).map(([k, v]) => {
-              const total = flows.filter(f => f.type === 'income' && f.cat === k).reduce((a, f) => a + f.amount, 0)
-              if (!total) return ''
-              const pct = Math.round(total / s.income * 100)
-              return `<div style="margin-bottom:10px">
-                <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:3px">
-                  <span>${v.label}</span><span>${formatCurrency(total)} (${pct}%)</span>
-                </div>
-                <div style="background:var(--surface-3);height:5px;border-radius:99px;overflow:hidden">
-                  <div style="height:100%;width:${pct}%;background:var(--success);border-radius:99px"></div>
-                </div>
-              </div>`
-            }).join('')}
-          </div>
-          <div class="card" style="padding:16px">
-            <div class="dash-h" style="font-weight:700;color:var(--danger);margin-bottom:12px"><span class="fx-chip fx-chip-sm">💸</span> รายจ่ายตามประเภท</div>
-            ${Object.entries(CATEGORIES.expense).map(([k, v]) => {
-              const total = flows.filter(f => f.type === 'expense' && f.cat === k).reduce((a, f) => a + f.amount, 0)
-              if (!total) return ''
-              const pct = Math.round(total / s.expense * 100)
-              return `<div style="margin-bottom:10px">
-                <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:3px">
-                  <span>${v.label}</span><span>${formatCurrency(total)} (${pct}%)</span>
-                </div>
-                <div style="background:var(--surface-3);height:5px;border-radius:99px;overflow:hidden">
-                  <div style="height:100%;width:${pct}%;background:var(--danger);border-radius:99px"></div>
-                </div>
-              </div>`
-            }).join('')}
-          </div>
-        </div>
-
-        <!-- Transaction Table -->
-        <div style="display:flex;gap:6px;margin-bottom:12px">
-          ${['all','income','expense'].map(t => `<button class="btn btn-sm ${showType===t?'btn-primary':'btn-secondary'} cf-type-btn" data-t="${t}">${{all:'ทั้งหมด',income:'💰 รายรับ',expense:'💸 รายจ่าย'}[t]}</button>`).join('')}
-        </div>
-        <div class="card" style="padding:0;overflow:hidden">
-          <div class="table-wrap"><table class="table">
-            <thead><tr><th>วันที่</th><th>ประเภท</th><th>รายการ</th><th class="text-right">รายรับ</th><th class="text-right">รายจ่าย</th><th class="text-right">ยอดคงเหลือ</th>${canManage ? '<th></th>' : ''}</tr></thead>
-            <tbody>
-              <tr style="background:var(--surface-2)">
-                <td colspan="5" style="font-size:0.8rem;color:var(--text-muted)">ยอดยกมา</td>
-                <td class="text-right" style="font-weight:700">${formatCurrency(startBalance)}</td>
-                ${canManage ? '<td></td>' : ''}
-              </tr>
-              ${filtered.map(f => {
-                const allCats = { ...CATEGORIES.income, ...CATEGORIES.expense }
-                const cat = allCats[f.cat]
-                const isIncome = f.type === 'income'
-                return `<tr>
-                  <td style="font-size:0.8rem;white-space:nowrap">${formatDate(f.date)}</td>
-                  <td><span class="badge badge-${cat?.color||'secondary'}" style="font-size:0.68rem">${cat?.label||escHtml(f.cat)}</span></td>
-                  <td style="font-size:0.83rem">${escHtml(f.desc)}${f._manual ? '' : (f._live ? ' <span style="color:var(--text-muted);font-size:0.68rem">(ใบจอง)</span>' : ' <span style="color:var(--text-muted);font-size:0.68rem">(demo)</span>')}</td>
-                  <td class="text-right" style="color:var(--success)">${isIncome ? formatCurrency(f.amount) : ''}</td>
-                  <td class="text-right" style="color:var(--danger)">${!isIncome ? formatCurrency(f.amount) : ''}</td>
-                  <td class="text-right" style="font-weight:700;color:var(--${f.balance>=0?'success':'danger'})">${formatCurrency(f.balance)}</td>
-                  ${canManage ? `<td class="text-right">${f._manual ? `<button class="btn btn-xs btn-danger cf-del-btn" data-id="${f.id}">🗑</button>` : ''}</td>` : ''}
-                </tr>`
-              }).join('')}
-            </tbody>
-            <tfoot>
-              <tr style="background:var(--surface-2);font-weight:700">
-                <td colspan="3">รวม</td>
-                <td class="text-right" style="color:var(--success)">${formatCurrency(s.income)}</td>
-                <td class="text-right" style="color:var(--danger)">${formatCurrency(s.expense)}</td>
-                <td class="text-right" style="color:var(--${s.balance>=0?'success':'danger'})">${formatCurrency(s.balance)}</td>
-                ${canManage ? '<td></td>' : ''}
-              </tr>
-            </tfoot>
-          </table></div>
-        </div>
-      </div>
-    `
-
-    document.querySelectorAll('.cf-type-btn').forEach(b => b.addEventListener('click', () => { showType = b.dataset.t; renderPage() }))
-    document.getElementById('cf-export')?.addEventListener('click', () => {
-      exportToExcel(running.map(f => ({ วันที่:f.date, ประเภท:f.type==='income'?'รายรับ':'รายจ่าย', หมวด:({...CATEGORIES.income,...CATEGORIES.expense})[f.cat]?.label||f.cat, รายการ:f.desc, จำนวน:f.amount, คงเหลือ:f.balance })), 'CashFlow')
-    })
-    document.getElementById('new-flow-btn')?.addEventListener('click', openFlowForm)
-    document.getElementById('edit-balance-btn')?.addEventListener('click', openBalanceForm)
-    // เดิมปุ่มลบรายการมือกดแล้วลบทันที ไม่มี confirmDialog เลย ต่างจากปุ่มลบส่วนใหญ่ในระบบ (เช่น
-    // VendorManagement.js) ที่มี confirmDialog ก่อนลบเสมอ
-    document.querySelectorAll('.cf-del-btn').forEach(b => b.addEventListener('click', async () => {
-      const f = flows.find(x => x.id === b.dataset.id)
-      const ok = await confirmDialog({ title: '🗑 ลบรายการ', message: `ลบรายการ "${escHtml(f?.desc || '')}" (${formatCurrency(f?.amount || 0)}) ออกจากระบบ?`, confirmText: 'ลบ', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('cash_flow', b.dataset.id)
-        showToast('🗑 ลบรายการแล้ว', 'success')
-        await loadData(); renderPage()
-      } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
-    }))
-  }
-
-  // เดิม startBalance เป็นค่าคงที่ในโค้ด ไม่มีทางแก้ในหน้า UI — เพิ่มฟอร์มแก้ไข+บันทึกจริงลง Firestore
-  function openBalanceForm() {
-    const { el, close } = openModal({
-      title: '✏️ แก้ไขยอดยกมา (Starting Balance)', size: 'sm',
-      body: `<div class="input-group"><label class="input-label">ยอดยกมา (บาท)</label>
-        <input class="input" type="number" id="cf-start-balance" value="${__escA(startBalance)}"></div>`,
-      footer: `<button class="btn btn-secondary" id="cfb-c">ยกเลิก</button><button class="btn btn-primary" id="cfb-s">💾 บันทึก</button>`
-    })
-    el.querySelector('#cfb-c').addEventListener('click', close)
-    el.querySelector('#cfb-s').addEventListener('click', async () => {
-      const val = +el.querySelector('#cf-start-balance').value
-      if (isNaN(val)) { showToast('❗ กรุณากรอกตัวเลข', 'error'); return }
-      try {
-        await setDocData('finance_settings', 'cash_flow', { startBalance: val })
-        startBalance = val; hasStart = true
-        showToast('💾 บันทึกยอดยกมาแล้ว', 'success')
-        close(); renderPage()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+    container.querySelectorAll('[data-period]').forEach(b => b.addEventListener('click', () => { period = b.dataset.period; limit = PAGE; render() }))
+    container.querySelectorAll('[data-type]').forEach(b => b.addEventListener('click', () => { type = b.dataset.type; limit = PAGE; render() }))
+    container.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openRecord(FORM, raw.manual.find(x => x.id === b.dataset.edit), { reload: load })))
+    container.querySelector('#cf-more')?.addEventListener('click', () => { limit += PAGE; render() })
+    container.querySelector('#cf-new')?.addEventListener('click', () => openRecord(FORM, null, { reload: load }))
+    container.querySelector('#cf-start')?.addEventListener('click', askStart)
+    container.querySelector('#cf-export')?.addEventListener('click', () => {
+      if (!list.length) { showToast('ช่วงนี้ยังไม่มีรายการ', 'warning'); return }
+      exportToExcel(list.map(r => ({ 'วันที่': formatDate(r.date), 'หมวด': (LABEL[r.cat] || r.cat || '').replace(/^\S+ /, ''), 'รายการ': r.desc, 'เงินเข้า': r.type === 'income' ? r.amount : '', 'เงินออก': r.type === 'expense' ? r.amount : '', 'ที่มา': r.from })), `กระแสเงินสด_${period}`)
     })
   }
 
-  function openFlowForm() {
-    // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
-    // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-    const today = todayBangkok()
-    const { el, close } = openModal({
-      title: '➕ บันทึกรายการเงิน', size:'md',
-      body: `<div style="display:flex;flex-direction:column;gap:12px">
-        <div class="grid-2">
-          <div class="input-group"><label class="input-label">ประเภท</label>
-            <select class="input" id="cf-type-sel" onchange="document.getElementById('cf-cat-sel').innerHTML=this.value==='income'?'${Object.entries(CATEGORIES.income).map(([k,v])=>`<option value=\\"${k}\\">${v.label}</option>`).join('')}':'${Object.entries(CATEGORIES.expense).map(([k,v])=>`<option value=\\"${k}\\">${v.label}</option>`).join('')}'">
-              <option value="income">💰 รายรับ</option>
-              <option value="expense">💸 รายจ่าย</option>
-            </select>
-          </div>
-          <div class="input-group"><label class="input-label">วันที่</label><input class="input" type="date" id="cf-date" value="${__escA(today)}"></div>
-        </div>
-        <div class="input-group"><label class="input-label">หมวด</label>
-          <select class="input" id="cf-cat-sel">
-            ${Object.entries(CATEGORIES.income).map(([k,v]) => `<option value="${__escA(k)}">${v.label}</option>`).join('')}
-          </select>
-        </div>
-        <div class="input-group"><label class="input-label">รายละเอียด *</label><input class="input" id="cf-desc" placeholder="ระบุรายละเอียด"></div>
-        <div class="input-group"><label class="input-label">จำนวนเงิน (บาท) *</label><input class="input" type="number" id="cf-amount" placeholder="0"></div>
-      </div>`,
-      footer: `<button class="btn btn-secondary" id="cfc">ยกเลิก</button><button class="btn btn-primary" id="cfs">💾 บันทึก</button>`
-    })
-    el.querySelector('#cfc').addEventListener('click', close)
-    el.querySelector('#cfs').addEventListener('click', async () => {
-      const desc = el.querySelector('#cf-desc').value.trim()
-      const amount = +el.querySelector('#cf-amount').value
-      if (!desc || !amount) { showToast('❗ กรุณากรอกรายละเอียดและจำนวนเงิน', 'error'); return }
-      try {
-        await createDoc('cash_flow', {
-          date: el.querySelector('#cf-date').value,
-          type: el.querySelector('#cf-type-sel').value,
-          cat: el.querySelector('#cf-cat-sel').value,
-          desc, amount,
-          companyId: myEffectiveCompanyId(),
-        })
-        showToast('💾 บันทึกรายการแล้ว', 'success'); close()
-        await loadData(); renderPage()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+  function askStart() {
+    openModal({
+      title: '✏️ ยอดยกมา', size: 'sm', confirmText: 'บันทึก',
+      body: `<div style="display:grid;gap:12px"><div class="input-group" style="margin:0"><label class="input-label" for="cs-date">เริ่มนับวันที่</label><input class="input" type="date" id="cs-date" value="${escHtml(start?.date || '')}"></div>
+        <div class="input-group" style="margin:0"><label class="input-label" for="cs-amt">เงินที่มีตอนเริ่มวันนั้น (บาท)</label><input class="input" type="number" inputmode="decimal" step="any" id="cs-amt" value="${start ? start.amount : ''}"></div>
+        <div style="font-size:0.78rem;color:var(--text-muted)">ระบบจะบวกลบต่อจากวันนี้เป็นต้นไป รายการก่อนหน้าถือว่าอยู่ในยอดนี้แล้ว</div></div>`,
+      async onConfirm() {
+        const date = document.getElementById('cs-date')?.value || '', v = document.getElementById('cs-amt')?.value.trim() || ''
+        if (!date) { showToast('❗ เลือกวันที่เริ่มนับ', 'error'); return false }
+        if (v === '') { showToast('❗ ใส่จำนวนเงิน', 'error'); return false }
+        const amount = Number(v) < 0 ? Number(v) : toMoney(v)
+        try { await setDocData('finance_settings', 'cash_flow', { startBalance: amount, startDate: date }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        start = { amount, date }; showToast('บันทึกยอดยกมาแล้ว', 'success'); render()
+      },
     })
   }
 
-  renderPage()
+  render()
+  await load()
 }
-

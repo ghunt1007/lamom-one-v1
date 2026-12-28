@@ -1,231 +1,118 @@
-import { monFull } from '../../utils/monthShort.js'
 /**
- * Monthly Close — ปิดงบประจำเดือน
+ * ปิดงบรายเดือน — ตัวเลขมาจากระบบ เติมเฉพาะรายการที่ระบบไม่มี
  * Route: /finance/monthly-close
+ * (v1.0.3300) เดิมต้องพิมพ์ยอดขายและค่าใช้จ่ายเองทุกบรรทัด หน้าจึงขึ้น 0 ตลอดทั้งที่ระบบมีข้อมูลครบ
  */
-import { formatCurrency, formatDate, monthBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, monthBangkok, toDateStr } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
-import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { showToast } from '../../core/store.js'
+import { listLive, listDocs, createDoc, softDelete } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
+import { monFull } from '../../utils/monthShort.js'
 import { monthCloseChecks } from '../../utils/monthCloseChecks.js'
-import { navigate } from '../../core/router.js'
-
-
-const addMonths = n => monthBangkok(n)
-
-const STATUS_MAP = {
-  done:    { label: 'เสร็จ', color: 'success', icon: '✅' },
-  pending: { label: 'รอดำเนินการ', color: 'warning', icon: '⏳' },
-  review:  { label: 'รอตรวจ', color: 'primary', icon: '🔍' },
-  locked:  { label: 'ล็อค', color: 'secondary', icon: '🔒' },
-}
+import { profitOf } from '../../utils/moneyBook.js'
+import { loadMoney } from '../../utils/moneyLoad.js'
+import { openRecord } from '../../utils/recordForm.js'
 
 export default async function MonthlyClosePage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
+  let raw = null, items = [], closings = [], events = []
+  let month = monthBangkok()
 
-  let allItems = []
-  let closings = []
-  let currentMonth = addMonths(0)
-  let loading = true
+  const form = () => ({
+    icon: '📅', addText: 'เพิ่มรายการ', editText: 'แก้รายการ', col: 'monthly_close_items', scoped: true, nameOf: r => r.name,
+    extra: { status: 'done', period: month, responsible: myName() },
+    fields: [
+      { key: 'kind', label: 'ชนิด', type: 'select', required: true, options: { out: 'รายจ่าย', in: 'รายได้' } },
+      { key: 'name', label: 'รายการ', required: true, placeholder: 'เช่น ค่าเช่าโชว์รูม' },
+      { key: 'amount', label: 'จำนวนเงิน (บาท)', type: 'number', required: true },
+    ],
+    defaults: () => ({ kind: 'out' }),
+    formValue: r => ({ ...r, kind: r.amount < 0 ? 'out' : 'in', amount: Math.abs(Number(r.amount) || 0) }),
+    toSave: row => ({ name: row.name, category: row.kind === 'in' ? 'รายได้อื่น' : 'ค่าใช้จ่ายอื่น', amount: row.kind === 'in' ? row.amount : -row.amount }),
+  })
 
-  async function loadData() {
-    loading = true
-    try {
-      allItems = (await listDocs('monthly_close_items', companyScopeFilters(), 'category', 'asc', 500)).filter(i => !i.deleted)
-      closings = await listDocs('financial_closings', companyScopeFilters(), 'period', 'desc', 100)
-    } catch (e) { allItems = []; closings = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
+  async function load() {
+    const f = companyScopeFilters(), get = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
+    const [d, i, c, e] = await Promise.all([raw || loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'bills', 'payroll']), get('monthly_close_items', 'createdAt', 1000), get('financial_closings', 'period', 200), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => [])])
+    if (container.__routerGen !== myGen) return
+    raw = d; items = i; closings = c; events = e
+    render()
   }
 
-  // (v1.0.3031) เช็กอัตโนมัติจากระบบ: เงินเดือน ใบเบิกค้าง และภาษีที่กด "ยื่นแล้ว" — โหลดต่อเดือน (อ่านไม่ได้ตามสิทธิ์ = ข้าม)
-  const autoCache = {}
-  async function paintAuto() {
-    const m = currentMonth
-    if (!autoCache[m]) {
-      const [payroll, claims, ev] = await Promise.all([
-        listDocs('payroll_records', [['month', '==', m]], 'createdAt', 'asc', 500).catch(() => null),
-        listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 500).catch(() => null),
-        listDocs('compliance_events', companyScopeFilters(), 'dueDate', 'asc', 500).catch(() => []),
-      ])
-      autoCache[m] = { payroll, claims, done: (ev || []).filter(e => e && !e.deleted && e.status === 'done' && e.key).map(e => e.key) }
-    }
-    const box = document.getElementById('mc-auto')
-    if (!box || m !== currentMonth || container.__routerGen !== myGen) return
-    const c = autoCache[m]
-    const r = monthCloseChecks({ month: m, payroll: c.payroll || [], claims: c.claims || [], done: c.done })
-    const items = r.items.filter(x => (x.key !== 'payroll' || c.payroll) && (x.key !== 'claims' || c.claims))
-    box.innerHTML = `<div class="card" style="padding:12px 14px">
-      <div style="font-size:0.8rem;font-weight:700;margin-bottom:8px">🤖 เช็กจากระบบ ${items.filter(x => x.ok).length}/${items.length}</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px">
-        ${items.map(x => `<div class="mc-go" data-go="${x.link}" style="cursor:pointer;padding:7px 10px;border-radius:var(--radius-sm);background:var(--surface-2);font-size:0.8rem">${x.ok ? '✅' : '⏳'} <b>${escHtml(x.label)}</b><div style="font-size:0.72rem;color:var(--${x.ok ? 'text-muted' : 'warning'})">${escHtml(x.detail)}</div></div>`).join('')}
-      </div></div>`
-    box.querySelectorAll('.mc-go').forEach(el => el.addEventListener('click', () => navigate(el.dataset.go)))
-  }
+  const line = (label, v, x = {}) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:${x.big ? '0.95' : '0.85'}rem;${x.big ? 'font-weight:700' : ''}"><span style="min-width:0">${label}${x.sub ? `<br><span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">${x.sub}</span>` : ''}</span><span style="white-space:nowrap;${x.color ? `color:var(--${x.color});` : ''}">${v}</span></div>`
 
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const items = allItems.filter(i => (i.period || addMonths(0)) === currentMonth)
-    const isClosed = closings.some(c => c.period === currentMonth)
-    const revenue = items.filter(i => i.amount > 0).reduce((a, i) => a + i.amount, 0)
-    const costs = items.filter(i => i.amount < 0).reduce((a, i) => a + i.amount, 0)
-    const netProfit = revenue + costs
-    const margin = revenue > 0 ? Math.round(netProfit / revenue * 100) : 0
-    const donePct = items.length ? Math.round(items.filter(i => i.status === 'done').length / items.length * 100) : 100
-    const pendingCount = items.filter(i => ['pending', 'review'].includes(i.status)).length
-    // เดิม pendingCount===0 เป็นเงื่อนไขเดียวที่ปลดล็อกปุ่ม "ปิดงบเดือนนี้" ซึ่งจริงอยู่แม้ตอนที่ยังไม่มีรายการ
-    // monthly_close_items ของเดือนนั้นเลยสักรายการ (items.length===0) ทำให้ปิดงบ ฿0 ถาวรได้โดยไม่มีข้อมูลจริง
-    // แยกเงื่อนไข "ไม่มีอะไรค้าง" ออกจาก "ยังไม่มีข้อมูลให้ปิดเลย" ให้ชัดเจน
-    const noItemsLoaded = items.length === 0
-    const cats = [...new Set(items.map(i => i.category))]
+  function render() {
+    if (!raw) { container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'; return }
+    const p = profitOf(raw, month), mine = items.filter(i => (i.period || monthBangkok()) === month), closed = closings.find(c => c.period === month)
+    const plus = mine.filter(i => i.amount > 0).reduce((a, i) => a + i.amount, 0), minus = mine.filter(i => i.amount < 0).reduce((a, i) => a - i.amount, 0)
+    const revenue = p.revenue + plus, costs = p.cogs + p.opex + p.wages + minus, net = p.net == null ? null : revenue - costs
+    const margin = net == null || !revenue ? null : Math.round(net / revenue * 1000) / 10
+    // รายการเก่าที่เคยพิมพ์ยอดขายรถเอง จะซ้ำกับที่ระบบดึงมาตอนนี้
+    const twice = p.revenue > 0 ? mine.filter(i => i.amount > 0 && /ขายรถ|ยอดขาย|รถใหม่/.test(`${i.name} ${i.category}`)) : []
+    const checks = monthCloseChecks({ month, payroll: raw.payroll, claims: raw.claims, done: events.filter(e => !e.deleted && e.status === 'done' && e.key).map(e => e.key) }).items
+    const left = checks.filter(c => !c.ok), drift = closed && net != null && Math.abs(net - (Number(closed.netProfit) || 0)) >= 1 ? net - (Number(closed.netProfit) || 0) : 0
+    const any = p.cars || p.opex || p.wages || mine.length, now = monthBangkok(), money = v => v == null ? 'รอต้นทุน' : formatCurrency(v)
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">📅 Monthly Close</div>
-            <div class="page-subtitle">ปิดงบประจำเดือน — ${monFull(currentMonth)}</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-secondary btn-xs" id="prev-month-btn">◀ เดือนก่อน</button>
-            <button class="btn btn-secondary btn-xs" id="curr-month-btn">เดือนนี้</button>
-            ${!isClosed ? `<button class="btn btn-secondary" id="add-item-btn">+ เพิ่มรายการ</button>` : ''}
-            ${!isClosed && !noItemsLoaded && pendingCount === 0
-              ? `<button class="btn btn-primary" id="close-btn">🔒 ปิดงบเดือนนี้</button>`
-              : isClosed
-                ? `<span class="badge badge-success" style="padding:8px 14px">🔒 ปิดงบแล้ว</span>`
-                : noItemsLoaded
-                  ? `<button class="btn btn-secondary" id="close-btn" disabled title="ยังไม่มีรายการปิดงบของเดือนนี้ในระบบ">⚠️ ยังไม่มีข้อมูลให้ปิดงบ</button>`
-                  : `<button class="btn btn-secondary" id="close-btn" disabled>⏳ รอ ${pendingCount} รายการ</button>`
-            }
-          </div>
-        </div>
-        </section>
-
-        <div id="mc-auto" style="margin-bottom:14px"></div>
-
-        <!-- Progress bar -->
-        <div style="margin-bottom:16px">
-          <div style="display:flex;justify-content:space-between;font-size:0.75rem;margin-bottom:4px">
-            <span>ความคืบหน้า</span><span style="color:var(--${donePct===100?'success':'warning'})">${donePct}%</span>
-          </div>
-          <div style="background:var(--surface-2);border-radius:4px;height:8px">
-            <div style="width:${donePct}%;background:var(--${donePct===100?'success':'warning'});height:8px;border-radius:4px"></div>
-          </div>
-        </div>
-
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">📅 ปิดงบรายเดือน</div><div class="page-subtitle">ตัวเลขดึงจากระบบให้ เติมเฉพาะรายการที่ระบบไม่มี เช่น ค่าเช่า</div></div>
+          <div class="page-actions">${closed ? '<span class="badge badge-success" style="padding:8px 14px">🔒 ปิดงบแล้ว</span><button class="btn btn-secondary" id="mc-open">เปิดแก้ไขใหม่</button>' : `<button class="btn btn-secondary" id="mc-add">+ เพิ่มรายการ</button>${any ? '<button class="btn btn-primary" id="mc-close">🔒 ปิดงบเดือนนี้</button>' : ''}`}</div>
+        </div></section>
+        <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px">
+          <button class="btn btn-sm btn-secondary" id="mc-prev" aria-label="เดือนก่อน">◀</button><b style="min-width:140px;text-align:center">${monFull(month)}</b><button class="btn btn-sm btn-secondary" id="mc-next" aria-label="เดือนถัดไป" ${month >= now ? 'disabled' : ''}>▶</button></div>
+        ${raw.missing.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--warning);font-size:0.82rem">⚠️ อ่านไม่ได้: ${escHtml(raw.missing.join(', '))} ตัวเลขจึงยังไม่ครบ</div>` : ''}
+        ${closed ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--${drift ? 'warning' : 'success'});font-size:0.82rem">ปิดงบ${closed.closedAt ? `เมื่อ ${formatDate(toDateStr(closed.closedAt))}` : ''} โดย ${escHtml(closed.closedBy || '—')} กำไรที่บันทึกไว้ <b>${formatCurrency(closed.netProfit)}</b>${drift ? `<br>⚠️ ตัวเลขเปลี่ยนหลังปิดงบ ตอนนี้${drift > 0 ? 'มากกว่า' : 'น้อยกว่า'}เดิม ${formatCurrency(Math.abs(drift))} มีคนแก้ใบจองหรือค่าใช้จ่ายของเดือนนี้` : ''}</div>` : ''}
+        ${twice.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--warning);font-size:0.82rem">⚠️ "${escHtml(twice[0].name)}" ที่กรอกไว้น่าจะซ้ำกับยอดขายรถที่ระบบดึงมาแล้ว ถ้าซ้ำให้ลบออก</div>` : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('💰 รายรับรวม', formatCurrency(revenue), 'primary')}
-          ${kpi('📉 ต้นทุน+ค่าใช้จ่าย', formatCurrency(Math.abs(costs)), 'warning')}
-          ${kpi('📊 กำไรสุทธิ', formatCurrency(netProfit), netProfit >= 0 ? 'success' : 'danger')}
-          ${kpi('📈 อัตรากำไรสุทธิ', margin + '%', margin >= 15 ? 'success' : margin >= 8 ? 'warning' : 'danger')}
+          ${kpi('💰 รายได้', formatCurrency(revenue), 'primary')}
+          ${kpi('📉 ต้นทุนและค่าใช้จ่าย', formatCurrency(costs), 'warning')}
+          ${kpi('📊 กำไรสุทธิ', money(net), net == null ? 'text-muted' : net >= 0 ? 'success' : 'danger')}
+          ${kpi('📈 อัตรากำไรสุทธิ', margin == null ? '—' : margin + '%', margin == null ? 'text-muted' : margin >= 0 ? 'success' : 'danger')}
         </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px">
+          <div class="card" style="padding:14px 16px">
+            <b>🧾 สรุปงบ</b>
+            ${line(`ขายรถ ${p.cars} คัน`, formatCurrency(p.revenue))}
+            ${line('ต้นทุนรถ', p.blind ? 'ยังไม่กรอก' : '−' + formatCurrency(p.cogs), { sub: p.gap ? `ยังขาดต้นทุน ${p.gap} จาก ${p.cars} คัน <button type="button" class="btn btn-xs btn-secondary" data-cost-fill>✏️ ใส่ต้นทุน</button>` : '' })}
+            ${line('กำไรขั้นต้น', money(p.gross), { big: true })}
+            ${line('ค่าใช้จ่ายที่อนุมัติแล้ว', '−' + formatCurrency(p.opex), { sub: 'ใบเบิก เงินสดย่อย ค่าน้ำค่าไฟ พาร์ทเนอร์' })}
+            ${line('เงินเดือนที่จ่ายแล้ว', '−' + formatCurrency(p.wages))}
+            ${mine.map(i => `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">${line(escHtml(i.name), (i.amount < 0 ? '−' : '+') + formatCurrency(Math.abs(i.amount)), { sub: `กรอกเอง${i.responsible ? ` · ${escHtml(i.responsible)}` : ''}` })}</div>${closed ? '' : `<button class="btn btn-xs btn-secondary" data-item="${escHtml(i.id)}" aria-label="แก้ไข">✏️</button>`}</div>`).join('')}
+            ${line('กำไรสุทธิ', money(net), { big: true, color: net == null ? 'text-muted' : net >= 0 ? 'success' : 'danger' })}
+            ${p.service > 0 ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:10px">🔧 งานซ่อมที่ปิดเดือนนี้ ${formatCurrency(p.service)} ยังไม่รวมในกำไร เพราะใบงานซ่อมไม่มีต้นทุนอะไหล่</div>` : ''}
+          </div>
+          <div class="card" style="padding:14px 16px">
+            <b>✅ ก่อนปิดงบ ทำแล้ว ${checks.length - left.length}/${checks.length}</b>
+            ${checks.map(c => `<a href="${c.link}" style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.85rem;color:inherit;text-decoration:none"><span>${c.ok ? '✅' : '⬜'}</span><span style="min-width:0">${escHtml(c.label)}<br><span style="font-size:0.72rem;color:var(--text-muted)">${escHtml(c.detail)}</span></span></a>`).join('')}
+          </div>
+        </div>
+      </div>`
 
-        <!-- Items by category -->
-        ${cats.map(cat => {
-          const catItems = items.filter(i => i.category === cat)
-          return `<div class="card" style="overflow-x:auto;margin-bottom:10px">
-            <div style="padding:8px 14px;border-bottom:1px solid var(--border);background:var(--surface-2);font-size:0.78rem;font-weight:700">${escHtml(cat)}</div>
-            <table style="width:100%;border-collapse:collapse">
-              <tbody>
-                ${catItems.map(i => {
-                  const sm = STATUS_MAP[isClosed ? 'locked' : i.status]
-                  return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
-                    <td style="padding:8px 14px;font-weight:500">${escHtml(i.name)}</td>
-                    <td style="padding:8px 10px;color:var(--text-muted);font-size:0.73rem">${escHtml(i.responsible)}</td>
-                    <td style="padding:8px 10px;text-align:right;font-weight:700;color:var(--${i.amount>=0?'success':'danger'})">${i.amount>=0?'+':''}${formatCurrency(i.amount)}</td>
-                    <td style="padding:8px 10px;text-align:center"><span class="badge badge-${sm?.color ?? 'secondary'}" style="font-size:0.6rem">${sm?.icon ?? ''} ${sm?.label ?? '-'}</span></td>
-                    <td style="padding:8px 14px;text-align:right;white-space:nowrap">
-                      ${!isClosed && i.status !== 'done' ? `<button class="btn btn-xs btn-success mark-done-btn" data-id="${escHtml(i.id)}">✅ เสร็จ</button>` : ''}
-                      ${!isClosed ? `<button class="btn btn-xs btn-ghost del-item-btn" data-id="${escHtml(i.id)}" title="ลบ">🗑️</button>` : ''}
-                    </td>
-                  </tr>`
-                }).join('')}
-              </tbody>
-            </table>
-          </div>`
-        }).join('')}
-        ${noItemsLoaded ? `<div class="empty-state"><div class="empty-icon">📅</div><div class="empty-title">ยังไม่มีรายการปิดงบเดือนนี้</div><div class="empty-desc">กด "➕ เพิ่มรายการ" เพื่อเริ่มบันทึกรายรับ/ต้นทุนของเดือนนี้</div></div>` : ''}
-      </div>
-    `
-
-    container.querySelectorAll('.mark-done-btn').forEach(b => b.addEventListener('click', async () => {
-      try {
-        await updateDocData('monthly_close_items', b.dataset.id, { status: 'done' })
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
-    container.querySelectorAll('.del-item-btn').forEach(b => b.addEventListener('click', async () => {
-      const it = allItems.find(x => x.id === b.dataset.id)
-      if (!it) return
-      const ok = await confirmDialog({ title: '🗑️ ลบรายการปิดงบ', message: `ยืนยันลบ "${escHtml(it.name)}"?`, confirmText: 'ลบ', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('monthly_close_items', it.id)
-        showToast('🗑️ ลบแล้ว', 'success')
-        await loadData()
-      } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
-    }))
-    document.getElementById('prev-month-btn')?.addEventListener('click', () => { const d = new Date(currentMonth + '-01'); d.setMonth(d.getMonth()-1); currentMonth = d.toISOString().slice(0,7); renderPage() })
-    document.getElementById('curr-month-btn')?.addEventListener('click', () => { currentMonth = addMonths(0); renderPage() })
-    paintAuto()
-    document.getElementById('add-item-btn')?.addEventListener('click', () => {
-      openModal({
-        title: '➕ เพิ่มรายการปิดงบ — ' + currentMonth,
-        size: 'sm',
-        body: `<div style="display:grid;gap:10px">
-          <div class="input-group"><label class="input-label">หมวดหมู่ *</label><input class="input" id="mc-cat" placeholder="เช่น รายได้จากการขาย, ค่าใช้จ่ายดำเนินงาน"></div>
-          <div class="input-group"><label class="input-label">ชื่อรายการ *</label><input class="input" id="mc-name" placeholder="เช่น ยอดขายรถเดือนนี้"></div>
-          <div class="input-group"><label class="input-label">ผู้รับผิดชอบ</label><input class="input" id="mc-resp" placeholder="ชื่อผู้รับผิดชอบ"></div>
-          <div class="input-group"><label class="input-label">จำนวนเงิน (฿) — ใส่ค่าลบสำหรับต้นทุน/ค่าใช้จ่าย *</label><input class="input" type="number" id="mc-amt" placeholder="เช่น 500000 หรือ -120000"></div>
-          <span class="input-error" id="mc-err"></span>
-        </div>`,
-        confirmText: '💾 บันทึก',
-        async onConfirm() {
-          const category = document.getElementById('mc-cat')?.value?.trim()
-          const name = document.getElementById('mc-name')?.value?.trim()
-          const amount = Number(document.getElementById('mc-amt')?.value)
-          if (!category || !name || !amount) { document.getElementById('mc-err').textContent = '❗ กรุณากรอกหมวดหมู่ ชื่อรายการ และจำนวนเงินให้ครบ'; return false }
-          try {
-            await createDoc('monthly_close_items', {
-              category, name, amount,
-              responsible: document.getElementById('mc-resp')?.value?.trim() || myName(),
-              status: 'pending', period: currentMonth,
-              companyId: myEffectiveCompanyId(),
-            })
-            showToast('✅ เพิ่มรายการแล้ว', 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
-      })
+    const go = n => { const [y, m] = month.split('-').map(Number), t = y * 12 + m - 1 + n; month = `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; render() }
+    const on = (id, fn) => container.querySelector(id)?.addEventListener('click', fn)
+    on('#mc-prev', () => go(-1)); on('#mc-next', () => go(1))
+    on('#mc-add', () => openRecord(form(), null, { reload: load }))
+    container.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => openRecord(form(), items.find(x => x.id === b.dataset.item), { reload: load })))
+    on('#mc-open', async () => {
+      if (!await confirmDialog({ title: 'เปิดแก้ไขใหม่', message: `เปิดงบ ${monFull(month)} ให้แก้ได้อีกครั้ง? ตัวเลขที่บันทึกตอนปิดงบจะถูกลบ แล้วกดปิดใหม่ได้`, confirmText: 'เปิดแก้ไข' })) return
+      try { await softDelete('financial_closings', closed.id); showToast('เปิดงบให้แก้แล้ว', 'success'); await load() } catch { showToast('ทำไม่สำเร็จ', 'error') }
     })
-    document.getElementById('close-btn')?.addEventListener('click', () => {
-      openModal({
-        title: '🔒 ปิดงบเดือน ' + currentMonth,
-        size: 'sm',
-        body: `<p style="font-size:0.85rem">ยืนยันปิดงบ? ข้อมูลจะถูกล็อคและไม่สามารถแก้ไขได้</p>
-               <p style="font-size:0.85rem;color:var(--success)">กำไรสุทธิ: <strong>${formatCurrency(netProfit)}</strong></p>`,
-        confirmText: '🔒 ปิดงบ',
-        async onConfirm() {
-          try {
-            await createDoc('financial_closings', { period: currentMonth, closedAt: new Date().toISOString(), closedBy: myName(), revenue, costs, netProfit, margin, companyId: myEffectiveCompanyId() })
-            showToast('✅ ปิดงบเดือน ' + currentMonth + ' แล้ว', 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
-      })
-    })
+    on('#mc-close', () => openModal({
+      title: `🔒 ปิดงบ ${monFull(month)}`, size: 'sm', confirmText: '🔒 ปิดงบ',
+      body: `<div style="font-size:0.88rem">กำไรสุทธิ <b>${money(net)}</b>${p.gap && !p.blind ? `<br><span style="color:var(--warning)">ยังขาดต้นทุนรถ ${p.gap} คัน กำไรจริงอาจสูงกว่านี้</span>` : ''}${left.length ? `<br><span style="color:var(--warning)">ยังไม่เสร็จ: ${escHtml(left.map(c => c.label).join(', '))}</span>` : ''}${month >= now ? '<br><span style="color:var(--warning)">เดือนนี้ยังไม่จบ</span>' : ''}<br><br>ระบบจะเก็บตัวเลขชุดนี้ไว้ และเตือนถ้ามีใครแก้ข้อมูลของเดือนนี้ทีหลัง</div>`,
+      async onConfirm() {
+        if (net == null) { showToast('❗ ใส่ต้นทุนรถก่อน จึงจะรู้กำไร', 'error'); return false }
+        try { await createDoc('financial_closings', { period: month, closedAt: new Date().toISOString(), closedBy: myName(), revenue, costs: -costs, netProfit: net, margin: margin ?? 0, companyId: myEffectiveCompanyId() }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        showToast(`✅ ปิดงบ ${monFull(month)} แล้ว`, 'success'); await load()
+      },
+    }))
   }
 
-  await loadData()
+  render()
+  await load()
 }
-

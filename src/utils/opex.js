@@ -10,9 +10,11 @@ export const OPEX_LABELS = {
 // คืน [{ month: 'YYYY-MM', cat, label, amt }]
 // (v1.0.3292) partners = ค่าแนะนำที่จ่ายพาร์ทเนอร์แล้ว (partner_commissions) เดิมจ่ายไปแล้วไม่เคยขึ้นเป็นค่าใช้จ่าย
 export const partnerPay = c => Math.round((Number(c.dealValue) || 0) * (Number(c.rate) || 0) / 100)
+// บิลที่รู้แค่เดือน ลงวันสุดท้ายของเดือนนั้น
+const lastDay = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).toISOString().slice(0, 10)
 export function opexEntries(claims = [], petty = [], partners = [], bills = []) {
   const out = []
-  const add = (d, cat, amt, who) => { const month = String(d || '').slice(0, 7); if (month) out.push({ month, cat, label: OPEX_LABELS[cat] || OPEX_LABELS.other, amt: Number(amt) || 0, who: String(who || '').trim() }) }
+  const add = (d, cat, amt, who) => { const s = typeof d === 'string' && !d.includes('T') ? d.slice(0, 10) : ymdBangkok(d), month = s.slice(0, 7); if (month) out.push({ month, date: s.length === 10 ? s : lastDay(month), cat, label: OPEX_LABELS[cat] || OPEX_LABELS.other, amt: Number(amt) || 0, who: String(who || '').trim() }) }
   claims.filter(c => c && !c.deleted && (c.status === 'approved' || c.status === 'paid')).forEach(c => add(c.date, c.cat, c.amount, c.staffName))
   partners.filter(c => c && !c.deleted && c.status === 'paid').forEach(c => add(ymdBangkok(c.paidAt || c.updatedAt || c.date), 'partner', partnerPay(c), c.partner))
   // (v1.0.3293) ค่าไฟ น้ำ เน็ต ลงตามเดือนของบิล
@@ -34,7 +36,7 @@ export function payrollOpexEntries(records = []) {
     const amt = r.commission != null
       ? n(r.base) + n(r.commission) + n(r.bonus) + n(r.ot) - n(r.deductions) + n(r.sso ?? r.ssf)
       : n(r.base) + n(r.allowance) + n(r.ot) - n(r.deductions) + n(r.ssf)
-    if (amt > 0) out.push({ month, cat: 'payroll', label: PAYROLL_LABEL, amt, who: '' })
+    if (amt > 0) out.push({ month, date: ymdBangkok(r.paidAt) || lastDay(month), cat: 'payroll', label: PAYROLL_LABEL, amt, who: '' })
   }
   return out
 }

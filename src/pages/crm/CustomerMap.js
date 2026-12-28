@@ -2,13 +2,14 @@
  * Customer Map — ลูกค้าตามพื้นที่
  * Route: /crm/map
  */
-import { formatCurrency, toDate } from '../../utils/format.js'
+import { formatCurrency } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { listAllDocs } from '../../core/db.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { provinceRows, buyerCount } from '../../utils/provinceBook.js'
 
 const PALETTE = ['#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ec4899', '#6b7280', '#06b6d4', '#ef4444']
 
@@ -24,6 +25,7 @@ export default async function CustomerMapPage(container) {
   let areas = []
   let sortBy = 'customers'
   let loading = true
+  let people = 0
 
   async function loadData() {
     loading = true
@@ -31,30 +33,8 @@ export default async function CustomerMapPage(container) {
     try { bookings = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc') } catch {}
     if (container.__routerGen !== myGen) return
 
-    const real = bookings.filter(b => !b.deleted && b.status !== 'ถอนจอง')
-    const thisYear = new Date().getFullYear()
-    // (v1.0.2426) เทียบช่วงเดียวกันของปีก่อน (1 ม.ค.–วันนี้) — เดิมเทียบทั้งปีก่อน ต้นปีขึ้น -100% ทุกจังหวัด
-    const md = d => (d.getMonth() + 1) * 100 + d.getDate()
-    const todayMd = md(new Date())
-    const grouped = {}
-    real.forEach(b => {
-      const province = (b.province || '').trim() || 'ไม่ระบุจังหวัด'
-      if (!grouped[province]) grouped[province] = { customers: 0, revenue: 0, thisYearCount: 0, lastYearCount: 0 }
-      const g = grouped[province]
-      g.customers++
-      g.revenue += b.price || 0
-      const d = toDate(b.bookingDate) || toDate(b.createdAt) // createdAt เป็น Timestamp — new Date() ตรงๆ ได้ NaN
-      const y = d?.getFullYear()
-      if (y === thisYear) g.thisYearCount++
-      else if (y === thisYear - 1 && md(d) <= todayMd) g.lastYearCount++
-    })
-    areas = Object.entries(grouped).map(([name, g], i) => ({
-      name,
-      customers: g.customers,
-      revenue: g.revenue,
-      growth: g.lastYearCount > 0 ? Math.round((g.thisYearCount - g.lastYearCount) / g.lastYearCount * 100) : null,
-      color: PALETTE[i % PALETTE.length],
-    })).sort((a, b) => b.customers - a.customers)
+    areas = provinceRows(bookings).map((a, i) => ({ ...a, color: PALETTE[i % PALETTE.length] }))
+    people = buyerCount(bookings)
 
     loading = false
     if (container.__routerGen === myGen) renderPage()
@@ -70,7 +50,7 @@ export default async function CustomerMapPage(container) {
       return
     }
     const sorted = [...areas].sort((a, b) => (b[sortBy] ?? -1) - (a[sortBy] ?? -1))
-    const totalCustomers = areas.reduce((a, x) => a + x.customers, 0)
+    const totalBookings = areas.reduce((a, x) => a + x.bookings, 0)
     const totalRevenue = areas.reduce((a, x) => a + x.revenue, 0)
     const maxV = Math.max(...areas.map(a => a[sortBy] ?? 0), 1)
     const growable = areas.filter(a => a.growth != null)
@@ -91,8 +71,8 @@ export default async function CustomerMapPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('👥 ลูกค้าทั้งหมด', totalCustomers.toLocaleString() + ' ราย', 'primary')}
-          ${kpi('💰 มูลค่ารวม', formatCurrency(totalRevenue), 'success')}
+          ${kpi('👥 ลูกค้าที่จองรถ', `${people.toLocaleString()} ราย`, 'primary')}
+          ${kpi(`💰 มูลค่ารวม ${totalBookings.toLocaleString()} ใบจอง`, formatCurrency(totalRevenue), 'success')}
           ${kpi('🗺 พื้นที่หลัก', escHtml(sorted[0]?.name || '—'), 'secondary')}
           ${kpi('🚀 โตเร็วสุด (YoY)', fastest && fastest.growth > 0 ? escHtml(fastest.name) + ' +' + fastest.growth + '%' : fastest ? '— ยังไม่มีจังหวัดที่โตกว่าช่วงเดียวกันปีก่อน' : '— ยังไม่มีข้อมูลเทียบปีก่อน', 'warning')}
         </div>
@@ -107,15 +87,15 @@ export default async function CustomerMapPage(container) {
         <div style="display:flex;flex-direction:column;gap:10px">
           ${sorted.map((a, i) => {
             const pct = Math.round((a[sortBy] ?? 0) / maxV * 100)
-            const share = Math.round(a.customers / totalCustomers * 100)
+            const share = Math.round(a.customers / Math.max(people, 1) * 100)
             return `<div class="card" style="padding:13px 14px;--tone:${a.color}">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${i===0?'👑 ':''}${escHtml(a.name)}</div>
-                  <div style="font-size:0.7rem;color:var(--text-muted)">${share}% ของลูกค้าทั้งหมด</div>
+                  <div style="font-size:0.7rem;color:var(--text-muted)">${share}% ของลูกค้าที่จองรถ</div>
                 </div>
                 <div style="text-align:right">
-                  <div style="font-weight:700;font-size:0.88rem">${a.customers} ราย</div>
+                  <div style="font-weight:700;font-size:0.88rem">${a.customers} ราย${a.bookings !== a.customers ? ` <span style="font-weight:400;font-size:0.72rem;color:var(--text-muted)">${a.bookings} ใบจอง</span>` : ''}</div>
                   <div style="font-size:0.68rem;color:var(--${a.growth==null?'text-muted':a.growth>=15?'success':a.growth>=0?'warning':'danger'})">${a.growth==null?'ไม่มีข้อมูลปีก่อน':(a.growth>=0?'+':'')+a.growth+'% เทียบช่วงเดียวกันปีก่อน'}</div>
                 </div>
               </div>
@@ -137,13 +117,14 @@ export default async function CustomerMapPage(container) {
         areas.map(a => ({
           'จังหวัด': a.name,
           'ลูกค้า (ราย)': a.customers,
-          'รายได้ (บาท)': a.revenue,
-          'Growth % YoY': a.growth == null ? '-' : a.growth,
+          'ใบจอง': a.bookings,
+          'มูลค่าใบจอง (บาท)': a.revenue,
+          'เทียบปีก่อน (%)': a.growth == null ? '-' : a.growth,
         })),
-        'Customer_Map.xlsx',
-        'Customer Map'
+        'แผนที่ลูกค้า.xlsx',
+        'แผนที่ลูกค้า'
       )
-      showToast('📥 Export Customer Map แล้ว', 'success')
+      showToast('📥 ส่งออกแล้ว', 'success')
     })
   }
 

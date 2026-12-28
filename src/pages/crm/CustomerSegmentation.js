@@ -12,6 +12,7 @@ import { companyScopeFilters } from '../../core/companyScope.js'
 import { rfmSegments, RFM_RULES } from '../../utils/rfm.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { provinceRows, buyerCount } from '../../utils/provinceBook.js'
 
 // (v1.0.336) เดิมแท็บ RFM คำนวณ "count" จริงจากยอดขายแล้ว แต่ "avgValue" ทุก tier และ tier "Lost" (ไม่ซื้อ
 // มานาน) ยังเป็นตัวเลข hardcode เสมอแม้ตอน dataSource==='live' — แท็บ "พื้นที่" (GEO_SEGMENTS) และ "รถที่ซื้อ"
@@ -103,21 +104,11 @@ export default async function CustomerSegmentationPage(container) {
   try {
     const bookings = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc')
     if (container.__routerGen !== myGen) return
-    const real = bookings.filter(b => !b.deleted && b.status !== 'ถอนจอง')
-    const byProvince = {}
-    real.forEach(b => {
-      const p = (b.province || '').trim() || 'ไม่ระบุจังหวัด'
-      if (!byProvince[p]) byProvince[p] = { area: p, count: 0, total: 0 }
-      byProvince[p].count++
-      byProvince[p].total += b.price || 0
-    })
-    const totalGeo = real.length
-    if (totalGeo) {
-      geoSegments = Object.values(byProvince).map(g => ({
-        area: g.area, count: g.count, pct: Math.round(g.count / totalGeo * 100),
-        avgValue: g.count ? Math.round(g.total / g.count) : 0,
-      })).sort((a, b) => b.count - a.count)
-    }
+    const people = buyerCount(bookings)
+    geoSegments = provinceRows(bookings).map(g => ({
+      area: g.name, count: g.customers, pct: Math.round(g.customers / Math.max(people, 1) * 100),
+      avgValue: Math.round(g.revenue / Math.max(g.bookings, 1)),
+    }))
   } catch {}
 
   function renderPage() {
@@ -138,7 +129,7 @@ export default async function CustomerSegmentationPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('👥 ลูกค้าทั้งหมด', totalCustomers.toLocaleString(), 'primary')}
+          ${kpi('👥 ลูกค้าที่ซื้อแล้ว', totalCustomers.toLocaleString(), 'primary')}
           ${kpi('👑 ลูกค้าชั้นดี', rfmTiers[0].count, 'warning')}
           ${kpi('⚠️ เสี่ยงหาย', rfmTiers[4].count, rfmTiers[4].count > 0 ? 'danger' : 'secondary')}
           ${kpi('📊 กลุ่มลูกค้า', rfmTiers.length, 'secondary')}
