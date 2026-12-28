@@ -1005,7 +1005,11 @@ export async function loadOpsAnswer(q, customersPromise) {
     }
   } else if (spec.kind === 'petty') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ยอดเงินสดย่อยดูได้เฉพาะผู้บริหาร/บัญชี' }
-    else res = oq.pettyAnswer(await listDocs('petty_cash', f, 'time', 'desc', 500).catch(() => []), { today })
+    else {
+      const { readDoc } = await import('../core/db.js')
+      const [petty, cfg] = await Promise.all([listDocs('petty_cash', f, 'time', 'desc', 2000).catch(() => []), readDoc('finance_settings', 'petty_cash').catch(() => null)])
+      res = oq.pettyAnswer(petty, { today, float: cfg?.float })
+    }
   } else if (spec.kind === 'refund') {
     res = oq.refundAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { docs: !!spec.docs })
   } else if (spec.kind === 'wdcomp') {

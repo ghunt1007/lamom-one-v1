@@ -2,6 +2,7 @@
  * Salary Scale — โครงสร้างเงินเดือน
  * Route: /hr/salary-scale
  */
+import { numVal } from '../../utils/numInput.js'
 import { formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -276,19 +277,21 @@ export default async function SalaryScalePage(container) {
         <div class="input-group"><label class="input-label">Grade</label>
           <select class="input" id="ns-grade">${SALARY_GRADES.map(g => `<option value="${__escA(g.grade)}">${g.grade} — ${g.title}</option>`).join('')}</select>
         </div>
-        <div class="input-group"><label class="input-label">เงินเดือน (บาท)</label><input class="input" type="number" id="ns-salary" value="20000"></div>
-        <div class="input-group"><label class="input-label">เงินเดือนอ้างอิงตลาด (บาท)</label><input class="input" type="number" id="ns-market" value="22000"></div>
+        <div class="input-group"><label class="input-label">เงินเดือน (บาท) *</label><input class="input" type="number" inputmode="numeric" id="ns-salary"></div>
+        <div class="input-group"><label class="input-label">เงินเดือนอ้างอิงตลาด (บาท) *</label><input class="input" type="number" inputmode="numeric" id="ns-market"></div>
       </div>`,
       async onConfirm() {
         const name = document.getElementById('ns-name')?.value?.trim()
         if (!name) { showToast('❗ กรุณากรอกชื่อพนักงาน', 'error'); return false }
+        const salary = numVal('#ns-salary', 0), market = numVal('#ns-market', 0)
+        if (salary <= 0 || market <= 0) { showToast('❗ กรอกเงินเดือนและเงินเดือนอ้างอิงตลาดให้ครบ', 'error'); return false }
         try {
           await createDoc('salary_scale_staff', {
             name,
             dept: document.getElementById('ns-dept')?.value?.trim() || '-',
             grade: document.getElementById('ns-grade')?.value || 'G1',
-            salary: parseInt(document.getElementById('ns-salary')?.value) || 20000,
-            market: parseInt(document.getElementById('ns-market')?.value) || 20000,
+            salary,
+            market,
             companyId: myEffectiveCompanyId(),
           })
           showToast(`✅ เพิ่ม "${name}" เข้าตารางเงินเดือนแล้ว`, 'success')

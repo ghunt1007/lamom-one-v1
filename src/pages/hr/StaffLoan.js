@@ -216,7 +216,8 @@ export default async function StaffLoanPage(container) {
         async onConfirm() {
           const sel = document.getElementById('ln-staff')
           const staffName = sel?.value?.split(' (')[0] || '—'
-          const salary = parseInt(sel?.selectedOptions[0]?.dataset.sal) || 15000
+          const salary = parseInt(sel?.selectedOptions[0]?.dataset.sal) || 0
+          if (!salary) { showToast('❗ พนักงานคนนี้ยังไม่ได้กรอกเงินเดือน จึงคิดวงเงินไม่ได้ — ใส่เงินเดือนในหน้าพนักงานก่อน', 'error'); return false }
           const type = document.getElementById('ln-type')?.value || 'advance'
           const amount = parseInt(document.getElementById('ln-amount')?.value) || 0
           const maxAmount = Math.round(salary * LOAN_TYPES[type].maxPct / 100)

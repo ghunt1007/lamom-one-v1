@@ -285,7 +285,7 @@ export default async function ProductKnowledgePage(container) {
           </div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">ปีรุ่น</label>
-              <input id="pk-year" type="number" class="input" value="2025"></div>
+              <input id="pk-year" type="number" class="input" value="${new Date().getFullYear()}"></div>
             <div><label style="font-size:0.74rem;color:var(--text-muted)">Badge</label>
               <select id="pk-badge" class="input"><option value="EV">EV</option><option value="NEW">NEW</option><option value="PHEV">PHEV</option></select></div>
           </div>
@@ -317,9 +317,8 @@ export default async function ProductKnowledgePage(container) {
         await createDoc('product_knowledge', {
           brand, model,
           badge: document.getElementById('pk-badge')?.value || 'EV',
-          year: parseInt(document.getElementById('pk-year')?.value) || 2025,
+          year: parseInt(document.getElementById('pk-year')?.value) || new Date().getFullYear(),
           mastered: 0,
-          staffTotal: 12,
           specs: {
             battery: document.getElementById('pk-bat')?.value.trim() || '-',
             range:   document.getElementById('pk-range')?.value.trim() || '-',

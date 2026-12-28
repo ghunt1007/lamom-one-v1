@@ -86,7 +86,7 @@ export default async function EvStationPage(container) {
             </div>
             <div>
               <label style="font-size:0.74rem;color:var(--text-muted)">ราคาชาร์จ (฿/kWh)</label>
-              <input id="ev-rate" type="number" class="input" placeholder="4.0" value="${__escA(st?.rate || 4)}">
+              <input id="ev-rate" type="number" class="input" placeholder="4.0" value="${__escA(st?.rate ?? '')}">
             </div>
           </div>
         </div>
@@ -111,7 +111,7 @@ export default async function EvStationPage(container) {
         power: document.getElementById('ev-power')?.value || '60 kW',
         status: document.getElementById('ev-status')?.value || 'available',
         connectors,
-        rate: parseFloat(document.getElementById('ev-rate')?.value) || 4,
+        rate: Math.max(0, parseFloat(document.getElementById('ev-rate')?.value) || 0),
         todaySessions: st?.todaySessions || 0,
         todayKwh: st?.todayKwh || 0,
         revenue: st?.revenue || 0

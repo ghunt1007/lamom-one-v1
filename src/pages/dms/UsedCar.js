@@ -266,7 +266,8 @@ export default async function UsedCarPage(container) {
         const brand=document.getElementById('uc-brand')?.value?.trim()
         const model=document.getElementById('uc-model')?.value?.trim()
         if(!brand||!model){showToast('ใส่ยี่ห้อและรุ่น','warning');return false}
-        const year=parseInt(document.getElementById('uc-year')?.value)||2023
+        const year=parseInt(document.getElementById('uc-year')?.value)||0
+        if(!year){showToast('ใส่ปีรถ','warning');return false}
         const km=parseInt(document.getElementById('uc-km')?.value)||0
         const plate=document.getElementById('uc-plate')?.value?.trim()||'-'
         const appraisal=parseInt(document.getElementById('uc-appr')?.value)||0

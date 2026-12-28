@@ -1,3 +1,4 @@
+import { saleCost } from '../../utils/saleCost.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { navigate } from '../../core/router.js'
 import { openModal, promptDialog } from '../../utils/modal.js'
@@ -105,16 +106,17 @@ export default async function BudgetPlanningPage(container) {
     const sales = await getSoldData().catch(() => [])
     if (container.__routerGen !== myGen) return
     if (sales.length >= 1) {
-      const byMonth = Array(12).fill(0)
+      const byMonth = Array(12).fill(0), costByMonth = Array(12).fill(0) // (v1.0.3258) ต้นทุนรถคู่กับยอดขาย ไม่งั้นกำไรจริงจะสูงเท่ายอดขาย
       for (const s of sales) {
         const d = s.date || ''
         if (!d) continue
         const yr = parseInt(d.slice(0, 4))
         const mo = parseInt(d.slice(5, 7)) - 1
-        if (yr === budget.year && mo >= 0 && mo < 12) byMonth[mo] += s.salePrice || 0
+        if (yr === budget.year && mo >= 0 && mo < 12) { byMonth[mo] += s.salePrice || 0; costByMonth[mo] += saleCost(s) }
       }
       for (let mo = 0; mo < 12; mo++) {
         if (byMonth[mo] > 0) budget.revenue[0].actuals[mo] = byMonth[mo]
+        if (byMonth[mo] > 0 && budget.cogs?.[0]?.name === 'ต้นทุนรถยนต์') budget.cogs[0].actuals[mo] = costByMonth[mo]
       }
     }
   } catch {}

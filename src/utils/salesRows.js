@@ -49,3 +49,11 @@ export function salesRowsFromBookings(bookings = []) {
 /** (v1.0.3257) เฉพาะคันที่ขายแล้ว (ส่งมอบ/ตัดตัวเลข) โดย date = วันที่ขายได้ — ใช้กับทุกหน้าที่เขียนว่า "ยอดขาย/รายได้"
  *  แถวจาก salesRowsFromBookings มีใบจองที่ยังไม่ส่งมอบปนอยู่ (หน้ามาร์จิ้น/กรวยการขายต้องใช้) นับตรงๆ แล้วยอดขายจะเกินจริง */
 export const soldRows = (rows = []) => (rows || []).filter(r => r && r.delivered).map(r => ({ ...r, date: r.soldDate || r.date }))
+
+// จำนวนรถที่เซลส์ส่งมอบในงวดประเมิน ("Q4/2026" หรือ "ประจำปี 2026") · ไม่ใช่เซลส์/ไม่มียอด = 0
+export function soldInReviewPeriod(sold, name, period) {
+  const q = /^Q([1-4])\/(\d{4})$/.exec(period || ''), y = /(\d{4})$/.exec(period || '')?.[1]
+  if (!y || !name) return 0
+  return sold.filter(s => s.salesName === name && String(s.date || '').startsWith(y) &&
+    (!q || Math.ceil(Number(String(s.date).slice(5, 7)) / 3) === Number(q[1]))).length
+}
