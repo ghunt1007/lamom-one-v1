@@ -64,7 +64,7 @@ export default async function WebhookBuilderPage(container) {
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('🔗 Webhooks', webhooks.length, 'var(--primary)')}
           ${sc('✅ Active', active, 'var(--success)')}
-          ${sc('📤 Fires วันนี้', webhooks.reduce((s,w)=>s+w.fires,0), 'var(--text)')}
+          ${sc('📤 ส่งไปแล้วรวม', webhooks.reduce((s,w)=>s+w.fires,0), 'var(--text)')}
           ${sc('❌ Fails', webhooks.reduce((s,w)=>s+w.fails,0), webhooks.some(w=>w.fails>0)?'var(--danger)':'var(--success)')}
         </div>
 

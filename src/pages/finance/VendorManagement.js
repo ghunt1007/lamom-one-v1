@@ -3,7 +3,7 @@
  * Route: /finance/vendor
  */
 import { keepOpt } from '../../utils/keepOpt.js'
-import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, todayBangkok, addDaysBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -137,7 +137,7 @@ export default async function VendorManagementPage(container) {
 
   function openPOModal(v) {
     const poNo = `PO-${new Date().getFullYear()}${String(new Date().getMonth()+1).padStart(2,'0')}-${Date.now().toString(36).slice(-5).toUpperCase()}`
-    const dueDate = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+    const dueDate = addDaysBangkok(7)
     openModal({
       title: `📄 สร้าง Purchase Order`,
       size: 'md',

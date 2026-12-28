@@ -172,5 +172,13 @@ export function isMonthBangkok(v, ym = monthBangkok()) {
   return ymdBangkok(v).slice(0, 7) === ym
 }
 
+// (v1.0.3259) 7 วันของสัปดาห์ (จันทร์–อาทิตย์) ที่มีวันนั้นอยู่ · weekOffset 1 = สัปดาห์ถัดไป
+// (เดิมบางหน้าใช้ getDay()+1 ทำให้วันอาทิตย์กระโดดไปสัปดาห์หน้า และช่วงก่อน 07:00 น. วันเลื่อนไป 1 วัน)
+export function weekDatesOf(ymd = todayBangkok(), weekOffset = 0) {
+  const [y, m, d] = String(ymd).slice(0, 10).split('-').map(Number)
+  const back = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7
+  return Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(y, m - 1, d - back + weekOffset * 7 + i)).toISOString().slice(0, 10))
+}
+
 // (v1.0.3033) ป้ายงวดที่เก็บเป็นปี ค.ศ. (เช่น "Q1 2026", "ประจำปี 2025", "2026-Q1") → แสดงเป็น พ.ศ. (ค่าที่บันทึกไม่เปลี่ยน)
 export const beYears = s => String(s ?? '').replace(/(^|[^\d])(20\d{2})(?!\d)/g, (_, a, y) => a + (Number(y) + 543))

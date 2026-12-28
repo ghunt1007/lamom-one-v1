@@ -5,6 +5,7 @@
  * (marketing_campaigns, ดูจริงที่ /marketing/campaigns) ของเดือนที่เลือก พร้อมตั้งเป้าหมาย/เงื่อนไขเดือนนั้นได้
  * — ไม่แก้/ไม่เขียนซ้ำข้อมูลของ 2 หน้าเดิม แค่ query มาแสดงรวมเป็นภาพรวมประจำเดือน
  */
+import { addMonthsYmd } from '../../utils/nextService.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -20,9 +21,7 @@ function monthLabel(ym) {
   return TH_MONTH[m - 1] + ' ' + (y + 543)
 }
 function shiftMonth(ym, delta) {
-  const d = new Date(ym + '-01')
-  d.setMonth(d.getMonth() + delta)
-  return d.toISOString().slice(0, 7)
+  return addMonthsYmd(ym + '-01', delta).slice(0, 7)
 }
 function monthRange(ym) {
   const [y, m] = ym.split('-').map(Number)

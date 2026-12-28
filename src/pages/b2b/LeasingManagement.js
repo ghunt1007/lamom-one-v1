@@ -2,6 +2,7 @@
  * Leasing Management — Operational Lease สัญญาเช่ารถระยะยาว
  * Route: /b2b/leasing
  */
+import { addMonthsYmd } from '../../utils/nextService.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -119,9 +120,7 @@ export default async function LeasingManagementPage(container) {
         '</div>',
         confirmText:'ต่อสัญญา',
         async onConfirm() {
-          const endD = new Date(l.endDate)
-          endD.setMonth(endD.getMonth() + l.term)
-          const endDate = endD.toISOString().slice(0,10)
+          const endDate = addMonthsYmd(l.endDate, Number(l.term) || 0)
           try {
             await updateDocData('leasing_contracts', l.id, { endDate, paid: 0, status: 'active' })
             showToast(`✅ ต่อสัญญา ${l.company} อีก ${l.term} เดือน — สิ้นสุด ${endDate}`, 'success')
@@ -179,15 +178,13 @@ export default async function LeasingManagementPage(container) {
       if (!company || !model) { showToast('⚠️ กรุณากรอกบริษัทและรุ่นรถ', 'warning'); return }
       const term      = parseInt(document.getElementById('ls-term')?.value) || 36
       const startDate = document.getElementById('ls-start')?.value || today
-      const endD      = new Date(startDate)
-      endD.setMonth(endD.getMonth() + term)
       try {
         await createDoc('leasing_contracts', {
           company, model,
           qty: parseInt(document.getElementById('ls-qty')?.value) || 1,
           monthlyRate: parseFloat(document.getElementById('ls-rate')?.value) || 0,
           term, startDate,
-          endDate: endD.toISOString().slice(0,10),
+          endDate: addMonthsYmd(startDate, term),
           paid: 0,
           status: 'active',
           contact: document.getElementById('ls-contact')?.value.trim() || '-',

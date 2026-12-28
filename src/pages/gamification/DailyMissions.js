@@ -2,6 +2,7 @@
  * Daily Missions — ภารกิจประจำวัน/สัปดาห์ + XP Rewards
  * Route: /gamification/missions
  */
+import { ymdBangkok, addDaysBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -22,21 +23,15 @@ function xpNextFromLevel(level) { return level * 600 }
 // วันติดต่อกันจริงเลย ค่าคงที่ตลอด — ตอนนี้คำนวณ streak จริงจาก gamification_events (ledger เดียวกับที่
 // awardGamePoints ใน core/db.js เขียนทุกครั้งที่มีกิจกรรมจริงของพนักงานคนนั้น) นับจำนวนวันติดต่อกันล่าสุด
 // (นับจากวันนี้ถอยหลัง) ที่มีเหตุการณ์จริงเกิดขึ้นอย่างน้อย 1 ครั้ง
-function eventDateStr(ts) {
-  if (!ts) return ''
-  if (typeof ts === 'string') return ts.slice(0, 10)
-  if (typeof ts.toDate === 'function') return ts.toDate().toISOString().slice(0, 10)
-  if (typeof ts.seconds === 'number') return new Date(ts.seconds * 1000).toISOString().slice(0, 10)
-  return ''
-}
+const eventDateStr = ymdBangkok // วันตามเวลาไทย (เดิมนับแบบ UTC กิจกรรมก่อน 07:00 น. ไปอยู่วันก่อนหน้า)
 
 async function computeRealStreak(myName) {
   try {
     const events = await listDocs('gamification_events', [['userName', '==', myName]], 'createdAt', 'desc', 500)
     const days = new Set(events.map(e => eventDateStr(e.createdAt)).filter(Boolean))
     let streak = 0
-    const d = new Date()
-    while (days.has(d.toISOString().slice(0, 10))) { streak++; d.setDate(d.getDate() - 1) }
+    let back = days.has(addDaysBangkok(0)) ? 0 : -1 // วันนี้ยังไม่ได้ทำอะไร = ยังไม่ขาดช่วง
+    while (days.has(addDaysBangkok(back))) { streak++; back-- }
     return streak
   } catch { return 0 }
 }

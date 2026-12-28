@@ -2,7 +2,7 @@
  * Billing Run — ระบบวางบิล (รวมใบแจ้งหนี้เป็นรอบ ส่งเก็บเงินลูกค้า)
  * Route: /finance/billing-run
  */
-import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, timeAgo, todayBangkok, addDaysBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -173,7 +173,7 @@ export default async function BillingRunPage(container) {
         <div class="input-group"><label class="input-label">ลูกค้า</label>
           <select class="input" id="br-cust">${custGroups.map(c => `<option>${esc(c)}</option>`).join('')}</select>
         </div>
-        <div class="input-group"><label class="input-label">กำหนดชำระ</label><input type="date" class="input" id="br-due" value="${(() => { const d = new Date(); d.setDate(d.getDate()+15); return d.toISOString().slice(0,10) })()}"></div>
+        <div class="input-group"><label class="input-label">กำหนดชำระ</label><input type="date" class="input" id="br-due" value="${addDaysBangkok(15)}"></div>
         <div style="font-size:0.8rem;font-weight:700;margin:10px 0 6px">เลือกใบแจ้งหนี้ที่จะวางบิล</div>
         <div id="br-invoice-list" style="max-height:260px;overflow-y:auto"></div>
       `,

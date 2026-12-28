@@ -228,7 +228,7 @@ export default async function ChargingRevenuePage(container) {
           </div>
           <div class="input-group"><label class="input-label">kWh *</label><input type="number" step="0.1" class="input" id="cs-kwh" placeholder="0"></div>
           <div class="input-group"><label class="input-label">ระยะเวลา (นาที)</label><input type="number" class="input" id="cs-duration" placeholder="30"></div>
-          <div class="input-group"><label class="input-label">วันที่</label><input type="date" class="input" id="cs-date" value="${now.toISOString().slice(0, 10)}"></div>
+          <div class="input-group"><label class="input-label">วันที่</label><input type="date" class="input" id="cs-date" value="${todayBangkok()}"></div>
           <div class="input-group"><label class="input-label">เวลา</label><input type="time" class="input" id="cs-time" value="${__escA(nowTime)}"></div>
           <div class="input-group"><label class="input-label">สถานะ</label>
             <select class="input" id="cs-status"><option value="done">✅ เสร็จแล้ว</option><option value="charging">⚡ กำลังชาร์จ</option></select>
@@ -242,7 +242,7 @@ export default async function ChargingRevenuePage(container) {
         const useType = document.getElementById('cs-usetype')?.value || 'public'
         const kwh = +document.getElementById('cs-kwh')?.value || 0
         const durationMin = +document.getElementById('cs-duration')?.value || 0
-        const date = document.getElementById('cs-date')?.value || now.toISOString().slice(0, 10)
+        const date = document.getElementById('cs-date')?.value || todayBangkok()
         const time = document.getElementById('cs-time')?.value || nowTime
         const status = document.getElementById('cs-status')?.value || 'done'
         if (!vehicle) { showToast('❗ กรุณากรอกรถ/ทะเบียน', 'error'); return false }

@@ -2,7 +2,7 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
-import { todayBangkok, formatDate, addDaysBangkok } from '../../utils/format.js'
+import { todayBangkok, formatDate, addDaysBangkok, weekDatesOf } from '../../utils/format.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -15,15 +15,7 @@ const SHIFTS = {
   off:       { label: 'หยุด', time: '-', color: 'primary', icon: '🏖' },
 }
 
-function getWeekDates(weekOffset = 0) {
-  const today = new Date()
-  const mon = new Date(today)
-  mon.setDate(today.getDate() - today.getDay() + 1 + weekOffset * 7)
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(mon); d.setDate(mon.getDate() + i)
-    return d.toISOString().slice(0, 10)
-  })
-}
+const getWeekDates = (weekOffset = 0) => weekDatesOf(todayBangkok(), weekOffset)
 
 function roleToDeptKey(role) {
   if (role === 'sales' || /ขาย/.test(String(role || ''))) return 'sales' // (v1.0.3073) ชื่อฝ่ายภาษาไทย

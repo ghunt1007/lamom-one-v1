@@ -6,7 +6,7 @@ import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { formatDate } from '../../utils/format.js'
+import { formatDate, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 
@@ -28,7 +28,8 @@ export default async function QuickLanePage(container) {
 
   async function loadData() {
     loading = true
-    try { JOBS = await listDocs('quick_lane_jobs', [], 'started', 'asc', 500) } catch (e) { JOBS = [] }
+    // (v1.0.3259) เอาเฉพาะคิววันนี้ + คิวเก่าที่ยังไม่ปิด (เดิมรวมทุกวันแต่เขียนว่า "วันนี้")
+    try { const td = todayBangkok(); JOBS = (await listDocs('quick_lane_jobs', [], 'createdAt', 'desc', 500)).filter(j => !j.deleted && (j.status !== 'done' || ymdBangkok(j.createdAt) === td)).sort((a, b) => String(a.started || '').localeCompare(String(b.started || ''))) } catch (e) { JOBS = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }
