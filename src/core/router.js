@@ -422,7 +422,7 @@ const routes = {
   // Marketing extras
   '/marketing/event-checkin': () => import('../pages/marketing/EventCheckin.js'),
   // Finance extras
-  '/finance/charging-cost': () => import('../pages/finance/ChargingCost.js'),
+  '/finance/charging-cost': () => import('../pages/finance/ChargingRevenue.js'),
   // DMS extras
   '/dms/floorplan': () => import('../pages/dms/FloorPlanFinance.js'),
   // HR extras

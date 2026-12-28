@@ -36,7 +36,6 @@ export const LINKED_VIEWS = [
     { path: '/finance/petty-cash', label: '👛 เงินสดย่อย' }, { path: '/finance/energy', label: '⚡ ค่าไฟ' }, { path: '/finance/assets', label: '🏢 ทรัพย์สิน' }],
   [{ path: '/finance/bank-partners', label: '🏦 ธนาคารคู่ค้า' }, { path: '/crm/programs', label: '🎯 แคมเปญ & ดอกเบี้ย' }, { path: '/finance/rate-sheets', label: '📈 ดอกเบี้ย (เดิม)' }, { path: '/finance/loan-calc', label: '🧮 คำนวณค่างวด' },
     { path: '/finance/bank-recon', label: '🔁 กระทบยอด' }, { path: '/finance/multi-currency', label: '💱 หลายสกุลเงิน' }],
-  [{ path: '/finance/charging-cost', label: '🔌 ต้นทุนค่าชาร์จ' }, { path: '/finance/charging-revenue', label: '💰 รายได้ค่าชาร์จ' }],
   // (2026-11-02) หมวดโชว์รูม 39 → 13 เมนู · หมวดการขาย 38 → 15 เมนู
   [{ path: '/dms/stock', label: '🚙 สต็อก' }, { path: '/dms/aging', label: '⏳ ค้างสต็อก' }, { path: '/dms/stockvalue', label: '💰 มูลค่า' }, { path: '/dms/receiving', label: '📥 รับรถเข้า' }, { path: '/dms/transfer', label: '🔁 โอนรถ' }, { path: '/dms/reservation', label: '📌 จองตัวรถ' }, { path: '/dms/reserve-lock', label: '🔒 ล็อกรถจอง' }, { path: '/dms/stock-audit', label: '📋 ตรวจนับ' }, { path: '/dms/floorplan', label: '🏦 สินเชื่อสต็อก' }, { path: '/dms/consignment', label: '🤝 ฝากขาย' }],
   [{ path: '/dms/orders', label: '📦 สั่งรถใหม่' }, { path: '/dms/suppliers', label: '🏭 ผู้จำหน่าย' }],
@@ -57,7 +56,7 @@ export const LINKED_VIEWS = [
   [{ path: '/service/parts', label: '⚙️ อะไหล่' }, { path: '/service/parts-order', label: '🛒 สั่งอะไหล่' }, { path: '/service/parts-rma', label: '↩️ คืนอะไหล่' }],
   [{ path: '/service/appointment', label: '📅 นัดเข้าศูนย์' }, { path: '/service/reminders', label: '🔔 เตือนเข้าศูนย์' }, { path: '/service/maintenance-schedule', label: '🗓 ตารางเช็คระยะ' }, { path: '/service/reschedule-ai', label: '🤖 เลื่อนนัดอัตโนมัติ' }, { path: '/service/pickup', label: '🚐 รับ-ส่งรถ' }, { path: '/service/surveyor', label: '🧑‍💼 เซอร์เวเยอร์' }],
   [{ path: '/service/technicians', label: '👷 ตารางช่าง' }, { path: '/service/tech-kpi', label: '🎯 KPI ช่าง' }],
-  [{ path: '/service/ev-diagnostic', label: '🔋 ตรวจระบบ EV' }, { path: '/service/ev-battery', label: '💚 สุขภาพแบต' }, { path: '/service/ev-range', label: '🗺 ระยะทาง EV' }, { path: '/service/charging', label: '🔌 จุดชาร์จ' }],
+  [{ path: '/service/ev-diagnostic', label: '🔋 ตรวจระบบ EV' }, { path: '/service/ev-battery', label: '💚 สุขภาพแบต' }, { path: '/service/ev-range', label: '🗺 ระยะทาง EV' }, { path: '/service/charging', label: '🔌 จุดชาร์จ' }, { path: '/finance/charging-revenue', label: '💰 ค่าชาร์จ' }],
   [{ path: '/service/loaner', label: '🚗 รถสำรอง' }, { path: '/service/lounge', label: '☕ ห้องรับรอง' }, { path: '/service/wash', label: '🧽 ล้าง/เคลือบ' }, { path: '/service/roadside', label: '🆘 ช่วยเหลือฉุกเฉิน' }],
   [{ path: '/hr/attendance', label: '⏰ ลงเวลา' }, { path: '/hr/leave', label: '🌴 ลา' }, { path: '/hr/shift', label: '🗓 กะ/ตารางงาน' }, { path: '/hr/overtime', label: '⏱ โอที' }],
   [{ path: '/hr/kpi', label: '🎯 KPI' }, { path: '/hr/targets', label: '🏁 เป้าทีม' }, { path: '/hr/employee-kpi', label: '📋 KPI รายคน' }, { path: '/hr/performance', label: '📈 ผลงาน' }, { path: '/hr/performance-review', label: '📝 ประเมินผล' }, { path: '/hr/skills', label: '🧠 ทักษะ' }],

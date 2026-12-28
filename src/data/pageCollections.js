@@ -1163,7 +1163,8 @@ export const PAGE_COLLECTIONS = {
   "marketing_events"
  ],
  "/finance/charging-cost": [
-  "charging_sessions"
+  "charging_sessions",
+  "charging_stations"
  ],
  "/dms/floorplan": [
   "floor_plan",
@@ -1526,7 +1527,8 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/finance/charging-revenue": [
-  "charging_sessions"
+  "charging_sessions",
+  "charging_stations"
  ],
  "/settings/whitelabel": [
   "whitelabel_settings"
