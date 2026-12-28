@@ -1,8 +1,10 @@
 // (v1.0.3292) งานออฟฟิศที่มีกำหนดวัน (เอกสารราชการ บำรุงรักษา ช่างประกัน รถสำรอง ตรวจภายใน ฯลฯ)
 // เดิมต้องเปิดดูทีละหน้าเอง เลยกำหนดแล้วไม่มีใครรู้ → รวมขึ้นปฏิทินงานที่เดียว
 import { ymdBangkok, daysFromToday } from './format.js'
+import { onboardState } from './onboard.js'
 
 const open = (...done) => r => !done.includes(r.status)
+const on = (s, r) => ymdBangkok(typeof s.date === 'function' ? s.date(r) : r[s.date])
 export const OFFICE_SOURCES = [
   { col: 'gov_docs', scoped: true, date: 'dueDate', live: open('เสร็จสิ้น'), title: r => `${r.type || 'เอกสาร'} ${r.customer || ''}`, owner: r => r.officer, nav: '/dms/gov-docs' },
   { col: 'maintenance_equipment', date: 'nextService', live: r => r.status !== 'retired', title: r => `บำรุงรักษา ${r.name || 'อุปกรณ์'}`, owner: r => r.technician, nav: '/quality/maintenance' },
@@ -10,6 +12,7 @@ export const OFFICE_SOURCES = [
   { col: 'loaner_loans', date: 'returnDate', live: r => r.status === 'active', title: r => `รับคืนรถสำรอง ${r.custName || ''}`, sub: r => [r.carModel, r.carPlate], nav: '/service/loaner' },
   { col: 'quality_audits', date: 'scheduledDate', live: open('completed', 'cancelled'), title: r => `ตรวจประเมิน ${r.name || ''}`, sub: r => [r.area], owner: r => r.auditor, nav: '/quality/audit-schedule' },
   { col: 'quality_incidents', date: 'dueDate', live: open('closed'), title: r => `แก้ไข ${r.title || 'เหตุการณ์'}`, owner: r => r.owner, nav: '/quality/incidents' },
+  { col: 'onboarding_staff', scoped: true, sort: 'startDate', date: r => onboardState(r).next?.due, live: () => true, title: r => `พนักงานใหม่ ${r.name || ''}: ${onboardState(r).next?.task || ''}`, owner: r => r.buddy, nav: '/hr/onboarding' },
   { col: 'compliance_checklist', scoped: true, date: 'nextCheck', live: () => true, title: r => `ตรวจข้อกำหนด ${r.title || ''}`, owner: r => r.owner, nav: '/quality/compliance' },
   { col: 'compliance_events', scoped: true, date: 'dueDate', live: open('done'), title: r => r.title || 'ครบกำหนด', sub: r => [r.category], owner: r => r.responsible, nav: '/finance/compliance-calendar' },
   { col: 'pdpa_dsr_requests', scoped: true, date: 'deadline', live: open('done', 'completed', 'rejected'), title: r => `ตอบคำขอข้อมูลส่วนตัว ${r.customer || ''}`, nav: '/quality/pdpa' },
@@ -26,14 +29,14 @@ export const dueText = date => { const d = ymdBangkok(date), n = d ? daysFromTod
 
 /** lists = { [col]: rows } → รายการสำหรับปฏิทิน (ยังไม่เสร็จเท่านั้น) */
 export function officeItems(lists = {}) {
-  return OFFICE_SOURCES.flatMap(s => (lists[s.col] || []).filter(r => r && !r.deleted && s.live(r) && ymdBangkok(r[s.date])).map(r => ({
-    key: `of:${s.col}:${r.id}`, kind: 'office', date: ymdBangkok(r[s.date]), time: /^\d{2}:\d{2}$/.test(r[s.time] || '') ? r[s.time] : '', title: s.title(r).trim(), sub: (s.sub?.(r) || []).filter(Boolean).join(' · '),
+  return OFFICE_SOURCES.flatMap(s => (lists[s.col] || []).filter(r => r && !r.deleted && s.live(r) && on(s, r)).map(r => ({
+    key: `of:${s.col}:${r.id}`, kind: 'office', date: on(s, r), time: /^\d{2}:\d{2}$/.test(r[s.time] || '') ? r[s.time] : '', title: s.title(r).trim(), sub: (s.sub?.(r) || []).filter(Boolean).join(' · '),
     owner: [s.owner?.(r)].find(x => x && x !== '-' && x !== '—') || '', phone: r.phone || '', done: false, canOverdue: true, nav: s.nav, rec: r, col: s.col,
   })))
 }
 
 export async function loadOffice() {
   const [{ listLive }, { companyScopeFilters }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js')])
-  const got = await Promise.all(OFFICE_SOURCES.map(s => listLive(s.col, s.scoped ? companyScopeFilters() : [], s.date, 'desc', 500).catch(() => [])))
+  const got = await Promise.all(OFFICE_SOURCES.map(s => listLive(s.col, s.scoped ? companyScopeFilters() : [], s.sort || s.date, 'desc', 500).catch(() => [])))
   return Object.fromEntries(OFFICE_SOURCES.map((s, i) => [s.col, got[i]]))
 }

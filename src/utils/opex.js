@@ -1,19 +1,22 @@
 import { ymdBangkok } from './format.js'
+import { billMonth, billTotal } from './utilityBill.js'
 // (v1.0.1098) ค่าใช้จ่ายดำเนินงานจริงที่เบิกผ่านระบบ: เบิกพนักงาน (อนุมัติ/จ่ายแล้ว) + เงินสดย่อยจ่ายออก (อนุมัติแล้ว)
 // ใช้ร่วมกันระหว่างหน้า P&L และ LAMI · ไม่รวมเงินเดือน (ยังไม่มีแหล่งข้อมูลรายเดือนที่รวมได้ตรงๆ)
 export const OPEX_LABELS = {
   fuel: '⛽ น้ำมัน', meals: '🍽 ค่าอาหาร', transport: '🚌 ค่าเดินทาง', phone: '📱 ค่าโทรศัพท์', accom: '🏨 ที่พัก',
   marketing: '📣 ค่าการตลาด', office: '🖊 เครื่องเขียน', supplies: '📎 ของใช้สำนักงาน', refresh: '☕ รับรองลูกค้า',
-  postage: '📮 ไปรษณีย์/เอกสาร', repair: '🔨 ซ่อมเล็กน้อย', partner: '🤝 ค่าแนะนำพาร์ทเนอร์', other: '📋 อื่นๆ',
+  postage: '📮 ไปรษณีย์/เอกสาร', repair: '🔨 ซ่อมเล็กน้อย', utility: '⚡ ค่าไฟ น้ำ เน็ต', partner: '🤝 ค่าแนะนำพาร์ทเนอร์', other: '📋 อื่นๆ',
 }
 // คืน [{ month: 'YYYY-MM', cat, label, amt }]
 // (v1.0.3292) partners = ค่าแนะนำที่จ่ายพาร์ทเนอร์แล้ว (partner_commissions) เดิมจ่ายไปแล้วไม่เคยขึ้นเป็นค่าใช้จ่าย
 export const partnerPay = c => Math.round((Number(c.dealValue) || 0) * (Number(c.rate) || 0) / 100)
-export function opexEntries(claims = [], petty = [], partners = []) {
+export function opexEntries(claims = [], petty = [], partners = [], bills = []) {
   const out = []
   const add = (d, cat, amt, who) => { const month = String(d || '').slice(0, 7); if (month) out.push({ month, cat, label: OPEX_LABELS[cat] || OPEX_LABELS.other, amt: Number(amt) || 0, who: String(who || '').trim() }) }
   claims.filter(c => c && !c.deleted && (c.status === 'approved' || c.status === 'paid')).forEach(c => add(c.date, c.cat, c.amount, c.staffName))
   partners.filter(c => c && !c.deleted && c.status === 'paid').forEach(c => add(ymdBangkok(c.paidAt || c.updatedAt || c.date), 'partner', partnerPay(c), c.partner))
+  // (v1.0.3293) ค่าไฟ น้ำ เน็ต ลงตามเดือนของบิล
+  bills.filter(b => b && !b.deleted && billMonth(b)).forEach(b => add(billMonth(b), 'utility', billTotal(b)))
   petty.filter(p => p && !p.deleted && p.type === 'out' && p.status === 'approved').forEach(p => add(p.time, p.cat, p.amount, p.by && p.by !== '—' ? p.by : ''))
   return out
 }

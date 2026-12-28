@@ -317,6 +317,7 @@ export const PAGE_COLLECTIONS = {
   "notes"
  ],
  "/finance/pl": [
+  "energy_readings",
   "expense_claims",
   "job_cards",
   "partner_commissions",
@@ -340,10 +341,6 @@ export const PAGE_COLLECTIONS = {
  ],
  "/integrations": [
   "system_integrations"
- ],
- "/b2b": [
-  "b2b_corporate_partners",
-  "deals"
  ],
  "/comms": [
   "comm_messages",
@@ -730,7 +727,10 @@ export const PAGE_COLLECTIONS = {
   "recall_campaigns"
  ],
  "/b2b/partners": [
-  "b2b_partners"
+  "b2b_corporate_partners",
+  "b2b_partners",
+  "deals",
+  "partner_commissions"
  ],
  "/migration/mapping": [
   "v8_field_mappings"
@@ -1361,6 +1361,7 @@ export const PAGE_COLLECTIONS = {
   "deposits"
  ],
  "/finance/breakeven": [
+  "energy_readings",
   "expense_claims",
   "job_cards",
   "partner_commissions",
@@ -1605,6 +1606,7 @@ export const PAGE_COLLECTIONS = {
   "warranty_expiry_vehicles"
  ],
  "/service/parts-rma": [
+  "parts",
   "parts_rma"
  ],
  "/crm/csat": [

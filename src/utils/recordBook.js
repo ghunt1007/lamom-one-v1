@@ -7,7 +7,7 @@ import { exportToExcel } from './importExport.js'
 import { renderKeepFocus } from './keepFocus.js'
 import { kpi } from './kpiCard.js'
 
-/** cfg = ของ recordForm บวก { title, sub, icon, addText, col, sort, scoped, fields[], defaults, card(row) → { title, badge:[label,color], lines:[html] }, kpis(rows) → [[label, value, color]], groups: { key, all, labels }, excel(row), empty, load() แทนการอ่าน col เอง, prepare(rows) เติมข้อมูลจากที่อื่นก่อนวาด } */
+/** cfg = ของ recordForm บวก { title, sub, icon, addText, col, sort, scoped, fields[], defaults, card(row) → { title, badge:[label,color], lines:[html] }, kpis(rows) → [[label, value, color]], groups: { key, all, labels }, excel(row), empty, load() แทนการอ่าน col เอง, prepare(rows) เติมข้อมูลจากที่อื่นก่อนวาด, openNew() = true เปิดฟอร์มเพิ่มให้เลย (มาจากปุ่มหน้าอื่น) } */
 export async function recordBook(container, cfg) {
   const myGen = container.__routerGen
   let rows = [], q = '', group = 'all'
@@ -44,4 +44,5 @@ export async function recordBook(container, cfg) {
 
   const form = r => openRecord(cfg, r || null, { rows, reload: load })
   await load()
+  if (cfg.openNew?.() && container.__routerGen === myGen) form()
 }

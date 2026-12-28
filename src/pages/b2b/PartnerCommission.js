@@ -13,13 +13,15 @@ const TYPES = { broker: ['🤵 นายหน้าอิสระ', 1.5], deal
 const ST = { pending: ['รอตรวจสอบ', 'warning'], approved: ['รอจ่าย', 'primary'], paid: ['จ่ายแล้ว', 'success'], rejected: ['ไม่อนุมัติ', 'danger'] }
 const sum = (rows, k) => rows.filter(r => r.status === k).reduce((a, r) => a + partnerPay(r), 0)
 
+const fromPage = () => new URLSearchParams(location.search)
 export default container => recordBook(container, {
   title: 'ค่าแนะนำพาร์ทเนอร์', sub: 'จ่ายแล้วนับเป็นค่าใช้จ่ายในหน้ากำไรขาดทุนให้เอง', icon: '🤝', addText: 'บันทึกค่าแนะนำ', col: COL, sort: ['date', 'desc'], scoped: true, empty: 'ยังไม่มีค่าแนะนำ',
   fields: [
     { key: 'partner', label: 'พาร์ทเนอร์', required: true }, { key: 'type', label: 'ประเภท', type: 'select', required: true, options: Object.fromEntries(Object.entries(TYPES).map(([k, v]) => [k, `${v[0]} (${v[1]}%)`])) }, { key: 'deal', label: 'ลูกค้าหรือรถที่แนะนำ' },
     { key: 'dealValue', label: 'มูลค่าดีล (บาท)', type: 'number', required: true }, { key: 'rate', label: 'อัตรา (%) เว้นว่าง = ตามประเภท', type: 'number' }, { key: 'date', label: 'วันที่', type: 'date', required: true },
   ],
-  defaults: () => ({ type: 'broker', date: todayBangkok() }), check: r => r.rate > 100 ? 'อัตราเกิน 100%' : '', toSave: (row, r) => ({ ...row, rate: row.rate ?? TYPES[row.type]?.[1] ?? 0, ...(r ? {} : { status: 'pending' }) }), nameOf: r => `ค่าแนะนำของ ${r.partner}`,
+  openNew: () => !!fromPage().get('partner'),
+  defaults: () => { const q = fromPage(); return { type: 'broker', date: todayBangkok(), partner: q.get('partner') || '', rate: q.get('rate') ?? '' } }, check: r => r.rate > 100 ? 'อัตราเกิน 100%' : '', toSave: (row, r) => ({ ...row, rate: row.rate ?? TYPES[row.type]?.[1] ?? 0, ...(r ? {} : { status: 'pending' }) }), nameOf: r => `ค่าแนะนำของ ${r.partner}`,
   groups: { key: 'status', labels: Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v[0]])) },
   keep: r => r.status === 'paid' ? 'จ่ายแล้วจึงลบไม่ได้ ถ้ากดผิดให้กด "ยังไม่ได้จ่าย" ก่อน' : '',
   actions: (r, reload) => r.status === 'pending' ? [setTo(COL, r, '✅ อนุมัติ', { status: 'approved' }, reload), setTo(COL, r, '✖️ ไม่อนุมัติ', { status: 'rejected' }, reload)]

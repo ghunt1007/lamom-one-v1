@@ -954,11 +954,11 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ตัวเลขกำไร/ค่าใช้จ่ายของโชว์รูมดูได้เฉพาะผู้จัดการและเจ้าของ — ถามค่าคอมของตัวเองได้ เช่น "ค่าคอมเดือนนี้เท่าไหร่"' }
     else {
       const withPay = spec.kind === 'profit' || (!spec.cat && !spec.byWho) // (v1.0.3060) รวมเงินเดือนที่กดจ่ายแล้ว (ไม่มีสิทธิ์อ่าน = ข้าม)
-      const [{ opexEntries, payrollOpexEntries }, { saleCost }, { getSalesData }, claims, petty, pay, partners] = await Promise.all([import('./opex.js'), import('./saleCost.js'), import('../core/db.js'),
+      const [{ opexEntries, payrollOpexEntries }, { saleCost }, { getSalesData }, claims, petty, pay, partners, bills] = await Promise.all([import('./opex.js'), import('./saleCost.js'), import('../core/db.js'),
         listDocs('expense_claims', f, 'date', 'desc', 2000).catch(() => []), listDocs('petty_cash', f, 'time', 'desc', 2000).catch(() => []),
-        withPay ? listDocs('payroll_records', [['month', '>=', (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(String(today).slice(0, 7).split('-').map(Number))]], 'month', 'desc', 1000).catch(() => []) : [], listLive('partner_commissions', f, 'date', 'desc', 1000).catch(() => [])])
+        withPay ? listDocs('payroll_records', [['month', '>=', (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(String(today).slice(0, 7).split('-').map(Number))]], 'month', 'desc', 1000).catch(() => []) : [], listLive('partner_commissions', f, 'date', 'desc', 1000).catch(() => []), listLive('energy_readings', f, 'createdAt', 'desc', 500).catch(() => [])])
       const sales = spec.kind === 'profit' ? await getSalesData().catch(() => []) : []
-      res = oq.moneyMonthAnswer({ sales, opex: [...opexEntries(claims, petty, partners), ...payrollOpexEntries(pay)], today, prev: spec.prev, kind: spec.kind, saleCost, perUnit: !!spec.perUnit, low: !!spec.low, byModel: !!spec.byModel, cat: spec.cat || '', byWho: !!spec.byWho })
+      res = oq.moneyMonthAnswer({ sales, opex: [...opexEntries(claims, petty, partners, bills), ...payrollOpexEntries(pay)], today, prev: spec.prev, kind: spec.kind, saleCost, perUnit: !!spec.perUnit, low: !!spec.low, byModel: !!spec.byModel, cat: spec.cat || '', byWho: !!spec.byWho })
     }
   } else if (spec.kind === 'calls') {
     const whole = !!(vis.unrestricted || vis.companyOnly)

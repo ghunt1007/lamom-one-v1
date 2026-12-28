@@ -110,7 +110,7 @@ const QUICK_LINKS = [
   { icon:'🎓', label:'อบรม', path:'/training', color:'warning' },
   { icon:'🎮', label:'แข่งยอด', path:'/gamification', color:'accent' },
   { icon:'📈', label:'วิเคราะห์', path:'/analytics', color:'primary' },
-  { icon:'🤝', label:'ลูกค้าองค์กร', path:'/b2b', color:'accent' },
+  { icon:'🤝', label:'ลูกค้าองค์กร', path:'/b2b/fleet', color:'accent' },
   { icon:'🔗', label:'เชื่อมระบบ', path:'/integrations', color:'primary' },
   { icon:'📋', label:'คุณภาพ', path:'/quality', color:'warning' },
   { icon:'🔄', label:'ย้ายข้อมูล', path:'/migration', color:'danger' },

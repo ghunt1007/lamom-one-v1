@@ -131,7 +131,7 @@ export const NAV = [
       { icon: '🔔', label: 'ติดตามรถเรียกคืน', labelEn: 'Recall Tracker', path: '/service/recall-tracker' },
       { icon: '🔄', label: 'เลื่อนนัดอัตโนมัติ (AI)', labelEn: 'Reschedule AI', path: '/service/reschedule-ai' },
       { icon: '🛡', label: 'ประกันใกล้หมด', labelEn: 'Warranty Expiry', path: '/service/warranty-expiry' },
-      { icon: '↩️', label: 'คืนอะไหล่ (RMA)', labelEn: 'Parts RMA', path: '/service/parts-rma' },
+      { icon: '↩️', label: 'คืนอะไหล่', labelEn: 'Parts RMA', path: '/service/parts-rma' },
       { icon: '🔧', label: 'KPI ช่าง', labelEn: 'Technician KPI', path: '/service/tech-kpi' },
       { icon: '⚡', label: 'ช่องบริการด่วน', labelEn: 'Quick Lane', path: '/service/quick-lane' },
       { icon: '🚗', label: 'ซ่อมสีและตัวถัง (BP)', labelEn: 'Body & Paint (BP)', path: '/service/bp' },
@@ -367,10 +367,9 @@ export const NAV = [
   {
     group: 'B2B & Partner', groupEn: 'B2B & Partner', groupZh: 'B2B 与合作伙伴',
     items: [
-      { icon: '🤝', label: 'ภาพรวมลูกค้าองค์กร', labelEn: 'B2B Portal', path: '/b2b' },
       { icon: '🏢', label: 'บริษัทลูกค้าองค์กร', labelEn: 'Fleet & Leasing', path: '/b2b/fleet' },
       { icon: '🚙', label: 'สัญญาเช่ารถ', labelEn: 'Leasing', path: '/b2b/leasing' },
-      { icon: '🤝', label: 'พันธมิตร', labelEn: 'Partners', path: '/b2b/partners' },
+      { icon: '🤝', label: 'พาร์ทเนอร์', labelEn: 'Partners', path: '/b2b/partners' },
       { icon: '📄', label: 'ใบเสนอราคา & ประมูล', labelEn: 'Quotes & Bidding', path: '/b2b/quotes' },
       { icon: '🚌', label: 'ใบเสนอราคาฟลีต', labelEn: 'Fleet Quote', path: '/b2b/fleet-quote' },
       { icon: '🤝', label: 'ค่าแนะนำพาร์ทเนอร์', labelEn: 'Partner Commission', path: '/b2b/partner-commission' },
