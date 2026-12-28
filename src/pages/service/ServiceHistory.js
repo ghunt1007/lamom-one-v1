@@ -2,12 +2,15 @@ import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/f
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { serviceHistory } from '../../utils/serviceHistoryRows.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
+import { navigate } from '../../core/router.js'
 import { carOf } from '../../utils/carLabel.js'
 
 const JOB_STATUS = {
@@ -31,7 +34,11 @@ export default async function ServiceHistoryPage(container) {
 
   async function loadData() {
     loading = true
-    try { records = await listDocs('service_history_records', [], 'date', 'desc', 300) } catch (e) { records = [] }
+    const [old, jobs] = await Promise.all([
+      listDocs('service_history_records', [], 'date', 'desc', 3000).catch(() => []),
+      listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
+    ])
+    records = serviceHistory(old, jobs)
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -56,7 +63,7 @@ export default async function ServiceHistoryPage(container) {
     const list = filtered()
     const total = records.length
     const inProgress = records.filter(r => r.status === 'in_progress').length
-    const totalRevenue = records.filter(r => r.status === 'delivered').reduce((a, r) => a + r.totalCost, 0)
+    const totalRevenue = records.filter(r => r.status === 'delivered' || r.status === 'done').reduce((a, r) => a + r.totalCost, 0)
 
     renderKeepFocus(container, `
       <div class="page-content animate-slide fx-page">
@@ -68,7 +75,7 @@ export default async function ServiceHistoryPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
-            <button class="btn btn-primary" id="add-sh-btn">+ บันทึกงานใหม่</button>
+            <button class="btn btn-primary" id="add-sh-btn">+ เปิดงานใหม่ (Job Card)</button>
           </div>
         </div>
         </section>
@@ -77,7 +84,7 @@ export default async function ServiceHistoryPage(container) {
           ${kpi('🔧 ทั้งหมด', total, 'primary')}
           ${kpi('⚙️ กำลังซ่อม', inProgress, inProgress > 0 ? 'warning' : 'secondary')}
           ${kpi('📅 นัดพรุ่งนี้', records.filter(r => r.date === addDays(1)).length, 'primary')}
-          ${kpi('💰 รายได้รวม', formatCurrency(totalRevenue), 'success')}
+          ${kpi('💰 ค่าบริการงานที่เสร็จ', formatCurrency(totalRevenue), 'success')}
         </div>
 
         <!-- Filters -->
@@ -100,13 +107,13 @@ export default async function ServiceHistoryPage(container) {
               ${list.map(r => {
                 const st = JOB_STATUS[r.status]
                 return `<tr>
-                  <td style="font-family:monospace;font-weight:700;font-size:0.8rem">${escHtml(r.id)}</td>
+                  <td style="font-family:monospace;font-weight:700;font-size:0.8rem">${escHtml(r.no)}</td>
                   <td>
                     <div style="font-weight:600;font-size:0.85rem">${escHtml(r.customerName)}</div>
                     <div style="font-size:0.73rem;color:var(--text-muted)">${escHtml(carOf(r))} · ${escHtml(r.plate)} · ${(Number(r.mileage) || 0).toLocaleString()} กม.</div>
                   </td>
                   <td>
-                    <span class="badge badge-secondary" style="font-size:0.68rem">${escHtml(SERVICE_TYPES[r.type]||r.type)}</span>
+                    <span class="badge badge-secondary" style="font-size:0.68rem">${escHtml(SERVICE_TYPES[r.type]||r.type||'-')}</span>
                   </td>
                   <td>
                     <div style="font-size:0.82rem">${formatDate(r.date)}</div>
@@ -118,8 +125,8 @@ export default async function ServiceHistoryPage(container) {
                   <td>
                     <div style="display:flex;gap:4px">
                       <button class="btn btn-xs btn-secondary open-sh-btn" data-id="${r.id}">ดู</button>
-                      ${r.status === 'done' ? `<button class="btn btn-xs btn-success close-sh-btn" data-id="${r.id}">ส่งคืน</button>` : ''}
-                      ${r.status === 'in_progress' ? `<button class="btn btn-xs btn-success complete-sh-btn" data-id="${r.id}">✓ เสร็จ</button>` : ''}
+                      ${r.status === 'done' && !r._job ? `<button class="btn btn-xs btn-success close-sh-btn" data-id="${r.id}">ส่งคืน</button>` : ''}
+                      ${r.status === 'in_progress' && !r._job ? `<button class="btn btn-xs btn-success complete-sh-btn" data-id="${r.id}">✓ เสร็จ</button>` : ''}
                     </div>
                   </td>
                 </tr>`
@@ -134,9 +141,9 @@ export default async function ServiceHistoryPage(container) {
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     document.getElementById('type-filter')?.addEventListener('change', e => { typeFilter = e.target.value; renderPage() })
     document.getElementById('search-inp')?.addEventListener('input', e => { search = e.target.value; renderPage() })
-    document.getElementById('add-sh-btn')?.addEventListener('click', openAddForm)
+    document.getElementById('add-sh-btn')?.addEventListener('click', () => navigate('/service/jobs'))
     document.getElementById('export-btn')?.addEventListener('click', () => {
-      exportToExcel(records.map(r => ({ ID: r.id, ลูกค้า: r.customerName, รถ: `${r.brand} ${r.model}`, ทะเบียน: r.plate, ประเภท: SERVICE_TYPES[r.type]||r.type, ช่าง: r.technicianName, วันที่: r.date, สถานะ: JOB_STATUS[r.status]?.label, ค่าใช้จ่าย: r.totalCost })), 'service_history')
+      exportToExcel(records.map(r => ({ ID: r.no, ลูกค้า: r.customerName, รถ: `${r.brand} ${r.model}`, ทะเบียน: r.plate, ประเภท: SERVICE_TYPES[r.type]||r.type, ช่าง: r.technicianName, วันที่: r.date, สถานะ: JOB_STATUS[r.status]?.label, ค่าใช้จ่าย: r.totalCost })), 'service_history')
       showToast('📥 Export แล้ว!', 'success')
     })
     container.querySelectorAll('.open-sh-btn').forEach(b => b.addEventListener('click', () => {
@@ -165,7 +172,7 @@ export default async function ServiceHistoryPage(container) {
   function openDetail(r) {
     const st = JOB_STATUS[r.status]
     openModal({
-      title: '🔧 ' + escHtml(r.id) + ' — ' + escHtml(r.customerName),
+      title: '🔧 ' + escHtml(r.no) + ' — ' + escHtml(r.customerName),
       size: 'lg',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
@@ -180,19 +187,20 @@ export default async function ServiceHistoryPage(container) {
         </div>
         <div style="font-size:0.78rem;font-weight:700;margin-bottom:8px">รายการบริการ</div>
         <div style="margin-bottom:12px">
-          ${r.services.map(s => `<div style="padding:5px 0;border-bottom:1px solid var(--border);font-size:0.83rem">✓ ${escHtml(s)}</div>`).join('')}
+          ${(r.services || []).map(s => `<div style="padding:5px 0;border-bottom:1px solid var(--border);font-size:0.83rem">✓ ${escHtml(s)}</div>`).join('')}
         </div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:8px">
           ${kpi('🔧 ค่าแรง', formatCurrency(r.laborCost), 'primary')}
           ${kpi('🔩 ค่าอะไหล่', formatCurrency(r.partsCost), 'warning')}
           ${kpi('💰 รวม', formatCurrency(r.totalCost), 'success')}
         </div>
-        <button class="btn btn-xs btn-secondary edit-cost-btn" style="margin-bottom:12px">✏️ แก้ไขค่าใช้จ่าย</button>
+        ${r._job ? '<button class="btn btn-sm btn-secondary to-job-btn" style="margin-bottom:12px">🗂️ เปิดหน้า Job Card เพื่อแก้ไข</button>' : '<button class="btn btn-xs btn-secondary edit-cost-btn" style="margin-bottom:12px">✏️ แก้ไขค่าใช้จ่าย</button>'}
         ${r.nextServiceDate ? `<div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem">📅 นัดครั้งถัดไป: <strong>${formatDate(r.nextServiceDate)}</strong> หรือ <strong>${r.nextServiceMileage?.toLocaleString()} กม.</strong></div>` : ''}
         ${r.notes ? `<div style="margin-top:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;color:var(--text-muted)">📌 ${escHtml(r.notes)}</div>` : ''}
       `
     })
     setTimeout(() => {
+      document.querySelector('.modal .to-job-btn')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/service/jobs') })
       document.querySelector('.modal .edit-cost-btn')?.addEventListener('click', () => openEditCostModal(r))
     }, 50)
   }
@@ -213,49 +221,6 @@ export default async function ServiceHistoryPage(container) {
         try {
           await updateDocData('service_history_records', r.id, { laborCost, partsCost, totalCost: laborCost + partsCost })
           showToast('✅ บันทึกค่าใช้จ่ายแล้ว', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  function openAddForm() {
-    openModal({
-      title: '+ บันทึกงานบริการใหม่',
-      size: 'md',
-      body: `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="shf-name" placeholder="ชื่อลูกค้า"></div>
-          <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="shf-phone" placeholder="08x-xxx-xxxx"></div>
-          <div class="input-group"><label class="input-label">แบรนด์ / รุ่น</label><input class="input" id="shf-model" placeholder="BYD Seal AWD"></div>
-          <div class="input-group"><label class="input-label">ทะเบียน</label><input class="input" id="shf-plate" placeholder="กก 1234"></div>
-          <div class="input-group"><label class="input-label">ระยะทาง (กม.)</label><input type="number" class="input" id="shf-mileage" placeholder="12500"></div>
-          <div class="input-group"><label class="input-label">ประเภทงาน</label>
-            <select class="input" id="shf-type">${Object.entries(SERVICE_TYPES).map(([k,v]) => `<option value="${__escA(k)}">${v}</option>`).join('')}</select>
-          </div>
-          <div class="input-group"><label class="input-label">ช่างผู้รับผิดชอบ</label><input class="input" id="shf-tech" placeholder="ชื่อช่าง"></div>
-          <div class="input-group"><label class="input-label">วันที่นัด</label><input type="date" class="input" id="shf-date" value="${addDays(0)}"></div>
-          <div class="input-group" style="grid-column:1/-1"><label class="input-label">รายการงาน</label><textarea class="input" id="shf-services" rows="2" placeholder="รายการงานที่ต้องทำ (แต่ละรายการขึ้นบรรทัดใหม่)"></textarea></div>
-        </div>
-      `,
-      async onConfirm() {
-        const name = document.getElementById('shf-name')?.value?.trim()
-        if (!name) { showToast('❗ กรุณากรอกชื่อลูกค้า', 'error'); return false }
-        const model = document.getElementById('shf-model')?.value || ''
-        const [brand, ...rest] = model.split(' ')
-        const services = (document.getElementById('shf-services')?.value || '').split('\n').map(s => s.trim()).filter(Boolean)
-        try {
-          await createDoc('service_history_records', {
-            vehicleId: '', customerName: name, phone: document.getElementById('shf-phone')?.value||'',
-            brand: brand||'', model: rest.join(' ')||model, plate: document.getElementById('shf-plate')?.value||'', vin: '',
-            mileage: +document.getElementById('shf-mileage')?.value||0,
-            type: document.getElementById('shf-type')?.value||'periodic',
-            technicianName: document.getElementById('shf-tech')?.value||'',
-            date: document.getElementById('shf-date')?.value||addDays(0), completedDate: null,
-            status: 'pending', laborCost: 0, partsCost: 0, totalCost: 0, nextServiceDate: null, nextServiceMileage: null,
-            services: services.length ? services : ['งานบริการทั่วไป'], notes: ''
-          })
-          showToast('✅ บันทึกงานบริการแล้ว!', 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
