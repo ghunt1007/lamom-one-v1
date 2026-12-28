@@ -10,7 +10,7 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
-import { numVal } from '../../utils/numInput.js'
+import { needNum } from '../../utils/numInput.js'
 
 const PARTNER_TYPES = {
   reseller:  { label: 'Reseller', color: 'primary', icon: '🤝' },
@@ -166,7 +166,7 @@ export default async function PartnerPortalPage(container) {
           <div class="input-group"><label class="input-label">ประเภท</label>
             <select class="input" id="pf-type">${Object.entries(PARTNER_TYPES).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
           </div>
-          <div class="input-group"><label class="input-label">ค่าคอม (%)</label><input type="number" class="input" id="pf-comm" value="2.0" step="0.5"></div>
+          <div class="input-group"><label class="input-label">ค่าคอม (%)</label><input type="number" class="input" id="pf-comm" min="0" step="0.5"></div>
           <div class="input-group"><label class="input-label">ผู้ติดต่อ</label><input class="input" id="pf-contact"></div>
           <div class="input-group"><label class="input-label">Email</label><input type="email" class="input" id="pf-email"></div>
         </div>
@@ -174,12 +174,13 @@ export default async function PartnerPortalPage(container) {
       async onConfirm() {
         const name = document.getElementById('pf-name')?.value?.trim()
         if (!name) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
+        const commissionRate = needNum('#pf-comm', 'ค่าคอม %', { max: 100 }); if (commissionRate === null) return false
         try {
           await createDoc('b2b_partners', {
             name,
             type: document.getElementById('pf-type')?.value||'referral', status: 'pending',
             contact: document.getElementById('pf-contact')?.value||'', email: document.getElementById('pf-email')?.value||'', phone: '',
-            commissionRate: numVal('#pf-comm', 2),
+            commissionRate,
             totalLeads: 0, closedDeals: 0, revenue: 0, joinDate: addDays(0)
           })
           showToast('✅ เพิ่มพาร์ทเนอร์แล้ว!', 'success')

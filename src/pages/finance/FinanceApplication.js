@@ -1,3 +1,4 @@
+import { needNum } from '../../utils/numInput.js'
 import { programRates, bestProgramRate } from '../../utils/liveRates.js'
 import { shortDateTh } from '../../utils/salesPrograms.js'
 import { keepOpt } from '../../utils/keepOpt.js'
@@ -293,7 +294,7 @@ export default async function FinanceApplicationPage(container) {
               ${getBanks().map(b => `<option>${b}</option>`).join('')}
             </select>
           </div>
-          <div class="input-group"><label class="input-label">ดอกเบี้ย (%/ปี)</label><input class="input" type="number" id="fa-rate" value="2.79" step="0.01"></div>
+          <div class="input-group"><label class="input-label">ดอกเบี้ย (%/ปี)</label><input class="input" type="number" id="fa-rate" placeholder="ดูจากใบเสนอของแบงก์" step="0.01"></div>
         </div>
         <div id="fa-rate-note" style="font-size:0.74rem;color:var(--success);margin-top:-6px"></div>
         <div id="fa-bank-rate" style="font-size:0.74rem;color:var(--text-muted);margin-top:-6px"></div>
@@ -337,7 +338,7 @@ export default async function FinanceApplicationPage(container) {
         const p = bestProgramRate(programRates(programs, { car: q('#fa-vehicle').value, today: todayBangkok() }).filter(same), term, down)
         const o = own.filter(same).map(b => Number(b.rates?.[term])).filter(n => n > 0).sort((a, b) => a - b)[0]
         const best = p && (o == null || p.rate <= o) ? p.rate : o
-        rateEl.value = best ?? 2.79
+        rateEl.value = best ?? ''
         note.textContent = best == null ? '' : best === p?.rate ? `🎁 ดอกเบี้ยแคมเปญ ${p.name}${p.down ? ` · ดาวน์ ${p.down}% ขึ้นไป` : ''}${p.until ? ` · ถึง ${shortDateTh(p.until)}` : ''}` : '🏦 ตามเรทที่ตั้งไว้'
       }
       rateEl.addEventListener('input', () => { typed = true; note.textContent = '' })
@@ -371,7 +372,7 @@ export default async function FinanceApplicationPage(container) {
       const down = +el.querySelector('#fa-down').value || 0
       const loanAmount = price - down
       const tenure = +el.querySelector('#fa-tenure').value
-      const rate = +el.querySelector('#fa-rate').value
+      const rate = needNum('#fa-rate', 'ดอกเบี้ยต่อปี', { max: 50, root: el }); if (rate === null) return
       const monthly = calcMonthly(loanAmount, rate, tenure)
       // เดิมปุ่มนี้ไม่ disable ระหว่างรอบันทึกและไม่มี try/catch เลย กดซ้ำเร็วๆจะส่งคำขอสินเชื่อซ้ำ 2 ใบให้ธนาคาร
       const btn = e.currentTarget

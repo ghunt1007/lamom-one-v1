@@ -15,7 +15,7 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
-import { numVal } from '../../utils/numInput.js'
+import { needNum } from '../../utils/numInput.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 
 const APP_STATUS = {
@@ -305,7 +305,7 @@ export default async function FinanceTrackerPage(container) {
           <div class="input-group"><label class="input-label">เงินดาวน์ (บาท)</label><input type="number" class="input" id="af-down" placeholder="290000"></div>
           <div class="input-group"><label class="input-label">ธนาคาร *</label><select class="input" id="af-bank">${BANKS.map(b => `<option>${b}</option>`).join('')}</select></div>
           <div class="input-group"><label class="input-label">ระยะเวลา (เดือน)</label><select class="input" id="af-term"><option>48</option><option selected>60</option><option>72</option><option>84</option></select></div>
-          <div class="input-group"><label class="input-label">ดอกเบี้ย (% ต่อปี)</label><input type="number" class="input" id="af-rate" step="0.01" value="2.99"></div>
+          <div class="input-group"><label class="input-label">ดอกเบี้ย (% ต่อปี)</label><input type="number" class="input" id="af-rate" step="0.01" placeholder="ดูจากใบเสนอของแบงก์"></div>
           <div class="input-group"><label class="input-label">เซลส์</label><input class="input" id="af-sales" placeholder="ชื่อเซลส์"></div>
           <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="af-notes" placeholder="บันทึก..."></div>
         </div>
@@ -317,7 +317,7 @@ export default async function FinanceTrackerPage(container) {
         const down = +document.getElementById('af-down')?.value || 0
         const loan = price - down
         const term = +document.getElementById('af-term')?.value || 60
-        const rate = numVal('#af-rate', 2.99)
+        const rate = needNum('#af-rate', 'ดอกเบี้ยต่อปี', { max: 50 }); if (rate === null) return false
         const monthly = Math.round(loan * (1 + rate / 100 * term / 12) / term)
         try {
           await createDoc('finance_applications', toSharedPatch({

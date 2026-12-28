@@ -11,7 +11,7 @@ import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { soldInReviewPeriod } from '../../utils/salesRows.js'
-import { numVal } from '../../utils/numInput.js'
+import { needNum } from '../../utils/numInput.js'
 
 const PERF_RATING = {
   5: { label: 'ดีเยี่ยม', color: 'success', icon: '⭐⭐⭐⭐⭐' },
@@ -266,15 +266,15 @@ export default async function PerformancePage(container) {
           <div class="input-group"><label class="input-label">แผนก</label><select class="input" id="prf-dept">${keepOpt(existing?.dept, DEPARTMENTS_LIST, existing)}${DEPARTMENTS_LIST.map(d => `<option ${existing?.dept===d?'selected':''}>${d}</option>`).join('')}</select></div>
           <div class="input-group"><label class="input-label">ตำแหน่ง</label><input class="input" id="prf-role" placeholder="เซลส์ / ช่าง / บัญชี..." value="${escHtml(existing?.role || '')}"></div>
           <div class="input-group"><label class="input-label">งวดการประเมิน</label><select class="input" id="prf-period">${keepOpt(existing?.period, REVIEW_PERIODS, existing)}${REVIEW_PERIODS.map(p => `<option value="${p}" ${p===(existing?.period||period)?'selected':''}>${beYears(p)}</option>`).join('')}</select></div>
-          ${[['prf-kpi','🎯 คะแนน KPI (0-100)','kpiScore'],['prf-beh','🤝 คะแนนพฤติกรรม (0-100)','behaviorScore'],['prf-att','⏰ คะแนนเข้างาน (0-100)','attendanceScore']].map(([id,l,f]) => `<div class="input-group"><label class="input-label">${l}</label><input type="number" class="input" id="${id}" min="0" max="100" value="${existing?.[f] ?? 80}"></div>`).join('')}
+          ${[['prf-kpi','🎯 คะแนน KPI (0-100)','kpiScore'],['prf-beh','🤝 คะแนนพฤติกรรม (0-100)','behaviorScore'],['prf-att','⏰ คะแนนเข้างาน (0-100)','attendanceScore']].map(([id,l,f]) => `<div class="input-group"><label class="input-label">${l}</label><input type="number" class="input" id="${id}" min="0" max="100" value="${existing?.[f] ?? ''}"></div>`).join('')}
         </div>
       `,
       async onConfirm() {
         const name = document.getElementById('prf-name')?.value?.trim()
         if (!name) { showToast('❗ กรุณากรอกชื่อพนักงาน', 'error'); return false }
-        const kpi = numVal('#prf-kpi', 80)
-        const beh = numVal('#prf-beh', 80)
-        const att = numVal('#prf-att', 80)
+        const kpi = needNum('#prf-kpi', 'คะแนน KPI', { max: 100 }); if (kpi === null) return false
+        const beh = needNum('#prf-beh', 'คะแนนพฤติกรรม', { max: 100 }); if (beh === null) return false
+        const att = needNum('#prf-att', 'คะแนนเข้างาน', { max: 100 }); if (att === null) return false
         const overall = (kpi * 0.5 + beh * 0.3 + att * 0.2)
         const rating = overall >= 90 ? 5 : overall >= 80 ? 4 : overall >= 70 ? 3 : overall >= 60 ? 2 : 1
         const fields = {

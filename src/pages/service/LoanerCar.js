@@ -6,7 +6,7 @@ import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '..
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { numVal } from '../../utils/numInput.js'
+import { needNum } from '../../utils/numInput.js'
 import { callLink } from '../../utils/callLink.js'
 import { printLoanerAgreement } from '../../utils/loanerDoc.js'
 
@@ -208,8 +208,8 @@ export default async function LoanerCarPage(container) {
           <div class="input-group"><label class="input-label">กำหนดคืน *</label><input class="input" type="date" id="ll-ret" value="${__escA(today)}"></div>
         </div>
         <div class="grid-2">
-          <div class="input-group"><label class="input-label">เชื้อเพลิงตอนออก (%)</label><input class="input" type="number" id="ll-fuel" min="0" max="100" value="100"></div>
-          <div class="input-group"><label class="input-label">มัดจำ (฿)</label><input class="input" type="number" id="ll-dep" value="5000"></div>
+          <div class="input-group"><label class="input-label">เชื้อเพลิงตอนออก (%)</label><input class="input" type="number" id="ll-fuel" min="0" max="100"></div>
+          <div class="input-group"><label class="input-label">มัดจำ (฿)</label><input class="input" type="number" id="ll-dep" placeholder="0"></div>
         </div>
       </div>`,
       footer: `<button class="btn btn-secondary" id="ll-c">ยกเลิก</button><button class="btn btn-primary" id="ll-s">💾 บันทึก</button>`
@@ -223,6 +223,7 @@ export default async function LoanerCarPage(container) {
       if (!custName || !carId || !loanDate || !returnDate) return showToast('❗ กรุณากรอกข้อมูลให้ครบ', 'warning')
       const car = cars.find(c => c.id === carId)
       if (!car) return
+      const fuelOut = needNum('#ll-fuel', 'เชื้อเพลิงตอนออก', { max: 100, root: el }); if (fuelOut === null) return
       try {
         await updateDocData('loaner_cars', car.id, { status: 'loaned', loanedTo: custName })
         await createDoc('loaner_loans', {
@@ -230,7 +231,7 @@ export default async function LoanerCarPage(container) {
           custName, phone: el.querySelector('#ll-phone').value,
           jobCard: el.querySelector('#ll-job').value,
           loanDate, returnDate, actualReturn: null,
-          fuelOut: +el.querySelector('#ll-fuel').value, fuelIn: null,
+          fuelOut, fuelIn: null,
           kmOut: car.km, kmIn: null, status: 'active',
           deposit: +el.querySelector('#ll-dep').value
         })
@@ -280,7 +281,7 @@ export default async function LoanerCarPage(container) {
         </div>
         <div class="grid-2">
           <div class="input-group"><label class="input-label">เลขไมล์ (km)</label><input class="input" type="number" id="nc-km" value="0"></div>
-          <div class="input-group"><label class="input-label">ระดับเชื้อเพลิง (%)</label><input class="input" type="number" id="nc-fuellvl" min="0" max="100" value="100"></div>
+          <div class="input-group"><label class="input-label">ระดับเชื้อเพลิง (%)</label><input class="input" type="number" id="nc-fuellvl" min="0" max="100"></div>
         </div>
       </div>`,
       footer: `<button class="btn btn-secondary" id="nc-c">ยกเลิก</button><button class="btn btn-primary" id="nc-s">💾 บันทึก</button>`
@@ -290,13 +291,14 @@ export default async function LoanerCarPage(container) {
       const model = el.querySelector('#nc-model').value.trim()
       const plate = el.querySelector('#nc-plate').value.trim()
       if (!model || !plate) return showToast('❗ กรุณากรอกรุ่นรถและทะเบียน', 'warning')
+      const fuelLevel = needNum('#nc-fuellvl', 'ระดับเชื้อเพลิง', { max: 100, root: el }); if (fuelLevel === null) return
       try {
         await createDoc('loaner_cars', {
           model, plate,
           color: el.querySelector('#nc-color').value.trim() || '-',
           fuel: el.querySelector('#nc-fuel').value.trim() || '-',
           km: +el.querySelector('#nc-km').value || 0,
-          fuelLevel: numVal('#nc-fuellvl', 100, el),
+          fuelLevel,
           status: 'available', loanedTo: null
         })
         showToast('🚙 เพิ่มรถสำรองแล้ว', 'success'); close(); await loadData()

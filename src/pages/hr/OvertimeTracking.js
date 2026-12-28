@@ -2,6 +2,7 @@
  * Overtime Tracking — ติดตาม OT
  * Route: /hr/overtime
  */
+import { needNum } from '../../utils/numInput.js'
 import { otWeekHours, otWeekWarn } from '../../utils/otWeek.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -230,7 +231,7 @@ export default async function OvertimeTrackingPage(container) {
             <select class="input" id="ot-staff">${staffList.map(s=>`<option value="${__escA(s.id)}">${escHtml(s.name)}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">วันที่</label><input class="input" type="date" id="ot-date" value="${addDays(0)}"></div>
-          <div class="input-group"><label class="input-label">จำนวนชั่วโมง</label><input class="input" type="number" min="0.5" max="8" step="0.5" id="ot-hours" value="2"></div>
+          <div class="input-group"><label class="input-label">จำนวนชั่วโมง</label><input class="input" type="number" min="0.5" max="8" step="0.5" id="ot-hours"></div>
           <div class="input-group"><label class="input-label">ประเภท</label><select class="input" id="ot-kind">${Object.entries(OT_KINDS).map(([k, v]) => `<option value="${k}">${v.label} (× ${v.mult})</option>`).join('')}</select></div>
           <div class="input-group"><label class="input-label">เหตุผล *</label><input class="input" id="ot-reason"></div>
         </div>`,
@@ -240,15 +241,16 @@ export default async function OvertimeTrackingPage(container) {
           const staffId = document.getElementById('ot-staff')?.value
           const staff = staffList.find(s => s.id === staffId)
           if (!staff) { showToast('❗ กรุณาเลือกพนักงาน', 'error'); return false }
+          const hours = needNum('#ot-hours', 'จำนวนชั่วโมง', { min: 0.5, max: 24 }); if (hours === null) return false
           try {
             const newId = await createDoc('overtime_records', {
               staff: staff.name, dept: staff.dept,
               date: document.getElementById('ot-date')?.value||addDays(0),
-              hours: parseFloat(document.getElementById('ot-hours')?.value)||1, hourlyRate: staff.hourlyRate, otKind: document.getElementById('ot-kind')?.value || 'ot', reason, status: 'pending',
+              hours, hourlyRate: staff.hourlyRate, otKind: document.getElementById('ot-kind')?.value || 'ot', reason, status: 'pending',
               companyId: myEffectiveCompanyId(),
             })
             // (v1.0.1813) แจ้ง HR/ผู้จัดการตอนยื่น OT (กดอนุมัติจากแจ้งเตือนได้)
-            notifyTeam({ ...requestNotice({ what: `OT ${parseFloat(document.getElementById('ot-hours')?.value) || 1} ชม.`, staff: staff.name, link: '/hr/overtime', detail: reason || '' }), apprRef: newId ? 'overtime_records/' + newId : '' }).catch(() => {})
+            notifyTeam({ ...requestNotice({ what: `OT ${hours} ชม.`, staff: staff.name, link: '/hr/overtime', detail: reason || '' }), apprRef: newId ? 'overtime_records/' + newId : '' }).catch(() => {})
             showToast('✅ บันทึก OT แล้ว — รออนุมัติ', 'success'); await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         }

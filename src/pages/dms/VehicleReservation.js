@@ -120,7 +120,7 @@ export default async function VehicleReservationPage(container) {
       openModal({
         title: '💰 รับมัดจำ — ' + escHtml(r.customer),
         size: 'sm',
-        body: `<div class="input-group"><label class="input-label">จำนวนเงินมัดจำ (บาท) *</label><input class="input" type="number" id="dep-amount" value="10000" min="1"></div>`,
+        body: `<div class="input-group"><label class="input-label">จำนวนเงินมัดจำ (บาท) *</label><input class="input" type="number" id="dep-amount" min="1"></div>`,
         confirmText: '💰 บันทึกมัดจำ',
         async onConfirm() {
           const amount = toMoney(document.getElementById('dep-amount')?.value)

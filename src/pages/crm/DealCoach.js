@@ -9,7 +9,7 @@ import { getSalesStaff } from '../../data/masterData.js'
 import { navigate } from '../../core/router.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
-import { numVal } from '../../utils/numInput.js'
+import { needNum } from '../../utils/numInput.js'
 
 const DEAL_STAGES = ['เจรจา', 'เสนอราคา', 'รอตัดสินใจ', 'รอไฟแนนซ์', 'ปิดการขาย']
 
@@ -172,7 +172,7 @@ export default async function DealCoachPage(container) {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">Stage</label>
               <select id="ad-stage" class="input">${DEAL_STAGES.map(s => `<option>${s}</option>`).join('')}</select></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">โอกาสปิดโดยประมาณ (%)</label><input id="ad-win" type="number" min="0" max="100" class="input" value="50"></div>
+            <div><label style="font-size:0.74rem;color:var(--text-muted)">โอกาสปิดโดยประมาณ (%)</label><input id="ad-win" type="number" min="0" max="100" class="input" placeholder="0-100"></div>
           </div>
         </div>
       `,
@@ -180,13 +180,14 @@ export default async function DealCoachPage(container) {
       async onConfirm() {
         const customer = document.getElementById('ad-cust')?.value?.trim()
         if (!customer) { showToast('❗ กรุณากรอกชื่อลูกค้า', 'error'); return false }
+        const winPct = needNum('#ad-win', 'โอกาสปิด', { max: 100 }); if (winPct === null) return false
         try {
           await createDoc('deals', {
             customer, model: document.getElementById('ad-model')?.value?.trim() || '',
             price: +document.getElementById('ad-price')?.value || 0,
             salesperson: document.getElementById('ad-sales')?.value || '',
             stage: document.getElementById('ad-stage')?.value || DEAL_STAGES[0],
-            winPct: numVal('#ad-win', 50),
+            winPct,
             days: 0, advice: [], objections: [], competitors: [],
           })
           showToast('✅ เพิ่มดีล ' + customer + ' แล้ว', 'success')
