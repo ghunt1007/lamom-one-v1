@@ -75,7 +75,8 @@ export default async function TargetActualPage(container) {
     }))
     if (dataSource === 'live') {
       allSales.forEach(s => {
-        const d = s.date || s.bookingDate || ''
+        // (v1.0.3249) ยอดจริง = คันที่ส่งมอบ/ตัดตัวเลขแล้ว นับตามเดือนตัดตัวเลข (เหมือนการ์ดเป้าในแดชบอร์ด) — เดิมนับใบจองที่ยังไม่ส่งมอบด้วย
+        const d = s.soldDate || ''
         const mi = parseInt(d.slice(5, 7)) - 1
         if (mi >= 0 && mi < 12) {
           rows[mi].unitsActual++
@@ -104,7 +105,7 @@ export default async function TargetActualPage(container) {
     if (container.__routerGen !== myGen) return
     // ปีนี้ (เวลาไทย) เท่านั้น — เป้าเป็นของปีนี้ เดิมรวมยอดทุกปีเข้าเดือนเดียวกัน (ต.ค. ปีก่อน + ต.ค. ปีนี้)
     const yr = todayBangkok().slice(0, 4)
-    const mine = sales.filter(s => String(s.date || s.bookingDate || '').startsWith(yr))
+    const mine = sales.filter(s => s.delivered && String(s.soldDate || '').startsWith(yr))
     if (mine.length >= 1) { allSales = mine; dataSource = 'live' }
   } catch {}
 

@@ -116,7 +116,7 @@ export async function getMyStatsContext() {
   const delivered = myDelivered.length
   const tasksDone = tasks.filter(t => t.status === 'done' && (t.assignedTo === name || !t.assignedTo)).length
   const commLogsCount = commLogs.filter(c => c.createdBy === uid || c.createdBy === name).length
-  const deliveryDates = myDelivered.map(b => b.date).filter(Boolean)
+  const deliveryDates = myDelivered.map(b => b.soldDate || b.date).filter(Boolean) // (v1.0.3249) เดือนตัดตัวเลข
 
   // 6 เดือนล่าสุด (รวมเดือนนี้) ตามเวลาไทยจริง — ใช้เช็ค badge "ไม่ขาดงาน 6 เดือน"
   const sixMonthsBack = new Set()
