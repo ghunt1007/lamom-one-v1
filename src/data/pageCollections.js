@@ -545,6 +545,7 @@ export const PAGE_COLLECTIONS = {
   "parts_orders"
  ],
  "/service/history": [
+  "job_cards",
   "service_history_records"
  ],
  "/crm/feedback": [
@@ -985,7 +986,9 @@ export const PAGE_COLLECTIONS = {
   "staff_skills"
  ],
  "/comms/calls": [
-  "call_logs"
+  "call_logs",
+  "comm_logs",
+  "customers"
  ],
  "/dms/delivery-calendar": [
   "bookings"
@@ -1493,7 +1496,8 @@ export const PAGE_COLLECTIONS = {
   "social_posts"
  ],
  "/service/reschedule-ai": [
-  "reschedule_appointments"
+  "reschedule_appointments",
+  "service_appointments"
  ],
  "/analytics/carbon": [
   "carbon_credits"

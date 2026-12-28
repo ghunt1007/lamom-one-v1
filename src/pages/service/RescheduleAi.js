@@ -3,7 +3,9 @@
  * Route: /service/reschedule-ai
  */
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
-import { formatDate, todayBangkok } from '../../utils/format.js'
+import { rescheduleRows, matchWaitlist, toRealAppt } from '../../utils/rescheduleRows.js'
+import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
+import { formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -14,8 +16,8 @@ const SLOTS = ['09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','
 const ST = {
   confirmed:  { label:'ยืนยันแล้ว', color:'var(--success)' },
   cancelled:  { label:'ยกเลิก',     color:'var(--danger)'  },
-  waitlist:   { label:'Waitlist',   color:'var(--warning)' },
-  rescheduled:{ label:'นัดใหม่ (AI)', color:'var(--primary)' },
+  waitlist:   { label:'รอคิว',   color:'var(--warning)' },
+  rescheduled:{ label:'เจอช่องแล้ว รอยืนยัน', color:'var(--primary)' },
 }
 
 export default async function RescheduleAiPage(container) {
@@ -28,9 +30,22 @@ export default async function RescheduleAiPage(container) {
 
   async function loadData() {
     loading = true
-    try { APPTS = (await listDocs('reschedule_appointments', [], 'date', 'desc', 500)).reverse().filter(a => !a.deleted) } catch (e) { APPTS = [] }
+    // (v1.0.3263) ใช้นัดเข้าศูนย์จริง (service_appointments) ร่วมกับหน้านัดหมาย · เก็บเองเฉพาะคนที่รอคิว
+    const [own, real] = await Promise.all([
+      listDocs('reschedule_appointments', [], 'date', 'desc', 1000).catch(() => []),
+      listDocs('service_appointments', companyScopeFilters(), 'date', 'desc', 2000).catch(() => []),
+    ])
+    APPTS = rescheduleRows(own, real, todayBangkok())
     loading = false
     if (container.__routerGen === myGen) render()
+  }
+
+  // นัดจริง → แก้ที่นัดเข้าศูนย์ · คนรอคิวที่ยืนยันแล้ว → กลายเป็นนัดเข้าศูนย์จริง
+  async function save(a, patch) {
+    if (a._real) return updateDocData('service_appointments', a.id, { ...toRealAppt(patch), status: patch.status === 'cancelled' ? 'cancelled' : 'scheduled' })
+    if (patch.status !== 'confirmed') return updateDocData('reschedule_appointments', a.id, patch)
+    await createDoc('service_appointments', { ...toRealAppt({ ...a, ...patch }), status: 'scheduled', companyId: myEffectiveCompanyId() })
+    await softDelete('reschedule_appointments', a.id)
   }
 
   function render() {
@@ -48,8 +63,8 @@ export default async function RescheduleAiPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🤖 Appointment Rescheduler AI</div>
-            <div class="page-subtitle">AI จัดตารางนัดใหม่อัตโนมัติ · ${cancelled} ยกเลิก · ${waitlist} Waitlist รอสล็อต</div>
+            <div class="page-title">🤖 จัดคิวนัดเข้าศูนย์</div>
+            <div class="page-subtitle">เลื่อนคนรอคิวเข้าช่องที่ถูกยกเลิก · ${cancelled} ยกเลิก · ${waitlist} รอคิว รอสล็อต</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="add-appt-btn">+ เพิ่มนัด</button>
@@ -62,7 +77,7 @@ export default async function RescheduleAiPage(container) {
           ${sc('📅 นัดทั้งหมด', APPTS.length, 'var(--primary)')}
           ${sc('✅ ยืนยัน', APPTS.filter(a=>a.status==='confirmed').length, 'var(--success)')}
           ${sc('❌ ยกเลิก', cancelled, 'var(--danger)')}
-          ${sc('⏳ Waitlist', waitlist, 'var(--warning)')}
+          ${sc('⏳ รอคิว', waitlist, 'var(--warning)')}
         </div>
 
         <!-- Date filter -->
@@ -80,10 +95,10 @@ export default async function RescheduleAiPage(container) {
         <div class="card" style="padding:14px;margin-top:14px;border:2px solid var(--primary)44;background:var(--primary)08">
           <div style="font-size:0.78rem;font-weight:700;color:var(--primary);margin-bottom:8px">🤖 AI แนะนำ</div>
           <div style="font-size:0.78rem;color:var(--text-muted)">
-            พบ <b>${cancelled} ช่อง</b> ที่ยกเลิก และ <b>${waitlist} คน</b> ใน Waitlist —
-            AI สามารถเลื่อน Waitlist เข้าช่องที่ว่างอัตโนมัติ
+            พบ <b>${cancelled} ช่อง</b> ที่ยกเลิก และ <b>${waitlist} คน</b> ที่รอคิว —
+            กดเพื่อจับคู่คนรอคิวเข้าช่องที่ว่าง
           </div>
-          <button class="btn btn-primary" id="ai-match-btn" style="margin-top:10px;font-size:0.8rem">⚡ จับคู่และแจ้งลูกค้า</button>
+          <button class="btn btn-primary" id="ai-match-btn" style="margin-top:10px;font-size:0.8rem">⚡ จับคู่ช่องว่าง</button>
         </div>` : ''}
       </div>`
 
@@ -94,8 +109,8 @@ export default async function RescheduleAiPage(container) {
       const a = APPTS.find(x => x.id === b.dataset.id)
       if (!a) return
       try {
-        await updateDocData('reschedule_appointments', a.id, { status: 'cancelled' })
-        showToast(`❌ ยกเลิกนัด ${a.customer} แล้ว · AI จะหาสล็อตใหม่`, 'warning')
+        await save(a, { status: 'cancelled' })
+        showToast(`❌ ยกเลิกนัด ${a.customer} แล้ว ช่องนี้ว่างให้คนรอคิว`, 'warning')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -107,7 +122,7 @@ export default async function RescheduleAiPage(container) {
       const a = APPTS.find(x => x.id === b.dataset.id)
       if (!a) return
       try {
-        await updateDocData('reschedule_appointments', a.id, { status: 'confirmed', aiSuggested: false })
+        await save(a, { status: 'confirmed', date: a.date, slot: a.slot, bay: a.bay })
         showToast(`✅ ยืนยันนัดใหม่ของ ${a.customer} แล้ว`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -119,7 +134,7 @@ export default async function RescheduleAiPage(container) {
       const ok = await confirmDialog({ title: 'ลบนัด', message: `ยืนยันลบนัดของ "${escHtml(a.customer)}" ออกจากระบบหรือไม่?`, confirmText: 'ลบ', danger: true })
       if (!ok) return
       try {
-        await softDelete('reschedule_appointments', a.id)
+        await softDelete(a._real ? 'service_appointments' : 'reschedule_appointments', a.id)
         showToast('🗑 ลบนัดแล้ว', 'success')
         await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
@@ -138,7 +153,7 @@ export default async function RescheduleAiPage(container) {
               ${a.aiSuggested ? '<span style="font-size:0.62rem;background:var(--primary);color:#fff;padding:2px 7px;border-radius:10px">🤖 AI แนะนำ</span>' : ''}
             </div>
             <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(a.model)} · ${escHtml(a.service)}</div>
-            <div style="font-size:0.76rem;margin-top:4px">📅 ${formatDate(a.date)} · ⏰ ${escHtml(a.slot)} · 🏗 Bay ${escHtml(a.bay)}</div>
+            <div style="font-size:0.76rem;margin-top:4px">📅 ${formatDate(a.date)} · ⏰ ${escHtml(a.slot)} · ${a.bay ? `🏗 ช่อง ${escHtml(a.bay)}` : ''}</div>
           </div>
           <div style="display:flex;gap:6px;flex-shrink:0">
             ${a.status==='confirmed' ? `<button class="btn btn-xs btn-secondary cancel-btn" data-id="${a.id}" style="font-size:0.7rem;color:var(--danger)">ยกเลิก</button>` : ''}
@@ -151,27 +166,11 @@ export default async function RescheduleAiPage(container) {
   }
 
   async function runAiReschedule() {
-    const waitlist = APPTS.filter(a => a.status==='waitlist')
-    const cancelledPool = [...APPTS.filter(a => a.status==='cancelled')]
-    const updates = []
-    // เดิมจับคู่ด้วย Array.shift() ล้วนๆ (FIFO — ใครอยู่ Waitlist ก่อนได้ช่องที่ยกเลิกก่อนสุดโดยไม่สนอะไรเลย)
-    // ทั้งที่การันตีว่าเป็น "AI" — เปลี่ยนเป็นจับคู่ตามลำดับความเหมาะสมจริงจากข้อมูลที่มี: บริการตรงกัน+เบย์
-    // ตรงกันก่อน > บริการตรงกัน (ไม่ต้องรื้อ setup เบย์) > เบย์ตรงกัน (ไม่ต้องเปลี่ยนประเภทงาน) > FIFO เป็น fallback
-    // สุดท้ายถ้าไม่มีอะไรตรงกันเลย — ยังไม่มีข้อมูลช่าง (technician) ในสคีมานี้ ไม่งั้นจะรวมเป็นเกณฑ์ด้วย
-    waitlist.forEach(w => {
-      let idx = cancelledPool.findIndex(c => c.service === w.service && c.bay === w.bay)
-      if (idx === -1) idx = cancelledPool.findIndex(c => c.service === w.service)
-      if (idx === -1) idx = cancelledPool.findIndex(c => c.bay === w.bay)
-      if (idx === -1 && cancelledPool.length) idx = 0
-      if (idx !== -1) {
-        const slot = cancelledPool.splice(idx, 1)[0]
-        updates.push(updateDocData('reschedule_appointments', w.id, { date: slot.date, slot: slot.slot, bay: slot.bay, status: 'rescheduled', aiSuggested: true }))
-      }
-    })
+    const updates = matchWaitlist(APPTS).map(({ w, slot }) => updateDocData('reschedule_appointments', w.id, { date: slot.date, slot: slot.slot, bay: slot.bay, status: 'rescheduled', aiSuggested: true }))
     try {
       await Promise.all(updates)
-      if (updates.length > 0) showToast(`🤖 AI จัดนัดใหม่ ${updates.length} คน · รอยืนยัน`, 'success')
-      else showToast('✅ ไม่มีนัดที่ต้องจัดใหม่', 'success')
+      if (updates.length > 0) showToast(`🤖 หาช่องว่างให้ ${updates.length} คนแล้ว โทรถามลูกค้าก่อนกดยืนยัน`, 'success')
+      else showToast('ยังไม่มีช่องว่างที่ตรงกับคนรอคิว', 'success')
       await loadData()
     } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
   }
@@ -185,7 +184,7 @@ export default async function RescheduleAiPage(container) {
           <span style="color:var(--text-muted)">เดิม: ${formatDate(a.date)} ${escHtml(a.slot)}</span>
         </div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">วันที่ใหม่</label>
-          <input class="input" id="new-date" type="date" value="${new Date(Date.now()+86400000*3).toISOString().slice(0,10)}" style="width:100%;margin-top:4px"></div>
+          <input class="input" id="new-date" type="date" value="${addDaysBangkok(1)}" style="width:100%;margin-top:4px"></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">เวลา</label>
           <select class="input" id="new-slot" style="width:100%;margin-top:4px">
             ${SLOTS.map(s=>`<option>${s}</option>`).join('')}
@@ -201,7 +200,7 @@ export default async function RescheduleAiPage(container) {
         const slot = document.getElementById('new-slot')?.value || a.slot
         const bay  = parseInt(document.getElementById('new-bay')?.value) || a.bay
         try {
-          await updateDocData('reschedule_appointments', a.id, { date, slot, bay, status: 'confirmed', aiSuggested: false })
+          await save(a, { date, slot, bay, status: 'confirmed' })
           showToast(`✅ นัดใหม่ ${a.customer} → ${formatDate(date)} ${slot} แล้ว`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -215,6 +214,9 @@ export default async function RescheduleAiPage(container) {
       body: `<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:10px">
         <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อลูกค้า *</label>
           <input class="input" id="na-customer" style="width:100%;margin-top:4px"></div>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">เบอร์โทร</label>
+          <input class="input" id="na-phone" inputmode="tel" style="width:100%;margin-top:4px"></div>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="na-wait"> คิวเต็ม ให้รอคิวไว้ก่อน (วันเวลาด้านล่างคือที่ลูกค้าอยากได้)</label>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">รุ่นรถ</label>
           <input class="input" id="na-model" style="width:100%;margin-top:4px"></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">บริการ</label>
@@ -231,15 +233,10 @@ export default async function RescheduleAiPage(container) {
         const customer = document.getElementById('na-customer')?.value?.trim()
         if (!customer) { showToast('❗ กรุณากรอกชื่อลูกค้า', 'error'); return false }
         try {
-          await createDoc('reschedule_appointments', {
-            customer,
-            model: document.getElementById('na-model')?.value?.trim() || '-',
-            service: document.getElementById('na-service')?.value?.trim() || '-',
-            date: document.getElementById('na-date')?.value,
-            slot: document.getElementById('na-slot')?.value,
-            bay: parseInt(document.getElementById('na-bay')?.value) || 1,
-            status: 'confirmed', aiSuggested: false,
-          })
+          const v = id => document.getElementById(id)?.value?.trim() || ''
+          const row = { customer, phone: v('na-phone'), model: v('na-model'), service: v('na-service'), date: v('na-date'), slot: v('na-slot'), bay: parseInt(v('na-bay')) || 1 }
+          if (document.getElementById('na-wait')?.checked) await createDoc('reschedule_appointments', { ...row, status: 'waitlist', aiSuggested: false })
+          else await createDoc('service_appointments', { ...toRealAppt(row), status: 'scheduled', companyId: myEffectiveCompanyId() })
           showToast(`✅ เพิ่มนัด ${customer} แล้ว`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
