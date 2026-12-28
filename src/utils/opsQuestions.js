@@ -1311,24 +1311,19 @@ export function tdModelAnswer(drives, { today, days = 90 }) {
     noModel ? `ℹ️ ไม่ได้ระบุรุ่น ${noModel} ครั้ง` : ''].filter(Boolean).join('\n') }
 }
 
-// (v1.0.1512) ลูกค้า VIP = ยอดซื้อรถที่ส่งมอบแล้วรวม ≥ 800,000 (Silver) / 1.5 ล้าน (Gold) / 3 ล้าน (Platinum) — เกณฑ์เดียวกับหน้า VIP Club
+// (v1.0.3269) ลูกค้าคนสำคัญ = เรียงตามยอดซื้อรถที่ส่งมอบแล้ว · เลิกติดป้าย Silver/Gold/Platinum เพราะร้านไม่เคยตั้งเกณฑ์นั้น (ระดับจริงอยู่หน้าสมาชิกลูกค้า)
 export function vipAnswer(bookings) {
   const fmt = n => Number(n || 0).toLocaleString('th-TH')
   const by = {}
-  let priced = 0
   for (const b of alive(bookings).filter(isDelivered)) {
     const name = nm(b); if (!name || name === 'ลูกค้า') continue
-    const v = Number(b.price) || Number(b.salePrice) || 0
-    if (v > 0) priced++
     const r = by[name] = by[name] || { spend: 0, cars: 0, phone: b.phone || '' }
-    r.spend += v; r.cars++
+    r.spend += Number(b.price) || Number(b.salePrice) || 0; r.cars++
   }
-  if (!priced) return { n: 0, text: '👑 ยังบอกลูกค้า VIP ไม่ได้ — ใบจองที่ส่งมอบแล้วยังไม่มีราคารถ (เกณฑ์ VIP ดูจากยอดซื้อรวมตั้งแต่ ฿800,000)' }
-  const tier = v => v >= 3000000 ? '💎 Platinum' : v >= 1500000 ? '🥇 Gold' : '🥈 Silver'
-  const list = Object.entries(by).filter(([, r]) => r.spend >= 800000).sort((a, b) => b[1].spend - a[1].spend)
-  if (!list.length) return { n: 0, text: '👑 ยังไม่มีลูกค้าที่ยอดซื้อรวมถึง ฿800,000 (เกณฑ์ VIP Silver)' }
-  return { n: list.length, text: [`👑 ลูกค้า VIP ${list.length} คน (ยอดซื้อรวมจากรถที่ส่งมอบแล้ว)`,
-    ...list.slice(0, MAX).map(([k, r]) => `• ${k} · ${tier(r.spend)} · ฿${fmt(r.spend)} · ${r.cars} คัน${r.phone ? ' · 📞 ' + r.phone : ''}`),
+  const list = Object.entries(by).filter(([, r]) => r.spend > 0).sort((a, b) => b[1].spend - a[1].spend)
+  if (!list.length) return { n: 0, text: '👑 ยังบอกลูกค้าที่ซื้อเยอะสุดไม่ได้ — ใบจองที่ส่งมอบแล้วยังไม่มีราคารถ' }
+  return { n: list.length, text: [`👑 ลูกค้าที่ซื้อกับเรามากที่สุด จาก ${list.length} คน (รถที่ส่งมอบแล้ว)`,
+    ...list.slice(0, MAX).map(([k, r]) => `• ${k} · ฿${fmt(r.spend)} · ${r.cars} คัน${r.phone ? ' · 📞 ' + r.phone : ''}`),
     ...more(list.length)].join('\n') }
 }
 
@@ -2998,7 +2993,7 @@ export const OPS_LINKS = {
   weeksum: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   upgrade: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
   custbyseller: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
-  vip: { path: '/crm/vip', label: '👑 เปิดหน้า VIP Club' },
+  vip: { path: '/crm/loyalty', label: '👑 เปิดหน้าสมาชิกลูกค้า' },
   tdmodel: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   deposits: { path: '/finance/refund', label: '💵 เปิดหน้าคืนเงิน' },
   addonsales: { path: '/crm/bookings', label: '📝 เปิดใบจอง' },

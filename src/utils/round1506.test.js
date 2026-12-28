@@ -99,8 +99,8 @@ describe('v1.0.1506 LAMI routes', () => {
     expect(parseOpsSpec('ลูกค้า VIP มีใครบ้าง')).toEqual({ kind: 'vip' })
     expect(vipAnswer([{ status: 'ส่งมอบแล้ว', customerName: 'ก' }]).text).toContain('ยังไม่มีราคารถ')
     const r = vipAnswer([{ status: 'ส่งมอบแล้ว', customerName: 'ก', price: 900000 }, { status: 'ส่งมอบแล้ว', customerName: 'ก', price: 900000 }, { status: 'ส่งมอบแล้ว', customerName: 'ข', price: 500000 }])
-    expect(r.n).toBe(1)
-    expect(r.text).toContain('ก · 🥇 Gold · ฿1,800,000 · 2 คัน')
+    expect(r.n).toBe(2)
+    expect(r.text).toContain('ก · ฿1,800,000 · 2 คัน')
   })
   it('v1.0.1512 customer stage question + booking stage label', () => {
     const cs = [{ id: 'a', firstName: 'มานะ', lastName: 'ดี', stage: 'booking' }]

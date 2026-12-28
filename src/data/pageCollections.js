@@ -484,7 +484,10 @@ export const PAGE_COLLECTIONS = {
   "customers",
   "followups"
  ],
- "/crm/loyalty": [],
+ "/crm/loyalty": [
+  "job_cards",
+  "referrals"
+ ],
  "/service/inspection": [
   "vehicle_inspections"
  ],
@@ -1014,6 +1017,7 @@ export const PAGE_COLLECTIONS = {
   "plate_tracking"
  ],
  "/crm/vip": [
+  "job_cards",
   "referrals"
  ],
  "/gamification/rewards": [
@@ -1316,7 +1320,10 @@ export const PAGE_COLLECTIONS = {
   "recall_campaign_vehicles",
   "recall_campaigns"
  ],
- "/crm/loyalty-tiers": [],
+ "/crm/loyalty-tiers": [
+  "job_cards",
+  "referrals"
+ ],
  "/hr/expense-ocr": [
   "expense_receipts",
   "staff"

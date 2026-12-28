@@ -10,15 +10,16 @@ export function buyerValues(sold = [], jobs = null, refs = null) {
   for (const s of sold) {
     const name = s.customerName || s.custName || ''
     if (!name) continue
-    if (!by.has(name)) by.set(name, { name, cars: 0, carValue: 0, service: jobs ? 0 : null, jobs: jobs ? 0 : null, referrals: refs ? 0 : null, first: '', last: '', lastModel: '', alias: new Set([name]) })
+    if (!by.has(name)) by.set(name, { name, cars: 0, carValue: 0, service: jobs ? 0 : null, jobs: jobs ? 0 : null, referrals: refs ? 0 : null, first: '', last: '', lastModel: '', customerId: '', phone: '', alias: new Set([name]) })
     const c = by.get(name), d = s.soldDate || s.date || ''
     c.cars++
     c.carValue += num(s.salePrice)
     if (s.custNameRaw) c.alias.add(s.custNameRaw)
     if (d && (!c.first || d < c.first)) c.first = d
     if (d >= c.last) { c.last = d; c.lastModel = s.model || c.lastModel }
-    if (s.customerId) byId.set(s.customerId, c)
+    if (s.customerId) { byId.set(s.customerId, c); c.customerId = s.customerId }
     const t = tel(s.phone || s.custPhone)
+    if (t && !c.phone) c.phone = s.phone || s.custPhone
     if (t && !byTel.has(t)) byTel.set(t, c)
   }
   for (const j of jobs || []) {
