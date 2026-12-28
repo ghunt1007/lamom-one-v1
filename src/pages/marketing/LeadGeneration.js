@@ -100,7 +100,7 @@ export default async function LeadGenerationPage(container) {
         </div>
 
         <div class="tab-nav" style="margin-bottom:14px">
-          ${[['campaigns','📋 แคมเปญ'],['funnel','🔽 Funnel'],['recent','🧲 Leads ล่าสุด']].map(([t,l]) => `<button class="tab-btn ${tab===t?'active':''}" data-tab="${t}">${l}</button>`).join('')}
+          ${[['campaigns','📋 แคมเปญ'],['funnel','🔽 กรวยการขาย'],['recent','🧲 Leads ล่าสุด']].map(([t,l]) => `<button class="tab-btn ${tab===t?'active':''}" data-tab="${t}">${l}</button>`).join('')}
         </div>
 
         ${tab === 'campaigns' ? renderCampaigns(filtered()) : tab === 'funnel' ? renderFunnel() : renderRecentLeads()}

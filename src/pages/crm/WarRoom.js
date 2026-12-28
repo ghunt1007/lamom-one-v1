@@ -356,9 +356,9 @@ export default async function WarRoomPage(container) {
 
   const TABS = [
     { key: 'pipeline', label: '📋 Pipeline', render: renderPipelineTab },
-    { key: 'funnel',   label: '🔻 Conversion Funnel', render: renderFunnelTab },
-    { key: 'winloss',  label: '📉 Win/Loss', render: renderWinLossTab },
-    { key: 'journey',  label: '🗺️ Customer Journey', render: renderJourneyTab },
+    { key: 'funnel',   label: '🔻 กรวยการขาย', render: renderFunnelTab },
+    { key: 'winloss',  label: '📉 ได้/เสียดีล', render: renderWinLossTab },
+    { key: 'journey',  label: '🗺️ เส้นทางลูกค้า', render: renderJourneyTab },
   ]
 
   function renderPage() {

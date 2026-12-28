@@ -82,7 +82,7 @@ export default async function WhiteLabelPage(container) {
 
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:20px">
-          ${[['brand','🏢 Brand'],['theme','🎨 Theme & Color'],['layout','📐 Layout'],['advanced','⚙️ Advanced']].map(([t,l]) => `<button class="btn btn-sm ${tab===t?'btn-primary':'btn-secondary'} tab-btn" data-t="${t}">${l}</button>`).join('')}
+          ${[['brand','🏢 แบรนด์'],['theme','🎨 ธีมและสี'],['layout','📐 การจัดหน้า'],['advanced','⚙️ ขั้นสูง']].map(([t,l]) => `<button class="btn btn-sm ${tab===t?'btn-primary':'btn-secondary'} tab-btn" data-t="${t}">${l}</button>`).join('')}
         </div>
 
         ${tab === 'brand' ? renderBrand() : tab === 'theme' ? renderTheme() : tab === 'layout' ? renderLayout() : renderAdvanced()}

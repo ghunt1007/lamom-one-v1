@@ -79,7 +79,7 @@ export default async function B2BPortalPage(container) {
 
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:16px">
-          ${[['partners','🤝 Partners'],['deals','💼 Active Deals'],['leaderboard','🏆 Leaderboard']].map(([t,l]) =>
+          ${[['partners','🤝 พันธมิตร'],['deals','💼 Active Deals'],['leaderboard','🏆 Leaderboard']].map(([t,l]) =>
             `<button class="btn btn-sm ${activeTab===t?'btn-primary':'btn-secondary'} b2b-tab" data-t="${t}">${l}</button>`
           ).join('')}
         </div>

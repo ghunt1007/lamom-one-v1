@@ -155,7 +155,7 @@ export default async function CustomerLifecyclePage(container) {
             <div class="page-subtitle">วงจรชีวิตลูกค้า — ติดตามและพัฒนาความสัมพันธ์${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-action-btn">+ Action Plan</button>
+            <button class="btn btn-primary" id="add-action-btn">+ แผนดูแลลูกค้า</button>
           </div>
         </div>
         </section>

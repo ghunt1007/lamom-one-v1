@@ -12,6 +12,7 @@ import { sendEmail } from '../../utils/comms.js'
 import { printDocument, docHeader, docFooter, esc } from '../../utils/print.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { startCars } from '../../utils/shopModels.js'
 import { copyText } from '../../utils/copyText.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
@@ -22,8 +23,7 @@ export default async function QuotationComparePage(container) {
   const myGen = container.__routerGen
 
   const ALL = getVehicles() // แหล่งข้อมูลจริง — แคตตาล็อกรถ (Firestore-backed) จาก vehicleDatabase.js
-  const byPriceAsc = [...ALL].sort((a, b) => (a.price || 0) - (b.price || 0))
-  let selected = byPriceAsc.slice(0, 2).map(v => v.id)
+  let selected = startCars(ALL, 2).map(v => v.id) // (v1.0.3278) เดิมขึ้นรถถูกสุดของทุกยี่ห้อ ซึ่งร้านไม่ได้ขาย
   let downPct = 20
   let term = 60
   // (v1.0.1276) เดิมหักส่วนลดสมมติ 4% ทุกรุ่น ("ราคาโปรเดือนนี้") แล้วส่งตัวเลขนั้นให้ลูกค้าทางอีเมล/พิมพ์ ทั้งที่ไม่ใช่โปรจริง

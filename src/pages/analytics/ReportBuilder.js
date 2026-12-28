@@ -29,11 +29,11 @@ const PRESETS = [
 ]
 
 const CHART_TYPES = [
-  { key:'bar', icon:'📊', label:'Bar Chart' },
-  { key:'line', icon:'📈', label:'Line Chart' },
-  { key:'pie', icon:'🥧', label:'Pie Chart' },
-  { key:'table', icon:'📋', label:'Table' },
-  { key:'funnel', icon:'🔻', label:'Funnel' },
+  { key:'bar', icon:'📊', label:'กราฟแท่ง' },
+  { key:'line', icon:'📈', label:'กราฟเส้น' },
+  { key:'pie', icon:'🥧', label:'กราฟวงกลม' },
+  { key:'table', icon:'📋', label:'ตาราง' },
+  { key:'funnel', icon:'🔻', label:'กรวย' },
 ]
 
 export default async function ReportBuilderPage(container) {

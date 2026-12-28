@@ -90,7 +90,7 @@ export default async function ChurnPredictionPage(container) {
             <div class="page-subtitle">AI วิเคราะห์พฤติกรรม — ทำนายลูกค้าที่จะหนีไปคู่แข่ง${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="auto-btn">🤖 Auto Retention Campaign</button>
+            <button class="btn btn-primary" id="auto-btn">🤖 แคมเปญรักษาลูกค้าอัตโนมัติ</button>
           </div>
         </div>
         </section>

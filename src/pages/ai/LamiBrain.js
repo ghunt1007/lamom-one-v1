@@ -218,15 +218,15 @@ export default async function LamiBrainPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('💡 Insights วันนี้', totalInsights, 'primary')}
+          ${kpi('💡 ข้อสังเกต วันนี้', totalInsights, 'primary')}
           ${kpi('🚨 ต้องการดูแล', highPriority, highPriority > 0 ? 'danger' : 'secondary')}
-          ${kpi('⚡ Skills พร้อมใช้', LAMI_SKILLS.length, 'success')}
+          ${kpi('⚡ สิ่งที่ทำได้ พร้อมใช้', LAMI_SKILLS.length, 'success')}
           ${kpi('🔥 Hot Lead', hotLeadCount, hotLeadCount ? 'danger' : 'secondary')}
         </div>
 
         <!-- Tabs -->
         <div style="display:flex;gap:2px;margin-bottom:14px;border-bottom:1px solid var(--border)">
-          ${['chat', 'insights', 'skills'].map(tab => `<button class="btn btn-xs ${activeTab===tab?'btn-primary':'btn-ghost'} tab-btn" data-tab="${tab}" style="border-radius:var(--radius) var(--radius) 0 0">${tab==='chat'?'💬 ถาม LAMI':tab==='insights'?'💡 Insights':'⚡ Skills'}</button>`).join('')}
+          ${['chat', 'insights', 'skills'].map(tab => `<button class="btn btn-xs ${activeTab===tab?'btn-primary':'btn-ghost'} tab-btn" data-tab="${tab}" style="border-radius:var(--radius) var(--radius) 0 0">${tab==='chat'?'💬 ถาม LAMI':tab==='insights'?'💡 ข้อสังเกต':'⚡ สิ่งที่ทำได้'}</button>`).join('')}
         </div>
 
         ${activeTab === 'chat' ? renderChat() : activeTab === 'insights' ? renderInsights() : renderSkills()}

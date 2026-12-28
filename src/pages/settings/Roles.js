@@ -44,7 +44,7 @@ export default async function RolesPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🔐 Role & Permissions</div>
+            <div class="page-title">🔐 บทบาทและสิทธิ์</div>
             <div class="page-subtitle">กำหนดว่าแต่ละ Role เข้าถึงโมดูลใดได้บ้าง — มีผลกับเมนู Sidebar และการเข้าหน้าจริง</div>
           </div>
           ${canManage ? `<div class="page-actions">

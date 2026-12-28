@@ -174,7 +174,7 @@ export default async function AnalyticsDashboard(container) {
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:16px">
           ${[
-            ['overview','📊 Overview'],
+            ['overview','📊 ภาพรวม'],
             ['forecast','🔮 Forecast'],
             ['staffperf','🏆 Staff KPI'],
             ['report','📋 Report Builder'],

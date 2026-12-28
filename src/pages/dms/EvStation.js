@@ -176,7 +176,7 @@ export default async function EvStationPage(container) {
     // degradeRate = % ต่อ 100 รอบ → คูณ 100 กลับเป็นจำนวนรอบ · ยังไม่มีการเสื่อมให้คำนวณ = null
     const estCycles = !(parseFloat(degradeRate) > 0) ? null : b.health > 70 ? Math.round((b.health - 70) / parseFloat(degradeRate) * 100) : 0
     openModal({
-      title: `🔋 Battery Health — ${b.model}`,
+      title: `🔋 สุขภาพแบต — ${b.model}`,
       size: 'md',
       body: `
         <div style="display:flex;flex-direction:column;gap:14px;font-size:0.82rem">
@@ -298,7 +298,7 @@ export default async function EvStationPage(container) {
     const totalRev = STATIONS.reduce((s,st) => s + st.revenue, 0)
     const warnBat = BATTERIES.filter(b => b.status === 'warning').length
 
-    const tabBtns = [['stations','⚡ สถานีชาร์จ'],['batteries','🔋 Battery Health']].map(([k,l]) =>
+    const tabBtns = [['stations','⚡ สถานีชาร์จ'],['batteries','🔋 สุขภาพแบต']].map(([k,l]) =>
       `<button class="btn btn-sm ${tab===k?'btn-primary':'btn-secondary'} tab-btn" data-t="${k}">${l}</button>`
     ).join('')
 

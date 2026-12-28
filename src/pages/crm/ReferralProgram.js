@@ -11,6 +11,7 @@ import { escHtml } from '../../utils/escape.js'
 import { referralProgress, referralReady } from '../../utils/referralProgress.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { needNum } from '../../utils/numInput.js'
+import { loadRefTiers, askRefTiers, tierFor } from '../../utils/referralTiers.js'
 
 const APPROVER_ROLES = ['finance', 'manager', 'owner', 'admin']
 
@@ -21,20 +22,8 @@ const REF_STATUS = {
   rejected:  { label: 'ไม่ผ่าน', color: 'danger' },
 }
 
-const REWARD_TIERS = [
-  { tier: 'Bronze', minRef: 1, reward: 2000, icon: '🥉', color: '#cd7f32' },
-  { tier: 'Silver', minRef: 3, reward: 5000, icon: '🥈', color: '#c0c0c0' },
-  { tier: 'Gold', minRef: 5, reward: 10000, icon: '🥇', color: '#f59e0b' },
-  { tier: 'Platinum', minRef: 10, reward: 25000, icon: '💎', color: '#8b5cf6' },
-]
 
 function addDays(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString() }
-
-function tierNameFor(count) {
-  let tier = null
-  for (const t of REWARD_TIERS) if (count >= t.minRef) tier = t.tier
-  return tier || '-'
-}
 
 export default async function ReferralProgramPage(container) {
   const myGen = container.__routerGen
@@ -45,11 +34,13 @@ export default async function ReferralProgramPage(container) {
   const canApprove = APPROVER_ROLES.includes(getState('role') || me.role || 'staff')
 
   let referrals = [], bookings = []
+  let tiers = [] // (v1.0.3278) ระดับรางวัลที่ร้านตั้ง · ว่าง = ยังไม่ตั้ง (เดิมฝัง 2,000–25,000 บาทไว้ในโค้ด)
   let statusFilter = 'all'
   let loading = true
 
   async function loadData() {
     loading = true
+    tiers = await loadRefTiers()
     try { referrals = await listDocs('referrals', companyScopeFilters(), 'submitDate', 'desc', 200) } catch (e) { referrals = [] }
     referrals = referrals.filter(r => r && !r.deleted)
     // (v1.0.2958) เพื่อนจอง/รับรถแล้วหรือยัง
@@ -74,7 +65,7 @@ export default async function ReferralProgramPage(container) {
       if (r.status === 'paid') byName[name].earned += (r.reward || 0)
     })
     return Object.values(byName)
-      .map(x => ({ ...x, tier: tierNameFor(x.count) }))
+      .map(x => ({ ...x, tier: tierFor(tiers, x.count)?.name || '' }))
       .sort((a, b) => b.count - a.count || b.earned - a.earned)
       .slice(0, 5)
   }
@@ -154,12 +145,13 @@ export default async function ReferralProgramPage(container) {
           <div>
             <div class="card" style="padding:14px;margin-bottom:12px">
               <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">🏆 ระดับรางวัล</div>
-              ${REWARD_TIERS.map(t => `
-                <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.8rem">
-                  <span>${t.icon} ${t.tier} (${t.minRef}+ แนะนำ)</span>
-                  <span style="font-weight:700;color:color-mix(in srgb, ${t.color} 60%, var(--text))">${formatCurrency(t.reward)}</span>
+              ${tiers.map(t => `
+                <div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.8rem">
+                  <span>🏅 ${escHtml(t.name)} (แนะนำครบ ${t.min} คน)</span>
+                  <span style="font-weight:700;color:var(--success)">${formatCurrency(t.reward)}</span>
                 </div>
-              `).join('')}
+              `).join('') || '<div style="font-size:0.78rem;color:var(--text-muted)">ร้านยังไม่ได้ตั้งระดับรางวัล</div>'}
+              ${canApprove ? '<button class="btn btn-secondary btn-sm" id="rf-tiers" style="margin-top:10px">⚙ ตั้งระดับรางวัล</button>' : ''}
             </div>
 
             <div class="card" style="padding:14px">
@@ -169,7 +161,7 @@ export default async function ReferralProgramPage(container) {
                   <div style="font-size:1.2rem">${['🥇','🥈','🥉'][i] || '🎗️'}</div>
                   <div style="flex:1">
                     <div style="font-size:0.83rem;font-weight:600">${escHtml(r.name)}</div>
-                    <div style="font-size:0.7rem;color:var(--text-muted)">${r.count} ครั้ง · ${r.tier}</div>
+                    <div style="font-size:0.7rem;color:var(--text-muted)">${r.count} ครั้ง${r.tier ? ` · ${escHtml(r.tier)}` : ''}</div>
                   </div>
                   <div style="font-weight:700;font-size:0.82rem;color:var(--success)">${formatCurrency(r.earned)}</div>
                 </div>
@@ -181,6 +173,7 @@ export default async function ReferralProgramPage(container) {
     `
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
+    document.getElementById('rf-tiers')?.addEventListener('click', () => askRefTiers(tiers, t => { tiers = t; renderPage() }))
     document.getElementById('add-ref-btn')?.addEventListener('click', openAddForm)
     container.querySelectorAll('.qualify-btn').forEach(b => b.addEventListener('click', async () => {
       const r = referrals.find(x => x.id === b.dataset.id)
