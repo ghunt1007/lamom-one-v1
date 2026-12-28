@@ -1285,6 +1285,9 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'delivery' || spec.kind === 'income') {
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
     res = spec.kind === 'delivery' ? oq.deliveryAnswer(bks, { today, day: spec.day, wd: spec.wd, next: spec.next, dom: spec.dom, mon: spec.mon }) : oq.incomeMissingAnswer(bks, { today })
+  } else if (spec.kind === 'calevents') {
+    const [evs, hols] = await Promise.all([listDocs('calendar_events', [], 'date', 'desc', 1000).catch(() => []), listDocs('holidays', [], 'date', 'asc', 500).catch(() => [])])
+    res = oq.calEventsAnswer(evs, hols, { today, period: spec.period, only: spec.only })
   } else if (spec.kind === 'meetings') {
     res = oq.meetingsAnswer(await listDocs('calendar_events', [], 'date', 'desc', 500).catch(() => []), { today, day: spec.day })
   } else if (spec.kind === 'walkin') {
