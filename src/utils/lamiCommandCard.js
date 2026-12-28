@@ -1830,6 +1830,12 @@ export async function loadShopAsk(q) {
     const w = await import('./washPrices.js')
     return { text: sa.washText(w.WASH_SERVICES, await w.loadWashPrices()), next: [], go: go('/service/wash', '🚿 เปิดคิวล้างรถ') }
   }
+  if (a.kind === 'referral') return { text: sa.referralText(await (await import('./referralTiers.js')).loadRefTiers()), next: ['ใครแนะนำลูกค้าเยอะสุด'], go: go('/crm/referral', '🤝 เปิดหน้าแนะนำเพื่อน') }
+  if (a.kind === 'pace') {
+    const [{ listDocs }, { companyScopeFilters }, { todayBangkok }, ps] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('./format.js'), import('./priceSignals.js')])
+    const f = companyScopeFilters(), [cars, books] = await Promise.all([listDocs('vehicles', f, 'arrivedAt', 'desc', 1000), listDocs('bookings', f, 'createdAt', 'desc', 2000)])
+    return { text: ps.paceText(ps.paceRows(cars, books, todayBangkok()), a), next: ['รุ่นไหนค้างสต็อกนานสุด'], go: go('/ai/pricing', '💲 ดูก่อนปรับราคา') }
+  }
   const vis = await (await import('../core/hierarchy.js')).getVisibilityScope().catch(() => null)
   if (!vis) return null
   if (a.kind === 'breakeven') {
