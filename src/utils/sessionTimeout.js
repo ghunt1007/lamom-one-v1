@@ -29,6 +29,9 @@ export function idleRemaining(now, lastLocal, lastShared, idleMs = IDLE_MS) {
 }
 let lastLocal = 0
 
+// (v1.0.3286) จอทีวีโชว์รูมไม่มีใครแตะทั้งวัน เดิมครบ 30 นาทีแล้วหลุดไปหน้าเข้าสู่ระบบ
+export const kioskOpen = () => !!document.querySelector('[data-kiosk]')
+
 function clearWarnToast() {
   if (warnToast) { warnToast.remove(); warnToast = null }
 }
@@ -53,7 +56,7 @@ function schedule(remainingMs) {
   clearTimeout(warnTimer)
   clearWarnToast()
   const warnIn = remainingMs - (IDLE_MS - WARN_MS)
-  if (warnIn > 0) warnTimer = setTimeout(showWarnToast, warnIn)
+  if (warnIn > 0) warnTimer = setTimeout(() => (kioskOpen() ? reset() : showWarnToast()), warnIn)
   else showWarnToast()
   idleTimer = setTimeout(() => {
     // ก่อนออกจริง เช็กอีกครั้งว่าหน้าต่างอื่นเพิ่งมีคนใช้ไหม (เขียนค่ารวมทุก 15 วิ)

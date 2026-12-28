@@ -980,7 +980,21 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.dupAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'debt') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ข้อมูลลูกหนี้ดูได้เฉพาะผู้บริหาร/บัญชี' }
-    else res = oq.debtAnswer(await (await import('./debtLoad.js')).loadDebts().catch(() => []), today)
+    else {
+      const [debts, invoices, runs, bills] = await Promise.all([import('./debtLoad.js').then(m => m.loadDebts()).catch(() => []), listDocs('invoices', f, 'date', 'desc', 1000).catch(() => []), listDocs('billing_runs', f, 'createdAt', 'desc', 500).catch(() => []), listDocs('cashier_pending_bills', f, 'createdAt', 'desc', 500).catch(() => [])])
+      res = oq.debtAnswer(debts, today, { invoices, runs, bills, inv: spec.inv })
+    }
+  } else if (spec.kind === 'cashday') {
+    if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ยอดรับเงินดูได้เฉพาะผู้บริหาร/บัญชี' }
+    else {
+      const [payments, txns] = await Promise.all([listDocs('cashier_payments', f, 'time', 'desc', 1000).catch(() => []), listDocs('payment_transactions', f, 'date', 'desc', 500).catch(() => [])])
+      res = oq.cashDayAnswer({ payments, txns }, { day: spec.prev ? oq.addDaysIso(today, -1) : today, label: spec.prev ? 'เมื่อวาน' : 'วันนี้' })
+    }
+  } else if (spec.kind === 'chattopics') {
+    const { chatTopicsAnswer } = await import('./chatTopics.js'), { ymdBangkok } = await import('./format.js')
+    res = chatTopicsAnswer(await listDocs('social_messages', [], 'at', 'desc', 3000).catch(() => []), { today, dayOf: ymdBangkok })
+  } else if (spec.kind === 'customopen') {
+    res = oq.customOpenAnswer(await listDocs('custom_orders', [], 'createdAt', 'desc', 500).catch(() => []), today)
   } else if (spec.kind === 'nomodel') {
     res = oq.noModelAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'custappt') {

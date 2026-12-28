@@ -5,9 +5,11 @@
  */
 import { isManagerRole, isFinanceRole } from '../../utils/managerRole.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
+import { customTotal } from '../../utils/cashierFlow.js'
+import { navigate } from '../../core/router.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import {
   printCustomOrderPO, printCustomReceipt, printCustomTempReceipt,
   printCustomTaxInvoice, printCustomCreditNote, printRegistrationInquiry, printInsuranceNotify,
@@ -62,7 +64,7 @@ export default async function CustomOrderPage(container) {
   async function loadData() {
     loading = true
     try {
-      orders = await listDocs('custom_orders', [], 'createdAt', 'desc', 500)
+      orders = await listLive('custom_orders', [], 'createdAt', 'desc', 500)
       const allDocs = await listDocs('custom_order_docs', [], 'issuedAt', 'desc', 500)
       docsByOrder = {}
       allDocs.forEach(d => { (docsByOrder[d.orderId] ||= []).push(d) })
@@ -72,8 +74,7 @@ export default async function CustomOrderPage(container) {
   }
 
   function itemsTotal(o) {
-    const sub = (o.items || []).reduce((a, i) => a + i.qty * i.unitPrice, 0)
-    return Math.max(0, sub - (o.discount || 0))
+    return customTotal(o)
   }
 
   async function logHistory(o, action, note = '') {
@@ -153,7 +154,8 @@ export default async function CustomOrderPage(container) {
       </div>
       ${o.discount ? `<div style="font-size:0.78rem;color:var(--danger);margin-bottom:4px">ส่วนลด: -${formatCurrency(o.discount)} ${o.discountNote ? '('+esc(o.discountNote)+')' : ''}</div>` : ''}
       ${(o.freebies||[]).length ? `<div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:4px">🎁 ของแถม: ${o.freebies.map(f=>esc(f.name)+' × '+f.qty).join(', ')}</div>` : ''}
-      <div style="font-weight:800;font-size:0.9rem;color:var(--success);margin-bottom:14px">รวมสุทธิ: ${formatCurrency(total)}</div>
+      <div style="font-weight:800;font-size:0.9rem;color:var(--success);margin-bottom:6px">รวมสุทธิ: ${formatCurrency(total)}</div>
+      ${total > 0 ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;font-size:0.82rem">${o.paidAt ? `<span style="color:var(--success)">✅ รับเงินครบแล้ว ${formatDate(o.paidAt)}</span>` : `<span style="color:var(--warning)">ยังไม่ได้รับ ${formatCurrency(Math.max(0, total - (Number(o.paidSoFar) || 0)))}</span>${isFinanceRole() && !['delivered', 'cancelled'].includes(o.status) ? '<button class="btn btn-sm btn-primary" id="co-pay">💵 รับเงิน</button>' : ''}`}</div>` : ''}
 
       <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px">📨 ส่งต่อแผนกที่เกี่ยวข้อง</div>
       <div class="card" style="padding:10px 14px;background:var(--surface-2);margin-bottom:14px">${deptChecklist(o)}</div>
@@ -222,7 +224,7 @@ export default async function CustomOrderPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🎨 ระบบสั่งแต่งรถ</div>
-            <div class="page-subtitle">Custom Order — สั่งแต่ง → ส่งต่อแผนก → PO → ติดตั้ง → QC → เอกสาร</div>
+            <div class="page-subtitle">สั่งแต่ง → ส่งต่อแผนก → PO → ติดตั้ง → QC → เอกสาร</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="new-order-btn">+ สร้างคำสั่งแต่งรถ</button>
@@ -266,6 +268,7 @@ export default async function CustomOrderPage(container) {
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }))
+      container.querySelector('#co-pay')?.addEventListener('click', () => navigate('/finance/cashier?pay=custom:' + encodeURIComponent(selected.id)))
       document.querySelector('.issue-po-btn')?.addEventListener('click', () => openPOModal(selected))
       document.querySelector('.print-po-btn')?.addEventListener('click', () => printCustomOrderPO(selected))
       document.querySelector('.schedule-install-btn')?.addEventListener('click', () => openScheduleModal(selected))
@@ -279,7 +282,7 @@ export default async function CustomOrderPage(container) {
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       })
       document.querySelector('.mark-delivered-btn')?.addEventListener('click', async () => {
-        const ok = await confirmDialog({ title: '🚗 ยืนยันส่งมอบรถ', message: `ยืนยันว่าได้ส่งมอบ ${selected.orderNo} ให้ลูกค้าแล้ว?`, confirmText: 'ส่งมอบแล้ว' })
+        const ok = await confirmDialog({ title: '🚗 ยืนยันส่งมอบรถ', message: `ยืนยันว่าได้ส่งมอบ ${selected.orderNo} ให้ลูกค้าแล้ว?${itemsTotal(selected) > 0 && !selected.paidAt ? '<br><b>ยังไม่มีบันทึกว่ารับเงินครบ</b>' : ''}`, confirmText: 'ส่งมอบแล้ว' })
         if (!ok) return
         try {
           await updateDocData('custom_orders', selected.id, { status: 'delivered', deliveredAt: nowIso() })

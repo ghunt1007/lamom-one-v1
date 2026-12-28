@@ -1220,6 +1220,7 @@ export const PAGE_COLLECTIONS = {
   "cashier_payments",
   "cashier_pending_bills",
   "cashier_shift_closes",
+  "custom_orders",
   "debt_settlements",
   "debts",
   "invoices",
@@ -1398,7 +1399,8 @@ export const PAGE_COLLECTIONS = {
   "forms"
  ],
  "/settings/digital-signage": [
-  "signage_screens",
+  "sales_programs",
+  "service_settings",
   "signage_slides"
  ],
  "/tv": [
@@ -1533,9 +1535,6 @@ export const PAGE_COLLECTIONS = {
   "sales_budgets"
  ],
  "/analytics/ev-adoption": [],
- "/dms/model-config": [
-  "model_configs"
- ],
  "/marketing/utm-tracker": [
   "customers",
   "utm_links"

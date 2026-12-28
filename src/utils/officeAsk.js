@@ -14,7 +14,7 @@ const more = (list, n) => list.length > n ? [`…และอีก ${list.lengt
 export const OFFICE_TOPICS = {
   bills: {
     re: /(?:บิล|ใบแจ้งหนี้|ใบวางบิล|เจ้าหนี้|ซัพพลายเออร์).*(?:จ่าย|ค้าง|ครบกำหนด|อะไรบ้าง|กี่ใบ|เท่าไ)|(?:ต้อง|รอ|ค้าง)จ่าย(?:บิล|ค่าอะไร|ใคร|เจ้าไหน)|(?:po|พีโอ|ใบสั่งซื้อ)\s*(?:ที่)?(?:รอ|ค้าง)/i,
-    not: /ลูกค้า|ลูกหนี้|ค่าคอม|ไฟแนนซ์/, cols: ['purchase_orders'], gate: 'finance', page: '/finance/po', label: '🧮 เปิดหน้าใบสั่งซื้อ',
+    not: /ลูกค้า|ลูกหนี้|ค่าคอม|ไฟแนนซ์|รอเก็บ|ใบแจ้งหนี้.*(?:ยังไม่|ค้าง|เกินกำหนด|เลยกำหนด)/, cols: ['purchase_orders'], gate: 'finance', page: '/finance/po', label: '🧮 เปิดหน้าใบสั่งซื้อ',
     answer({ purchase_orders }, { today, q }) {
       const wait = alive(purchase_orders).filter(p => ['pending', 'approved', 'ordered'].includes(p.status) && !p.paidDate).map(p => ({ ...p, due: day(p.expectedDate) }))
       const week = /อาทิตย์|สัปดาห์|7 ?วัน/.test(q), list = wait.filter(p => !week || (p.due && p.due <= plus(today, 7))).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'))

@@ -4,7 +4,9 @@
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
 import { isClosedJob, closedDay } from './serviceRev.js'
 import { costGapText } from './saleCost.js'
-import { DEBT_STATUS, debtRows, openDebts, toChase } from './debtRows.js'
+import { DEBT_STATUS, debtDays, debtRows, openDebts, toChase } from './debtRows.js'
+import { isChatTopicsAsk } from './chatTopics.js'
+import { waitingRows, dayMoney } from './cashierFlow.js'
 import { downRankAsk, downRankAnswer } from './downRank.js'
 import { giftSpendAsk } from './giftSpend.js'
 import { partsSum } from './partsFlow.js'
@@ -186,6 +188,16 @@ export function parseOpsSpec(q) {
   }
   return r
 }
+// (v1.0.3286) เงินรอเก็บ · รับเงินวันนี้ · งานแต่งรถค้าง
+function cashAsk(q) {
+  if (isChatTopicsAsk(q)) return { kind: 'chattopics' }
+  const t0 = String(q || '').replace(/\s+/g, '')
+  if (/^(?:(?:ตอนนี้|ร้าน)?(?:มี)?(?:เงิน|ยอด)(?:ที่)?(?:ยัง)?(?:รอ|ต้อง|ไม่ได้)เก็บ(?:จากลูกค้า)?(?:อีก)?(?:กี่บาท|เท่าไ(?:หร่|ร)|จากใครบ้าง|ใครบ้าง|กี่ราย|มีอะไรบ้าง)?|บิลรอเก็บ(?:เงิน)?.*)[?？]?$/.test(t0)) return { kind: 'debt' }
+  { const m = t0.match(/^(วันนี้|เมื่อวาน(?:นี้)?)?(?:ร้าน)?(?:รับเงิน|เก็บเงิน|เงินเข้า(?:ร้าน)?|ยอดรับเงิน|ยอดเก็บเงิน)(?:ได้|ไป|มา)*(วันนี้|เมื่อวาน(?:นี้)?)?(?:ได้|ไป)*(?:กี่บาท|เท่าไ(?:หร่|ร)|กี่รายการ)?[?？]?$/)
+    if (m && (m[1] || m[2])) return { kind: 'cashday', prev: /เมื่อวาน/.test(m[1] || m[2]) } }
+  if (/(?:งาน|ออเดอร์|คำสั่ง|รถ)(?:ที่)?(?:สั่ง)?แต่ง(?:รถ)?.{0,12}(?:ค้าง|ยังไม่เสร็จ|ถึงไหน|กี่งาน|กี่คัน|เสร็จหรือยัง|มีอะไรบ้าง)/.test(t0)) return { kind: 'customopen' }
+  return null
+}
 function parseOpsSpecRaw(q) {
   if (/^จด\s/.test(String(q || ''))) return null // (v1.0.2975) "จด มาลี ขอออกรถก่อนสิ้นปี" = จดโน้ต ไม่ใช่คำถาม
   // (v1.0.1964) "…ครับ/ค่ะ" ท้ายคำสั่งไม่ใช่ส่วนของคำสั่ง (เดิม "ผลทดลองขับ วิภา สนใจมากค่ะ" ได้หมายเหตุ "ค่ะ")
@@ -193,6 +205,7 @@ function parseOpsSpecRaw(q) {
   // (v1.0.1882) LAMI พิมพ์ "ผลทดลองขับ วิภา สนใจมาก" เหมือน LINE → เปิดฟอร์มบันทึกผลของคันนั้นที่เลือกผลไว้ให้
   { const tr = parseTdResult(q); if (tr && !tr.bad) return { kind: 'tdresultcmd', ...tr } }
   { const cg = custGroupAsk(q); if (cg) return cg } // (v1.0.2925)
+  { const c = cashAsk(q); if (c) return c }
   if (/^(?:ปกติ)?\s*(?:ไฟแนนซ์|ไฟแนนท์|แบงก์|ธนาคาร)\s*(?:ปกติ)?\s*(?:ใช้เวลา|อนุมัติ|รอผล)\s*(?:อนุมัติ|ประมาณ|นาน)?\s*กี่\s*วัน/.test(String(q || '').trim())) return { kind: 'finbank', speed: true } // (v1.0.3272)
   if (isRivalBrandQuestion(q)) return { kind: 'rivalbrands' } // (v1.0.3116)
   { const m = moreAsk(q); if (m) return m } // (v1.0.2959)
@@ -595,7 +608,7 @@ function parseOpsSpecBase(q) {
   if (has(s, /เตือนเข้าศูนย์|ครบระยะ|ถึงระยะ|ครบกำหนดเข้าศูนย์|ถึงกำหนดเข้าศูนย์|ต้องเข้าศูนย์|(?:ใกล้|ถึง|ครบ)\s*(?:รอบ|กำหนด)?\s*(?:เช็ค|เช็ก)\s*ระยะ|ใกล้เข้าศูนย์/)) return { kind: 'reminder', range: /สัปดาห์|อาทิตย์|7 วัน/.test(s) ? 7 : 30 }
   // (v1.0.1086) "งานที่เลยกำหนดมีอะไรบ้าง" → งานในปฏิทินที่เลยวันแล้วยังไม่ได้ทำ (เงื่อนไขเดียวกับปฏิทินงาน)
   // (v1.0.1125) "ใบแจ้งหนี้ที่เลยกำหนด" = ลูกหนี้ ไม่ใช่งานเลยกำหนด · "เงินสดย่อยเหลือเท่าไหร่"
-  if (has(s, /ใบแจ้งหนี้|อินวอยซ์|invoice/i) && has(s, /เลยกำหนด|เกินกำหนด|ค้าง|ยังไม่(?:ได้)?\s*(?:เก็บ|จ่าย|ชำระ|รับ)|กี่ใบ|ใครบ้าง|มีไหม/i)) return { kind: 'debt' }
+  if (has(s, /ใบแจ้งหนี้|อินวอยซ์|invoice/i) && has(s, /เลยกำหนด|เกินกำหนด|ค้าง|ยังไม่(?:ได้)?\s*(?:เก็บ|จ่าย|ชำระ|รับ)|กี่ใบ|ใครบ้าง|มีไหม/i)) return { kind: 'debt', inv: true }
   if (has(s, /เงินสดย่อย|petty\s*cash/i) && has(s, /เหลือ|คงเหลือ|ยอด|พอไหม|เท่าไ|กี่บาท/i)) return { kind: 'petty' }
   if (has(s, /เลยกำหนด|เกินกำหนด|เลยวันนัด|เลย\s*นัด\s*(?:โทร|ติดตาม)|ตกค้าง|^(?:มี)?งานค้าง|งานที่ค้าง|ค้างทำ|งาน.{0,10}ค้าง(?:จาก)?(?:เมื่อวาน|อยู่)|ค้างจากเมื่อวาน/) && !has(s, /ร้องเรียน|ซ่อม|ประกัน|ผ่อน|ชำระ|ไฟแนนซ์|ส่งมอบ|รับรถ|ส่งรถ/)) return { kind: 'overdue' }
   // (v1.0.1082) งานศูนย์บริการ: "รถเข้าศูนย์วันนี้กี่คัน" / "งานซ่อมค้างอยู่กี่งาน" / "รถรออะไหล่มีคันไหน"
@@ -1908,14 +1921,35 @@ export function pettyAnswer(rows, { today, float }) {
     bal < limit * 0.2 ? `💡 เหลือน้อยแล้ว — เบิกเติมอีก ${thb(limit - bal)} ให้เต็มวงเงิน` : ''].filter(Boolean).join('\n') }
 }
 
-export function debtAnswer(raw, today) {
-  const list = openDebts(debtRows(raw, today)).sort((a, b) => b.days - a.days || String(a.dueDate || '9').localeCompare(String(b.dueDate || '9')))
-  if (!list.length) return { n: 0, text: '💸 ไม่มีลูกหนี้ค้างชำระที่บันทึกไว้ 👍\nℹ️ ลูกหนี้นับจากที่บันทึกในหน้าลูกหนี้' }
-  const total = list.reduce((a, d) => a + d.amount, 0), late = list.filter(d => d.late), chase = toChase(list, today)
-  const when = d => d.days ? `ค้าง ${d.days} วัน` : DEBT_STATUS[d.status].label
-  return { n: list.length, text: [`💸 ลูกหนี้ค้างชำระ ${list.length} ราย · รวม ${thb(total)}${late.length ? ` · เกินกำหนด ${late.length} ราย` : ''}`,
-    ...list.slice(0, MAX).map(d => `• ${d.customer || 'ลูกค้า'} — ${thb(d.amount)} · ${when(d)}${d.promise ? ` · นัดจ่าย ${dmy(d.promise)}` : ''}${d.phone ? ' · 📞 ' + d.phone : ''}`), ...more(list.length),
+// (v1.0.3286) รวมใบแจ้งหนี้ วางบิล และบิลรอเก็บจากจุดรับเงิน (เดิมดูแค่หน้าลูกหนี้ ตอบว่าไม่มีทั้งที่มีใบแจ้งหนี้ค้าง) · inv = ถามเฉพาะใบแจ้งหนี้
+export function debtAnswer(raw, today, { invoices = [], runs = [], bills = [], inv = false } = {}) {
+  const rows = inv ? [] : openDebts(debtRows(raw, today))
+  const other = waitingRows({ invoices, runs, bills: inv ? [] : bills, today }).map(r => ({ customer: r.customer, phone: r.phone, amount: r.amount, dueDate: r.due, late: r.late, days: debtDays(r.due, today), note: r.src === 'bill' ? 'บิลรอเก็บ' : r.src === 'run' ? r.doc.runNo : r.doc.no, status: 'current' }))
+  const list = [...rows, ...other].sort((a, b) => b.days - a.days || String(a.dueDate || '9').localeCompare(String(b.dueDate || '9')))
+  if (!list.length) return { n: 0, text: inv ? '🧾 ไม่มีใบแจ้งหนี้ที่ค้างชำระ 👍' : '💸 ไม่มีลูกหนี้ค้างชำระที่บันทึกไว้ 👍\nℹ️ นับจากหน้าลูกหนี้ ใบแจ้งหนี้ และบิลรอเก็บ' }
+  const total = list.reduce((a, d) => a + d.amount, 0), late = list.filter(d => d.late), chase = toChase(rows, today)
+  const when = d => d.days ? `ค้าง ${d.days} วัน` : d.dueDate ? `ครบกำหนด ${dmy(d.dueDate)}` : DEBT_STATUS[d.status].label
+  return { n: list.length, text: [`${inv ? '🧾 ใบแจ้งหนี้ที่ยังไม่ได้เงิน' : other.length ? '💸 เงินที่รอเก็บ' : '💸 ลูกหนี้ค้างชำระ'} ${list.length} ${other.length ? 'รายการ' : 'ราย'} · รวม ${thb(total)}${late.length ? ` · เกินกำหนด ${late.length} ${other.length ? 'รายการ' : 'ราย'}` : ''}`,
+    ...list.slice(0, MAX).map(d => `• ${d.customer || 'ลูกค้า'} — ${thb(d.amount)}${other.length && d.note && !d.type ? ` · ${d.note}` : ''} · ${when(d)}${d.promise ? ` · นัดจ่าย ${dmy(d.promise)}` : ''}${d.phone ? ' · 📞 ' + d.phone : ''}`), ...more(list.length),
     chase.length && chase.length < list.length ? `💡 ควรตามวันนี้ ${chase.length} ราย: ${chase.slice(0, 3).map(d => d.customer || 'ลูกค้า').join(', ')}` : ''].filter(Boolean).join('\n') }
+}
+
+/** (v1.0.3286) รับเงินวันนี้/เมื่อวานเท่าไหร่ จากจุดรับเงิน */
+const PAY_LABEL = { cash: 'เงินสด', transfer: 'โอน', card: 'บัตร', cheque: 'เช็ค' }
+export function cashDayAnswer({ payments = [], txns = [] }, { day, label = 'วันนี้' }) {
+  const m = dayMoney({ payments, txns, day })
+  if (!m.rows.length) return { n: 0, text: `💵 ${label}ยังไม่มีเงินเข้าที่จุดรับเงิน` }
+  return { n: m.rows.length, text: [`💵 ${label}รับเงิน ${thb(m.total)} จาก ${m.rows.length} รายการ`, ...Object.entries(m.by).map(([k, v]) => `• ${PAY_LABEL[k] || 'อื่นๆ'} ${thb(v)}`),
+    ...m.rows.slice(0, 5).map(p => `– ${p.customer || 'ไม่ระบุชื่อ'} ${thb(p.amount)}${p.desc && p.desc !== '—' ? ` · ${p.desc}` : ''}`), ...(m.rows.length > 5 ? [`…และอีก ${m.rows.length - 5} รายการ`] : [])].join('\n') }
+}
+
+/** (v1.0.3286) งานแต่งรถที่ยังไม่ส่งมอบ */
+const CO_LABEL = { new: 'รับเรื่องแล้ว', routed: 'ส่งต่อแผนกแล้ว', po_issued: 'สั่งของแล้ว', install_scheduled: 'นัดติดตั้งแล้ว', installing: 'กำลังติดตั้ง', qc: 'รอตรวจงาน', issue_found: '⚠️ พบปัญหา', ready: '✅ เสร็จแล้ว รอส่งมอบ' }
+export function customOpenAnswer(orders, today) {
+  const list = (orders || []).filter(o => o && !o.deleted && !['delivered', 'cancelled'].includes(o.status))
+    .sort((a, b) => String(a.installDate || '9').localeCompare(String(b.installDate || '9')))
+  if (!list.length) return { n: 0, text: '🎨 ไม่มีงานแต่งรถค้างอยู่ 👍' }
+  return { n: list.length, text: [`🎨 งานแต่งรถที่ยังไม่ส่งมอบ ${list.length} งาน`, ...list.slice(0, MAX).map(o => `• ${o.customerName || 'ลูกค้า'} ${o.vehicleModel || ''} · ${(o.items || []).map(i => i.name).slice(0, 2).join(', ')} · ${CO_LABEL[o.status] || o.status}${o.installDate ? ` · ติดตั้ง ${dmy(o.installDate)}${o.installDate < today && ['install_scheduled', 'installing'].includes(o.status) ? ' (เลยวันแล้ว)' : ''}` : ''}`.replace(/\s+·/g, ' ·')), ...more(list.length)].join('\n') }
 }
 
 // (v1.0.1503) ถอนจองไปซื้อคู่แข่ง: ยี่ห้อ/รุ่นที่บันทึก (cancelCompetitor) ในรอบ days วัน ตามวันที่ถอน (ไม่มีวันถอนใช้วันจอง)
@@ -2970,7 +3004,10 @@ export const OPS_LINKS = {
   plate: { path: '/dms/plates', label: '🟥 เปิดหน้าติดตามทะเบียน' },
   late: { path: '/hr/attendance', label: '🕘 เปิดหน้าลงเวลา' },
   floorplan: { path: '/dms/floorplan', label: '🏦 เปิดหน้า Floor Plan' },
-  debt: { path: '/finance/debt', label: '💳 เปิดหน้าลูกหนี้' },
+  debt: { path: '/finance/cashier', label: '💵 เปิดจุดรับเงิน' },
+  chattopics: { path: '/marketing/channels', label: '💬 เปิดหน้าแชต' },
+  cashday: { path: '/finance/cashier', label: '💵 เปิดจุดรับเงิน' },
+  customopen: { path: '/dms/custom-orders', label: '🎨 เปิดหน้างานแต่งรถ' },
   dup: { path: '/crm/duplicates', label: '👥 เปิดหน้าลูกค้าซ้ำ' },
   refund: { path: '/finance/refund', label: '💵 เปิดหน้าคืนเงิน' },
   finpay: { path: '/finance', label: '💸 เปิดภาพรวมการเงิน' },

@@ -14,7 +14,7 @@ export const brandOf = t => (BRANDS.find(([, re]) => re.test(String(t || ''))) |
 export function isRivalBrandQuestion(q = '') {
   const s = String(q || '').replace(/\s+/g, '')
   if (!s || s.length > 50 || /ถอน|ยกเลิก/.test(s)) return false // ถอนจองไปซื้อยี่ห้อไหน = wdcomp (เดิม)
-  return /(?:เทียบ|คู่แข่ง|ไปซื้อ|ไปออก|เสีย(?:ลูกค้า|ดีล)?ให้|แพ้).{0,16}(?:ยี่ห้อ|แบรนด์|เจ้า)(?:ไหน|อะไร)|(?:ยี่ห้อ|แบรนด์)(?:ไหน|อะไร).{0,14}(?:คู่แข่ง|เทียบ|แย่ง|ไปซื้อ)|คู่แข่ง(?:หลัก|ตัวจริง|สำคัญ)?(?:ของเรา|ของร้าน)?(?:คือ|เป็น)?(?:ใคร|ยี่ห้ออะไร|ยี่ห้อไหน|แบรนด์ไหน)|เสียลูกค้าให้(?:ใคร|ยี่ห้อ|แบรนด์)/.test(s)
+  return /(?:เทียบ|คู่แข่ง|ไปซื้อ|ไปออก|เสีย(?:ลูกค้า|ดีล)?ให้|แพ้).{0,16}(?:ยี่ห้อ|แบรนด์|เจ้า)(?:ไหน|อะไร)|(?:ยี่ห้อ|แบรนด์)(?:ไหน|อะไร).{0,14}(?:คู่แข่ง|เทียบ|แย่ง|ไปซื้อ)|คู่แข่ง(?:หลัก|ตัวจริง|สำคัญ)?(?:ของเรา|ของร้าน)?(?:คือ|เป็น)?(?:ใคร|ยี่ห้ออะไร|ยี่ห้อไหน|แบรนด์ไหน)|เสียลูกค้าให้(?:ใคร|ยี่ห้อ|แบรนด์)|^(?:ราคา)?(?:ร้าน)?คู่แข่ง(?:ขาย|ให้|เสนอ|ลด)?(?:ราคา|ส่วนลด)?(?:เท่าไ(?:หร่|ร)|กี่บาท)/.test(s)
 }
 
 const day = v => String(v?.toDate ? v.toDate().toISOString() : v || '').slice(0, 10)
@@ -32,9 +32,13 @@ export function rivalBrandsAnswer({ docs = [], bookings = [], customers = [] } =
   const span = `${days} วันล่าสุด (${dmy(from)}–${dmy(today)})`
   if (!rows.length) return { n: 0, text: `🥊 ยังไม่พบชื่อยี่ห้อคู่แข่งในข้อมูล ${span}\n💡 ได้ข้อมูลจาก: ใบเสนอราคาร้านอื่นที่ลูกค้าส่งมา (โยนให้ AI อ่าน) · ถอนจองแล้วกรอก "ไปซื้อที่" · ลูกค้าเสียดีลที่เขียนยี่ห้อในเหตุผล` }
   const part = r => [r.quote ? `ใบเสนอ ${r.quote}` : '', r.lostBk ? `ถอนจองไป ${r.lostBk}` : '', r.lostCust ? `เสียดีล ${r.lostCust}` : ''].filter(Boolean).join(' · ')
+  // (v1.0.3286) ราคาจริงจากใบเสนอร้านอื่นที่ลูกค้าเอามาให้ดู ใหม่สุดก่อน
+  const baht = n => Number(n).toLocaleString('en-US') + ' บาท'
+  const quotes = (docs || []).filter(d => d && !d.deleted && d.category === 'rival_quote' && d.rival && Number(d.rival.price) > 0 && inR(day(d.createdAt))).sort((a, b) => day(b.createdAt).localeCompare(day(a.createdAt))).slice(0, 4)
   const top = rows[0], lost = rows.filter(r => r.lostBk + r.lostCust).sort((a, b) => (b.lostBk + b.lostCust) - (a.lostBk + a.lostCust))[0]
   return { n: rows.length, text: [`🥊 ยี่ห้อคู่แข่งที่ลูกค้าเทียบ/ไปซื้อ — ${span}`,
     ...rows.slice(0, 8).map((r, i) => `${i + 1}. ${r.b} — ${r.n} ครั้ง (${part(r)})`),
+    ...(quotes.length ? ['💰 ราคาที่ร้านอื่นเสนอล่าสุด', ...quotes.map(d => `• ${[d.rival.brand, d.rival.model].filter(Boolean).join(' ') || d.rival.dealer || 'ร้านอื่น'} ${baht(d.rival.price)}${Number(d.rival.discount) > 0 ? ` ลด ${baht(d.rival.discount)}` : ''} (${dmy(day(d.createdAt))})`)] : []),
     `💡 คู่แข่งหลักคือ ${top.b}${lost && lost.b !== top.b ? ` · แต่เสียลูกค้าให้ ${lost.b} มากสุด` : ''} — ถาม "${top.b} มีโปรอะไร" เพื่อเทียบโปร`].join('\n') }
 }
 const dmy = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${Number(d.slice(0, 4)) + 543}`
