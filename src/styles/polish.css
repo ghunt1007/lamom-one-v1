@@ -661,3 +661,16 @@ html:not([data-mode="light"]) :is(.ch-chip.on, .field-chip.chip-selected, .tt-bt
 .wk-js.skipped .wk-js-i { background: var(--surface-3); color: var(--text-muted); }
 .wk-dlv { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
 .wk-dlv .input { flex: 1 1 140px; min-width: 0; }
+
+/* (v1.0.3264) แฟ้มลูกค้าจอใหญ่: คำแนะนำและช่องสั่งงานอยู่ใต้ชื่อ ก่อนตารางรายละเอียด (มือถือจัดเองใน mobile.css) */
+.wk-col > .wk-main { display: contents; }
+.wk-col > * { order: 10; }
+.wk-main > .c360-hero { order: 1; }
+.wk-col > #wk-followup-panel { order: 2; }
+.wk-col > #wk-lami { order: 3; }
+.wk-col > #wk-lami-chips { order: 4; margin-top: -8px; }
+.wk-col > #wk-lami-slot { order: 5; }
+.wk-col > #wk-lami-slot:empty { display: none; }
+.wk-col > #wk-fu-list-panel { order: 6; }
+.wk-main > .c360-info { order: 7; }
+.wk-main > .wk-acts { order: 8; margin-top: 0 !important; }

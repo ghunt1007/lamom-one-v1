@@ -23,6 +23,7 @@ import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord, normName, isProgramOwner } from '../../core/hierarchy.js'
 import { openSheetReconcile } from '../../utils/sheetReconcileModal.js'
+import { bookingNextStep } from '../../utils/bookingNext.js'
 import { formatDate, timeAgo, formatPhone, formatCurrency, initials, fullName, todayBangkok, toDate } from '../../utils/format.js'
 import { latestNegFor, negLine, negQuoteTip, quotesByCustomer } from '../../utils/customerSalesLines.js'
 import { pickFinApp, finAppLine, finNextTip } from '../../utils/finDocList.js'
@@ -243,6 +244,9 @@ const LOG_LABELS = { call: 'โทรศัพท์', line: 'LINE', visit: 'เ
 const NOTE_TYPE_ICONS = { call: '📞', visit: '🤝', chat: '💬', email: '📧', internal: '📌' }
 const NOTE_TYPE_LABELS = { call: 'โทรศัพท์', visit: 'เข้าพบ', chat: 'แชท/LINE', email: 'อีเมล', internal: 'บันทึกภายใน' }
 
+// ผูกใบจองแล้วแต่ stage ยังค้างเป็น Lead/Prospect → แสดงว่าจองแล้ว (ใบจองถูกยกเลิก ระบบล้าง bookingId ให้เอง)
+const shownStage = c => c.bookingId && ['lead', 'pp'].includes(c.stage) ? 'booking' : c.stage
+
 export default async function CustomersPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -437,7 +441,7 @@ export default async function CustomersPage(container) {
     const limit = isPhoneView() ? Math.max(25, moreMemo.shown || 0) : Infinity
     const rows = filtered.length > limit ? filtered.slice(0, limit) : filtered
     tbody.innerHTML = rows.map(c => {
-      const st = STAGE[c.stage] || { label: c.stage || 'ไม่ระบุ', badge: 'secondary' }
+      const st = STAGE[shownStage(c)] || { label: c.stage || 'ไม่ระบุ', badge: 'secondary' }
       const urgency = URGENCY[quickUrgency(c)]
       return `
       <tr class="cust-row ${c.isLost ? 'is-lost' : ''}" data-id="${c.id}"${TEMP[c.temperature] && !c.isLost ? ` data-temp="${c.temperature}"` : ''}>
@@ -645,17 +649,18 @@ export default async function CustomersPage(container) {
           <button type="button" class="wk-q" data-q="note"><span>🗒️</span>บันทึก</button>
         </div>
         <div id="wk-journey-box">${journeyHtml(c)}</div>
-        <div class="grid-2" style="gap:24px;align-items:flex-start">
-          <div style="display:flex;flex-direction:column;gap:18px">
-            <div>
+        ${/* (v1.0.3264) มือถือ: คำแนะนำ+ช่องสั่งงานขึ้นก่อนรายละเอียด (ลำดับอยู่ใน mobile.css .wk-cols) */ ''}
+        <div class="grid-2 wk-cols" style="gap:24px;align-items:flex-start">
+          <div class="wk-col" style="display:flex;flex-direction:column;gap:18px">
+            <div class="wk-main">
               <div class="c360-hero" data-temp="${c.isLost ? 'lost' : escHtml(c.temperature || '')}" style="display:flex;align-items:center;gap:14px;margin-bottom:10px">
                 <div class="avatar avatar-xl c360-av" style="background:${avatarColor(c)};color:#fff;font-size:1.4rem">${escHtml(initials(c.firstName, c.lastName))}</div>
                 <div style="min-width:0">
                   <div class="c360-name">${escHtml(fullName(c))}${c.vip ? ' ⭐' : ''}</div>
                   ${!c.isLost && !c.bookingId && ['lead', 'pp'].includes(c.stage) ? (sc => `<div title="${escHtml(sc.signals.join('\n'))}" style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">🎯 โอกาสปิดการขาย <b style="color:${sc.score >= 80 ? 'var(--danger)' : sc.score >= 60 ? 'var(--warning)' : 'var(--text-2)'}">${sc.score}%</b></div>`)(heuristicScore(c)) : ''}
                   <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
-                    <span class="badge badge-${STAGE[c.stage]?.badge || 'secondary'}">${STAGE[c.stage]?.label || escHtml(c.stage)}</span>
-                    ${!c.isLost && ['lead', 'pp'].includes(c.stage)
+                    <span class="badge badge-${STAGE[shownStage(c)]?.badge || 'secondary'}">${STAGE[shownStage(c)]?.label || escHtml(c.stage)}</span>
+                    ${c.bookingId && !c.isLost ? '' : !c.isLost && ['lead', 'pp'].includes(c.stage)
                       ? `<span id="wk-temp" style="display:inline-flex;gap:3px" title="ความสนใจของลูกค้า — กดเพื่อเปลี่ยน">${Object.entries(TEMP).map(([k, v]) => `<button type="button" class="btn btn-xs wk-temp ${c.temperature === k ? `btn-${v.badge}` : 'btn-ghost'}" data-t="${k}">${v.label}</button>`).join('')}</span>`
                       : c.temperature ? `<span class="badge badge-${TEMP[c.temperature]?.badge}">${TEMP[c.temperature]?.label ?? '-'}</span>` : ''}
                     ${c.isLost ? `<span class="badge badge-secondary">⬛ เสียดีล</span>` : ''}
@@ -687,7 +692,7 @@ export default async function CustomersPage(container) {
                   const miss = [[c.lineId, '💚 LINE'], [c.budget, '💰 งบ'], [c.email, '📧 อีเมล'], [c.occupation, '💼 อาชีพ'], [c.monthlyIncome, '💵 รายได้']].filter(([v]) => !v).map(([, l]) => l)
                   return miss.length ? `<button type="button" id="wk-missing" class="btn btn-ghost btn-xs" style="justify-content:flex-start;text-align:left;white-space:normal;font-weight:400;color:var(--text-muted);border:1px dashed var(--border);padding:6px 10px">ยังไม่ได้กรอก: ${miss.join(' · ')} — กดเพื่อเติม</button>` : '' })()}
               </div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">
+              <div class="wk-acts" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">
                 <button class="btn btn-secondary btn-sm" id="wk-edit-btn">✏️ แก้ไขข้อมูล</button>
                 ${c.stage === 'lead' && (c.phone || c.lineId) ? `<button class="btn btn-primary btn-sm" id="wk-promote-btn">📇 มาร์คเป็น Prospect</button>` : ''}
                 ${!c.isLost ? `<button class="btn btn-ghost btn-sm" id="wk-lost-btn" style="color:var(--danger)">⬛ มาร์คเสียดีล</button>` : `<button class="btn btn-ghost btn-sm" id="wk-unlost-btn">↩️ ยกเลิกเสียดีล</button>`}
@@ -1083,6 +1088,9 @@ export default async function CustomersPage(container) {
     } catch {}
     const booking = c.bookingId ? await readDoc('bookings', c.bookingId).catch(() => null) : null // (v1.0.3254) จองแล้ว → แนะนำตามใบจอง
     const rec = getFollowUpRecommendation(c, commLogs, { stockAvailable, overBudget, booking })
+    // ไม่เคยคุยได้ แต่มีบันทึกโทร → บอกตามจริง ไม่ใช่ "ยังไม่มีบันทึก"
+    const lastCall = commLogs.find(l => l.type === 'call'), lcEl = document.getElementById('wk-last-contact')
+    if (lcEl && !c.lastContactAt && lastCall) lcEl.textContent = `ยังไม่ได้คุย · โทรล่าสุด ${timeAgo(lastCall.createdAt)}`
     const callHint = customerCallHint(commLogs) // (v1.0.1448) ลูกค้าคนนี้เคยรับสายช่วงไหน
     const u = URGENCY[rec.urgency] || URGENCY.low
     if (!document.getElementById('wk-followup-panel')) return
@@ -1236,7 +1244,10 @@ export default async function CustomersPage(container) {
     const dlvLate = dlvOpen && dlvDay && dlvDay < todayBangkok() ? Math.round((Date.parse(todayBangkok()) - Date.parse(dlvDay)) / 864e5) : 0
     const drawJourney = () => { const jb = document.getElementById('wk-journey-box'); if (jb && document.getElementById('wk-booking-panel') === el) jb.innerHTML = journeyHtml(c, booking) }
     drawJourney(); if (!salesCtx) salesCtxP?.then(drawJourney)
-    const blockerBadge = diag.blockerType === 'none' ? 'success' : diag.blockerType === 'finance_rejected' ? 'danger' : 'warning'
+    // (v1.0.3264) คำแนะนำชุดเดียวกับหน้าใบจอง (ไฟแนนซ์ไม่ผ่านยังขึ้นก่อนเสมอ)
+    const nextStep = diag.blockerType === 'finance_rejected' ? null : bookingNextStep(booking, todayBangkok())
+    if (nextStep) Object.assign(diag, { message: { danger: 'ต้องทำด่วน', warning: 'ต้องทำต่อ' }[nextStep.tone] || 'ขั้นต่อไป', suggestedAction: nextStep.text })
+    const blockerBadge = nextStep ? { danger: 'danger', warning: 'warning' }[nextStep.tone] || 'info' : diag.blockerType === 'none' ? 'success' : diag.blockerType === 'finance_rejected' ? 'danger' : 'warning'
     el.innerHTML = `
       <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🚗</span> ใบจองที่เชื่อมโยง</div>
       <div class="card" style="padding:12px 14px">
