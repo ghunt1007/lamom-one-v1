@@ -1904,10 +1904,9 @@ export function dupAnswer(customers) {
 }
 
 // (v1.0.1114) ลูกหนี้ที่บันทึกในหน้าลูกหนี้ (ไม่นับที่ชำระแล้ว) · ค้างนานก่อน
-// (v1.0.1125) ยอดเงินสดย่อยคงเหลือ — สูตรเดียวกับหน้าเงินสดย่อย (วงเงิน 20,000 + รับ − จ่าย ที่ไม่ใช่รออนุมัติ/ไม่อนุมัติ)
-export const PETTY_FLOAT = 20000
+// (v1.0.1125) ยอดเงินสดย่อยคงเหลือ — สูตรเดียวกับหน้าเงินสดย่อย (วงเงินที่ร้านตั้ง + รับ − จ่าย ที่ไม่ใช่รออนุมัติ/ไม่อนุมัติ)
 export function pettyAnswer(rows, { today, float }) {
-  const limit = Number(float) > 0 ? Number(float) : PETTY_FLOAT
+  const limit = Number(float) > 0 ? Number(float) : null // ยังไม่ตั้งวงเงิน = บอกคงเหลือไม่ได้
   const ts = alive(rows)
   const settled = ts.filter(t => t.status !== 'pending' && t.status !== 'rejected')
   const bal = limit + settled.reduce((a, t) => a + (t.type === 'in' ? (Number(t.amount) || 0) : -(Number(t.amount) || 0)), 0)
@@ -1915,10 +1914,10 @@ export function pettyAnswer(rows, { today, float }) {
   const pendSum = pend.reduce((a, t) => a + (Number(t.amount) || 0), 0)
   const m = today.slice(0, 7)
   const outMonth = settled.filter(t => t.type !== 'in' && ymd(t.time).startsWith(m)).reduce((a, t) => a + (Number(t.amount) || 0), 0)
-  return { n: 1, text: [`💵 เงินสดย่อยคงเหลือ ${thb(bal)} (วงเงิน ${thb(limit)})`,
+  return { n: 1, text: [limit == null ? '💵 เงินสดย่อย — ยังไม่ได้ตั้งวงเงิน จึงบอกยอดคงเหลือไม่ได้ (ตั้งที่หน้าเงินสดย่อย ปุ่ม ⚙ ตั้งวงเงิน)' : `💵 เงินสดย่อยคงเหลือ ${thb(bal)} (วงเงิน ${thb(limit)})`,
     `• จ่ายไปแล้วเดือนนี้ ${thb(outMonth)}`,
-    pend.length ? `• รออนุมัติ ${pend.length} รายการ · ${thb(pendSum)}${bal - pendSum < 0 ? ' ⚠️ ถ้าอนุมัติทั้งหมดเงินไม่พอ' : ''}` : '• ไม่มีรายการรออนุมัติ',
-    bal < limit * 0.2 ? `💡 เหลือน้อยแล้ว — เบิกเติมอีก ${thb(limit - bal)} ให้เต็มวงเงิน` : ''].filter(Boolean).join('\n') }
+    pend.length ? `• รออนุมัติ ${pend.length} รายการ · ${thb(pendSum)}${limit != null && bal - pendSum < 0 ? ' ⚠️ ถ้าอนุมัติทั้งหมดเงินไม่พอ' : ''}` : '• ไม่มีรายการรออนุมัติ',
+    limit != null && bal < limit * 0.2 ? `💡 เหลือน้อยแล้ว — เบิกเติมอีก ${thb(limit - bal)} ให้เต็มวงเงิน` : ''].filter(Boolean).join('\n') }
 }
 
 // (v1.0.3286) รวมใบแจ้งหนี้ วางบิล และบิลรอเก็บจากจุดรับเงิน (เดิมดูแค่หน้าลูกหนี้ ตอบว่าไม่มีทั้งที่มีใบแจ้งหนี้ค้าง) · inv = ถามเฉพาะใบแจ้งหนี้
@@ -2038,7 +2037,8 @@ export function lateAnswer(rows, staff = [], leaves = [], { today, out = false }
     if (!ins.length) return { n: 0, text: `🏁 ลงเวลาออกวันนี้ ${dmy(today)}\nยังไม่มีใครลงเวลาเข้างาน` }
     return { n: still.length, text: [`🏁 ลงเวลาออกวันนี้ ${dmy(today)}`, `✅ ออกแล้ว ${done.length} คน${done.length ? ' — ' + done.slice(0, 12).map(r => `${name(r)} ${String(r.checkOut).slice(0, 5)}`).join(', ') : ''}`, `⏳ ยังไม่ลงเวลาออก ${still.length} คน${still.length ? ' — ' + still.slice(0, 12).map(name).join(', ') : ''}`].join('\n') }
   }
-  const noIn = people.filter(x => !inIds.has(x.id) && !onLeave.has(String([x.firstName, x.lastName].filter(Boolean).join(' ') || x.name || '').trim()))
+  const dow = new Date(today + 'T00:00:00Z').getUTCDay()
+  const noIn = people.filter(x => !inIds.has(x.id) && !(Array.isArray(x.weeklyOff) && x.weeklyOff.map(Number).includes(dow)) && !onLeave.has(String([x.firstName, x.lastName].filter(Boolean).join(' ') || x.name || '').trim()))
   const head = `🕘 ลงเวลาวันนี้ ${dmy(today)}`
   if (!rec.length && !people.length) return { n: 0, text: `${head}\nยังไม่มีข้อมูลลงเวลา — ให้ทีมกดลงเวลาที่หน้า "ลงเวลา"` }
   const lines = [head, `✅ ลงเวลาแล้ว ${inIds.size} คน${late.length ? ` · ⏰ มาสาย ${late.length} คน` : ''}${absent.length ? ` · ❌ ขาด ${absent.length} คน` : ''}${onLeave.size ? ` · 🏖 ลา ${onLeave.size} คน` : ''}`]

@@ -141,6 +141,6 @@ globalThis.__FIX = {
   referrals: [{ id: 'rf1', referrer: 'ผู้แนะนำทดสอบ', referrerPhone: '0810000002', referee: 'เพื่อนทดสอบ', refereePhone: '0810000003', model: 'DEEPAL S07', status: 'pending', reward: 0, submitDate: ago(2) }],
   referrers: [{ id: 'rr1', name: 'ผู้แนะนำทดสอบ', phone: '0810000002', code: 'TEST01', clicks: 0, leads: 0, sales: 0, commission: 0, paid: 0, createdAt: d(-3).slice(0, 10) }],
   vehicle_inspections: [{ id: 'vi1', type: 'pdi', vehiclePlate: '1กก 1234', model: 'DEEPAL S07', date: d(0).slice(0, 10), status: 'pending', mileage: 10, items: [] }],
-  fleet_quotes: [{ id: 'fq1', quoteNo: 'FQ-1', company: 'บริษัททดสอบ', contact: 'กมล', status: 'draft', created: d(-1).slice(0, 10), items: [] }],
+  fleet_quotes: [{ id: 'fq1', quoteNo: 'FQ-1', company: 'บริษัททดสอบ', contact: 'กมล', status: 'draft', created: d(-1).slice(0, 10), model: 'DEEPAL S07', units: 3, unitPrice: 1000000, discount: 2, expiry: d(20).slice(0, 10) }],
   test_drive_certs: [{ id: 'tc1', customer: 'ลูกค้าทดสอบ', phone: '0810000004', model: 'DEEPAL S07', plate: 'รอกำหนด', date: d(0).slice(0, 10), time: '10:00', km: 0, staff: 'กมล', fuel: '100%', damage: 'ไม่มี', signed: false }],
 }

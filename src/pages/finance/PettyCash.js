@@ -38,7 +38,6 @@ const TXN_FORM = {
   toSave: row => ({ ...row, receipt: row.receipt === 'yes' }),
 }
 
-const DEFAULT_FLOAT = 20000 // วงเงินตั้งต้นที่ใช้จนกว่าจะตั้งเองในหน้านี้ (finance_settings/petty_cash)
 
 export default async function PettyCashPage(container) {
   const myGen = container.__routerGen
@@ -46,7 +45,7 @@ export default async function PettyCashPage(container) {
 
   const isApprover = APPROVERS.includes(getState('role') || getState('user')?.role || 'staff')
   let txns = []
-  let floatAmount = DEFAULT_FLOAT
+  let floatAmount = null // null = ยังไม่ได้ตั้งวงเงิน จึงบอกยอดคงเหลือไม่ได้
   let loading = true
 
   async function loadData() {
@@ -62,6 +61,7 @@ export default async function PettyCashPage(container) {
     // เดิมมี "- 10000" ต่อท้ายโดยไม่มีที่มา/ไม่ผูกกับรายการใดเลย ทำให้ยอดเงินสดย่อยที่แสดงจริงต่ำกว่าความ
     // เป็นจริง ฿10,000 ตลอดเวลา (รวมถึงเกณฑ์เตือน "ยอดต่ำ" ที่จะเตือนเร็วเกินจริงไปด้วย) แก้ให้คำนวณตรงตาม
     // วงเงินตั้งต้น + รายรับ - รายจ่ายที่อนุมัติแล้วเท่านั้น
+    if (floatAmount == null) return null
     const settled = txns.filter(t => t.status !== 'pending' && t.status !== 'rejected')
     return floatAmount + settled.reduce((a, t) => a + (t.type === 'in' ? t.amount : -t.amount), 0)
   }
@@ -76,7 +76,7 @@ export default async function PettyCashPage(container) {
     const pending = txns.filter(t => t.status === 'pending')
     const spentMonth = settled.filter(t => t.type === 'out' && toDateStr(t.time).startsWith(todayBangkok().slice(0, 7))).reduce((a, t) => a + t.amount, 0)
     const noReceipt = settled.filter(t => t.type === 'out' && !t.receipt).length
-    const lowBalance = bal < floatAmount * 0.25
+    const lowBalance = bal != null && bal < floatAmount * 0.25
     const sorted = [...settled].sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')))
 
     // spending by category
@@ -91,7 +91,7 @@ export default async function PettyCashPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">💵 Petty Cash</div>
-            <div class="page-subtitle">เงินสดย่อย — วงเงิน ${formatCurrency(floatAmount)}</div>
+            <div class="page-subtitle">เงินสดย่อย — ${floatAmount == null ? 'ยังไม่ได้ตั้งวงเงิน' : 'วงเงิน ' + formatCurrency(floatAmount)}</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="float-btn">⚙ ตั้งวงเงิน</button>
@@ -102,12 +102,13 @@ export default async function PettyCashPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('💵 คงเหลือ', formatCurrency(bal), lowBalance ? 'danger' : 'success')}
+          ${kpi('💵 คงเหลือ', bal == null ? '—' : formatCurrency(bal), lowBalance ? 'danger' : 'success')}
           ${kpi('📉 ใช้ไปเดือนนี้', formatCurrency(spentMonth), 'warning')}
           ${kpi('🧾 ไม่มีใบเสร็จ', noReceipt + ' รายการ', noReceipt > 0 ? 'danger' : 'success')}
           ${kpi('⏳ รออนุมัติ', pending.length, pending.length > 0 ? 'warning' : 'secondary')}
         </div>
 
+        ${bal == null ? '<div class="card" style="padding:12px 16px;margin-bottom:12px;font-size:0.82rem;--tone:var(--warning)">⚙ ตั้งวงเงินเงินสดย่อยก่อน ระบบถึงจะบอกยอดคงเหลือได้ <button class="btn btn-xs btn-primary" data-float style="margin-left:6px">⚙ ตั้งเลย</button></div>' : ''}
         ${lowBalance ? `
           <div style="padding:10px 14px;background:var(--danger)11;border:1px solid var(--danger)33;border-radius:var(--radius);margin-bottom:12px;font-size:0.78rem">
             ⚠️ <strong>เงินสดย่อยเหลือน้อย</strong> (${formatCurrency(bal)}) — ควรเบิกเติมจากบัญชีหลัก
@@ -202,9 +203,9 @@ export default async function PettyCashPage(container) {
       })
     })
     // (v1.0.3258) วงเงินเคยตายตัว 20,000 บาทในโค้ด — ตั้งเองได้ และ LAMI/ไลน์ใช้ค่าเดียวกัน
-    document.getElementById('float-btn')?.addEventListener('click', () => openModal({
+    container.querySelectorAll('#float-btn,[data-float]').forEach(b => b.addEventListener('click', () => openModal({
       title: '⚙ ตั้งวงเงินเงินสดย่อย', size: 'sm',
-      body: `<div class="input-group"><label class="input-label">วงเงิน (บาท)</label><input class="input" type="number" inputmode="numeric" id="pc-float" value="${floatAmount}"></div>
+      body: `<div class="input-group"><label class="input-label">วงเงิน (บาท)</label><input class="input" type="number" inputmode="numeric" id="pc-float" value="${floatAmount ?? ''}"></div>
         <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">คงเหลือ = วงเงิน + เงินที่เติม − รายการที่อนุมัติแล้ว</div>`,
       async onConfirm() {
         const v = toMoney(document.getElementById('pc-float')?.value)
@@ -215,15 +216,15 @@ export default async function PettyCashPage(container) {
           showToast('✅ บันทึกวงเงินแล้ว', 'success'); renderPage()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }
-    }))
+    })))
     document.getElementById('refill-btn')?.addEventListener('click', () => {
-      const need = floatAmount - balance()
+      const need = floatAmount == null ? 0 : floatAmount - balance()
       openModal({
         title: '💰 เติมเงินสดย่อย',
         size: 'sm',
         body: `<div style="display:grid;gap:10px">
-          <div style="font-size:0.8rem">คงเหลือ: <strong>${formatCurrency(balance())}</strong> / วงเงิน ${formatCurrency(floatAmount)}</div>
-          <div class="input-group"><label class="input-label">จำนวนที่เติม</label><input class="input" type="number" id="rf-amount" value="${Math.max(need, 0)}"></div>
+          ${floatAmount == null ? '' : `<div style="font-size:0.8rem">คงเหลือ: <strong>${formatCurrency(balance())}</strong> / วงเงิน ${formatCurrency(floatAmount)}</div>`}
+          <div class="input-group"><label class="input-label">จำนวนที่เติม</label><input class="input" type="number" id="rf-amount" value="${need > 0 ? need : ''}"></div>
         </div>`,
         async onConfirm() {
           const amount = toMoney(document.getElementById('rf-amount')?.value)

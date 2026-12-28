@@ -44,6 +44,8 @@ const APP_FORM = {
   check: row => row.score > 100 ? 'คะแนนเต็ม 100' : '',
 }
 
+const payRange = j => { const [a, b] = [j.salaryMin, j.salaryMax].map(n => Number(n) || 0), t = n => n.toLocaleString('en-US'); return !a && !b ? 'ยังไม่ระบุเงินเดือน' : a && b ? (a === b ? t(a) : `${t(a)} – ${t(b)}`) + ' บาท/เดือน' : a ? `เริ่มต้น ${t(a)} บาท/เดือน` : `ไม่เกิน ${t(b)} บาท/เดือน` }
+
 export default async function RecruitmentPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -156,8 +158,8 @@ export default async function RecruitmentPage(container) {
                   <span style="font-weight:700;font-size:0.95rem">${escHtml(j.title)}</span>
                   <span class="badge badge-${st.color}">${st.label}</span>
                 </div>
-                <div style="font-size:0.8rem;color:var(--text-muted)">${escHtml(j.dept)} · ${escHtml(j.location)} · ${j.type === 'fulltime' ? 'เต็มเวลา' : 'พาร์ทไทม์'}</div>
-                <div style="font-size:0.82rem;margin-top:6px">💰 ${(Number(j.salaryMin) || 0).toLocaleString()} – ${(Number(j.salaryMax) || 0).toLocaleString()} บาท/เดือน</div>
+                <div style="font-size:0.8rem;color:var(--text-muted)">${[j.dept, j.location].filter(Boolean).map(escHtml).join(' · ')} · ${j.type === 'fulltime' ? 'เต็มเวลา' : 'พาร์ทไทม์'}</div>
+                <div style="font-size:0.82rem;margin-top:6px">💰 ${payRange(j)}</div>
                 <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px">ปิดรับ: ${formatDate(j.deadline)} · ผู้สมัคร: <strong>${jApps.length}</strong> คน</div>
               </div>
               <div style="display:flex;gap:6px;flex-shrink:0">
@@ -270,7 +272,7 @@ export default async function RecruitmentPage(container) {
       size: 'lg',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <div>${row('แผนก', escHtml(j.dept))}${row('ที่ตั้ง', escHtml(j.location))}${row('รูปแบบ', j.type==='fulltime'?'เต็มเวลา':'พาร์ทไทม์')}${row('เงินเดือน', `${(Number(j.salaryMin) || 0).toLocaleString()} – ${(Number(j.salaryMax) || 0).toLocaleString()} บาท`)}</div>
+          <div>${row('แผนก', escHtml(j.dept))}${row('ที่ตั้ง', escHtml(j.location))}${row('รูปแบบ', j.type==='fulltime'?'เต็มเวลา':'พาร์ทไทม์')}${row('เงินเดือน', payRange(j))}</div>
           <div>${row('เปิดรับ', formatDate(j.openDate))}${row('ปิดรับ', formatDate(j.deadline))}${row('สถานะ', `<span class="badge badge-${st.color}">${st.label}</span>`)}${row('ผู้สมัคร', `${jApps.length} คน`)}</div>
         </div>
         <div style="font-size:0.83rem;line-height:1.6;margin-bottom:10px">${escHtml(j.description)}</div>
@@ -349,9 +351,9 @@ export default async function RecruitmentPage(container) {
       body: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อตำแหน่ง *</label><input class="input" id="jf-title" value="${escHtml(j?.title||'')}"></div>
         <div class="input-group"><label class="input-label">แผนก</label><select class="input" id="jf-dept">${keepOpt(j?.dept, DEPARTMENTS, j)}${DEPARTMENTS.map(d=>`<option ${j?.dept===d?'selected':''}>${escHtml(d)}</option>`).join('')}</select></div>
-        <div class="input-group"><label class="input-label">ที่ตั้ง</label><input class="input" id="jf-loc" value="${escHtml(j?.location||'กรุงเทพฯ')}"></div>
-        <div class="input-group"><label class="input-label">เงินเดือนต่ำสุด</label><input type="number" class="input" id="jf-min" value="${__escA(j?.salaryMin||20000)}"></div>
-        <div class="input-group"><label class="input-label">เงินเดือนสูงสุด</label><input type="number" class="input" id="jf-max" value="${__escA(j?.salaryMax||40000)}"></div>
+        <div class="input-group"><label class="input-label">ที่ตั้ง</label><input class="input" id="jf-loc" value="${escHtml(j?.location||'')}"></div>
+        <div class="input-group"><label class="input-label">เงินเดือนต่ำสุด</label><input type="number" class="input" id="jf-min" value="${__escA(j?.salaryMin||'')}"></div>
+        <div class="input-group"><label class="input-label">เงินเดือนสูงสุด</label><input type="number" class="input" id="jf-max" value="${__escA(j?.salaryMax||'')}"></div>
         <div class="input-group"><label class="input-label">ปิดรับสมัคร</label><input type="date" class="input" id="jf-dead" value="${__escA(j?.deadline||'')}"></div>
         <div class="input-group"><label class="input-label">สถานะ</label><select class="input" id="jf-status">${keepOpt(j?.status, Object.keys(JOB_STATUS))}${Object.entries(JOB_STATUS).map(([k,v])=>`<option value="${__escA(k)}" ${j?.status===k?'selected':''}>${v.label}</option>`).join('')}</select></div>
         <div class="input-group" style="grid-column:1/-1"><label class="input-label">รายละเอียดงาน</label><textarea class="input" id="jf-desc" rows="3">${escHtml(j?.description||'')}</textarea></div>

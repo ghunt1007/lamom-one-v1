@@ -369,6 +369,7 @@ export const PAGE_COLLECTIONS = {
   "attendance",
   "holidays",
   "leave_requests",
+  "shift_schedules",
   "staff"
  ],
  "/hr/targets": [
@@ -1206,7 +1207,9 @@ export const PAGE_COLLECTIONS = {
   "company_profile",
   "exchange_rates",
   "finance_banks",
+  "finance_settings",
   "floor_plan",
+  "petty_cash",
   "service_settings",
   "system_integrations"
  ],
