@@ -370,9 +370,6 @@ export const PAGE_COLLECTIONS = {
   "leave_requests",
   "staff"
  ],
- "/hr/kpi": [
-  "staff"
- ],
  "/hr/targets": [
   "team_targets"
  ],
@@ -605,7 +602,16 @@ export const PAGE_COLLECTIONS = {
   "marketing_reviews"
  ],
  "/hr/performance": [
-  "performance_scorecards"
+  "attendance",
+  "csat",
+  "customer_feedback",
+  "customer_reviews",
+  "customers",
+  "feedback_responses",
+  "job_cards",
+  "marketing_reviews",
+  "performance_scorecards",
+  "staff"
  ],
  "/analytics/customers": [],
  "/marketing/leads": [
@@ -793,9 +799,6 @@ export const PAGE_COLLECTIONS = {
  "/marketing/promotions": [
   "notifications",
   "promotions"
- ],
- "/hr/performance-review": [
-  "performance_reviews"
  ],
  "/finance/po": [
   "purchase_orders",
@@ -1050,6 +1053,7 @@ export const PAGE_COLLECTIONS = {
   "petty_cash"
  ],
  "/marketing/line-oa": [
+  "broadcasts",
   "line_oa_auto_replies",
   "line_oa_broadcasts"
  ],

@@ -1,314 +1,124 @@
-import { beYears } from '../../utils/format.js'
-import { keepOpt } from '../../utils/keepOpt.js'
-import { formatDate, todayBangkok } from '../../utils/format.js'
+/**
+ * ประเมินผลงานพนักงาน
+ * Route: /hr/performance
+ * (v1.0.3284) หน้าเดียวแทน "KPI" "ผลงานพนักงาน" กับ "ประเมินผลงาน" · ขึ้นพนักงานทุกคนพร้อมตัวเลขจริงของแต่ละคนในงวดนั้น · ไม่ขึ้นเปอร์เซ็นต์ปรับเงินเดือนที่ระบบคิดเอง
+ */
+import { formatDate, todayBangkok, beYears } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { getSoldData, listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { getSoldData, listLive, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { soldInReviewPeriod } from '../../utils/salesRows.js'
 import { needNum } from '../../utils/numInput.js'
+import { listVoices } from '../../utils/voiceLoad.js'
+import { RATING, overallOf, quarterOf, reviewPeriods, reviewRows } from '../../utils/staffReview.js'
 
-const PERF_RATING = {
-  5: { label: 'ดีเยี่ยม', color: 'success', icon: '⭐⭐⭐⭐⭐' },
-  4: { label: 'ดีมาก', color: 'primary', icon: '⭐⭐⭐⭐' },
-  3: { label: 'ดี', color: 'warning', icon: '⭐⭐⭐' },
-  2: { label: 'พอใช้', color: 'secondary', icon: '⭐⭐' },
-  1: { label: 'ต้องปรับปรุง', color: 'danger', icon: '⭐' },
-}
-
-const DEPARTMENTS_LIST = ['ฝ่ายขาย', 'ศูนย์บริการ', 'การเงิน', 'การตลาด', 'คลังสินค้า', 'HR', 'ผู้บริหาร']
-
-// เดิม hardcode ปี 2025 ตายตัวทั้ง dropdown — พอถึงปี 2026 หน้านี้ไม่มีงวดปีปัจจุบันให้เลือกเลยแม้แต่งวดเดียว
-// (บัคเดียวกับที่แก้ไปแล้วใน PerformanceReview.js) แก้ให้คำนวณจากปีจริงเสมอ ครอบคลุมปีที่แล้ว+ปีนี้
-function buildReviewPeriods() {
-  const y = new Date().getFullYear()
-  const periods = []
-  for (const yr of [y - 1, y]) {
-    for (let q = 1; q <= 4; q++) periods.push(`Q${q}/${yr}`)
-    periods.push(`ประจำปี ${yr}`)
-  }
-  return periods
-}
-const REVIEW_PERIODS = buildReviewPeriods()
-function currentQuarterPeriod() {
-  const now = new Date()
-  return `Q${Math.floor(now.getMonth() / 3) + 1}/${now.getFullYear()}`
-}
+const SCORES = [['kpiScore', 'ผลงาน', 50], ['behaviorScore', 'พฤติกรรม', 30], ['attendanceScore', 'การเข้างาน', 20]]
+const NOTES = [['strengths', '💪 จุดแข็ง'], ['improvements', '📈 สิ่งที่ควรพัฒนา'], ['nextGoals', '🚀 เป้าหมายงวดหน้า']]
+const factsOf = r => [r.cars ? `🚗 ส่งมอบ ${r.cars} คัน` : '', r.leads ? `🧲 ลูกค้าใหม่ ${r.leads} ราย` : '', r.jobs ? `🔧 ปิดงานซ่อม ${r.jobs} งาน` : '', r.stars ? `⭐ ${r.stars.avg.toFixed(1)} จาก ${r.stars.n} เสียง` : '', r.att ? `⏰ ตรงเวลา ${r.att.present} จาก ${r.att.days} วัน${r.att.absent ? ` ขาด ${r.att.absent}` : ''}` : ''].filter(Boolean)
 
 export default async function PerformancePage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
-  let period = currentQuarterPeriod()
-  let deptFilter = 'all'
-  let employees = []
-  let loading = true
+  const myGen = container.__routerGen, today = todayBangkok()
+  const data = { staff: [], reviews: [], attendance: [], sold: [], customers: [], jobs: [], voice: [] }
+  let period = quarterOf(today), dept = ''
 
-  async function loadData() {
-    loading = true
-    try {
-      employees = (await listDocs('performance_scorecards', companyScopeFilters(), 'reviewDate', 'desc', 300)).filter(e => !e.deleted)
-      // (v1.0.3258) เดิมเอาคะแนนที่หัวหน้ากรอกไว้ไปเขียนทับด้วยยอดค่าคอมทุกงวดรวมกัน (และเทียบกับเป้ารายได้สมมติ 8 ล้าน)
-      // คะแนนประเมินจึงไม่ตรงกับที่บันทึก — ตอนนี้ใช้คะแนนที่บันทึกจริง และโชว์จำนวนรถที่ส่งมอบในงวดนั้นไว้ประกอบ
-      const sold = employees.length ? await getSoldData().catch(() => []) : []
-      employees.forEach(e => { e.soldInPeriod = soldInReviewPeriod(sold, e.name, e.period) })
-    } catch (e) { employees = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
-  }
+  const loadReviews = async () => { data.reviews = await listLive('performance_scorecards', companyScopeFilters(), 'reviewDate', 'desc', 1000).catch(() => []) }
+  const refresh = async () => { await loadReviews(); if (container.__routerGen === myGen) render() }
 
-  function filtered() {
-    return employees.filter(e => {
-      if (deptFilter !== 'all' && e.dept !== deptFilter) return false
-      if (e.period !== period) return false
-      return true
-    })
-  }
-
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const list = filtered()
-    const avgScore = list.length ? (list.reduce((a, e) => a + e.overallScore, 0) / list.length).toFixed(1) : 0
-    const topPerformer = list.sort((a, b) => b.overallScore - a.overallScore)[0]
-
+  function render() {
+    const all = reviewRows({ ...data, period }), depts = [...new Set(all.map(r => r.dept).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th'))
+    if (dept && !depts.includes(dept)) dept = ''
+    const rows = all.filter(r => !dept || r.dept === dept), done = rows.filter(r => r.review), wait = rows.length - done.length
+    const avg = done.length ? done.reduce((a, r) => a + (Number(r.review.overallScore) || 0), 0) / done.length : 0
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🎯 Performance Review</div>
-            <div class="page-subtitle">ประเมินผลการปฏิบัติงาน — ${beYears(period)}</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
-            <button class="btn btn-primary" id="add-review-btn">+ เพิ่มการประเมิน</button>
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">🎯 ประเมินผลงาน</div>
+            <div class="page-subtitle">${beYears(period)}${rows.length ? ` · ${wait ? `เหลืออีก ${wait} คน` : 'ประเมินครบทุกคนแล้ว'}` : ''}</div></div>
+          <div class="page-actions">${done.length ? '<button class="btn btn-secondary" id="pf-export">📥 ส่งออก</button>' : ''}</div>
+        </div></section>
+        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+          <select class="input" id="pf-period" aria-label="งวด" style="width:auto;min-width:0;max-width:240px;flex:1 1 130px">${reviewPeriods(today).map(p => `<option value="${p}" ${p === period ? 'selected' : ''}>${beYears(p)}</option>`).join('')}</select>
+          ${depts.length > 1 ? `<select class="input" id="pf-dept" aria-label="แผนก" style="width:auto;min-width:0;max-width:240px;flex:1 1 130px"><option value="">ทุกแผนก</option>${depts.map(d => `<option ${d === dept ? 'selected' : ''}>${escHtml(d)}</option>`).join('')}</select>` : ''}
         </div>
-        </section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
+          ${kpi('ประเมินแล้ว', `${done.length}/${rows.length} คน`, wait ? 'warning' : 'success')}
+          ${kpi('คะแนนเฉลี่ย', done.length ? avg.toFixed(1) : '—', 'primary')}
+          ${kpi('คะแนนสูงสุด', done.length ? escHtml(done[0].name) : '—', 'success')}
+          ${kpi('ต้องช่วยพัฒนา', done.filter(r => r.review.rating <= 2).length + ' คน', done.some(r => r.review.rating <= 2) ? 'danger' : 'secondary')}
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px">
+          ${rows.map((r, i) => card(r, i)).join('') || '<div class="empty-state" style="grid-column:1/-1;padding:32px"><div class="empty-icon">🎯</div><div class="empty-title">ยังไม่มีรายชื่อพนักงาน</div><div class="empty-desc"><a href="/hr/staff">เพิ่มพนักงานก่อน</a> แล้วรายชื่อจะขึ้นที่นี่เอง</div></div>'}
+        </div>
+      </div>`
+    container.querySelector('#pf-period').addEventListener('change', e => { period = e.target.value; render() })
+    container.querySelector('#pf-dept')?.addEventListener('change', e => { dept = e.target.value; render() })
+    container.querySelector('#pf-export')?.addEventListener('click', () => {
+      exportToExcel(done.map(r => ({ ชื่อ: r.name, แผนก: r.dept, งวด: beYears(period), ...Object.fromEntries(SCORES.map(([k, l]) => [l, r.review[k]])), รวม: r.review.overallScore, ระดับ: RATING[r.review.rating]?.label || '', ส่งมอบรถ: r.cars, ลูกค้าใหม่: r.leads, ปิดงานซ่อม: r.jobs, ...Object.fromEntries(NOTES.map(([k, l]) => [l.replace(/^\S+ /, ''), r.review[k] || ''])) })), 'ประเมินผลงาน')
+    })
+    container.querySelectorAll('[data-eval]').forEach(b => b.addEventListener('click', () => ask(rows[+b.dataset.eval])))
+    container.querySelectorAll('[data-show]').forEach(b => b.addEventListener('click', () => view(rows[+b.dataset.show])))
+  }
 
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('👥 ประเมินแล้ว', list.length + ' คน', 'primary')}
-          ${kpi('📊 คะแนนเฉลี่ย', avgScore + '/100', +avgScore >= 85 ? 'success' : +avgScore >= 70 ? 'warning' : 'danger')}
-          ${kpi('⭐ ผลงานดีเด่น', escHtml(topPerformer?.name || '-'), 'success')}
-          ${kpi('📅 งวด', period, 'secondary')}
-        </div>
-
-        <!-- Filters -->
-        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;align-items:center">
-          <select class="input" id="period-sel" style="max-width:160px">
-            ${REVIEW_PERIODS.map(p => `<option value="${p}" ${p===period?'selected':''}>${beYears(p)}</option>`).join('')}
-          </select>
-          <select class="input" id="dept-sel" style="max-width:160px">
-            <option value="all">ทุกแผนก</option>
-            ${DEPARTMENTS_LIST.map(d => `<option value="${__escA(d)}" ${deptFilter===d?'selected':''}>${d}</option>`).join('')}
-          </select>
-        </div>
-
-        <!-- Employee Cards -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px, 100%),1fr));gap:14px;margin-bottom:16px">
-          ${list.map(e => {
-            const pr = PERF_RATING[e.rating]
-            return `<div class="card" style="padding:14px;cursor:pointer;--tone:var(--${pr?.color ?? 'secondary'})" data-id="${e.id}" onclick="document.querySelector('[data-id=\'${e.id}\']')?.dispatchEvent(new CustomEvent('open-detail', {bubbles:true}))">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
-                <div>
-                  <div style="font-weight:700;font-size:0.9rem">${escHtml(e.name)}</div>
-                  <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(e.dept)} · ${escHtml(e.role)}${e.soldInPeriod ? ` · 🚗 ส่งมอบในงวดนี้ ${e.soldInPeriod} คัน` : ''}</div>
-                </div>
-                <span class="badge badge-${pr?.color ?? 'secondary'}">${pr?.label ?? '-'}</span>
-              </div>
-              <!-- Score bars -->
-              ${[['KPI', e.kpiScore, 'primary'],['พฤติกรรม', e.behaviorScore, 'success'],['การเข้างาน', e.attendanceScore, 'warning']].map(([l,s,c]) => `
-                <div style="margin-bottom:5px">
-                  <div style="display:flex;justify-content:space-between;font-size:0.73rem;margin-bottom:2px">
-                    <span style="color:var(--text-muted)">${l}</span><span style="font-weight:700">${s}</span>
-                  </div>
-                  <div style="background:var(--surface-2);border-radius:3px;height:5px">
-                    <div style="width:${s}%;background:var(--${c});height:5px;border-radius:3px"></div>
-                  </div>
-                </div>
-              `).join('')}
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px">
-                <div style="font-size:1.1rem;font-weight:800;color:var(--${pr?.color ?? 'secondary'})">${e.overallScore.toFixed(1)}<span style="font-size:0.7rem;font-weight:400;color:var(--text-muted)">/100</span></div>
-                <div style="font-size:0.75rem">${pr?.icon ?? ''}</div>
-              </div>
-            </div>`
-          }).join('')}
-          ${!list.length ? `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">📊</div><div class="empty-title">ไม่พบข้อมูลการประเมิน</div></div>` : ''}
-        </div>
-
-        <!-- Summary table -->
-        <div class="card" style="padding:0;overflow:hidden">
-          <div class="table-wrap"><table class="table">
-            <thead><tr><th>พนักงาน</th><th>แผนก</th><th>KPI</th><th>พฤติกรรม</th><th>เข้างาน</th><th>รวม</th><th>ระดับ</th><th>ปรับเงินเดือน</th><th></th></tr></thead>
-            <tbody>
-              ${list.map(e => {
-                const pr = PERF_RATING[e.rating]
-                return `<tr>
-                  <td style="font-weight:600;font-size:0.85rem">${escHtml(e.name)}</td>
-                  <td style="font-size:0.82rem">${escHtml(e.dept)}</td>
-                  <td class="text-right"><span style="color:${e.kpiScore>=90?'var(--success)':e.kpiScore>=70?'var(--warning)':'var(--danger)'}">${e.kpiScore}</span></td>
-                  <td class="text-right">${e.behaviorScore}</td>
-                  <td class="text-right">${e.attendanceScore}</td>
-                  <td class="text-right" style="font-weight:800;color:var(--${pr?.color ?? 'secondary'})">${e.overallScore.toFixed(1)}</td>
-                  <td><span class="badge badge-${pr?.color ?? 'secondary'}">${pr?.label ?? '-'}</span></td>
-                  <td class="text-right" style="color:var(--success);font-weight:700">+${e.salary_adjustment}%</td>
-                  <td style="white-space:nowrap">
-                    <button class="btn btn-xs btn-secondary open-review-btn" data-id="${e.id}">ดู</button>
-                    <button class="btn btn-xs btn-secondary edit-review-btn" data-id="${e.id}">✏️</button>
-                    <button class="btn btn-xs btn-danger del-review-btn" data-id="${e.id}">🗑</button>
-                  </td>
-                </tr>`
-              }).join('')}
-            </tbody>
-          </table></div>
-        </div>
+  function card(r, i) {
+    const v = r.review, rt = RATING[v?.rating] || { label: '-', color: 'secondary' }, facts = factsOf(r)
+    return `<div class="card" style="padding:14px;--tone:var(--${v ? rt.color : 'warning'})">
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <div style="flex:1;min-width:0"><div style="font-weight:700;overflow-wrap:anywhere">${escHtml(r.name)}</div>
+          <div style="font-size:0.76rem;color:var(--text-muted);margin-top:2px">${[r.role, r.dept].filter(Boolean).map(escHtml).join(' · ')}</div></div>
+        ${v ? `<div style="text-align:right"><div style="font-size:1.3rem;font-weight:800;line-height:1">${Number(v.overallScore || 0).toFixed(1)}</div><span class="badge badge-${rt.color}" style="margin-top:4px">${rt.label}</span></div>` : '<span class="badge badge-warning" style="flex:none">ยังไม่ประเมิน</span>'}
       </div>
-    `
-
-    document.getElementById('period-sel')?.addEventListener('change', e => { period = e.target.value; renderPage() })
-    document.getElementById('dept-sel')?.addEventListener('change', e => { deptFilter = e.target.value; renderPage() })
-    document.getElementById('add-review-btn')?.addEventListener('click', () => openAddForm(null))
-    document.getElementById('export-btn')?.addEventListener('click', () => {
-      exportToExcel(list.map(e => ({ ชื่อ: e.name, แผนก: e.dept, KPI: e.kpiScore, พฤติกรรม: e.behaviorScore, เข้างาน: e.attendanceScore, รวม: e.overallScore, ระดับ: PERF_RATING[e.rating]?.label, ปรับเงินเดือน: e.salary_adjustment + '%' })), 'performance_review')
-      showToast('📥 Export แล้ว!', 'success')
-    })
-    container.querySelectorAll('.open-review-btn').forEach(b => b.addEventListener('click', () => {
-      const e = employees.find(x => x.id === b.dataset.id); if (e) openDetail(e)
-    }))
-    container.querySelectorAll('.edit-review-btn').forEach(b => b.addEventListener('click', () => {
-      const e = employees.find(x => x.id === b.dataset.id); if (e) openAddForm(e)
-    }))
-    container.querySelectorAll('.del-review-btn').forEach(b => b.addEventListener('click', async () => {
-      const e = employees.find(x => x.id === b.dataset.id)
-      if (!e) return
-      const ok = await confirmDialog({ title: '🗑 ลบการประเมิน', message: `ลบผลการประเมินของ "${e.name}" งวด ${e.period}?`, confirmText: 'ลบ', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('performance_scorecards', e.id)
-        showToast('🗑 ลบการประเมินแล้ว', 'warning')
-        await loadData()
-      } catch (err) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
+      ${facts.length ? `<div style="font-size:0.8rem;margin-top:8px">${facts.join(' · ')}</div>` : ''}
+      ${v ? `<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px">${SCORES.map(([k, l]) => `<div><div style="display:flex;justify-content:space-between;gap:4px;font-size:0.72rem"><span style="color:var(--text-muted)">${l}</span><b>${Number(v[k]) || 0}</b></div><div style="background:var(--surface-2);border-radius:3px;height:5px;margin-top:3px"><div style="width:${Math.min(100, Number(v[k]) || 0)}%;background:var(--primary);height:5px;border-radius:3px"></div></div></div>`).join('')}</div>` : ''}
+      <div style="display:flex;gap:6px;margin-top:12px">${v ? `<button class="btn btn-sm btn-secondary" data-show="${i}">ดูผล</button><button class="btn btn-sm btn-ghost" data-eval="${i}">✏️ แก้ไข</button>` : `<button class="btn btn-sm btn-primary" data-eval="${i}">📝 ประเมิน</button>`}</div>
+    </div>`
   }
 
-  function openDetail(e) {
-    const pr = PERF_RATING[e.rating]
+  function view(r) {
+    const v = r.review, facts = factsOf(r)
     openModal({
-      title: '📊 ' + escHtml(e.name) + ' — ' + escHtml(e.period),
-      size: 'lg',
-      body: `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-          <div>
-            <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">ข้อมูลทั่วไป</div>
-            ${row('แผนก', escHtml(e.dept))}${row('ตำแหน่ง', escHtml(e.role))}${row('งวด', escHtml(e.period))}${row('ผู้ประเมิน', escHtml(e.reviewer))}${row('วันที่ประเมิน', formatDate(e.reviewDate))}
-          </div>
-          <div style="text-align:center;padding:16px;background:var(--surface-2);border-radius:var(--radius)">
-            <div style="font-size:3rem;font-weight:900;color:var(--${pr?.color ?? 'secondary'})">${e.overallScore.toFixed(1)}</div>
-            <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px">คะแนนรวม / 100</div>
-            <span class="badge badge-${pr?.color ?? 'secondary'}" style="font-size:0.8rem">${pr?.label ?? '-'}</span>
-            <div style="margin-top:8px;font-size:1.2rem">${pr?.icon ?? ''}</div>
-          </div>
-        </div>
-
-        <div style="margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
-          ${kpi('🎯 KPI', e.kpiScore, e.kpiScore >= 90 ? 'success' : 'warning')}
-          ${kpi('🤝 พฤติกรรม', e.behaviorScore, 'primary')}
-          ${kpi('⏰ เข้างาน', e.attendanceScore, 'success')}
-        </div>
-
-        <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
-          <div>
-            <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px">💪 จุดแข็ง</div>
-            <div style="font-size:0.83rem;padding:10px;background:rgba(34,197,94,.1);border-radius:var(--radius-sm);color:var(--success)">${escHtml(e.strengths)}</div>
-          </div>
-          <div>
-            <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px">📈 จุดที่ต้องพัฒนา</div>
-            <div style="font-size:0.83rem;padding:10px;background:rgba(245,158,11,.1);border-radius:var(--radius-sm);color:var(--warning)">${escHtml(e.improvements)}</div>
-          </div>
-        </div>
-
-        <div style="margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px">
-          <div>
-            <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px">🎯 เป้าหมายงวดนี้</div>
-            <div style="font-size:0.83rem;color:var(--text-muted)">${escHtml(e.goals)}</div>
-          </div>
-          <div>
-            <div style="font-size:0.78rem;font-weight:700;margin-bottom:6px">🚀 เป้าหมายงวดหน้า</div>
-            <div style="font-size:0.83rem;color:var(--text-muted)">${escHtml(e.nextGoals)}</div>
-          </div>
-        </div>
-
-        <div style="margin-top:14px;padding:12px;background:var(--surface-2);border-radius:var(--radius-sm);display:flex;justify-content:space-between">
-          <span style="font-size:0.83rem">💰 ปรับเงินเดือน</span>
-          <strong style="color:var(--success)">+${e.salary_adjustment}%</strong>
-          <span style="font-size:0.83rem;margin-left:16px">🎁 Bonus Multiplier</span>
-          <strong style="color:var(--primary)">${e.bonus_multiplier}x</strong>
-        </div>
-      `
+      title: `🎯 ${escHtml(r.name)}`, size: 'md', confirmText: '✏️ แก้ไข', cancelText: 'ปิด',
+      body: `<div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:12px">${beYears(v.period)} · ประเมินโดย ${escHtml(v.reviewer || '-')} ${formatDate(v.reviewDate)}${facts.length ? `<br>${facts.join(' · ')}` : ''}</div>
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr))">${kpi('รวม', Number(v.overallScore || 0).toFixed(1), RATING[v.rating]?.color || 'secondary')}${SCORES.map(([k, l]) => kpi(l, Number(v[k]) || 0, 'primary')).join('')}</div>
+        ${NOTES.map(([k, l]) => `<div style="margin-top:12px"><div style="font-size:0.8rem;font-weight:700">${l}</div><div style="font-size:0.86rem;white-space:pre-wrap;color:${v[k] ? 'inherit' : 'var(--text-muted)'}">${escHtml(v[k] || 'ยังไม่ได้เขียน')}</div></div>`).join('')}
+        <button type="button" class="btn btn-sm btn-ghost" id="pf-del" style="color:var(--danger);margin-top:14px">🗑 ลบผลนี้</button>`,
+      onConfirm() { setTimeout(() => ask(r), 60) },
+    })
+    document.getElementById('pf-del').addEventListener('click', async () => {
+      if (!await confirmDialog({ title: '🗑 ลบผลประเมิน', message: `ลบผลประเมินของ ${escHtml(r.name)} ${beYears(v.period)}?`, confirmText: 'ลบ', danger: true })) return
+      try { await softDelete('performance_scorecards', v.id) } catch { return showToast('ลบไม่สำเร็จ', 'error') }
+      document.getElementById('pf-del')?.closest('.modal-overlay')?.remove()
+      showToast('🗑 ลบแล้ว', 'warning'); await refresh()
     })
   }
 
-  function openAddForm(existing) {
-    const isEdit = !!existing
+  function ask(r) {
+    const v = r.review, facts = factsOf(r), start = k => v ? v[k] ?? '' : k === 'attendanceScore' && r.att ? r.att.pct : ''
     openModal({
-      title: isEdit ? '✏️ แก้ไขการประเมิน' : '+ เพิ่มการประเมิน',
-      size: 'md',
-      body: `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="input-group"><label class="input-label">ชื่อพนักงาน *</label><input class="input" id="prf-name" placeholder="ชื่อ-นามสกุล" value="${escHtml(existing?.name || '')}"></div>
-          <div class="input-group"><label class="input-label">แผนก</label><select class="input" id="prf-dept">${keepOpt(existing?.dept, DEPARTMENTS_LIST, existing)}${DEPARTMENTS_LIST.map(d => `<option ${existing?.dept===d?'selected':''}>${d}</option>`).join('')}</select></div>
-          <div class="input-group"><label class="input-label">ตำแหน่ง</label><input class="input" id="prf-role" placeholder="เซลส์ / ช่าง / บัญชี..." value="${escHtml(existing?.role || '')}"></div>
-          <div class="input-group"><label class="input-label">งวดการประเมิน</label><select class="input" id="prf-period">${keepOpt(existing?.period, REVIEW_PERIODS, existing)}${REVIEW_PERIODS.map(p => `<option value="${p}" ${p===(existing?.period||period)?'selected':''}>${beYears(p)}</option>`).join('')}</select></div>
-          ${[['prf-kpi','🎯 คะแนน KPI (0-100)','kpiScore'],['prf-beh','🤝 คะแนนพฤติกรรม (0-100)','behaviorScore'],['prf-att','⏰ คะแนนเข้างาน (0-100)','attendanceScore']].map(([id,l,f]) => `<div class="input-group"><label class="input-label">${l}</label><input type="number" class="input" id="${id}" min="0" max="100" value="${existing?.[f] ?? ''}"></div>`).join('')}
-        </div>
-      `,
+      title: `📝 ประเมิน ${escHtml(r.name)}`, size: 'md', confirmText: '💾 บันทึก',
+      body: `<div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:12px">${beYears(period)}${facts.length ? `<br>จากระบบ: ${facts.join(' · ')}` : ''}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:12px">${SCORES.map(([k, l, w]) => `<div class="input-group" style="margin:0"><label class="input-label">${l} (น้ำหนัก ${w}%) *</label><input class="input" type="number" inputmode="numeric" min="0" max="100" id="pf-${k}" value="${escHtml(String(start(k)))}" placeholder="0-100"></div>`).join('')}</div>
+        <div id="pf-sum" aria-live="polite" style="margin:12px 0;font-weight:700"></div>
+        ${NOTES.map(([k, l]) => `<div class="input-group"><label class="input-label">${l}</label><textarea class="input" rows="2" id="pf-${k}">${escHtml(v?.[k] || '')}</textarea></div>`).join('')}`,
       async onConfirm() {
-        const name = document.getElementById('prf-name')?.value?.trim()
-        if (!name) { showToast('❗ กรุณากรอกชื่อพนักงาน', 'error'); return false }
-        const kpi = needNum('#prf-kpi', 'คะแนน KPI', { max: 100 }); if (kpi === null) return false
-        const beh = needNum('#prf-beh', 'คะแนนพฤติกรรม', { max: 100 }); if (beh === null) return false
-        const att = needNum('#prf-att', 'คะแนนเข้างาน', { max: 100 }); if (att === null) return false
-        const overall = (kpi * 0.5 + beh * 0.3 + att * 0.2)
-        const rating = overall >= 90 ? 5 : overall >= 80 ? 4 : overall >= 70 ? 3 : overall >= 60 ? 2 : 1
-        const fields = {
-          name,
-          dept: document.getElementById('prf-dept')?.value||'ฝ่ายขาย',
-          role: document.getElementById('prf-role')?.value||'',
-          period: document.getElementById('prf-period')?.value||period,
-          kpiScore: kpi, behaviorScore: beh, attendanceScore: att, overallScore: overall, rating,
-          salary_adjustment: Math.round(overall / 20),
-        }
-        try {
-          if (isEdit) {
-            await updateDocData('performance_scorecards', existing.id, fields)
-          } else {
-            await createDoc('performance_scorecards', {
-              ...fields,
-              reviewer: myName('ผู้จัดการ'), reviewDate: todayBangkok(),
-              goals: '', nextGoals: '', strengths: '', improvements: '',
-              bonus_multiplier: 1.0,
-              companyId: myEffectiveCompanyId(),
-            })
-          }
-          showToast(isEdit ? '✅ แก้ไขการประเมินแล้ว!' : '✅ บันทึกการประเมินแล้ว!', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
+        const d = {}
+        for (const [k, l] of SCORES) { d[k] = needNum(`#pf-${k}`, `คะแนน${l}`, { max: 100 }); if (d[k] === null) return false }
+        for (const [k] of NOTES) d[k] = document.getElementById(`pf-${k}`).value.trim()
+        const { overall, rating } = overallOf(d)
+        const row = { ...d, overallScore: overall, rating, name: r.name, dept: r.dept, role: r.role, period, ...(r.staff ? { staffId: r.staff.id } : {}), reviewer: myName('ผู้จัดการ'), reviewDate: todayBangkok() }
+        try { v ? await updateDocData('performance_scorecards', v.id, row) : await createDoc('performance_scorecards', { ...row, companyId: r.staff?.companyId || myEffectiveCompanyId() }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        showToast(`✅ ${r.name} ได้ ${overall.toFixed(1)} คะแนน`, 'success'); await refresh()
+      },
     })
+    const inputs = SCORES.map(([k]) => document.getElementById(`pf-${k}`)), out = document.getElementById('pf-sum')
+    const sum = () => { const o = inputs.every(i => i.value !== '') && overallOf(Object.fromEntries(SCORES.map(([k], i) => [k, inputs[i].value]))); out.textContent = o ? `รวม ${o.overall.toFixed(1)} คะแนน ระดับ${RATING[o.rating].label}` : 'ใส่ครบสามช่อง ระบบรวมคะแนนให้' }
+    inputs.forEach(i => i.addEventListener('input', sum)); sum()
   }
 
-  await loadData()
-  container.addEventListener('open-detail', e => {
-    const card = e.target.closest('[data-id]')
-    if (card) { const emp = employees.find(x => x.id === card.dataset.id); if (emp) openDetail(emp) }
-  })
+  const f = companyScopeFilters()
+  ;[data.staff, data.attendance, data.sold, data.customers, data.jobs, data.voice] = await Promise.all([listLive('staff', f, 'createdAt', 'desc', 500).catch(() => []), listLive('attendance', [], 'date', 'desc', 5000).catch(() => []), getSoldData().catch(() => []), listLive('customers', f, 'createdAt', 'desc', 5000).catch(() => []), listLive('job_cards', f, 'createdAt', 'desc', 3000).catch(() => []), listVoices().catch(() => []), loadReviews()])
+  if (container.__routerGen === myGen) render()
 }
-
-function row(l, v) { return `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.82rem"><span style="color:var(--text-muted)">${l}</span><span>${v}</span></div>` }

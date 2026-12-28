@@ -11,6 +11,8 @@ import { sendSms } from '../../utils/comms.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { SHOWROOM_DEFAULT } from '../../utils/showroomDefault.js'
+import { smsParts, unfilledMsg } from '../../utils/smsText.js'
 
 const SMS_STATUS = {
   draft:     { label: 'ร่าง', color: 'secondary', icon: '📝' },
@@ -20,11 +22,13 @@ const SMS_STATUS = {
   failed:    { label: 'ล้มเหลว', color: 'danger', icon: '❌' },
 }
 
+// (v1.0.3284) ใช้ชื่อกับเบอร์ร้านจริง และเขียนให้ส่งได้ทั้งกลุ่มโดยไม่มีช่องให้เติม
+const SHOP = [SHOWROOM_DEFAULT.brand, SHOWROOM_DEFAULT.slogan].filter(Boolean).join(' '), TEL = SHOWROOM_DEFAULT.phone
 const SMS_TEMPLATES = [
-  'LAMOM: [ชื่อ] รถของคุณครบ [กำหนด] กรุณานัดเช็คระยะ 02-xxx-xxxx',
-  'LAMOM: โปรโมชั่น [เดือน]! [รุ่น] ราคาพิเศษ [ราคา] บาท สอบถาม 02-xxx-xxxx',
-  'ยินดีต้อนรับสู่ LAMOM! ขอบคุณที่ไว้วางใจเรา ติดต่อ 02-xxx-xxxx ได้เลย',
-  'LAMOM: ประกันรถของคุณใกล้หมดอายุ ([วันหมด]) ต่ออายุได้ที่ 02-xxx-xxxx',
+  ['เตือนเช็กระยะ', `${SHOP}: ถึงเวลาเช็กระยะรถแล้ว นัดคิวได้ที่ ${TEL}`],
+  ['ขอบคุณลูกค้า', `${SHOP} ขอบคุณที่ไว้วางใจเรา มีเรื่องรถโทร ${TEL}`],
+  ['ประกันใกล้หมด', `${SHOP}: ประกันรถใกล้หมดอายุ ต่อกับเราได้ โทร ${TEL}`],
+  ['ชวนทดลองขับ', `${SHOP}: ชวนทดลองขับรถใหม่ นัดเวลาที่สะดวกได้ที่ ${TEL}`],
 ]
 
 export default async function SMSMarketingPage(container) {
@@ -32,7 +36,6 @@ export default async function SMSMarketingPage(container) {
   seedDemoData()
   let campaigns = []
   let loading = true
-  let credits = 1500
 
   async function loadData() {
     loading = true
@@ -58,17 +61,15 @@ export default async function SMSMarketingPage(container) {
             <div class="page-subtitle">ส่ง SMS — แจ้งเตือน โปรโมชั่น ติดตาม</div>
           </div>
           <div class="page-actions">
-            <div style="font-size:0.78rem;color:var(--text-muted);padding:6px 10px;background:var(--surface-2);border-radius:var(--radius-sm)">📊 เครดิตคงเหลือ: <strong>${credits.toLocaleString()}</strong></div>
-            <button class="btn btn-primary" id="create-btn">+ สร้าง Campaign</button>
+            <button class="btn btn-primary" id="create-btn">+ สร้างข้อความ</button>
           </div>
         </div>
         </section>
 
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
           ${kpi('📱 ส่งแล้วทั้งหมด', totalSent.toLocaleString() + ' ข้อความ', 'primary')}
           ${kpi('⏰ กำหนดส่ง', active + ' รายการ', 'warning')}
           ${kpi('📊 แคมเปญ', campaigns.length, 'secondary')}
-          ${kpi('💳 เครดิต', credits.toLocaleString(), credits < 200 ? 'danger' : 'success')}
         </div>
 
         <div style="display:flex;flex-direction:column;gap:10px">
@@ -108,14 +109,15 @@ export default async function SMSMarketingPage(container) {
     container.querySelectorAll('.send-now-btn').forEach(b => b.addEventListener('click', async () => {
       const c = campaigns.find(x => x.id === b.dataset.id)
       if (!c) return
+      const left = unfilledMsg(c.message)
+      if (left || !c.message) { showToast('❗ ' + (left || 'ยังไม่มีข้อความ'), 'error'); return }
       const members = await getSegmentMembers(c.target || 'all')
       const reachable = reachableMembers(members, 'sms')
       if (!reachable.length) { showToast('❗ ไม่มีผู้รับที่มีเบอร์โทรจริงในกลุ่มนี้', 'error'); return }
-      if (credits < reachable.length) { showToast('❗ เครดิตไม่พอ', 'error'); return }
 
       const ok = await confirmDialog({
         title: '📱 ยืนยันส่ง SMS',
-        message: `จะส่ง SMS จริงทันทีถึง <strong>${reachable.length.toLocaleString()} ราย</strong> ในกลุ่ม "${TARGET_SEGMENTS[c.target] || c.target}" (ใช้เครดิต ${reachable.length} ข้อความ) การส่งนี้ไม่สามารถยกเลิกได้ ยืนยันส่งหรือไม่?`,
+        message: `จะส่ง SMS จริงทันทีถึง <strong>${reachable.length.toLocaleString()} ราย</strong> ในกลุ่ม "${TARGET_SEGMENTS[c.target] || c.target}" (รวม ${(reachable.length * smsParts(c.message).parts).toLocaleString()} SMS ตามที่ผู้ให้บริการคิดเงิน) การส่งนี้ไม่สามารถยกเลิกได้ ยืนยันส่งหรือไม่?`,
         confirmText: '📱 ส่งจริง',
         danger: true,
       })
@@ -129,7 +131,6 @@ export default async function SMSMarketingPage(container) {
         await updateDocData('sms_campaigns', c.id, {
           status: 'sent', recipients: reachable.length, sent: result.sent, failed: result.failed, time: new Date().toISOString(),
         })
-        credits -= result.sent
         showToast(`📱 ส่งจริงแล้ว — สำเร็จ ${result.sent} / ล้มเหลว ${result.failed}`, 'success')
         await loadData()
       } catch (e) { showToast('ส่งไม่สำเร็จ: ' + e.message, 'error') }
@@ -148,7 +149,7 @@ export default async function SMSMarketingPage(container) {
       if (!c) return
       try {
         await createDoc('sms_campaigns', { name: c.name + ' (ทำซ้ำ)', target: c.target, recipients: c.recipients, sent: null, failed: null, status: 'draft', time: null, message: c.message })
-        showToast('📋 ทำซ้ำ Campaign แล้ว', 'success')
+        showToast('📋 ทำซ้ำแล้ว', 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -157,18 +158,18 @@ export default async function SMSMarketingPage(container) {
 
   function openCreateForm() {
     openModal({
-      title: '+ สร้าง SMS Campaign',
+      title: '+ สร้าง SMS',
       size: 'md',
       body: `<div style="display:grid;gap:12px">
-        <div class="input-group"><label class="input-label">ชื่อ Campaign *</label><input class="input" id="sms-name"></div>
-        <div class="input-group"><label class="input-label">ข้อความ (ไม่เกิน 160 ตัวอักษร)</label>
-          <textarea class="input" id="sms-msg" rows="3" maxlength="160" placeholder="LAMOM: ข้อความ..."></textarea>
-          <div id="sms-counter" style="font-size:0.68rem;color:var(--text-muted);text-align:right">0/160</div>
+        <div class="input-group"><label class="input-label">ชื่อเรื่อง *</label><input class="input" id="sms-name"></div>
+        <div class="input-group"><label class="input-label">ข้อความ *</label>
+          <textarea class="input" id="sms-msg" rows="3" maxlength="335" placeholder="บอกชื่อร้านและเบอร์ติดต่อกลับ"></textarea>
+          <div id="sms-counter" style="font-size:0.68rem;color:var(--text-muted);text-align:right"></div>
         </div>
-        <div class="input-group"><label class="input-label">Template</label>
+        <div class="input-group"><label class="input-label">ข้อความสำเร็จรูป</label>
           <select class="input" id="sms-tpl">
-            <option value="">— เลือก Template —</option>
-            ${SMS_TEMPLATES.map((t,i) => `<option value="${__escA(t)}">Template ${i+1}</option>`).join('')}
+            <option value="">— เลือกแล้วแก้ต่อได้ —</option>
+            ${SMS_TEMPLATES.map(([l, t]) => `<option value="${__escA(t)}">${l}</option>`).join('')}
           </select>
         </div>
         <div class="input-group"><label class="input-label">กลุ่มเป้าหมาย</label>
@@ -181,12 +182,14 @@ export default async function SMSMarketingPage(container) {
       async onConfirm() {
         const name = document.getElementById('sms-name')?.value?.trim()
         if (!name) { showToast('❗ กรุณากรอกชื่อ','error'); return false }
-        const msg = document.getElementById('sms-msg')?.value || ''
+        const msg = document.getElementById('sms-msg')?.value.trim() || ''
+        const bad = msg ? unfilledMsg(msg) : 'พิมพ์ข้อความก่อน'
+        if (bad) { showToast('❗ ' + bad, 'error'); return false }
         const target = document.getElementById('sms-target')?.value || 'all'
         try {
           const recip = await getSegmentCount(target, 'sms')
           await createDoc('sms_campaigns', { name, target, recipients: recip, sent: null, failed: null, status: 'draft', time: null, message: msg })
-          showToast('✅ สร้าง Campaign แล้ว','success')
+          showToast('✅ สร้างแล้ว กดส่งได้จากรายการ','success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
@@ -196,8 +199,9 @@ export default async function SMSMarketingPage(container) {
       const counter = document.getElementById('sms-counter')
       const targetEl = document.getElementById('sms-target')
       const hintEl = document.getElementById('sms-reach-hint')
-      msgEl?.addEventListener('input', () => { if(counter) counter.textContent = `${msgEl.value.length}/160` })
-      document.getElementById('sms-tpl')?.addEventListener('change', e => { if(e.target.value && msgEl) msgEl.value = e.target.value })
+      const count = () => { const p = smsParts(msgEl.value); counter.textContent = p.parts ? `${p.chars} ตัวอักษร = ${p.parts} SMS ต่อคน` : 'ข้อความไทย 70 ตัวอักษรคิดเป็น 1 SMS' }
+      msgEl?.addEventListener('input', count); count()
+      document.getElementById('sms-tpl')?.addEventListener('change', e => { if (e.target.value && msgEl) { msgEl.value = e.target.value; count() } })
       async function updateHint() {
         hintEl.textContent = 'กำลังคำนวณจำนวนผู้รับจริง...'
         const count = await getSegmentCount(targetEl.value, 'sms')

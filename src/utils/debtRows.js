@@ -21,7 +21,7 @@ export function debtDays(due, today) { const n = iso(due) ? day(iso(today)) - da
 
 /** แถวจากชุดไหนก็ได้ → รูปเดียวกัน · col = ชุดที่ต้องบันทึกกลับ */
 export function normDebt(d, today) {
-  const old = 'used' in d || d.status === 'settled'
+  const old = d.used != null || d.status === 'settled'
   const amount = num(old ? d.used : d.amount), dueDate = iso(d.dueDate) || (old ? iso(d.oldest) : '')
   const days = debtDays(dueDate, today)
   const status = d.status === 'paid' || d.status === 'settled' || !amount ? 'paid'
@@ -41,8 +41,8 @@ export function debtSummary(rows, today) {
   return { n: open.length, total: sum(open), late: late.length, lateSum: sum(late), old: old.length, oldSum: sum(old), collected: collectedIn(rows, today.slice(0, 7)) }
 }
 
-/** ควรตามวันนี้: นัดจ่ายถึงกำหนดแล้ว หรือเลยกำหนดและไม่ได้นัดวันข้างหน้าไว้ · ค้างนานขึ้นก่อน */
-export const toChase = (rows, today) => openDebts(rows).filter(d => d.promise ? d.promise <= today : d.late).sort((a, b) => b.days - a.days || b.amount - a.amount)
+/** ควรตามวันนี้: นัดจ่ายถึงกำหนดแล้ว หรือเลยกำหนดและไม่ได้ตามมา 3 วันแล้ว · ค้างนานขึ้นก่อน */
+export const toChase = (rows, today) => openDebts(rows).filter(d => d.promise ? d.promise <= today : d.late && !(iso(d.lastContact) && day(today) - day(iso(d.lastContact)) < 3)).sort((a, b) => b.days - a.days || b.amount - a.amount)
 
 /** รับเงิน amt → ค่าที่ต้องบันทึก (ตามชื่อช่องของชุดเดิม) */
 export function payPatch(d, amt, today, by = '') {
@@ -53,6 +53,14 @@ export function payPatch(d, amt, today, by = '') {
 export const editPatch = (d, f) => d.col === 'debt_settlements'
   ? { customer: f.customer, phone: f.phone, dueDate: f.dueDate, creditLimit: f.creditLimit, used: f.amount, notes: f.note, note: f.note, ...(f.amount > 0 && d.status === 'paid' ? { status: 'current' } : {}) }
   : { customer: f.customer, phone: f.phone, dueDate: f.dueDate, creditLimit: f.creditLimit, amount: f.amount, type: f.type, note: f.note, ...(f.amount > 0 && d.status === 'paid' ? { status: 'current' } : {}) }
+
+/** บรรทัดในข้อความ LINE เช้า (เจ้าของ/การเงิน) · ไม่มีรายที่ต้องตาม = '' */
+export function debtMorningLine(raw, today) {
+  const list = toChase(debtRows(raw, today), today)
+  if (!list.length) return ''
+  const why = d => d.promise === today ? 'นัดจ่ายวันนี้' : d.promise ? `ผิดนัด ${dmy(d.promise)}` : `ค้าง ${d.days} วัน`
+  return `💳 ลูกหนี้ที่ควรตามวันนี้ ${list.length} ราย รวม ${sum(list).toLocaleString('en-US')} บาท: ${list.slice(0, 3).map(d => `${d.customer || 'ลูกค้า'} (${why(d)})`).join(' · ')}${list.length > 3 ? ` และอีก ${list.length - 3} ราย` : ''}`
+}
 
 /** ข้อความทวงแบบสุภาพ ให้คนกดคัดลอกไปส่งเอง */
 export function debtMessage(d, shop = '') {

@@ -67,6 +67,7 @@ import { probationList, probationLine } from '../src/utils/probation.js'
 import { contractsDue, contractDueText } from '../src/utils/contractDue.js'
 import { isFormerSeller } from '../src/utils/formerStaff.js'
 import { payrollDue, payDueText } from '../src/utils/payDue.js'
+import { debtMorningLine } from '../src/utils/debtRows.js'
 import { staffDocsLine } from '../src/utils/staffDocsDue.js'
 import { isTaxDueAsk, taxDueText, isAnnualLeftAsk, annualLeftText, isHrDueAsk, hrDueText } from '../src/utils/hrAsk.js'
 import { entryPointLine } from '../src/utils/entryPoints.js'
@@ -837,7 +838,7 @@ async function runMorningReminder(env, accessToken) {
       try {
         const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name)))
         if (['finance', 'hr'].includes(u?.role)) { const pl = payDueText(data.payDue); if (pl) deptLines = [...deptLines, pl] }
-        if (u?.role === 'finance') { const tx = taxDueLine(today, new Set(data.complianceDone || [])); if (tx) deptLines = [...deptLines, tx] }
+        if (u?.role === 'finance') { const tx = taxDueLine(today, new Set(data.complianceDone || [])); if (tx) deptLines = [...deptLines, tx]; if (data.debtLine) deptLines = [...deptLines, data.debtLine] }
       } catch {}
       // (v1.0.3056) นัดของคนนี้ 3 วันข้างหน้าที่ตรงวันโชว์รูมปิด → โทรเลื่อนก่อนลูกค้ามาเก้อ
       try {
@@ -4147,7 +4148,12 @@ async function buildMorningData(env, accessToken) {
     try { const pii = await runQuery(env, accessToken, 'staff_pii', null, null, 1000, ['birthDate']).catch(() => []); teamDayLine = staffDayLine(withPii(ssoStaff || [], pii), today) } catch {} // (v1.0.3103) · (v1.0.3114) วันเกิดอยู่ใน staff_pii
     try { staffDocLine = staffDocsLine(await runQuery(env, accessToken, 'staff_documents', null, null, 500, ['staff', 'name', 'expiry', 'deleted']), ssoStaff || [], today) } catch {}
   } catch {}
-  const data = { ssoReg, probation, payDue, staffDocLine, contractLine, teamDayLine, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
+  // (v1.0.3284) ลูกหนี้ที่ควรตามวันนี้ (นัดจ่ายถึงกำหนด/เลยกำหนดแล้วไม่ได้ตาม 3 วัน) — อ่านไม่ได้ = ไม่ใส่บรรทัด
+  const DEBT_FIELDS = ['customer', 'amount', 'used', 'dueDate', 'oldest', 'status', 'promiseDate', 'lastContact', 'deleted']
+  const [debtA, debtB] = await Promise.all(['debts', 'debt_settlements'].map(c => runQuery(env, accessToken, c, null, null, 3000, DEBT_FIELDS).catch(() => [])))
+  let debtLine = ''
+  try { debtLine = debtMorningLine([...(debtA || []), ...(debtB || [])], today) } catch {}
+  const data = { debtLine, ssoReg, probation, payDue, staffDocLine, contractLine, teamDayLine, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {
     const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => [])))
@@ -4614,6 +4620,7 @@ export function buildMorningReminder(data, opts) {
   try { const sl = ssoDueLine(data.ssoReg); if (sl) cmdLine = cmdLine ? cmdLine + '\n' + sl : sl } catch {} // (v1.0.3011)
   try { const pl = probationLine(data.probation); if (pl) cmdLine = cmdLine ? cmdLine + '\n' + pl : pl } catch {} // (v1.0.3015)
   try { const yl = payDueText(data.payDue); if (yl) cmdLine = cmdLine ? cmdLine + '\n' + yl : yl } catch {} // (v1.0.3025)
+  if (data.debtLine) cmdLine = cmdLine ? cmdLine + '\n' + data.debtLine : data.debtLine // (v1.0.3284) ลูกหนี้ที่ควรตามวันนี้
   if (data.staffDocLine) cmdLine = cmdLine ? cmdLine + '\n' + data.staffDocLine : data.staffDocLine // (v1.0.3036)
   if (data.contractLine) cmdLine = cmdLine ? cmdLine + '\n' + data.contractLine : data.contractLine // (v1.0.3084)
   if (data.teamDayLine) cmdLine = cmdLine ? cmdLine + '\n' + data.teamDayLine : data.teamDayLine // (v1.0.3103)

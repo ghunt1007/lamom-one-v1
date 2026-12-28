@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { debtRows, debtSummary, toChase, payPatch, editPatch, debtMessage } from './debtRows.js'
+import { debtRows, debtSummary, debtMorningLine, toChase, payPatch, editPatch, debtMessage } from './debtRows.js'
 import { debtAnswer } from './opsQuestions.js'
 
 const T = '2026-12-29'
@@ -22,6 +22,13 @@ describe('ลูกหนี้ที่เดียว', () => {
     expect(toChase(rows, T).map(r => r.id)).toEqual(['a', 'b'])
     const p = debtRows([{ ...raw[0], promiseDate: '2027-01-03' }, { ...raw[2], promiseDate: T }], T)
     expect(toChase(p, T).map(r => r.id)).toEqual(['c'])
+    const c = x => toChase(debtRows([{ ...raw[0], lastContact: x }], T), T).length
+    expect([c('2026-12-27'), c('2026-12-26'), c('')]).toEqual([0, 1, 1])
+  })
+  it('บรรทัดเช้าใน LINE', () => {
+    expect(debtMorningLine(raw, T)).toBe('💳 ลูกหนี้ที่ควรตามวันนี้ 2 ราย รวม 15,000 บาท: มาลี (ค้าง 89 วัน) · บริษัท ก (ค้าง 9 วัน)')
+    expect(debtMorningLine([{ ...raw[2], promiseDate: T }], T)).toContain('สมชาย (นัดจ่ายวันนี้)')
+    expect(debtMorningLine([raw[3]], T)).toBe('')
   })
   it('รับเงินบางส่วน/ครบ บันทึกลงช่องของชุดเดิม', () => {
     expect(payPatch(rows[2], 1000, T)).toMatchObject({ amount: 2000, paidMonth: '2026-12', paidThisMonth: 1700, payments: [{ date: T, amount: 1000 }] })
