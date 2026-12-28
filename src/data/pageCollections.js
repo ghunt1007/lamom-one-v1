@@ -255,7 +255,8 @@ export const PAGE_COLLECTIONS = {
  ],
  "/gamification": [
   "daily_missions",
-  "mood_responses"
+  "gamification_events",
+  "staff_points"
  ],
  "/insurance": [
   "customers",
@@ -703,7 +704,6 @@ export const PAGE_COLLECTIONS = {
   "ev_diagnostic_scans",
   "notes"
  ],
- "/gamification/leaderboard": [],
  "/ai/lami": [
   "chat_lami_brain",
   "complaints",
@@ -768,7 +768,6 @@ export const PAGE_COLLECTIONS = {
  "/finance/assets": [
   "assets"
  ],
- "/gamification/badges": [],
  "/training/progress": [
   "training_courses"
  ],
@@ -1532,6 +1531,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/bank-partners": [
   "bank_partner_info",
+  "bookings",
   "finance_applications"
  ],
  "/finance/rate-sheets": [
@@ -1576,10 +1576,6 @@ export const PAGE_COLLECTIONS = {
  "/b2b/leasing": [
   "lease_rents",
   "leasing_contracts"
- ],
- "/gamification/missions": [
-  "daily_missions",
-  "gamification_events"
  ],
  "/analytics/report-builder": [
   "custom_reports",

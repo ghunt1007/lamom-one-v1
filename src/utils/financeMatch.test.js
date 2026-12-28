@@ -65,8 +65,8 @@ describe('scoreFinanceMatch — approval rate', () => {
   it('flags a high-approval reason at 80% and above', () => {
     const low = scoreFinanceMatch({}, { preferredOccupations: [], approval: 79 })
     const high = scoreFinanceMatch({}, { preferredOccupations: [], approval: 80 })
-    expect(low.reasons.some(r => r.includes('Approval Rate สูง'))).toBe(false)
-    expect(high.reasons.some(r => r.includes('Approval Rate สูง'))).toBe(true)
+    expect(low.reasons.some(r => r.includes('ผ่านบ่อย'))).toBe(false)
+    expect(high.reasons.some(r => r.includes('ผ่านบ่อย'))).toBe(true)
   })
 })
 

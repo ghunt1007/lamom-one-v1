@@ -66,7 +66,8 @@ function logAction(action, colName, id, detail, actorOverride) {
 //   customers stage → 'pp' (ครั้งแรก)         → +10  (เปลี่ยน lead เป็น Prospect)
 //   tasks status → 'done' (ครั้งแรก)          → +5   (ทำงานเสร็จสิ้น)
 //   comm_logs create                          → +2   (บันทึกการติดต่อ/โน้ตลูกค้า)
-//   daily_missions done → true (ครั้งแรก)      → ตาม xp ของภารกิจนั้น
+//   followups done พร้อมผลคุย (ครั้งแรก)      → +2   (เท่าบันทึกการติดต่อ)
+//   ภารกิจที่ทำครบตามงานจริง                 → claimMission() ตามแต้มที่ผู้จัดการตั้ง
 //   gamification_challenges → 'completed'     → +150 ให้ผู้เข้าร่วมที่ถึงเป้าหมาย (ครั้งแรก)
 const GAMIFICATION_EXCLUDED_COLLECTIONS = ['audit_log', 'gamification_events', 'staff_points']
 
@@ -122,6 +123,15 @@ async function grantPoints(userName, points, reason, sourceCollection, sourceId)
   }
 }
 
+/** (v1.0.3308) รับแต้มภารกิจที่ทำครบแล้ว · key = ภารกิจ|วันเริ่มรอบ รับได้รอบละครั้ง */
+export async function claimMission(m) {
+  const user = getState('user') || {}, name = user.displayName || user.email || user.uid || ''
+  const had = await getDocs(query(collection(db, 'gamification_events'), where('sourceId', '==', m.key), limit(300)))
+  if (had.docs.some(d => d.data().userName === name.trim())) return false
+  await grantPoints(name, Number(m.xp) || 0, '🎯 ภารกิจสำเร็จ: ' + (m.title || ''), 'daily_missions', m.key)
+  return true
+}
+
 async function awardGamePoints(action, colName, id, data) {
   if (GAMIFICATION_EXCLUDED_COLLECTIONS.includes(colName)) return // ป้องกัน recursion จากการเขียน ledger เอง
   try {
@@ -171,12 +181,12 @@ async function awardGamePoints(action, colName, id, data) {
       return
     }
 
-    // 6) Daily mission สำเร็จครั้งแรก — ให้ตาม xp ของภารกิจ
-    if (action === 'update' && colName === 'daily_missions' && data && data.done === true) {
-      const cur = await getCurrentDocSnapshot('daily_missions', id)
-      if (cur && !cur._missionPointsAwarded) {
-        setFlagQuiet('daily_missions', id, '_missionPointsAwarded')
-        await grantPoints(currentName, cur.xp || 20, '🎯 ภารกิจสำเร็จ: ' + (cur.title || ''), 'daily_missions', id)
+    // 6) (v1.0.3308) ปิดนัดติดตามพร้อมผลการคุย = บันทึกการติดต่อเหมือนกัน — +2 ครั้งแรก
+    if (action === 'update' && colName === 'followups' && data && data.status === 'done' && String(data.result || '').trim()) {
+      const cur = await getCurrentDocSnapshot('followups', id)
+      if (cur && !cur._contactPointsAwarded) {
+        setFlagQuiet('followups', id, '_contactPointsAwarded')
+        await grantPoints(currentName, 2, '💬 บันทึกการติดต่อลูกค้า', 'followups', id)
       }
       return
     }

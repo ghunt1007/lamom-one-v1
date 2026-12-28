@@ -264,12 +264,9 @@ export const NAV = [
   {
     group: 'เกมมิฟิเคชัน', groupEn: 'Gamification', groupZh: '游戏化激励',
     items: [
-      { icon: '🎮', label: 'ภาพรวมการแข่งขัน', labelEn: 'Gamification', path: '/gamification' },
-      { icon: '🏆', label: 'อันดับ & รางวัล', labelEn: 'Leaderboard & Rewards', path: '/gamification/leaderboard' },
-      { icon: '🏅', label: 'เหรียญรางวัล', labelEn: 'Badges', path: '/gamification/badges' },
+      { icon: '🎮', label: 'แต้ม ภารกิจ และอันดับ', labelEn: 'Points & Ranking', path: '/gamification' },
       { icon: '🎯', label: 'ภารกิจท้าทาย', labelEn: 'Challenges', path: '/gamification/challenges' },
       { icon: '🎁', label: 'แลกรางวัล', labelEn: 'Reward Store', path: '/gamification/rewards' },
-      { icon: '🎯', label: 'ภารกิจประจำวัน', labelEn: 'Daily Missions', path: '/gamification/missions' },
     ]
   },
   {
