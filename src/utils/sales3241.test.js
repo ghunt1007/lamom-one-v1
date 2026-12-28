@@ -33,3 +33,14 @@ describe('v1.0.3242 sales record phrasing', () => {
     expect(String(salesPhraseRewrite('โทรลูกค้าแล้ว 5 คน'))).not.toMatch(/^โทรแล้ว ลูกค้า/)
   })
 })
+
+describe('v1.0.3243 owner summary aliases', () => {
+  it('aliases', () => {
+    expect(salesAlias('สรุปสัปดาห์นี้')).toBe('สรุปยอดสัปดาห์นี้')
+    expect(salesAlias('รายงานประจำวัน')).toBe('สรุปวันนี้')
+    expect(salesAlias('เทียบปีที่แล้ว')).toBe('ยอดปีนี้เทียบปีที่แล้ว')
+    expect(salesAlias('ลูกค้ายกเลิกเดือนนี้')).toBe('ใครถอนจองเดือนนี้')
+    expect(salesAlias('ค่าคอมทีมรวม')).toBe('ค่าคอมรวมทั้งทีม')
+    expect(salesAlias('เงินเดือนทีมเดือนนี้')).toBe('เงินเดือนรวมเดือนนี้')
+  })
+})
