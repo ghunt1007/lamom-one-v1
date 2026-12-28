@@ -192,7 +192,6 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/pdi": [
   "pdi",
-  "vehicle_orders",
   "vehicles"
  ],
  "/service": [
@@ -1115,6 +1114,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/hr/skills": [
   "skill_definitions",
+  "staff",
   "staff_skills"
  ],
  "/comms/calls": [
@@ -1240,7 +1240,8 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/keys": [
   "keys",
-  "staff"
+  "staff",
+  "vehicles"
  ],
  "/crm/duplicates": [
   "customers"
@@ -1335,7 +1336,6 @@ export const PAGE_COLLECTIONS = {
   "roadside_cases"
  ],
  "/dms/stock-audit": [
-  "stock_audit",
   "stock_audits",
   "vehicles"
  ],

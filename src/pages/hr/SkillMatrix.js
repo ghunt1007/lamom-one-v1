@@ -1,254 +1,66 @@
 /**
- * Skill Matrix — ตารางทักษะพนักงาน
+ * ตารางทักษะ — พนักงานแต่ละคนทำอะไรได้ระดับไหน และทักษะไหนพึ่งคนเดียวอยู่
  * Route: /hr/skills
  */
-import { keepOpt } from '../../utils/keepOpt.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { showToast, on } from '../../core/store.js'
+import { listLive, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-import { escHtml as esc } from '../../utils/escape.js'
+import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { LEVELS, skillGrid } from '../../utils/skillGrid.js'
 
-const SKILL_LEVELS = {
-  0: { label: '—', color: 'var(--surface-2)', text: 'ยังไม่มี' },
-  1: { label: '1', color: '#ef444455', text: 'เริ่มต้น (ต้องมีพี่เลี้ยง)' },
-  2: { label: '2', color: '#f59e0b55', text: 'ทำได้ (มีคนตรวจ)' },
-  3: { label: '3', color: '#10b98155', text: 'ชำนาญ (ทำเองได้)' },
-  4: { label: '4', color: '#10b981', text: 'เชี่ยวชาญ (สอนคนอื่นได้)' },
-}
-
-const SKILL_CATEGORIES = ['ขาย', 'ช่าง', 'ทั่วไป']
+const CATS = ['ขาย', 'ช่าง', 'ทั่วไป']
 
 export default async function SkillMatrixPage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
-
-  let staff = []
-  let skills = []
-  let loading = true
-
-  async function loadData() {
-    loading = true
+  let staff = [], records = [], skills = [], dept = ''
+  async function load() {
+    const f = companyScopeFilters()
+    try { [staff, records, skills] = await Promise.all([listLive('staff', f, 'firstName', 'asc', 1000), listLive('staff_skills', f, 'name', 'asc', 1000), listLive('skill_definitions', [], 'order', 'asc', 300)]) } catch { showToast('โหลดข้อมูลไม่สำเร็จ', 'error') }
+    if (container.__routerGen === myGen) render()
+  }
+  const FORM = {
+    icon: '🧩', addText: 'เพิ่มทักษะ', editText: 'แก้ไขทักษะ', col: 'skill_definitions', nameOf: k => k.name,
+    fields: [{ key: 'name', label: 'ชื่อทักษะ', required: true, wide: true }, { key: 'category', label: 'หมวด', suggest: CATS }, { key: 'icon', label: 'ไอคอน' }],
+    toSave: (r, old) => ({ ...r, icon: r.icon || '🔹', ...(old ? {} : { order: Math.max(0, ...skills.map(s => s.order || 0)) + 1 }) }),
+  }
+  async function setLevel(p, k, n) {
+    const levels = { ...p.levels, [k.id]: n }
     try {
-      staff = (await listDocs('staff_skills', companyScopeFilters(), 'name', 'asc', 200)).filter(s => !s.deleted)
-      skills = (await listDocs('skill_definitions', [], 'order', 'asc', 200)).filter(sk => !sk.deleted)
-    } catch (e) { staff = []; skills = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
+      if (p.docId) await updateDocData('staff_skills', p.docId, { skills: levels, ...(p.staffId ? { staffId: p.staffId } : {}) })
+      else await createDoc('staff_skills', { staffId: p.staffId, name: p.name, role: p.role, skills: levels, companyId: myEffectiveCompanyId() })
+      await load()
+    } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+  }
+  function pick(p, k) {
+    const cur = Number(p.levels[k.id]) || 0
+    const { el, close } = openModal({ title: `${escHtml(k.icon || '🔹')} ${escHtml(k.name)}`, size: 'sm', body: `<b style="font-size:0.9rem">${escHtml(p.name)}</b><div style="display:grid;gap:8px;margin-top:12px">${LEVELS.map(([l, t, c], i) => `<button type="button" class="btn ${i === cur ? 'btn-primary' : 'btn-secondary'} sk-n" data-n="${i}" style="justify-content:flex-start;gap:10px;text-align:left"><span style="width:26px;height:26px;border-radius:7px;background:${c};display:inline-grid;place-items:center;font-weight:800;flex:none">${l}</span>${t}</button>`).join('')}</div>` })
+    el.querySelectorAll('.sk-n').forEach(b => b.addEventListener('click', () => { close(); if (+b.dataset.n !== cur) setLevel(p, k, +b.dataset.n) }))
   }
 
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    // Gap analysis: skills with no level-4 (no trainer) or avg < 2
-    const gaps = skills.filter(sk => {
-      const levels = staff.map(s => s.skills?.[sk.id]).filter(l => l > 0)
-      const hasExpert = levels.some(l => l === 4)
-      const avg = levels.length ? levels.reduce((a, l) => a + l, 0) / levels.length : 0
-      return !hasExpert || avg < 2
-    })
-    const expertCount = staff.flatMap(s => Object.values(s.skills || {})).filter(l => l === 4).length
-
+  function render() {
+    const g = skillGrid({ staff, records, skills }), depts = [...new Set(g.people.map(p => p.dept).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'th')), list = g.people.filter(p => !dept || p.dept === dept)
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🧩 Skill Matrix</div>
-            <div class="page-subtitle">ตารางทักษะ — หา gap วางแผนอบรม</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-secondary" id="add-staff-btn">+ เพิ่มพนักงาน</button>
-            <button class="btn btn-primary" id="add-skill-btn">+ เพิ่มทักษะ</button>
-          </div>
-        </div>
-        </section>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
-          ${kpi('👥 พนักงาน', staff.length + ' คน', 'primary')}
-          ${kpi('🏆 ระดับเชี่ยวชาญ', expertCount + ' ทักษะ', 'success')}
-          ${kpi('⚠️ ทักษะที่ขาด', gaps.length + ' ทักษะ', gaps.length > 0 ? 'danger' : 'success')}
-        </div>
-
-        ${gaps.length > 0 ? `
-          <div style="padding:10px 14px;background:var(--warning)11;border:1px solid var(--warning)33;border-radius:var(--radius);margin-bottom:12px;font-size:0.78rem">
-            ⚠️ <strong>ควรจัดอบรม:</strong> ${gaps.map(g => g.icon + ' ' + esc(g.name)).join(' · ')}
-          </div>
-        ` : ''}
-
-        <!-- Matrix -->
-        <div class="card" style="overflow:hidden;margin-bottom:14px">
-          <div style="overflow-x:auto">
-            <table style="width:100%;border-collapse:collapse;min-width:${680 + skills.length * 10}px">
-              <thead>
-                <tr style="border-bottom:1px solid var(--border);font-size:0.7rem;color:var(--text-muted)">
-                  <th style="padding:8px 14px;text-align:left">พนักงาน</th>
-                  ${skills.map(sk => `<th style="padding:8px 4px;text-align:center" title="${esc(sk.name)}">
-                    <div>${sk.icon || '🔹'}</div>
-                    <div style="font-size:0.58rem">${esc(sk.name.length > 10 ? sk.name.slice(0,10)+'…' : sk.name)}</div>
-                    <div style="margin-top:3px;display:flex;gap:3px;justify-content:center">
-                      <button class="skill-edit-btn" data-id="${sk.id}" title="แก้ไขทักษะ" style="font-size:0.6rem;border:none;background:none;cursor:pointer;padding:1px">✏️</button>
-                      <button class="skill-del-btn" data-id="${sk.id}" title="ลบทักษะ" style="font-size:0.6rem;border:none;background:none;cursor:pointer;padding:1px">🗑</button>
-                    </div>
-                  </th>`).join('')}
-                </tr>
-              </thead>
-              <tbody>
-                ${staff.map(s => `
-                  <tr style="border-bottom:1px solid var(--border)">
-                    <td style="padding:8px 14px">
-                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-                        <div>
-                          <div style="font-weight:600;font-size:0.8rem">${esc(s.name)}</div>
-                          <div style="font-size:0.63rem;color:var(--text-muted)">${esc(s.role)}</div>
-                        </div>
-                        <button class="staff-del-btn" data-id="${s.id}" title="ลบพนักงานออกจากตาราง" style="font-size:0.65rem;border:none;background:none;cursor:pointer;padding:1px;flex-shrink:0">🗑</button>
-                      </div>
-                    </td>
-                    ${skills.map(sk => {
-                      const lv = s.skills?.[sk.id] || 0
-                      const sl = SKILL_LEVELS[lv]
-                      return `<td style="padding:6px 4px;text-align:center">
-                        <button class="cell-btn" data-sid="${s.id}" data-skill="${sk.id}" title="${sl.text}" style="width:32px;height:32px;border-radius:6px;border:1px solid var(--border);background:${sl.color};color:var(--text);font-weight:800;font-size:0.78rem;cursor:pointer">${sl.label}</button>
-                      </td>`
-                    }).join('')}
-                  </tr>
-                `).join('')}
-                ${!staff.length ? `<tr><td colspan="${skills.length + 1}" style="padding:24px;text-align:center;color:var(--text-muted)">ยังไม่มีข้อมูลพนักงาน</td></tr>` : ''}
-              </tbody>
-            </table>
-          </div>
-          ${!skills.length ? `<div style="padding:24px;text-align:center;color:var(--text-muted)">ยังไม่มีทักษะที่ติดตาม — กด "+ เพิ่มทักษะ"</div>` : ''}
-        </div>
-
-        <!-- Legend -->
-        <div class="card" style="padding:12px 14px">
-          <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">📖 ระดับทักษะ (คลิกช่องเพื่อปรับ)</div>
-          <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:0.72rem">
-            ${Object.entries(SKILL_LEVELS).map(([k, v]) => `
-              <div style="display:flex;align-items:center;gap:6px">
-                <div style="width:22px;height:22px;border-radius:5px;background:${v.color};border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:0.68rem">${v.label}</div>
-                <span style="color:var(--text-muted)">${v.text}</span>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      </div>
-    `
-
-    container.querySelectorAll('.cell-btn').forEach(b => b.addEventListener('click', async () => {
-      const s = staff.find(x => x.id === b.dataset.sid)
-      if (!s) return
-      const cur = s.skills?.[b.dataset.skill] || 0
-      const next = (cur + 1) % 5
-      s.skills = { ...(s.skills || {}), [b.dataset.skill]: next }
-      renderPage()
-      try {
-        await updateDocData('staff_skills', s.id, { skills: s.skills })
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
-
-    document.getElementById('add-staff-btn')?.addEventListener('click', () => openStaffModal())
-    container.querySelectorAll('.staff-del-btn').forEach(b => b.addEventListener('click', async e => {
-      e.stopPropagation()
-      const s = staff.find(x => x.id === b.dataset.id)
-      if (!s) return
-      const ok = await confirmDialog({ title: '🗑 ลบพนักงาน', message: `ลบ "${esc(s.name)}" ออกจาก Skill Matrix? (ไม่ใช่การลบพนักงานออกจากระบบ HR จริง)`, confirmText: 'ลบ', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('staff_skills', s.id)
-        showToast('🗑 ลบพนักงานออกจากตารางแล้ว', 'warning')
-        await loadData()
-      } catch (err) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
-    document.getElementById('add-skill-btn')?.addEventListener('click', () => openSkillModal(null))
-    container.querySelectorAll('.skill-edit-btn').forEach(b => b.addEventListener('click', e => {
-      e.stopPropagation()
-      const sk = skills.find(x => x.id === b.dataset.id); if (sk) openSkillModal(sk)
-    }))
-    container.querySelectorAll('.skill-del-btn').forEach(b => b.addEventListener('click', async e => {
-      e.stopPropagation()
-      const sk = skills.find(x => x.id === b.dataset.id)
-      if (!sk) return
-      const ok = await confirmDialog({ title: '🗑 ลบทักษะ', message: `ลบทักษะ "${esc(sk.name)}" ออกจาก Skill Matrix? (คะแนนทักษะเดิมของพนักงานจะยังคงอยู่ในระบบแต่จะไม่แสดงผลอีก)`, confirmText: 'ลบ', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('skill_definitions', sk.id)
-        showToast('🗑 ลบทักษะแล้ว', 'warning')
-        await loadData()
-      } catch (err) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
+        <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">🧩 ตารางทักษะ</div><div class="page-subtitle">แตะช่องเพื่อให้ระดับ รายชื่อมาจากทะเบียนพนักงาน</div></div><div class="page-actions"><button class="btn btn-primary" id="sk-add">+ เพิ่มทักษะ</button></div></div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">${kpi('👥 พนักงาน', g.people.filter(p => !p.old).length + ' คน', 'primary')}${kpi('🏆 สอนคนอื่นได้', g.cols.reduce((a, c) => a + c.teach, 0) + ' ช่อง', 'success')}${kpi('⚠️ พึ่งคนเดียว', g.risk.length + ' ทักษะ', g.risk.length ? 'danger' : 'success')}</div>
+        ${g.risk.length ? `<div class="card" style="padding:12px 15px;margin-bottom:12px;--tone:var(--warning);font-size:0.86rem">⚠️ <b>ควรฝึกเพิ่ม</b> มีคนทำเองได้ไม่ถึง 2 คน: ${g.risk.map(c => `${escHtml(c.name)} (${c.solo})`).join(' · ')}</div>` : ''}
+        ${depts.length > 1 ? `<select class="input" id="sk-dept" aria-label="แผนก" style="width:auto;max-width:100%;margin-bottom:12px"><option value="">ทุกแผนก</option>${depts.map(d => `<option ${d === dept ? 'selected' : ''}>${escHtml(d)}</option>`).join('')}</select>` : ''}
+        ${g.cols.length && g.people.length ? `<div class="card" style="overflow-x:auto;padding:0"><table class="sk-t" style="border-collapse:separate;border-spacing:0;min-width:100%;font-size:0.84rem"><thead><tr><th style="position:sticky;left:0;z-index:2;background:var(--bg-2,var(--surface));padding:10px 14px;text-align:left;min-width:130px">พนักงาน</th>${g.cols.map(c => `<th style="padding:8px 6px;min-width:86px;text-align:center;vertical-align:bottom"><button type="button" class="sk-e" data-id="${escHtml(c.id)}" title="แก้ไขทักษะ" style="border:0;background:none;color:inherit;font:inherit;font-size:0.78rem;cursor:pointer;line-height:1.35"><span style="font-size:1.1rem">${escHtml(c.icon || '🔹')}</span><br>${escHtml(c.name)}</button></th>`).join('')}</tr></thead>
+          <tbody>${list.map(p => `<tr><td style="position:sticky;left:0;z-index:1;background:var(--bg-2,var(--surface));padding:9px 14px;border-top:1px solid var(--border)"><b>${escHtml(p.name)}</b><div style="font-size:0.75rem;color:var(--${p.old ? 'warning' : 'text-muted'})">${p.old ? 'ไม่อยู่ในทะเบียนพนักงาน' : escHtml(p.role)}</div>${p.old ? `<button class="btn btn-xs btn-ghost sk-d" data-d="${escHtml(p.docId)}" style="color:var(--danger);padding:2px 0">ลบแถว</button>` : ''}</td>${g.cols.map(c => { const n = Number(p.levels[c.id]) || 0, [l, t, bg] = LEVELS[n] || LEVELS[0]; return `<td style="padding:6px;text-align:center;border-top:1px solid var(--border)"><button type="button" class="sk-c" data-p="${g.people.indexOf(p)}" data-k="${escHtml(c.id)}" aria-label="${escHtml(`${p.name} ${c.name}: ${t}`)}" style="width:40px;height:40px;border-radius:10px;border:1px solid var(--border);background:${bg};color:var(--text);font-weight:800;font-size:0.95rem;cursor:pointer">${l}</button></td>` }).join('')}</tr>`).join('')}</tbody></table></div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:0.78rem;color:var(--text-muted)">${LEVELS.slice(1).map(([l, t, c]) => `<span style="display:flex;align-items:center;gap:6px"><span style="width:22px;height:22px;border-radius:6px;background:${c};display:grid;place-items:center;font-weight:800;color:var(--text)">${l}</span>${t}</span>`).join('')}</div>`
+          : `<div class="empty-state"><div class="empty-icon">🧩</div><div class="empty-title">${g.people.length ? 'ยังไม่มีทักษะที่จะให้ระดับ' : 'ยังไม่มีพนักงานในทะเบียน'}</div>${g.people.length ? '<div class="empty-desc">เริ่มจากงานที่ถ้าคนทำลาแล้วสะดุด เช่น เช็คระยะ ยื่นไฟแนนซ์ ส่งมอบรถ</div>' : '<a class="btn btn-primary" href="/hr/staff">เพิ่มพนักงาน</a>'}</div>`}
+      </div>`
+    container.querySelector('#sk-add').addEventListener('click', () => openRecord(FORM, null, { rows: skills, reload: load }))
+    container.querySelector('#sk-dept')?.addEventListener('change', e => { dept = e.target.value; render() })
+    container.querySelectorAll('.sk-e').forEach(b => b.addEventListener('click', () => openRecord(FORM, skills.find(k => k.id === b.dataset.id), { rows: skills, reload: load })))
+    container.querySelectorAll('.sk-c').forEach(b => b.addEventListener('click', () => pick(g.people[+b.dataset.p], skills.find(k => k.id === b.dataset.k))))
+    container.querySelectorAll('.sk-d').forEach(b => b.addEventListener('click', async () => { if (!await confirmDialog({ title: 'ลบแถว', message: 'ลบแถวนี้ออกจากตารางทักษะ?', confirmText: 'ลบ', danger: true })) return; try { await softDelete('staff_skills', b.dataset.d); await load() } catch { showToast('ลบไม่สำเร็จ', 'error') } }))
   }
-
-  function openSkillModal(existing) {
-    const isEdit = !!existing
-    openModal({
-      title: isEdit ? `✏️ แก้ไขทักษะ: ${esc(existing.name)}` : '+ เพิ่มทักษะใหม่',
-      size: 'sm',
-      body: `
-        <div style="display:grid;gap:10px">
-          <div class="input-group"><label class="input-label">ชื่อทักษะ *</label><input class="input" id="sk-name" value="${esc(existing?.name || '')}"></div>
-          <div class="input-group"><label class="input-label">ไอคอน (emoji)</label><input class="input" id="sk-icon" value="${esc(existing?.icon || '🔹')}" maxlength="4"></div>
-          <div class="input-group"><label class="input-label">หมวดหมู่</label>
-            <select class="input" id="sk-cat">${keepOpt(existing?.category, SKILL_CATEGORIES, existing)}${SKILL_CATEGORIES.map(c => `<option ${existing?.category===c?'selected':''}>${c}</option>`).join('')}</select>
-          </div>
-        </div>
-      `,
-      confirmText: '💾 บันทึก',
-      async onConfirm() {
-        const name = document.getElementById('sk-name')?.value?.trim()
-        if (!name) { showToast('❗ กรุณากรอกชื่อทักษะ', 'error'); return false }
-        const fields = {
-          name,
-          icon: document.getElementById('sk-icon')?.value?.trim() || '🔹',
-          category: document.getElementById('sk-cat')?.value || SKILL_CATEGORIES[0],
-        }
-        try {
-          if (isEdit) {
-            await updateDocData('skill_definitions', existing.id, fields)
-          } else {
-            await createDoc('skill_definitions', { ...fields, order: skills.length ? Math.max(...skills.map(s => s.order || 0)) + 1 : 1 })
-          }
-          showToast(isEdit ? '✅ แก้ไขทักษะแล้ว!' : '✅ เพิ่มทักษะแล้ว!', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  // เดิม 'staff_skills' อ่าน/แก้ไขคะแนนทักษะได้เท่านั้น ไม่มีทางเพิ่มพนักงานเข้าตารางเลยจากในแอป — ถ้ายังไม่มี
-  // ข้อมูลมาก่อน หน้านี้จะแสดง "ยังไม่มีข้อมูลพนักงาน" ตลอดไปโดยไม่มีทางแก้ไขได้เลย
-  function openStaffModal() {
-    openModal({
-      title: '+ เพิ่มพนักงานในตาราง',
-      size: 'sm',
-      body: `
-        <div style="display:grid;gap:10px">
-          <div class="input-group"><label class="input-label">ชื่อพนักงาน *</label><input class="input" id="ns-name"></div>
-          <div class="input-group"><label class="input-label">ตำแหน่ง/แผนก</label><input class="input" id="ns-role" placeholder="เช่น ช่างระดับ 2, เซลส์"></div>
-        </div>
-      `,
-      confirmText: '💾 บันทึก',
-      async onConfirm() {
-        const name = document.getElementById('ns-name')?.value?.trim()
-        if (!name) { showToast('❗ กรุณากรอกชื่อพนักงาน', 'error'); return false }
-        try {
-          await createDoc('staff_skills', {
-            name,
-            role: document.getElementById('ns-role')?.value?.trim() || '',
-            skills: {},
-            companyId: myEffectiveCompanyId(),
-          })
-          showToast('✅ เพิ่มพนักงานในตารางแล้ว!', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  await loadData()
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  await load()
+  const off = on('activeCompanyFilter', load)
+  return () => off()
 }
-

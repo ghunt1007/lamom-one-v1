@@ -22,6 +22,7 @@ async function notifySalesTeam(title, body, link) {
 
 
 function bucket(days) {
+  if (days == null) return { key: 'none', label: 'ยังไม่ใส่วันรับรถ', color: 'var(--text-muted)' }
   if (days <= 30) return { key: 'fresh', label: '0-30 วัน', color: 'var(--success)' }
   if (days <= 60) return { key: 'ok', label: '31-60 วัน', color: 'var(--primary)' }
   if (days <= 90) return { key: 'warn', label: '61-90 วัน', color: 'var(--warning)' }
@@ -49,9 +50,7 @@ export default async function VehicleAgingPage(container) {
         model: `${d.brand || ''} ${d.model || ''}`.trim(),
         color: d.color || '',
         cost: d.cost || 0,
-        // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
-        // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-        arrived: d.arrivedAt || todayBangkok(),
+        arrived: d.arrivedAt || '', // ไม่มีวันรับรถ = ไม่ทราบอายุ (เดิมถือว่าเพิ่งรับวันนี้ จึงไม่เคยถูกเตือน)
         promoDisc: d.promoDisc || 0,
         campaign: d.campaign || '',
         pushed: d.pushed || false,
@@ -67,11 +66,12 @@ export default async function VehicleAgingPage(container) {
       return
     }
     const rows = stock.map(s => {
-      const days = stockAgeDays(s.arrived, todayBangkok()) ?? 0
-      return { ...s, days, b: bucket(days), carry: rate == null || !s.cost ? null : Math.round(s.cost * rate / 36500 * days) }
-    }).sort((a, b) => b.days - a.days)
+      const days = stockAgeDays(s.arrived, todayBangkok())
+      return { ...s, days, b: bucket(days), carry: rate == null || !s.cost || days == null ? null : Math.round(s.cost * rate / 36500 * days) }
+    }).sort((a, b) => (b.days ?? -1) - (a.days ?? -1))
+    const noDate = rows.filter(r => r.days == null).length
 
-    const totalCarry = rows.reduce((s, r) => s + r.carry, 0)
+    const totalCarry = rows.reduce((s, r) => s + (r.carry || 0), 0)
     const aged = rows.filter(r => r.days > 90)
     const buckets = ['fresh', 'ok', 'warn', 'aged'].map(k => ({
       k, items: rows.filter(r => r.b.key === k), color: rows.find(r => r.b.key === k)?.b.color || 'var(--border)',
@@ -84,7 +84,7 @@ export default async function VehicleAgingPage(container) {
       <div class="page-header">
         <div>
           <div class="page-title">⏳ รถค้างสต็อก</div>
-          <div class="page-subtitle">รถค้างสต็อก ${rows.length} คัน · ติดตามต้นทุนจม + เร่งระบาย</div>
+          <div class="page-subtitle">รถค้างสต็อก ${rows.length} คัน · ติดตามต้นทุนจมและเร่งระบาย${noDate ? ` · <a href="/dms/stock">ยังไม่ใส่วันรับรถ ${noDate} คัน</a>` : ''}</div>
         </div>
         <div class="page-actions"><button class="btn btn-primary" id="push-btn">📣 ส่งรายการเร่งขายให้เซลส์</button></div>
       </div>
@@ -118,7 +118,7 @@ export default async function VehicleAgingPage(container) {
                 <td style="padding:9px 12px;font-family:monospace">${escHtml(r.vin)}</td>
                 <td>${escHtml(r.model)}${colorLabel(r.color) ? `<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(colorLabel(r.color))}</div>` : ''}</td>
                 <td style="text-align:right">${r.cost ? formatCurrency(r.cost) : '-'}</td>
-                <td style="text-align:center;font-weight:700;color:${r.b.color}">${r.days} วัน</td>
+                <td style="text-align:center;font-weight:700;color:${r.b.color}">${r.days == null ? '—' : `${r.days} วัน`}</td>
                 <td style="text-align:center"><span style="font-size:0.66rem;background:color-mix(in srgb, ${r.b.color} var(--solid-mix), #000);color:#fff;padding:2px 8px;border-radius:10px">${r.b.label}</span></td>
                 <td style="text-align:right;color:var(--danger)">${r.carry == null ? '-' : formatCurrency(r.carry)}</td>
                 <td style="text-align:right;padding-right:12px">${r.days>60?`<button class="btn btn-xs btn-secondary promo-btn" data-id="${escHtml(r.id)}" data-vin="${escHtml(r.vin)}" data-model="${escHtml(r.model)}">🎁 จัดโปร</button>`:''}</td>
