@@ -24,3 +24,12 @@ describe('v1.0.3241 phrasing', () => {
     expect(howtoText('pwreset')).toContain('ลืมรหัสผ่าน')
   })
 })
+
+describe('v1.0.3242 sales record phrasing', () => {
+  it('rewrites', () => {
+    expect(salesPhraseRewrite('โทรมาลีแล้ว ยังไม่ตัดสินใจ')).toBe('โทรแล้ว มาลี ยังไม่ตัดสินใจ')
+    expect(salesPhraseRewrite('มาลีมาทดลองขับแล้ว ชอบมาก')).toBe('มาลีทดลองขับแล้ว ชอบมาก')
+    expect(salesPhraseRewrite('มาลีโอเคแล้ว นัดเซ็นสัญญาศุกร์นี้')).toBe('นัดมาลี เซ็นสัญญาศุกร์นี้')
+    expect(String(salesPhraseRewrite('โทรลูกค้าแล้ว 5 คน'))).not.toMatch(/^โทรแล้ว ลูกค้า/)
+  })
+})
