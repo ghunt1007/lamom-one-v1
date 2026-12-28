@@ -1227,6 +1227,7 @@ export const PAGE_COLLECTIONS = {
   "consignments"
  ],
  "/dms/aging": [
+  "floor_plan",
   "notifications",
   "stock",
   "users",
@@ -1245,7 +1246,12 @@ export const PAGE_COLLECTIONS = {
  "/finance/deposit": [
   "deposits"
  ],
- "/finance/breakeven": [],
+ "/finance/breakeven": [
+  "expense_claims",
+  "job_cards",
+  "payroll_records",
+  "petty_cash"
+ ],
  "/hr/disciplinary": [
   "disciplinary_records",
   "staff"

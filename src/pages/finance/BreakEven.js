@@ -1,233 +1,84 @@
-import { formatCurrency } from '../../utils/format.js'
+/**
+ * จุดคุ้มทุน — Route: /finance/breakeven
+ * (v1.0.3270) ตั้งต้นจากค่าใช้จ่าย กำไรต่อคัน และยอดขายจริงในระบบ แก้ลองได้ · เดิมเริ่มจากตัวเลขสมมติ
+ */
+import { formatCurrency, monthBangkok, todayBangkok, formatDate } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { confirmDialog } from '../../utils/modal.js'
-import { escHtml, escHtml as __escA } from '../../utils/escape.js'
-import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
+import { getSoldData, listDocs, listLive } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
+import { escHtml } from '../../utils/escape.js'
+import { breakEvenFacts, breakEven } from '../../utils/breakEven.js'
 
-const STORAGE_KEY = 'lamom-breakeven'
+const KEY = 'lamom-breakeven-v2' // ชุดเดิม (lamom-breakeven) มีตัวเลขตัวอย่างปนอยู่ จึงไม่อ่านต่อ
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {} } catch { return {} } }
+const FIELDS = [['fixed', 'ค่าใช้จ่ายคงที่ต่อเดือน (บาท)'], ['gross', 'กำไรขั้นต้นต่อคัน (บาท)'], ['service', 'กำไรจากศูนย์บริการต่อเดือน (บาท)'], ['actual', 'ขายเดือนนี้ (คัน)']]
 
-function loadState() {
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') } catch { return {} }
-}
-function saveState(s) { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)) }
-
-export default function BreakEvenPage(container) {
+export default async function BreakEvenPage(container) {
   const myGen = container.__routerGen
-  const saved = loadState()
-  let fixedCost    = saved.fixedCost    ?? 1200000
-  let grossPerCar  = saved.grossPerCar  ?? 45000
-  let serviceMonth = saved.serviceMonth ?? 250000
-  let actualSales  = saved.actualSales  ?? 28
-  let scenarios    = saved.scenarios    || []
-
-  function calc() {
-    const contrib = Math.max(0, fixedCost - serviceMonth)
-    const beUnits = grossPerCar > 0 ? Math.ceil(contrib / grossPerCar) : 0
-    const profitNow = actualSales * grossPerCar + serviceMonth - fixedCost
-    const pct = beUnits > 0 ? Math.min(100, Math.round(actualSales / beUnits * 100)) : 100
-    const mos = actualSales > 0 ? Math.round((actualSales - beUnits) / actualSales * 100) : 0
-    return { beUnits, profitNow, pct, mos, passed: actualSales >= beUnits }
+  container.innerHTML = '<div class="page-content"><div class="skeleton" style="height:120px;border-radius:12px"></div></div>'
+  const months = [-3, -2, -1].map(i => monthBangkok(i)), scope = companyScopeFilters()
+  const [sold, claims, petty, pay, jobs] = await Promise.all([
+    getSoldData().catch(() => []), listLive('expense_claims', scope, 'date', 'desc', 2000).catch(() => []), listDocs('petty_cash', scope, 'time', 'desc', 2000).catch(() => []),
+    listDocs('payroll_records', [['month', '>=', months[0]], ['month', '<=', months[2]]], 'month', 'asc', 2000).catch(() => []), listDocs('job_cards', scope, 'createdAt', 'desc', 2000).catch(() => []),
+  ])
+  if (container.__routerGen !== myGen) return
+  const f = breakEvenFacts({ sold, claims, petty, pay, jobs, months, ym: monthBangkok() })
+  const SRC = {
+    fixed: f.fixed == null ? 'ยังไม่มีค่าใช้จ่ายในระบบ 3 เดือนล่าสุด ใส่เองได้' : `เฉลี่ยจาก ${f.fixedMonths} เดือนล่าสุดที่มีข้อมูล${f.noPayroll ? ' ยังไม่รวมเงินเดือน' : ''} ค่าเช่าหรือรายจ่ายที่ไม่ได้บันทึกให้บวกเพิ่มเอง`,
+    gross: f.gross == null ? 'ยังไม่มีคันที่กรอกต้นทุน ใส่เองได้' : `เฉลี่ยจาก ${f.grossN} คันที่กรอกต้นทุนแล้ว`,
+    service: f.service == null ? 'ยังไม่มีงานซ่อมที่ปิดใน 3 เดือนล่าสุด' : `ค่าแรง + กำไรอะไหล่ เฉลี่ย ${f.serviceMonths} เดือน`,
+    actual: 'นับจากเดือนที่ตัดตัวเลข',
   }
+  const saved = load(), mine = { ...(saved.mine || {}) } // mine = ค่าที่ผู้ใช้แก้เอง
+  let scenarios = saved.scenarios || []
+  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ mine, scenarios })) } catch { /* เก็บไม่ได้ก็ยังใช้หน้าได้ */ } }
+  const cur = () => Object.fromEntries(FIELDS.map(([k]) => [k, mine[k] ?? f[k]]))
+  const money = v => `<span style="color:var(--${v >= 0 ? 'success' : 'danger'})">${v > 0 ? '+' : ''}${formatCurrency(v)}</span>`
 
-  function saveScenario() {
-    const name = `สถานการณ์ ${scenarios.length + 1} (${fmtDMY(new Date())})`
-    const { beUnits, profitNow } = calc()
-    scenarios.push({ name, fixedCost, grossPerCar, serviceMonth, actualSales, beUnits, profitNow, id: Date.now() })
-    if (scenarios.length > 4) scenarios = scenarios.slice(-4)
-    saveState({ fixedCost, grossPerCar, serviceMonth, actualSales, scenarios })
-    showToast(`💾 บันทึก "${name}" แล้ว`, 'success')
-    render()
+  function results() {
+    const v = cur(), r = breakEven(v), n = Number(v.actual) || 0
+    if (r.units == null) return `<div class="card empty-state" style="padding:32px"><div class="empty-icon">⚖️</div><div class="empty-title">ใส่${v.fixed == null ? 'ค่าใช้จ่ายคงที่' : ''}${v.fixed == null && !(v.gross > 0) ? 'และ' : ''}${!(v.gross > 0) ? 'กำไรต่อคัน' : ''}ก่อน</div><div class="empty-desc">แล้วระบบจะบอกว่าต้องขายกี่คันถึงคุ้มทุน</div></div>`
+    const ok = n >= r.units, pct = r.units ? Math.min(100, Math.round(n / r.units * 100)) : 100
+    return `<div class="card" style="padding:22px;text-align:center;--tone:var(--${ok ? 'success' : 'warning'})">
+        <div style="font-size:0.85rem;color:var(--text-muted)">ต้องขายเดือนละ</div><div style="font-size:3rem;font-weight:900;color:var(--primary);line-height:1.1">${r.units}</div><div style="color:var(--text-muted)">คัน ถึงคุ้มทุน</div>
+        <div style="height:12px;background:var(--surface-2);border-radius:6px;overflow:hidden;margin:16px 0 8px"><div style="height:100%;width:${pct}%;background:var(--${ok ? 'success' : 'warning'})"></div></div>
+        <div style="font-weight:700">${ok ? `✅ ขายแล้ว ${n} คัน เกินมา ${n - r.units} คัน` : `ขายแล้ว ${n} คัน ขาดอีก ${r.units - n} คัน`}</div>
+        <div style="margin-top:8px;font-size:0.9rem">กำไรเดือนนี้ตามค่าที่ใส่ <b>${money(r.profit)}</b></div></div>
+      <div class="card" style="padding:14px"><div style="font-weight:700;margin-bottom:6px">ถ้าค่าใช้จ่ายเปลี่ยน</div>
+        ${[-20, -10, 10, 20].map(p => { const fx = Math.round(v.fixed * (1 + p / 100)), x = breakEven({ ...v, fixed: fx }); return `<div class="est-row" style="flex-wrap:nowrap;font-size:0.88rem"><span style="flex:1">${p > 0 ? 'เพิ่ม' : 'ลด'} ${Math.abs(p)}% <small style="color:var(--text-muted)">${formatCurrency(fx)}</small></span><span>${x.units} คัน</span><span style="min-width:96px;text-align:right">${money(x.profit)}</span></div>` }).join('')}</div>`
   }
+  function scenHtml() {
+    return scenarios.length ? `<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;align-items:center"><b>📌 ที่บันทึกไว้เทียบ</b><button class="btn btn-xs btn-ghost" id="be-clear">ล้าง</button></div>
+      ${scenarios.map(s => `<div class="est-row" style="flex-wrap:nowrap;font-size:0.88rem"><span style="flex:1">${escHtml(s.name)}</span><span>คุ้มทุน ${s.units} คัน</span><span style="min-width:96px;text-align:right">${money(s.profit)}</span></div>`).join('')}</div>` : ''
+  }
+  function draw() { container.querySelector('#be-out').innerHTML = results() + scenHtml(); container.querySelector('#be-clear')?.addEventListener('click', async () => {
+    if (!await confirmDialog({ title: 'ล้างรายการเทียบ', message: 'ลบที่บันทึกไว้ทั้งหมด?', confirmText: 'ล้าง', danger: true })) return
+    scenarios = []; persist(); draw()
+  }) }
+  const srcText = k => mine[k] != null ? `แก้เอง${f[k] != null ? ` · ในระบบ ${k === 'actual' ? f[k] + ' คัน' : formatCurrency(f[k])}` : ''}` : SRC[k]
 
-  function render() {
-    const { beUnits, profitNow, pct, mos, passed } = calc()
-    const annualProfit = profitNow * 12
-    const annualRevProj = (actualSales * 12) * grossPerCar
-
-    // Sensitivity rows ±10% and ±20% costs
-    const sensRows = [-20,-10,0,10,20].map(p => {
-      const fc = Math.round(fixedCost * (1 + p/100))
-      const contrib = Math.max(0, fc - serviceMonth)
-      const be = grossPerCar > 0 ? Math.ceil(contrib / grossPerCar) : 0
-      const profit = actualSales * grossPerCar + serviceMonth - fc
-      return { p, be, profit, ok: actualSales >= be }
-    })
-
-    container.innerHTML = `
-      <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">⚖️ Break-even Calculator</div>
-            <div class="page-subtitle">คำนวณจุดคุ้มทุน — ต้องขายกี่คัน/เดือนถึงเท่าทุน</div>
-          </div>
-          <div class="page-actions" style="gap:6px">
-            <button class="btn btn-secondary btn-sm" id="save-scenario">📌 บันทึกสถานการณ์</button>
-            <button class="btn btn-primary btn-sm" id="save-btn">💾 บันทึกค่า</button>
-          </div>
-        </div>
-        </section>
-
-        <div style="display:grid;grid-template-columns:320px 1fr;gap:14px">
-          <!-- Sliders -->
-          <div style="display:flex;flex-direction:column;gap:12px">
-            <div class="card" style="padding:16px">
-              <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:14px">⚙️ สมมติฐาน (ต่อเดือน)</div>
-              ${sl('fixed','ค่าใช้จ่ายคงที่',fixedCost,300000,3000000,50000,formatCurrency(fixedCost))}
-              ${sl('gross','กำไรขั้นต้น/คัน',grossPerCar,10000,150000,5000,formatCurrency(grossPerCar))}
-              ${sl('service','กำไรบริการ/เดือน',serviceMonth,0,1000000,25000,formatCurrency(serviceMonth))}
-              ${sl('actual','ยอดขายจริงเดือนนี้',actualSales,0,100,1,actualSales+' คัน')}
-            </div>
-
-            <!-- Annual projection -->
-            <div class="card" style="padding:14px;--tone:var(--accent)">
-              <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">📅 ประมาณการรายปี</div>
-              <div style="font-size:0.8rem;display:flex;flex-direction:column;gap:5px">
-                <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">คาดยอดขาย/ปี</span><strong>${actualSales*12} คัน</strong></div>
-                <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">กำไรขั้นต้น/ปี</span><strong style="color:var(--accent)">${formatCurrency(annualRevProj)}</strong></div>
-                <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:5px"><span style="color:var(--text-muted)">กำไรสุทธิ/ปี</span><strong style="color:${annualProfit>=0?'var(--success)':'var(--danger)'}">${profitNow>=0?'+':''}${formatCurrency(annualProfit)}</strong></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Results column -->
-          <div style="display:flex;flex-direction:column;gap:12px">
-            <!-- Big result -->
-            <div class="card" style="padding:22px;text-align:center;border:2px solid ${passed?'var(--success)':'var(--warning)'}">
-              <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">🎯 จุดคุ้มทุน</div>
-              <div style="font-size:3rem;font-weight:900;color:var(--primary);line-height:1">${beUnits}</div>
-              <div style="font-size:1rem;color:var(--text-muted);margin-bottom:8px">คัน/เดือน</div>
-              <div style="font-size:0.75rem;color:var(--text-muted)">ค่าใช้จ่ายคงที่สุทธิ ${formatCurrency(Math.max(0,fixedCost-serviceMonth))} ÷ กำไร/คัน ${formatCurrency(grossPerCar)}</div>
-            </div>
-
-            <!-- Progress + KPIs -->
-            <div class="card" style="padding:14px">
-              <div style="display:flex;justify-content:space-between;font-size:0.76rem;margin-bottom:6px">
-                <span style="color:var(--text-muted)">ความคืบหน้าสู่จุดคุ้มทุน</span>
-                <strong style="color:${passed?'var(--success)':'var(--warning)'}">${actualSales}/${beUnits} คัน (${pct}%)</strong>
-              </div>
-              <div style="height:14px;background:var(--surface-2);border-radius:7px;overflow:hidden;margin-bottom:12px">
-                <div style="height:100%;width:${pct}%;background:${passed?'var(--success)':'var(--warning)'};transition:width .3s;border-radius:7px"></div>
-              </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-                <div style="text-align:center;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm)">
-                  <div style="font-size:0.68rem;color:var(--text-muted)">กำไร/ขาดทุน</div>
-                  <div style="font-size:1.05rem;font-weight:900;color:${profitNow>=0?'var(--success)':'var(--danger)'}">${profitNow>=0?'+':''}${formatCurrency(profitNow)}</div>
-                </div>
-                <div style="text-align:center;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm)">
-                  <div style="font-size:0.68rem;color:var(--text-muted)">Margin of Safety</div>
-                  <div style="font-size:1.05rem;font-weight:900;color:${mos>=0?'var(--primary)':'var(--danger)'}">${mos}%</div>
-                </div>
-                <div style="text-align:center;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm)">
-                  <div style="font-size:0.68rem;color:var(--text-muted)">เกิน BE</div>
-                  <div style="font-size:1.05rem;font-weight:900;color:${passed?'var(--success)':'var(--warning)'}">${actualSales-beUnits} คัน</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Sensitivity table -->
-            <div class="card" style="padding:14px">
-              <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">📉 Sensitivity — ถ้าค่าใช้จ่ายเปลี่ยน</div>
-              <div class="table-wrap">
-                <table style="font-size:0.76rem">
-                  <thead><tr>
-                    <th>เปลี่ยนแปลง</th><th>ค่าใช้จ่าย</th><th>BE (คัน)</th><th>กำไร/ขาดทุน</th><th></th>
-                  </tr></thead>
-                  <tbody>
-                    ${sensRows.map(r => `
-                      <tr style="${r.p===0?'font-weight:700;background:var(--surface-2)':''}">
-                        <td style="color:${r.p>0?'var(--danger)':r.p<0?'var(--success)':'var(--text-muted)'}">${r.p===0?'ปัจจุบัน':r.p>0?'+'+r.p+'%':r.p+'%'}</td>
-                        <td>${formatCurrency(r.p===0?fixedCost:Math.round(fixedCost*(1+r.p/100)))}</td>
-                        <td style="font-weight:700;color:var(--primary)">${r.be}</td>
-                        <td style="color:${r.profit>=0?'var(--success)':'var(--danger)'}">${r.profit>=0?'+':''}${formatCurrency(r.profit)}</td>
-                        <td>${r.ok?'✅':'⚠️'}</td>
-                      </tr>
-                    `).join('')}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <!-- Saved scenarios -->
-            ${scenarios.length ? `
-            <div class="card" style="padding:14px">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted)">📌 สถานการณ์ที่บันทึกไว้</div>
-                <button class="btn btn-xs btn-danger" id="clear-scenarios">ล้าง</button>
-              </div>
-              <div class="table-wrap">
-                <table style="font-size:0.74rem">
-                  <thead><tr><th>ชื่อ</th><th>BE (คัน)</th><th>ยอดขาย</th><th>กำไร</th></tr></thead>
-                  <tbody>
-                    ${scenarios.map(s => `<tr>
-                      <td>${escHtml(s.name)}</td>
-                      <td style="font-weight:700;color:var(--primary)">${s.beUnits}</td>
-                      <td>${s.actualSales}</td>
-                      <td style="color:${s.profitNow>=0?'var(--success)':'var(--danger)'}">${s.profitNow>=0?'+':''}${formatCurrency(s.profitNow)}</td>
-                    </tr>`).join('')}
-                  </tbody>
-                </table>
-              </div>
-            </div>` : ''}
-          </div>
-        </div>
-
-        <div class="card" style="margin-top:12px;padding:12px 14px;font-size:0.78rem;background:var(--surface-2)">
-          ${passed
-            ? `✅ <strong>ผ่านจุดคุ้มทุนแล้ว</strong> — เกินมา ${actualSales - beUnits} คัน กำไรส่วนเพิ่ม ${formatCurrency((actualSales-beUnits)*grossPerCar)} · Margin of Safety ${mos}%`
-            : `⚠️ <strong>ยังไม่ถึงจุดคุ้มทุน</strong> — ต้องขายอีก <strong style="color:var(--danger)">${beUnits - actualSales} คัน</strong> หรือลดค่าใช้จ่ายคงที่ลง ${formatCurrency((beUnits - actualSales) * grossPerCar)}`
-          }
-        </div>
+  container.innerHTML = `<div class="page-content animate-slide fx-page">
+    <section class="fx-hero fx-compact"><div class="page-header">
+      <div><div class="page-title">⚖️ จุดคุ้มทุน</div><div class="page-subtitle">ต้องขายกี่คันต่อเดือนถึงไม่ขาดทุน</div></div>
+      <div class="page-actions"><button class="btn btn-primary" id="be-save">📌 บันทึกไว้เทียบ</button><button class="btn btn-secondary" id="be-reset">↩ ใช้ตัวเลขจากระบบ</button></div></div></section>
+    <div class="est-grid">
+      <div class="card" style="padding:16px;align-self:start;display:flex;flex-direction:column;gap:14px">
+        ${FIELDS.map(([k, l]) => `<div class="input-group"><label class="input-label" for="be-${k}">${l}</label><input class="input" id="be-${k}" type="number" inputmode="numeric" value="${cur()[k] ?? ''}"><div id="be-${k}-s" style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;line-height:1.5"></div></div>`).join('')}
       </div>
-    `
-
-    bindSl('fixed',   v => fixedCost    = v)
-    bindSl('gross',   v => grossPerCar  = v)
-    bindSl('service', v => serviceMonth = v)
-    bindSl('actual',  v => actualSales  = v)
-
-    document.getElementById('save-btn')?.addEventListener('click', () => {
-      saveState({ fixedCost, grossPerCar, serviceMonth, actualSales, scenarios })
-      showToast(`✅ บันทึกค่าแล้ว · จุดคุ้มทุน ${beUnits} คัน/เดือน`, 'success')
-    })
-    document.getElementById('save-scenario')?.addEventListener('click', saveScenario)
-    document.getElementById('clear-scenarios')?.addEventListener('click', async () => {
-      const ok = await confirmDialog({ title:'🗑 ล้างสถานการณ์', message:'ลบสถานการณ์ที่บันทึกทั้งหมด?', confirmText:'ล้าง', danger:true })
-      if (!ok) return
-      scenarios = []
-      saveState({ fixedCost, grossPerCar, serviceMonth, actualSales, scenarios })
-      if (container.__routerGen !== myGen) return
-      render()
-    })
-  }
-
-  function sl(id, label, value, min, max, step, display) {
-    return `<div style="margin-bottom:14px">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-        <label style="font-size:0.76rem;color:var(--text-muted)">${label}</label>
-        <strong style="font-size:0.76rem;color:var(--primary)" id="be-${id}-lbl">${display}</strong>
-      </div>
-      <input type="range" id="be-${id}" min="${min}" max="${max}" step="${step}" value="${__escA(value)}" style="width:100%;accent-color:var(--primary)">
-    </div>`
-  }
-
-  const FMT = { fixed:v=>formatCurrency(v), gross:v=>formatCurrency(v), service:v=>formatCurrency(v), actual:v=>v+' คัน' }
-  function bindSl(id, setter) {
-    document.getElementById(`be-${id}`)?.addEventListener('input', e => {
-      const v = parseInt(e.target.value)
-      setter(v)
-      const lbl = document.getElementById(`be-${id}-lbl`)
-      if (lbl) lbl.textContent = FMT[id](v)
-    })
-    // (v1.0.2369) คำนวณทั้งหน้าตอนปล่อยนิ้ว — เดิมวาดใหม่ทุกขยับ แถบหลุดจากนิ้ว ลากได้ทีละขั้น
-    document.getElementById(`be-${id}`)?.addEventListener('change', () => updateResults())
-  }
-
-  function updateResults() {
-    const { beUnits, profitNow, pct, mos, passed } = calc()
-    // Re-render is cheapest; full re-render on slider move
-    render()
-  }
-
-  render()
+      <div id="be-out" style="display:flex;flex-direction:column;gap:14px"></div>
+    </div></div>`
+  const hints = () => FIELDS.forEach(([k]) => { container.querySelector(`#be-${k}-s`).textContent = srcText(k) })
+  FIELDS.forEach(([k]) => container.querySelector('#be-' + k).addEventListener('input', e => {
+    if (e.target.value === '') delete mine[k]; else mine[k] = Number(e.target.value) || 0
+    persist(); hints(); draw()
+  }))
+  container.querySelector('#be-reset').addEventListener('click', () => { FIELDS.forEach(([k]) => { delete mine[k]; container.querySelector('#be-' + k).value = f[k] ?? '' }); persist(); hints(); draw() })
+  container.querySelector('#be-save').addEventListener('click', () => {
+    const r = breakEven(cur())
+    if (r.units == null) { showToast('❗ ใส่ค่าใช้จ่ายและกำไรต่อคันก่อน', 'error'); return }
+    scenarios = [...scenarios, { name: `แบบที่ ${scenarios.length + 1} (${formatDate(todayBangkok())})`, units: r.units, profit: r.profit }].slice(-4)
+    persist(); draw(); showToast('📌 บันทึกไว้เทียบแล้ว', 'success')
+  })
+  hints(); draw()
 }

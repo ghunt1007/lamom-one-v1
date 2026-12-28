@@ -9,6 +9,7 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, updateDocData, createDoc, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
+import { floorRate, splitFloorPlanDocs } from './FloorPlanFinance.js'
 import { escHtml } from '../../utils/escape.js'
 
 const SALES_NOTIFY_ROLES = ['sales', 'manager', 'owner', 'admin']
@@ -19,8 +20,6 @@ async function notifySalesTeam(title, body, link) {
   return targets.length
 }
 
-// ต้นทุนเงินทุนต่อวัน (floor plan ~6.5%/ปี)
-const DAILY_RATE = 0.065 / 365
 
 function bucket(days) {
   if (days <= 30) return { key: 'fresh', label: '0-30 วัน', color: 'var(--success)' }
@@ -34,7 +33,7 @@ export default async function VehicleAgingPage(container) {
   seedDemoData()
 
   let stock = []
-  let loading = true
+  let loading = true, rate = null // ดอกเบี้ยต่อปีที่ตั้งไว้หน้าสินเชื่อสต็อก · ยังไม่ตั้งหรือไม่มีสิทธิ์อ่าน = ไม่คิดต้นทุนจม
 
   async function loadData() {
     loading = true
@@ -42,6 +41,7 @@ export default async function VehicleAgingPage(container) {
       // เดิม query collection 'stock' ซึ่งไม่มีอยู่จริงในระบบ (ไม่มีหน้าไหนเขียนลง collection นี้เลย) —
       // สต็อกจริงอยู่ใน 'vehicles' (เขียนโดย Stock.js) ทำให้หน้านี้ว่างเปล่าตลอดเวลาในทางปฏิบัติ
       const docs = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'asc', 200)
+      rate = floorRate(splitFloorPlanDocs(await listDocs('floor_plan', companyScopeFilters(), 'drawDate', 'desc', 200).catch(() => [])).cfg)
       // (v1.0.1315) รถกำลังขนส่งยังไม่ถึงโชว์รูม — ไม่นับอายุสต็อก
       stock = docs.filter(d => !d.deleted && !['sold', 'ขายแล้ว', 'ส่งมอบแล้ว', 'transit', 'ระหว่างขนส่ง'].includes(d.status)).map((d, i) => ({
         id: d.id,
@@ -68,7 +68,7 @@ export default async function VehicleAgingPage(container) {
     }
     const rows = stock.map(s => {
       const days = stockAgeDays(s.arrived, todayBangkok()) ?? 0
-      return { ...s, days, b: bucket(days), carry: Math.round(s.cost * DAILY_RATE * days) }
+      return { ...s, days, b: bucket(days), carry: rate == null || !s.cost ? null : Math.round(s.cost * rate / 36500 * days) }
     }).sort((a, b) => b.days - a.days)
 
     const totalCarry = rows.reduce((s, r) => s + r.carry, 0)
@@ -83,7 +83,7 @@ export default async function VehicleAgingPage(container) {
       <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
-          <div class="page-title">⏳ Vehicle Aging Report</div>
+          <div class="page-title">⏳ รถค้างสต็อก</div>
           <div class="page-subtitle">รถค้างสต็อก ${rows.length} คัน · ติดตามต้นทุนจม + เร่งระบาย</div>
         </div>
         <div class="page-actions"><button class="btn btn-primary" id="push-btn">📣 ส่งรายการเร่งขายให้เซลส์</button></div>
@@ -100,8 +100,8 @@ export default async function VehicleAgingPage(container) {
       </div>
 
       <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <div><span style="font-size:0.78rem;color:var(--text-muted)">💸 ต้นทุนเงินทุนจมสะสม (floor plan ${(DAILY_RATE*365*100).toFixed(1)}%/ปี)</span>
-          <span style="font-size:1.2rem;font-weight:900;color:var(--danger);margin-left:8px">${formatCurrency(totalCarry)}</span></div>
+        <div><span style="font-size:0.78rem;color:var(--text-muted)">💸 ${rate == null ? 'ต้นทุนเงินจม: ตั้งดอกเบี้ยที่หน้า <a href="/dms/floorplan" data-link>สินเชื่อสต็อก</a> ก่อน' : `ต้นทุนเงินจมสะสม (ดอกเบี้ย ${rate}% ต่อปี)`}</span>
+          <span style="font-size:1.2rem;font-weight:900;color:var(--danger);margin-left:8px">${rate == null ? '' : formatCurrency(totalCarry)}</span></div>
         ${aged.length ? `<span style="font-size:0.76rem;color:var(--danger);font-weight:700">⚠️ ${aged.length} คันค้างเกิน 90 วัน — ควรจัดโปรเร่งระบาย</span>` : ''}
       </div>
 
@@ -117,10 +117,10 @@ export default async function VehicleAgingPage(container) {
               <tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
                 <td style="padding:9px 12px;font-family:monospace">${escHtml(r.vin)}</td>
                 <td>${escHtml(r.model)}${colorLabel(r.color) ? `<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(colorLabel(r.color))}</div>` : ''}</td>
-                <td style="text-align:right">${formatCurrency(r.cost)}</td>
+                <td style="text-align:right">${r.cost ? formatCurrency(r.cost) : '-'}</td>
                 <td style="text-align:center;font-weight:700;color:${r.b.color}">${r.days} วัน</td>
                 <td style="text-align:center"><span style="font-size:0.66rem;background:color-mix(in srgb, ${r.b.color} var(--solid-mix), #000);color:#fff;padding:2px 8px;border-radius:10px">${r.b.label}</span></td>
-                <td style="text-align:right;color:var(--danger)">${formatCurrency(r.carry)}</td>
+                <td style="text-align:right;color:var(--danger)">${r.carry == null ? '-' : formatCurrency(r.carry)}</td>
                 <td style="text-align:right;padding-right:12px">${r.days>60?`<button class="btn btn-xs btn-secondary promo-btn" data-id="${escHtml(r.id)}" data-vin="${escHtml(r.vin)}" data-model="${escHtml(r.model)}">🎁 จัดโปร</button>`:''}</td>
               </tr>`).join('')}
           </tbody>
@@ -134,9 +134,9 @@ export default async function VehicleAgingPage(container) {
         title: '🎁 จัดโปรเร่งระบาย ' + escHtml(b.dataset.model) + ' (' + escHtml(b.dataset.vin) + ')',
         size: 'sm',
         body: `<div style="font-size:0.82rem;display:flex;flex-direction:column;gap:10px">
-          <div>ค้างสต็อก <strong>${r?.days || 0} วัน</strong> · ต้นทุนจม <strong style="color:var(--danger)">${formatCurrency(r?.carry || 0)}</strong></div>
+          <div>ค้างสต็อก <strong>${r?.days || 0} วัน</strong>${r?.carry == null ? '' : ` · ต้นทุนจม <strong style="color:var(--danger)">${formatCurrency(r.carry)}</strong>`}</div>
           <div class="input-group"><label class="input-label">ส่วนลดโปรโมชั่น (บาท)</label>
-            <input class="input" type="number" id="promo-disc" value="20000"></div>
+            <input class="input" type="number" id="promo-disc" min="1" inputmode="numeric"></div>
           <div class="input-group"><label class="input-label">ชื่อแคมเปญ</label>
             <input class="input" id="promo-camp" value="Flash Deal — ${escHtml(b.dataset.model)}"></div>
         </div>`,
@@ -145,6 +145,7 @@ export default async function VehicleAgingPage(container) {
           const disc = parseInt(document.getElementById('promo-disc')?.value) || 0
           const camp = document.getElementById('promo-camp')?.value.trim() || `Flash Deal — ${b.dataset.model}`
           if (!r) return
+          if (!(disc > 0)) { showToast('ใส่ส่วนลดก่อน', 'error'); return false }
           try {
             await updateDocData('vehicles', r.id, { promoDisc: disc, campaign: camp })
             showToast(`🎁 สร้างโปร "${camp}" ลด ${formatCurrency(disc)} สำหรับ ${b.dataset.model} แล้ว`, 'success')

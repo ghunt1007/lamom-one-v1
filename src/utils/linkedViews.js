@@ -23,7 +23,7 @@ export const LINKED_VIEWS = [
   [{ path: '/analytics/operations', label: '⚙️ ภาพรวม' }, { path: '/analytics/dept-ops', label: '🏭 รายแผนก' }, { path: '/analytics/service', label: '🔧 งานบริการ' },
     { path: '/analytics/parts', label: '🔩 อะไหล่' }, { path: '/analytics/stock', label: '📦 สต็อก' }],
   [{ path: '/analytics/reports', label: '📊 ศูนย์รายงาน' }, { path: '/analytics/report-builder', label: '🔧 สร้างรายงานเอง' }],
-  [{ path: '/analytics/ev-adoption', label: '🔋 การใช้รถ EV' }, { path: '/analytics/carbon', label: '🌿 คาร์บอน' }],
+  [{ path: '/analytics/ev-adoption', label: '🔋 สัดส่วนรถไฟฟ้า' }, { path: '/analytics/carbon', label: '🌿 คาร์บอน' }],
   // (2026-11-02) หมวดการเงิน 41 เมนู → 12 เมนู
   [{ path: '/finance/margin', label: '🚗 กำไรต่อคัน' }, { path: '/finance/gp-foc', label: '🎁 กำไรขั้นต้น & ของแถม' }, { path: '/finance/sales-budget', label: '🎯 เป้าทั้งปี & งบแถม' },
     { path: '/finance/target-actual', label: '🎯 เป้า vs จริง' }, { path: '/finance/goals', label: '🏁 เป้าหมาย' }, { path: '/finance/breakeven', label: '⚖️ จุดคุ้มทุน' }],

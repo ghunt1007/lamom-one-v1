@@ -312,7 +312,7 @@ export const NAV = [
       { icon: '🔩', label: 'วิเคราะห์อะไหล่', labelEn: 'Parts Analytics', path: '/analytics/parts' },
       { icon: '📊', label: 'สัดส่วนยี่ห้อที่ขาย', labelEn: 'Brand Mix', path: '/analytics/market-share' },
       { icon: '🌿', label: 'คาร์บอนฟุตพริ้นท์', labelEn: 'Carbon Footprint', path: '/analytics/carbon' },
-      { icon: '🔋', label: 'การใช้รถ EV', labelEn: 'EV Adoption', path: '/analytics/ev-adoption' },
+      { icon: '🔋', label: 'สัดส่วนรถไฟฟ้าที่ขาย', labelEn: 'EV Mix', path: '/analytics/ev-adoption' },
       { icon: '📅', label: 'แนวโน้มตามฤดูกาล', labelEn: 'Seasonal Trends', path: '/analytics/seasonal' },
       { icon: '📊', label: 'กำไรตามรุ่น', labelEn: 'Model Profitability', path: '/analytics/model-profit' },
       { icon: '🔧', label: 'สร้างรายงานเอง', labelEn: 'Report Builder', path: '/analytics/report-builder' },

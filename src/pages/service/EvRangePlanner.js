@@ -10,9 +10,11 @@ import { showToast, getState } from '../../core/store.js'
 import { formatCurrency, timeAgo } from '../../utils/format.js'
 import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
+import { loadTariff } from '../../utils/chargeForm.js'
 import { escHtml, escHtml as __escA } from '../../utils/escape.js'
 
-// จุดชาร์จเริ่มต้น (seed ครั้งแรกเท่านั้นถ้ายังไม่มีข้อมูลใน Firestore) — ทีมงานแก้ไข/เพิ่ม/ลบได้เองภายหลัง
+// (v1.0.3270) จุดชาร์จตัวอย่างที่รุ่นก่อนใส่ให้เอง ระยะและราคาไม่มีที่มา ไม่เพิ่มแล้ว และไม่แสดงใบที่ยังไม่มีใครแก้
+// เดิม: จุดชาร์จเริ่มต้น (seed ครั้งแรกเท่านั้นถ้ายังไม่มีข้อมูลใน Firestore) — ทีมงานแก้ไข/เพิ่ม/ลบได้เองภายหลัง
 const DEFAULT_CHARGING_POINTS = [
   { name:'PEA VOLTA สยามพารากอน', dist:12, kw:150, price:6.5, note:'ในเมือง' },
   { name:'PTT EV Station อโศก',   dist:8,  kw:50,  price:5.8, note:'ในเมือง' },
@@ -52,18 +54,14 @@ export default async function EvRangePlannerPage(container) {
   let highway = true
   let passengers = 2
   let points = []
+  let price = 0 // บาท/หน่วยที่ใช้คิดค่าไฟ · 0 = ยังไม่ใส่
   let loaded = false
 
   async function loadPoints() {
     let docs = []
     try { docs = (await listDocs('ev_trip_charging_points', [], 'dist', 'asc', 100)).filter(p => !p.deleted) } catch (e) {}
-    if (!docs.length) {
-      for (const p of DEFAULT_CHARGING_POINTS) {
-        try { await createDoc('ev_trip_charging_points', p) } catch (e) {}
-      }
-      try { docs = (await listDocs('ev_trip_charging_points', [], 'dist', 'asc', 100)).filter(p => !p.deleted) } catch (e) {}
-    }
-    points = docs
+    points = docs.filter(p => p.updatedByName || !DEFAULT_CHARGING_POINTS.some(x => x.name === p.name && x.dist === p.dist && x.kw === p.kw && x.price === p.price))
+    if (!price) { const t = await loadTariff(); price = t?.offpeak || t?.peak || 0 }
     loaded = true
   }
 
@@ -77,9 +75,9 @@ export default async function EvRangePlannerPage(container) {
   }
 
   function calcCost(dist) {
-    if (!selVehicle || !selVehicle.range) return 0
+    if (!selVehicle?.range || !selVehicle.battery || !price) return null
     const kWh = (dist / selVehicle.range) * selVehicle.battery
-    return Math.round(kWh * 6.5)
+    return Math.round(kWh * price)
   }
 
   function render() {
@@ -103,7 +101,7 @@ export default async function EvRangePlannerPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🗺 EV Range Planner</div>
+            <div class="page-title">🗺 วางแผนเดินทางรถไฟฟ้า</div>
             <div class="page-subtitle">วางแผนการเดินทาง EV · คำนวณระยะวิ่งโดยประมาณจากสเปครถในระบบ + จุดชาร์จที่ทีมงานแนะนำ</div>
           </div>
           <div class="page-actions">
@@ -149,6 +147,8 @@ export default async function EvRangePlannerPage(container) {
                 </label>
               </div>
 
+              <div class="input-group" style="margin-bottom:10px"><label class="input-label" for="ev-price">⚡ ค่าไฟที่จะชาร์จ (บาท/หน่วย)</label>
+                <input class="input" id="ev-price" type="number" step="0.1" min="0" inputmode="decimal" value="${price || ''}"></div>
               <div>
                 <div style="font-size:0.74rem;margin-bottom:6px">👥 จำนวนผู้โดยสาร: <b id="pass-l">${passengers} คน</b></div>
                 <input type="range" id="pass-slider" min="1" max="5" value="${__escA(passengers)}" style="width:100%">
@@ -175,12 +175,12 @@ export default async function EvRangePlannerPage(container) {
               </div>
 
               <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-                ${stat('⚡ ค่าไฟ (ประมาณ)', formatCurrency(tripCost), 'var(--primary)')}
+                ${stat('⚡ ค่าไฟ (ประมาณ)', tripCost == null ? 'ใส่ค่าไฟก่อน' : formatCurrency(tripCost), 'var(--primary)')}
                 ${stat('🔋 SOC เหลือ', canReach?remainPct+'%':'—', canReach?'var(--success)':'var(--danger)')}
                 ${stat('📏 ระยะเป้า', tripDist+' km', 'var(--text)')}
               </div>
               <div style="font-size:0.64rem;color:var(--text-muted);margin-top:10px;text-align:center">
-                * คำนวณจากสเปคโรงงานของรุ่นรถ และสมมติฐานค่าไฟ ฿6.5/kWh — เป็นค่าประมาณเพื่อวางแผน ไม่ใช่ข้อมูล real-time
+                * คำนวณจากสเปคโรงงานของรุ่นรถ ${price ? `และค่าไฟ ฿${price}/หน่วย` : ''} — เป็นค่าประมาณเพื่อวางแผน ไม่ใช่ข้อมูล real-time
               </div>
             </div>
 
@@ -197,11 +197,11 @@ export default async function EvRangePlannerPage(container) {
                 <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
                   <div style="flex:1">
                     <div style="font-size:0.78rem;font-weight:600">${escHtml(p.name)}</div>
-                    <div style="font-size:0.68rem;color:var(--text-muted)">~${p.dist} km · ${p.kw}kW · ${formatCurrency(p.price)}/kWh${p.note ? ' · ' + escHtml(p.note) : ''}</div>
-                    <div style="font-size:0.62rem;color:var(--text-muted)">${p.updatedByName ? `แก้ไขล่าสุดโดย ${p.updatedByName} · ${timeAgo(p.updatedAt)}` : 'ข้อมูลตัวอย่างเริ่มต้น'}</div>
+                    <div style="font-size:0.68rem;color:var(--text-muted)">${[p.dist && `~${p.dist} km`, p.kw && `${p.kw} kW`, p.price && `฿${p.price}/หน่วย`].filter(Boolean).join(' · ')}${p.note ? ' · ' + escHtml(p.note) : ''}</div>
+                    <div style="font-size:0.62rem;color:var(--text-muted)">${p.updatedByName ? `แก้ไขล่าสุดโดย ${escHtml(p.updatedByName)} · ${timeAgo(p.updatedAt)}` : 'ข้อมูลตัวอย่างเริ่มต้น'}</div>
                   </div>
                   <button class="btn btn-xs btn-secondary edit-point-btn" data-id="${p.id}" style="font-size:0.68rem">✏️</button>
-                  <button class="btn btn-xs btn-secondary nav-btn" data-name="${p.name}" style="font-size:0.68rem">นำทาง</button>
+                  <button class="btn btn-xs btn-secondary nav-btn" data-name="${escHtml(p.name)}" style="font-size:0.68rem">นำทาง</button>
                 </div>`).join('')}
             </div>
           </div>
@@ -216,6 +216,7 @@ export default async function EvRangePlannerPage(container) {
     const live = (id, lid, fmt, set) => { const el = document.getElementById(id); el?.addEventListener('input', e => { set(parseInt(e.target.value)); const l = document.getElementById(lid); if (l) l.textContent = fmt(parseInt(e.target.value)) }); el?.addEventListener('change', () => render()) }
     live('soc-slider', 'soc-l', v => v + '%', v => { socPct = v })
     live('dist-slider', 'dist-l', v => v + ' km', v => { tripDist = v })
+    document.getElementById('ev-price')?.addEventListener('change', e => { price = Number(e.target.value) || 0; render() })
     document.getElementById('ac-chk')?.addEventListener('change', e => { acOn = e.target.checked; render() })
     document.getElementById('hwy-chk')?.addEventListener('change', e => { highway = e.target.checked; render() })
     live('pass-slider', 'pass-l', v => v + ' คน', v => { passengers = v })
@@ -248,13 +249,13 @@ export default async function EvRangePlannerPage(container) {
           <input id="pt-name" class="input" value="${__escA(existing?.name || '')}" placeholder="เช่น PEA VOLTA สยามพารากอน"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div><label style="font-size:0.74rem;color:var(--text-muted)">ระยะห่างโดยประมาณ (km)</label>
-            <input id="pt-dist" type="number" class="input" value="${existing?.dist ?? 10}"></div>
+            <input id="pt-dist" type="number" class="input" value="${existing?.dist ?? ''}"></div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">กำลังชาร์จ (kW)</label>
-            <input id="pt-kw" type="number" class="input" value="${existing?.kw ?? 50}"></div>
+            <input id="pt-kw" type="number" class="input" value="${existing?.kw ?? ''}"></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div><label style="font-size:0.74rem;color:var(--text-muted)">ราคา (฿/kWh)</label>
-            <input id="pt-price" type="number" step="0.1" class="input" value="${existing?.price ?? 6.5}"></div>
+            <input id="pt-price" type="number" step="0.1" class="input" value="${existing?.price ?? ''}"></div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">หมายเหตุ</label>
             <input id="pt-note" class="input" value="${__escA(existing?.note || '')}" placeholder="เช่น ในเมือง"></div>
         </div>
