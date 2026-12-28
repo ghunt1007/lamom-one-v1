@@ -60,6 +60,7 @@ const B = { bookings: 'salesName' }, C = { customers: 'assignedTo' }
 
 export const LINE_OPS = {
   meetings: { cols: { calendar_events: null }, run: (d, o, today) => oq.meetingsAnswer(d.calendar_events, { today, day: o.day }) },
+  calevents: { cols: { calendar_events: null, holidays: null }, run: (d, o, today) => oq.calEventsAnswer(d.calendar_events, d.holidays, { today, period: o.period, only: o.only }) },
   delivered: { cols: B, run: (d, o, today) => oq.deliveredAnswer(d.bookings, { today, period: o.period }) },
   withdrawn: { cols: B, run: (d, o, today) => (o.bySeller ? oq.withdrawnBySellerAnswer(d.bookings, { today }) : o.byModel ? oq.withdrawnByModelAnswer(d.bookings, { today }) : oq.withdrawnAnswer(d.bookings, { today, prev: o.prev, reasons: !!o.reasons })) },
   // (v1.0.2131) + อัตราผ่านจากใบยื่นไฟแนนซ์ในแอป

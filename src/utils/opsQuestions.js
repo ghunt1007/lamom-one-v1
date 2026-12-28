@@ -288,6 +288,7 @@ function parseOpsSpecBase(q) {
   { const lm = leadModelSpec(s); if (lm) return lm }
   { const no = plateOwnerAsk(s); if (no) return { kind: 'plate', no } } // (v1.0.2956)
   { const mt = meetingAsk(s); if (mt) return mt } // (v1.0.3236)
+  { const ce = calEventAsk(s); if (ce) return ce } // (v1.0.3240)
   { const vin = vinOwnerAsk(s); if (vin) return { kind: 'plate', vin } } // (v1.0.3227) เดิมตอบขั้นเตรียมส่งมอบ
   // (v1.0.1808) "ตารางวันนี้" / "ตารางนัดพรุ่งนี้" = นัดวันนั้น · "รถเข้าวันนี้" = รถเข้าสต็อกวันนี้
   if (/^ตาราง\s*(?:งาน|นัด)?\s*(?:วันนี้|พรุ่งนี้)\s*(?:มี)?\s*(?:อะไร)?\s*(?:บ้าง)?$/.test(s)) return { kind: 'apptday', day: /พรุ่งนี้/.test(s) ? 'tomorrow' : 'today' }
@@ -1756,6 +1757,36 @@ export function meetingsAnswer(events, { today, day = '' }) {
   if (!list.length) return { n: 0, text: `👥 ${when ? `${when}ไม่มี` : 'ยังไม่มี'}นัดประชุมในปฏิทิน\n💡 เพิ่มได้ที่หน้าปฏิทิน เลือกประเภท "ประชุม"` }
   const d = x => x.split('-').reverse().map((v, i) => i === 2 ? String(+v + 543) : v).join('/')
   return { n: list.length, text: [`👥 ${when ? `ประชุม${when}` : 'ประชุมที่จะถึง'}`, ...list.slice(0, 5).map(e => `• ${d(e.date)}${e.time ? ' ' + e.time : ''} — ${e.title || 'ประชุม'}${e.assignee ? ' · 👤 ' + e.assignee : ''}`), ...(list.length > 5 ? [`…และอีก ${list.length - 5} นัด`] : [])].join('\n') }
+}
+// (v1.0.3240) "กิจกรรมเดือนหน้า" / "ปฏิทินสัปดาห์นี้" / "เดือนหน้ามีงานอะไรบ้าง" / "อบรมวันไหน" → งานในปฏิทิน (อีเวนต์ กิจกรรม ประชุม อบรม เดดไลน์) + วันหยุดร้าน
+const CAL_KIND = { event: '🎪', activity: '🎉', meeting: '👥', training: '🎓', deadline: '🎯', reminder: '⏰', other: '📌' }
+export function calEventAsk(q) {
+  const s = String(q || '').replace(/\s+/g, '').replace(/[?？]+$/, '').replace(/(?:ครับ|คะ|ค่ะ|หน่อย)+$/, '')
+  const P = '(สัปดาห์นี้|อาทิตย์นี้|สัปดาห์หน้า|อาทิตย์หน้า|เดือนนี้|เดือนหน้า)'
+  const m = s.match(new RegExp(`^(?:ขอ|ดู)?(?:กิจกรรม|ปฏิทิน(?:งาน)?|ตารางกิจกรรม|งานในปฏิทิน)(?:ของ)?(?:ร้าน|ทีม|โชว์รูม)?${P}?(?:มี)?(?:อะไร)?(?:บ้าง)?$`))
+    || s.match(new RegExp(`^${P}(?:ร้าน|ทีม)?มี(?:งาน|กิจกรรม|อีเวนต์|อีเว้นต์)?อะไร(?:บ้าง)?$`))
+    || s.match(new RegExp(`^(?:ร้าน|ทีม)?มี(?:งาน|กิจกรรม)อะไร${P}(?:บ้าง)?$`))
+    || s.match(new RegExp(`^(?:มี)?(?:อบรม|เทรนนิ่ง|training|เดดไลน์|deadline)(?:อะไร)?${P}?(?:วันไหน|เมื่อไหร่|เมื่อไร|ไหม|มั้ย|บ้าง)?$`, 'i'))
+  if (!m) return null
+  const p = m[1] || ''
+  const period = /หน้า/.test(p) ? (/เดือน/.test(p) ? 'nextmonth' : 'nextweek') : /เดือน/.test(p) ? 'month' : p ? 'week' : 'next30'
+  const only = /อบรม|เทรนนิ่ง|training/i.test(s) ? 'training' : /เดดไลน์|deadline/i.test(s) ? 'deadline' : ''
+  return { kind: 'calevents', period, ...(only ? { only } : {}) }
+}
+export function calEventsAnswer(events, holidays, { today, period = 'next30', only = '' }) {
+  const add = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10)
+  const y = +today.slice(0, 4), mo = +today.slice(5, 7)
+  const mStart = k => new Date(Date.UTC(y, mo - 1 + k, 1)).toISOString().slice(0, 10)
+  const dow = (new Date(today).getUTCDay() + 6) % 7 // จันทร์ = 0
+  const [from, to, word] = period === 'week' ? [today, add(today, 6 - dow), 'สัปดาห์นี้'] : period === 'nextweek' ? [add(today, 7 - dow), add(today, 13 - dow), 'สัปดาห์หน้า']
+    : period === 'month' ? [today, add(mStart(1), -1), 'เดือนนี้'] : period === 'nextmonth' ? [mStart(1), add(mStart(2), -1), 'เดือนหน้า'] : [today, add(today, 29), '30 วันข้างหน้า']
+  const d = x => x.split('-').reverse().map((v, i) => i === 2 ? String(+v + 543) : v).join('/')
+  const ev = alive(events).filter(e => CAL_KIND[e.type || 'other'] && (!only || e.type === only)).map(e => ({ date: String(e.date || '').slice(0, 10), time: e.time || '', text: `${CAL_KIND[e.type || 'other']} ${e.title || 'กิจกรรม'}${e.assignee ? ' · 👤 ' + e.assignee : ''}` }))
+  const hol = only ? [] : alive(holidays).map(h => ({ date: String(h.date || '').slice(0, 10), time: '', text: `🏖 ${h.name || 'วันหยุด'}` }))
+  const list = [...ev, ...hol].filter(x => x.date >= from && x.date <= to).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))
+  const what = only === 'training' ? 'อบรม' : only === 'deadline' ? 'เดดไลน์' : 'กิจกรรม/งานในปฏิทิน'
+  if (!list.length) return { n: 0, text: `📅 ${word} (${d(from)}–${d(to)}) ยังไม่มี${what}\n💡 เพิ่มได้ที่หน้าปฏิทิน กด ＋ แล้วเลือกประเภท อีเว้นต์/กิจกรรม/ประชุม/อบรม` }
+  return { n: list.length, text: [`📅 ${what} ${word} (${d(from)}–${d(to)}) ${list.length} รายการ`, ...list.slice(0, 12).map(x => `• ${d(x.date)}${x.time ? ' ' + x.time : ''} ${x.text}`), ...(list.length > 12 ? [`…และอีก ${list.length - 12} รายการ`] : [])].join('\n') }
 }
 // (v1.0.3227) "VIN LVTDB24B5RD000123 ของใคร" / "เลขตัวถัง 000123 คันของใคร" → ใบจองที่ผูกเลขตัวถังนั้น (พิมพ์แค่เลขท้าย 6 ตัวก็ได้)
 export function vinOwnerAsk(s) {
