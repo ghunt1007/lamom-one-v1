@@ -2,7 +2,7 @@
 // เดิมไฟล์นี้มี Courses/Quiz/SOP ของตัวเองเป็น hardcoded const + localStorage ซ้ำซ้อนกับ
 // TrainingCourse.js/TrainingQuiz.js/quality/SopManagement.js ที่เป็น Firestore จริงอยู่แล้ว
 // แก้ให้เป็นหน้ารวมที่ดึงตัวเลขจริงมาสรุป แล้วพาไปหน้าเนื้อหาจริงแทน ไม่ซ้ำงาน
-import { listDocs } from '../../core/db.js'
+import { listDocs, listLive } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { kpi } from '../../utils/kpiCard.js'
 
@@ -22,7 +22,7 @@ export default async function TrainingDashboard(container) {
   let courses = [], quizResults = [], certs = [], sops = []
   try {
     [courses, quizResults, certs, sops] = await Promise.all([
-      listDocs('training_courses', [], 'createdAt', 'desc', 300).catch(() => []),
+      listLive('training_courses', [], 'createdAt', 'desc', 300).catch(() => []),
       listDocs('quiz_results', [], 'passedAt', 'desc', 500).catch(() => []),
       listDocs('staff_certifications', [], 'expDate', 'asc', 300).catch(() => []),
       listDocs('sop_documents', [], 'updatedDate', 'desc', 300).catch(() => []),

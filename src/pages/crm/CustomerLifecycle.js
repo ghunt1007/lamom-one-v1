@@ -95,7 +95,7 @@ export default async function CustomerLifecyclePage(container) {
       if (!byName[name]) byName[name] = { purchases: 0, totalValue: 0, lastDate: '', model: '' }
       byName[name].purchases++
       byName[name].totalValue += s.salePrice || 0
-      const d = s.deliveryDate || s.bookingDate || ''
+      const d = s.date || s.bookingDate || ''
       if (d > byName[name].lastDate) { byName[name].lastDate = d; byName[name].model = s.model || '' }
     }
 

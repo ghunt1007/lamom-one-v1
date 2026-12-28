@@ -39,8 +39,8 @@ export default async function LeadSourcesPage(container) {
   // ผลจริงจากลูกค้าในระบบ (v1.0.549) — ลูกค้า/ใบจองจริงแยกตามที่มา ไม่ใช่ตัวเลขที่กรอกเองในแคมเปญ
   const [cmp, cus, bks] = await Promise.all([
     listDocs('lead_gen_campaigns', [], 'startDate', 'desc', 500).catch(() => []),
-    listAllDocs('customers', companyScopeFilters(), 'createdAt', 'desc').catch(() => []),
-    listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc').catch(() => []),
+    listAllDocs('customers', companyScopeFilters(), 'createdAt', 'desc').then(r => r.filter(x => !x.deleted)).catch(() => []),
+    listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc').then(r => r.filter(x => !x.deleted)).catch(() => []),
   ])
   campaigns = cmp; customers = cus; bookings = bks
   if (myGen !== undefined && container.__routerGen !== myGen) return

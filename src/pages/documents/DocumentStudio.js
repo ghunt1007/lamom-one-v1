@@ -1,4 +1,4 @@
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, softDelete, seedDemoData, listLive } from '../../core/db.js'
 import { showToast } from '../../core/store.js'
 
 // เดิม doc.content (เนื้อหา rich text จาก contenteditable editor) ถูกใส่ตรงเข้า innerHTML โดยไม่กรองเลย
@@ -60,7 +60,7 @@ export default async function DocumentStudioPage(container) {
   // โดยไม่มีตัวบ่งชี้ว่าเป็นข้อมูลสมมติ — ตกค้างมาจากก่อนตัด demo mode ออกทั้งระบบ (2026-07-23) ตัดออก
   // ให้ collection ว่างจริงแสดง empty state ตามจริง ไม่ปั้นข้อมูลปลอมขึ้นมาแทน
   async function loadData() {
-    try { docs = await listDocs('documents', [], 'createdAt', 'desc', 200) } catch { docs = [] }
+    try { docs = await listLive('documents', [], 'createdAt', 'desc', 200) } catch { docs = [] }
     applyFilter()
   }
 

@@ -7,7 +7,7 @@ import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -38,7 +38,7 @@ export default async function VehicleReceivingPage(container) {
 
   async function loadData() {
     loading = true
-    try { vehicles = await listDocs('vehicle_receiving', companyScopeFilters(), 'eta', 'asc', 200) } catch (e) { vehicles = [] }
+    try { vehicles = await listLive('vehicle_receiving', companyScopeFilters(), 'eta', 'asc', 200) } catch (e) { vehicles = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

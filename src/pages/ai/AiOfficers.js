@@ -1,5 +1,5 @@
 import { getState, showToast } from '../../core/store.js'
-import { listDocs, listAllDocs, createDoc, seedDemoData, getSalesData } from '../../core/db.js'
+import { listDocs, listAllDocs, createDoc, seedDemoData, getSalesData, listLive } from '../../core/db.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { askAiOfficer, isAiEnabled, aiErrorText } from '../../utils/ai.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
@@ -143,9 +143,9 @@ export default async function AiOfficersPage(container) {
   let stats = { customers: 0, vehicles: 0, jobs: 0, leads: 0, monthDelivered: 0, monthRevenue: 0, monthProfit: 0, avgMarginPerCar: 0, monthCommission: 0 }
   try {
     const [cust, veh, jobs, sales] = await Promise.all([
-      listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
-      listAllDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc').catch(() => []),
-      listAllDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc').catch(() => []),
+      listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
+      listAllDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc').then(r => r.filter(x => !x.deleted)).catch(() => []),
+      listAllDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc').then(r => r.filter(x => !x.deleted)).catch(() => []),
       getSalesData().catch(() => []),
     ])
     const leads = cust.filter(c => c.stage === 'lead' || c.stage === 'pp')

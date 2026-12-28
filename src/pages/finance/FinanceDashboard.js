@@ -1,4 +1,4 @@
-import { seedDemoData, getSalesData, listDocs, updateDocData } from '../../core/db.js'
+import { seedDemoData, getSalesData, updateDocData, listLive } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { financeQueue } from '../../utils/financeQueue.js'
@@ -80,7 +80,7 @@ export default async function FinanceDashboard(container) {
   let bookings = []
   ;[sales, bookings] = await Promise.all([
     getSalesData().catch(() => []),
-    listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
+    listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
   ])
   const q = financeQueue(bookings, todayBangkok())
   const qEl = document.getElementById('fin-queue')

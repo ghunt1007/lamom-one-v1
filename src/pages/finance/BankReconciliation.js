@@ -65,7 +65,7 @@ export default async function BankReconciliationPage(container) {
       if (real.length) { bookEntries = real; bookSource = 'live' }
       else { bookEntries = DEMO_BOOK_ENTRIES; bookSource = 'demo' }
     } catch (e) { bookEntries = DEMO_BOOK_ENTRIES; bookSource = 'demo' }
-    try { slips = bankSlipMatch(txns, await listDocs('bookings', [...companyScopeFilters(), ['paymentVerifyStatus', '==', 'รอการเงินยืนยัน']], 'createdAt', 'desc', 500)) } catch { slips = null }
+    try { slips = bankSlipMatch(txns, await listLive('bookings', [...companyScopeFilters(), ['paymentVerifyStatus', '==', 'รอการเงินยืนยัน']], 'createdAt', 'desc', 500)) } catch { slips = null }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

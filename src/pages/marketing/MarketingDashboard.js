@@ -1,5 +1,5 @@
 import { navigate } from '../../core/router.js'
-import { getSalesData, listDocs } from '../../core/db.js'
+import { getSalesData, listLive } from '../../core/db.js'
 import { formatCurrency } from '../../utils/format.js'
 import { escHtml } from '../../utils/escape.js'
 import { avgIncomePerCar, campaignRoiPct } from '../../utils/campaignRoi.js'
@@ -42,7 +42,7 @@ export default async function MarketingDashboard(container) {
   try {
     const [sales, camps] = await Promise.all([
       getSalesData(),
-      listDocs('marketing_campaigns', [], 'startDate', 'desc', 200).catch(() => []),
+      listLive('marketing_campaigns', [], 'startDate', 'desc', 200).catch(() => []),
     ])
     actualSales = sales
     campaigns = camps

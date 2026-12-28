@@ -5,7 +5,7 @@
 import { keepOpt } from '../../utils/keepOpt.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, softDelete, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { latestBatteries } from '../../utils/evBattery.js'
@@ -28,7 +28,7 @@ export default async function EvStationPage(container) {
 
   async function loadData() {
     loading = true
-    try { STATIONS = await listDocs('ev_charging_stations', [], 'name', 'asc', 200) } catch (e) { STATIONS = [] }
+    try { STATIONS = await listLive('ev_charging_stations', [], 'name', 'asc', 200) } catch (e) { STATIONS = [] }
     try { BATTERIES = latestBatteries(await listDocs('ev_battery_checks', [], 'checkDate', 'desc', 1000)) } catch (e) { BATTERIES = [] }
     loading = false
     if (container.__routerGen === myGen) render()

@@ -4,7 +4,7 @@
  * ต่างจาก Document Studio (แต่งเอกสารข้อความ) — หน้านี้เก็บไฟล์จริง (PDF/รูป/Excel ฯลฯ)
  */
 import { keepOpt } from '../../utils/keepOpt.js'
-import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
+import { createDoc, updateDocData, softDelete, listLive } from '../../core/db.js'
 import { showToast, getState } from '../../core/store.js'
 import { formatDate } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -51,7 +51,7 @@ export default async function FileLibraryPage(container) {
   let search = ''
 
   async function loadData() {
-    try { files = await listDocs('doc_files', [], 'uploadedAt', 'desc', 300) } catch { files = [] }
+    try { files = await listLive('doc_files', [], 'uploadedAt', 'desc', 300) } catch { files = [] }
     applyFilter()
   }
 

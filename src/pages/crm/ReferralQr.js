@@ -6,7 +6,7 @@ import { posterFooter, prefetchCompanyLine } from '../../utils/companyFooter.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { sendToCustomer } from '../../utils/customerSend.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -38,7 +38,7 @@ export default async function ReferralQrPage(container) {
     // (v1.0.1172) ลิงก์จริงไปฟอร์มรับลีด (?ref=รหัส) — นับลีดที่เข้ามาจากลิงก์ของแต่ละคนจากลูกค้าจริง
     // (สิทธิ์อ่านลูกค้าไม่พอ = ไม่แสดงตัวเลข ไม่เดา)
     leadCounts = null
-    try { leadCounts = referralStats(await listDocs('customers', [...companyScopeFilters(), ['source', '==', 'referral']], 'createdAt', 'desc', 1000)) } catch (e) { leadCounts = null }
+    try { leadCounts = referralStats(await listLive('customers', [...companyScopeFilters(), ['source', '==', 'referral']], 'createdAt', 'desc', 1000)) } catch (e) { leadCounts = null }
     REFERRERS = REFERRERS.map(r => {
       const st = leadCounts ? (leadCounts[String(r.code || '').toUpperCase()] || { leads: 0, booked: 0, sold: 0 }) : null
       // ขายได้ = ลูกค้าที่มาจากลิงก์และส่งมอบแล้ว (ไม่ลดจากที่เคยบันทึก) — ค่าคอม = คันละ COMMISSION_RATE

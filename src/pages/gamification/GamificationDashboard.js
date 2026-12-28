@@ -1,6 +1,6 @@
 import { showToast, getState } from '../../core/store.js'
 import { todayBangkok, formatDate } from '../../utils/format.js'
-import { getCommissionData, listDocs, updateDocData, createDoc } from '../../core/db.js'
+import { getCommissionData, listDocs, updateDocData, createDoc, listLive } from '../../core/db.js'
 import { getCurrentUser, getMyTotalPoints, getRealLeaderboard, computeMyBadges } from './gamificationData.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -51,7 +51,7 @@ export default async function GamificationDashboard(container) {
   try {
     const [totalPoints, dailyMissionsAll, badges, myMoods] = await Promise.all([
       getMyTotalPoints(),
-      listDocs('daily_missions', [], 'title', 'asc', 500).catch(() => []),
+      listLive('daily_missions', [], 'title', 'asc', 500).catch(() => []),
       computeMyBadges().catch(() => []),
       listDocs('mood_responses', [['uid', '==', myUid]], 'date', 'desc', 30).catch(() => []),
     ])

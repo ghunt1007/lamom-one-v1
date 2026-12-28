@@ -4,7 +4,7 @@
  */
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { todayBangkok } from '../../utils/format.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { withUtm, utmLeadCounts, utmKey, leadFormUrl } from '../../utils/publicLinks.js'
@@ -35,7 +35,7 @@ export default async function LandingPagesPage(container) {
     try { PAGES = await listDocs('landing_pages', [], 'created', 'desc', 500) } catch (e) { PAGES = [] }
     // (v1.0.1177) แต่ละหน้า = ลิงก์ฟอร์มฝากชื่อ-เบอร์ของเราที่ติดชื่อแคมเปญ (utm_source=landing) นับลีดจริงจากลูกค้า
     let counts = null
-    try { counts = utmLeadCounts(await listDocs('customers', [...companyScopeFilters(), ['autoLead', '==', true]], 'createdAt', 'desc', 2000)) } catch (e) { counts = null }
+    try { counts = utmLeadCounts(await listLive('customers', [...companyScopeFilters(), ['autoLead', '==', true]], 'createdAt', 'desc', 2000)) } catch (e) { counts = null }
     PAGES = PAGES.map(p => ({ ...p, leads: counts ? (counts[utmKey('landing', p.campaign)] || 0) : (Number(p.leads) || 0), link: pageLink(p) }))
     loading = false
     if (container.__routerGen === myGen) render()

@@ -55,10 +55,10 @@ export default async function ChurnPredictionPage(container) {
       for (const s of sales) {
         const name = s.customerName || s.custName || ''
         if (!name) continue
-        if (!byName[name]) byName[name] = { name, lastBuy: s.bookingDate || s.deliveryDate || '', clv: 0, sales: s.salesName || '', model: s.model || '', phone: s.phone || '' }
+        if (!byName[name]) byName[name] = { name, lastBuy: s.date || s.bookingDate || '', clv: 0, sales: s.salesName || '', model: s.model || '', phone: s.phone || '' }
         byName[name].clv += s.salePrice || 0
         if (!byName[name].phone && s.phone) byName[name].phone = s.phone
-        const d = s.bookingDate || s.deliveryDate || ''
+        const d = s.date || s.bookingDate || ''
         if (d > byName[name].lastBuy) byName[name].lastBuy = d
       }
       const live = Object.values(byName).map((c, i) => {

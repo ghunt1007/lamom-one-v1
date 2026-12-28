@@ -25,7 +25,7 @@ export default async function TrainingProgressPage(container) {
   // Real-time: หน้านี้ไม่มีช่องค้นหา อัปเดตสดได้ทันทีไม่ต้องกันโฟกัส
   const unsubCourses = watchDocs('training_courses', [], 'startDate', 'asc', 200, rows => {
     if (container.__routerGen !== myGen) { unsubCourses(); return }
-    courses = rows
+    courses = rows.filter(r => !r.deleted)
     renderPage()
   })
 

@@ -3,7 +3,7 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, seedDemoData, listLive } from '../../core/db.js'
 import { heuristicScore } from '../ai/LeadScoring.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -48,7 +48,7 @@ export default async function LeadGenerationPage(container) {
     try {
       const [campaignsData, leadsRaw] = await Promise.all([
         listDocs('lead_gen_campaigns', [], 'startDate', 'desc', 500).catch(() => []),
-        listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 100).catch(() => []),
+        listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 100).catch(() => []),
       ])
       campaigns = campaignsData
       recentLeads = leadsRaw

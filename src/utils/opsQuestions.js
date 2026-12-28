@@ -287,7 +287,7 @@ function parseOpsSpecBase(q) {
   // (v1.0.1808) "ใครสนใจ S07 บ้าง" · "ลูกค้าที่สนใจ L07" · "ลีดสนใจ DEEPAL S05" → รายชื่อลีดที่สนใจรุ่นนั้น (ต้องมีชื่อรุ่นเป็นตัวอักษร/ตัวเลข)
   { const lm = leadModelSpec(s); if (lm) return lm }
   { const no = plateOwnerAsk(s); if (no) return { kind: 'plate', no } } // (v1.0.2956)
-  { const mt = meetingAsk(s); if (mt) return mt } // (v1.0.3236)
+  { const mt = meetingAsk(s) || workdaysAsk(s); if (mt) return mt } // (v1.0.3236)
   { const ce = calEventAsk(s); if (ce) return ce } // (v1.0.3240)
   { const vin = vinOwnerAsk(s); if (vin) return { kind: 'plate', vin } } // (v1.0.3227) เดิมตอบขั้นเตรียมส่งมอบ
   // (v1.0.1808) "ตารางวันนี้" / "ตารางนัดพรุ่งนี้" = นัดวันนั้น · "รถเข้าวันนี้" = รถเข้าสต็อกวันนี้
@@ -1749,6 +1749,23 @@ export function plateOwnerAsk(s) {
   return m ? m[1].replace(/\s+/g, ' ').trim() : ''
 }
 // (v1.0.3236) "ประชุมครั้งหน้าวันไหน" / "พรุ่งนี้มีประชุมไหม" → นัดประชุมในปฏิทิน (สรุป/มติประชุม = อีกเรื่อง)
+// (v1.0.3261) "เดือนนี้เหลือกี่วันทำการ" → นับถึงสิ้นเดือน หักวันหยุดที่ตั้งไว้ในปฏิทินวันหยุด
+export function workdaysAsk(q) {
+  const s = String(q || '').replace(/\s+/g, '').replace(/[?？]+$|(?:ครับ|คะ|ค่ะ)$/g, '')
+  return /^(?:เดือนนี้)?(?:ยัง)?เหลือ(?:อีก)?กี่วัน(?:ทำการ|ทำงาน|ขาย)?(?:เดือนนี้|ถึงสิ้นเดือน|จะสิ้นเดือน|จะหมดเดือน|หมดเดือน)?$|^อีกกี่วัน(?:จะ)?(?:สิ้น|หมด)เดือน(?:นี้)?$/.test(s) && /เดือน/.test(s) ? { kind: 'workdays' } : null
+}
+export function workdaysAnswer(holidays, { today }) {
+  const [y, m, d] = today.split('-').map(Number), end = new Date(Date.UTC(y, m, 0)).getUTCDate(), ym = today.slice(0, 7), left = end - d + 1
+  const all = alive(holidays).filter(h => { const x = String(h.date || '').slice(0, 10); return x >= today && x.slice(0, 7) === ym }).sort((a, b) => String(a.date).localeCompare(String(b.date)))
+  const part = h => h.showroomOpen !== false // วันหยุดธนาคาร/หยุดบางฝ่าย ร้านยังขายได้ (เกณฑ์เดียวกับ closedDay)
+  const shop = all.filter(h => !part(h)), days = new Set(shop.map(h => String(h.date).slice(0, 10))).size
+  const dm = x => `${x.slice(8, 10)}/${x.slice(5, 7)}/${Number(x.slice(0, 4)) + 543}`
+  return { n: left - days, text: [`📅 เดือนนี้เหลือ ${left} วัน (รวมวันนี้)${days ? ` · หักวันหยุดร้าน ${days} วัน เหลือวันขาย ${left - days} วัน` : ' · ไม่มีวันหยุดร้านที่ตั้งไว้'}`,
+    ...all.slice(0, 6).map(h => `🏖 ${dm(String(h.date))} ${h.name || 'วันหยุด'}${part(h) ? ` (โชว์รูมเปิด${h.departments?.length ? ` หยุดเฉพาะ ${h.departments.join(', ')}` : ''})` : ''}`),
+    '💡 พิมพ์ "ต้องขายอีกกี่คันถึงเป้า" ดูว่าต้องส่งวันละกี่คัน'].join('\n') }
+}
+// ประชุมมี 2 ที่: ปฏิทินงาน (type meeting) และหน้าประชุมทีม (team_meetings)
+export const allMeetings = (events = [], team = []) => [...(events || []), ...(team || []).filter(t => t && !t.done).map(t => ({ ...t, type: 'meeting' }))]
 export function meetingAsk(q) {
   const s = String(q || '').replace(/\s+/g, '').replace(/[?？]+$|(?:ครับ|คะ|ค่ะ)$/g, '')
   const day = /พรุ่งนี้/.test(s) ? 'tomorrow' : /วันนี้/.test(s) ? 'today' : ''
@@ -3053,6 +3070,7 @@ export const OPS_LINKS = {
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },
   tdnoquote: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้ (มีปุ่มออกใบเสนอ)' },
   meetings: { path: '/calendar', label: '📅 เปิดปฏิทินงาน' },
+  workdays: { path: '/calendar', label: '📅 เปิดปฏิทินงาน' },
   duty: { path: '/calendar', label: '📅 เปิดปฏิทินงาน' },
   bankin: { path: '/finance/bank-recon', label: '🏧 เปิดหน้ากระทบยอด' },
   greeting: { path: '/comms/broadcast', label: '📣 เปิดหน้าส่งข้อความกลุ่ม' },
