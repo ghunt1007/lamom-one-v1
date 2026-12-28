@@ -3,6 +3,8 @@
  * Route: /service/wash
  */
 import { formatCurrency, timeAgo, ymdBangkok, todayBangkok } from '../../utils/format.js'
+import { closeSideJob } from '../../utils/sideJobs.js'
+import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -121,7 +123,7 @@ export default async function WashQueuePage(container) {
       const q = queue.find(x => x.id === b.dataset.id)
       if (!q) return
       try {
-        await updateDocData('wash_queue', q.id, { status: 'done' })
+        await closeSideJob({ createDoc, updateDocData }, 'wash', q, { status: 'done', doneAt: new Date().toISOString() }, { amount: q.isFree ? 0 : washPrice(q, prices), desc: WASH_SERVICES[q.service]?.label, companyId: myEffectiveCompanyId() })
         showToast('✅ ' + q.plate + ' เสร็จแล้ว', 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

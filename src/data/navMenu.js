@@ -247,7 +247,6 @@ export const NAV = [
       { icon: '⚠️', label: 'วินัย & ร้องเรียน', labelEn: 'Discipline & Grievances', path: '/hr/disciplinary' },
       { icon: '📢', label: 'เรื่องร้องเรียนภายใน', labelEn: 'Internal Grievances', labelZh: '内部投诉', path: '/hr/grievances' },
       { icon: '🎯', label: 'แผนสืบทอดตำแหน่ง', labelEn: 'Succession Plan', path: '/hr/succession' },
-      { icon: '🧾', label: 'สแกนใบเสร็จ', labelEn: 'Expense OCR', path: '/hr/expense-ocr' },
       { icon: '😊', label: 'สำรวจความรู้สึกทีม', labelEn: 'Mood Survey', path: '/hr/mood-survey' },
       { icon: '🎁', label: 'กองโบนัส', labelEn: 'Bonus Pool', path: '/hr/bonus-pool' },
       { icon: '🎁', label: 'สวัสดิการพนักงาน', labelEn: 'Employee Welfare', path: '/hr/welfare' },

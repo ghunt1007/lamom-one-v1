@@ -9,6 +9,9 @@ import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { navigate } from '../../core/router.js'
+import { myEffectiveCompanyId } from '../../core/companyScope.js'
+import { myName } from '../../utils/myName.js'
 import { kpi } from '../../utils/kpiCard.js'
 
 const ACC_CATS = {
@@ -193,20 +196,22 @@ export default async function AccessoryShopPage(container) {
         </div>
         <div class="input-group" style="margin-top:8px"><label class="input-label">ลูกค้า</label><input class="input" id="cart-customer" placeholder="ชื่อลูกค้า / ทะเบียนรถ"></div>
       </div>`,
-      confirmText: '💳 ออกบิล',
+      confirmText: '💵 ไปรับเงิน',
       async onConfirm() {
+        const short = cart.map(c => ({ ...items.find(x => x.id === c.id), qty: c.qty })).find(x => x.stock < 99 && x.qty > (x.stock || 0))
+        if (short) { showToast(`❗ ${short.name} เหลือ ${short.stock} ชิ้น`, 'error'); return false }
         const customerName = document.getElementById('cart-customer')?.value.trim() || ''
         try {
+          // (v1.0.3287) เดิมบันทึกการขายอย่างเดียว เงินไม่เคยเข้าจุดรับเงิน · เปิดบิลก่อน พลาดตรงนี้ของในคลังยังไม่ถูกตัด
+          const billId = await createDoc('cashier_pending_bills', { customer: customerName || 'ลูกค้าหน้าร้าน', desc: cart.map(c => `${c.name} ×${c.qty}`).join(', '), amount: total, createdAt: new Date().toISOString(), createdBy: myName(), companyId: myEffectiveCompanyId() })
+          await createDoc('accessory_sales', { customerName, items: cart.map(c => ({ id: c.id, name: c.name, qty: c.qty, price: c.price })), total, billId })
           for (const c of cart) {
             const a = items.find(x => x.id === c.id)
-            if (!a) continue
-            await updateDocData('accessories', a.id, { stock: a.stock < 99 ? Math.max(0, a.stock - c.qty) : a.stock, sold30: a.sold30 + c.qty })
+            if (a) await updateDocData('accessories', a.id, { stock: a.stock < 99 ? Math.max(0, a.stock - c.qty) : a.stock, sold30: (a.sold30 || 0) + c.qty })
           }
-          await createDoc('accessory_sales', { customerName, items: cart.map(c => ({ id: c.id, name: c.name, qty: c.qty, price: c.price })), total })
-          showToast(`✅ ออกบิล ${formatCurrency(total)} แล้ว!`, 'success')
           cart = []
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+          navigate('/finance/cashier?pay=bill:' + billId)
+        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }
     })
   }
