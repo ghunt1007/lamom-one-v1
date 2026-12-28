@@ -15,7 +15,7 @@ const LINKS = [
   { icon: '📋', title: 'SOP มาตรฐานการทำงาน', path: '/quality/sop', desc: 'ขั้นตอนมาตรฐานทุกแผนก' },
   { icon: '📈', title: 'ความคืบหน้าการเรียนรู้', path: '/training/progress', desc: 'ภาพรวมความคืบหน้ารายบุคคล/ทีม' },
   { icon: '🔍', title: 'เทียบคู่แข่ง', path: '/training/competitor', desc: 'วิเคราะห์คู่แข่งสำหรับทีมขาย' },
-  { icon: '🤖', title: 'AI Training Bot', path: '/training/bot', desc: 'ถาม-ตอบระหว่างอบรมด้วย AI' },
+  { icon: '🎓', title: 'ถามตอบฝึกงานขาย', path: '/training/bot', desc: 'คำตอบเรื่องรถจากรุ่นที่ร้านขายจริง ถาม LAMI ต่อได้' },
 ]
 
 export default async function TrainingDashboard(container) {

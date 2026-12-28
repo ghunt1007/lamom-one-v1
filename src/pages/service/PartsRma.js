@@ -3,10 +3,10 @@
  * Route: /service/parts-rma
  */
 import { keepOpt } from '../../utils/keepOpt.js'
-import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
+import { needNum } from '../../utils/numInput.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -159,14 +159,14 @@ export default async function PartsRmaPage(container) {
     openModal({
       title:'+ สร้าง RMA ใหม่', size:'sm',
       body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">Part Number</label><input class="input" id="rma-no" placeholder="BYD-XXX-001" style="width:100%;margin-top:4px"></div>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">Part Number</label><input class="input" id="rma-no" placeholder="รหัสบนกล่องอะไหล่" style="width:100%;margin-top:4px"></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่ออะไหล่</label><input class="input" id="rma-name" placeholder="ชื่ออะไหล่..." style="width:100%;margin-top:4px"></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">จำนวน</label><input class="input" id="rma-qty" type="number" placeholder="1" style="width:100%;margin-top:4px"></div>
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">มูลค่า (บาท)</label><input class="input" id="rma-cost" type="number" placeholder="0" style="width:100%;margin-top:4px"></div>
+          <div><label style="font-size:0.72rem;color:var(--text-muted)">จำนวน</label><input class="input" id="rma-qty" type="number" min="1" value="1" style="width:100%;margin-top:4px"></div>
+          <div><label style="font-size:0.72rem;color:var(--text-muted)">มูลค่า (บาท)</label><input class="input" id="rma-cost" type="number" min="0" style="width:100%;margin-top:4px"></div>
         </div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">Supplier</label>
-          <select class="input" id="rma-sup" style="width:100%;margin-top:4px"><option>BYD Thailand</option><option>MG Sales</option><option>Bosch Thai</option><option>อื่นๆ</option></select></div>
+          <input class="input" id="rma-sup" list="rma-sups" style="width:100%;margin-top:4px"><datalist id="rma-sups">${[...new Set(RMAS.map(r => r.supplier).filter(Boolean))].map(x => `<option value="${esc(x)}"></option>`).join('')}</datalist></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">เหตุผล</label>
           <select class="input" id="rma-reason" style="width:100%;margin-top:4px">
             <option>ชิ้นส่วนชำรุด</option><option>ผิดรุ่น</option><option>แตกระหว่างขนส่ง</option><option>ผลิตภัณฑ์ชำรุด</option><option>ผิดสเปก</option></select></div>
@@ -175,14 +175,15 @@ export default async function PartsRmaPage(container) {
       async onConfirm() {
         const no = document.getElementById('rma-no')?.value?.trim()
         const name = document.getElementById('rma-name')?.value?.trim()
-        if (!no || !name) { showToast('กรอกข้อมูลให้ครบ', 'warning'); return false }
+        if (!no || !name) { showToast('ใส่รหัสและชื่ออะไหล่', 'warning'); return false }
+        const cost = needNum('#rma-cost', 'มูลค่า'); if (cost === null) return false
         try {
           await createDoc('parts_rma', {
             partNo:no, partName:name,
             qty:parseInt(document.getElementById('rma-qty')?.value)||1,
             unit:'ชิ้น', reason:document.getElementById('rma-reason')?.value||'',
             supplier:document.getElementById('rma-sup')?.value||'',
-            date:todayBangkok(), cost:toMoney(document.getElementById('rma-cost')?.value),
+            date:todayBangkok(), cost,
             status:'pending', refNo:''
           })
           showToast(`📋 สร้าง RMA ${name} แล้ว`, 'success')

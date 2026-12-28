@@ -3,7 +3,8 @@ import { carOf } from '../../utils/carLabel.js'
  * Warranty Expiry Tracker — ติดตามวันหมดประกันรายคัน
  * Route: /service/warranty-expiry
  */
-import { formatDate, formatCurrency, daysFromToday } from '../../utils/format.js'
+import { needNum } from '../../utils/numInput.js'
+import { formatDate, formatCurrency, daysFromToday, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { seedDemoData, listLive } from '../../core/db.js'
@@ -206,30 +207,30 @@ export default async function WarrantyExpiryPage(container) {
       body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
         ${row('รถ', escHtml(v.model+' · '+v.plate))}
         ${row('เจ้าของ', escHtml(v.owner+' · '+v.phone))}
-        ${row('VIN', v.vin)}
+        ${row('เลขตัวถัง', escHtml(v.vin || '-'))}
         ${row('ซื้อวันที่', formatDate(v.sale))}
         ${row('ประกันหมด', formatDate(v.warrantyEnd))}
         ${row('เหลือ', d<=0?'<span style="color:var(--danger)">หมดแล้ว</span>':'<b>'+d+' วัน</b>')}
-        ${row('KM ปัจจุบัน', v.kmCurrent.toLocaleString()+(v.kmWarranty ? ' / '+v.kmWarranty.toLocaleString() : ''))}
+        ${row('เลขไมล์ล่าสุด', v.kmCurrent.toLocaleString()+(v.kmWarranty ? ' / '+v.kmWarranty.toLocaleString() : ''))}
         <hr style="border-color:var(--border)">
-        <div style="font-size:0.72rem;color:var(--text-muted)">ต่อประกันเพิ่ม / Extended Warranty</div>
-        <select class="input" id="warranty-ext" style="width:100%">
-          <option value="1">1 ปี (+฿15,000)</option>
-          <option value="2">2 ปี (+฿25,000)</option>
-          <option value="3">3 ปี (+฿35,000)</option>
-        </select>
+        <div style="font-size:0.72rem;color:var(--text-muted)">ต่อประกันเพิ่ม</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="input-group"><label class="input-label" for="warranty-ext">ต่ออีกกี่ปี *</label><input class="input" type="number" id="warranty-ext" min="1" max="10"></div>
+          <div class="input-group"><label class="input-label" for="warranty-price">ราคาที่ขาย (บาท) *</label><input class="input" type="number" id="warranty-price" min="0"></div>
+        </div>
       </div>`,
       confirmText:'📋 บันทึกต่อประกัน',
       async onConfirm() {
-        const ext = parseInt(document.getElementById('warranty-ext')?.value) || 1
+        const ext = needNum('#warranty-ext', 'จำนวนปี', { min: 1, max: 10 }); if (ext === null) return false
+        const extPrice = needNum('#warranty-price', 'ราคาที่ขาย (ไม่คิดเงินใส่ 0)'); if (extPrice === null) return false
         const cur = new Date(v.warrantyEnd)
         cur.setFullYear(cur.getFullYear() + ext)
         const warrantyEnd = cur.toISOString().slice(0, 10)
         try {
-          await persistWarranty(v._raw, { endDate: warrantyEnd, status: 'active' })
-          showToast(`✅ ต่อประกัน ${v.model} +${ext} ปี — หมดอายุใหม่ ${warrantyEnd}`, 'success')
+          await persistWarranty(v._raw, { endDate: warrantyEnd, status: 'active', extYears: ext, extPrice, extAt: todayBangkok() })
+          showToast(`✅ ต่อประกัน ${v.model} +${ext} ปี — หมดอายุใหม่ ${formatDate(warrantyEnd)}`, 'success')
           await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }
     })
   }

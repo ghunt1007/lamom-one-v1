@@ -7,14 +7,18 @@ import { showToast, getState } from '../../core/store.js'
 import { formatDate } from '../../utils/format.js'
 import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
+import { getVehicles } from '../../data/vehicleDatabase.js'
+import { productQuiz } from '../../utils/trainingFacts.js'
 
 const QUIZ_SETS = [
+  // (v1.0.3277) คำถามเรื่องรถสร้างจากฐานข้อมูลรถของร้าน สุ่มใหม่ทุกครั้งที่เริ่ม
+  { id: 'Q004', name: 'รู้จักรถที่ร้านขาย', icon: '🚗', questions: { length: 6 }, make: () => productQuiz(getVehicles(), 6) },
   {
     id: 'Q001', name: 'ความรู้พื้นฐาน EV', icon: '⚡', questions: [
       { q: 'แบตเตอรี่ EV ส่วนใหญ่ใช้เทคโนโลยีใด?', choices: ['Lead-acid', 'Lithium-ion / LFP', 'NiMH', 'Alkaline'], answer: 1 },
       { q: 'SOH ย่อมาจากอะไร?', choices: ['State of Heat', 'State of Health', 'Speed of Handling', 'Standard of HV'], answer: 1 },
       { q: 'DC Fast Charge ต่างจาก AC อย่างไร?', choices: ['ช้ากว่า', 'ชาร์จตรงเข้าแบตไม่ผ่าน On-board charger ทำให้เร็วกว่า', 'ใช้ได้แค่ที่บ้าน', 'ไม่ต่างกัน'], answer: 1 },
-      { q: 'BYD Blade Battery ใช้เคมีแบบใด?', choices: ['NMC', 'LFP (Lithium Iron Phosphate)', 'NCA', 'Solid-state'], answer: 1 },
+      { q: 'แบต LFP ย่อมาจากอะไร?', choices: ['Lead Fast Power', 'Lithium Iron Phosphate', 'Low Frequency Pack', 'Liquid Fuel Pack'], answer: 1 },
     ]
   },
   {
@@ -75,7 +79,7 @@ export default async function TrainingQuizPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📝 Training Quiz</div>
+            <div class="page-title">📝 แบบทดสอบ</div>
             <div class="page-subtitle">แบบทดสอบความรู้ — วัดผลหลังอบรม</div>
           </div>
         </div>
@@ -141,7 +145,9 @@ export default async function TrainingQuizPage(container) {
     `
 
     container.querySelectorAll('.start-quiz-btn').forEach(b => b.addEventListener('click', () => {
-      activeQuiz = QUIZ_SETS.find(q => q.id === b.dataset.id)
+      const set = QUIZ_SETS.find(q => q.id === b.dataset.id), questions = set.make ? set.make() : set.questions
+      if (!questions.length) return showToast('ข้อมูลรถในระบบยังไม่พอทำแบบทดสอบ', 'info')
+      activeQuiz = { ...set, questions }
       currentQ = 0; score = 0; answered = false
       renderPage()
     }))
