@@ -31,6 +31,7 @@
  * ไปแบบรายงานสถานะ configured:false ตรงๆ (ไม่ throw จนพังทั้งงาน) ตาม pattern เดียวกับ comms-send.js
  */
 
+import { unifyInsurance, INS_COLS } from '../src/utils/insuranceAll.js'
 import { dutyAsk, withPii } from '../src/utils/dutyAsk.js'
 import { programRates, bestProgramRate } from '../src/utils/liveRates.js'
 import { festivalAsk } from '../src/utils/festivalTemplates.js'
@@ -1132,7 +1133,7 @@ async function handleLineWebhook(request, env, cors) {
                 if (extra) reply = clipLine(reply + '\n' + extra)
                 if (cmd.ask) { // (v1.0.2867) คำตอบตรงคำถามขึ้นบรรทัดแรก
                   const p9 = v => String(v || '').replace(/\D/g, '').slice(-9)
-                  const policies = cmd.ask === 'insurance' ? (await runQuery(env, accessToken, 'insurance_renewals', null, null, 3000, ['customerId', 'phone', 'insurer', 'expiryDate', 'status', 'deleted']).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c1.id) || (p9(p.phone).length === 9 && p9(p.phone) === p9(c1.phone)))) : null
+                  const policies = cmd.ask === 'insurance' ? (await loadInsurance(env, accessToken)).filter(p => p && ((p.customerId && p.customerId === c1.id) || (p9(p.phone).length === 9 && p9(p.phone) === p9(c1.phone)))) : null
                   const drives = cmd.ask === 'td' || cmd.ask === 'why' ? drivesOf(await runQuery(env, accessToken, 'test_drives', null, null, 3000, ['customerId', 'customerName', 'phone', 'model', 'date', 'time', 'status', 'result', 'deleted']).catch(() => []), c1) : null
                   const visits = cmd.ask === 'visits' ? visitsOf(Object.fromEntries(await Promise.all([['appts', 'appointments', ['date', 'time', 'status', 'custName', 'purpose']], ['walkins', 'walk_ins', ['name', 'visitTime', 'interestedIn']], ['drives', 'test_drives', ['customerName', 'date', 'time', 'status', 'model']]].map(async ([k, col, f]) => [k, await runQuery(env, accessToken, col, null, null, 3000, ['customerId', 'phone', 'deleted', ...f]).catch(() => [])]))), c1) : null // (v1.0.2987)
                   const appts = cmd.ask === 'service' || cmd.ask === 'svclast' ? await runQuery(env, accessToken, 'service_appointments', null, null, 3000, ['date', 'time', 'status', 'custName', 'customerId', 'phone', 'type', 'plate', 'deleted']).catch(() => []) : null
@@ -4113,7 +4114,7 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.1728) ภาพงานค้างรายฝ่ายที่เก็บตอน 18:00 — ใส่ ▲▼ ในบรรทัด 🛰️ ของเจ้าของ
   const ccLogs = await runQuery(env, accessToken, 'delivery_forecast_log', 'date', 'DESCENDING', 10).catch(() => [])
   // (v1.0.2237) ประกันใกล้หมด/หมดแล้ว — อ่านไม่ได้ = ไม่ใส่บรรทัด
-  const insPolicies = await runQuery(env, accessToken, 'insurance_renewals', null, null, 2000, ['expiryDate', 'status', 'deleted']).catch(() => [])
+  const insPolicies = await loadInsurance(env, accessToken)
   // (v1.0.2419) วันหยุดข้างหน้า (หน้าปฏิทินวันหยุด) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const holidays = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted', 'departments']).catch(() => [])
   // (v1.0.3006) กำหนดยื่นภาษี/ประกันสังคมที่กด "ยื่นแล้ว" ในหน้าปฏิทินยื่นภาษี — อ่านไม่ได้ = เตือนตามกำหนดทั้งหมด
@@ -8487,4 +8488,11 @@ export function formatThaiDate(dateStr) {
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', ...headers } })
+}
+
+// (v1.0.3262) กรมธรรม์จากทุกหน้าที่กรอกประกันได้ รวมเป็นชุดเดียว (เดิมรายงานเช้า/LINE อ่านแค่หน้าต่ออายุ) · อ่านไม่ได้ = ว่าง
+async function loadInsurance(env, token) {
+  const F = ['customerId', 'phone', 'insurer', 'expiryDate', 'endDate', 'status', 'type', 'plate', 'vehiclePlate', 'policyNo', 'deleted']
+  const got = await Promise.all(INS_COLS.map(c => runQuery(env, token, c, null, null, 3000, F).catch(() => [])))
+  return unifyInsurance(Object.fromEntries(INS_COLS.map((c, i) => [c, got[i] || []])))
 }

@@ -2,6 +2,7 @@
  * VIN Decoder & Vehicle Lookup — ค้นหารถจาก VIN/ทะเบียน
  * Route: /dms/vin-lookup
  */
+import { listInsurance } from '../../utils/insuranceLoad.js'
 import { formatDate, formatCurrency, todayBangkok, toDateStr, toDate } from '../../utils/format.js'
 import { carOf } from '../../utils/carLabel.js'
 import { openModal } from '../../utils/modal.js'
@@ -33,7 +34,7 @@ export default async function VinDecoderPage(container) {
     let bookings = [], jobs = [], policies = []
     try { bookings = await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc') } catch {}
     try { jobs = await listAllDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc') } catch {}
-    try { policies = await listDocs('insurance_policies', [], 'endDate', 'desc', 500) } catch {}
+    try { policies = (await listInsurance()).filter(p => p.status !== 'cancelled').sort((a, b) => b.endDate.localeCompare(a.endDate)) } catch {}
     if (container.__routerGen !== myGen) return
 
     const realBookings = bookings.filter(b => !b.deleted && b.status !== 'ถอนจอง' && (b.vin || b.whitePlate || b.redPlate))

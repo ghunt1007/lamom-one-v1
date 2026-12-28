@@ -5,7 +5,7 @@ import { formatCurrency, formatDate, todayBangkok, daysFromToday } from '../../u
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, readDoc, setDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { carOf } from '../../utils/carLabel.js'
 import { callLink } from '../../utils/callLink.js'
-import { warrantyRows } from '../../utils/warrantyRows.js'
+import { warrantyRows, termOf, brandKey } from '../../utils/warrantyRows.js'
 
 const WARRANTY_STATUS = {
   active:   { label: 'มีผล', color: 'success' },
@@ -21,6 +21,7 @@ const WARRANTY_STATUS = {
   expired:  { label: 'หมดอายุ', color: 'danger' },
   claimed:  { label: 'เคลม', color: 'primary' },
   void:     { label: 'ยกเลิก', color: 'secondary' },
+  unset:    { label: 'ยังไม่ตั้งเงื่อนไข', color: 'secondary' },
 }
 
 const WARRANTY_TYPES = {
@@ -53,13 +54,15 @@ const daysLeft = endDate => daysFromToday(endDate)
 // อยู่ในตัว WarrantyManagementPage() เท่านั้น แยกออกมาเป็น export ระดับโมดูล (v1.0.359) เพื่อให้
 // WarrantyExpiry.js เรียกใช้ข้อมูลจริงชุดเดียวกันได้ ไม่ต้องมีคอลเลกชัน warranty_expiry_vehicles แยกที่ไม่มี
 // ใครเขียนจริงอีกต่อไป (เดิมเป็นข้อมูล seed ตายตัว ไม่ sync กับใบจองจริงเลยเหมือนไฟล์นี้ทำอยู่แล้ว)
+export const loadWarrantyTerms = () => readDoc('service_settings', 'warranty_terms').catch(() => null)
+
 export async function loadWarranties() {
   const stored = await listLive('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 500)
   let bookings = []
   try {
     bookings = await mineRows(listLive('bookings', [['status', '==', 'ส่งมอบแล้ว'], ...companyScopeFilters()], 'createdAt', 'desc', 500), 'salesName')
   } catch (e) {}
-  return warrantyRows(stored, bookings)
+  return warrantyRows(stored, bookings, await loadWarrantyTerms())
 }
 
 // บันทึกการแก้ไข/เพิ่มเติมประกัน — ถ้าเป็นประกัน "virtual" (คำนวณสดจากใบจอง ยังไม่มีเอกสารจริง) จะสร้างเอกสาร
@@ -156,6 +159,7 @@ export default async function WarrantyManagementPage(container) {
             <div class="page-subtitle">จัดการรับประกันและการเคลมสินค้า</div>
           </div>
           <div class="page-actions">
+            <button class="btn btn-secondary" id="terms-btn">⚙️ เงื่อนไขต่อยี่ห้อ</button>
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
             <button class="btn btn-primary" id="add-btn">+ เพิ่มรับประกัน</button>
           </div>
@@ -170,6 +174,8 @@ export default async function WarrantyManagementPage(container) {
           ${kpi('📋 เคลมรอดำเนิน', pendingClaims, 'primary')}
         </div>
 
+        ${(() => { const n = warranties.filter(w => w.status === 'unset').length; return n ? `<button type="button" class="btn btn-warning" id="terms-warn" style="width:100%;margin-bottom:12px;padding:12px;white-space:normal">⚠️ ${n} คันยังไม่รู้วันหมดรับประกัน กดเพื่อใส่จำนวนปีของแต่ละยี่ห้อครั้งเดียว</button>` : '' })()}
+
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:16px">
           ${[['warranties','🛡 รับประกันทั้งหมด'],['claims','📋 ประวัติการเคลม'],['expiring','⚠️ ใกล้หมดอายุ']].map(([t,l]) => `<button class="btn btn-sm ${tab===t?'btn-primary':'btn-secondary'} tab-btn" data-t="${t}">${l}</button>`).join('')}
@@ -180,6 +186,7 @@ export default async function WarrantyManagementPage(container) {
     `)
 
     document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; renderPage() }))
+    ;['terms-btn', 'terms-warn'].forEach(i => document.getElementById(i)?.addEventListener('click', openTerms))
     document.getElementById('add-btn')?.addEventListener('click', () => openWarrantyForm(null))
     document.getElementById('export-btn')?.addEventListener('click', () => { exportToExcel(list.map(w => ({ ID: w.id, ลูกค้า: w.customerName, ทะเบียน: w.vehiclePlate, รุ่น: w.model, ประเภท: WARRANTY_TYPES[w.type]?.label, วันหมด: w.endDate, สถานะ: WARRANTY_STATUS[getWarrantyStatus(w)]?.label })), 'warranty_report'); showToast('📥 Export แล้ว!', 'success') })
     document.getElementById('search-w')?.addEventListener('input', e => { searchQ = e.target.value; renderPage() })
@@ -196,6 +203,26 @@ export default async function WarrantyManagementPage(container) {
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
+  }
+
+  async function openTerms() {
+    const terms = await loadWarrantyTerms(), seen = new Map()
+    for (const b of [...(terms?.brands || []).map(x => x.brand), ...warranties.map(w => w.brand)]) if (brandKey(b) && !seen.has(brandKey(b))) seen.set(brandKey(b), b)
+    const brands = [...seen.values()]
+    if (!brands.length) { showToast('ยังไม่มีรถที่ส่งมอบแล้วในระบบ', 'info'); return }
+    openModal({
+      title: '⚙️ รับประกันตัวรถต่อยี่ห้อ', size: 'sm',
+      body: `<div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:10px">ใส่ตามสมุดรับประกันของแต่ละยี่ห้อ นับจากวันส่งมอบ รถคันที่เงื่อนไขต่างออกไปแก้รายคันได้</div>
+        ${brands.map((b, i) => { const t = termOf(terms, b); return `<div style="display:grid;grid-template-columns:1fr 70px 110px;gap:8px;align-items:center;margin-bottom:8px"><b style="min-width:0;overflow-wrap:anywhere">${escHtml(b)}</b>
+          <input class="input" type="number" min="0" step="1" id="wt-y${i}" placeholder="ปี" aria-label="จำนวนปี ${__escA(b)}" value="${t?.years || ''}"><input class="input" type="number" min="0" id="wt-k${i}" placeholder="กม." aria-label="ระยะทาง ${__escA(b)}" value="${t?.km || ''}"></div>` }).join('')}`,
+      confirmText: '💾 บันทึก',
+      async onConfirm() {
+        const val = id => Number(document.getElementById(id)?.value) || 0
+        const out = brands.map((brand, i) => ({ brand, years: val('wt-y' + i), km: val('wt-k' + i) })).filter(x => x.years > 0)
+        try { await setDocData('service_settings', 'warranty_terms', { brands: out }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        showToast('✅ บันทึกเงื่อนไขรับประกันแล้ว', 'success'); await loadData()
+      },
+    })
   }
 
   function renderWarranties(list) {
@@ -241,7 +268,7 @@ export default async function WarrantyManagementPage(container) {
                   ${!Number.isFinite(days) ? '<span class="tbl-empty">-</span>' : days < 0 ? `หมดแล้ว ${Math.abs(days)} วัน` : `${days} วัน`}
                 </td>
                 <td style="text-align:center"${claimCount(w.id) > 0 ? ' data-l="เคลม"' : ''}>${claimCount(w.id) > 0 ? `<span class="badge badge-warning">${claimCount(w.id)}</span>` : '<span class="tbl-empty" style="color:var(--text-muted);font-size:0.8rem">-</span>'}</td>
-                <td><span class="badge badge-${st.color}">${st.label}</span></td>
+                <td><span class="badge badge-${(st || UNKNOWN_STATUS).color}">${(st || UNKNOWN_STATUS).label}</span></td>
                 <td>
                   <div style="display:flex;gap:4px">
                     <button class="btn btn-xs btn-secondary open-w-btn" data-id="${w.id}">ดู</button>
@@ -388,7 +415,7 @@ export default async function WarrantyManagementPage(container) {
         <div class="input-group"><label class="input-label">ประเภทรับประกัน</label>
           <select class="input" id="wf-type">${keepOpt(w?.type, Object.keys(WARRANTY_TYPES))}${Object.entries(WARRANTY_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${w?.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
         </div>
-        <div class="input-group"><label class="input-label">ระยะทาง (กม.)</label><input type="number" class="input" id="wf-km" value="${__escA(w?.km ?? (w?.type === 'gear' ? 0 : 100000))}"></div>
+        <div class="input-group"><label class="input-label">ระยะทาง (กม.)</label><input type="number" class="input" id="wf-km" value="${__escA(w?.km ?? (w?.type === 'gear' ? 0 : ''))}"></div>
         <div class="input-group"><label class="input-label">วันเริ่ม</label><input type="date" class="input" id="wf-start" value="${w?.startDate||todayBangkok()}"></div>
         <div class="input-group"><label class="input-label">วันหมดอายุ</label><input type="date" class="input" id="wf-end" value="${__escA(w?.endDate||'')}"></div>
         <div class="input-group" style="grid-column:1/-1"><label class="input-label">หมายเหตุ</label><input class="input" id="wf-notes" value="${escHtml(w?.notes||'')}"></div>
@@ -401,7 +428,7 @@ export default async function WarrantyManagementPage(container) {
           customerName: name, phone: document.getElementById('wf-phone').value, vehiclePlate: plate,
           model: document.getElementById('wf-model').value, type: document.getElementById('wf-type').value,
           startDate: document.getElementById('wf-start').value, endDate: document.getElementById('wf-end').value,
-          km: +document.getElementById('wf-km').value || (document.getElementById('wf-type').value === 'gear' ? 0 : 100000), notes: document.getElementById('wf-notes').value,
+          km: +document.getElementById('wf-km').value || 0, ...(w?.status === 'unset' ? { status: 'active' } : {}), notes: document.getElementById('wf-notes').value,
         }
         try {
           if (w) {

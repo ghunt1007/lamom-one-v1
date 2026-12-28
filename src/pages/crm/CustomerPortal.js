@@ -1,3 +1,4 @@
+import { listInsurance } from '../../utils/insuranceLoad.js'
 import { carOf } from '../../utils/carLabel.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -133,7 +134,7 @@ export default async function CustomerPortalPage(container) {
     // ── insurance_policies: ไม่มี FK ตรง — จับคู่ด้วยทะเบียนรถ หรือชื่อลูกค้า ──
     let insurance = []
     try {
-      const all = await listDocs('insurance_policies', [], 'endDate', 'asc', 500).catch(() => [])
+      const all = await listInsurance().catch(() => [])
       insurance = all.filter(p => (p.plate && plates.includes(p.plate)) || (p.custName && p.custName.trim() === name.trim()))
     } catch {}
 

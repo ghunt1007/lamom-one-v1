@@ -38,9 +38,11 @@ export const PAGE_COLLECTIONS = {
   "customers",
   "finance_applications",
   "followups",
+  "insurance_policies",
   "insurance_renewals",
   "job_cards",
   "pdi",
+  "policy_renewals",
   "price_negotiations",
   "quotations",
   "sales_programs",
@@ -79,9 +81,11 @@ export const PAGE_COLLECTIONS = {
   "customers",
   "finance_applications",
   "followups",
+  "insurance_policies",
   "insurance_renewals",
   "job_cards",
   "pdi",
+  "policy_renewals",
   "price_negotiations",
   "quotations",
   "sales_programs",
@@ -132,9 +136,11 @@ export const PAGE_COLLECTIONS = {
   "expense_claims",
   "finance_applications",
   "followups",
+  "insurance_policies",
   "insurance_renewals",
   "leave_requests",
   "marketing_events",
+  "policy_renewals",
   "price_negotiations",
   "quotations",
   "sales_programs",
@@ -234,7 +240,10 @@ export const PAGE_COLLECTIONS = {
   "mood_responses"
  ],
  "/insurance": [
-  "insurance_policies"
+  "customers",
+  "insurance_policies",
+  "insurance_renewals",
+  "policy_renewals"
  ],
  "/documents": [
   "documents"
@@ -383,8 +392,10 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "customers",
   "insurance_policies",
+  "insurance_renewals",
   "invoices",
   "job_cards",
+  "policy_renewals",
   "service_appointments",
   "vehicles"
  ],
@@ -587,7 +598,9 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/insurance/renewal": [
-  "insurance_renewals"
+  "insurance_policies",
+  "insurance_renewals",
+  "policy_renewals"
  ],
  "/training/courses": [
   "training_courses"
@@ -897,7 +910,9 @@ export const PAGE_COLLECTIONS = {
  "/dms/vin-lookup": [
   "bookings",
   "insurance_policies",
-  "job_cards"
+  "insurance_renewals",
+  "job_cards",
+  "policy_renewals"
  ],
  "/hr/overtime": [
   "holidays",
@@ -1095,7 +1110,9 @@ export const PAGE_COLLECTIONS = {
   "csat",
   "debts",
   "insurance_policies",
+  "insurance_renewals",
   "job_cards",
+  "policy_renewals",
   "purchase_orders",
   "staff",
   "vehicles"
@@ -1273,7 +1290,9 @@ export const PAGE_COLLECTIONS = {
  ],
  "/ai/upsell": [
   "insurance_policies",
-  "job_cards"
+  "insurance_renewals",
+  "job_cards",
+  "policy_renewals"
  ],
  "/service/ev-range": [
   "ev_trip_charging_points"
@@ -1337,6 +1356,9 @@ export const PAGE_COLLECTIONS = {
   "meeting_minutes"
  ],
  "/insurance/policy": [
+  "customers",
+  "insurance_policies",
+  "insurance_renewals",
   "policy_renewals"
  ],
  "/documents/checklist": [

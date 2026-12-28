@@ -515,7 +515,7 @@ const routes = {
   '/marketing/ai-content':     () => import('../pages/marketing/AiContentFactory.js'),
   '/finance/payment':          () => import('../pages/finance/PaymentGateway.js'),
   '/comms/meetings':           () => import('../pages/comms/MeetingMinutes.js'),
-  '/insurance/policy':         () => import('../pages/insurance/PolicyManagement.js'),
+  '/insurance/policy':         () => import('../pages/insurance/Insurance.js'),
   '/documents/checklist':      () => import('../pages/documents/ChecklistEngine.js'),
   // Batch 14
   '/analytics/model-profit':       () => import('../pages/analytics/ModelProfitability.js'),

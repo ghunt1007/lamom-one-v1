@@ -1447,7 +1447,7 @@ export default async function CustomersPage(container) {
     if (!el || !c?.phone) return
     const [reminders, policies, { careDueItems }] = await Promise.all([
       listDocs('service_reminders', [], 'dueDate', 'asc', 1000).catch(() => []),
-      listDocs('insurance_renewals', [], 'expiryDate', 'asc', 1000).catch(() => []),
+      import('../../utils/insuranceLoad.js').then(m => m.listInsurance()).catch(() => []),
       import('../../utils/careDue.js'),
     ])
     const items = careDueItems({ reminders, policies }, c.phone, todayBangkok(), formatDate)

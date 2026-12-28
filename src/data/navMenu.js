@@ -197,7 +197,6 @@ export const NAV = [
       { icon: '📋', label: 'เคลมประกันภัย', labelEn: 'Claims', path: '/insurance/claims' },
       { icon: '⚖️', label: 'เทียบประกันภัย', labelEn: 'Compare', path: '/insurance/compare' },
       { icon: '🏅', label: 'ส่วนลดประวัติดี (NCB)', labelEn: 'No-Claim Bonus', path: '/insurance/ncb' },
-      { icon: '📋', label: 'กรมธรรม์ & เคลม', labelEn: 'Policies & Claims', path: '/insurance/policy' },
     ]
   },
   {

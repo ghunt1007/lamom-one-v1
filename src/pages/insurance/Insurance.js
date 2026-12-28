@@ -1,9 +1,13 @@
+import { listInsurance, updateInsurance } from '../../utils/insuranceLoad.js'
+import { insuranceWrite, unifyRow } from '../../utils/insuranceAll.js'
+import { attachCustomerPicker } from '../../utils/customerPickUi.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { carOf } from '../../utils/carLabel.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, softDelete, seedDemoData } from '../../core/db.js'
 import { showToast } from '../../core/store.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
-import { openModal } from '../../utils/modal.js'
+import { openModal, confirmDialog } from '../../utils/modal.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { getInsurers, getInsuranceTypes } from '../../data/masterData.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -13,6 +17,7 @@ const INS_STATUS = {
   active:   { label: '✅ คุ้มครองอยู่',  badge: 'success' },
   expiring: { label: '⚠️ ใกล้หมดอายุ', badge: 'warning' },
   expired:  { label: '❌ หมดอายุแล้ว',  badge: 'danger'  },
+  renewed:  { label: '🔁 มีเล่มใหม่แล้ว', badge: 'primary' },
   cancelled:{ label: '🚫 ยกเลิก',        badge: 'primary' },
 }
 
@@ -40,14 +45,14 @@ export default async function InsurancePage(container) {
   let search = ''
 
   async function loadData() {
-    try { policies = await listDocs('insurance_policies', [], 'endDate', 'asc', 500) } catch {}
+    try { policies = (await listInsurance({ withOld: true })).sort((a, b) => a.endDate.localeCompare(b.endDate)) } catch {}
     // Auto-calculate status by date
-    policies.forEach(p => { p.status = policyStatus(p) })
+    policies.forEach(p => { p.status = p.superseded ? 'renewed' : policyStatus(p) })
     updateStats(); applyFilter()
   }
 
   function updateStats() {
-    const counts = { active: 0, expiring: 0, expired: 0, cancelled: 0 }
+    const counts = { active: 0, expiring: 0, expired: 0, renewed: 0, cancelled: 0 }
     policies.forEach(p => { if (counts[p.status] !== undefined) counts[p.status]++ })
     Object.entries(counts).forEach(([k, v]) => {
       const el = document.getElementById(`is-${k}`); if (el) el.textContent = v
@@ -116,7 +121,7 @@ export default async function InsurancePage(container) {
           <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(p.plate||'')}</div>
         </td>
         <td style="font-size:0.82rem;color:var(--text-2)">${escHtml(p.insurer)}</td>
-        <td><span class="badge badge-primary">${escHtml(p.type)}</span></td>
+        <td><span class="badge badge-primary">${escHtml(p.typeTh || p.type)}</span></td>
         <td style="font-weight:600;color:var(--accent)">${formatCurrency(p.premium)}</td>
         <td style="color:var(--success)">${formatCurrency(p.commission)}</td>
         <td style="font-size:0.8rem;${p.status==='expiring'?'color:var(--warning);font-weight:600':p.status==='expired'?'color:var(--danger);font-weight:600':'color:var(--text-2)'}">
@@ -127,7 +132,7 @@ export default async function InsurancePage(container) {
         <td><span class="badge badge-${st.badge}">${st.label}</span></td>
         <td>
           <div style="display:flex;gap:3px">
-            ${p.status !== 'active' ? `<button class="btn btn-success btn-sm renew-btn" data-id="${p.id}">🔄 ต่อ</button>` : ''}
+            ${!['active', 'renewed'].includes(p.status) ? `<button class="btn btn-success btn-sm renew-btn" data-id="${p.id}">🔄 ต่อ</button>` : ''}
             <button class="btn btn-ghost btn-sm edit-ins" data-id="${p.id}">✏️</button>
           </div>
         </td>
@@ -150,7 +155,7 @@ export default async function InsurancePage(container) {
           ${dRow('🚗','รถ',escHtml(p.brand)+' '+escHtml(p.model))}
           ${dRow('🔢','ทะเบียน',escHtml(p.plate||'-'))}
           ${dRow('🏢','บริษัทประกัน',escHtml(p.insurer))}
-          ${dRow('📋','ประเภท',escHtml(p.type))}
+          ${dRow('📋','ประเภท',escHtml(p.typeTh || p.type || ''))}
           ${dRow('📅','เริ่มต้น',formatDate(p.startDate))}
           ${dRow('📅','สิ้นสุด',`${formatDate(p.endDate)} ${daysLeft > 0 ? `(เหลือ ${daysLeft} วัน)` : '(หมดแล้ว)'}`)}
           ${dRow('💰','เบี้ยประกัน',formatCurrency(p.premium))}
@@ -159,10 +164,16 @@ export default async function InsurancePage(container) {
         </div>
       `,
       footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button>
-               ${p.status !== 'active' ? `<button class="btn btn-success" id="ins-renew">🔄 ต่ออายุ</button>` : ''}
-               <button class="btn btn-primary" id="ins-edit">✏️ แก้ไข</button>`
+               ${!['active', 'renewed'].includes(p.status) ? `<button class="btn btn-success" id="ins-renew">🔄 ต่ออายุ</button>` : ''}
+               <button class="btn btn-danger" id="ins-del">🗑 ลบ</button><button class="btn btn-primary" id="ins-edit">✏️ แก้ไข</button>`
     })
     document.getElementById('ins-renew')?.addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); openRenewForm(p) })
+    document.getElementById('ins-del')?.addEventListener('click', async () => {
+      if (!await confirmDialog({ title: '🗑 ลบกรมธรรม์', message: `ลบกรมธรรม์ของ "${escHtml(p.custName)}"${p.plate ? ` ทะเบียน ${escHtml(p.plate)}` : ''}?`, confirmText: 'ลบ', danger: true })) return
+      try { await softDelete(p._col, p.id) } catch { showToast('ลบไม่สำเร็จ', 'error'); return }
+      document.querySelector('.modal-overlay')?.remove()
+      policies = policies.filter(x => x !== p); updateStats(); applyFilter(); showToast('🗑 ลบแล้ว', 'success')
+    })
     document.getElementById('ins-edit')?.addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); openForm(p) })
   }
 
@@ -178,7 +189,7 @@ export default async function InsurancePage(container) {
         <div style="display:flex;flex-direction:column;gap:12px">
           <div style="background:var(--surface-2);padding:10px 14px;border-radius:var(--radius-md);font-size:0.85rem">
             <div>🚗 ${escHtml(carOf(p))} — ${escHtml(p.plate)}</div>
-            <div>🏢 ${escHtml(p.insurer)} — ${escHtml(p.type)}</div>
+            <div>🏢 ${escHtml(p.insurer)} — ${escHtml(p.typeTh || p.type)}</div>
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">วันเริ่มต้น</label><input class="input" type="date" id="rn-start" value="${newStart.toISOString().slice(0,10)}"></div>
@@ -208,14 +219,17 @@ export default async function InsurancePage(container) {
       const insurer = el.querySelector('#rn-insurer').value
       // Create new policy
       const newPolicyNo = el.querySelector('#rn-no').value.trim()
-      const data = { ...p, policyNo: newPolicyNo, startDate: newStartDate, endDate: newEndDate, premium: prem, commission: comm, insurer, status: 'active' }
-      // ประวัติแจ้งเตือน/โทรตามของกรมธรรม์เก่าไม่ติดไปเล่มใหม่ ไม่งั้นปีหน้าระบบนึกว่าตามแล้ว
-      for (const k of ['id', 'createdAt', 'updatedAt', 'renewNoticeAt', 'renewNoticeVia', 'insCallAt', 'insCallCount', 'insCallNote']) delete data[k]
+      const std = {
+        customerId: p.customerId || '', customerName: p.customerName, phone: p.phone || '', vehiclePlate: p.vehiclePlate, vehicleModel: p.vehicleModel, brand: p.brand || '', model: p.model || '',
+        type: p.type, coverAmount: p.coverAmount || 0, salesperson: p.salesperson, policyNo: newPolicyNo, startDate: newStartDate, expiryDate: newEndDate, premium: prem, commission: comm, insurer, status: 'active',
+      }
       try {
+        const data = insuranceWrite({ _col: 'insurance_policies' }, std)[2]
         const id = await createDoc('insurance_policies', data)
-        policies.unshift({ ...data, id })
-        await updateDocData('insurance_policies', p.id, { status: 'cancelled' })
-        p.status = 'cancelled'
+        await updateInsurance(p, { renewedTo: id })
+        const row = unifyRow({ ...data, id }, 'insurance_policies')
+        policies.unshift({ ...row, status: policyStatus(row) })
+        p.superseded = true; p.status = 'renewed'
         showToast(`✅ ต่ออายุกรมธรรม์แล้ว${newPolicyNo ? ` — ${newPolicyNo}` : ''}`, 'success')
         close(); updateStats(); applyFilter()
       } catch { showToast('เกิดข้อผิดพลาด','error') }
@@ -235,8 +249,12 @@ export default async function InsurancePage(container) {
       body: `
         <div style="display:flex;flex-direction:column;gap:12px">
           <div class="grid-2">
-            <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="if-cust" value="${escHtml(existing?.custName||'')}"><span class="input-error" id="if-cust-e"></span></div>
+            <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="if-cust" value="${escHtml(existing?.custName||'')}"><span class="input-error" id="if-cust-e"></span><div id="if-cust-sug" class="cp-box"></div></div>
             <div class="input-group"><label class="input-label">ทะเบียนรถ</label><input class="input" id="if-plate" value="${escHtml(existing?.plate||'')}"></div>
+          </div>
+          <div class="grid-2">
+            <div class="input-group"><label class="input-label">เบอร์โทร (ใช้โทรและส่งข้อความเตือนต่ออายุ)</label><input class="input" id="if-phone" inputmode="tel" value="${escHtml(existing?.phone||'')}"></div>
+            <div class="input-group"><label class="input-label">ทุนประกัน (บาท)</label><input class="input" type="number" id="if-cover" value="${__escA(existing?.coverAmount||'')}"></div>
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">ยี่ห้อ</label><input class="input" id="if-brand" value="${escHtml(existing?.brand||'')}"></div>
@@ -250,7 +268,7 @@ export default async function InsurancePage(container) {
             </div>
             <div class="input-group"><label class="input-label">ประเภท</label>
               <select class="input" id="if-type">
-                ${keepOpt(existing?.type, INS_TYPES, existing)}${INS_TYPES.map(t => `<option value="${__escA(t)}" ${existing?.type===t?'selected':''}>${t}</option>`).join('')}
+                ${keepOpt(existing?.typeTh, INS_TYPES, existing)}${INS_TYPES.map(t => `<option value="${__escA(t)}" ${existing?.typeTh===t?'selected':''}>${t}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -268,6 +286,9 @@ export default async function InsurancePage(container) {
       `,
       footer: `<button class="btn btn-secondary" id="ifc">ยกเลิก</button><button class="btn btn-primary" id="ifs">💾 บันทึก</button>`
     })
+    const picker = attachCustomerPicker({ nameEl: el.querySelector('#if-cust'), phoneEl: el.querySelector('#if-phone'), box: el.querySelector('#if-cust-sug'),
+      load: () => listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 5000).then(r => r.filter(c => !c.deleted)),
+      onPick: c => { const m = el.querySelector('#if-model'); if (m && !m.value && !el.querySelector('#if-brand').value) m.value = c.interestedModel || '' } })
     el.querySelector('#ifc').addEventListener('click', close)
     el.querySelector('#ifs').addEventListener('click', async () => {
       const cust = el.querySelector('#if-cust').value.trim()
@@ -277,17 +298,19 @@ export default async function InsurancePage(container) {
       const endDate = el.querySelector('#if-end').value
       const premium = Number(el.querySelector('#if-prem').value)||0
       const status = existing?.status === 'cancelled' ? 'cancelled' : policyStatus({ endDate })
-      const data = {
-        policyNo: el.querySelector('#if-no').value.trim(),
-        custName: cust, plate: el.querySelector('#if-plate').value.trim(),
-        brand: el.querySelector('#if-brand').value.trim(), model: el.querySelector('#if-model').value.trim(),
-        insurer: el.querySelector('#if-insurer').value, type: el.querySelector('#if-type').value,
-        startDate, endDate, premium, commission: Number(el.querySelector('#if-comm').value)||0,
-        salesName: el.querySelector('#if-sales').value.trim(), status,
+      const brand = el.querySelector('#if-brand').value.trim(), model = el.querySelector('#if-model').value.trim()
+      const std = {
+        policyNo: el.querySelector('#if-no').value.trim(), customerId: picker.id || existing?.customerId || '',
+        customerName: cust, phone: el.querySelector('#if-phone').value.trim(), vehiclePlate: el.querySelector('#if-plate').value.trim(),
+        brand, model, vehicleModel: [brand, model].filter(Boolean).join(' '),
+        insurer: el.querySelector('#if-insurer').value, type: unifyRow({ type: el.querySelector('#if-type').value }).type,
+        startDate, expiryDate: endDate, premium, coverAmount: Number(el.querySelector('#if-cover').value) || 0, commission: Number(el.querySelector('#if-comm').value) || 0,
+        salesperson: el.querySelector('#if-sales').value.trim(), status,
       }
       try {
-        if (isEdit) { await updateDocData('insurance_policies', existing.id, data); Object.assign(existing, data) }
-        else { const id = await createDoc('insurance_policies', data); policies.unshift({ ...data, id }) }
+        const target = existing || { _col: 'insurance_policies' }, data = insuranceWrite(target, std)[2]
+        if (isEdit) { await updateInsurance(existing, std); Object.assign(existing, unifyRow({ ...existing, ...std }, existing._col), { status }) }
+        else { const id = await createDoc('insurance_policies', data); policies.unshift({ ...unifyRow({ ...data, id }, 'insurance_policies'), status }) }
         showToast(isEdit ? 'แก้ไขแล้ว' : '✅ เพิ่มกรมธรรม์แล้ว', 'success')
         close(); updateStats(); applyFilter()
       } catch { showToast('บันทึกไม่สำเร็จ','error') }
@@ -299,7 +322,7 @@ export default async function InsurancePage(container) {
       <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
-          <div class="page-title">🛡 Insurance</div>
+          <div class="page-title">🛡 ภาพรวมประกันภัย</div>
           <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
             <span class="page-subtitle" id="ins-total">กำลังโหลด...</span>
             <span style="font-size:0.8rem;color:var(--accent)" id="ins-total-prem"></span>

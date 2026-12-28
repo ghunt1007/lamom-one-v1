@@ -2761,8 +2761,9 @@ export function insuranceAnswer(rows, { today, range = 30 }) {
 export function warrantyAnswer(rows, { today, range = 30 }) {
   const list = alive(rows).filter(w => ymd(w.endDate) && w.status !== 'void')
     .map(w => ({ w, d: daysTo(today, ymd(w.endDate)) })).filter(x => x.d >= 0 && x.d <= range).sort((a, b) => a.d - b.d)
-  if (!list.length) return { text: `🛡 ไม่มีรถที่รับประกันจะหมดใน ${range} วันนี้`, n: 0 }
-  return { n: list.length, text: [`🛡 รับประกันรถจะหมดใน ${range} วัน — ${list.length} คัน`,
+  const unset = alive(rows).filter(w => w.status === 'unset').length, warn = unset ? `⚠️ อีก ${unset} คันยังไม่รู้วันหมด ตั้งจำนวนปีของแต่ละยี่ห้อที่หน้ารับประกัน (ครั้งเดียว)` : ''
+  if (!list.length) return { text: [`🛡 ไม่มีรถที่รับประกันจะหมดใน ${range} วันนี้`, warn].filter(Boolean).join('\n'), n: 0 }
+  return { n: list.length, text: [`🛡 รับประกันรถจะหมดใน ${range} วัน — ${list.length} คัน`, ...(warn ? [warn] : []),
     ...list.slice(0, MAX).map(({ w, d }) => `• ${w.customerName || nm(w)}${w.vehiclePlate ? ' · ' + w.vehiclePlate : ''}${w.model ? ' · ' + w.model : ''}${w.item ? ' · 🧩 ' + w.item : ''} — อีก ${d} วัน (${dmy(ymd(w.endDate))})`), ...more(list.length), '', '💡 เสนอขยายการรับประกันหรือแพ็กเกจเช็คระยะ'].join('\n') }
 }
 

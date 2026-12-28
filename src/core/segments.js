@@ -1,13 +1,14 @@
 // กลุ่มเป้าหมายแคมเปญ (Broadcast / SMS Marketing) — คำนวณจากข้อมูลจริงใน Firestore
 // เดิมหน้า SMSMarketing.js เขียนตัวเลขไว้ตายตัวในดรอปดาวน์ (เช่น "ลูกค้าทั้งหมด (1,842 ราย)")
 // ไม่ได้นับจากฐานข้อมูลจริงเลย ไฟล์นี้แทนที่ด้วยการนับ+ดึงรายชื่อจริงทุกครั้ง (ดู CHANGELOG)
-import { listDocs } from './db.js'
+import { listDocs, readDoc } from './db.js'
+import { warrantyRows } from '../utils/warrantyRows.js'
+import { daysFromToday } from '../utils/format.js'
 import { companyScopeFilters } from './companyScope.js'
 import { phoneKey, optedOutPhones } from '../utils/marketingOptOut.js'
 
 const AT_RISK_DAYS = 90        // Lead/Prospect ที่เงียบไปนานกว่านี้ถือว่า "At Risk"
-// เกณฑ์ "ใกล้หมดประกัน" ใช้ status ที่ WarrantyExpiry.js คำนวณไว้แล้ว (expiring = เหลือ ≤60 วัน)
-// ไม่คำนวณซ้ำที่นี่ เพื่อไม่ให้ตัวเลข 2 หน้านี้เพี้ยนไม่ตรงกัน
+// เกณฑ์ "ใกล้หมดประกัน" = เหลือ 0–60 วัน จากชุดข้อมูลเดียวกับ WarrantyExpiry.js
 
 export const TARGET_SEGMENTS = {
   all:               'ลูกค้าทั้งหมด',
@@ -26,14 +27,21 @@ function daysSince(iso) {
 // คืนรายชื่อ "สมาชิกกลุ่มเป้าหมาย" จริง พร้อมช่องทางติดต่อที่มีอยู่จริง (phone/lineId/email)
 export async function getSegmentMembers(target) {
   if (target === 'expiring_warranty') {
-    let vehicles = []
-    try { vehicles = await listDocs('warranty_expiry_vehicles', [], 'warrantyEnd', 'asc', 2000) } catch { vehicles = [] }
+    // (v1.0.3262) เดิมอ่าน warranty_expiry_vehicles ที่ไม่มีหน้าไหนบันทึก กลุ่มนี้จึงว่างเสมอ → ใช้ชุดเดียวกับหน้ารับประกัน
+    const [stored, bookings, terms] = await Promise.all([
+      listDocs('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 3000).catch(() => []),
+      listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
+      readDoc('service_settings', 'warranty_terms').catch(() => null),
+    ])
+    const vehicles = warrantyRows(stored, bookings.filter(b => !b.deleted), terms).filter(w => {
+      const d = daysFromToday(w.endDate)
+      return !w.deleted && w.type !== 'gear' && w.status !== 'void' && d >= 0 && d <= 60
+    })
     // (v1.0.1376) เจ้าของรถที่ปฏิเสธรับข่าวสารในเอกสารลูกค้า (เทียบเบอร์) ไม่ได้รับ SMS กลุ่ม
     let blocked = new Set()
     try { blocked = optedOutPhones(await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000)) } catch { blocked = new Set() }
     return vehicles
-      .filter(v => v.status === 'expiring')
-      .map(v => ({ id: v.id, name: v.owner || '', phone: blocked.has(phoneKey(v.phone)) ? '' : (v.phone || ''), lineId: '', email: '' }))
+      .map(v => ({ id: v.id, name: v.customerName || '', phone: blocked.has(phoneKey(v.phone)) ? '' : (v.phone || ''), lineId: '', email: '' }))
   }
 
   let customers = []

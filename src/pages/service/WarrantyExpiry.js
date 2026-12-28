@@ -26,7 +26,7 @@ function mapWarranty(w, kmByVin) {
   return {
     id: w.id, vin: w.vin || '', plate: w.vehiclePlate || '-', model: carOf(w) || '-',
     owner: w.customerName || '-', phone: w.phone || '', warrantyEnd: w.endDate || '', sale: w.startDate || '',
-    kmCurrent: kmByVin[w.vin] || 0, kmWarranty: w.km || 100000, status: w.status || 'active', notified: !!w.notified,
+    kmCurrent: kmByVin[w.vin] || 0, kmWarranty: Number(w.km) || 0, status: w.status || 'active', notified: !!w.notified,
     _raw: w,
   }
 }
@@ -139,7 +139,7 @@ export default async function WarrantyExpiryPage(container) {
               ${rows.map(v => {
                 const d = daysLeft(v.warrantyEnd)
                 const badge = statusBadge(getLiveStatus(v), d)
-                const kmPct = Math.min(Math.round(v.kmCurrent / v.kmWarranty * 100), 100)
+                const kmPct = v.kmWarranty ? Math.min(Math.round(v.kmCurrent / v.kmWarranty * 100), 100) : 0
                 return `<tr class="warranty-row" data-id="${escHtml(v.id)}" style="border-bottom:1px solid var(--border);font-size:0.78rem;cursor:pointer">
                   <td style="padding:9px 12px">
                     <div style="font-weight:700">${escHtml(v.model)}</div>
@@ -210,7 +210,7 @@ export default async function WarrantyExpiryPage(container) {
         ${row('ซื้อวันที่', formatDate(v.sale))}
         ${row('ประกันหมด', formatDate(v.warrantyEnd))}
         ${row('เหลือ', d<=0?'<span style="color:var(--danger)">หมดแล้ว</span>':'<b>'+d+' วัน</b>')}
-        ${row('KM ปัจจุบัน', v.kmCurrent.toLocaleString()+' / '+v.kmWarranty.toLocaleString())}
+        ${row('KM ปัจจุบัน', v.kmCurrent.toLocaleString()+(v.kmWarranty ? ' / '+v.kmWarranty.toLocaleString() : ''))}
         <hr style="border-color:var(--border)">
         <div style="font-size:0.72rem;color:var(--text-muted)">ต่อประกันเพิ่ม / Extended Warranty</div>
         <select class="input" id="warranty-ext" style="width:100%">

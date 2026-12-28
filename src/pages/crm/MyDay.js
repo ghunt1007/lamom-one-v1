@@ -792,7 +792,7 @@ export default async function MyDayPage(container) {
       if (typeof oc?.querySelector === 'function') {
         if (!otherCallsP) otherCallsP = Promise.all([
           import('../../utils/serviceCallQueue.js').then(m => listDocs('service_reminders', [], 'dueDate', 'asc', 1000).then(r => m.serviceCallQueue(r.filter(x => !x.deleted), today).length)).catch(() => 0),
-          import('../../utils/insuranceRenewal.js').then(m => listDocs('insurance_renewals', [], 'expiryDate', 'asc', 1000).then(r => m.insCallQueue(r, today).length)).catch(() => 0),
+          import('../../utils/insuranceRenewal.js').then(m => import('../../utils/insuranceLoad.js').then(m => m.listInsurance()).then(r => m.insCallQueue(r, today).length)).catch(() => 0),
         ])
         otherCallsP.then(([sv, ins]) => {
           if (!oc.isConnected || (!sv && !ins)) return

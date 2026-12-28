@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('./db.js', () => ({ listDocs: vi.fn() }))
+vi.mock('./db.js', () => ({ listDocs: vi.fn(), readDoc: vi.fn(async () => null) }))
 
 import { listDocs } from './db.js'
 import { getSegmentMembers, reachableMembers, getSegmentCount } from './segments.js'
@@ -70,13 +70,14 @@ describe('getSegmentMembers', () => {
     expect(members.map(m => m.id)).toEqual(['stale-lead'])
   })
 
-  it('reads from warranty_expiry_vehicles and keeps only "expiring" status for target "expiring_warranty"', async () => {
-    listDocs.mockResolvedValue([
-      { id: 'v1', owner: 'สมชาย', phone: '0811111111', status: 'expiring' },
-      { id: 'v2', owner: 'สมหญิง', phone: '0822222222', status: 'active' },
-    ])
-    const members = await getSegmentMembers('expiring_warranty')
-    expect(members).toEqual([{ id: 'v1', name: 'สมชาย', phone: '0811111111', lineId: '', email: '' }])
+  it('expiring_warranty ใช้ข้อมูลรับประกันจริง: เหลือ 0–60 วัน ไม่รวมของแต่ง/ยกเลิก', async () => {
+    const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
+    listDocs.mockImplementation(async c => c === 'vehicle_warranties' ? [
+      { id: 'v1', customerName: 'สมชาย', phone: '0811111111', endDate: day(30) },
+      { id: 'v2', customerName: 'ไกล', phone: '0822222222', endDate: day(200) },
+      { id: 'v3', customerName: 'ฟิล์ม', type: 'gear', endDate: day(30) }, { id: 'v4', status: 'void', endDate: day(30) },
+    ] : [])
+    expect(await getSegmentMembers('expiring_warranty')).toEqual([{ id: 'v1', name: 'สมชาย', phone: '0811111111', lineId: '', email: '' }])
   })
 
   it('falls back to an empty list if the underlying fetch throws', async () => {
@@ -136,7 +137,7 @@ describe('opt-out and duplicates (v1.0.1376)', () => {
   it('drops opted-out owners from the warranty segment', async () => {
     listDocs.mockImplementation(async col => col === 'customers'
       ? [{ id: 'c', phone: '0811111111', marketingConsent: 'no' }]
-      : [{ id: 'v1', owner: 'A', phone: '0811111111', status: 'expiring' }, { id: 'v2', owner: 'B', phone: '0822222222', status: 'expiring' }])
+      : col === 'vehicle_warranties' ? ['0811111111', '0822222222'].map((phone, i) => ({ id: 'v' + (i + 1), customerName: 'A', phone, endDate: new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10) })) : [])
     const members = await getSegmentMembers('expiring_warranty')
     expect(reachableMembers(members, 'sms').map(m => m.id)).toEqual(['v2'])
   })

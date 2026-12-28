@@ -255,7 +255,7 @@ export async function loadCustomerBrief(q, customersPromise) {
   if (c.phone && (c.stage === 'delivered' || bk?.status === 'ส่งมอบแล้ว')) {
     try {
       const [{ careDueItems }, { formatDate }, reminders, policies] = await Promise.all([import('./careDue.js'), import('./format.js'),
-        listDocs('service_reminders', [], 'dueDate', 'asc', 1000).catch(() => []), listDocs('insurance_renewals', [], 'expiryDate', 'asc', 1000).catch(() => [])])
+        listDocs('service_reminders', [], 'dueDate', 'asc', 1000).catch(() => []), import('./insuranceLoad.js').then(m => m.listInsurance()).catch(() => [])])
       careText = careDueItems({ reminders, policies }, c.phone, today, formatDate).map(x => x.text).join('\n')
     } catch { careText = '' }
   }
@@ -273,7 +273,7 @@ export async function loadCustomerBrief(q, customersPromise) {
     if (ask === 'pay') payTop = [waitSlip, payAns].filter(Boolean).join('\n') || 'ℹ️ ยังไม่มีใบจองที่เปิดอยู่ หรือใบจองยังไม่มีราคารถ จึงบอกยอดที่ต้องเก็บไม่ได้'
     else if (ask) { // (v1.0.2867) ถามเจาะเรื่องเดียว → คำตอบขึ้นบรรทัดแรก
       const tel = v => String(v || '').replace(/\D/g, '').slice(-9)
-      const policies = ask === 'insurance' ? (await listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c.id) || (tel(p.phone).length === 9 && tel(p.phone) === tel(c.phone)))) : null
+      const policies = ask === 'insurance' ? (await import('./insuranceLoad.js').then(m => m.listInsurance()).catch(() => [])).filter(p => p && ((p.customerId && p.customerId === c.id) || (tel(p.phone).length === 9 && tel(p.phone) === tel(c.phone)))) : null
       const notes = ['notes', 'why', 'source'].includes(ask) ? await listDocs('customer_notes', [['customerId', '==', c.id]], 'time', 'desc', 30).catch(() => []) : null
       const drives = ask === 'td' || ask === 'why' ? ca.drivesOf(await listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 1500).catch(() => []), c) : null
       const visits = ask === 'visits' ? ca.visitsOf(Object.fromEntries(await Promise.all([['appts', 'appointments', 'date'], ['walkins', 'walk_ins', 'visitTime'], ['drives', 'test_drives', 'date']].map(async ([k, col, by]) => [k, await listDocs(col, companyScopeFilters(), by, 'desc', 1500).catch(() => [])]))), c) : null // (v1.0.2987)
@@ -728,7 +728,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (['licexp', 'insured', 'redplates', 'nocost'].includes(spec.kind)) { // (v1.0.2972)
     const m = await import('./shopLook.js')
     if (spec.kind === 'licexp') res = m.licExpAnswer((await (customersPromise || visibleCustomersForCommands()) || []).filter(c => mine(c.assignedTo, c)), { today })
-    else if (spec.kind === 'insured') res = m.insuredAnswer(...(await Promise.all([listDocs('insurance_renewals', [], 'expiryDate', 'desc', 1000).catch(() => []), listDocs('insurance_policies', [], 'endDate', 'desc', 1000).catch(() => [])])), { today })
+    else if (spec.kind === 'insured') res = m.insuredAnswer(await import('./insuranceLoad.js').then(m => m.listInsurance()).catch(() => []), [], { today })
     else if (spec.kind === 'nocost' && !(await import('./managerRole.js')).isManagerRole()) res = { n: 0, text: '🔒 เรื่องต้นทุนรถดูได้เฉพาะเจ้าของหรือผู้จัดการครับ' }
     else res = m[spec.kind === 'nocost' ? 'noCostAnswer' : 'redPlatesAnswer'](await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), { today })
   } else if (['cardamage', 'monthvs', 'depsum', 'cartax'].includes(spec.kind)) { // (v1.0.2984)
@@ -1305,7 +1305,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'walkin') {
     res = oq.walkinAnswer((await listDocs('walk_ins', [], 'visitTime', 'desc', 500).catch(() => [])).filter(w => mine(w.staff, w)), { today, day: spec.day })
   } else if (spec.kind === 'insurance') {
-    const ins = await listDocs('insurance_renewals', [], 'expiryDate', 'asc', 500).catch(() => [])
+    const ins = await import('./insuranceLoad.js').then(m => m.listInsurance()).catch(() => [])
     res = oq.insuranceAnswer(ins, { today, range: spec.range })
     // (v1.0.2233) มีคนต้องโทรตามต่อประกัน → ปุ่มเปิดหน้าต่อประกัน + คิวโทร
     try { const { insCallQueue } = await import('./insuranceRenewal.js'); if (insCallQueue(ins, today).length >= 2) res.go = { path: '/insurance/renewal?callq=1', label: '📞 โทรตามต่อประกันทีละคน' } } catch { /* ไม่มีปุ่มก็ได้ */ }

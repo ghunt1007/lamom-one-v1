@@ -17,7 +17,8 @@ export function buildPageCollections() {
   for (const [, path, file] of router.matchAll(re)) {
     const src = readFileSync(resolve(root, 'src/pages', file), 'utf8')
     const cols = [...new Set([...src.matchAll(/['"`]([a-z][a-z0-9_]+)['"`]/g)].map(m => m[1]).filter(n => known.has(n)))].sort()
-    out[path] = cols
+    // หน้าที่โหลดประกันผ่านตัวรวม (utils/insuranceLoad.js) ใช้ข้อมูล 3 แหล่ง
+    out[path] = src.includes('insuranceLoad.js') ? [...new Set([...cols, 'insurance_policies', 'insurance_renewals', 'policy_renewals'])].sort() : cols
   }
   return out
 }

@@ -2,6 +2,7 @@
  * Executive Summary — สรุปผู้บริหารหน้าเดียว
  * Route: /analytics/executive
  */
+import { listInsurance } from '../../utils/insuranceLoad.js'
 import { formatCurrency, formatDate, toDateStr, toDate, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { openModal } from '../../utils/modal.js'
@@ -94,7 +95,7 @@ async function computeRealSignals(currSales, growth) {
   } catch {}
 
   try {
-    const policies = await listLive('insurance_policies', [], 'endDate', 'asc', 200)
+    const policies = await listInsurance()
     const soon = policies.filter(p => p.status !== 'cancelled' && p.endDate && (new Date(p.endDate) - now) / 86400000 <= 30 && (new Date(p.endDate) - now) / 86400000 >= 0)
     if (soon.length) decisions.push({ title: `ต่อประกันที่ใกล้หมดอายุ ${soon.length} กรมธรรม์`, detail: soon.slice(0,3).map(p => escHtml(p.vehiclePlate || p.policyNo || '-')).join(', '), deadline: 'ภายใน 30 วัน' })
   } catch {}
