@@ -146,15 +146,27 @@ export default async function StaffDocumentsPage(container) {
         showToast('✅ ตรวจสอบเอกสารแล้ว', 'success'); renderPage()
       } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
-    container.querySelectorAll('.renew-btn').forEach(b => b.addEventListener('click', async () => {
+    // (v1.0.3310) ต่ออายุต้องใส่วันหมดอายุจริงบนเอกสารใบใหม่ (เดิมบวกให้ 1 ปีเอง)
+    container.querySelectorAll('.renew-btn').forEach(b => b.addEventListener('click', () => {
       const d = docs.find(x => x.id === b.dataset.id)
       if (!d) return
-      const expiry = addDays(365), uploaded = addDays(0)
-      try {
-        await updateDocData('staff_documents', d.id, { expiry, uploaded })
-        d.expiry = expiry; d.uploaded = uploaded
-        showToast('🔄 ต่ออายุเอกสารแล้ว (+1 ปี)', 'success'); renderPage()
-      } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+      const { el, close } = openModal({
+        title: '🔄 ต่ออายุเอกสาร', size: 'sm',
+        body: `<b style="overflow-wrap:anywhere">${escHtml(d.name)}</b><div style="font-size:0.84rem;color:var(--text-muted)">${escHtml(d.staff)} · ใบเดิมหมดอายุ ${formatDate(d.expiry)}</div><div class="input-group" style="margin-top:12px"><label class="input-label" for="rn-d">วันหมดอายุใบใหม่ *</label><input class="input" type="date" id="rn-d" min="${addDays(1)}"></div><div class="input-group"><label class="input-label" for="rn-f">รูปหรือไฟล์ใบใหม่</label><input class="input" type="file" id="rn-f" accept="image/*,.pdf"></div>`,
+        footer: '<button class="btn btn-secondary" id="rn-x">ยกเลิก</button><button class="btn btn-primary" id="rn-ok">💾 บันทึก</button>',
+      })
+      el.querySelector('#rn-x').addEventListener('click', close)
+      el.querySelector('#rn-ok').addEventListener('click', async e => {
+        const expiry = el.querySelector('#rn-d').value, file = el.querySelector('#rn-f').files?.[0], btn = e.currentTarget
+        if (!expiry || expiry <= addDays(0)) return showToast('❗ ใส่วันหมดอายุใบใหม่', 'error')
+        btn.disabled = true
+        try {
+          const up = file ? await uploadFile(file, 'staff/' + d.staff.replace(/\W+/g, '')) : null
+          const patch = { expiry, uploaded: addDays(0), verified: false, ...(up ? { fileUrl: up.url, fileKey: up.key } : {}) }
+          await updateDocData('staff_documents', d.id, patch)
+          Object.assign(d, patch); close(); showToast('✅ ต่ออายุแล้ว', 'success'); renderPage()
+        } catch (err) { btn.disabled = false; showToast('บันทึกไม่สำเร็จ ' + (err?.message || ''), 'error') }
+      })
     }))
     container.querySelectorAll('.del-btn').forEach(b => b.addEventListener('click', async () => {
       const d = docs.find(x => x.id === b.dataset.id)

@@ -25,6 +25,9 @@ export function leadFormUrl({ ref = '', model = '', account = '', event = '', se
   return `${PUBLIC_ORIGIN}/lead.html${s ? '?' + s : ''}`
 }
 
+// (v1.0.3310) ฟอร์มที่ร้านสร้างเอง · seller = รหัสผู้ใช้ของเซลส์ที่ส่งลิงก์
+export const publicFormUrl = (id, seller = '') => `${PUBLIC_ORIGIN}/form.html?id=${encodeURIComponent(id)}${seller ? '&s=' + encodeURIComponent(seller) : ''}`
+
 export const referralUrl = code => leadFormUrl({ ref: code })
 
 // รหัสผู้แนะนำใหม่: ตัวอักษรอังกฤษ/ตัวเลขล้วน (พิมพ์/สแกนง่าย ไม่ขึ้นกับชื่อภาษาไทย)

@@ -8,7 +8,7 @@ import { loosePhones } from './looseRead.js'
 // ต้องย้ายครบก่อนจึงลบเรคคอร์ดซ้ำได้
 export const MERGE_CORE = ['bookings', 'followups', 'quotations', 'test_drives', 'finance_applications', 'trade_ins', 'appointments', 'customer_notes']
 // ย้ายเท่าที่บัญชีนี้มีสิทธิ์
-export const MERGE_EXTRA = ['comm_logs', 'csat', 'walk_ins', 'insurance_renewals', 'service_reminders', 'job_cards', 'vehicle_inspections', 'ev_diagnostic_scans', 'winback_targets', 'price_negotiations', 'event_visitors', 'action_plans', 'work_notes', 'customer_feedback', 'complaints']
+export const MERGE_EXTRA = ['comm_logs', 'csat', 'walk_ins', 'form_responses', 'insurance_renewals', 'service_reminders', 'job_cards', 'vehicle_inspections', 'ev_diagnostic_scans', 'winback_targets', 'price_negotiations', 'event_visitors', 'action_plans', 'work_notes', 'customer_feedback', 'complaints']
 
 const SKIP = new Set(['id', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'deleted', 'deletedAt', 'companyId', 'stage', 'stageChangedAt', 'bookingId', 'isLost', 'lostReason', 'lostAt', 'prevLostReason', 'revivedAt', 'importedFromExcel', 'sheetSeenAt', 'notes', 'tags', 'phone', 'mergedInto', 'mergedFrom', 'shareToken', 'shareAt'])
 const blank = v => v == null || v === '' || v === 0 || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length)
@@ -30,6 +30,10 @@ export function mergePatch(winner = {}, losers = [], now = new Date().toISOStrin
     tags.push(...(l.tags || []))
     notes.push(l.notes)
   }
+  // (v1.0.3311) ความยินยอมรับข่าว: ใช้คำบอกล่าสุดของลูกค้า · ไม่รู้วันที่ให้ถือว่าไม่รับไว้ก่อน (เดิมคำขอไม่รับของรายการซ้ำหายไป)
+  const say = [winner, ...losers].filter(c => ['yes', 'no'].includes(c?.marketingConsent)).sort((a, b) => String(b.marketingConsentAt || '9').localeCompare(String(a.marketingConsentAt || '9')) || (a.marketingConsent === 'no' ? -1 : 1))
+  const last = say.find(c => !c.marketingConsentAt && c.marketingConsent === 'no') || say.find(c => c.marketingConsentAt) || say[0]
+  if (last) for (const k of ['marketingConsent', 'marketingConsentAt', 'marketingConsentBy']) if (last[k] != null) acc[k] = last[k]
   if (phones.length) notes.push(`เบอร์สำรอง ${phones.join(', ')}`)
   acc.notes = [...new Set(notes.flatMap(n => String(n || '').split(' | ')).map(n => n.trim()).filter(Boolean))].join(' | ')
   acc.tags = [...new Set(tags)]

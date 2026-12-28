@@ -84,7 +84,7 @@ export const LINKED_VIEWS = [
   [{ path: '/insurance', label: '📄 กรมธรรม์' }, { path: '/insurance/renewal', label: '🔄 ต่ออายุ' }, { path: '/insurance/claims', label: '🛠 เคลม' }, { path: '/insurance/ncb', label: '🏅 ประวัติดี' }, { path: '/insurance/compare', label: '⚖️ เทียบประกัน' }],
   [{ path: '/gamification', label: '🏆 แต้มและอันดับ' }, { path: '/gamification/challenges', label: '🎯 ภารกิจท้าทาย' }, { path: '/gamification/rewards', label: '🎁 แลกรางวัล' }],
   [{ path: '/documents/library', label: '🗂 คลังเอกสาร' }, { path: '/documents/contracts', label: '📜 สัญญา' }, { path: '/documents/templates', label: '📑 แม่แบบ' }],
-  [{ path: '/documents/form-builder', label: '📝 สร้างแบบฟอร์ม' }, { path: '/documents/checklist', label: '✅ เช็กลิสต์' }],
+  [{ path: '/documents/form-builder', label: '📝 ฟอร์มออนไลน์' }, { path: '/documents/checklist', label: '✅ เช็กลิสต์' }],
 ]
 
 const clean = p => String(p || '').split('?')[0].replace(/\/+$/, '') || '/'

@@ -1,257 +1,70 @@
 /**
- * PDPA Consent — จัดการความยินยอมข้อมูลส่วนบุคคล
- * Route: /quality/pdpa
+ * ความยินยอมและคำขอเรื่องข้อมูลส่วนบุคคล (PDPA)
+ * Route: /quality/pdpa · ความยินยอมรับข่าวสารเก็บที่แฟ้มลูกค้าที่เดียว ระบบส่งข้อความทุกช่องทางอ่านจากตรงนั้น
  */
-import { formatDate, timeAgo } from '../../utils/format.js'
-import { openModal } from '../../utils/modal.js'
+import { formatDate, todayBangkok } from '../../utils/format.js'
+import { confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
-import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-import { escHtml as __escA } from '../../utils/escape.js'
-import { renderKeepFocus } from '../../utils/keepFocus.js'
+import { listLive, updateDocData } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { callLink } from '../../utils/callLink.js'
-// createDoc นำเข้าไว้แล้วสำหรับ pdpa_dsr_requests เดิม — ใช้เพิ่มเติมกับ pdpa_consents ด้านล่าง (ดูปุ่ม "➕ เพิ่มลูกค้าในทะเบียน")
+import { myName } from '../../utils/myName.js'
+import { phoneKey } from '../../utils/marketingOptOut.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { DSR_TYPES, DSR_DAYS, dsrDeadline, dsrRows, consentBook } from '../../utils/pdpaBook.js'
 
-// พบว่าหน้านี้ไม่มีการเช็คสิทธิ์เลย — ทุก role เห็น/แก้ไขความยินยอม PDPA + เบอร์โทรของลูกค้าทุกคนในระบบได้
-// จำกัดให้เห็น/จัดการได้เฉพาะผู้บริหาร/ผู้จัดการ/แอดมินเท่านั้น (งาน compliance/PDPA ไม่ใช่งานพนักงานทั่วไป)
-// (Firestore Rules บังคับจริงเช่นกัน — นี่แค่ป้องกันระดับ UI)
-const PDPA_VIEW_ROLES = ['owner', 'admin', 'manager']
-
-function addDays(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString() }
-
-const CONSENT_TYPES = {
-  marketing: { label: 'การตลาด/โปรโมชั่น', icon: '📣' },
-  analytics: { label: 'วิเคราะห์พฤติกรรม', icon: '📊' },
-  third_party: { label: 'แชร์ให้พาร์ทเนอร์ (ประกัน/ไฟแนนซ์)', icon: '🤝' },
-  service: { label: 'แจ้งเตือนบริการ (จำเป็น)', icon: '🔧' },
-}
-
-const DSR_STATUS = {
-  pending:    { label: 'รอดำเนินการ', color: 'warning', icon: '⏳' },
-  processing: { label: 'กำลังทำ', color: 'primary', icon: '🔄' },
-  done:       { label: 'เสร็จแล้ว', color: 'success', icon: '✅' },
-}
+const VIEWS = { no: '🔕 ไม่รับข่าว', yes: '📣 รับข่าว', '': 'ยังไม่ได้ถาม', all: 'ทุกคน' }
+const STATUS = { pending: 'รอทำ', processing: 'กำลังทำ', done: 'เสร็จแล้ว', rejected: 'ปฏิเสธ (มีเหตุผล)' }
 
 export default async function PdpaConsentPage(container) {
-  const myGen = container.__routerGen
-  const myRole = getState('role') || getState('user')?.role || 'staff'
-  if (!PDPA_VIEW_ROLES.includes(myRole)) {
+  const myGen = container.__routerGen, today = todayBangkok()
+  if (!['owner', 'admin', 'manager'].includes(getState('role') || getState('user')?.role)) { container.innerHTML = '<div class="page-content animate-slide"><div class="empty-state" style="padding:60px"><div class="empty-icon">🔒</div><div class="empty-title">หน้านี้สำหรับผู้จัดการ</div></div></div>'; return }
+  let customers = [], book = { rows: [], loose: [] }, reqs = [], view = 'no', q = '', shown = 30
+  async function load() {
+    const f = companyScopeFilters()
+    try { const [c, r, d] = await Promise.all([listLive('customers', f, 'createdAt', 'desc', 10000), listLive('pdpa_consents', f, 'updatedAt', 'desc', 5000).catch(() => []), listLive('pdpa_dsr_requests', f, 'deadline', 'asc', 1000).catch(() => [])]); customers = c; book = consentBook(c, r); reqs = dsrRows(d, today) } catch { showToast('โหลดข้อมูลไม่สำเร็จ', 'error') }
+    if (container.__routerGen === myGen) render()
+  }
+  const FORM = {
+    icon: '📨', addText: 'บันทึกคำขอ', editText: 'คำขอของลูกค้า', col: 'pdpa_dsr_requests', scoped: true, nameOf: r => `${r.customer} ${r.type}`,
+    get fields() { return [{ key: 'customer', label: 'ลูกค้า', required: true, suggest: book.rows.slice(0, 3000).map(r => r.name) }, { key: 'phone', label: 'เบอร์โทร', type: 'tel' }, { key: 'type', label: 'ขอเรื่องอะไร', required: true, suggest: DSR_TYPES }, { key: 'received', label: 'วันที่รับเรื่อง', type: 'date', required: true }, { key: 'status', label: 'สถานะ', type: 'select', required: true, options: STATUS }, { key: 'result', label: 'ตอบลูกค้าว่าอะไร', type: 'textarea' }] },
+    defaults: () => ({ received: today, status: 'pending' }), formValue: r => ({ ...r, received: String(r.received || '').slice(0, 10), status: r.status === 'completed' ? 'done' : r.status }),
+    check: r => r.received > today ? 'วันที่รับเรื่องเป็นวันข้างหน้า' : r.status === 'rejected' && !r.result ? 'ปฏิเสธคำขอต้องบอกเหตุผล' : '',
+    toSave: (r, old) => ({ ...r, deadline: dsrDeadline(r.received), ...(['done', 'rejected'].includes(r.status) && !old?.closedAt ? { closedAt: today } : {}) }),
+  }
+  async function setConsent(ids, v) {
+    let n = 0
+    for (const id of ids) try { await updateDocData('customers', id, { marketingConsent: v, marketingConsentAt: new Date().toISOString(), marketingConsentBy: myName() || '' }); n++ } catch { /* นับเฉพาะที่สำเร็จ */ }
+    showToast(n === ids.length ? (v === 'no' ? `🔕 หยุดส่งข่าว ${n} คนแล้ว` : '📣 รับข่าวสารได้แล้ว') : `บันทึกได้ ${n} จาก ${ids.length} คน ลองอีกครั้ง`, n === ids.length ? 'success' : 'warning')
+    await load()
+  }
+  const find = r => { const k = phoneKey(r.phone), hit = k ? book.rows.filter(c => phoneKey(c.phone) === k) : book.rows.filter(c => c.name === r.customer); return hit.length === 1 ? hit[0] : null }
+  function render() {
+    const rows = book.rows, open = reqs.filter(r => !r.done), late = open.filter(r => r.late).length, mis = rows.filter(r => r.mismatch), s = q.trim().toLowerCase(), digits = s.replace(/\D/g, ''), n = { no: 0, yes: 0, '': 0, all: rows.length }
+    rows.forEach(r => n[r.state]++)
+    const list = rows.filter(r => s ? r.name.toLowerCase().includes(s) || (digits.length > 3 && phoneKey(r.phone).includes(digits)) : view === 'all' || r.state === view)
     container.innerHTML = `
-      <div class="page-content animate-slide">
-        <div class="empty-state" style="padding:60px 20px">
-          <div class="empty-icon">🔒</div>
-          <div class="empty-title">ไม่มีสิทธิ์เข้าถึงหน้านี้</div>
-          <div class="empty-desc">ข้อมูลความยินยอม PDPA + เบอร์โทรลูกค้าเปิดให้เฉพาะผู้บริหาร/ผู้จัดการ/แอดมิน — ติดต่อผู้ดูแลระบบหากต้องการสิทธิ์เข้าถึง</div>
-        </div>
-      </div>`
-    return
-  }
-  seedDemoData()
-
-  let consents = []
-  let requests = []
-  let search = ''
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try {
-      consents = (await listDocs('pdpa_consents', companyScopeFilters(), 'updatedAt', 'desc', 300)).filter(c => !c.deleted)
-      requests = await listDocs('pdpa_dsr_requests', companyScopeFilters(), 'deadline', 'asc', 100)
-    } catch (e) { /* keep whatever loaded */ }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
-  }
-
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const list = consents.filter(c => search === '' || c.customer.toLowerCase().includes(search))
-    const marketingOk = consents.filter(c => c.consents?.marketing).length
-    const pendingDsr = requests.filter(r => r.status !== 'done').length
-    const urgentDsr = requests.filter(r => r.status !== 'done' && r.deadline <= addDays(7))
-
-    renderKeepFocus(container, `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🔒 PDPA Consent</div>
-            <div class="page-subtitle">ความยินยอมข้อมูลส่วนบุคคล + คำขอใช้สิทธิ (DSR)</div>
-          </div>
-          <button class="btn btn-primary" id="add-consent-btn">+ เพิ่มลูกค้าในทะเบียน</button>
-        </div>
-        </section>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('👥 ลูกค้าในระบบ', consents.length, 'primary')}
-          ${kpi('📣 ยินยอมการตลาด', marketingOk + '/' + consents.length, 'success')}
-          ${kpi('📨 DSR ค้าง', pendingDsr, pendingDsr > 0 ? 'warning' : 'success')}
-          ${kpi('⏰ ใกล้ครบ 30 วัน', urgentDsr.length, urgentDsr.length > 0 ? 'danger' : 'success')}
-        </div>
-
-        ${urgentDsr.length > 0 ? `
-          <div style="padding:10px 14px;background:var(--danger)11;border:1px solid var(--danger)33;border-radius:var(--radius);margin-bottom:12px;font-size:0.78rem">
-            ⏰ <strong>กฎหมายกำหนดตอบใน 30 วัน:</strong> ${urgentDsr.map(r => `${escHtml(r.customer)} (${escHtml(r.type)}) ครบกำหนด ${formatDate(r.deadline)}`).join(' · ')}
-          </div>
-        ` : ''}
-
-        <!-- DSR Requests -->
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted)">📨 คำขอใช้สิทธิของเจ้าของข้อมูล (DSR)</div>
-          <button class="btn btn-xs btn-primary" id="add-dsr-btn">+ บันทึกคำขอ DSR</button>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px">
-          ${requests.map(r => {
-            const rs = DSR_STATUS[r.status]
-            return `<div class="card" style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;--tone:var(--${rs?.color ?? 'secondary'})">
-              <div>
-                <div style="font-weight:600;font-size:0.83rem">${escHtml(r.customer)} — ${escHtml(r.type)}</div>
-                <div style="font-size:0.68rem;color:var(--text-muted)">รับเรื่อง ${formatDate(r.received)} · ครบกำหนด ${formatDate(r.deadline)}</div>
-              </div>
-              <div style="display:flex;gap:6px;align-items:center">
-                <span class="badge badge-${rs?.color ?? 'secondary'}" style="font-size:0.62rem">${rs?.icon ?? ''} ${rs?.label ?? '-'}</span>
-                ${r.status === 'pending' ? `<button class="btn btn-xs btn-primary start-dsr-btn" data-id="${r.id}">🔄 เริ่มทำ</button>` : ''}
-                ${r.status === 'processing' ? `<button class="btn btn-xs btn-success done-dsr-btn" data-id="${r.id}">✅ เสร็จ</button>` : ''}
-              </div>
-            </div>`
-          }).join('')}
-          ${!requests.length ? `<div style="font-size:0.78rem;color:var(--text-muted)">ไม่มีคำขอ DSR</div>` : ''}
-        </div>
-
-        <!-- Consent matrix -->
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted)">✅ ทะเบียนความยินยอม</div>
-          <input class="input" id="search-input" placeholder="ค้นหาลูกค้า..." value="${escHtml(search)}" style="width:180px;padding:5px 10px;font-size:0.78rem">
-        </div>
-        <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse">
-            <thead>
-              <tr style="border-bottom:1px solid var(--border);font-size:0.7rem;color:var(--text-muted)">
-                <th style="padding:8px 14px;text-align:left">ลูกค้า</th>
-                ${Object.values(CONSENT_TYPES).map(t => `<th style="padding:8px 6px;text-align:center" title="${t.label}">${t.icon}</th>`).join('')}
-                <th style="padding:8px 10px">อัปเดต</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${list.map(c => `
-                <tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
-                  <td style="padding:8px 14px">
-                    <div style="font-weight:600">${escHtml(c.customer)}</div>
-                    <div style="font-size:0.65rem;color:var(--text-muted)">${callLink(c.phone)} · ผ่าน ${escHtml(c.channel)}</div>
-                  </td>
-                  ${Object.keys(CONSENT_TYPES).map(k => `
-                    <td style="padding:8px 6px;text-align:center">
-                      <button class="consent-toggle" data-id="${c.id}" data-k="${k}" ${k==='service'?'disabled title="จำเป็นต่อการให้บริการ"':''} style="background:none;border:none;cursor:${k==='service'?'not-allowed':'pointer'};font-size:0.9rem">
-                        ${c.consents?.[k] ? '✅' : '❌'}
-                      </button>
-                    </td>
-                  `).join('')}
-                  <td style="padding:8px 10px;font-size:0.68rem;color:var(--text-muted);text-align:center">${timeAgo(c.updatedAt)}</td>
-                </tr>
-              `).join('')}
-              ${!list.length ? `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted)">ไม่พบข้อมูล</td></tr>` : ''}
-            </tbody>
-          </table>
-        </div>
-        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:6px;padding-left:4px">💡 คลิก ✅/❌ เพื่อบันทึกการเปลี่ยนความยินยอม (ต้องมีหลักฐานจากลูกค้า) · "แจ้งเตือนบริการ" เป็นฐานสัญญา ถอนไม่ได้</p>
-      </div>
-    `)
-
-    document.getElementById('search-input')?.addEventListener('input', e => { search = e.target.value.toLowerCase(); renderPage() })
-    container.querySelectorAll('.consent-toggle:not([disabled])').forEach(b => b.addEventListener('click', async () => {
-      const c = consents.find(x => x.id === b.dataset.id)
-      if (!c) return
-      const consents_ = { ...c.consents, [b.dataset.k]: !c.consents?.[b.dataset.k] }
-      await updateDocData('pdpa_consents', c.id, { consents: consents_, updatedAt: new Date().toISOString() })
-      showToast('🔒 บันทึกการเปลี่ยนความยินยอม (เก็บ log ตามกฎหมาย)', 'primary'); await loadData()
-    }))
-    container.querySelectorAll('.start-dsr-btn').forEach(b => b.addEventListener('click', async () => {
-      await updateDocData('pdpa_dsr_requests', b.dataset.id, { status: 'processing' })
-      await loadData()
-    }))
-    container.querySelectorAll('.done-dsr-btn').forEach(b => b.addEventListener('click', async () => {
-      await updateDocData('pdpa_dsr_requests', b.dataset.id, { status: 'done' })
-      showToast('✅ ปิดคำขอ DSR แล้ว — อย่าลืมแจ้งผลให้ลูกค้าทางอีเมล', 'success'); await loadData()
-    }))
-    document.getElementById('add-dsr-btn')?.addEventListener('click', openAddDsrForm)
-    document.getElementById('add-consent-btn')?.addEventListener('click', openAddConsentForm)
+        <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">🔒 ข้อมูลส่วนบุคคล (PDPA)</div><div class="page-subtitle">ใครไม่รับข่าว และคำขอที่ต้องตอบใน ${DSR_DAYS} วัน</div></div><div class="page-actions"><button class="btn btn-primary" id="pd-add">+ บันทึกคำขอ</button></div></div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">${kpi('📨 คำขอที่ค้าง', open.length, open.length ? 'warning' : 'success')}${kpi('⏰ เลยกำหนด', late, late ? 'danger' : 'success')}${kpi('🔕 ไม่รับข่าว', n.no, 'primary')}${kpi('📣 ยินยอมรับข่าว', n.yes, 'success')}</div>
+        ${mis.length ? `<div class="card" style="padding:14px 16px;margin-bottom:14px;--tone:var(--warning)"><b>ทะเบียนเดิมบอกว่าไม่รับข่าว ${mis.length} คน แต่แฟ้มลูกค้ายังไม่ได้ตั้งไว้</b><div style="font-size:0.86rem;color:var(--text-muted);margin:4px 0 10px">${mis.slice(0, 6).map(r => escHtml(r.name)).join(', ')}${mis.length > 6 ? ' และคนอื่นๆ' : ''} ตอนนี้ยังได้รับข้อความการตลาดอยู่</div><button class="btn btn-sm btn-primary" id="pd-fix">🔕 หยุดส่งข่าวให้ทั้ง ${mis.length} คน</button></div>` : ''}
+        <b style="display:block;margin:6px 0 9px">📨 คำขอของลูกค้า</b>
+        ${reqs.slice(0, 30).map(r => { const c = find(r), stop = !r.done && /ถอน|การตลาด/.test(r.type || '') && c && c.state !== 'no'; return `<div class="card" style="padding:13px 16px;margin-bottom:9px;--tone:var(--${r.done ? 'border' : r.late ? 'danger' : r.soon ? 'warning' : 'primary'})"><div style="display:flex;justify-content:space-between;gap:10px"><b style="min-width:0;overflow-wrap:anywhere">${escHtml(r.customer)}</b><span style="flex:none;font-size:0.84rem;font-weight:700;color:var(--${r.done ? 'success' : r.late ? 'danger' : r.soon ? 'warning' : 'text-muted'})">${r.done ? STATUS[r.status] || 'เสร็จแล้ว' : r.late ? `เลยมา ${-r.left} วัน` : r.left === 0 ? 'ครบกำหนดวันนี้' : r.left != null ? `เหลือ ${r.left} วัน` : ''}</span></div><div style="font-size:0.86rem;color:var(--text-muted);margin-top:3px">${escHtml(r.type || '')} · รับเรื่อง ${formatDate(String(r.received || '').slice(0, 10))}${r.done ? '' : ` · ตอบภายใน ${formatDate(r.due)}`}</div>${r.result ? `<div style="font-size:0.86rem;margin-top:5px;overflow-wrap:anywhere">${escHtml(r.result)}</div>` : ''}<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px">${stop ? `<button class="btn btn-sm btn-primary pd-stop" data-id="${escHtml(c.id)}">🔕 หยุดส่งข่าวให้คนนี้</button>` : ''}${c ? `<a class="btn btn-sm btn-secondary" href="/crm/customers?id=${encodeURIComponent(c.id)}">👤 แฟ้มลูกค้า</a>` : ''}<button class="btn btn-sm btn-secondary pd-e" data-id="${escHtml(r.id)}">${r.done ? 'ดูหรือแก้' : '✏️ อัปเดต'}</button></div></div>` }).join('') || '<div class="card" style="padding:14px 16px;font-size:0.88rem;color:var(--text-muted)">ยังไม่มีคำขอ</div>'}
+        <b style="display:block;margin:20px 0 9px">📣 รับข่าวสารและโปรโมชัน</b>
+        <input class="input" id="pd-q" type="search" placeholder="ค้นหาชื่อหรือเบอร์" value="${escHtml(q)}" style="margin-bottom:9px">
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px">${Object.entries(VIEWS).map(([k, l]) => `<button class="btn btn-sm ${!s && view === k ? 'btn-primary' : 'btn-secondary'} pd-v" data-v="${k}">${l} ${n[k].toLocaleString('en-US')}</button>`).join('')}</div>
+        <div class="card" style="padding:4px 16px">${list.slice(0, shown).map(r => `<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--border)"><div style="min-width:0;flex:1"><a href="/crm/customers?id=${encodeURIComponent(r.id)}" style="color:inherit;font-weight:700;overflow-wrap:anywhere">${escHtml(r.name)}</a><div style="font-size:0.8rem;color:var(--text-muted)">${callLink(r.phone, '', { icon: '' }) || 'ไม่มีเบอร์'}${r.at ? ` · ${r.state === 'no' ? 'ไม่รับ' : 'รับ'}ตั้งแต่ ${formatDate(r.at)}` : ''}${r.by ? ` (${escHtml(r.by)})` : ''}${r.lineOut ? ' · ปิดรับทางไลน์' : ''}</div></div><button class="btn btn-sm btn-secondary pd-c" data-id="${escHtml(r.id)}" data-v="${r.state === 'no' ? 'yes' : 'no'}" style="flex:none">${r.state === 'no' ? '📣 กลับมารับ' : '🔕 ไม่รับข่าว'}</button></div>`).join('') || `<div style="padding:14px 0;font-size:0.88rem;color:var(--text-muted)">${s ? 'ไม่เจอลูกค้าที่ค้นหา' : 'ไม่มีลูกค้าในกลุ่มนี้'}</div>`}</div>
+        ${list.length > shown ? `<div style="text-align:center;margin-top:10px"><button class="btn btn-secondary" id="pd-m">ดูเพิ่ม (อีก ${(list.length - shown).toLocaleString('en-US')} คน)</button></div>` : ''}
+        ${book.loose.length ? `<details style="margin-top:16px"><summary style="cursor:pointer;font-size:0.88rem">ทะเบียนเดิมที่ยังหาแฟ้มลูกค้าไม่เจอ ${book.loose.length} ราย</summary><div class="card" style="padding:6px 16px;margin-top:8px">${book.loose.slice(0, 100).map(r => `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-size:0.86rem">${escHtml(r.customer || '')} ${escHtml(r.phone || '')} · ${r.consents?.marketing ? 'รับข่าว' : 'ไม่รับข่าว'}</div>`).join('')}</div></details>` : ''}
+      </div>`
+    const on = (sel, fn) => container.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => fn(b.dataset)))
+    on('#pd-add', () => openRecord(FORM, null, { rows: reqs, reload: load })); on('.pd-e', d => openRecord(FORM, reqs.find(r => r.id === d.id), { rows: reqs, reload: load }))
+    on('#pd-fix', () => setConsent(mis.map(r => r.id), 'no')); on('.pd-stop', d => setConsent([d.id], 'no')); on('.pd-v', d => { view = d.v; q = ''; shown = 30; render() }); on('#pd-m', () => { shown += 60; render() })
+    on('.pd-c', async d => { const r = rows.find(x => x.id === d.id); if (d.v === 'yes' && !await confirmDialog({ title: 'กลับมารับข่าวสาร', message: `${escHtml(r.name)} แจ้งเองว่ากลับมารับข่าวสารได้?`, confirmText: 'ยืนยัน' })) return; setConsent([d.id], d.v) })
+    container.querySelector('#pd-q').addEventListener('input', e => { q = e.target.value; shown = 30; render(); const i = container.querySelector('#pd-q'); i.focus(); i.setSelectionRange(q.length, q.length) })
   }
-
-  function openAddConsentForm() {
-    const { el, close } = openModal({
-      title: '➕ เพิ่มลูกค้าในทะเบียนความยินยอม', size: 'sm',
-      body: `<div style="display:flex;flex-direction:column;gap:10px">
-        <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="nc-customer"><span class="input-error" id="nc-customer-e"></span></div>
-        <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="nc-phone" placeholder="08xxxxxxxx"></div>
-        <div class="input-group"><label class="input-label">ช่องทางที่ได้รับความยินยอม</label>
-          <select class="input" id="nc-channel"><option>หน้าร้าน</option><option>LINE</option><option>เว็บไซต์</option><option>โทรศัพท์</option></select>
-        </div>
-        <div class="input-group">
-          <label class="input-label">ความยินยอมเริ่มต้น</label>
-          <div style="display:flex;flex-direction:column;gap:6px;padding:8px;background:var(--surface-2);border-radius:var(--radius-sm)">
-            ${Object.entries(CONSENT_TYPES).map(([k, v]) => `<label style="display:flex;align-items:center;gap:8px;font-size:0.82rem;cursor:${k==='service'?'not-allowed':'pointer'}"><input type="checkbox" class="nc-consent" value="${__escA(k)}" ${k==='service' ? 'checked disabled' : ''}> ${v.icon} ${v.label}</label>`).join('')}
-          </div>
-        </div>
-      </div>`,
-      footer: `<button class="btn btn-secondary" id="ncc">ยกเลิก</button><button class="btn btn-primary" id="ncs">💾 บันทึก</button>`
-    })
-    el.querySelector('#ncc').addEventListener('click', close)
-    el.querySelector('#ncs').addEventListener('click', async () => {
-      const customer = el.querySelector('#nc-customer').value.trim()
-      if (!customer) { el.querySelector('#nc-customer-e').textContent = 'กรุณาระบุ'; return }
-      const btn = el.querySelector('#ncs'); btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
-      const consentsObj = { service: true }
-      Object.keys(CONSENT_TYPES).forEach(k => { if (k !== 'service') consentsObj[k] = false })
-      el.querySelectorAll('.nc-consent:checked').forEach(c => { consentsObj[c.value] = true })
-      try {
-        await createDoc('pdpa_consents', {
-          customer,
-          phone: el.querySelector('#nc-phone').value.trim(),
-          channel: el.querySelector('#nc-channel').value,
-          consents: consentsObj,
-          companyId: myEffectiveCompanyId(),
-        })
-        showToast('✅ เพิ่มลูกค้าในทะเบียนความยินยอมแล้ว', 'success')
-        close(); await loadData()
-      } catch { showToast('บันทึกไม่สำเร็จ', 'error'); btn.disabled = false; btn.innerHTML = '💾 บันทึก' }
-    })
-  }
-
-  function openAddDsrForm() {
-    const { el, close } = openModal({
-      title: '➕ บันทึกคำขอใช้สิทธิ (DSR)', size: 'sm',
-      body: `<div style="display:flex;flex-direction:column;gap:10px">
-        <div class="input-group"><label class="input-label">ลูกค้า *</label><input class="input" id="dr-customer"><span class="input-error" id="dr-customer-e"></span></div>
-        <div class="input-group"><label class="input-label">ประเภทคำขอ</label>
-          <select class="input" id="dr-type"><option>ขอเข้าถึงข้อมูล</option><option>ขอลบข้อมูล</option><option>ขอแก้ไขข้อมูล</option><option>ขอถอนความยินยอม</option><option>ขอโอนย้ายข้อมูล</option></select>
-        </div>
-        <div class="input-group"><label class="input-label">วันที่รับเรื่อง</label><input class="input" type="date" id="dr-received" value="${addDays(0).slice(0,10)}"></div>
-      </div>`,
-      footer: `<button class="btn btn-secondary" id="drc">ยกเลิก</button><button class="btn btn-primary" id="drs">💾 บันทึก</button>`
-    })
-    el.querySelector('#drc').addEventListener('click', close)
-    el.querySelector('#drs').addEventListener('click', async () => {
-      const customer = el.querySelector('#dr-customer').value.trim()
-      if (!customer) { el.querySelector('#dr-customer-e').textContent = 'กรุณาระบุ'; return }
-      const btn = el.querySelector('#drs'); btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
-      const received = el.querySelector('#dr-received').value
-      try {
-        await createDoc('pdpa_dsr_requests', {
-          customer, type: el.querySelector('#dr-type').value,
-          received, deadline: addDays(30), status: 'pending',
-          companyId: myEffectiveCompanyId(),
-        })
-        showToast('✅ บันทึกคำขอ DSR แล้ว', 'success')
-        close(); await loadData()
-      } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
-  }
-
-  await loadData()
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  await load()
 }
-

@@ -309,7 +309,7 @@ export const NAV = [
       { icon: '🗂️', label: 'คลังเอกสาร & สัญญา', labelEn: 'Library & Contracts', labelZh: '文档库', path: '/documents/library' },
       { icon: '📜', label: 'สัญญา', labelEn: 'Contracts', path: '/documents/contracts' },
       { icon: '📑', label: 'แม่แบบเอกสาร', labelEn: 'Templates', path: '/documents/templates' },
-      { icon: '📝', label: 'แบบฟอร์ม & เช็กลิสต์', labelEn: 'Forms & Checklists', path: '/documents/form-builder' },
+      { icon: '📝', label: 'แบบฟอร์มออนไลน์', labelEn: 'Online Forms', path: '/documents/form-builder' },
       { icon: '✅', label: 'เช็กลิสต์', labelEn: 'Checklist Engine', path: '/documents/checklist' },
     ]
   },
