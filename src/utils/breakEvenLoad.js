@@ -6,9 +6,9 @@ import { breakEvenFacts } from './breakEven.js'
 
 export async function loadBreakEvenFacts() {
   const months = [-3, -2, -1].map(i => monthBangkok(i)), scope = companyScopeFilters()
-  const [sold, claims, petty, pay, jobs, partners] = await Promise.all([
+  const [sold, claims, petty, pay, jobs, partners, bills] = await Promise.all([
     getSoldData().catch(() => []), listLive('expense_claims', scope, 'date', 'desc', 2000).catch(() => []), listDocs('petty_cash', scope, 'time', 'desc', 2000).catch(() => []),
-    listDocs('payroll_records', [['month', '>=', months[0]], ['month', '<=', months[2]]], 'month', 'asc', 2000).catch(() => []), listLive('job_cards', scope, 'createdAt', 'desc', 2000).catch(() => []), listLive('partner_commissions', scope, 'date', 'desc', 1000).catch(() => []),
+    listDocs('payroll_records', [['month', '>=', months[0]], ['month', '<=', months[2]]], 'month', 'asc', 2000).catch(() => []), listLive('job_cards', scope, 'createdAt', 'desc', 2000).catch(() => []), listLive('partner_commissions', scope, 'date', 'desc', 1000).catch(() => []), listLive('energy_readings', scope, 'createdAt', 'desc', 500).catch(() => []),
   ])
-  return breakEvenFacts({ sold, claims, petty, partners, pay, jobs, months, ym: monthBangkok() })
+  return breakEvenFacts({ sold, claims, petty, partners, bills, pay, jobs, months, ym: monthBangkok() })
 }

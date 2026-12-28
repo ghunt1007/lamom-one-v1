@@ -1,197 +1,34 @@
 /**
- * Partner Portal — พอร์ทัลพาร์ทเนอร์
+ * พาร์ทเนอร์
  * Route: /b2b/partners
  */
-import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
-import { openModal } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
-import { escHtml as __escA } from '../../utils/escape.js'
-import { escHtml as esc } from '../../utils/escape.js'
-import { kpi } from '../../utils/kpiCard.js'
-import { addDaysBangkok as addDays } from '../../utils/format.js'
-import { needNum } from '../../utils/numInput.js'
+import { recordBook } from '../../utils/recordBook.js'
+import { mergePartners, partnerStats } from '../../utils/partnerBook.js'
+import { listLive, softDelete } from '../../core/db.js'
+import { navigate } from '../../core/router.js'
+import { todayBangkok, dmy, formatCurrency } from '../../utils/format.js'
+import { escHtml } from '../../utils/escape.js'
 
-const PARTNER_TYPES = {
-  reseller:  { label: 'Reseller', color: 'primary', icon: '🤝' },
-  referral:  { label: 'Referral', color: 'success', icon: '👥' },
-  insurance: { label: 'ประกัน', color: 'warning', icon: '🛡' },
-  finance:   { label: 'ไฟแนนซ์', color: 'secondary', icon: '💳' },
-  service:   { label: 'ศูนย์บริการ', color: 'warning', icon: '🔧' },
-  ev_infra:  { label: 'EV Infrastructure', color: 'success', icon: '⚡' },
-}
+const TYPES = { broker: '🤵 นายหน้า', referral: '👥 คนแนะนำลูกค้า', reseller: '🤝 ตัวแทนขาย', dealer: '🚗 ดีลเลอร์พันธมิตร', insurance: '🛡 ประกัน', finance: '💳 ไฟแนนซ์', leasing: '🔑 บริษัทเช่ารถ', fleet: '🏢 องค์กร', government: '🏛 ราชการ', service: '🔧 ศูนย์บริการ', ev_infra: '⚡ สถานีชาร์จ' }
+const ST = { active: ['ใช้งานอยู่', 'success'], pending: ['รออนุมัติ', 'warning'], inactive: ['หยุดใช้งาน', 'secondary'] }
+const show = v => v && v !== '-' && v !== '—' ? escHtml(v) : ''
 
-const PARTNER_STATUS = {
-  active:  { label: 'ใช้งานอยู่', color: 'success' },
-  pending: { label: 'รออนุมัติ', color: 'warning' },
-  inactive:{ label: 'หยุดใช้งาน', color: 'secondary' },
-}
-
-export default async function PartnerPortalPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
-
-  let partners = []
-  let typeFilter = 'all'
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try { partners = await listDocs('b2b_partners', [], 'name', 'asc', 500) } catch (e) { partners = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
-  }
-
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const list = typeFilter === 'all' ? partners : partners.filter(p => p.type === typeFilter)
-    const active = partners.filter(p => p.status === 'active').length
-    const totalRevenue = partners.reduce((a, p) => a + p.revenue, 0)
-    const totalLeads = partners.reduce((a, p) => a + p.totalLeads, 0)
-
-    container.innerHTML = `
-      <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🤝 Partner Portal</div>
-            <div class="page-subtitle">จัดการพาร์ทเนอร์ — Reseller, Referral, Finance, Insurance</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="add-partner-btn">+ เพิ่มพาร์ทเนอร์</button>
-          </div>
-        </div>
-        </section>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('🤝 พาร์ทเนอร์ทั้งหมด', partners.length, 'primary')}
-          ${kpi('✅ ใช้งานอยู่', active, 'success')}
-          ${kpi('🧲 Leads รวม', totalLeads, 'primary')}
-          ${kpi('💰 Revenue จากพาร์ทเนอร์', formatCurrency(totalRevenue), 'success')}
-        </div>
-
-        <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
-          <button class="btn btn-xs ${typeFilter==='all'?'btn-primary':'btn-secondary'} tf-btn" data-t="all">ทั้งหมด</button>
-          ${Object.entries(PARTNER_TYPES).map(([k,v]) => `<button class="btn btn-xs ${typeFilter===k?'btn-'+v.color:'btn-secondary'} tf-btn" data-t="${k}">${v.icon} ${v.label}</button>`).join('')}
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px, 100%),1fr));gap:12px">
-          ${list.map(p => {
-            const pt = PARTNER_TYPES[p.type]
-            const ps = PARTNER_STATUS[p.status]
-            const convRate = p.totalLeads > 0 ? Math.round(p.closedDeals / p.totalLeads * 100) : 0
-            return `<div class="card" style="padding:14px;border-top:3px solid var(--${pt?.color ?? 'secondary'})">
-              <div style="display:flex;justify-content:space-between;margin-bottom:8px">
-                <div style="display:flex;gap:10px;align-items:center">
-                  <div style="font-size:1.4rem">${pt?.icon ?? ''}</div>
-                  <div>
-                    <div style="font-weight:700;font-size:0.88rem">${esc(p.name)}</div>
-                    <div style="font-size:0.72rem;color:var(--text-muted)">${pt?.label ?? '-'}</div>
-                  </div>
-                </div>
-                <span class="badge badge-${ps?.color ?? 'secondary'}" style="font-size:0.65rem">${ps?.label ?? '-'}</span>
-              </div>
-
-              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px">
-                ${miniStat('🧲 Leads', p.totalLeads)}
-                ${miniStat('✅ Closed', p.closedDeals)}
-                ${miniStat('📊 Conv.', convRate + '%')}
-              </div>
-
-              <div style="margin-bottom:10px">
-                ${row('ค่าคอม', p.commissionRate + '%')}
-                ${p.revenue > 0 ? row('Revenue', formatCurrency(p.revenue)) : ''}
-                ${row('ติดต่อ', esc(p.contact))}
-              </div>
-
-              <div style="display:flex;gap:6px">
-                <button class="btn btn-xs btn-secondary view-btn" data-id="${p.id}" style="flex:1">ดูรายละเอียด</button>
-                ${p.status === 'pending' ? `<button class="btn btn-xs btn-success approve-btn" data-id="${p.id}">อนุมัติ</button>` : ''}
-              </div>
-            </div>`
-          }).join('')}
-        </div>
-      </div>
-    `
-
-    container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
-    document.getElementById('add-partner-btn')?.addEventListener('click', openAddForm)
-    container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => {
-      const p = partners.find(x => x.id === b.dataset.id); if (p) openDetail(p)
-    }))
-    container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', async () => {
-      const p = partners.find(x => x.id === b.dataset.id)
-      if (!p) return
-      try {
-        await updateDocData('b2b_partners', p.id, { status: 'active' })
-        showToast(`✅ อนุมัติ ${p.name} แล้ว`, 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
-  }
-
-  function openDetail(p) {
-    const pt = PARTNER_TYPES[p.type]
-    const ps = PARTNER_STATUS[p.status]
-    openModal({
-      title: `${pt?.icon ?? ''} ${esc(p.name)}`,
-      size: 'md',
-      body: `
-        <div style="display:flex;gap:8px;margin-bottom:12px">
-          <span class="badge badge-${pt?.color ?? 'secondary'}">${pt?.label ?? '-'}</span>
-          <span class="badge badge-${ps?.color ?? 'secondary'}">${ps?.label ?? '-'}</span>
-        </div>
-        ${row('ผู้ติดต่อ', esc(p.contact))}
-        ${row('Email', esc(p.email))}
-        ${row('โทรศัพท์', esc(p.phone))}
-        ${row('ค่าคอมมิชชั่น', p.commissionRate + '%')}
-        ${row('Leads ทั้งหมด', p.totalLeads + ' ราย')}
-        ${row('ปิดดีล', p.closedDeals + ' ราย')}
-        ${p.revenue > 0 ? row('Revenue รวม', formatCurrency(p.revenue)) : ''}
-        ${row('เข้าร่วมเมื่อ', formatDate(p.joinDate))}
-      `
-    })
-  }
-
-  function openAddForm() {
-    openModal({
-      title: '+ เพิ่มพาร์ทเนอร์',
-      size: 'md',
-      body: `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อพาร์ทเนอร์ *</label><input class="input" id="pf-name"></div>
-          <div class="input-group"><label class="input-label">ประเภท</label>
-            <select class="input" id="pf-type">${Object.entries(PARTNER_TYPES).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
-          </div>
-          <div class="input-group"><label class="input-label">ค่าคอม (%)</label><input type="number" class="input" id="pf-comm" min="0" step="0.5"></div>
-          <div class="input-group"><label class="input-label">ผู้ติดต่อ</label><input class="input" id="pf-contact"></div>
-          <div class="input-group"><label class="input-label">Email</label><input type="email" class="input" id="pf-email"></div>
-        </div>
-      `,
-      async onConfirm() {
-        const name = document.getElementById('pf-name')?.value?.trim()
-        if (!name) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
-        const commissionRate = needNum('#pf-comm', 'ค่าคอม %', { max: 100 }); if (commissionRate === null) return false
-        try {
-          await createDoc('b2b_partners', {
-            name,
-            type: document.getElementById('pf-type')?.value||'referral', status: 'pending',
-            contact: document.getElementById('pf-contact')?.value||'', email: document.getElementById('pf-email')?.value||'', phone: '',
-            commissionRate,
-            totalLeads: 0, closedDeals: 0, revenue: 0, joinDate: addDays(0)
-          })
-          showToast('✅ เพิ่มพาร์ทเนอร์แล้ว!', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  await loadData()
-}
-
-function miniStat(l, v) { return `<div style="text-align:center;padding:6px;background:var(--surface-2);border-radius:var(--radius-sm)"><div style="font-size:0.65rem;color:var(--text-muted)">${l}</div><div style="font-size:0.85rem;font-weight:700">${v}</div></div>` }
-function row(l, v) { return `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.82rem"><span style="color:var(--text-muted)">${l}</span><span>${v}</span></div>` }
+export default container => recordBook(container, {
+  title: 'พาร์ทเนอร์', sub: 'คนและบริษัทที่พาลูกค้ามาให้ · ยอดดีลนับจากค่าแนะนำที่บันทึกจริง', icon: '🤝', addText: 'เพิ่มพาร์ทเนอร์', col: 'b2b_partners', empty: 'ยังไม่มีพาร์ทเนอร์',
+  async load() {
+    const g = (c, by, dir = 'asc') => listLive(c, [], by, dir, 1000).catch(() => []), [a, b, fees] = await Promise.all([g('b2b_partners', 'name'), g('b2b_corporate_partners', 'name'), g('partner_commissions', 'date', 'desc')])
+    return mergePartners(a, b).map(p => ({ ...p, _s: partnerStats(p, fees) })).sort((x, y) => y._s.value - x._s.value || String(x.name).localeCompare(String(y.name), 'th'))
+  },
+  fields: [
+    { key: 'name', label: 'ชื่อพาร์ทเนอร์', required: true, wide: true }, { key: 'type', label: 'ประเภท', type: 'select', options: TYPES, required: true }, { key: 'status', label: 'สถานะ', type: 'select', options: Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v[0]])), required: true },
+    { key: 'commissionRate', label: 'ค่าแนะนำที่ตกลง (%)', type: 'number' }, { key: 'contact', label: 'ผู้ติดต่อ' }, { key: 'phone', label: 'เบอร์โทร', type: 'tel' }, { key: 'email', label: 'อีเมล', type: 'email' }, { key: 'joinDate', label: 'ร่วมงานตั้งแต่', type: 'date' }, { key: 'note', label: 'หมายเหตุ', type: 'textarea' },
+  ],
+  defaults: () => ({ type: 'broker', status: 'active', joinDate: todayBangkok() }), check: r => r.commissionRate > 100 ? 'ค่าแนะนำเกิน 100%' : '',
+  afterDelete: r => r.twin && softDelete(r.twin.col, r.twin.id),
+  groups: { key: 'type', labels: TYPES },
+  detail: r => r.oldDeals?.length ? `<div style="font-size:0.82rem;margin-bottom:14px"><b>ดีลที่เคยจดไว้</b>${r.oldDeals.slice(-8).map(d => `<div style="color:var(--text-muted);margin-top:3px">${escHtml(d.desc || '')} · ${d.units || 1} คัน · ${formatCurrency(d.value)}${d.status === 'cancelled' ? ' · ยกเลิก' : ''}</div>`).join('')}</div>` : '',
+  actions: r => [{ label: '💰 บันทึกค่าแนะนำ', run: () => navigate(`/b2b/partner-commission?partner=${encodeURIComponent(r.name)}${r.commissionRate != null ? `&rate=${r.commissionRate}` : ''}`) }],
+  kpis: rows => { const t = k => rows.reduce((a, r) => a + r._s[k], 0); return [['ใช้งานอยู่', rows.filter(r => r.status === 'active').length + ' ราย', 'primary'], ['ดีลที่พามา', t('deals') + ' ดีล', 'success'], ['มูลค่าดีล', formatCurrency(t('value')), 'success'], ['ค่าแนะนำรอจ่าย', formatCurrency(t('owed')), t('owed') ? 'warning' : 'success']] },
+  card: r => ({ title: r.name || '-', badge: ST[r.status] || ['-', 'secondary'], lines: [[TYPES[r.type], r.commissionRate != null && r.commissionRate !== '' && `ค่าแนะนำ ${r.commissionRate}%`].filter(Boolean).join(' · '), [show(r.contact), show(r.phone)].filter(Boolean).join(' · '),
+    r._s.deals ? `พามา <b style="color:var(--success)">${r._s.deals} ดีล ${formatCurrency(r._s.value)}</b>` : 'ยังไม่มีดีล', [r._s.talking && `กำลังคุย ${r._s.talking} ดีล`, r._s.owed && `รอจ่ายค่าแนะนำ ${formatCurrency(r._s.owed)}`, r._s.paid && `จ่ายแล้ว ${formatCurrency(r._s.paid)}`].filter(Boolean).join(' · '), r.joinDate && `ร่วมงานตั้งแต่ ${dmy(r.joinDate)}`] }),
+})
