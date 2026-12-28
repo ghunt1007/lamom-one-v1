@@ -22,3 +22,11 @@ describe('holiday on a date (v1.0.3244)', () => {
     expect(salesAlias('ส่งข้อความหามาลี')).toBe('ร่างข้อความหามาลี')
   })
 })
+
+describe('v1.0.3247 finance-chance aliases', () => {
+  it('aliases', () => {
+    expect(salesAlias('มาลีน่าจะผ่านไฟแนนซ์ไหม')).toBe('มาลีผ่อนไหวไหม')
+    expect(salesAlias('นัดของมาลี')).toBe('มาลีนัดวันไหน')
+    expect(salesAlias('มาลีไฟแนนซ์ผ่านยัง')).not.toBe('มาลีผ่อนไหวไหม')
+  })
+})
