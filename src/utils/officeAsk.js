@@ -80,13 +80,13 @@ export const OFFICE_TOPICS = {
     },
   },
   ads: {
-    re: /(?:ผล|ค่า|ยอด|งบ)\s*(?:โฆษณา|แอด|ads?\b)|(?:โฆษณา|แอด(?!มิน)|(?<![a-z])ads?\b).*(?:ลีด|ถูกสุด|แพงสุด|เป็นไง|ใช้ไปเท่าไ|คุ้ม)/i, not: /เขียน|ทำโฆษณา|สร้าง/, cols: ['marketing_campaigns'], gate: 'manager', page: '/marketing/campaigns', label: '📊 เปิดหน้าแคมเปญการตลาด',
-    answer({ marketing_campaigns }, { today }) {
-      const run = alive(marketing_campaigns).filter(c => Number(c.spent) > 0 && (c.status === 'active' || day(c.endDate) >= plus(today, -30) || day(c.startDate) >= plus(today, -30)))
+    re: /(?:ผล|ค่า|ยอด|งบ)\s*(?:โฆษณา|แอด|ads?\b)|(?:โฆษณา|แอด(?!มิน)|(?<![a-z])ads?\b).*(?:ลีด|ถูกสุด|แพงสุด|เป็นไง|ใช้ไปเท่าไ|คุ้ม)/i, not: /เขียน|ทำโฆษณา|สร้าง/, cols: ['marketing_campaigns', 'lead_gen_campaigns'], gate: 'manager', page: '/marketing/campaigns', label: '📊 เปิดหน้าแคมเปญการตลาด',
+    answer({ marketing_campaigns, lead_gen_campaigns }, { today }) {
+      const run = [...alive(marketing_campaigns), ...alive(lead_gen_campaigns)].filter(c => Number(c.spent) > 0 && (c.status === 'active' || day(c.endDate) >= plus(today, -30) || day(c.startDate) >= plus(today, -30)))
       if (!run.length) return '📊 ยังไม่มีผลโฆษณาช่วง 30 วันนี้ในแอป\n💡 แคปหน้า Ads Manager โยนให้ AI อ่าน ระบบเก็บยอดใช้และลีดให้'
       const sp = run.reduce((s, c) => s + Number(c.spent), 0), ld = run.reduce((s, c) => s + (Number(c.leads) || 0), 0), cpl = c => c.leads > 0 ? c.spent / c.leads : Infinity
-      return [`📊 โฆษณาช่วงนี้ ${run.length} แคมเปญ · ใช้ไป ${thb(sp)} · ลีด ${ld.toLocaleString('en-US')}${ld ? ` · เฉลี่ยลีดละ ${thb(sp / ld)}` : ''}`,
-        ...[...run].sort((a, b) => cpl(a) - cpl(b)).slice(0, 8).map(c => `• ${c.name} — ${thb(c.spent)}${c.leads > 0 ? ` · ลีด ${c.leads} · ลีดละ ${thb(cpl(c))}` : ' · ยังไม่มีลีด'}`), ...more(run, 8)].join('\n')
+      return [`📊 โฆษณาช่วงนี้ ${run.length} แคมเปญ · ใช้ไป ${thb(sp)}${ld ? ` · ลีด ${ld.toLocaleString('en-US')} ตามที่แพลตฟอร์มรายงาน · เฉลี่ยลีดละ ${thb(run.filter(c => Number(c.leads) > 0).reduce((s, c) => s + Number(c.spent), 0) / ld)}` : ''}`,
+        ...[...run].sort((a, b) => cpl(a) - cpl(b)).slice(0, 8).map(c => `• ${c.name} — ${thb(c.spent)}${c.leads > 0 ? ` · ลีด ${c.leads} · ลีดละ ${thb(cpl(c))}` : ''}`), ...more(run, 8)].join('\n')
     },
   },
   events: {

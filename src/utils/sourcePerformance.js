@@ -4,13 +4,14 @@
 // รายได้ = totalIncome ในใบจองของลูกค้ากลุ่มนี้ (ผูกด้วย customerId) — ใช้งบจากแคมเปญ (lead_gen_campaigns) ถ้ามี
 import { bangkokDate } from './myDay.js'
 import { DELIVERED_STATUSES } from './deliveryIncome.js'
+import { spentIn } from './spentIn.js'
 
 export const SOURCE_INFO = {
   facebook: ['📘', 'Facebook'], line: ['💚', 'LINE'], tiktok: ['🎵', 'TikTok'], instagram: ['📸', 'Instagram'], 'walk-in': ['🚶', 'Walk-in'],
   referral: ['🤝', 'แนะนำ'], google: ['🔍', 'Google'], website: ['🌐', 'เว็บไซต์'], phone: ['📱', 'โทรเข้า'], event: ['🎪', 'บูธ/อีเวนต์'], other: ['📌', 'อื่นๆ'],
 }
 // ช่องทางในหน้าแคมเปญ (LeadSources.js CHANNEL_MAP) → source ของลูกค้า
-const CAMPAIGN_CHANNEL = { facebook: 'facebook', google: 'google', line: 'line', referral: 'referral', walkin: 'walk-in', organic: 'website', event: 'event' }
+const CAMPAIGN_CHANNEL = { social: 'facebook', facebook: 'facebook', google: 'google', line: 'line', referral: 'referral', walkin: 'walk-in', organic: 'website', event: 'event' }
 
 export const normSource = s => {
   const k = String(s || '').trim().toLowerCase()
@@ -26,22 +27,25 @@ export function inPeriod(date, { from = '', to = '' } = {}) {
   return (!from || date >= from) && (!to || date <= to)
 }
 
+/** ลูกค้าคนนี้ไปถึงไหนแล้ว · bks = ใบจองของเขาที่ยังไม่ถอน */
+export function reachedOf(c, bks = []) {
+  const delivered = c.stage === 'delivered' || bks.some(b => DELIVERED_STATUSES.includes(b.status))
+  return { delivered, booked: delivered || c.stage === 'booking' || !!c.bookingId || bks.length > 0 }
+}
+const isLiveBooking = b => b && !b.deleted && !['ถอนจอง', 'ยกเลิก'].includes(b.status)
+export const liveBookings = bookings => { const m = new Map(); (bookings || []).filter(b => isLiveBooking(b) && b.customerId).forEach(b => m.set(b.customerId, [...(m.get(b.customerId) || []), b])); return m }
+
 export function summarizeSources({ customers = [], bookings = [], campaigns = [] }, period = {}) {
   const rows = {}
   const row = k => (rows[k] ||= { source: k, leads: 0, booked: 0, delivered: 0, lost: 0, open: 0, income: 0, spent: 0, daysToBook: [] })
-  const bookingsByCustomer = new Map()
-  ;(bookings || []).filter(b => b && !b.deleted && b.customerId).forEach(b => {
-    if (!bookingsByCustomer.has(b.customerId)) bookingsByCustomer.set(b.customerId, [])
-    bookingsByCustomer.get(b.customerId).push(b)
-  })
+  const bookingsByCustomer = liveBookings(bookings)
 
   ;(customers || []).filter(c => c && !c.deleted).forEach(c => {
     const created = bangkokDate(c.createdAt)
     if (!inPeriod(created, period)) return
     const r = row(normSource(c.source))
-    const bks = (bookingsByCustomer.get(c.id) || []).filter(b => !['ถอนจอง', 'ยกเลิก'].includes(b.status))
-    const delivered = c.stage === 'delivered' || bks.some(b => DELIVERED_STATUSES.includes(b.status))
-    const booked = delivered || c.stage === 'booking' || !!c.bookingId || bks.length > 0
+    const bks = bookingsByCustomer.get(c.id) || []
+    const { delivered, booked } = reachedOf(c, bks)
     r.leads++
     if (booked) r.booked++
     if (delivered) r.delivered++
@@ -58,10 +62,11 @@ export function summarizeSources({ customers = [], bookings = [], campaigns = []
   })
 
   ;(campaigns || []).filter(c => c && !c.deleted).forEach(c => {
-    const start = String(c.startDate || '').slice(0, 10)
-    if (period.from || period.to) { if (!inPeriod(start, period)) return }
+    // (v1.0.3290) แคมเปญคร่อมเดือน แบ่งยอดตามวันที่วิ่ง (เดิมนับทั้งก้อนในเดือนที่เริ่ม เดือนถัดไปจึงดูเหมือนไม่ได้จ่าย)
+    const spent = spentIn(c, period, bangkokDate(new Date()))
+    if (!spent) return
     const k = CAMPAIGN_CHANNEL[c.channel] || normSource(c.channel)
-    row(k).spent += Number(c.spent) || 0
+    row(k).spent += spent
   })
 
   const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
@@ -73,6 +78,7 @@ export function summarizeSources({ customers = [], bookings = [], campaigns = []
     deliverRate: pct(r.delivered, r.leads),
     avgDaysToBook: r.daysToBook.length ? Math.round(r.daysToBook.reduce((s, x) => s + x, 0) / r.daysToBook.length) : null,
     costPerLead: r.spent && r.leads ? Math.round(r.spent / r.leads) : null,
+    roi: r.spent && r.income ? Math.round((r.income - r.spent) / r.spent * 100) : null,
     costPerSale: r.spent && r.delivered ? Math.round(r.spent / r.delivered) : null,
   })).sort((a, b) => b.leads - a.leads || b.delivered - a.delivered)
 

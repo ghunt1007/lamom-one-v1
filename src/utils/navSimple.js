@@ -39,7 +39,7 @@ export const ROLE_ESSENTIALS = {
     ESSENTIALS[3], ESSENTIALS[4],
   ],
   marketing: [
-    G('mkt', 'การตลาด', 'Marketing', ['/marketing/channels', '/marketing/events', '/crm/programs', '/marketing/campaigns', '/marketing/content', '/marketing/roi', '/marketing/social-analytics', '/crm/customers', '/calendar']),
+    G('mkt', 'การตลาด', 'Marketing', ['/marketing/channels', '/marketing/events', '/crm/programs', '/marketing/campaigns', '/marketing/content', '/marketing/lead-sources', '/marketing/social-analytics', '/crm/customers', '/calendar']),
     ESSENTIALS[3], ESSENTIALS[4],
   ],
 }

@@ -1,16 +1,16 @@
 import { navigate } from '../../core/router.js'
-import { getSalesData, listLive } from '../../core/db.js'
+import { getSalesData } from '../../core/db.js'
 import { formatCurrency } from '../../utils/format.js'
 import { escHtml } from '../../utils/escape.js'
-import { avgIncomePerCar, campaignRoiPct } from '../../utils/campaignRoi.js'
+import { loadCampaigns } from '../../utils/campaignLoad.js'
+import { CHANNELS, uniq } from '../../utils/campaignBook.js'
 
 const QUICK_LINKS = [
   { icon:'🎯', label:'แคมเปญ', sub:'สร้างและจัดการแคมเปญ', path:'/marketing/campaigns', color:'primary' },
   { icon:'📱', label:'โซเชียล', sub:'Facebook, TikTok, IG', path:'/marketing/social', color:'accent' },
   { icon:'🎪', label:'งานอีเวนต์', sub:'งานอีเวนต์และมอเตอร์โชว์', path:'/marketing/events', color:'warning' },
-  { icon:'📊', label:'ความคุ้มค่า', sub:'วัดผลตอบแทน', path:'/marketing/roi', color:'success' },
+  { icon:'📊', label:'ที่มาและความคุ้มค่า', sub:'ช่องทางไหนขายได้จริง', path:'/marketing/lead-sources', color:'success' },
   { icon:'📅', label:'ปฏิทินโพสต์', sub:'ปฏิทินคอนเทนต์', path:'/marketing/content', color:'primary' },
-  { icon:'🧲', label:'ที่มาของลูกค้า', sub:'ลูกค้าใหม่มาจากไหน', path:'/marketing/leads', color:'accent' },
   { icon:'🎪', label:'โปรโมชัน', sub:'โปรโมชันและส่วนลด', path:'/marketing/promotions', color:'warning' },
   { icon:'⭐', label:'รีวิว', sub:'คะแนนจากลูกค้า', path:'/marketing/reviews', color:'success' },
   { icon:'💚', label:'LINE OA', sub:'ผู้ติดตามและข้อความ', path:'/marketing/line-oa', color:'success' },
@@ -19,12 +19,6 @@ const QUICK_LINKS = [
   { icon:'✨', label:'AI เขียนโพสต์', sub:'สร้างคอนเทนต์ด้วย AI', path:'/marketing/ai-content', color:'warning' },
 ]
 
-// (แก้ไข) เดิม CAMPAIGNS เป็น array ปลอมตายตัว ไม่เกี่ยวข้องกับแคมเปญจริงใน Firestore เลย — ตอนนี้ดึงจาก
-// collection 'marketing_campaigns' เดียวกับที่ CampaignBuilder.js อ่าน/เขียนจริง
-const CAMPAIGN_TYPE_LABELS = {
-  social: '📱 Social Media', line: '💚 LINE Broadcast', email: '📧 Email',
-  sms: '💬 SMS', event: '🎪 Event / ออกบูธ', google: '🔍 Google Ads',
-}
 const CAMPAIGN_STATUS_LABELS = {
   draft: 'ฉบับร่าง', planned: 'วางแผนแล้ว', active: '✅ กำลังดำเนิน', paused: 'หยุดชั่วคราว', ended: '🏁 สิ้นสุดแล้ว',
 }
@@ -42,7 +36,7 @@ export default async function MarketingDashboard(container) {
   try {
     const [sales, camps] = await Promise.all([
       getSalesData(),
-      listLive('marketing_campaigns', [], 'startDate', 'desc', 200).catch(() => []),
+      loadCampaigns().catch(() => []),
     ])
     actualSales = sales
     campaigns = camps
@@ -59,19 +53,17 @@ export default async function MarketingDashboard(container) {
 
   const actualDelivered = actualSales.filter(s => s.delivered).length
   const actualTotal = actualSales.length
-  const activeCampaigns = campaigns.filter(c => c.status === 'active')
-  const totalLeads  = campaigns.reduce((s, c) => s + (c.leads || 0), 0)
+  const activeCampaigns = campaigns.filter(c => c.state === 'active')
+  const totalLeads  = uniq(campaigns, 'leadIds')
   const totalBudget = activeCampaigns.reduce((s, c) => s + (c.budget || 0), 0)
-  // (v1.0.1314) ROI ใช้รายได้จริงเฉลี่ยต่อคัน (เดิมสมมติ 200,000 บาท/คัน) — ยังไม่รู้รายได้ = null
-  const perCar = avgIncomePerCar(actualSales)
-  const roiOf = c => campaignRoiPct(c, perCar)
+  const roiOf = c => c.roi
   const withSpend = campaigns.filter(c => c.spent > 0)
   // (v1.0.1310) กรวยการขายเดิมใช้ Impressions 45,200 / Clicks 8,640 / Qualified 18 ที่แต่งขึ้น — ตอนนี้รวมจากแคมเปญจริง + ใบจองจริง
   const sumOf = k => campaigns.reduce((t, c) => t + (Number(c[k]) || 0), 0)
   const funnel = [
-    { label:'Reach', val:sumOf('reach'), color:'primary' },
-    { label:'Clicks', val:sumOf('clicks'), color:'accent' },
-    { label:'Leads', val:totalLeads, color:'warning' },
+    { label:'เข้าถึง', val:sumOf('reach'), color:'primary' },
+    { label:'คลิก', val:sumOf('clicks'), color:'accent' },
+    { label:'ลีด', val:totalLeads, color:'warning' },
     { label:'ยอดจอง', val:actualTotal, color:'success', real:true },
     { label:'ส่งมอบแล้ว', val:actualDelivered, color:'success', real:true },
   ].filter((f, i, a) => f.val > 0 || a.slice(0, i).some(x => x.val > 0))
@@ -85,20 +77,20 @@ export default async function MarketingDashboard(container) {
       <div class="page-header">
         <div>
           <div class="page-title">📣 ภาพรวมการตลาด</div>
-          <div class="page-subtitle">Campaigns และ Lead Generation</div>
+          <div class="page-subtitle">แคมเปญ ลีด และยอดจองในหน้าเดียว</div>
         </div>
         <div class="page-actions">
-          <button class="btn btn-primary btn-sm" data-nav="/marketing/campaigns">+ Campaign ใหม่</button>
+          <button class="btn btn-primary btn-sm" data-nav="/marketing/campaigns">+ แคมเปญ</button>
         </div>
       </div>
       </section>
 
       <!-- KPIs -->
       <div class="kpi-grid" style="margin-bottom:20px">
-        ${kCard('📢', 'Campaigns Active', activeCampaigns.length + ' แคมเปญ', 'primary')}
-        ${kCard('🧲', 'Leads รวม', totalLeads + ' คน', 'accent')}
+        ${kCard('📢', 'แคมเปญที่วิ่งอยู่', activeCampaigns.length + ' แคมเปญ', 'primary')}
+        ${kCard('🧲', 'ลีดจากแคมเปญ', totalLeads + ' คน', 'accent')}
         ${kCard('✅', 'ยอดจองจริง', actualTotal + ' ราย', 'success')}
-        ${kCard('📈', 'ROI เฉลี่ย', withRoi.length ? avgROI + '%' : '-', 'warning')}
+        ${kCard('📈', 'ผลตอบแทนเฉลี่ย', withRoi.length ? avgROI + '%' : '-', 'warning')}
       </div>
 
       <!-- Quick links -->
@@ -127,13 +119,13 @@ export default async function MarketingDashboard(container) {
             </div>
           `).join('') : '<div style="font-size:0.8rem;color:var(--text-muted)">ยังไม่มีข้อมูล — ใส่ยอด Reach/Clicks/ลีดในแคมเปญ หรือเพิ่มใบจอง แล้วกรวยจะขึ้นเอง</div>'}
         </div>
-        <div style="font-size:0.68rem;color:var(--text-muted);margin-top:8px">Reach / Clicks / Leads = ผลรวมที่บันทึกในแคมเปญ · ยอดจอง/ส่งมอบ = จากใบจองจริง</div>
+        <div style="font-size:0.68rem;color:var(--text-muted);margin-top:8px">เข้าถึงและคลิกมาจากยอดที่บันทึกในแคมเปญ ลีด การจอง และส่งมอบนับจากลูกค้าจริง</div>
       </div>
 
       <!-- Lead Source from real bookings -->
       ${Object.keys(sourceBreakdown).length ? `
       <div class="card" style="padding:14px 18px;margin-bottom:16px">
-        <div style="font-weight:600;margin-bottom:10px;font-size:0.88rem">🔗 ที่มา Leads (จากใบจองจริง)</div>
+        <div style="font-weight:600;margin-bottom:10px;font-size:0.88rem">🔗 ที่มาของคนที่จอง</div>
         <div style="display:flex;flex-wrap:wrap;gap:8px">
           ${Object.entries(sourceBreakdown).sort((a, b) => b[1].count - a[1].count).map(([src, d]) => `
             <div style="padding:7px 12px;background:var(--surface-2);border-radius:var(--radius-md);font-size:0.8rem">
@@ -147,11 +139,11 @@ export default async function MarketingDashboard(container) {
 
       <!-- Campaign table -->
       <div class="card">
-        <div style="padding:12px 16px;border-bottom:1px solid var(--border);font-weight:600;font-size:0.88rem">📊 Campaign ทั้งหมด (ข้อมูลจริงจาก Campaign Builder)</div>
+        <div style="padding:12px 16px;border-bottom:1px solid var(--border);font-weight:600;font-size:0.88rem">📊 แคมเปญทั้งหมด</div>
         <div class="table-wrap">
           <table>
             <thead><tr>
-              <th>แคมเปญ</th><th>ประเภท</th><th>งบ</th><th>ลีด</th><th>ยอดขาย</th><th>ROI</th><th>สถานะ</th>
+              <th>แคมเปญ</th><th>ประเภท</th><th>งบ</th><th>ลีด</th><th>ยอดขาย</th><th>ผลตอบแทน</th><th>สถานะ</th>
             </tr></thead>
             <tbody>
               ${campaigns.map(c => {
@@ -159,15 +151,15 @@ export default async function MarketingDashboard(container) {
                 return `
                 <tr data-nav="/marketing/campaigns" style="cursor:pointer">
                   <td style="font-weight:600">${escHtml(c.name)}</td>
-                  <td><span class="badge badge-primary" style="font-size:0.72rem">${CAMPAIGN_TYPE_LABELS[c.type] || escHtml(c.type || '-')}</span></td>
+                  <td><span class="badge badge-primary" style="font-size:0.72rem">${CHANNELS[c.channel]?.join(' ') || escHtml(c.channel)}</span></td>
                   <td style="color:var(--text-muted)">฿${(c.budget||0).toLocaleString()}</td>
                   <td style="text-align:center;font-weight:700;color:var(--accent)">${c.leads||0}</td>
                   <td style="text-align:center;font-weight:700;color:var(--success)">${c.sales||0}</td>
                   <td style="font-weight:700;color:${roi >= 200 ? 'var(--success)' : roi >= 100 ? 'var(--warning)' : 'var(--danger)'}">${roi != null ? (roi >= 0 ? '+' : '') + Math.round(roi) + '%' : '—'}</td>
-                  <td><span class="badge badge-${c.status === 'active' ? 'success' : 'primary'}" style="font-size:0.72rem">${CAMPAIGN_STATUS_LABELS[c.status] || escHtml(c.status || '-')}</span></td>
+                  <td><span class="badge badge-${c.state === 'active' ? 'success' : 'primary'}" style="font-size:0.72rem">${CAMPAIGN_STATUS_LABELS[c.state]}</span></td>
                 </tr>
               `}).join('')}
-              ${!campaigns.length ? `<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-muted)">ยังไม่มีแคมเปญ — สร้างที่ Campaign Builder</td></tr>` : ''}
+              ${!campaigns.length ? `<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text-muted)">ยังไม่มีแคมเปญ</td></tr>` : ''}
             </tbody>
           </table>
         </div>

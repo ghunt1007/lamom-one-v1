@@ -6,7 +6,8 @@
  * — ไม่แก้/ไม่เขียนซ้ำข้อมูลของ 2 หน้าเดิม แค่ query มาแสดงรวมเป็นภาพรวมประจำเดือน
  */
 import { addMonthsYmd } from '../../utils/nextService.js'
-import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { loadCampaigns } from '../../utils/campaignLoad.js'
+import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, getSoldData } from '../../core/db.js'
@@ -58,7 +59,7 @@ export default async function MonthlyCampaignGoalsPage(container) {
       const [goals, promoDocs, campDocs, s] = await Promise.all([
         listDocs('monthly_campaign_goals', [], 'month', 'desc', 60),
         listDocs('promotions', [], 'startDate', 'desc', 200),
-        listDocs('marketing_campaigns', [], 'startDate', 'desc', 200),
+        loadCampaigns(),
         getSoldData(),
       ])
       goal = goals.find(g => !g.deleted && g.month === selectedMonth) || null
@@ -159,7 +160,7 @@ export default async function MonthlyCampaignGoalsPage(container) {
               ${campaigns.length ? campaigns.map(c => `
                 <div class="card" style="padding:10px 14px">
                   <div style="font-weight:600;font-size:0.82rem">${escHtml(c.name || '-')}</div>
-                  <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(c.startDate || '')} → ${escHtml(c.endDate || '')}</div>
+                  <div style="font-size:0.7rem;color:var(--text-muted)">${formatDate(c.startDate)} ถึง ${formatDate(c.endDate)} · ลีด ${c.leads} จอง ${c.booked}</div>
                 </div>
               `).join('') : `<div class="empty-state" style="padding:20px"><div class="empty-title" style="font-size:0.82rem">ไม่มีแคมเปญของบริษัทในเดือนนี้</div></div>`}
             </div>
