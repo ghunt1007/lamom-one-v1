@@ -3,6 +3,7 @@ import { listDocs, readDoc } from '../core/db.js'
 import { companyScopeFilters } from '../core/companyScope.js'
 import { normPrices } from './washPrices.js'
 import { normTariff } from './chargeFlow.js'
+import { shopRegFee } from './regFee.js'
 import { normClub } from './club.js'
 import { floorRate, splitFloorPlanDocs } from '../pages/dms/FloorPlanFinance.js'
 
@@ -10,14 +11,15 @@ import { floorRate, splitFloorPlanDocs } from '../pages/dms/FloorPlanFinance.js'
 export async function loadShopSetup() {
   const get = (p, ok) => p.then(d => !!ok(d)).catch(() => null)
   const cfg = (id, ok) => get(readDoc('service_settings', id), ok)
-  const [labor, charging, club, wash, warranty, floor, fx] = await Promise.all([
+  const [labor, charging, club, wash, warranty, regfee, floor, fx] = await Promise.all([
     cfg('labor', d => Number(d?.rate) > 0),
     cfg('charging', d => normTariff(d)),
     cfg('club', d => normClub(d).ready),
     cfg('wash', d => Object.keys(normPrices(d)).length),
     cfg('warranty_terms', d => Object.keys(d?.brands || {}).length),
+    cfg('quote', d => shopRegFee(d) != null),
     get(listDocs('floor_plan', companyScopeFilters(), 'drawDate', 'desc', 200), l => floorRate(splitFloorPlanDocs(l).cfg) != null),
     get(listDocs('exchange_rates', [], 'code', 'asc', 50), l => l.some(d => !d.deleted && d.updatedByName && Number(d.rate) > 0)),
   ])
-  return { labor, charging, club, wash, warranty, floor, fx }
+  return { labor, charging, club, wash, warranty, regfee, floor, fx }
 }

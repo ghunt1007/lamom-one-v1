@@ -10,6 +10,8 @@
  */
 import { pickShopRate, flatPay, rateVal, rateNoteText, NO_RATE } from '../../utils/shopRate.js'
 import { loadShopRates } from '../../utils/shopRateLoad.js'
+import { QUOTE_REG_FEE } from '../../utils/regFee.js'
+import { loadRegFee, askRegFee } from '../../utils/regFeeSet.js'
 import { closeQuoteFollowupsFor, QUOTE_DELETED_RESULT } from '../../utils/leadFollowups.js'
 import { reviveIfLost } from '../../utils/bookingSync.js'
 import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
@@ -66,9 +68,6 @@ const QT_STATUS = {
   expired:  { label: 'หมดอายุ', color: 'secondary' },
 }
 
-// ค่าจดทะเบียนเริ่มต้น (ป้ายทะเบียน+ค่าโอน โดยประมาณ) — แก้ไขต่อใบเสนอราคาได้เสมอ
-const DEFAULT_REG_FEE = 2900
-
 const PREFILL_KEY = 'lamom_quote_prefill'
 
 // ราคาอุปกรณ์เสริมของรถรุ่นที่เลือก — ใช้ priceByVehicle[vehicleId] ถ้ามี ไม่งั้น fallback เป็นราคาเริ่มต้น
@@ -112,8 +111,11 @@ export default async function QuotationBuilderPage(container) {
   // (v1.0.1073) ?status=sent → เปิดหน้ามาพร้อมตัวกรองสถานะ (ลิงก์จาก LAMI)
   try { const st = new URLSearchParams(location.search).get('status'); if (st && (QT_STATUS[st] || st === 'chase' || st === 'vcheck')) statusFilter = st } catch (e) { /* ใช้ค่าเริ่มต้น */ }
   let loading = true
+  let shopFee = null // ค่าจดทะเบียนที่ร้านตั้ง (v1.0.3275) · null = ยังไม่ตั้ง
+  const feeP = loadRegFee()
   // เซลส์เห็นเฉพาะใบเสนอราคาของตัวเอง/ลูกทีม (หรือที่ตัวเองสร้าง) — ผู้บริหาร/เจ้าของเห็นทั้งหมด
   const visScope = await getVisibilityScope()
+  shopFee = await feeP
   const myDisplayName = getState('user')?.displayName || ''
 
   let sheetBooked = new Set()
@@ -215,6 +217,7 @@ export default async function QuotationBuilderPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-ghost btn-sm" id="qt-trash-btn" title="ดูรายการที่ลบไป และกดกู้คืน">♻️ รายการที่ลบ</button>
+            ${visScope.unrestricted || visScope.companyOnly ? '<button class="btn btn-ghost btn-sm" id="qt-regfee-btn">⚙ ค่าจดทะเบียน</button>' : ''}
             ${quotes.length ? '<button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>' : ''}
             <button class="btn btn-primary" id="add-qt-btn">+ สร้างใบเสนอราคา</button>
           </div>
@@ -314,6 +317,7 @@ export default async function QuotationBuilderPage(container) {
     })
     document.getElementById('add-qt-btn')?.addEventListener('click', () => openCreateForm())
     document.getElementById('add-qt-empty')?.addEventListener('click', () => openCreateForm())
+    document.getElementById('qt-regfee-btn')?.addEventListener('click', () => askRegFee(fee => { shopFee = fee }))
     document.getElementById('qt-trash-btn')?.addEventListener('click', () => openTrash('quotations', { canSee: q => scopeIncludesRecord(visScope, q.salesperson, q), onDone: () => loadData() }))
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(quotes.map(q => ({
@@ -742,7 +746,7 @@ export default async function QuotationBuilderPage(container) {
           </div>
           <div id="qf-stock" style="grid-column:1/-1;font-size:0.76rem;margin-top:-4px"></div>
           <div class="input-group"><label class="input-label">สี</label><input class="input" id="qf-color" placeholder="Cosmos Black" value="${escHtml(String(prefill?.interestedColor || '').replace(/^สี\s*/, ''))}"></div>
-          <div class="input-group"><label class="input-label">ค่าจดทะเบียน (บาท)</label><input type="number" class="input" id="qf-regfee" value="${__escA(prefill?.fromQuote ? prefill.regFee : DEFAULT_REG_FEE)}"></div>
+          <div class="input-group"><label class="input-label">ค่าจดทะเบียน (บาท)</label><input type="number" class="input" id="qf-regfee" value="${__escA(prefill?.fromQuote ? prefill.regFee : shopFee ?? QUOTE_REG_FEE)}"></div>
           <div class="input-group"><label class="input-label">ส่วนลด (บาท)</label><input type="number" class="input" id="qf-discount" value="${Number(prefill?.discount) > 0 ? Math.round(Number(prefill.discount)) : 0}"></div>
           <div id="qf-appr" style="grid-column:1/-1"></div>
           <div id="qf-rival" style="grid-column:1/-1"></div>
