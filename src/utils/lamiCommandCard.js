@@ -1844,7 +1844,7 @@ export async function loadShopAsk(q) {
   const go = (path, label) => ({ path, label })
   if (!a) {
     const ma = await import('./moneyAsk.js'), m = ma.moneyAsk(q)
-    if (!m) return null
+    if (!m) { const h = (await import('./houseAsk.js')).houseAsk(q); return h ? (await import('./houseLoad.js')).houseAnswer(h) : null }
     const [{ listLive, listDocs, readDoc }, { companyScopeFilters }, { getVisibilityScope }, { todayBangkok, monthBangkok }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js')])
     const f = companyScopeFilters(), v = await getVisibilityScope().catch(() => null), ym = monthBangkok(m.prev ? -1 : 0)
     if (m.kind === 'consign') return { text: ma.consignText(await listLive('consignments', f, 'start', 'desc', 500), todayBangkok(), { money: !!(v?.unrestricted || v?.companyOnly) }), next: [], go: go('/dms/consignment', '🤝 เปิดรถฝากขาย') }

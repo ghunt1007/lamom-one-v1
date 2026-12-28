@@ -3188,7 +3188,7 @@ export const OPS_LINKS = {
   complaint: { path: '/crm/complaints', label: '⚠️ เปิดหน้าเรื่องร้องเรียน' },
   newcust: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   qrleads: { path: '/marketing/lead-sources', label: '🧲 เปิดหน้าแหล่งที่มา Lead' },
-  payday: { path: '/hr/payroll', label: '💰 เปิดหน้าเงินเดือน' },
+  payday: { path: '/finance/payroll', label: '💰 เปิดหน้าเงินเดือน' },
   adleads: { path: '/marketing/lead-sources', label: '🧲 เปิดหน้าแหล่งที่มา Lead' },
   back: { path: '/crm/my-day', label: '☀️ เปิดหน้างานของฉันวันนี้' },
   anniv: { path: '/crm/birthdays', label: '🎉 ส่งคำอวยพร' },
