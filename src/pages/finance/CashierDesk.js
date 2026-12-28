@@ -8,7 +8,7 @@ import { toMoney } from '../../utils/money.js'
 import { formatCurrency, formatDate, formatDateTime, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listLive, createDoc, updateDocData, softDelete } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, setDocData, softDelete } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -23,20 +23,20 @@ import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 
 const METHOD = { cash: ['💵', 'เงินสด'], transfer: ['📲', 'โอน/พร้อมเพย์'], card: ['💳', 'บัตรเครดิต'], cheque: ['🏦', 'เช็ค'] }
-const SRC = { inst: '📆 งวดผ่อน', custom: '🎨 แต่งรถ', run: '📬 วางบิล', bill: '🧾 บิล', invoice: '📄 ใบแจ้งหนี้', debt: '💳 ลูกหนี้', txn: '📱 รอโอน', job: '🔧 งานซ่อมเพิ่งเสร็จ' }
+const SRC = { rent: '🚙 ค่าเช่ารถ', inst: '📆 งวดผ่อน', custom: '🎨 แต่งรถ', run: '📬 วางบิล', bill: '🧾 บิล', invoice: '📄 ใบแจ้งหนี้', debt: '💳 ลูกหนี้', txn: '📱 รอโอน', job: '🔧 งานซ่อมเพิ่งเสร็จ' }
 const field = (label, input) => `<div class="input-group" style="margin:0"><label class="input-label">${label}</label>${input}</div>`
 const methodBadge = m => `${METHOD[m]?.[0] || ''} ${METHOD[m]?.[1] || 'อื่นๆ'}`
 
 export default async function CashierDeskPage(container) {
   const myGen = container.__routerGen, today = todayBangkok()
-  const raw = { payments: [], txns: [], bills: [], invoices: [], debts: [], jobs: [], receipts: [], closes: [], runs: [], custom: [], plans: [] }
+  const raw = { payments: [], txns: [], bills: [], invoices: [], debts: [], jobs: [], receipts: [], closes: [], runs: [], custom: [], plans: [], leases: [], rents: [] }
   let day = today, q = '', companies = [], wantKey = new URLSearchParams(location.search).get('pay') || ''
 
   async function load() {
     const f = companyScopeFilters(), g = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
-    ;[raw.payments, raw.txns, raw.bills, raw.invoices, raw.debts, raw.jobs, raw.receipts, raw.closes, raw.runs, raw.custom, raw.plans] = await Promise.all([
+    ;[raw.payments, raw.txns, raw.bills, raw.invoices, raw.debts, raw.jobs, raw.receipts, raw.closes, raw.runs, raw.custom, raw.plans, raw.leases, raw.rents] = await Promise.all([
       g('cashier_payments', 'time', 2000), g('payment_transactions', 'date', 500), g('cashier_pending_bills', 'createdAt', 500), g('invoices', 'date', 1000),
-      loadDebts().catch(() => []), g('job_cards', 'createdAt', 500), g('auto_receipts', 'date', 500), g('cashier_shift_closes', 'closedAt', 200), g('billing_runs', 'createdAt', 500), g('custom_orders', 'createdAt', 500), g('installment_plans', 'nextDate', 500)])
+      loadDebts().catch(() => []), g('job_cards', 'createdAt', 500), g('auto_receipts', 'date', 500), g('cashier_shift_closes', 'closedAt', 200), g('billing_runs', 'createdAt', 500), g('custom_orders', 'createdAt', 500), g('installment_plans', 'nextDate', 500), listLive('leasing_contracts', [], 'startDate', 'desc', 300).catch(() => []), listLive('lease_rents', [], 'month', 'desc', 3000).catch(() => [])])
     if (container.__routerGen === myGen) render()
   }
   // หลายบริษัทและไม่รู้ว่าของบริษัทไหน = ไม่ขึ้นบัญชี/QR ดีกว่าให้ลูกค้าโอนผิดบริษัท
@@ -137,7 +137,7 @@ export default async function CashierDeskPage(container) {
         try { id = await createDoc('cashier_payments', pay) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         // เงินบันทึกแล้ว — ถ้าอัปเดตต้นทางไม่ได้ต้องบอกตรง ๆ ไม่ให้เก็บซ้ำ
         let stuck = false
-        if (r) for (const w of payWrites(r, amount, today, myName())) await (w.remove ? softDelete(w.col, w.id) : updateDocData(w.col, w.id, w.patch)).catch(() => { stuck = true })
+        if (r) for (const w of payWrites(r, amount, today, myName())) await (w.remove ? softDelete(w.col, w.id) : w.set ? setDocData(w.col, w.id, w.patch) : updateDocData(w.col, w.id, w.patch)).catch(() => { stuck = true })
         showToast(`✅ รับ ${formatCurrency(amount)} แล้ว${r && amount < r.amount ? ` เหลืออีก ${formatCurrency(r.amount - amount)}` : ''}`, 'success')
         if (stuck) showToast('⚠️ เงินบันทึกแล้ว แต่ปิดยอดค้างไม่ได้ อย่าเก็บซ้ำ แจ้งผู้จัดการ', 'warning', 8000)
         day = today; await load(); setTimeout(() => receipt({ ...pay, id: typeof id === 'string' ? id : id?.id || '' }), 80)

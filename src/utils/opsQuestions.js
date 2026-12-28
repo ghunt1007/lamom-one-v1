@@ -1922,9 +1922,9 @@ export function pettyAnswer(rows, { today, float }) {
 }
 
 // (v1.0.3286) รวมใบแจ้งหนี้ วางบิล และบิลรอเก็บจากจุดรับเงิน (เดิมดูแค่หน้าลูกหนี้ ตอบว่าไม่มีทั้งที่มีใบแจ้งหนี้ค้าง) · inv = ถามเฉพาะใบแจ้งหนี้
-export function debtAnswer(raw, today, { invoices = [], runs = [], bills = [], plans = [], inv = false } = {}) {
+export function debtAnswer(raw, today, { invoices = [], runs = [], bills = [], plans = [], leases = [], rents = [], inv = false } = {}) {
   const rows = inv ? [] : openDebts(debtRows(raw, today))
-  const other = waitingRows({ invoices, runs, bills: inv ? [] : bills, plans: inv ? [] : plans, today }).filter(r => r.count).map(r => ({ customer: r.customer, phone: r.phone, amount: r.amount, dueDate: r.due, late: r.late, days: debtDays(r.due, today), note: r.src === 'bill' ? 'บิลรอเก็บ' : r.src === 'inst' ? r.desc : r.src === 'run' ? r.doc.runNo : r.doc.no, status: 'current' }))
+  const other = waitingRows({ invoices, runs, bills: inv ? [] : bills, plans: inv ? [] : plans, leases: inv ? [] : leases, rents, today }).filter(r => r.count).map(r => ({ customer: r.customer, phone: r.phone, amount: r.amount, dueDate: r.due, late: r.late, days: debtDays(r.due, today), note: r.src === 'bill' ? 'บิลรอเก็บ' : r.src === 'inst' ? r.desc : r.src === 'run' ? r.doc.runNo : r.doc.no, status: 'current' }))
   const list = [...rows, ...other].sort((a, b) => b.days - a.days || String(a.dueDate || '9').localeCompare(String(b.dueDate || '9')))
   if (!list.length) return { n: 0, text: inv ? '🧾 ไม่มีใบแจ้งหนี้ที่ค้างชำระ 👍' : '💸 ไม่มีลูกหนี้ค้างชำระที่บันทึกไว้ 👍\nℹ️ นับจากหน้าลูกหนี้ ใบแจ้งหนี้ และบิลรอเก็บ' }
   const total = list.reduce((a, d) => a + d.amount, 0), late = list.filter(d => d.late), chase = toChase(rows, today)

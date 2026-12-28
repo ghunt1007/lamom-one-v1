@@ -5,6 +5,7 @@ import { isClosedJob, closedDay } from './serviceRev.js'
 import { jobTotal } from './partsFlow.js'
 import { ymdBangkok } from './format.js'
 import { addMonthsYmd } from './nextService.js'
+import { rentDue, rentId } from './lease.js'
 
 const r2 = n => Math.round((Number(n) || 0) * 100) / 100
 const JOB_DAYS = 7
@@ -30,7 +31,7 @@ export function runState(run, invoices, today) {
   return { docs, open, left: done ? 0 : left, status: done ? 'collected' : run.dueDate && run.dueDate < today ? 'overdue' : 'submitted' }
 }
 
-export function waitingRows({ bills = [], invoices = [], debts = [], txns = [], jobs = [], runs = [], custom = [], plans = [], want = '', today }) {
+export function waitingRows({ bills = [], invoices = [], debts = [], txns = [], jobs = [], runs = [], custom = [], plans = [], leases = [], rents = [], want = '', today }) {
   const out = [], billed = new Set()
   const add = (src, doc, x) => { if (x.amount > 0) out.push({ key: `${src}:${doc.id}`, src, id: doc.id, doc, due: '', late: false, phone: '', desc: '', count: true, ...x }) }
   for (const b of bills) if (!b.deleted) { if (b.invoiceId) billed.add(b.invoiceId); add('bill', b, { customer: b.customer, phone: b.phone || '', desc: b.desc && b.desc !== '—' ? b.desc : '', amount: r2(b.amount) }) }
@@ -51,6 +52,8 @@ export function waitingRows({ bills = [], invoices = [], debts = [], txns = [], 
   // (v1.0.3287) งวดผ่อนกับร้าน ขึ้นก่อนครบกำหนด 7 วัน · รวมในยอดรอเก็บเมื่อถึงวันแล้ว · want = เปิดมารับล่วงหน้า
   const soon = plans.length ? new Date(Date.parse(today) + 7 * 864e5).toISOString().slice(0, 10) : ''
   for (const p of plans) if (!p.deleted && p.status !== 'completed' && (Number(p.paid) || 0) < (Number(p.totalInst) || 1) && ((p.nextDate || today) <= soon || want === 'inst:' + p.id)) add('inst', p, { customer: p.customer, phone: p.phone || '', desc: [`งวด ${(Number(p.paid) || 0) + 1}/${p.totalInst || 1}`, p.model].filter(Boolean).join(' '), amount: r2((Number(p.monthly) || 0) - (Number(p.paidSoFar) || 0)), due: p.nextDate || '', late: !!p.nextDate && p.nextDate < today, count: (p.nextDate || today) <= today })
+  // (v1.0.3292) ค่าเช่ารถรายเดือนของสัญญาเช่า หนึ่งแถวต่อเดือนที่ยังเก็บไม่ครบ
+  for (const l of leases) for (const r of rentDue(l, rents, today)) add('rent', l, { key: `rent:${rentId(l, r.month)}`, customer: l.company, phone: l.phone || '', desc: `ค่าเช่า ${l.model || 'รถ'} ${l.qty} คัน เดือน ${r.month.slice(5)}/${Number(r.month.slice(0, 4)) + 543}`, amount: r.amount, due: r.due, late: r.late, count: r.due <= today, month: r.month, paidSoFar: r.paidSoFar })
   return out.sort((a, b) => b.late - a.late || b.count - a.count || String(a.due || '9999').localeCompare(String(b.due || '9999')))
 }
 
@@ -64,6 +67,7 @@ export function payWrites(row, amt, today, by = '') {
     : [{ col: 'billing_runs', id: d.id, patch: { paidSoFar: soFar } }]
   if (row.src === 'txn') return [{ col: 'payment_transactions', id: d.id, patch: done ? { status: 'success', atCashier: true, paidDate: today } : { amount: left } }]
   if (row.src === 'custom') return [{ col: 'custom_orders', id: d.id, patch: { paidSoFar: soFar, ...(done ? { paidAt: today } : {}) } }]
+  if (row.src === 'rent') return [{ col: 'lease_rents', id: rentId(d, row.month), set: true, patch: { leaseId: d.id, company: d.company || '', month: row.month, paidSoFar: r2(row.paidSoFar + amt), ...(done ? { paidAt: today } : {}) } }]
   if (row.src === 'inst') {
     if (!done) return [{ col: 'installment_plans', id: d.id, patch: { paidSoFar: soFar } }]
     const paid = (Number(d.paid) || 0) + 1, end = paid >= (Number(d.totalInst) || 1)

@@ -319,6 +319,7 @@ export const PAGE_COLLECTIONS = {
  "/finance/pl": [
   "expense_claims",
   "job_cards",
+  "partner_commissions",
   "payroll_records",
   "petty_cash"
  ],
@@ -1238,6 +1239,8 @@ export const PAGE_COLLECTIONS = {
   "installment_plans",
   "invoices",
   "job_cards",
+  "lease_rents",
+  "leasing_contracts",
   "org_companies",
   "payment_transactions"
  ],
@@ -1351,6 +1354,7 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/service/surveyor": [
+  "insurance_claims",
   "surveyor_appointments"
  ],
  "/finance/deposit": [
@@ -1359,6 +1363,7 @@ export const PAGE_COLLECTIONS = {
  "/finance/breakeven": [
   "expense_claims",
   "job_cards",
+  "partner_commissions",
   "payroll_records",
   "petty_cash"
  ],
@@ -1504,6 +1509,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/analytics/model-profit": [],
  "/b2b/leasing": [
+  "lease_rents",
   "leasing_contracts"
  ],
  "/gamification/missions": [

@@ -954,11 +954,11 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ตัวเลขกำไร/ค่าใช้จ่ายของโชว์รูมดูได้เฉพาะผู้จัดการและเจ้าของ — ถามค่าคอมของตัวเองได้ เช่น "ค่าคอมเดือนนี้เท่าไหร่"' }
     else {
       const withPay = spec.kind === 'profit' || (!spec.cat && !spec.byWho) // (v1.0.3060) รวมเงินเดือนที่กดจ่ายแล้ว (ไม่มีสิทธิ์อ่าน = ข้าม)
-      const [{ opexEntries, payrollOpexEntries }, { saleCost }, { getSalesData }, claims, petty, pay] = await Promise.all([import('./opex.js'), import('./saleCost.js'), import('../core/db.js'),
+      const [{ opexEntries, payrollOpexEntries }, { saleCost }, { getSalesData }, claims, petty, pay, partners] = await Promise.all([import('./opex.js'), import('./saleCost.js'), import('../core/db.js'),
         listDocs('expense_claims', f, 'date', 'desc', 2000).catch(() => []), listDocs('petty_cash', f, 'time', 'desc', 2000).catch(() => []),
-        withPay ? listDocs('payroll_records', [['month', '>=', (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(String(today).slice(0, 7).split('-').map(Number))]], 'month', 'desc', 1000).catch(() => []) : []])
+        withPay ? listDocs('payroll_records', [['month', '>=', (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(String(today).slice(0, 7).split('-').map(Number))]], 'month', 'desc', 1000).catch(() => []) : [], listLive('partner_commissions', f, 'date', 'desc', 1000).catch(() => [])])
       const sales = spec.kind === 'profit' ? await getSalesData().catch(() => []) : []
-      res = oq.moneyMonthAnswer({ sales, opex: [...opexEntries(claims, petty), ...payrollOpexEntries(pay)], today, prev: spec.prev, kind: spec.kind, saleCost, perUnit: !!spec.perUnit, low: !!spec.low, byModel: !!spec.byModel, cat: spec.cat || '', byWho: !!spec.byWho })
+      res = oq.moneyMonthAnswer({ sales, opex: [...opexEntries(claims, petty, partners), ...payrollOpexEntries(pay)], today, prev: spec.prev, kind: spec.kind, saleCost, perUnit: !!spec.perUnit, low: !!spec.low, byModel: !!spec.byModel, cat: spec.cat || '', byWho: !!spec.byWho })
     }
   } else if (spec.kind === 'calls') {
     const whole = !!(vis.unrestricted || vis.companyOnly)
@@ -981,8 +981,8 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'debt') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ข้อมูลลูกหนี้ดูได้เฉพาะผู้บริหาร/บัญชี' }
     else {
-      const [debts, invoices, runs, bills, plans] = await Promise.all([import('./debtLoad.js').then(m => m.loadDebts()).catch(() => []), listDocs('invoices', f, 'date', 'desc', 1000).catch(() => []), listLive('billing_runs', f, 'createdAt', 'desc', 500).catch(() => []), listDocs('cashier_pending_bills', f, 'createdAt', 'desc', 500).catch(() => []), listLive('installment_plans', f, 'nextDate', 'asc', 500).catch(() => [])])
-      res = oq.debtAnswer(debts, today, { invoices, runs, bills, plans, inv: spec.inv })
+      const [debts, invoices, runs, bills, plans, leases, rents] = await Promise.all([import('./debtLoad.js').then(m => m.loadDebts()).catch(() => []), listDocs('invoices', f, 'date', 'desc', 1000).catch(() => []), listLive('billing_runs', f, 'createdAt', 'desc', 500).catch(() => []), listDocs('cashier_pending_bills', f, 'createdAt', 'desc', 500).catch(() => []), listLive('installment_plans', f, 'nextDate', 'asc', 500).catch(() => []), listLive('leasing_contracts', [], 'startDate', 'desc', 300).catch(() => []), listLive('lease_rents', [], 'month', 'desc', 3000).catch(() => [])])
+      res = oq.debtAnswer(debts, today, { invoices, runs, bills, plans, leases, rents, inv: spec.inv })
     }
   } else if (spec.kind === 'cashday') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ยอดรับเงินดูได้เฉพาะผู้บริหาร/บัญชี' }
@@ -1335,12 +1335,12 @@ export async function loadOpsAnswer(q, customersPromise) {
     // (v1.0.2231) มีรถต้องเตือน → ปุ่มเปิดคิวโทรนัดเช็คระยะทีละคน
     if (res?.n >= 2) res.go = { path: '/service/reminders?callq=1', label: '📞 โทรนัดทีละคน' }
   } else if (spec.kind === 'overdue') {
-    const [{ buildWorkItems, KINDS }, { followupWindowFilters }] = await Promise.all([import('./workCalendar.js'), import('./customerFollowups.js')])
+    const [{ buildWorkItems, KINDS }, { followupWindowFilters }] = await Promise.all([import('./workCalendar.js'), import('./customerFollowups.js')]), office = await import('./officeDates.js').then(m => m.loadOffice()).catch(() => ({}))
     const g = (col, filters, sort) => listDocs(col, filters, sort, 'desc', 1000).catch(() => [])
     const [bookings, appointments, testDrives, followups, serviceAppts, tasks] = await Promise.all([
       listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), g('appointments', f, 'date'), g('test_drives', f, 'date'),
       listDocs('followups', [...f, ...followupWindowFilters(today)], 'dueDate', 'asc', 3000).catch(() => []), g('service_appointments', f, 'date'), g('tasks', f, 'dueDate')])
-    const items = buildWorkItems({ bookings, appointments, testDrives, followups, serviceAppts, tasks }, today).filter(it => it.shared || mine(it.owner, it.rec))
+    const items = buildWorkItems({ bookings, appointments, testDrives, followups, serviceAppts, tasks, office }, today).filter(it => it.shared || mine(it.owner, it.rec))
     res = oq.overdueAnswer(items, { today, labels: KINDS })
   } else if (spec.kind === 'myreq' || spec.kind === 'myleave') {
     // (v1.0.1854) คำขอของตัวเอง (ลา/เบิก/ส่วนลด — คอลเลกชันที่พนักงานอ่านได้) · ชื่อเต็ม + ชื่อแรก

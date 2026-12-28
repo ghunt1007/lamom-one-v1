@@ -28,14 +28,14 @@ function input(f, v, rows) {
 }
 
 /** cfg: { icon, addText, editText, col, fields, defaults(), formValue(r), check(row, r), toSave(row, r), extra, scoped, detail(r), more: { html, bind, read }, actions(r) → [{ label, run }],
- *  nameOf(r) หรือ card(r).title, keep(r) → เหตุผลที่ลบไม่ได้ ('' = ลบได้), afterDelete(r) } · r = null คือเพิ่มใหม่ */
+ *  step: true = หน้าต่างย่อยที่ไม่มีปุ่มลบ, after(r, data) หลังบันทึก, nameOf(r) หรือ card(r).title, keep(r) → เหตุผลที่ลบไม่ได้ ('' = ลบได้), afterDelete(r) } · r = null คือเพิ่มใหม่ */
 export function openRecord(cfg, r = null, { rows = [], reload } = {}) {
   const v = r ? cfg.formValue?.(r) || r : cfg.defaults?.() || {}, locked = r ? cfg.keep?.(r) || '' : '', acts = r ? cfg.actions?.(r, reload) || [] : []
   const { el, close } = openModal({
     title: `${cfg.icon || '✏️'} ${r ? cfg.editText || 'แก้ไข' : cfg.addText}`, size: 'md',
     body: `${r && cfg.detail ? cfg.detail(r) : ''}${acts.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">${acts.map((a, i) => `<button type="button" class="btn btn-sm btn-secondary" data-act="${i}">${a.label}</button>`).join('')}</div>` : ''}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px">${cfg.fields.map(f => `<div class="input-group" style="margin:0${f.wide || f.type === 'textarea' ? ';grid-column:1/-1' : ''}"><label class="input-label" for="rb-${f.key}">${f.label}${f.required ? ' *' : ''}</label>${input(f, v[f.key], rows)}</div>`).join('')}</div>${cfg.more ? cfg.more.html(v) : ''}${locked ? `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:12px">${escHtml(locked)}</div>` : ''}`,
-    footer: `${r && !locked ? '<button class="btn btn-ghost" id="rb-del" style="color:var(--danger);margin-right:auto">ลบ</button>' : ''}<button class="btn btn-secondary" id="rb-x">ยกเลิก</button><button class="btn btn-primary" id="rb-ok">💾 บันทึก</button>`,
+    footer: `${r && !locked && !cfg.step ? '<button class="btn btn-ghost" id="rb-del" style="color:var(--danger);margin-right:auto">ลบ</button>' : ''}<button class="btn btn-secondary" id="rb-x">ยกเลิก</button><button class="btn btn-primary" id="rb-ok">💾 บันทึก</button>`,
   })
   const name = () => cfg.nameOf ? cfg.nameOf(r) : cfg.card(r).title, col = r?._col || cfg.col
   cfg.more?.bind?.(el)
@@ -53,10 +53,13 @@ export function openRecord(cfg, r = null, { rows = [], reload } = {}) {
       if (cfg.more?.read) Object.assign(row, await cfg.more.read(el, r, row))
       const data = cfg.toSave?.(row, r) || row
       r ? await updateDocData(col, r.id, data) : await createDoc(cfg.col, { ...(cfg.extra || {}), ...data, ...(cfg.scoped ? { companyId: myEffectiveCompanyId() } : {}) })
+      await cfg.after?.(r, data)
       showToast('✅ บันทึกแล้ว', 'success'); close(); await reload?.()
     } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
   })
 }
+/** ปุ่มกดครั้งเดียวในรายการ (เปลี่ยนสถานะ ฯลฯ) */
+export const setTo = (col, r, label, patch, reload, msg = '✅ บันทึกแล้ว') => ({ label, run: async () => { try { await updateDocData(col, r.id, typeof patch === 'function' ? patch() : patch); showToast(msg, 'success'); await reload?.() } catch { showToast('บันทึกไม่สำเร็จ', 'error') } } })
 /** ปุ่มแก้ไขบนการ์ดของหน้าที่วาดเอง: ใส่ editBtn(id) ในการ์ด แล้วเรียก bindEdit หลังวาด */
 export const editBtn = id => `<button class="btn btn-xs btn-secondary rec-edit" data-rec="${escHtml(id)}" aria-label="แก้ไข">✏️ แก้ไข</button>`
 export const bindEdit = (root, cfg, rows, reload) => root.querySelectorAll('.rec-edit').forEach(b => b.addEventListener('click', () => { const r = rows.find(x => x.id === b.dataset.rec); if (r) openRecord(cfg, r, { rows, reload }) }))

@@ -52,7 +52,7 @@ export const ALL_COLLECTIONS = [
   'financial_closings', 'financial_goals', 'five_s_areas', 'fleet_accounts', 'fleet_alerts',
   'fleet_deals', 'fleet_quotes', 'fleet_vehicles', 'floor_plan', 'followups', 'forms',
   'gamification_challenges', 'gamification_events', 'gamification_rewards', 'gov_bids', 'gov_docs',
-  'greeting_sends', 'holidays', 'homologations', 'installment_plans', 'insurance_claims',
+  'greeting_sends', 'holidays', 'homologations', 'installment_plans', 'lease_rents', 'insurance_claims',
   'insurance_policies', 'insurance_proposals', 'insurance_rate_cards', 'insurance_renewals',
   'invoices', 'job_cards', 'kb_articles', 'keys', 'landing_pages', 'lead_gen_campaigns',
   'leasing_contracts', 'leave_requests', 'legal_references', 'licenses', 'line_oa_auto_replies',
