@@ -65,7 +65,7 @@ export const LINE_OPS = {
   delivered: { cols: B, run: (d, o, today) => oq.deliveredAnswer(d.bookings, { today, period: o.period }) },
   withdrawn: { cols: B, run: (d, o, today) => (o.bySeller ? oq.withdrawnBySellerAnswer(d.bookings, { today }) : o.byModel ? oq.withdrawnByModelAnswer(d.bookings, { today }) : oq.withdrawnAnswer(d.bookings, { today, prev: o.prev, reasons: !!o.reasons })) },
   // (v1.0.2131) + อัตราผ่านจากใบยื่นไฟแนนซ์ในแอป
-  finbank: { cols: { ...B, finance_applications: null }, run: (d, o, today) => { const r = oq.finBankAnswer(d.bookings, { today }); const x = finBankRateLines(d.finance_applications, today); if (!x.length) return r; return { n: (r.n || 0) + 1, text: (r.n ? r.text + '\n\n' : '') + x.join('\n') } } },
+  finbank: { cols: { ...B, finance_applications: null }, run: (d, o, today) => { const r = oq.finBankAnswer(d.bookings, { today, speed: !!o.speed }); const x = finBankRateLines(d.finance_applications, today); if (!x.length) return r; return { n: (r.n || 0) + 1, text: (r.n ? r.text + '\n\n' : '') + x.join('\n') } } },
   bookday: { cols: B, run: (d, o, today) => oq.bookDayAnswer(d.bookings, { today, day: o.day, wd: o.wd }) },
   calltime: { cols: { comm_logs: null }, limit: { comm_logs: 3000 }, run: d => callTimeAnswer(d.comm_logs) }, // (v1.0.3219) "ช่วงไหนโทรหาลูกค้าติดง่าย" (เดิม LINE ไม่ตอบ)
   apptidle: { cols: { appointments: 'salesperson', test_drives: 'staff', customers: 'assignedTo' }, run: (d, o, today) => oq.apptIdleAnswer(d.appointments, d.test_drives, { today, day: o.day, staff: d.customers.filter(c => !c.deleted && String(c.createdAt || c.updatedAt || '').slice(0, 10) >= addDaysIso(today, -120)).map(c => c.assignedTo) }) }, // (v1.0.3221) เซลส์ที่ยังมีลูกค้าใหม่ใน 120 วัน (ไม่นับคนที่ออกไปแล้ว)
@@ -220,7 +220,7 @@ export const LINE_OPS = {
   finsent: { cols: { finance_applications: null }, run: (d, o, today, { mine }) => more.finSentAnswer(d.finance_applications.filter(a => !a.salesperson || mine(a, 'salesperson')), { day: o.day, today }) },
   canafford: { cols: C, catalog: true, run: (d, o, today, { catalog }) => more.canAffordAnswer(d.customers, { no: o.no, priceOf: c => pickVehicle(catalog, carWanted(c))?.price, pct: AFFORD_PCT, rate: DEFAULT_RATE }) },
   usedcars: { cols: { used_cars: null }, run: (d, o, today) => more.usedCarsAnswer(d.used_cars, { today, month: !!o.month }) },
-  commrule: { cols: { commission_rules: null }, run: (d, o) => more.commRuleAnswer(d.commission_rules, { units: o.units || 0 }) },
+  commrule: { cols: { commission_rules: null, ...B }, run: (d, o, today) => more.commRuleAnswer(d.commission_rules, { units: o.units || 0, more: !!o.more, sold: o.more ? more.soldThisMonth(d.bookings, today) : null }) },
   referpay: { cols: { referrals: null, bookings: null }, run: d => more.referPayAnswer(d.referrals, d.bookings) },
   referrank: { cols: { referrals: null }, run: d => more.referRankAnswer(d.referrals) },
   referask: { cols: { ...B, complaints: null }, run: (d, o, today) => oq.referAskAnswer(d.bookings, { today, complainedNames: new Set(d.complaints.map(c => String(c.customerName || c.customer || c.name || '').replace(/\s+/g, '')).filter(Boolean)) }) },

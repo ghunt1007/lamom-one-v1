@@ -19,6 +19,9 @@ export function moreAsk(q = '') {
   if (/^รับซื้อรถ(?:เก่า|มือสอง)?(?:มา|เข้า)?(?:แล้ว)?กี่คัน(?:เดือนนี้)?$/.test(s)) return { kind: 'usedcars', month: true }
   const n = s.match(/ขาย(?:ได้|ครบ|ถึง)?(\d{1,2})คัน/)
   if (n && new RegExp(`(?:${COMM}|ได้เงิน|ได้(?:เพิ่ม)?เท่า(?:ไหร่|ไร))`).test(s) && !/อีก/.test(s)) return { kind: 'commrule', units: Number(n[1]) }
+  // (v1.0.3256) "ถ้าขายได้อีก 3 คันจะได้คอมเท่าไหร่" → คิดต่อจากที่ส่งมอบไปแล้วเดือนนี้ ตามขั้นบันไดจริง
+  const a = s.match(/(?:ขาย|ส่ง(?:มอบ)?|ปิด)(?:ได้|เพิ่ม)*อีก(\d{1,2})คัน|อีก(\d{1,2})คัน/)
+  if (a && new RegExp(COMM).test(s) && /เท่า(?:ไหร่|ไร)|กี่บาท|ได้(?:ค่า)?คอม/.test(s) && !/ขาด|ถึงเป้า/.test(s)) return { kind: 'commrule', units: Number(a[1] || a[2]), more: true }
   if (new RegExp(`^(?:อัตรา|เรท|ตาราง|กติกา)(?:${COMM})|^(?:${COMM})(?:ต่อคัน|คันละ|คิดยังไง|คิดอย่างไร|คิดแบบไหน|ขั้นบันได|กี่บาทต่อคัน)|^(?:${COMM})(?:รถ)?1คัน`).test(s)) return { kind: 'commrule' }
   if (/^(?:ขาย)?รถ?1คันได้(?:ค่า)?คอมเท่า(?:ไหร่|ไร)/.test(s)) return { kind: 'commrule', units: 1 }
   // (v1.0.2960) ใบคำขอที่ยังไม่ส่งธนาคาร · วันนี้ส่งกี่เคส · ใครรายได้ไม่ถึงรุ่นที่อยากได้
@@ -50,19 +53,28 @@ export function carCommission(units, rules = []) {
   const base = on.find(r => r.key === 'per_unit_base' && Number(r.value) > 0)
   return base ? units * Number(base.value) : null
 }
-export function commRuleAnswer(rules, { units = 0 } = {}) {
+/** (v1.0.3256) คันที่ส่งมอบ/ตัดตัวเลขเดือนนี้ในใบจองที่ผู้ถามเห็น — เห็นหลายเซลส์ (เจ้าของ/หัวหน้า) = null เพราะขั้นบันไดคิดรายคน */
+export function soldThisMonth(bookings, today) {
+  const rows = alive(bookings).filter(b => ['ส่งมอบแล้ว', 'ตัดตัวเลขรอส่งมอบ'].includes(b.status) && String(b.cutDate || b.actualDeliveryDate || '').startsWith(today.slice(0, 7)))
+  return new Set(alive(bookings).map(b => String(b.salesName || '').trim()).filter(Boolean)).size > 1 ? null : rows.length
+}
+export function commRuleAnswer(rules, { units = 0, more = false, sold = null } = {}) {
   const on = alive(rules).filter(r => r.active)
   if (!on.length) return { n: 0, text: '💸 ร้านยังไม่ได้ตั้งอัตราค่าคอมในระบบ\n📥 การเงินโยนประกาศอัตราค่าคอมให้ AI อ่านได้เลย' }
   const tier = on.find(r => r.key === 'tiered_monthly' && r.tiers?.length), out = []
   if (units) {
     const sum = carCommission(units, on)
-    if (sum != null) out.push(`💸 ขาย ${units} คัน ได้ค่าคอมรถ ${baht(sum)}`)
+    if (sum != null && more && sold != null) {
+      const all = carCommission(sold + units, on), now = carCommission(sold, on)
+      out.push(`💸 ขายเพิ่มอีก ${units} คัน ได้ค่าคอมรถเพิ่ม ${baht(all - now)}`, `📊 เดือนนี้ส่งมอบแล้ว ${sold} คัน (${baht(now)}) → รวมเป็น ${sold + units} คัน ${baht(all)}`)
+    } else if (sum != null) out.push(`💸 ขาย ${units} คัน ได้ค่าคอมรถ ${baht(sum)}`)
   }
   if (tier) out.push('📶 ขั้นบันไดต่อเดือน', ...tier.tiers.map(t => `• คันที่ ${t.from}${t.to >= 99 ? ' ขึ้นไป' : t.to > t.from ? `–${t.to}` : ''}: ${baht(t.amt)}/คัน`))
   for (const r of on) {
     if (r === tier || (tier && r.key === 'per_unit_base')) continue
     out.push(`• ${r.name}: ${r.detail || (r.type === 'percent' ? `${r.value}%` : baht(r.value))}`)
   }
+  if (units && more && sold == null) out.push('ℹ️ คิดต่อเซลส์หนึ่งคน นับจากคันแรกของเดือน')
   if (units) out.push('💡 ยังไม่รวมค่าคอมไฟแนนซ์ ประกัน ของแต่ง และโบนัส')
   return { n: on.length, text: [...(units ? [] : ['💸 อัตราค่าคอมของร้าน']), ...out].join('\n') }
 }

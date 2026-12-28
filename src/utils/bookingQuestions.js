@@ -148,7 +148,8 @@ function bookingListLabel0(spec) {
 }
 
 // เห็นเฉพาะใบจองที่ผูกกับลูกค้าที่ผู้ใช้มองเห็น
-export function bookingTargets({ customers = [], bookings = [], today, spec, tomorrow = addDaysBangkok(1), weekEnd = addDaysBangkok(7) }) {
+// (v1.0.3256) canSee(b) = สิทธิ์ตามชื่อเซลส์ในใบจอง ใช้กับใบที่ไม่ได้ผูกแฟ้มลูกค้า — เดิมใบพวกนี้หายไปเงียบๆ ทำให้จำนวนไม่ตรงกับ LINE
+export function bookingTargets({ customers = [], bookings = [], today, spec, canSee = null, tomorrow = addDaysBangkok(1), weekEnd = addDaysBangkok(7) }) {
   if (!spec) return { list: [], total: 0 }
   // (v1.0.1562) คอลัมน์ Y/N ที่ยังไม่มีใบไหนกรอก Y เลย = ร้านยังไม่ได้ใช้ช่องนี้ → บอกตรงๆ แทนการลิสต์ทุกใบว่า "ยังไม่ได้"
   if (spec.ynCol && !spec.ynCol.missing && !bookings.some(b => b && !b.deleted && String(b[spec.ynCol.f] || '').trim().toUpperCase() === 'Y')) return { list: [], total: 0, unused: true }
@@ -160,7 +161,7 @@ export function bookingTargets({ customers = [], bookings = [], today, spec, tom
   const hit = []
   bookings.forEach(b => {
     if (!b || b.deleted) return
-    const c = byBooking.get(b.id) || byId.get(b.customerId)
+    const c = byBooking.get(b.id) || byId.get(b.customerId) || (canSee?.(b) ? { id: '', firstName: b.custName || '', phone: b.phone || b.custPhone || '' } : null)
     if (!c) return
     const open = isOpenBooking(b) || b.status === 'ตัดตัวเลขรอส่งมอบ'
     // (v1.0.1550) คอลัมน์หลังส่งมอบ (ส่งมอบDMS) ดูเฉพาะใบที่ส่งมอบแล้ว

@@ -11,6 +11,6 @@ describe('finance approval speed (v1.0.1564)', () => {
     expect(t).not.toMatch(/C — .*⏱/)
   })
   it('routes speed question', () => {
-    expect(parseOpsSpec('ไฟแนนซ์ไหนอนุมัติเร็วสุด')).toEqual({ kind: 'finbank' })
+    expect(parseOpsSpec('ไฟแนนซ์ไหนอนุมัติเร็วสุด')).toEqual({ kind: 'finbank', speed: true })
   })
 })

@@ -151,7 +151,9 @@ export async function loadBookingListCommands(q, customersPromise) {
     spec.sellerName = findSeller(q, (bookings || []).map(b => b && b.salesName))
     if (!spec.sellerName) return null
   }
-  const res = bq.bookingTargets({ customers, bookings, today: todayBangkok(), spec })
+  const { getVisibilityScope, scopeIncludesRecord } = await import('../core/hierarchy.js')
+  const vis = await getVisibilityScope().catch(() => null)
+  const res = bq.bookingTargets({ customers, bookings, today: todayBangkok(), spec, canSee: b => !!vis && scopeIncludesRecord(vis, b.salesName, b) })
   let intro = bq.bookingListIntro(spec, res)
   // (v1.0.2122) "ใครไฟแนนซ์ผ่านแล้ว" — + ใบยื่นไฟแนนซ์ในแอปที่ผ่านแล้วแต่ยังไม่มีใบจอง
   if ((spec.statuses || []).some(x => /ผ่านไฟแนนซ์/.test(x))) {
@@ -1147,7 +1149,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = m.canAffordAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { no: spec.no, priceOf: c => pickVehicle(cat, carWanted(c))?.price, pct: AFFORD_PCT, rate: DEFAULT_RATE })
   } else if (['usedcars', 'commrule', 'referpay', 'referrank'].includes(spec.kind)) { // (v1.0.2959)
     const m = await import('./moreAsk.js'), [col, by] = { usedcars: ['used_cars', 'date'], commrule: ['commission_rules', 'name'] }[spec.kind] || ['referrals', 'submitDate'], rows = await listDocs(col, f, by, 'desc', 1000).catch(() => [])
-    res = spec.kind === 'usedcars' ? m.usedCarsAnswer(rows, { today, month: !!spec.month }) : spec.kind === 'commrule' ? m.commRuleAnswer(rows, { units: spec.units || 0 })
+    res = spec.kind === 'usedcars' ? m.usedCarsAnswer(rows, { today, month: !!spec.month }) : spec.kind === 'commrule' ? m.commRuleAnswer(rows, { units: spec.units || 0, more: !!spec.more, sold: spec.more ? m.soldThisMonth((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), today) : null })
       : spec.kind === 'referrank' ? m.referRankAnswer(rows) : m.referPayAnswer(rows, await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []))
   } else if (spec.kind === 'pdi') {
     res = oq.pdiAnswer(await listDocs('pdi', f, 'startDate', 'desc', 300).catch(() => []), { today })
@@ -1252,7 +1254,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.deliveredAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, period: spec.period })
   } else if (spec.kind === 'withdrawn' || spec.kind === 'finbank') {
     const bks = (await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b))
-    res = spec.kind === 'withdrawn' ? (spec.bySeller ? oq.withdrawnBySellerAnswer(bks, { today }) : spec.byModel ? oq.withdrawnByModelAnswer(bks, { today }) : oq.withdrawnAnswer(bks, { today, prev: spec.prev, reasons: !!spec.reasons })) : oq.finBankAnswer(bks, { today })
+    res = spec.kind === 'withdrawn' ? (spec.bySeller ? oq.withdrawnBySellerAnswer(bks, { today }) : spec.byModel ? oq.withdrawnByModelAnswer(bks, { today }) : oq.withdrawnAnswer(bks, { today, prev: spec.prev, reasons: !!spec.reasons })) : oq.finBankAnswer(bks, { today, speed: !!spec.speed })
     if (spec.kind === 'finbank') {
       // (v1.0.2131) + อัตราผ่านจากใบยื่นไฟแนนซ์ในแอป
       try { const fd = await import('./finDocList.js'); const x = fd.finBankRateLines(await listDocs('finance_applications', f, 'submittedDate', 'desc', 1500).catch(() => []), today); if (x.length) res = { ...res, n: (res.n || 0) + 1, text: (res.n ? res.text + '\n\n' : '') + x.join('\n') } } catch {}
