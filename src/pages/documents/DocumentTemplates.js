@@ -3,6 +3,7 @@
  * Route: /documents/templates
  */
 import { formatDate, timeAgo } from '../../utils/format.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -18,6 +19,12 @@ const TPL_CATS = {
   finance:  { label: 'การเงิน', color: 'primary', icon: '🏦' },
   hr:       { label: 'HR', color: 'secondary', icon: '👤' },
   legal:    { label: 'กฎหมาย', color: 'danger', icon: '⚖️' },
+}
+
+// (v1.0.3295) แก้ช่องในแม่แบบหรือลบได้
+const FORM = {
+  icon: '📑', col: 'document_templates', nameOf: t => t.name || 'แม่แบบ',
+  fields: [{ key: 'name', label: 'ชื่อแม่แบบ', required: true, wide: true }, { key: 'cat', label: 'หมวด', type: 'select', options: Object.fromEntries(Object.entries(TPL_CATS).map(([k, v]) => [k, v.icon ? `${v.icon} ${v.label}` : v.label])), required: true }, { key: 'fields', label: 'ช่องที่ต้องกรอก (บรรทัดละช่อง)', type: 'textarea', list: '\n', required: true }],
 }
 
 export default async function DocumentTemplatesPage(container) {
@@ -41,7 +48,7 @@ export default async function DocumentTemplatesPage(container) {
       return
     }
     const list = templates.filter(t => catFilter === 'all' || t.cat === catFilter)
-    const totalUsage = templates.reduce((a, t) => a + t.usage, 0)
+    const totalUsage = templates.reduce((a, t) => a + (Number(t.usage) || 0), 0)
     const activeCount = templates.filter(t => t.active).length
 
     container.innerHTML = `
@@ -53,13 +60,13 @@ export default async function DocumentTemplatesPage(container) {
             <div class="page-subtitle">แม่แบบเอกสาร — สร้างเอกสารได้ในคลิกเดียว</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-tpl-btn">+ สร้าง Template</button>
+            <button class="btn btn-primary" id="add-tpl-btn">+ เพิ่มแม่แบบ</button>
           </div>
         </div>
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
-          ${kpi('📑 เทมเพลต', templates.length + ' แบบ', 'primary')}
+          ${kpi('📑 แม่แบบ', templates.length + ' แบบ', 'primary')}
           ${kpi('✅ ใช้งานอยู่', activeCount, 'success')}
           ${kpi('📊 สร้างเอกสารแล้ว', totalUsage.toLocaleString() + ' ครั้ง', 'secondary')}
         </div>
@@ -80,7 +87,7 @@ export default async function DocumentTemplatesPage(container) {
                 <span class="badge badge-${tc?.color ?? 'secondary'}" style="font-size:0.6rem">${tc?.icon ?? ''} ${tc?.label ?? '-'}</span>
               </div>
               <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:8px">
-                📊 ใช้ ${t.usage} ครั้ง · ล่าสุด ${timeAgo(t.lastUsed)}
+                📊 ใช้ ${Number(t.usage) || 0} ครั้ง${t.usage > 0 ? ` · ล่าสุด ${timeAgo(t.lastUsed)}` : ''}
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px">
                 ${(t.fields || []).map(f => `<span style="font-size:0.62rem;background:var(--surface-2);padding:2px 6px;border-radius:3px;color:var(--text-muted)">${esc(f)}</span>`).join('')}
@@ -88,6 +95,7 @@ export default async function DocumentTemplatesPage(container) {
               <div style="display:flex;gap:6px">
                 <button class="btn btn-xs btn-primary use-btn" data-id="${t.id}" style="flex:1" ${t.active?'':'disabled'}>📄 สร้างเอกสาร</button>
                 <button class="btn btn-xs btn-secondary toggle-btn" data-id="${t.id}">${t.active?'⏸':'▶️'}</button>
+                ${editBtn(t.id)}
               </div>
             </div>`
           }).join('')}
@@ -101,13 +109,14 @@ export default async function DocumentTemplatesPage(container) {
       if (!t) return
       try {
         await updateDocData('document_templates', t.id, { active: !t.active })
-        showToast(!t.active ? '▶️ เปิดใช้งาน Template' : '⏸ พัก Template', 'primary')
+        showToast(!t.active ? '▶️ เปิดใช้แล้ว' : '⏸ พักใช้แล้ว', 'primary')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.use-btn').forEach(b => b.addEventListener('click', () => {
       const t = templates.find(x => x.id === b.dataset.id); if (t) openUseModal(t)
     }))
+    bindEdit(container, FORM, templates, loadData)
     document.getElementById('add-tpl-btn')?.addEventListener('click', openAddForm)
   }
 
@@ -137,14 +146,14 @@ export default async function DocumentTemplatesPage(container) {
 
   function openAddForm() {
     openModal({
-      title: '+ สร้าง Template ใหม่',
+      title: '+ เพิ่มแม่แบบ',
       size: 'sm',
       body: `<div style="display:grid;gap:10px">
-        <div class="input-group"><label class="input-label">ชื่อ Template *</label><input class="input" id="tp-name"></div>
+        <div class="input-group"><label class="input-label">ชื่อแม่แบบ *</label><input class="input" id="tp-name"></div>
         <div class="input-group"><label class="input-label">หมวด</label>
           <select class="input" id="tp-cat">${Object.entries(TPL_CATS).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
         </div>
-        <div class="input-group"><label class="input-label">Fields (คั่นด้วย ,)</label><input class="input" id="tp-fields" placeholder="ชื่อลูกค้า, รุ่นรถ, ราคา"></div>
+        <div class="input-group"><label class="input-label">ช่องที่ต้องกรอก (คั่นด้วยจุลภาค)</label><input class="input" id="tp-fields" placeholder="ชื่อลูกค้า, รุ่นรถ, ราคา"></div>
       </div>`,
       async onConfirm() {
         const name = document.getElementById('tp-name')?.value?.trim()
@@ -152,7 +161,7 @@ export default async function DocumentTemplatesPage(container) {
         const fields = (document.getElementById('tp-fields')?.value || '').split(',').map(s => s.trim()).filter(Boolean)
         try {
           await createDoc('document_templates', { name, cat:document.getElementById('tp-cat')?.value||'sales', usage:0, lastUsed:new Date().toISOString(), fields: fields.length ? fields : ['ข้อมูล'], active:true })
-          showToast('✅ สร้าง Template แล้ว', 'success')
+          showToast('✅ เพิ่มแม่แบบแล้ว', 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }

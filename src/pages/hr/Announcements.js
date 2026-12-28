@@ -3,8 +3,9 @@
  * Route: /hr/announcements
  */
 import { formatDate, timeAgo } from '../../utils/format.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { openModal } from '../../utils/modal.js'
-import { showToast, getState, setState } from '../../core/store.js'
+import { showToast, getState } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { db } from '../../core/firebase.js'
 import { doc, updateDoc, arrayUnion } from 'firebase/firestore'
@@ -21,6 +22,12 @@ const ANN_TYPES = {
   policy:  { label: 'นโยบาย', color: 'warning', icon: '📜' },
   event:   { label: 'กิจกรรม', color: 'success', icon: '🎉' },
   general: { label: 'ทั่วไป', color: 'primary', icon: '📢' },
+}
+
+// (v1.0.3295) แก้คำผิดหรือลบประกาศที่หมดเรื่องแล้วได้
+const FORM = {
+  icon: '📢', col: 'announcements_hr', nameOf: a => a.title || 'ประกาศ',
+  fields: [{ key: 'title', label: 'หัวข้อ', required: true, wide: true }, { key: 'type', label: 'ประเภท', type: 'select', options: Object.fromEntries(Object.entries(ANN_TYPES).map(([k, v]) => [k, v.icon ? `${v.icon} ${v.label}` : v.label])), required: true }, { key: 'body', label: 'เนื้อหา', type: 'textarea', required: true }],
 }
 
 export default async function AnnouncementsPage(container) {
@@ -104,7 +111,7 @@ export default async function AnnouncementsPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
-          ${kpi('📢 ประกาศ active', anns.length, 'primary')}
+          ${kpi('📢 ประกาศทั้งหมด', anns.length, 'primary')}
           ${kpi('📌 ปักหมุด', anns.filter(a=>a.pinned).length, 'warning')}
           ${kpi('👁 ยังอ่านไม่ครบ', unreadIssues.length + ' เรื่อง', unreadIssues.length > 0 ? 'danger' : 'success')}
         </div>
@@ -130,16 +137,16 @@ export default async function AnnouncementsPage(container) {
                 <span class="badge badge-${at?.color ?? 'secondary'}" style="font-size:0.62rem">${at?.icon ?? ''} ${at?.label ?? '-'}</span>
               </div>
               <div style="font-size:0.79rem;color:var(--text-muted);margin-bottom:8px;line-height:1.5">${escHtml(a.body)}</div>
-              <div style="display:flex;justify-content:space-between;align-items:center">
-                <div style="display:flex;align-items:center;gap:8px;flex:1;max-width:280px">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                <div style="display:flex;align-items:center;gap:8px;flex:1 1 200px;max-width:280px">
                   <div style="flex:1;background:var(--surface-2);border-radius:3px;height:6px">
                     <div style="width:${readPct}%;background:var(--${readPct===100?'success':'warning'});height:6px;border-radius:3px"></div>
                   </div>
                   <span style="font-size:0.65rem;color:var(--text-muted)">อ่านแล้ว ${a.readBy}/${a.totalStaff}</span>
                 </div>
-                <div style="display:flex;gap:6px">
-                  ${a.readBy < a.totalStaff ? `<button class="btn btn-xs btn-warning remind-btn" data-id="${a.id}">🔔 เตือนคนยังไม่อ่าน</button>` : ''}
-                  <button class="btn btn-xs btn-secondary pin-btn" data-id="${a.id}">${a.pinned?'เลิกปัก':'📌 ปัก'}</button>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  ${isHandler && a.readBy < a.totalStaff ? `<button class="btn btn-xs btn-warning remind-btn" data-id="${a.id}">🔔 เตือนคนยังไม่อ่าน</button>` : ''}
+                  ${isHandler ? `<button class="btn btn-xs btn-secondary pin-btn" data-id="${a.id}">${a.pinned?'เลิกปัก':'📌 ปัก'}</button>${editBtn(a.id)}` : ''}
                 </div>
               </div>
             </div>`
@@ -150,6 +157,7 @@ export default async function AnnouncementsPage(container) {
     `
 
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
+    bindEdit(container, FORM, anns, loadData)
     container.querySelectorAll('.pin-btn').forEach(b => b.addEventListener('click', async () => {
       const a = anns.find(x => x.id === b.dataset.id)
       if (!a) return
@@ -222,11 +230,10 @@ export default async function AnnouncementsPage(container) {
             })
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
           try {
-            await createDoc('notifications', {
-              type: 'system', title: `📢 ประกาศใหม่: ${title}`,
-              body: body.slice(0, 100), read: false, link: '/hr/announcements', createdAt: new Date().toISOString(),
-            })
-            setState('unreadCount', (getState('unreadCount') || 0) + 1)
+            // (v1.0.3295) ส่งเฉพาะคนในกลุ่มที่ประกาศถึง (เดิมแจ้งเตือนเด้งทุกคน แม้ประกาศเฉพาะแผนก)
+            await Promise.all(audienceUsers(scope, targetCompanyId, targetDepartment).filter(u => u.uid).map(u => createDoc('notifications', {
+              type: 'system', title: `📢 ประกาศใหม่: ${title}`, body: body.slice(0, 100), userId: u.uid, read: false, link: '/hr/announcements', createdAt: new Date().toISOString(),
+            })))
           } catch { /* แจ้งเตือนพลาดได้ ไม่กระทบประกาศที่บันทึกไปแล้ว */ }
           showToast(`📢 ประกาศแล้ว — แจ้งเตือนถึง ${totalStaff} คน`, 'success'); await loadData()
         }

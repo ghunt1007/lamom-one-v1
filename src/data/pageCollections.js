@@ -708,7 +708,8 @@ export const PAGE_COLLECTIONS = {
   "users"
  ],
  "/quality/compliance": [
-  "compliance_checklist"
+  "compliance_checklist",
+  "notes"
  ],
  "/quality/legal-reference": [
   "legal_references"
@@ -1325,6 +1326,7 @@ export const PAGE_COLLECTIONS = {
   "sales_programs"
  ],
  "/service/warranty-claim": [
+  "parts",
   "warranty_claims"
  ],
  "/dms/delivery": [
@@ -1505,6 +1507,7 @@ export const PAGE_COLLECTIONS = {
   "policy_renewals"
  ],
  "/documents/checklist": [
+  "checklist_runs",
   "checklists"
  ],
  "/analytics/model-profit": [],

@@ -3,6 +3,7 @@
  * Route: /quality/compliance
  */
 import { formatDate, todayBangkok } from '../../utils/format.js'
+import { openRecord } from '../../utils/recordForm.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -27,6 +28,17 @@ const CHECK_STATUS = {
   fail:    { label: 'ไม่ผ่าน', color: 'danger', icon: '❌' },
   partial: { label: 'บางส่วน', color: 'warning', icon: '⚠️' },
   na:      { label: 'N/A', color: 'secondary', icon: '—' },
+}
+
+const CRIT = { critical: 'สำคัญมาก', high: 'สำคัญ', normal: 'ปกติ' }
+// (v1.0.3295) แก้ได้ทุกช่อง (เดิมแก้ชื่อ หมวด และผู้รับผิดชอบไม่ได้)
+const FORM = {
+  icon: '✅', col: 'compliance_checklist', step: true,
+  fields: [
+    { key: 'title', label: 'ชื่อรายการ', required: true, wide: true }, { key: 'cat', label: 'หมวด', type: 'select', options: Object.fromEntries(Object.entries(COMPLIANCE_CATS).map(([k, v]) => [k, v.icon ? `${v.icon} ${v.label}` : v.label])), required: true }, { key: 'criticality', label: 'ความสำคัญ', type: 'select', options: CRIT, required: true },
+    { key: 'status', label: 'ผลตรวจ', type: 'select', options: Object.fromEntries(Object.entries(CHECK_STATUS).map(([k, v]) => [k, v.icon ? `${v.icon} ${v.label}` : v.label])), required: true }, { key: 'owner', label: 'ผู้รับผิดชอบ' }, { key: 'nextCheck', label: 'ตรวจครั้งถัดไป', type: 'date' }, { key: 'notes', label: 'หมายเหตุ', type: 'textarea' },
+  ],
+  toSave: (row, c) => ({ ...row, ...(row.status !== c.status || row.nextCheck !== c.nextCheck ? { lastCheck: addDays(0) } : {}) }),
 }
 
 export default async function ComplianceCheckPage(container) {
@@ -58,7 +70,8 @@ export default async function ComplianceCheckPage(container) {
     const passed = items.filter(c => c.status === 'pass').length
     const failed = items.filter(c => c.status === 'fail').length
     const partial = items.filter(c => c.status === 'partial').length
-    const score = items.length ? Math.round((passed + partial * 0.5) / items.length * 100) : 0
+    const checked = items.filter(c => c.status && c.status !== 'na').length // คิดจากข้อที่ตรวจแล้วเท่านั้น
+    const score = checked ? Math.round((passed + partial * 0.5) / checked * 100) : 0
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -77,8 +90,8 @@ export default async function ComplianceCheckPage(container) {
         <!-- Compliance Score -->
         <div class="card" style="padding:20px;margin-bottom:16px;display:flex;align-items:center;gap:24px">
           <div style="text-align:center;min-width:100px">
-            <div style="font-size:2.5rem;font-weight:900;color:${score>=80?'var(--success)':score>=60?'var(--warning)':'var(--danger)'}">${score}%</div>
-            <div style="font-size:0.78rem;color:var(--text-muted)">Compliance Score</div>
+            <div style="font-size:2.5rem;font-weight:900;color:${!checked?'var(--text-muted)':score>=80?'var(--success)':score>=60?'var(--warning)':'var(--danger)'}">${checked ? score + '%' : '-'}</div>
+            <div style="font-size:0.78rem;color:var(--text-muted)">${checked ? `ผ่านจากที่ตรวจ ${checked} ข้อ` : 'ยังไม่ได้ตรวจ'}</div>
           </div>
           <div style="flex:1">
             <div style="background:var(--surface-2);border-radius:6px;height:14px;margin-bottom:8px">
@@ -111,7 +124,7 @@ export default async function ComplianceCheckPage(container) {
           ${list.map(c => {
             const cat = COMPLIANCE_CATS[c.cat]
             const st = CHECK_STATUS[c.status]
-            const isOverdue = new Date(c.nextCheck) < new Date()
+            const isOverdue = !!c.nextCheck && c.nextCheck < addDays(0)
             return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
                 <div style="display:flex;gap:12px;align-items:center;flex:1">
@@ -126,7 +139,7 @@ export default async function ComplianceCheckPage(container) {
                   </div>
                 </div>
                 <div style="display:flex;gap:6px;align-items:center">
-                  <span class="badge badge-${c.criticality==='critical'?'danger':c.criticality==='high'?'warning':'secondary'}" style="font-size:0.62rem">${c.criticality}</span>
+                  <span class="badge badge-${c.criticality==='critical'?'danger':c.criticality==='high'?'warning':'secondary'}" style="font-size:0.62rem">${CRIT[c.criticality] || escHtml(c.criticality)}</span>
                   <button class="btn btn-xs btn-secondary update-btn" data-id="${c.id}">แก้ไข</button>
                   <button class="btn btn-xs btn-ghost del-check-btn" data-id="${c.id}">🗑️</button>
                 </div>
@@ -141,7 +154,7 @@ export default async function ComplianceCheckPage(container) {
     container.querySelectorAll('.cf-btn').forEach(b => b.addEventListener('click', () => { catFilter = b.dataset.c; renderPage() }))
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     container.querySelectorAll('.update-btn').forEach(b => b.addEventListener('click', () => {
-      const c = items.find(x => x.id === b.dataset.id); if (c) openUpdateModal(c)
+      const c = items.find(x => x.id === b.dataset.id); if (c) openRecord(FORM, c, { reload: loadData })
     }))
     container.querySelectorAll('.del-check-btn').forEach(b => b.addEventListener('click', () => {
       deleteCheck(items.find(x => x.id === b.dataset.id))
@@ -168,7 +181,7 @@ export default async function ComplianceCheckPage(container) {
             <select class="input" id="ca-cat">${Object.entries(COMPLIANCE_CATS).map(([k,v]) => `<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">ความสำคัญ</label>
-            <select class="input" id="ca-criticality"><option value="critical">critical</option><option value="high">high</option><option value="normal" selected>normal</option></select>
+            <select class="input" id="ca-criticality">${Object.entries(CRIT).map(([k, v]) => `<option value="${k}" ${k === 'normal' ? 'selected' : ''}>${v}</option>`).join('')}</select>
           </div>
         </div>
         <div class="grid-2">
@@ -193,36 +206,6 @@ export default async function ComplianceCheckPage(container) {
         showToast('✅ เพิ่มรายการตรวจแล้ว', 'success')
         close(); await loadData()
       } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
-  }
-
-  function openUpdateModal(c) {
-    const cat = COMPLIANCE_CATS[c.cat]
-    openModal({
-      title: `✅ อัพเดต: ${c.id}`,
-      size: 'md',
-      body: `
-        <div style="font-weight:600;margin-bottom:8px">${escHtml(c.title)}</div>
-        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px">${cat?.icon ?? ''} ${cat?.label ?? '-'}</div>
-        <div class="input-group"><label class="input-label">สถานะ</label>
-          <select class="input" id="cu-status">
-            ${Object.entries(CHECK_STATUS).filter(([k])=>k!=='na').map(([k,v])=>`<option value="${__escA(k)}" ${c.status===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
-          </select>
-        </div>
-        <div class="input-group"><label class="input-label">หมายเหตุ</label>
-          <textarea class="input" id="cu-notes" rows="3">${escHtml(c.notes || '')}</textarea>
-        </div>
-        <div class="input-group"><label class="input-label">ตรวจถัดไป</label>
-          <input type="date" class="input" id="cu-next" value="${__escA(c.nextCheck)}">
-        </div>
-      `,
-      async onConfirm() {
-        const status = document.getElementById('cu-status')?.value || c.status
-        const notes = document.getElementById('cu-notes')?.value || ''
-        const nextCheck = document.getElementById('cu-next')?.value || c.nextCheck
-        await updateDocData('compliance_checklist', c.id, { status, notes, nextCheck, lastCheck: addDays(0) })
-        showToast('✅ อัพเดตแล้ว!', 'success'); await loadData()
-      }
     })
   }
 

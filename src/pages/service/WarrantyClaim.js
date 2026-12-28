@@ -11,6 +11,7 @@ import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { loadLaborRate, askLaborRate } from '../../utils/laborRate.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { CLAIM_TYPES, findClaimCar, coverText } from '../../utils/claimCar.js'
@@ -30,6 +31,18 @@ const NEXT = { draft: 'submitted', submitted: 'approved', approved: 'reimbursed'
 // แล้ว navigate('/service/warranty-claim') มา — หน้านี้จะอ่านค่า, ลบ key ทิ้งทันที, แล้วเปิดฟอร์ม "เปิดเคลม"
 // อัตโนมัติพร้อมข้อมูลรถ (แพทเทิร์นเดียวกับ lamom_quote_prefill ใน QuotationBuilder.js)
 const PREFILL_KEY = 'lamom_warranty_prefill'
+
+// (v1.0.3295) แก้ค่าอะไหล่ ชั่วโมงแรง เลขอ้างอิงของค่าย หรือลบใบที่เปิดผิดได้
+const FORM = {
+  icon: '🛡️', col: 'warranty_claims', nameOf: c => `เคลม ${c.plate || ''}`,
+  fields: [
+    { key: 'plate', label: 'ทะเบียน', required: true }, { key: 'model', label: 'รุ่น' }, { key: 'vin', label: 'เลขตัวถัง', wide: true }, { key: 'issue', label: 'อาการ', required: true, wide: true }, { key: 'parts', label: 'อะไหล่ที่เปลี่ยน' }, { key: 'partCost', label: 'ค่าอะไหล่ (บาท)', type: 'number' },
+    { key: 'laborHrs', label: 'ชั่วโมงแรง', type: 'number' }, { key: 'warrantyType', label: 'ประเภทประกัน', type: 'select', options: Object.fromEntries(CLAIM_TYPES.map(t => [t, t])) }, { key: 'claimNo', label: 'เลขอ้างอิงของค่าย' }, { key: 'status', label: 'สถานะ', type: 'select', options: Object.fromEntries(Object.entries(WC_STATUS).map(([k, v]) => [k, v.icon ? `${v.icon} ${v.label}` : v.label])), required: true },
+  ],
+  formValue: c => ({ ...c, parts: c.parts === '—' ? '' : c.parts, model: c.model === '—' ? '' : c.model }),
+  toSave: (row, c) => ({ ...row, partCost: row.partCost ?? 0, laborHrs: row.laborHrs ?? 0, ...(row.status === 'reimbursed' && !c.reimbursedAt ? { reimbursedAt: todayBangkok() } : {}) }),
+  keep: c => c.status === 'reimbursed' ? 'รับเงินคืนจากค่ายแล้ว ลบไม่ได้' : '',
+}
 
 export default async function WarrantyClaimPage(container) {
   const myGen = container.__routerGen
@@ -119,6 +132,7 @@ export default async function WarrantyClaimPage(container) {
                 ${next ? `<button class="btn btn-xs btn-${WC_STATUS[next]?.color ?? 'secondary'} next-btn" data-id="${c.id}">${WC_STATUS[next]?.icon ?? ''} → ${WC_STATUS[next]?.label ?? '-'}</button>` : ''}
                 ${c.status === 'submitted' ? `<button class="btn btn-xs btn-danger reject-btn" data-id="${c.id}">❌ ค่ายปฏิเสธ</button>` : ''}
                 <button class="btn btn-xs btn-secondary wc-print-btn" data-id="${c.id}" title="พิมพ์ใบสรุปเคลม">🖨 พิมพ์</button>
+                ${editBtn(c.id)}
               </div>
             </div>`
           }).join('')}
@@ -138,6 +152,7 @@ export default async function WarrantyClaimPage(container) {
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
+    bindEdit(container, FORM, claims, loadData)
     container.querySelectorAll('.wc-print-btn').forEach(b => b.addEventListener('click', () => {
       const c = claims.find(x => x.id === b.dataset.id)
       if (c && Number(c.laborHrs) > 0 && !laborRate) { showToast('❗ ตั้งค่าแรง/ชม. ก่อนพิมพ์ใบเคลม', 'error'); return askRate() }

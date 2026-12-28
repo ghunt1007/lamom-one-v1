@@ -3,6 +3,7 @@
  * Route: /quality/sop
  */
 import { formatDate, todayBangkok } from '../../utils/format.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -24,9 +25,20 @@ const SOP_CATS = {
 
 const SOP_STATUS = {
   draft:    { label: 'ร่าง', color: 'secondary' },
-  review:   { label: 'รอรีวิว', color: 'warning' },
+  review:   { label: 'รอตรวจ', color: 'warning' },
   approved: { label: 'อนุมัติแล้ว', color: 'success' },
   archived: { label: 'เก็บเข้าคลัง', color: 'secondary' },
+}
+
+// (v1.0.3295) แก้ขั้นตอนและสถานะได้ (เดิมร่างแล้วส่งตรวจหรือแก้ไม่ได้เลย) แก้ขั้นตอนแล้วเลขฉบับขยับให้เอง
+const nextVersion = v => { const [a, b] = String(v || '1.0').split('.').map(Number); return `${a || 1}.${(b || 0) + 1}` }
+const FORM = {
+  icon: '📋', col: 'sop_documents', nameOf: s => s.title || 'คู่มือ',
+  fields: [
+    { key: 'title', label: 'ชื่อคู่มือ', required: true, wide: true }, { key: 'category', label: 'หมวดหมู่', type: 'select', options: Object.fromEntries(Object.entries(SOP_CATS).map(([k, v]) => [k, v.icon ? `${v.icon} ${v.label}` : v.label])), required: true }, { key: 'status', label: 'สถานะ', type: 'select', options: Object.fromEntries(Object.entries(SOP_STATUS).map(([k, v]) => [k, v.icon ? `${v.icon} ${v.label}` : v.label])), required: true },
+    { key: 'owner', label: 'ผู้รับผิดชอบ' }, { key: 'reviewDate', label: 'ทบทวนครั้งถัดไป', type: 'date' }, { key: 'steps', label: 'ขั้นตอน (บรรทัดละขั้น)', type: 'textarea', list: '\n', required: true },
+  ],
+  toSave: (row, r) => ({ ...row, updatedDate: addDays(0), ...(row.steps.join('\n') === (r.steps || []).join('\n') ? {} : { version: nextVersion(r.version) }) }),
 }
 
 export default async function SopManagementPage(container) {
@@ -50,7 +62,7 @@ export default async function SopManagementPage(container) {
     return sops.filter(s => {
       if (catFilter !== 'all' && s.category !== catFilter) return false
       if (statusFilter !== 'all' && s.status !== statusFilter) return false
-      if (search && !s.title.toLowerCase().includes(search.toLowerCase())) return false
+      if (search && !(s.title || '').toLowerCase().includes(search.toLowerCase())) return false
       return true
     })
   }
@@ -73,15 +85,15 @@ export default async function SopManagementPage(container) {
             <div class="page-subtitle">คู่มือขั้นตอนการปฏิบัติงาน — มาตรฐานองค์กร</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-sop-btn">+ สร้าง SOP</button>
+            <button class="btn btn-primary" id="add-sop-btn">+ เพิ่มคู่มือ</button>
           </div>
         </div>
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('📋 SOP ทั้งหมด', sops.length, 'primary')}
+          ${kpi('📋 คู่มือทั้งหมด', sops.length, 'primary')}
           ${kpi('✅ อนุมัติแล้ว', approved, 'success')}
-          ${kpi('⏳ รอรีวิว', pending, pending > 0 ? 'warning' : 'secondary')}
+          ${kpi('⏳ รอตรวจ', pending, pending > 0 ? 'warning' : 'secondary')}
           ${kpi('📂 หมวดหมู่', Object.keys(SOP_CATS).length, 'secondary')}
         </div>
 
@@ -114,15 +126,16 @@ export default async function SopManagementPage(container) {
               <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${sc?.label ?? '-'} · ${esc(s.owner)}</div>
               <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">${(s.steps||[]).length} ขั้นตอน · อัพเดท ${formatDate(s.updatedDate)}</div>
               <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px">
-                ${(s.tags||[]).map(t => `<span style="font-size:0.65rem;padding:2px 6px;background:var(--surface-2);border-radius:10px;color:var(--text-muted)">#${t}</span>`).join('')}
+                ${(s.tags||[]).map(t => `<span style="font-size:0.65rem;padding:2px 6px;background:var(--surface-2);border-radius:10px;color:var(--text-muted)">#${esc(t)}</span>`).join('')}
               </div>
               <div style="display:flex;gap:6px">
-                <button class="btn btn-xs btn-secondary view-sop-btn" data-id="${s.id}" style="flex:1">📖 ดู SOP</button>
+                <button class="btn btn-xs btn-secondary view-sop-btn" data-id="${s.id}" style="flex:1">📖 เปิดอ่าน</button>
+                ${editBtn(s.id)}
                 ${s.status === 'review' ? `<button class="btn btn-xs btn-success approve-sop-btn" data-id="${s.id}">✓ อนุมัติ</button>` : ''}
               </div>
             </div>`
           }).join('')}
-          ${!list.length ? `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">📋</div><div class="empty-title">ไม่พบ SOP</div></div>` : ''}
+          ${!list.length ? `<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">📋</div><div class="empty-title">ไม่พบคู่มือ</div></div>` : ''}
         </div>
       </div>
     `)
@@ -134,6 +147,7 @@ export default async function SopManagementPage(container) {
     container.querySelectorAll('.view-sop-btn').forEach(b => b.addEventListener('click', () => {
       const s = sops.find(x => x.id === b.dataset.id); if (s) openSopDetail(s)
     }))
+    bindEdit(container, FORM, sops, loadData)
     container.querySelectorAll('.approve-sop-btn').forEach(b => b.addEventListener('click', async () => {
       const s = sops.find(x => x.id === b.dataset.id)
       if (!s) return
@@ -146,7 +160,7 @@ export default async function SopManagementPage(container) {
     const sc = SOP_CATS[s.category]
     const ss = SOP_STATUS[s.status]
     openModal({
-      title: `📋 ${s.id} — ${esc(s.title)}`,
+      title: `📋 ${esc(s.title)}`,
       size: 'lg',
       body: `
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px">
@@ -161,12 +175,12 @@ export default async function SopManagementPage(container) {
           ${(s.steps||[]).map((step, i) => `
             <div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
               <div style="width:24px;height:24px;border-radius:50%;background:var(--primary);color:white;display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:700;flex-shrink:0">${i+1}</div>
-              <div style="font-size:0.85rem;padding-top:3px">${step}</div>
+              <div style="font-size:0.85rem;padding-top:3px">${esc(step)}</div>
             </div>
           `).join('')}
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">
-          ${(s.tags||[]).map(t => `<span style="font-size:0.72rem;padding:3px 8px;background:var(--surface-2);border-radius:10px;color:var(--text-muted)">#${t}</span>`).join('')}
+          ${(s.tags||[]).map(t => `<span style="font-size:0.72rem;padding:3px 8px;background:var(--surface-2);border-radius:10px;color:var(--text-muted)">#${esc(t)}</span>`).join('')}
         </div>
       `
     })
@@ -174,11 +188,11 @@ export default async function SopManagementPage(container) {
 
   function openAddForm() {
     openModal({
-      title: '+ สร้าง SOP ใหม่',
+      title: '+ เพิ่มคู่มือ',
       size: 'lg',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อ SOP *</label><input class="input" id="sf-title" placeholder="ขั้นตอน..."></div>
+          <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อคู่มือ *</label><input class="input" id="sf-title" placeholder="ขั้นตอน..."></div>
           <div class="input-group"><label class="input-label">หมวดหมู่</label>
             <select class="input" id="sf-cat">${Object.entries(SOP_CATS).map(([k,v]) => `<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
           </div>
@@ -190,16 +204,16 @@ export default async function SopManagementPage(container) {
       `,
       async onConfirm() {
         const title = document.getElementById('sf-title')?.value?.trim()
-        if (!title) { showToast('❗ กรุณากรอกชื่อ SOP', 'error'); return false }
+        if (!title) { showToast('❗ ใส่ชื่อคู่มือ', 'error'); return false }
         const steps = (document.getElementById('sf-steps')?.value || '').split('\n').map(s => s.trim()).filter(Boolean)
         await createDoc('sop_documents', {
           title, category: document.getElementById('sf-cat')?.value||'sales', version: '1.0',
           status: 'draft', owner: document.getElementById('sf-owner')?.value||'',
           updatedDate: addDays(0), reviewDate: addDays(365),
-          steps: steps.length ? steps : ['ขั้นตอนที่ยังไม่ได้กำหนด'],
+          steps,
           tags: [],
         })
-        showToast('✅ สร้าง SOP แล้ว!', 'success'); await loadData()
+        showToast('✅ เพิ่มคู่มือแล้ว', 'success'); await loadData()
       }
     })
   }

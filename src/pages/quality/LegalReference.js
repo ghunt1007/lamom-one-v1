@@ -5,6 +5,7 @@
 import { keepOpt } from '../../utils/keepOpt.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, timeAgo } from '../../utils/format.js'
+import { openRecord } from '../../utils/recordForm.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -33,6 +34,16 @@ const CATEGORIES = {
   labor_relation:{ label: 'แรงงานสัมพันธ์', domain: 'labor', icon: '⚖️' },
 }
 
+// (v1.0.3295) ลบรายการได้ (เดิมเพิ่มซ้ำแล้วลบไม่ได้)
+const FORM = {
+  icon: '⚖️', addText: 'เพิ่มรายการกฎหมาย', col: 'legal_references', nameOf: a => a.title || 'รายการ',
+  fields: [
+    { key: 'title', label: 'หัวข้อ', required: true, wide: true }, { key: 'lawName', label: 'ชื่อกฎหมายที่อ้างอิง', wide: true }, { key: 'category', label: 'หมวดหมู่', type: 'select', options: Object.fromEntries(Object.entries(CATEGORIES).map(([k, v]) => [k, v.icon ? `${v.icon} ${v.label}` : v.label])), required: true },
+    { key: 'summary', label: 'สรุปใจความ', type: 'textarea', required: true }, { key: 'keyPoints', label: 'สิ่งที่ต้องทำ (บรรทัดละข้อ)', type: 'textarea', list: '\n' }, { key: 'penalty', label: 'บทลงโทษ', type: 'textarea' },
+  ],
+  toSave: row => ({ ...row, domain: CATEGORIES[row.category]?.domain || 'automotive' }),
+}
+
 export default async function LegalReferencePage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -58,7 +69,7 @@ export default async function LegalReferencePage(container) {
     const list = articles.filter(a =>
       (domainFilter === 'all' || a.domain === domainFilter) &&
       (catFilter === 'all' || a.category === catFilter) &&
-      (search === '' || a.title.toLowerCase().includes(search) || (a.lawName||'').toLowerCase().includes(search))
+      (search === '' || (a.title||'').toLowerCase().includes(search) || (a.lawName||'').toLowerCase().includes(search))
     )
     const catOptions = domainFilter === 'all' ? Object.entries(CATEGORIES) : Object.entries(CATEGORIES).filter(([,v]) => v.domain === domainFilter)
 
@@ -120,7 +131,7 @@ export default async function LegalReferencePage(container) {
     document.getElementById('search-input')?.addEventListener('input', e => { search = e.target.value.toLowerCase(); render() })
     container.querySelectorAll('.df-btn').forEach(b => b.addEventListener('click', () => { domainFilter = b.dataset.d; catFilter = 'all'; render() }))
     container.querySelectorAll('.cf-btn').forEach(b => b.addEventListener('click', () => { catFilter = b.dataset.c; render() }))
-    document.getElementById('add-law-btn')?.addEventListener('click', () => openAddForm())
+    document.getElementById('add-law-btn')?.addEventListener('click', () => openRecord(FORM, null, { reload: loadData }))
     container.querySelectorAll('.law-card').forEach(c => c.addEventListener('click', () => {
       const a = articles.find(x => x.id === c.dataset.id); if (a) openDetail(a)
     }))
@@ -129,7 +140,7 @@ export default async function LegalReferencePage(container) {
   function openDetail(a) {
     const dm = DOMAINS[a.domain]; const cat = CATEGORIES[a.category]
     openModal({
-      title: `${dm?.icon ?? ''} ${a.title}`,
+      title: `${dm?.icon ?? ''} ${esc(a.title)}`,
       size: 'lg',
       body: `
         <div style="display:flex;gap:8px;margin-bottom:12px">
@@ -150,53 +161,9 @@ export default async function LegalReferencePage(container) {
     setTimeout(() => {
       document.querySelector('.modal .edit-law-btn')?.addEventListener('click', () => {
         document.querySelector('.modal-overlay')?.remove()
-        openAddForm(a)
+        openRecord(FORM, a, { reload: loadData })
       })
     }, 50)
-  }
-
-  function openAddForm(edit = null) {
-    openModal({
-      title: edit ? '✏️ แก้ไขรายการกฎหมาย' : '+ เพิ่มรายการกฎหมาย',
-      size: 'lg',
-      body: `
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <div class="input-group"><label class="input-label">หัวข้อ *</label><input class="input" id="lg-title" value="${esc(edit?.title||'')}" placeholder="เช่น การต่อภาษีรถยนต์ประจำปี"></div>
-          <div class="input-group"><label class="input-label">ชื่อกฎหมาย/พ.ร.บ. อ้างอิง</label><input class="input" id="lg-lawname" value="${esc(edit?.lawName||'')}" placeholder="เช่น พ.ร.บ.รถยนต์ พ.ศ. 2522"></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div class="input-group"><label class="input-label">หมวดหมู่</label>
-              <select class="input" id="lg-cat">${keepOpt(edit?.category, Object.keys(CATEGORIES))}${Object.entries(CATEGORIES).map(([k,v]) => `<option value="${__escA(k)}" ${edit?.category===k?'selected':''}>${v.icon} ${v.label} (${(DOMAINS[v.domain] || UNKNOWN_STATUS).label})</option>`).join('')}</select>
-            </div>
-            <div class="input-group"><label class="input-label">หมวดใหญ่</label>
-              <select class="input" id="lg-domain" disabled><option>อัตโนมัติตามหมวดหมู่</option></select>
-            </div>
-          </div>
-          <div class="input-group"><label class="input-label">สรุปใจความสำคัญ *</label><textarea class="input" id="lg-summary" rows="3">${esc(edit?.summary||'')}</textarea></div>
-          <div class="input-group"><label class="input-label">ประเด็นสำคัญที่ต้องปฏิบัติ (แยกบรรทัด)</label><textarea class="input" id="lg-points" rows="3">${esc((edit?.keyPoints||[]).join('\n'))}</textarea></div>
-          <div class="input-group"><label class="input-label">บทลงโทษ/ผลกระทบหากไม่ปฏิบัติตาม</label><textarea class="input" id="lg-penalty" rows="2">${esc(edit?.penalty||'')}</textarea></div>
-        </div>
-      `,
-      async onConfirm() {
-        const title = document.getElementById('lg-title')?.value?.trim()
-        const summary = document.getElementById('lg-summary')?.value?.trim()
-        if (!title || !summary) { showToast('❗ กรุณากรอกหัวข้อและสรุปใจความสำคัญ', 'error'); return false }
-        const category = document.getElementById('lg-cat')?.value || 'dealer_biz'
-        const domain = CATEGORIES[category].domain
-        const pointsRaw = document.getElementById('lg-points')?.value?.trim() || ''
-        const keyPoints = pointsRaw ? pointsRaw.split('\n').map(s => s.trim()).filter(Boolean) : []
-        try {
-          const payload = {
-            title, lawName: document.getElementById('lg-lawname')?.value?.trim() || '',
-            category, domain, summary, keyPoints,
-            penalty: document.getElementById('lg-penalty')?.value?.trim() || '',
-          }
-          if (edit) await updateDocData('legal_references', edit.id, payload)
-          else await createDoc('legal_references', payload)
-          showToast(edit ? '✅ แก้ไขแล้ว' : '✅ เพิ่มรายการกฎหมายแล้ว', 'success')
-          await loadData()
-        } catch (e) { console.error('[LegalReference] save failed', e); showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
   }
 
   await loadData()

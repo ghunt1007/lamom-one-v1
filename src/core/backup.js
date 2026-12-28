@@ -38,7 +38,7 @@ export const ALL_COLLECTIONS = [
   'booking_national_ids', 'bookings', 'branches', 'broadcasts', 'budget_planning', 'calendar_events',
   'call_logs', 'car_photos', 'carbon_credits', 'cashier_payments', 'cashier_pending_bills',
   'charging_sessions', 'charging_stations', 'chat_ai_assistant', 'chat_lami_brain', 'chat_templates',
-  'chat_training_bot', 'checklists', 'comm_logs', 'comm_messages', 'commission_rules', 'commissions',
+  'chat_training_bot', 'checklists', 'checklist_runs', 'comm_logs', 'comm_messages', 'commission_rules', 'commissions',
   'companies', 'company_profile', 'complaints', 'compliance_audits', 'compliance_checklist',
   'compliance_events', 'consignments', 'content_calendar', 'content_history', 'contracts',
   'corporate_quotes', 'courtesy_car_jobs', 'csat', 'custom_fields', 'custom_order_docs', 'custom_orders',

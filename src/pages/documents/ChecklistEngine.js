@@ -1,11 +1,13 @@
 /**
- * Checklist Engine — สร้างและใช้ Checklist ทุกประเภทในองค์กร
+ * Checklist Engine — ตรวจทีละข้อ เก็บประวัติว่าใครตรวจอะไร ขาดข้อไหน
  * Route: /documents/checklist
  */
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
+import { myName } from '../../utils/myName.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
-import { todayBangkok } from '../../utils/format.js'
+import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { formatDate, todayBangkok } from '../../utils/format.js'
 import { escHtml as esc } from '../../utils/escape.js'
 
 const CAT_COLORS = { DMS:'var(--primary)', บริการ:'var(--warning)', คุณภาพ:'var(--success)', HR:'var(--danger)' }
@@ -15,6 +17,13 @@ function catBadge(cat) {
   return '<span style="font-size:0.62rem;padding:2px 8px;border-radius:6px;background:' + c + '22;color:' + c + ';font-weight:700">' + cat + '</span>'
 }
 
+// (v1.0.3295) แก้รายการตรวจหรือลบชุดได้ และเก็บผลทุกครั้งว่าใครตรวจ ตรวจอะไร ข้อไหนไม่ผ่าน (เดิมเก็บแค่ครั้งล่าสุดทับของเก่า)
+const CATS = ['DMS', 'บริการ', 'คุณภาพ', 'HR']
+const FORM = {
+  icon: '✅', col: 'checklists', nameOf: c => c.name || 'ชุดตรวจ',
+  fields: [{ key: 'name', label: 'ชื่อชุดตรวจ', required: true, wide: true }, { key: 'category', label: 'หมวดหมู่', type: 'select', options: Object.fromEntries(CATS.map(c => [c, c])), required: true }, { key: 'items', label: 'รายการตรวจ (บรรทัดละข้อ)', type: 'textarea', list: '\n', required: true }],
+}
+
 export default async function ChecklistEnginePage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -22,12 +31,14 @@ export default async function ChecklistEnginePage(container) {
   let checklists = []
   let activeId = null
   let loading = true
+  let runs = []
 
   async function loadData() {
     loading = true
     try {
-      const docs = await listDocs('checklists', [], 'name', 'asc', 500)
-      checklists = docs.map(cl => ({ ...cl, progress: new Array(cl.items.length).fill(false) }))
+      const [docs, past] = await Promise.all([listDocs('checklists', [], 'name', 'asc', 500), listLive('checklist_runs', [], 'createdAt', 'desc', 500).catch(() => [])])
+      runs = past
+      checklists = docs.map(cl => ({ ...cl, items: cl.items || [], usedCount: Number(cl.usedCount) || 0, progress: new Array((cl.items || []).length).fill(false) }))
     } catch (e) { checklists = [] }
     loading = false
     if (container.__routerGen === myGen) render()
@@ -39,15 +50,14 @@ export default async function ChecklistEnginePage(container) {
       '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">' +
         '<div>' +
           '<div style="font-weight:700;font-size:0.82rem">' + esc(cl.name) + '</div>' +
-          '<div style="font-size:0.68rem;color:var(--text-muted)">ใช้แล้ว ' + cl.usedCount + ' ครั้ง · ล่าสุด ' + cl.lastUsed +
-            (cl.lastCompletedItems ? ' · ครั้งล่าสุดทำได้ ' + cl.lastCompletedItems.filter(Boolean).length + '/' + cl.lastCompletedItems.length : '') +
-          '</div>' +
+          '<div style="font-size:0.72rem;color:var(--text-muted)">' + (cl.usedCount ? 'ใช้แล้ว ' + cl.usedCount + ' ครั้ง · ล่าสุด ' + formatDate(cl.lastUsed) : 'ยังไม่เคยใช้') + '</div>' +
+          runs.filter(r => r.checklistId === cl.id).slice(0, 3).map(r => '<div style="font-size:0.74rem;margin-top:4px">' + formatDate(r.date) + (r.subject ? ' · ' + esc(r.subject) : '') + ' · ' + esc(r.by || '') + ' · ' + (r.missing?.length ? '<span style="color:var(--warning)">ขาด ' + r.missing.map(esc).join(', ') + '</span>' : '<span style="color:var(--success)">ครบ</span>') + '</div>').join('') +
         '</div>' +
         catBadge(cl.category) +
       '</div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center">' +
         '<div style="font-size:0.7rem;color:var(--text-muted)">' + cl.items.length + ' รายการ' + (done > 0 ? ' · ✅ ' + done + '/' + cl.items.length : '') + '</div>' +
-        '<button class="btn btn-sm btn-primary use-btn" data-id="' + cl.id + '">▶ ใช้ Checklist</button>' +
+        '<button class="btn btn-sm btn-primary use-btn" data-id="' + cl.id + '">▶ เริ่มตรวจ</button>' + editBtn(cl.id) +
       '</div>' +
     '</div>'
   }
@@ -78,6 +88,7 @@ export default async function ChecklistEnginePage(container) {
         </div>
         </section>
 
+        <div class="input-group" style="margin-bottom:12px"><label class="input-label" for="cl-subject">ตรวจอะไร (ทะเบียนรถ ชื่อลูกค้า หรือสถานที่)</label><input class="input" id="cl-subject" value="${esc(cl.subject || '')}"></div>
         <div class="card" style="padding:14px;margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;margin-bottom:6px">
             <span style="font-size:0.78rem;font-weight:700">ความคืบหน้า</span>
@@ -93,6 +104,7 @@ export default async function ChecklistEnginePage(container) {
         </div>
       </div>`
 
+    container.querySelector('#cl-subject').addEventListener('input', e => { cl.subject = e.target.value })
     container.querySelectorAll('.check-box').forEach(cb => cb.addEventListener('change', e => {
       cl.progress[parseInt(e.target.dataset.i)] = e.target.checked
       renderActive(cl)
@@ -106,6 +118,7 @@ export default async function ChecklistEnginePage(container) {
         // (ยังคงรีเซ็ตกลับเป็นว่างตอนเปิดใช้ครั้งใหม่ตามปกติ เพราะเป็น checklist แม่แบบใช้ซ้ำได้หลายครั้ง)
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
+        await createDoc('checklist_runs', { checklistId: cl.id, name: cl.name, subject: (cl.subject || '').trim(), date: todayBangkok(), by: myName(), done: cl.items.filter((_, i) => cl.progress[i]), missing: cl.items.filter((_, i) => !cl.progress[i]) })
         await updateDocData('checklists', cl.id, { usedCount: cl.usedCount + 1, lastUsed: todayBangkok(), lastCompletedItems: [...cl.progress] })
         showToast('✅ บันทึก ' + cl.name + ' (' + doneCount + '/' + cl.items.length + ' รายการ)', 'success')
         activeId = null
@@ -133,16 +146,16 @@ export default async function ChecklistEnginePage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">✅ Checklist Engine</div>
-            <div class="page-subtitle">สร้างและใช้ Checklist ทุกประเภทในองค์กร</div>
+            <div class="page-subtitle">ตรวจทีละข้อ เก็บประวัติว่าใครตรวจอะไร ขาดข้อไหน</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="new-cl-btn">+ สร้าง Checklist ใหม่</button>
+            <button class="btn btn-primary" id="new-cl-btn">+ เพิ่มชุดตรวจ</button>
           </div>
         </div>
         </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
-          ${sc('📋 Checklist ทั้งหมด', checklists.length + ' ชุด', 'var(--primary)')}
+          ${sc('📋 ชุดตรวจ', checklists.length + ' ชุด', 'var(--primary)')}
           ${sc('🔢 รายการรวม', totalItems + ' รายการ', 'var(--warning)')}
           ${sc('📊 ใช้งานรวม', totalUsed + ' ครั้ง', 'var(--success)')}
           ${sc('📂 หมวดหมู่', '4 หมวด', 'var(--primary)')}
@@ -151,18 +164,18 @@ export default async function ChecklistEnginePage(container) {
         ${checklists.map(cl => checklistCard(cl)).join('')}
       </div>`
 
+    bindEdit(container, FORM, checklists, loadData)
     container.querySelectorAll('.use-btn').forEach(b => b.addEventListener('click', () => { activeId = b.dataset.id; render() }))
     document.getElementById('new-cl-btn')?.addEventListener('click', openNewChecklistModal)
   }
 
   function openNewChecklistModal() {
-    const CATS = ['DMS','บริการ','คุณภาพ','HR']
     openModal({
-      title: '📋 สร้าง Checklist ใหม่',
+      title: '📋 เพิ่มชุดตรวจ',
       size: 'md',
       body: `
         <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">ชื่อ Checklist *</label>
+          <div><label style="font-size:0.74rem;color:var(--text-muted)">ชื่อชุดตรวจ *</label>
             <input id="cl-name" class="input" placeholder="PDI Checklist / Delivery Checklist..."></div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">หมวดหมู่</label>
             <select id="cl-cat" class="input">
@@ -178,7 +191,7 @@ export default async function ChecklistEnginePage(container) {
         <span></span>
         <div style="display:flex;gap:8px">
           <button class="btn btn-secondary btn-sm" onclick="this.closest('.modal-overlay').remove()">ยกเลิก</button>
-          <button class="btn btn-primary btn-sm" id="cl-save">💾 สร้าง Checklist</button>
+          <button class="btn btn-primary btn-sm" id="cl-save">💾 บันทึก</button>
         </div>
       `
     })
@@ -198,7 +211,7 @@ export default async function ChecklistEnginePage(container) {
           items,
         })
         document.querySelector('.modal-overlay')?.remove()
-        showToast('✅ สร้าง Checklist: ' + name + ' (' + items.length + ' รายการ)', 'success')
+        showToast('✅ เพิ่มชุดตรวจ: ' + name + ' (' + items.length + ' รายการ)', 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
