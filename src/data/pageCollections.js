@@ -538,7 +538,17 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/budget": [
   "budget_planning",
-  "job_cards"
+  "cash_flow",
+  "cashier_payments",
+  "consignments",
+  "energy_readings",
+  "expense_approvals",
+  "expense_claims",
+  "job_cards",
+  "partner_commissions",
+  "payroll_records",
+  "petty_cash",
+  "staff"
  ],
  "/marketing/events": [
   "bookings",
