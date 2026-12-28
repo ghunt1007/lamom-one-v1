@@ -2,6 +2,7 @@
  * Bank Reconciliation — กระทบยอดธนาคาร
  * Route: /finance/bank-recon
  */
+import { isOpenInvoice, invoiceLeft } from '../../utils/cashierFlow.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -28,10 +29,9 @@ async function loadRealBookEntries() {
   try {
     const invoices = await listDocs('invoices', companyScopeFilters(), 'date', 'desc', 300)
     invoices
-      .filter(i => i.type === 'invoice' && i.status !== 'paid' && i.status !== 'cancelled')
+      .filter(isOpenInvoice)
       .forEach(i => {
-        const total = (i.items || []).reduce((a, x) => a + (x.qty || 0) * (x.price || 0) * (1 + (x.vat || 0) / 100), 0)
-        entries.push({ id: i.id, desc: `Invoice ${i.no || ''} — ${i.custName || 'ลูกค้า'}`, amount: Math.round(total) })
+        entries.push({ id: i.id, desc: `Invoice ${i.no || ''} — ${i.custName || 'ลูกค้า'}`, amount: Math.round(invoiceLeft(i)) })
       })
   } catch (e) {}
   try {

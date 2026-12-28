@@ -396,7 +396,6 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/invoice": [
   "bookings",
-  "cashier_pending_bills",
   "invoices",
   "staff"
  ],
@@ -933,9 +932,6 @@ export const PAGE_COLLECTIONS = {
  "/documents/templates": [
   "document_templates"
  ],
- "/settings/api-keys": [
-  "api_keys"
- ],
  "/training/quiz": [
   "quiz_results"
  ],
@@ -1219,10 +1215,17 @@ export const PAGE_COLLECTIONS = {
  ],
  "/settings/about": [],
  "/finance/cashier": [
+  "auto_receipts",
+  "billing_runs",
   "cashier_payments",
   "cashier_pending_bills",
   "cashier_shift_closes",
-  "invoices"
+  "debt_settlements",
+  "debts",
+  "invoices",
+  "job_cards",
+  "org_companies",
+  "payment_transactions"
  ],
  "/hr/offboarding": [
   "leave_requests",
@@ -1391,9 +1394,6 @@ export const PAGE_COLLECTIONS = {
  "/dms/homologation": [
   "homologations"
  ],
- "/integrations/webhooks": [
-  "webhooks"
- ],
  "/documents/form-builder": [
   "forms"
  ],
@@ -1435,9 +1435,6 @@ export const PAGE_COLLECTIONS = {
   "fleet_alerts",
   "fleet_vehicles"
  ],
- "/settings/sms-otp": [
-  "sms_otp_settings"
- ],
  "/marketing/lead-sources": [
   "bookings",
   "customers",
@@ -1473,9 +1470,6 @@ export const PAGE_COLLECTIONS = {
  "/marketing/ai-content": [
   "content_history"
  ],
- "/finance/payment": [
-  "payment_transactions"
- ],
  "/comms/meetings": [
   "meeting_minutes"
  ],
@@ -1489,9 +1483,6 @@ export const PAGE_COLLECTIONS = {
   "checklists"
  ],
  "/analytics/model-profit": [],
- "/comms/escalation": [
-  "escalation_rules"
- ],
  "/b2b/leasing": [
   "leasing_contracts"
  ],
@@ -1553,11 +1544,6 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "customers",
   "digital_showroom"
- ],
- "/finance/receipt-auto": [
-  "auto_receipts",
-  "auto_send_rules",
-  "parts"
  ],
  "/finance/energy": [
   "energy_readings"

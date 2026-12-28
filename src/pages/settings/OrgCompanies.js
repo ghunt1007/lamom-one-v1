@@ -9,12 +9,13 @@ import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { isProgramOwner } from '../../core/hierarchy.js'
 import { escHtml } from '../../utils/escape.js'
+import { promptpayTarget } from '../../utils/promptpay.js'
 
 // ข้อมูลที่แบบฟอร์มขายรถใช้ (utils/dealerForms.js companyOf)
 const PRINT_FIELDS = [
   ['phone', 'โทรศัพท์', '02-xxx-xxxx'], ['branchLabel', 'สาขา', 'สำนักงานใหญ่'],
   ['logoUrl', 'ลิงก์รูปโลโก้', 'https://...'], ['slogan', 'สโลแกน', ''],
-  ['bankName', 'ธนาคาร (รับโอน)', 'เช่น กสิกรไทย'], ['bankAccount', 'เลขบัญชี', ''], ['bankAccountName', 'ชื่อบัญชี', ''],
+  ['bankName', 'ธนาคาร (รับโอน)', 'เช่น กสิกรไทย'], ['bankAccount', 'เลขบัญชี', ''], ['promptpayId', 'พร้อมเพย์ (เบอร์/เลข 13 หลัก)', 'ใส่แล้วแคชเชียร์ขึ้น QR ให้'], ['bankAccountName', 'ชื่อบัญชี', ''],
   ['signerName', 'ผู้ลงนามแทนบริษัท', ''], ['signerTitle', 'ตำแหน่งผู้ลงนาม', 'กรรมการบริษัท'],
 ]
 
@@ -127,6 +128,8 @@ export default async function OrgCompaniesPage(container) {
         address: el.querySelector('#co-addr').value.trim(),
         active: el.querySelector('#co-active').checked,
       }
+      const pp = el.querySelector('[data-pf=promptpayId]').value.trim()
+      if (pp && !promptpayTarget(pp)) { showToast('❗ พร้อมเพย์ต้องเป็นเบอร์มือถือ 10 หลัก หรือเลข 13 หลัก', 'warning'); return }
       el.querySelectorAll('[data-pf]').forEach(i => { data[i.dataset.pf] = i.value.trim() })
       try {
         if (c) await updateDocData('org_companies', c.id, data)

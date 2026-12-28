@@ -1,266 +1,211 @@
 /**
- * Cashier Desk — จุดรับชำระเงิน
+ * จุดรับเงิน
  * Route: /finance/cashier
+ * (v1.0.3285) รับเงินที่เดียว: บิล ใบแจ้งหนี้ ลูกหนี้ งานซ่อมที่เพิ่งเสร็จ · จ่ายบางส่วนได้ ยอดที่เหลือยังตามเก็บ · QR พร้อมเพย์จริง
+ * รวมหน้า "รับชำระออนไลน์" และ "ออกใบเสร็จอัตโนมัติ" เดิมไว้ที่นี่ (รายการเก่ายังเห็นและทำต่อได้)
  */
 import { toMoney } from '../../utils/money.js'
-import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
-import { formatCurrency, timeAgo, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, formatDateTime, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
-import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { showToast } from '../../core/store.js'
+import { listLive, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
-import { printCashierReceipt } from '../../utils/cashierReceipt.js'
+import { printCashierReceipt, receiptNo } from '../../utils/cashierReceipt.js'
+import { loadDebts } from '../../utils/debtLoad.js'
+import { waitingRows, payWrites, dayMoney } from '../../utils/cashierFlow.js'
+import { promptpayPayload } from '../../utils/promptpay.js'
+import { qrSvg } from '../../utils/qr.js'
+import { companyOf } from '../../utils/dealerForms.js'
+import { loadContactPrefs } from '../../utils/marketingOptOut.js'
+import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 
-
-// วันที่ (Asia/Bangkok) ของ timestamp ใดๆ — ใช้กรอง "วันนี้" ให้ตรงเวลาไทยจริง ไม่ผูกกับ timezone เครื่อง
-// (ตาม pattern เดียวกับ todayBangkok() ใน utils/format.js ที่แก้บั๊ก UTC-vs-เวลาไทยไว้แล้ว)
-function bangkokDateOf(v) {
-  const d = v ? new Date(v) : new Date()
-  if (isNaN(d.getTime())) return ''
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d)
-}
-
-const PAY_METHODS = {
-  cash:     { label: 'เงินสด', icon: '💵' },
-  transfer: { label: 'โอน/PromptPay', icon: '📲' },
-  card:     { label: 'บัตรเครดิต', icon: '💳' },
-  cheque:   { label: 'เช็ค', icon: '🏦' },
-}
+const METHOD = { cash: ['💵', 'เงินสด'], transfer: ['📲', 'โอน/พร้อมเพย์'], card: ['💳', 'บัตรเครดิต'], cheque: ['🏦', 'เช็ค'] }
+const SRC = { run: '📬 วางบิล', bill: '🧾 บิล', invoice: '📄 ใบแจ้งหนี้', debt: '💳 ลูกหนี้', txn: '📱 รอโอน', job: '🔧 งานซ่อมเพิ่งเสร็จ' }
+const field = (label, input) => `<div class="input-group" style="margin:0"><label class="input-label">${label}</label>${input}</div>`
+const methodBadge = m => `${METHOD[m]?.[0] || ''} ${METHOD[m]?.[1] || 'อื่นๆ'}`
 
 export default async function CashierDeskPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
+  const myGen = container.__routerGen, today = todayBangkok()
+  const raw = { payments: [], txns: [], bills: [], invoices: [], debts: [], jobs: [], receipts: [], closes: [], runs: [] }
+  let day = today, q = '', companies = [], wantKey = new URLSearchParams(location.search).get('pay') || ''
 
-  let payments = []
-  let pending = []
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try {
-      // เดิมดึงมาแค่ 500 รายการล่าสุด ไม่กรองวันที่เลย ทำให้ "รับวันนี้"/"เงินสดในลิ้นชัก" จริงๆเป็นยอดสะสม
-      // ข้ามหลายวัน แต่ป้ายชื่อบอกว่าเป็น "วันนี้" — กรองเหลือเฉพาะรายการที่เกิดวันนี้ตามเวลาไทยจริง
-      const allPayments = await listDocs('cashier_payments', companyScopeFilters(), 'time', 'desc', 500)
-      const todayStr = todayBangkok()
-      payments = allPayments.filter(p => bangkokDateOf(p.time) === todayStr)
-      pending = (await listDocs('cashier_pending_bills', companyScopeFilters(), 'customer', 'asc', 500)).filter(b => !b.deleted)
-    } catch (e) { payments = []; pending = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
+  async function load() {
+    const f = companyScopeFilters(), g = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
+    ;[raw.payments, raw.txns, raw.bills, raw.invoices, raw.debts, raw.jobs, raw.receipts, raw.closes, raw.runs] = await Promise.all([
+      g('cashier_payments', 'time', 2000), g('payment_transactions', 'date', 500), g('cashier_pending_bills', 'createdAt', 500), g('invoices', 'date', 1000),
+      loadDebts().catch(() => []), g('job_cards', 'createdAt', 500), g('auto_receipts', 'date', 500), g('cashier_shift_closes', 'closedAt', 200), g('billing_runs', 'createdAt', 500)])
+    if (container.__routerGen === myGen) render()
   }
+  // หลายบริษัทและไม่รู้ว่าของบริษัทไหน = ไม่ขึ้นบัญชี/QR ดีกว่าให้ลูกค้าโอนผิดบริษัท
+  const companyFor = id => companies.find(c => c.id === (id || myEffectiveCompanyId())) || (companies.length === 1 ? companies[0] : null)
+  const waiting = () => waitingRows({ ...raw, today })
 
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const todayTotal = payments.reduce((a, p) => a + p.amount, 0)
-    const byMethod = Object.keys(PAY_METHODS).map(k => ({ k, total: payments.filter(p => p.method === k).reduce((a, p) => a + p.amount, 0) }))
-    const cashInDrawer = byMethod.find(m => m.k === 'cash')?.total || 0
-
+  function render() {
+    const all = waiting(), due = all.filter(r => r.count), m = dayMoney({ ...raw, day }), s = q.trim().toLowerCase()
+    const list = all.filter(r => !s || [r.customer, r.desc, r.phone].join(' ').toLowerCase().includes(s))
+    const slips = raw.receipts.filter(r => ymdBangkok(r.date) === day), closed = raw.closes.filter(c => (c.day || ymdBangkok(c.closedAt)) === day)[0]
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">💵 Cashier Desk</div>
-            <div class="page-subtitle">จุดรับชำระ — วันนี้</div>
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">💵 จุดรับเงิน</div>
+            <div class="page-subtitle">${due.length ? `รอเก็บ ${due.length} รายการ รวม ${formatCurrency(due.reduce((a, r) => a + r.amount, 0))}` : 'ไม่มีรายการรอเก็บ'}</div></div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="add-bill-btn">+ เพิ่มบิลรอชำระ</button>
-            <button class="btn btn-secondary" id="close-shift-btn">🔒 ปิดกะ + นับเงิน</button>
-            <button class="btn btn-primary" id="new-pay-btn">+ รับชำระ</button>
+            <button class="btn btn-secondary" id="cd-bill">+ บิลรอเก็บ</button>
+            <button class="btn btn-primary" id="cd-new">💵 รับเงิน</button>
+          </div>
+        </div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
+          ${kpi(day === today ? 'รับวันนี้' : `รับวันที่ ${formatDate(day)}`, formatCurrency(m.total), 'success')}
+          ${kpi('เงินสด', formatCurrency(m.cash), 'warning')}
+          ${kpi('โอน บัตร เช็ค', formatCurrency(m.total - m.cash), 'primary')}
+          ${kpi('เกินกำหนด', all.filter(r => r.late).length + ' ราย', all.some(r => r.late) ? 'danger' : 'success')}
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+          <h2 style="font-size:0.95rem;font-weight:700;margin:0;flex:1 1 auto">รอเก็บเงิน</h2>
+          ${all.length > 5 || q ? `<input class="input" id="cd-q" type="search" placeholder="🔍 ชื่อ เบอร์ ทะเบียน เลขที่" value="${escHtml(q)}" style="flex:1 1 200px;max-width:320px">` : ''}
+        </div>
+        <div id="cd-wait" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px;margin-bottom:20px">${waitHtml(list)}</div>
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+          <h2 style="font-size:0.95rem;font-weight:700;margin:0;flex:1 1 auto">เงินที่รับแล้ว</h2>
+          <input class="input" type="date" id="cd-day" aria-label="วันที่" value="${day}" max="${today}" style="width:auto;flex:0 1 170px">
+        </div>
+        <div class="card" style="padding:4px 14px">
+          ${m.rows.map(p => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border)">
+            <div style="flex:1 1 180px;min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${escHtml(p.customer || 'ไม่ระบุชื่อ')}</div>
+              <div style="font-size:0.75rem;color:var(--text-muted);overflow-wrap:anywhere">${[p.old ? formatDate(p.time) : formatDateTime(p.time), methodBadge(p.method), p.desc !== '—' && escHtml(p.desc || ''), p.old && 'จากหน้ารับชำระเดิม'].filter(Boolean).join(' · ')}</div></div>
+            <b style="color:var(--success);white-space:nowrap">${formatCurrency(p.amount)}</b>
+            <button class="btn btn-sm btn-ghost" data-rc="${escHtml(p.id)}">🧾 ใบเสร็จ</button>
+          </div>`).join('') || '<div style="padding:18px 0;text-align:center;color:var(--text-muted);font-size:0.85rem">ยังไม่มีเงินเข้าในวันนี้</div>'}
+          ${slips.length ? `<div style="padding:10px 0;font-size:0.78rem;color:var(--text-muted)">ใบเสร็จที่เคยออกแยกในวันนี้ (ไม่รวมในยอด): ${slips.map(r => `${escHtml(r.number || '')} ${escHtml(r.customer || '')} ${formatCurrency(r.amount)}`).join(' · ')}</div>` : ''}
+          <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 0">
+            <span style="font-size:0.82rem;color:var(--text-muted)">${closed ? `ปิดกะแล้ว ${formatDateTime(closed.closedAt)} โดย ${escHtml(closed.closedBy || '-')} · ${closed.variance ? `เงินสด${closed.variance > 0 ? 'เกิน' : 'ขาด'} ${formatCurrency(Math.abs(closed.variance))}` : 'เงินสดตรง'}` : 'ยังไม่ได้ปิดกะของวันนี้'}</span>
+            <button class="btn btn-sm btn-secondary" id="cd-close">🔒 นับเงินปิดกะ</button>
           </div>
         </div>
-        </section>
+      </div>`
+    const $ = s => container.querySelector(s)
+    $('#cd-new').addEventListener('click', () => collect())
+    $('#cd-bill').addEventListener('click', addBill)
+    $('#cd-close').addEventListener('click', () => closeShift(m.cash))
+    $('#cd-day').addEventListener('change', e => { if (e.target.value) { day = e.target.value; render() } })
+    $('#cd-q')?.addEventListener('input', e => { q = e.target.value; const s2 = q.trim().toLowerCase(); $('#cd-wait').innerHTML = waitHtml(all.filter(r => !s2 || [r.customer, r.desc, r.phone].join(' ').toLowerCase().includes(s2))) })
+    $('#cd-wait').addEventListener('click', e => {
+      const b = e.target.closest('[data-pay],[data-del]'), r = b && all.find(x => x.key === (b.dataset.pay || b.dataset.del))
+      if (r) b.dataset.pay ? collect(r) : drop(r)
+    })
+    container.querySelectorAll('[data-rc]').forEach(b => b.addEventListener('click', () => receipt(m.rows.find(p => p.id === b.dataset.rc))))
+    if (wantKey) { const r = all.find(x => x.key === wantKey || (x.src === 'run' && x.doc.open.some(i => 'invoice:' + i.id === wantKey)) || (x.src === 'bill' && 'invoice:' + x.doc.invoiceId === wantKey)); wantKey = ''; if (r) collect(r) }
+  }
 
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('💰 รับวันนี้', formatCurrency(todayTotal), 'success')}
-          ${kpi('💵 เงินสดในลิ้นชัก', formatCurrency(cashInDrawer), 'warning')}
-          ${kpi('🧾 รายการ', payments.length, 'primary')}
-          ${kpi('⏳ บิลรอชำระ', pending.length, pending.length > 0 ? 'danger' : 'secondary')}
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <!-- Pending bills -->
-          <div class="card" style="padding:14px">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">⏳ บิลรอชำระ</div>
-            ${pending.length === 0 ? '<div style="text-align:center;color:var(--success);font-size:0.8rem;padding:14px">✅ ไม่มีบิลค้าง</div>' : pending.map(b => `
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
-                <div>
-                  <div style="font-size:0.8rem;font-weight:600">${escHtml(b.customer)}${b.invoiceId ? ' <span style="font-size:0.65rem;color:var(--primary)">🔗 เชื่อมใบแจ้งหนี้</span>' : ''}</div>
-                  <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(b.id)} — ${escHtml(b.desc)}</div>
-                </div>
-                <div style="display:flex;gap:6px;align-items:center">
-                  <strong style="font-size:0.85rem">${formatCurrency(b.amount)}</strong>
-                  <button class="btn btn-xs btn-success collect-btn" data-id="${escHtml(b.id)}">💵 รับเงิน</button>
-                  <button class="btn btn-xs btn-ghost del-bill-btn" data-id="${escHtml(b.id)}" title="ยกเลิกบิล">🗑️</button>
-                </div>
-              </div>
-            `).join('')}
-          </div>
-
-          <!-- By method -->
-          <div class="card" style="padding:14px">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📊 แยกตามช่องทาง</div>
-            ${byMethod.map(m => {
-              const pm = PAY_METHODS[m.k] || UNKNOWN_STATUS
-              const pct = todayTotal > 0 ? Math.round(m.total / todayTotal * 100) : 0
-              return `<div style="margin-bottom:8px">
-                <div style="display:flex;justify-content:space-between;font-size:0.73rem;margin-bottom:3px">
-                  <span>${pm.icon} ${pm.label}</span><strong>${formatCurrency(m.total)} (${pct}%)</strong>
-                </div>
-                <div style="background:var(--surface-2);border-radius:3px;height:8px">
-                  <div style="width:${pct}%;background:var(--primary);height:8px;border-radius:3px"></div>
-                </div>
-              </div>`
-            }).join('')}
-          </div>
-        </div>
-
-        <!-- Payment log -->
-        <div class="card" style="overflow-x:auto">
-          <div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:0.8rem;font-weight:700;color:var(--text-muted)">🧾 รายการรับชำระวันนี้</div>
-          <table style="width:100%;border-collapse:collapse">
-            <tbody>
-              ${payments.map(p => {
-                const pm = PAY_METHODS[p.method]
-                return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
-                  <td style="padding:8px 14px">
-                    <div style="font-weight:600">${escHtml(p.customer)}</div>
-                    <div style="font-size:0.65rem;color:var(--text-muted)">${escHtml(p.ref)} — ${escHtml(p.desc)}</div>
-                  </td>
-                  <td style="padding:8px 10px;text-align:center"><span class="badge badge-secondary" style="font-size:0.6rem">${pm?.icon ?? ''} ${pm?.label ?? '-'}</span></td>
-                  <td style="padding:8px 10px;text-align:right;font-weight:700;color:var(--success)">${formatCurrency(p.amount)}</td>
-                  <td style="padding:8px 14px;text-align:right;font-size:0.68rem;color:var(--text-muted)">${timeAgo(p.time)}</td>
-                  <td style="padding:8px 14px;text-align:right"><button class="btn btn-xs btn-secondary receipt-btn" data-id="${escHtml(p.id)}">🖨 ใบเสร็จ</button></td>
-                </tr>`
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
+  const waitHtml = rows => rows.map(r => `<div class="card" style="padding:14px;--tone:var(--${r.late ? 'danger' : r.src === 'job' ? 'primary' : 'warning'})">
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <div style="flex:1;min-width:0"><div style="font-weight:700;overflow-wrap:anywhere">${escHtml(r.customer || 'ไม่ระบุชื่อ')}</div>
+          <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px;overflow-wrap:anywhere">${SRC[r.src]}${r.desc ? ` · ${escHtml(r.desc)}` : ''}</div>
+          ${r.due ? `<div style="font-size:0.75rem;margin-top:2px;color:var(--${r.late ? 'danger' : 'text-muted'})">${r.late ? 'เลยกำหนด' : 'ครบกำหนด'} ${formatDate(r.due)}</div>` : ''}</div>
+        <b style="white-space:nowrap">${formatCurrency(r.amount)}</b>
       </div>
-    `
+      <div style="display:flex;gap:6px;margin-top:10px"><button class="btn btn-sm btn-primary" data-pay="${escHtml(r.key)}">💵 รับเงิน</button>${['bill', 'txn'].includes(r.src) ? `<button class="btn btn-sm btn-ghost" data-del="${escHtml(r.key)}">ยกเลิกบิล</button>` : ''}</div>
+    </div>`).join('') || `<div class="empty-state" style="grid-column:1/-1;padding:24px"><div class="empty-icon">✅</div><div class="empty-title">${q ? 'ไม่พบรายการที่ค้นหา' : 'เก็บเงินครบแล้ว'}</div></div>`
 
-    container.querySelectorAll('.receipt-btn').forEach(b => b.addEventListener('click', () => {
-      const p = payments.find(x => x.id === b.dataset.id)
-      if (p) printCashierReceipt(p)
-    }))
-    container.querySelectorAll('.collect-btn').forEach(b => b.addEventListener('click', () => {
-      const bill = pending.find(x => x.id === b.dataset.id)
-      if (bill) openCollect(bill)
-    }))
-    document.getElementById('new-pay-btn')?.addEventListener('click', () => openCollect())
-    document.getElementById('add-bill-btn')?.addEventListener('click', () => openAddBill())
-    container.querySelectorAll('.del-bill-btn').forEach(b => b.addEventListener('click', async () => {
-      const bill = pending.find(x => x.id === b.dataset.id)
-      if (!bill) return
-      const ok = await confirmDialog({ title: '🗑️ ยกเลิกบิลรอชำระ', message: `ยืนยันยกเลิกบิลของ "${escHtml(bill.customer)}" — ${formatCurrency(bill.amount)}?`, confirmText: 'ยกเลิก', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('cashier_pending_bills', bill.id)
-        showToast('🗑️ ยกเลิกบิลแล้ว', 'success')
-        await loadData()
-      } catch (e) { showToast('ยกเลิกไม่สำเร็จ', 'error') }
-    }))
-    document.getElementById('close-shift-btn')?.addEventListener('click', () => {
-      openModal({
-        title: '🔒 ปิดกะ + นับเงิน',
-        size: 'sm',
-        body: `<div style="display:grid;gap:10px;font-size:0.82rem">
-          <div style="display:flex;justify-content:space-between"><span>💵 เงินสดตามระบบ</span><strong>${formatCurrency(cashInDrawer)}</strong></div>
-          <div class="input-group"><label class="input-label">นับเงินสดจริงได้ (บาท)</label><input class="input" type="number" id="cs-counted" value="${__escA(cashInDrawer)}"></div>
-        </div>`,
-        confirmText: '🔒 ปิดกะ',
-        // เดิมแค่คำนวณผลต่างแล้ว toast บอกผลเฉยๆ ไม่เคยเขียนลง Firestore เลย — ปิดกะทุกครั้งไม่มี audit trail
-        // ว่าใครนับเงิน นับได้เท่าไหร่ ขาด/เกินเท่าไหร่ แก้ให้บันทึกจริงเป็นเอกสารลง cashier_shift_closes
-        // (ต้องเพิ่ม Firestore Rules ให้ collection นี้เองถ้ายังไม่มี — ดูรายงานสรุปท้ายงาน)
-        async onConfirm() {
-          const counted = parseInt(document.getElementById('cs-counted')?.value) || 0
-          const diff = counted - cashInDrawer
-          try {
-            await createDoc('cashier_shift_closes', {
-              systemAmount: cashInDrawer,
-              countedAmount: counted,
-              variance: diff,
-              closedBy: myName(),
-              closedAt: new Date().toISOString(),
-              companyId: myEffectiveCompanyId(),
-            })
-          } catch (e) { showToast('บันทึกปิดกะไม่สำเร็จ', 'error'); return false }
-          if (diff === 0) showToast('✅ ปิดกะสำเร็จ — เงินตรงพอดี!', 'success')
-          else showToast(`⚠️ ปิดกะ — เงิน${diff > 0 ? 'เกิน' : 'ขาด'} ${formatCurrency(Math.abs(diff))} (บันทึกผลต่างแล้ว)`, 'warning')
-        }
-      })
-    })
+  async function drop(r) {
+    if (!await confirmDialog({ title: 'ยกเลิกบิล', message: `ยกเลิกบิลของ ${escHtml(r.customer || '')} ${formatCurrency(r.amount)}?${r.doc.invoiceId ? ' ใบแจ้งหนี้ยังอยู่และยังรอเก็บเงิน' : ''}`, confirmText: 'ยกเลิกบิล', cancelText: 'ไม่ยกเลิก', danger: true })) return
+    try { r.src === 'txn' ? await updateDocData('payment_transactions', r.id, { status: 'failed' }) : await softDelete('cashier_pending_bills', r.id) } catch { return showToast('ยกเลิกไม่สำเร็จ', 'error') }
+    showToast('ยกเลิกบิลแล้ว', 'success'); await load()
   }
 
-  function openCollect(bill = null) {
+  function collect(r = null) {
+    const own = companyFor(r?.doc.companyId), co = own || !companies.length ? companyOf(own || {}) : {}, ppId = own?.promptpayId || ''
     openModal({
-      title: '💵 รับชำระเงิน',
-      size: 'sm',
-      body: `<div style="display:grid;gap:10px">
-        <div class="input-group"><label class="input-label">ลูกค้า *</label><input class="input" id="py-customer" value="${escHtml(bill?.customer||'')}"></div>
-        <div class="input-group"><label class="input-label">รายการ</label><input class="input" id="py-desc" value="${escHtml(bill?.desc||'')}"></div>
-        <div class="input-group"><label class="input-label">จำนวนเงิน *</label><input class="input" type="number" id="py-amount" value="${__escA(bill?.amount||'')}"></div>
-        <div class="input-group"><label class="input-label">ช่องทาง</label>
-          <select class="input" id="py-method">${Object.entries(PAY_METHODS).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
-        </div>
-      </div>`,
-      confirmText: '💵 รับเงิน + พิมพ์ใบเสร็จ',
+      title: '💵 รับเงิน', size: 'sm', confirmText: '✅ รับเงินแล้ว',
+      body: `<div style="display:grid;gap:12px">
+        ${r ? `<div style="font-size:0.85rem;overflow-wrap:anywhere"><b>${escHtml(r.customer || 'ไม่ระบุชื่อ')}</b><br><span style="color:var(--text-muted)">${escHtml(r.desc)}</span></div>` : field('ลูกค้า *', '<input class="input" id="py-customer">') + field('ค่าอะไร *', '<input class="input" id="py-desc" placeholder="เช่น ค่าฟิล์ม">') + field('เบอร์โทร (ถ้าจะส่งใบเสร็จ)', '<input class="input" type="tel" id="py-phone">')}
+        ${field('ยอดที่รับ (บาท) *', `<input class="input" type="number" inputmode="decimal" step="any" min="0" id="py-amount" value="${r ? r.amount : ''}">`)}
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px" role="radiogroup" aria-label="ช่องทาง">${Object.entries(METHOD).map(([k, v]) => `<button type="button" class="btn btn-sm btn-secondary" role="radio" data-m="${k}">${v[0]} ${v[1]}</button>`).join('')}</div>
+        <div id="py-cash">${field('ลูกค้าให้มา (คิดเงินทอนให้)', '<input class="input" type="number" inputmode="decimal" step="any" min="0" id="py-got">')}</div>
+        <div id="py-qr" style="text-align:center;display:none"></div>
+        <div id="py-note" aria-live="polite" style="font-weight:700"></div></div>`,
       async onConfirm() {
-        const customer = document.getElementById('py-customer')?.value?.trim()
-        const amount = toMoney(document.getElementById('py-amount')?.value)
-        if (!customer || amount <= 0) { showToast('❗ กรอกชื่อและจำนวนเงิน', 'error'); return false }
-        try {
-          const pay = { customer, ref:bill?.id||'MISC', desc:document.getElementById('py-desc')?.value||'—', amount, method:document.getElementById('py-method')?.value||'cash', time:new Date().toISOString(), cashier: myName(), invoiceId: bill?.invoiceId || null, companyId: myEffectiveCompanyId() }
-          const newId = await createDoc('cashier_payments', pay)
-          // (v1.0.2805) เงินบันทึกแล้ว — ถ้าเอาบิลออกจากคิวไม่ได้ ห้ามขึ้น "บันทึกไม่สำเร็จ" (เดิมไม่พิมพ์ใบเสร็จและชวนให้เก็บเงินซ้ำ)
-          let billLeft = false
-          if (bill) await softDelete('cashier_pending_bills', bill.id).catch(() => { billLeft = true })
-          // (v1.0.462) บิลที่ส่งมาจากใบแจ้งหนี้จริง (มี invoiceId ผูกไว้) — เก็บเงินที่นี่แล้วย้อนไปอัปเดต
-          // ใบแจ้งหนี้ต้นทางเป็น "ชำระแล้ว" อัตโนมัติ ปิดช่องรั่วเดิมที่กระทบยอดกันไม่ได้ (จ่ายแล้วใบแจ้งหนี้
-          // ยังค้างสถานะเดิมตลอดไป) ถ้าอัปเดตไม่สำเร็จก็ไม่กระทบเงินที่รับมาแล้ว (บันทึกจริงไปแล้วข้างบน)
-          if (bill?.invoiceId) {
-            try { await updateDocData('invoices', bill.invoiceId, { status: 'paid', paidDate: todayBangkok() }) } catch { /* ไม่ critical — เงินบันทึกแล้ว แค่ใบแจ้งหนี้ต้นทางอาจต้องอัปเดตเอง */ }
-          }
-          printCashierReceipt({ ...pay, id: typeof newId === 'string' ? newId : (newId?.id || '') })
-          showToast(`✅ รับชำระ ${formatCurrency(amount)} แล้ว — เปิดหน้าพิมพ์ใบเสร็จ`, 'success')
-          if (billLeft) showToast('⚠️ รับเงินบันทึกแล้ว แต่บิลยังค้างอยู่ในคิว — อย่าเก็บเงินซ้ำ ให้ลบบิลนี้ออกจากคิว', 'warning')
-          await Promise.resolve(loadData()).catch(() => {})
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
-      }
+        const v = id => document.getElementById(id)?.value.trim() || '', amount = toMoney(v('py-amount'))
+        const customer = r ? r.customer || 'ลูกค้า' : v('py-customer'), desc = r ? r.desc : v('py-desc')
+        const bad = !customer ? 'ใส่ชื่อลูกค้า' : !desc && !r ? 'ใส่ว่ารับค่าอะไร' : amount <= 0 ? 'ใส่ยอดที่รับ' : r && amount > r.amount ? `ยอดนี้ค้างอยู่ ${formatCurrency(r.amount)}` : method === 'cash' && v('py-got') && toMoney(v('py-got')) < amount ? 'เงินที่ลูกค้าให้มายังไม่พอ' : ''
+        if (bad) { showToast('❗ ' + bad, 'error'); return false }
+        const pay = { customer, phone: r ? r.phone : v('py-phone'), ref: r?.doc.no || r?.doc.jobNo || r?.doc.ref || 'MISC', desc: desc || '—', amount, method, time: new Date().toISOString(), cashier: myName(), src: r?.key || '', invoiceId: r?.src === 'invoice' ? r.id : r?.doc.invoiceId || null, companyId: r?.doc.companyId || myEffectiveCompanyId() }
+        let id
+        try { id = await createDoc('cashier_payments', pay) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        // เงินบันทึกแล้ว — ถ้าอัปเดตต้นทางไม่ได้ต้องบอกตรง ๆ ไม่ให้เก็บซ้ำ
+        let stuck = false
+        if (r) for (const w of payWrites(r, amount, today, myName())) await (w.remove ? softDelete(w.col, w.id) : updateDocData(w.col, w.id, w.patch)).catch(() => { stuck = true })
+        showToast(`✅ รับ ${formatCurrency(amount)} แล้ว${r && amount < r.amount ? ` เหลืออีก ${formatCurrency(r.amount - amount)}` : ''}`, 'success')
+        if (stuck) showToast('⚠️ เงินบันทึกแล้ว แต่ปิดยอดค้างไม่ได้ อย่าเก็บซ้ำ แจ้งผู้จัดการ', 'warning', 8000)
+        day = today; await load(); setTimeout(() => receipt({ ...pay, id: typeof id === 'string' ? id : id?.id || '' }), 80)
+      },
     })
+    let method = 'cash'
+    const el = id => document.getElementById(id), btns = [...document.querySelectorAll('[data-m]')]
+    const paint = () => {
+      const amt = toMoney(el('py-amount').value), got = toMoney(el('py-got').value)
+      btns.forEach(b => { const on = b.dataset.m === method; b.classList.toggle('btn-primary', on); b.classList.toggle('btn-secondary', !on); b.setAttribute('aria-checked', on) })
+      el('py-cash').style.display = method === 'cash' ? '' : 'none'
+      const code = method === 'transfer' && amt > 0 ? promptpayPayload(ppId, amt) : ''
+      el('py-qr').style.display = method === 'transfer' ? '' : 'none'
+      el('py-qr').innerHTML = method !== 'transfer' ? '' : (code ? `<div style="background:#fff;padding:10px;border-radius:12px;display:inline-block;line-height:0">${qrSvg(code, { size: 200 })}</div><div style="font-size:0.8rem;margin-top:6px">พร้อมเพย์ ${escHtml(ppId)} · ${formatCurrency(amt)}</div>` : '')
+        + (co.bankAccount ? `<div style="font-size:0.8rem;margin-top:6px">${escHtml(co.bankName)} <b>${escHtml(co.bankAccount)}</b><br>${escHtml(co.bankAccountName)}</div>` : '')
+        + (!ppId ? '<div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px">อยากให้ขึ้น QR ใส่ยอดให้เลย เจ้าของใส่พร้อมเพย์ที่ <a href="/settings/org-companies">บริษัทในเครือ</a></div>' : '')
+      el('py-note').textContent = method === 'cash' && got >= amt && got > 0 && amt > 0 ? `เงินทอน ${formatCurrency(got - amt)}` : r && amt > 0 && amt < r.amount ? `จะเหลือค้างอีก ${formatCurrency(r.amount - amt)}` : ''
+    }
+    btns.forEach(b => b.addEventListener('click', () => { method = b.dataset.m; paint() }))
+    ;['py-amount', 'py-got'].forEach(i => el(i).addEventListener('input', paint)); paint()
   }
 
-  function openAddBill() {
+  async function receipt(p) {
+    if (!p) return
+    const prefs = p.phone ? await loadContactPrefs().catch(() => null) : null, line = p.phone && lineUidFor(p.phone, prefs)
     openModal({
-      title: '➕ เพิ่มบิลรอชำระ',
-      size: 'sm',
-      body: `<div style="display:grid;gap:10px">
-        <div class="input-group"><label class="input-label">ลูกค้า *</label><input class="input" id="ab-customer" placeholder="ชื่อ-นามสกุล"></div>
-        <div class="input-group"><label class="input-label">รายการ</label><input class="input" id="ab-desc" placeholder="เช่น ค่าซ่อมบำรุง"></div>
-        <div class="input-group"><label class="input-label">จำนวนเงิน *</label><input class="input" type="number" id="ab-amount"></div>
-        <span class="input-error" id="ab-err"></span>
-      </div>`,
-      confirmText: '➕ เพิ่มบิล',
-      async onConfirm() {
-        const customer = document.getElementById('ab-customer')?.value?.trim()
-        const amount = toMoney(document.getElementById('ab-amount')?.value)
-        if (!customer || amount <= 0) { document.getElementById('ab-err').textContent = '❗ กรอกชื่อและจำนวนเงิน'; return false }
-        try {
-          await createDoc('cashier_pending_bills', { customer, desc: document.getElementById('ab-desc')?.value?.trim() || '—', amount, createdAt: new Date().toISOString(), createdBy: myName(), companyId: myEffectiveCompanyId() })
-          showToast('✅ เพิ่มบิลรอชำระแล้ว', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
+      title: `🧾 ใบเสร็จ ${escHtml(receiptNo(p))}`, size: 'sm', confirmText: '🖨 พิมพ์', cancelText: 'ปิด',
+      body: `<div style="text-align:center"><div style="font-size:1.7rem;font-weight:800;color:var(--success)">${formatCurrency(p.amount)}</div><div style="font-weight:600;overflow-wrap:anywhere">${escHtml(p.customer || '')}</div><div style="font-size:0.8rem;color:var(--text-muted);overflow-wrap:anywhere">${methodBadge(p.method)}${p.desc && p.desc !== '—' ? ` · ${escHtml(p.desc)}` : ''}</div>
+        ${p.phone ? `<button type="button" class="btn btn-secondary" id="rc-send" style="margin-top:14px">${line ? '💚 ส่งทาง LINE' : '📱 ส่งทาง SMS'} ให้ลูกค้า</button>` : ''}</div>`,
+      onConfirm() { printCashierReceipt(p); return false },
+    })
+    document.getElementById('rc-send')?.addEventListener('click', async e => {
+      const b = e.currentTarget; b.disabled = true
+      const own = companyFor(p.companyId), text = `${own || !companies.length ? companyOf(own || {}).name : 'ร้านของเรา'}\nได้รับเงิน ${formatCurrency(p.amount)} จากคุณ${p.customer}${p.desc && p.desc !== '—' ? `\nค่า: ${p.desc}` : ''}\nใบเสร็จเลขที่ ${receiptNo(p)} วันที่ ${formatDate(ymdBangkok(p.time))}\nขอบคุณมาก`
+      try { const via = await sendToCustomer(p.phone, text, prefs); b.textContent = `✅ ส่งทาง ${via} แล้ว` } catch (err) { b.disabled = false; showToast('ส่งไม่สำเร็จ ' + (err?.message || ''), 'error', 6000) }
     })
   }
 
-  await loadData()
+  function addBill() {
+    openModal({
+      title: '+ บิลรอเก็บเงิน', size: 'sm', confirmText: '💾 บันทึก',
+      body: `<div style="display:grid;gap:12px">${field('ลูกค้า *', '<input class="input" id="ab-customer">')}${field('ค่าอะไร *', '<input class="input" id="ab-desc" placeholder="เช่น ค่าฟิล์ม">')}${field('ยอด (บาท) *', '<input class="input" type="number" inputmode="decimal" step="any" min="0" id="ab-amount">')}${field('เบอร์โทร', '<input class="input" type="tel" id="ab-phone">')}</div>`,
+      async onConfirm() {
+        const v = id => document.getElementById(id).value.trim(), amount = toMoney(v('ab-amount'))
+        const bad = !v('ab-customer') ? 'ใส่ชื่อลูกค้า' : !v('ab-desc') ? 'ใส่ว่าเป็นค่าอะไร' : amount <= 0 ? 'ใส่ยอดเงิน' : ''
+        if (bad) { showToast('❗ ' + bad, 'error'); return false }
+        try { await createDoc('cashier_pending_bills', { customer: v('ab-customer'), desc: v('ab-desc'), phone: v('ab-phone'), amount, createdAt: new Date().toISOString(), createdBy: myName(), companyId: myEffectiveCompanyId() }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        showToast('✅ เพิ่มบิลแล้ว', 'success'); await load()
+      },
+    })
+  }
+
+  function closeShift(cash) {
+    openModal({
+      title: `🔒 นับเงินปิดกะ ${formatDate(day)}`, size: 'sm', confirmText: '🔒 ปิดกะ',
+      body: `<div style="display:grid;gap:12px">${field('นับเงินสดได้จริง ไม่รวมเงินทอนตั้งต้น (บาท) *', '<input class="input" type="number" inputmode="decimal" step="any" min="0" id="cs-counted">')}<div id="cs-diff" aria-live="polite" style="font-size:0.88rem;color:var(--text-muted)">นับก่อน แล้วระบบเทียบกับยอดที่รับไว้ให้</div></div>`,
+      async onConfirm() {
+        const el = document.getElementById('cs-counted')
+        if (el.value.trim() === '') { showToast('❗ ใส่ยอดที่นับได้', 'error'); return false }
+        const counted = toMoney(el.value), variance = Math.round((counted - cash) * 100) / 100
+        try { await createDoc('cashier_shift_closes', { day, systemAmount: cash, countedAmount: counted, variance, closedBy: myName(), closedAt: new Date().toISOString(), companyId: myEffectiveCompanyId() }) } catch { showToast('บันทึกปิดกะไม่สำเร็จ', 'error'); return false }
+        showToast(variance ? `⚠️ ปิดกะแล้ว เงินสด${variance > 0 ? 'เกิน' : 'ขาด'} ${formatCurrency(Math.abs(variance))}` : '✅ ปิดกะแล้ว เงินสดตรง', variance ? 'warning' : 'success'); await load()
+      },
+    })
+    const el = document.getElementById('cs-counted'), out = document.getElementById('cs-diff')
+    el.addEventListener('input', () => { const d = toMoney(el.value) - cash; out.textContent = el.value === '' ? 'นับก่อน แล้วระบบเทียบกับยอดที่รับไว้ให้' : `ระบบรับเงินสดไว้ ${formatCurrency(cash)} · ${Math.abs(d) < 0.005 ? 'ตรงพอดี' : `${d > 0 ? 'เกิน' : 'ขาด'} ${formatCurrency(Math.abs(d))}`}` })
+  }
+
+  listLive('org_companies', [], 'name', 'asc', 50).then(c => { companies = c.filter(x => x.active !== false) }).catch(() => {})
+  await load()
 }
-
