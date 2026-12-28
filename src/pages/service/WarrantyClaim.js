@@ -2,6 +2,7 @@
  * Warranty Claim — เคลมประกันรถ/อะไหล่จากค่าย
  * Route: /service/warranty-claim
  */
+import { needNum } from '../../utils/numInput.js'
 import { toMoney } from '../../utils/money.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { printWarrantyClaim, warrantyClaimValue } from '../../utils/warrantyClaimDoc.js'
@@ -158,7 +159,7 @@ export default async function WarrantyClaimPage(container) {
         <div class="input-group" style="grid-column:1/-1"><label class="input-label">อาการ/ปัญหา *</label><input class="input" id="wc-issue"></div>
         <div class="input-group"><label class="input-label">อะไหล่ที่เปลี่ยน</label><input class="input" id="wc-parts"></div>
         <div class="input-group"><label class="input-label">ค่าอะไหล่ (บาท)</label><input class="input" type="number" id="wc-cost" value="0"></div>
-        <div class="input-group"><label class="input-label">ชั่วโมงแรง</label><input class="input" type="number" step="0.5" id="wc-hrs" value="1"></div>
+        <div class="input-group"><label class="input-label">ชั่วโมงแรง *</label><input class="input" type="number" step="0.5" id="wc-hrs" min="0"></div>
         <div class="input-group"><label class="input-label">ประเภทประกัน</label>
           <select class="input" id="wc-type"><option>ทั่วไป 3 ปี</option><option>Powertrain 8 ปี</option><option>Battery 8 ปี/160k km</option></select>
         </div>
@@ -168,13 +169,14 @@ export default async function WarrantyClaimPage(container) {
         const plate = document.getElementById('wc-plate')?.value?.trim()
         const issue = document.getElementById('wc-issue')?.value?.trim()
         if (!plate || !issue) { showToast('❗ กรอกทะเบียนและอาการ', 'error'); return false }
+        const laborHrs = needNum('#wc-hrs', 'ชั่วโมงแรง'); if (laborHrs === null) return false
         try {
           await createDoc('warranty_claims', {
             plate, model: document.getElementById('wc-model')?.value || '—',
             vin: document.getElementById('wc-vin')?.value?.trim() || '',
             vehicleId: prefill?.vehicleId || null,
             issue, parts: document.getElementById('wc-parts')?.value || '—',
-            laborHrs: parseFloat(document.getElementById('wc-hrs')?.value) || 1,
+            laborHrs,
             partCost: toMoney(document.getElementById('wc-cost')?.value),
             status: 'submitted', submitted: addDays(0),
             warrantyType: document.getElementById('wc-type')?.value || 'ทั่วไป 3 ปี',

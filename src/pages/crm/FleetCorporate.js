@@ -182,7 +182,7 @@ export default async function FleetCorporatePage(container) {
         </div>
         <div style="display:flex;gap:8px">
           <div class="input-group" style="flex:1"><label class="input-label">ราคา/คัน</label><input class="input" type="number" id="fl-price"></div>
-          <div class="input-group" style="width:80px"><label class="input-label">ลด (%)</label><input class="input" type="number" id="fl-disc" value="3"></div>
+          <div class="input-group" style="width:80px"><label class="input-label">ลด (%)</label><input class="input" type="number" id="fl-disc" min="0" max="100" placeholder="0"></div>
         </div>
       </div>`,
       confirmText: '💾 สร้างดีล',

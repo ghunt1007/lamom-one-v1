@@ -2,6 +2,7 @@
  * Pickup & Delivery — บริการรับ-ส่งรถลูกค้า
  * Route: /service/pickup
  */
+import { needNum } from '../../utils/numInput.js'
 import { formatDate, timeAgo, ymdBangkok, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -146,7 +147,7 @@ export default async function CourtesyCarPage(container) {
           <div class="input-group"><label class="input-label">ลูกค้า *</label><input class="input" id="pd-name"></div>
           <div class="input-group"><label class="input-label">ทะเบียน</label><input class="input" id="pd-plate"></div>
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">ที่อยู่รับ/ส่ง</label><input class="input" id="pd-address"></div>
-          <div class="input-group"><label class="input-label">ระยะทาง (km)</label><input class="input" type="number" id="pd-distance" value="5"></div>
+          <div class="input-group"><label class="input-label">ระยะทาง (กม.) *</label><input class="input" type="number" id="pd-distance" min="0"></div>
           <div class="input-group"><label class="input-label">ประเภท</label>
             <select class="input" id="pd-type">${Object.entries(PD_TYPE).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
           </div>
@@ -155,8 +156,9 @@ export default async function CourtesyCarPage(container) {
         async onConfirm() {
           const name = document.getElementById('pd-name')?.value?.trim()
           if (!name) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
+          const distance = needNum('#pd-distance', 'ระยะทาง'); if (distance === null) return false
           try {
-            await createDoc('courtesy_car_jobs', { customer:name, phone:'—', plate:document.getElementById('pd-plate')?.value||'—', address:document.getElementById('pd-address')?.value||'—', distance:parseInt(document.getElementById('pd-distance')?.value)||5, type:document.getElementById('pd-type')?.value||'pickup', status:'scheduled', driver:null, scheduledAt:new Date().toISOString(), service:document.getElementById('pd-service')?.value||'—', companyId: myEffectiveCompanyId() })
+            await createDoc('courtesy_car_jobs', { customer:name, phone:'—', plate:document.getElementById('pd-plate')?.value||'—', address:document.getElementById('pd-address')?.value||'—', distance, type:document.getElementById('pd-type')?.value||'pickup', status:'scheduled', driver:null, scheduledAt:new Date().toISOString(), service:document.getElementById('pd-service')?.value||'—', companyId: myEffectiveCompanyId() })
             showToast('✅ นัดรับ-ส่งแล้ว', 'success')
             await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

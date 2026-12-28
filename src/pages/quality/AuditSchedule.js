@@ -2,6 +2,7 @@
  * Audit Schedule — ตารางตรวจสอบคุณภาพ
  * Route: /quality/audit-schedule
  */
+import { needNum } from '../../utils/numInput.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -145,11 +146,11 @@ export default async function AuditSchedulePage(container) {
       title: '✅ บันทึกผลตรวจ — ' + esc(a.name),
       size: 'sm',
       body: `<div style="display:grid;gap:10px">
-        <div class="input-group"><label class="input-label">คะแนน (0-100) *</label><input class="input" type="number" id="cp-score" min="0" max="100" value="85"></div>
+        <div class="input-group"><label class="input-label">คะแนน (0-100) *</label><input class="input" type="number" id="cp-score" min="0" max="100" inputmode="numeric"></div>
         <div class="input-group"><label class="input-label">จำนวนข้อสังเกต (findings)</label><input class="input" type="number" id="cp-findings" min="0" value="0"></div>
       </div>`,
       async onConfirm() {
-        const score = +document.getElementById('cp-score')?.value
+        const score = needNum('#cp-score', 'คะแนน', { max: 100 }); if (score === null) return false
         const findings = +document.getElementById('cp-findings')?.value || 0
         if (isNaN(score) || score < 0 || score > 100) { showToast('❗ คะแนนต้อง 0-100', 'error'); return false }
         await updateDocData('quality_audits', a.id, { status: 'completed', completedDate: addDays(0), score, findings })

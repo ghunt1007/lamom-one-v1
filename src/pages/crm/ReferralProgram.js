@@ -10,7 +10,7 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { escHtml } from '../../utils/escape.js'
 import { referralProgress, referralReady } from '../../utils/referralProgress.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { numVal } from '../../utils/numInput.js'
+import { needNum } from '../../utils/numInput.js'
 
 const APPROVER_ROLES = ['finance', 'manager', 'owner', 'admin']
 
@@ -216,19 +216,20 @@ export default async function ReferralProgramPage(container) {
           <div class="input-group"><label class="input-label">ผู้ถูกแนะนำ *</label><input class="input" id="rf-referee"></div>
           <div class="input-group"><label class="input-label">โทรศัพท์ผู้ถูกแนะนำ</label><input class="input" id="rf-ree-phone"></div>
           <div class="input-group"><label class="input-label">รุ่นรถที่ซื้อ</label><input class="input" id="rf-model" placeholder="เช่น DEEPAL S07"></div>
-          <div class="input-group"><label class="input-label">รางวัล (บาท)</label><input type="number" class="input" id="rf-reward" value="3000"></div>
+          <div class="input-group"><label class="input-label">รางวัล (บาท) *</label><input type="number" class="input" id="rf-reward" min="0"></div>
         </div>
       `,
       async onConfirm() {
         const referrer = document.getElementById('rf-referrer')?.value?.trim()
         const referee = document.getElementById('rf-referee')?.value?.trim()
         if (!referrer || !referee) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
+        const reward = needNum('#rf-reward', 'รางวัล'); if (reward === null) return false
         try {
           await createDoc('referrals', {
             referrer, referrerPhone: document.getElementById('rf-ref-phone')?.value||'',
             referee, refereePhone: document.getElementById('rf-ree-phone')?.value||'',
             model: document.getElementById('rf-model')?.value.trim() || '',
-            status: 'pending', reward: numVal('#rf-reward', 3000),
+            status: 'pending', reward,
             submitDate: new Date().toISOString(),
             companyId: myEffectiveCompanyId()
           })

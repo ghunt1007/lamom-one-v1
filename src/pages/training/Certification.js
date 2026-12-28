@@ -2,6 +2,7 @@
  * Certification — ใบรับรองและสอบ
  * Route: /training/certification
  */
+import { needNum } from '../../utils/numInput.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -175,9 +176,9 @@ export default async function CertificationPage(container) {
       openModal({
         title: '📝 บันทึกผลสอบ',
         size: 'sm',
-        body: `<div class="input-group"><label class="input-label">คะแนน (0-100) *</label><input type="number" class="input" id="exam-score" min="0" max="100" value="85"></div>`,
+        body: `<div class="input-group"><label class="input-label">คะแนน (0-100) *</label><input type="number" class="input" id="exam-score" min="0" max="100"></div>`,
         async onConfirm() {
-          const score = +document.getElementById('exam-score')?.value
+          const score = needNum('#exam-score', 'คะแนน', { max: 100 }); if (score === null) return false
           if (score < 0 || score > 100) { showToast('❗ คะแนน 0-100', 'error'); return false }
           try {
             if (score >= 70) {
@@ -211,13 +212,13 @@ export default async function CertificationPage(container) {
           <div class="input-group"><label class="input-label">ใบรับรอง</label>
             <select class="input" id="ic-cert">${CERTS.map(c=>`<option value="${__escA(c.id)}">${c.icon} ${c.name}</option>`).join('')}</select>
           </div>
-          <div class="input-group"><label class="input-label">คะแนน (%)</label><input type="number" class="input" id="ic-score" value="85" min="0" max="100"></div>
+          <div class="input-group"><label class="input-label">คะแนน (%)</label><input type="number" class="input" id="ic-score" min="0" max="100"></div>
         </div>
       `,
       async onConfirm() {
         const staffId = document.getElementById('ic-staff')?.value
         const certId = document.getElementById('ic-cert')?.value
-        const score = +document.getElementById('ic-score')?.value || 0
+        const score = needNum('#ic-score', 'คะแนน', { max: 100 }); if (score === null) return false
         const cert = CERTS.find(c => c.id === certId)
         const existing = staffCerts.find(sc => sc.staffId === staffId && sc.certId === certId)
         if (existing) { showToast('⚠️ มีใบรับรองนี้แล้ว', 'warning'); return false }

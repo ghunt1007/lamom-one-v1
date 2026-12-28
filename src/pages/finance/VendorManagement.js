@@ -31,6 +31,7 @@ export default async function VendorManagementPage(container) {
   }
 
   function stars(r) {
+    if (!(r > 0)) return 'ยังไม่ให้คะแนน'
     return '★'.repeat(Math.round(r)) + '☆'.repeat(5 - Math.round(r))
   }
 
@@ -70,7 +71,7 @@ export default async function VendorManagementPage(container) {
             </div>
             <div>
               <label style="font-size:0.74rem;color:var(--text-muted)">Rating (1–5)</label>
-              <input id="vm-rating" type="number" class="input" min="1" max="5" step="0.1" value="${v?.rating ?? 5}">
+              <input id="vm-rating" type="number" class="input" min="1" max="5" step="0.1" value="${v?.rating ?? ''}" placeholder="ยังไม่ให้คะแนน">
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:8px">
@@ -100,7 +101,7 @@ export default async function VendorManagementPage(container) {
         contact: document.getElementById('vm-contact')?.value.trim() || '-',
         payTerms: document.getElementById('vm-terms')?.value || '30 วัน',
         ytdSpend: parseFloat(document.getElementById('vm-spend')?.value) || 0,
-        rating: Math.min(5, Math.max(1, parseFloat(document.getElementById('vm-rating')?.value) || 5)),
+        rating: Math.min(5, Math.max(0, parseFloat(document.getElementById('vm-rating')?.value) || 0)) || null,
         status: document.getElementById('vm-active')?.checked ? 'active' : 'inactive',
         lastOrder: v?.lastOrder || todayBangkok()
       }
@@ -241,7 +242,7 @@ export default async function VendorManagementPage(container) {
           ['📞 ผู้ติดต่อ', v.contact],
           ['💳 เงื่อนไขชำระ', v.payTerms],
           ['💰 ยอดซื้อ YTD', formatCurrency(v.ytdSpend)],
-          ['⭐ Rating', stars(v.rating)+' ('+v.rating+')'],
+          ['⭐ Rating', v.rating ? stars(v.rating)+' ('+v.rating+')' : 'ยังไม่ให้คะแนน'],
           ['📅 สั่งล่าสุด', v.lastOrder],
           ['🔄 สถานะ', v.status==='active'?'<span style="color:var(--success);font-weight:700">ใช้งาน</span>':'<span style="color:var(--text-muted)">ไม่ได้ใช้งาน</span>'],
         ].map(([k,val])=>`<tr style="border-bottom:1px solid var(--border-subtle)"><td style="padding:7px 0;color:var(--text-muted)">${k}</td><td style="padding:7px 0;font-weight:600;text-align:right">${val}</td></tr>`).join('')}
@@ -261,7 +262,8 @@ export default async function VendorManagementPage(container) {
     let list = filterCat === 'all' ? VENDORS : VENDORS.filter(v => v.category === filterCat)
     const totalSpend = VENDORS.reduce((s,v) => s + v.ytdSpend, 0)
     const active = VENDORS.filter(v => v.status === 'active').length
-    const avgRating = VENDORS.length ? (VENDORS.reduce((s,v) => s + (Number(v.rating) || 0), 0) / VENDORS.length).toFixed(1) : '-'
+    const rated = VENDORS.filter(v => Number(v.rating) > 0)
+    const avgRating = rated.length ? (rated.reduce((s, v) => s + Number(v.rating), 0) / rated.length).toFixed(1) : '-'
     const catBtns = ['all', ...CATEGORIES].map(c =>
       `<button class="btn btn-sm ${filterCat===c?'btn-primary':'btn-secondary'} cat-btn" data-c="${c}">${c==='all'?'ทั้งหมด':c}</button>`
     ).join('')

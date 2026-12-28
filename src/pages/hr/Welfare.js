@@ -1,3 +1,4 @@
+import { needNum } from '../../utils/numInput.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -207,7 +208,7 @@ export default async function WelfarePage(container) {
             <select class="input" id="wf-period">${keepOpt(w?.period, ['รายปี','รายเดือน','รายไตรมาส','ครั้งเดียว'], w)}${['รายปี','รายเดือน','รายไตรมาส','ครั้งเดียว'].map(p=>`<option ${w?.period===p?'selected':''}>${p}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">ค่าใช้จ่าย/คน (บาท) — 0 = ฟรี</label><input class="input" type="number" id="wf-cost" value="${w?.cost ?? 0}" min="0"></div>
-          <div class="input-group"><label class="input-label">สิทธิ์ (พนักงาน)</label><input class="input" type="number" id="wf-eligible" value="${w?.eligible ?? 28}" min="1"></div>
+          <div class="input-group"><label class="input-label">สิทธิ์ (พนักงาน)</label><input class="input" type="number" id="wf-eligible" value="${w?.eligible ?? ''}" min="1"></div>
           <div class="input-group"><label class="input-label">ลงทะเบียนแล้ว</label><input class="input" type="number" id="wf-enrolled" value="${w?.enrolled ?? 0}" min="0"></div>
           <div class="input-group" style="grid-column:1/-1;display:flex;align-items:center;gap:10px">
             <input type="checkbox" id="wf-active" ${(!isEdit || w?.active) ? 'checked' : ''} style="accent-color:var(--primary);width:16px;height:16px">
@@ -221,6 +222,7 @@ export default async function WelfarePage(container) {
     document.getElementById('wf-save')?.addEventListener('click', async () => {
       const name = document.getElementById('wf-name').value.trim()
       if (!name) { showToast('⚠️ กรุณากรอกชื่อสวัสดิการ', 'warning'); return }
+      const eligible = needNum('#wf-eligible', 'จำนวนคนที่มีสิทธิ์', { min: 1 }); if (eligible === null) return
       const data = {
         name,
         category: document.getElementById('wf-cat').value,
@@ -228,7 +230,7 @@ export default async function WelfarePage(container) {
         coverage:  document.getElementById('wf-coverage').value.trim(),
         period:    document.getElementById('wf-period').value,
         cost:      parseFloat(document.getElementById('wf-cost').value) || 0,
-        eligible:  parseInt(document.getElementById('wf-eligible').value) || 1,
+        eligible,
         enrolled:  parseInt(document.getElementById('wf-enrolled').value) || 0,
         active:    document.getElementById('wf-active').checked,
       }

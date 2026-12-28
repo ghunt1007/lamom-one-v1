@@ -1,3 +1,4 @@
+import { needNum } from '../../utils/numInput.js'
 import { watchDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { showToast } from '../../core/store.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
@@ -288,7 +289,7 @@ export default async function B2BPortalPage(container) {
               ${Object.entries(PARTNER_TYPES).map(([k,v]) => `<option value="${__escA(k)}">${v.label}</option>`).join('')}
             </select>
           </div>
-          <div class="input-group"><label class="input-label">Commission Rate (%)</label><input class="input" id="pf-comm" type="number" step="0.5" value="1"></div>
+          <div class="input-group"><label class="input-label">ค่าคอม (%) *</label><input class="input" id="pf-comm" type="number" step="0.5" min="0"></div>
         </div>
         <div class="input-group"><label class="input-label">ชื่อผู้ติดต่อ</label><input class="input" id="pf-contact"></div>
         <div class="grid-2">
@@ -302,6 +303,7 @@ export default async function B2BPortalPage(container) {
     el.querySelector('#pfs').addEventListener('click', async () => {
       const name = el.querySelector('#pf-name').value.trim()
       if (!name) { showToast('ใส่ชื่อก่อน', 'warning'); el.querySelector('#pf-name').focus(); return }
+      const commission_rate = needNum('#pf-comm', 'ค่าคอม %', { max: 100, root: el }); if (commission_rate === null) return
       const btn = el.querySelector('#pfs'); btn.disabled = true
       try {
         await createDoc('b2b_corporate_partners', {
@@ -310,7 +312,7 @@ export default async function B2BPortalPage(container) {
           contact: el.querySelector('#pf-contact').value,
           phone: el.querySelector('#pf-phone').value,
           email: el.querySelector('#pf-email').value,
-          commission_rate: +el.querySelector('#pf-comm').value,
+          commission_rate,
           totalDeals: 0, totalRevenue: 0, status: 'active',
           since: todayBangkok(),
           deals: [],

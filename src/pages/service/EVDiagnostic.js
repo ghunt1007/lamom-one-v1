@@ -9,7 +9,7 @@ import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
-import { numVal } from '../../utils/numInput.js'
+import { needNum } from '../../utils/numInput.js'
 
 const DIAG_STATUS = {
   normal:   { label: 'ปกติ', color: 'success', icon: '✅' },
@@ -183,8 +183,8 @@ export default async function EVDiagnosticPage(container) {
           <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="ef-model" placeholder="BYD Seal AWD"></div>
           <div class="input-group"><label class="input-label">ชื่อลูกค้า</label><input class="input" id="ef-customer" placeholder="ชื่อลูกค้า"></div>
           <div class="input-group"><label class="input-label">ช่างผู้สแกน</label><input class="input" id="ef-tech" placeholder="ชื่อช่าง"></div>
-          <div class="input-group"><label class="input-label">SOC (%)</label><input type="number" class="input" id="ef-soc" min="0" max="100" value="80"></div>
-          <div class="input-group"><label class="input-label">SOH (%)</label><input type="number" class="input" id="ef-soh" min="0" max="100" value="98"></div>
+          <div class="input-group"><label class="input-label">SOC (%)</label><input type="number" class="input" id="ef-soc" min="0" max="100"></div>
+          <div class="input-group"><label class="input-label">SOH (%)</label><input type="number" class="input" id="ef-soh" min="0" max="100"></div>
           <div class="input-group"><label class="input-label">ระยะทาง (กม.)</label><input type="number" class="input" id="ef-odo" placeholder="12500"></div>
           <div class="input-group"><label class="input-label">พิสัยที่เหลือ (กม.)</label><input type="number" class="input" id="ef-range" placeholder="420"></div>
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">Fault Codes (คั่นด้วยเครื่องหมายจุลภาค)</label><input class="input" id="ef-faults" placeholder="P0A80, P0562 (ถ้าไม่มีให้เว้นว่าง)"></div>
@@ -203,8 +203,8 @@ export default async function EVDiagnosticPage(container) {
       async onConfirm() {
         const plate = document.getElementById('ef-plate')?.value?.trim()
         if (!plate) { showToast('❗ กรุณากรอกทะเบียน', 'error'); return false }
-        const soc = numVal('#ef-soc', 80)
-        const soh = numVal('#ef-soh', 98)
+        const soc = needNum('#ef-soc', 'แบตคงเหลือ', { max: 100 }); if (soc === null) return false
+        const soh = needNum('#ef-soh', 'สุขภาพแบต', { max: 100 }); if (soh === null) return false
         const faults = (document.getElementById('ef-faults')?.value || '').split(',').map(f => f.trim()).filter(f => f && FAULT_CODES[f])
         const status = faults.some(f => FAULT_CODES[f]?.severity === 'critical') ? 'critical' : faults.length > 0 ? 'warning' : 'normal'
         // ค่าจากเครื่องมือวัดจริง — ไม่มีค่า default ปลอมแล้ว ถ้าช่างไม่ได้กรอก ให้เก็บเป็น null (แสดง "ยังไม่วัด" ตอน render) แทนการยัดเลขคงที่ซ้ำทุกครั้ง

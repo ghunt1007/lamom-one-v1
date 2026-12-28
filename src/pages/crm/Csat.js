@@ -2,6 +2,7 @@
  * CSAT / NPS Dashboard — คะแนนความพึงพอใจลูกค้า
  * Route: /crm/csat
  */
+import { numVal } from '../../utils/numInput.js'
 import { formatDate, toDateStr, monthBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -72,14 +73,14 @@ export default async function CsatPage(container) {
     liveRecent.forEach(r => {
       const key = (r.date || '').slice(0, 7)
       if (!key) return
-      if (!byMonth[key]) byMonth[key] = { csatSum: 0, csatN: 0, npsSum: 0, npsN: 0, count: 0 }
-      byMonth[key].csatSum += r.csat; if (r.csat) byMonth[key].csatN++
-      if (typeof r.nps === 'number') { byMonth[key].npsSum += r.nps; byMonth[key].npsN++ }
+      if (!byMonth[key]) byMonth[key] = { csatSum: 0, csatN: 0, npsN: 0, pro: 0, det: 0, count: 0 }
+      if (r.csat) { byMonth[key].csatSum += r.csat; byMonth[key].csatN++ }
+      if (typeof r.nps === 'number') { byMonth[key].npsN++; if (r.nps >= 9) byMonth[key].pro++; else if (r.nps <= 6) byMonth[key].det++ }
       byMonth[key].count++
     })
     const data = months.map(mo => {
       const b = byMonth[mo.key]
-      return { month: mo.month, csat: b?.csatN ? Math.round(b.csatSum / b.csatN / 5 * 100) : 0, nps: b && b.npsN ? Math.round(b.npsSum / b.npsN) : 0, responses: b ? b.count : 0 }
+      return { month: mo.month, csat: b?.csatN ? Math.round(b.csatSum / b.csatN / 5 * 100) : null, nps: b?.npsN ? Math.round((b.pro - b.det) / b.npsN * 100) : null, pro: b?.pro || 0, responses: b ? b.count : 0 } // (v1.0.3271) NPS = %คนชอบ − %คนไม่ชอบ (เดิมเอาคะแนน 0-10 มาเฉลี่ย)
     })
     return { data, isReal: liveRecent.length > 0 }
   }
@@ -115,10 +116,10 @@ export default async function CsatPage(container) {
 
         <!-- Hero KPIs -->
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
-          ${sc('⭐ CSAT', m.csat+'%', m.csat>=90?'var(--success)':m.csat>=75?'var(--warning)':'var(--danger)')}
-          ${sc('📊 NPS', m.nps, m.nps>=50?'var(--success)':m.nps>=30?'var(--warning)':'var(--danger)')}
+          ${sc('⭐ CSAT', m.csat == null ? '-' : m.csat+'%', m.csat == null ? 'var(--text-muted)' : m.csat>=90?'var(--success)':m.csat>=75?'var(--warning)':'var(--danger)')}
+          ${sc('📊 NPS', m.nps ?? '-', m.nps == null ? 'var(--text-muted)' : m.nps>=50?'var(--success)':m.nps>=30?'var(--warning)':'var(--danger)')}
           ${sc('📋 Responses', m.responses+' คน', 'var(--primary)')}
-          ${sc('😊 Promoters', promoters+' คน', 'var(--success)')}
+          ${sc('😊 Promoters', m.pro+' คน', 'var(--success)')}
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
@@ -129,9 +130,9 @@ export default async function CsatPage(container) {
               <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">📈 CSAT รายเดือน (%)${monthlyIsReal ? '' : ' <span style="font-size:0.62rem;color:var(--text-muted);font-weight:400">(ยังไม่มีผลสำรวจ)</span>'}</div>
               <div style="display:flex;align-items:flex-end;gap:6px;height:90px">
                 ${MONTHLY_CSAT.map((mo,i) => {
-                  const h = Math.max(4, Math.min(90, Math.round((mo.csat - 70) / 30 * 80 + 10)))
+                  const h = Math.max(4, Math.min(90, Math.round((mo.csat || 0) / 100 * 90)))
                   return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px">
-                    <div style="font-size:0.6rem;color:${i===selMonth?'var(--primary)':'var(--text-muted)'};font-weight:${i===selMonth?700:400}">${mo.csat}%</div>
+                    <div style="font-size:0.6rem;color:${i===selMonth?'var(--primary)':'var(--text-muted)'};font-weight:${i===selMonth?700:400}">${mo.csat == null ? '-' : mo.csat + '%'}</div>
                     <div style="width:100%;height:${h}px;background:${i===selMonth?'var(--primary)':'var(--primary)55'};border-radius:4px 4px 0 0"></div>
                     <div style="font-size:0.58rem;color:var(--text-muted)">${mo.month}</div>
                   </div>`
@@ -263,22 +264,24 @@ export default async function CsatPage(container) {
         <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="nc-phone" placeholder="08xxxxxxxx"></div>
         <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="nc-model"></div>
         <div class="input-group"><label class="input-label">คะแนน CSAT (1-5 ดาว)</label>
-          <select class="input" id="nc-csat">${[5,4,3,2,1].map(n => `<option value="${__escA(n)}" ${n===5?'selected':''}>${starStr(n)} (${n})</option>`).join('')}</select>
+          <select class="input" id="nc-csat"><option value="">เลือกคะแนนที่ลูกค้าให้</option>${[5,4,3,2,1].map(n => `<option value="${__escA(n)}" >${starStr(n)} (${n})</option>`).join('')}</select>
         </div>
-        <div class="input-group"><label class="input-label">NPS (0-10)</label><input class="input" type="number" id="nc-nps" min="0" max="10" value="7"></div>
+        <div class="input-group"><label class="input-label">NPS (0-10)</label><input class="input" type="number" id="nc-nps" min="0" max="10" placeholder="ไม่ได้ถาม เว้นว่างได้"></div>
         <div class="input-group"><label class="input-label">ความเห็นเพิ่มเติม</label><textarea class="input" id="nc-comment" rows="3"></textarea></div>
       </div>`,
       async onConfirm() {
         const customer = document.getElementById('nc-customer')?.value?.trim()
         if (!customer) { showToast('❗ กรุณากรอกชื่อลูกค้า', 'error'); return false }
-        const nps = Math.max(0, Math.min(10, parseInt(document.getElementById('nc-nps')?.value) || 0))
+        const csat = parseInt(document.getElementById('nc-csat')?.value)
+        if (!csat) { showToast('❗ เลือกคะแนนที่ลูกค้าให้', 'error'); return false }
+        const rawNps = numVal('#nc-nps', null), nps = rawNps === null ? null : Math.max(0, Math.min(10, Math.round(rawNps)))
         try {
           await createDoc('csat', {
             customer,
             phone: document.getElementById('nc-phone')?.value?.trim() || '',
             model: document.getElementById('nc-model')?.value?.trim() || '',
             date: new Date().toISOString(),
-            csat: parseInt(document.getElementById('nc-csat')?.value) || 5,
+            csat,
             nps,
             comment: document.getElementById('nc-comment')?.value?.trim() || '',
             surveyed: true,

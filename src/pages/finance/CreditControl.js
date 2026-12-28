@@ -11,7 +11,7 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
-import { numVal } from '../../utils/numInput.js'
+import { needNum } from '../../utils/numInput.js'
 import { callLink } from '../../utils/callLink.js'
 
 const DEBT_STATUS = {
@@ -195,7 +195,7 @@ export default async function CreditControlPage(container) {
           <div class="input-group"><label class="input-label">ประเภท</label>
             <select class="input" id="df-type"><option value="retail">รายย่อย</option><option value="b2b">B2B</option><option value="gov">ราชการ</option></select>
           </div>
-          <div class="input-group"><label class="input-label">วงเงินเครดิต</label><input type="number" class="input" id="df-limit" placeholder="500000"></div>
+          <div class="input-group"><label class="input-label">วงเงินเครดิต</label><input type="number" class="input" id="df-limit"></div>
           <div class="input-group"><label class="input-label">ยอดค้างชำระ</label><input type="number" class="input" id="df-used" placeholder="0"></div>
           <div class="input-group"><label class="input-label">ผู้ติดต่อ</label><input class="input" id="df-contact" placeholder="ชื่อผู้ติดต่อ"></div>
         </div>
@@ -204,7 +204,7 @@ export default async function CreditControlPage(container) {
         const name = document.getElementById('df-name')?.value?.trim()
         if (!name) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
         const used = +document.getElementById('df-used')?.value || 0
-        const limit = numVal('#df-limit', 500000)
+        const limit = needNum('#df-limit', 'วงเงินเครดิต'); if (limit === null) return false
         try {
           await createDoc('debt_settlements', {
             customer: name,
