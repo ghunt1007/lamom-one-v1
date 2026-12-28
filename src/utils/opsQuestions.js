@@ -1518,15 +1518,16 @@ const dnum = d => { const t = Date.parse(String(d || '').slice(0, 10) + 'T00:00:
 const created = c => ymd(c.createdAt) || ymd(c.date) || ''
 // (v1.0.1096) ลูกค้าที่ยังไม่จอง (ไม่เสียดีล) ที่คุยมาเกิน 30 วัน · เรียงจากนานสุด HOT ขึ้นก่อนเมื่อเท่ากัน
 // (v1.0.1691) รายชื่อลูกค้า HOT ที่ยังไม่จอง — เงียบนานสุดขึ้นก่อน (LINE "ลูกค้า hot มีใครบ้าง")
-export function hotListAnswer(customers, { today }) {
+export function hotListAnswer(customers, { today, temp = 'hot' }) {
   const t = dnum(today)
   const last = c => ymd(c.lastContactAt) || created(c)
-  const list = alive(customers).filter(c => c.temperature === 'hot' && !c.isLost && !c.bookingId && ['lead', 'pp', undefined, ''].includes(c.stage))
+  const T = { hot: ['🔥', 'HOT', '💡 โทรนัดทดลองขับหรือส่งโปรล่าสุดให้ก่อนคนอื่น'], warm: ['🌤', 'WARM', '💡 ส่งโปรหรือชวนมาทดลองขับ ดันให้เป็น HOT'], cold: ['❄️', 'COLD', '💡 ทักเบาๆ ด้วยข่าวโปรหรือรุ่นใหม่ ไม่ต้องรีบปิด'] }[temp] || ['🔥', 'HOT', '']
+  const list = alive(customers).filter(c => (c.temperature || '') === temp && !c.isLost && !c.bookingId && ['lead', 'pp', undefined, ''].includes(c.stage))
     .map(c => ({ c, age: dnum(last(c)) == null ? null : t - dnum(last(c)) })).sort((a, b) => (b.age ?? -1) - (a.age ?? -1))
-  if (!list.length) return { n: 0, text: '🔥 ยังไม่มีลูกค้า HOT ที่ยังไม่จองในรายชื่อที่คุณดูแล' }
-  return { n: list.length, text: [`🔥 ลูกค้า HOT ที่ยังไม่จอง ${list.length} คน (เงียบนานสุดขึ้นก่อน)`,
+  if (!list.length) return { n: 0, text: `${T[0]} ยังไม่มีลูกค้า ${T[1]} ที่ยังไม่จองในรายชื่อที่คุณดูแล` }
+  return { n: list.length, text: [`${T[0]} ลูกค้า ${T[1]} ที่ยังไม่จอง ${list.length} คน (เงียบนานสุดขึ้นก่อน)`,
     ...list.slice(0, MAX).map(({ c, age }) => `• ${nm(c)}${c.interestedModel ? ' · 🚗 ' + c.interestedModel : ''}${age != null ? ` · ติดต่อล่าสุด ${age} วันก่อน` : ''}${c.assignedTo ? ' · 👤 ' + c.assignedTo : ''}`),
-    ...more(list.length), '💡 โทรนัดทดลองขับหรือส่งโปรล่าสุดให้ก่อนคนอื่น'].join('\n') }
+    ...more(list.length), T[2]].join('\n') }
 }
 export function staleProspectAnswer(customers, { today, min = 30, silent = false }) {
   const t = dnum(today)
