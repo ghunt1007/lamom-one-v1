@@ -1075,6 +1075,12 @@ async function handleLineWebhook(request, env, cors) {
               const many = matchCustomers(mine, cmd.q)
               if (many.length > 1 && !['quote', 'insurance', 'notes', 'docs', 'old', 'td', 'visits', 'service', 'svclast', 'rival', 'why', 'paytype'].includes(cmd.ask)) cmd.askMany = many.slice(0, 5).map(c => `• ${custFullName(c)}: ${custAskLine(cmd.ask, { c, b: latestBookingOf(c, bookings), today: todayBangkok() })}`).join('\n')
             }
+            // (v1.0.3245) "สมพรรถมาหรือยัง" — ไม่มีแฟ้มลูกค้า แต่มีใบจอง (จาก Sheet) → ตอบจากใบจองแทน "ไม่พบลูกค้า"
+            if (!cmd.askMany && cmd.ask === 'delivery' && !matchCustomers(mine, cmd.q).length) {
+              const key = String(cmd.q || '').replace(/\s+/g, '')
+              const bs = (bookings || []).filter(b => b && !b.deleted && key.length >= 2 && String(b.custName || b.customerName || '').replace(/\s+/g, '').includes(key) && (isOwner || normSalesName(b.salesName || b.salesPerson) === normSalesName(me?.name)))
+              if (bs.length) cmd.askMany = bs.slice(0, 5).map(b => { const n = String(b.custName || b.customerName).trim(); return `• ${n}: ${custAskLine('delivery', { c: { firstName: n }, b, today: todayBangkok() })}` }).join('\n')
+            }
             reply = cmd.askMany || findCustomersText(mine, followups, cmd.q, todayBangkok(), bookings)
             // (v1.0.1858) เจอคนเดียว → ต่อท้ายโน้ตล่าสุด 2 รายการ (จดจาก LINE/LAMI/แอป) ให้เห็นก่อนโทร
             try {

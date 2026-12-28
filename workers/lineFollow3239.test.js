@@ -67,3 +67,12 @@ describe('LINE follow-up memory (v1.0.3239)', () => {
     expect(b).toBe(b) // แค่ไม่พัง
   })
 })
+
+describe('booking-only customer car status (v1.0.3245)', () => {
+  it('answers from the booking when there is no customer file', async () => {
+    mock({ __docs: { 'line_sales_targets/OWNER': { name: S('บี') } }, customers: [], bookings: [['B1', { custName: S('สมพร ใจดี'), model: S('S07'), status: S('confirmed'), salesName: S('บี') }]] })
+    const r = await say('สมพรรถมาหรือยัง')
+    expect(r).toContain('สมพร ใจดี')
+    expect(r).not.toContain('ไม่พบลูกค้า')
+  })
+})
