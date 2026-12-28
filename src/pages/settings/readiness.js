@@ -15,7 +15,7 @@ export const CUSTOMER_LINE_SWITCHES = [
  * @param {{status?:object|null, auto?:object|null, lastBackupMs?:number|null, now?:number}} i
  * @returns {{id:string,label:string,state:'ok'|'todo'|'unknown',hint:string,link?:string}[]}
  */
-export function readinessItems({ status, auto, lastBackupMs, sheet, reports, company, financeBanks, bookings, now = Date.now() } = {}) {
+export function readinessItems({ status, auto, lastBackupMs, sheet, reports, company, financeBanks, bookings, shop, now = Date.now() } = {}) {
   const items = []
   const add = (id, label, state, hint, link) => items.push({ id, label, state, hint, ...(link ? { link } : {}) })
   const noStatus = !status
@@ -70,12 +70,12 @@ export function readinessItems({ status, auto, lastBackupMs, sheet, reports, com
     add('company', 'ข้อมูลบริษัท (ชื่อ + เบอร์โชว์รูม) ครบ', miss.length ? 'todo' : 'ok', miss.length ? `ยังไม่ได้ใส่${miss.join(' และ ')} — ใช้บนใบเสนอราคา/ใบเสร็จ และเป็นปุ่ม 📞 โทรหาโชว์รูม บนฟอร์มลูกค้า` : '', '/settings/company')
   } else add('company', 'ข้อมูลบริษัท (ชื่อ + เบอร์โชว์รูม) ครบ', 'unknown', 'อ่านข้อมูลบริษัทไม่ได้ตอนนี้ ลองเปิดหน้านี้ใหม่', '/settings/company')
 
-  // (v1.0.1283) อัตราดอกเบี้ยไฟแนนซ์จริงในหน้าคำนวณค่างวด — ยังไม่ตั้ง = หน้านั้นใช้อัตราตัวอย่างและส่งลูกค้าไม่ได้
+  // (v1.0.1283) อัตราดอกเบี้ยไฟแนนซ์จริงในหน้าคำนวณค่างวด — ยังไม่ตั้ง = ต้องใส่ดอกเบี้ยเองทีละครั้ง
   // financeBanks: รายการ finance_banks · null = อ่านไม่ได้ · undefined = ไม่ตรวจ (เช่น แจ้งเตือนเจ้าของ)
   if (financeBanks !== undefined) {
     const real = (financeBanks || []).filter(b => b && !b.deleted && Object.values(b.rates || {}).some(r => Number(r) > 0))
     if (financeBanks === null) add('finrates', 'อัตราดอกเบี้ยไฟแนนซ์จริง (คำนวณค่างวด)', 'unknown', 'อ่านอัตราไม่ได้ตอนนี้ ลองเปิดหน้านี้ใหม่', '/finance/loan-calc')
-    else add('finrates', `อัตราดอกเบี้ยไฟแนนซ์จริง (คำนวณค่างวด)${real.length ? ` — ${real.length} ไฟแนนซ์` : ''}`, real.length ? 'ok' : 'todo', real.length ? '' : 'ยังใช้อัตราตัวอย่าง ปุ่มส่งค่างวดให้ลูกค้าจึงยังใช้ไม่ได้ — กด ✏️ ตั้งอัตราดอกเบี้ย ใส่เรทชีตเดือนนี้ของแต่ละไฟแนนซ์', '/finance/loan-calc')
+    else add('finrates', `อัตราดอกเบี้ยไฟแนนซ์จริง (คำนวณค่างวด)${real.length ? ` — ${real.length} ไฟแนนซ์` : ''}`, real.length ? 'ok' : 'todo', real.length ? '' : 'หน้าคำนวณค่างวดจึงยังต้องใส่ดอกเบี้ยเองทุกครั้ง — กด ✏️ ตั้งอัตราดอกเบี้ย ใส่เรทชีตเดือนนี้ของแต่ละไฟแนนซ์', '/finance/loan-calc')
   }
 
   // (v1.0.1289) ลูกค้าที่จองอยู่ผูก LINE แล้วกี่คน — ผูกแล้วระบบแจ้งสถานะรถ/เตือนนัด/ตอบถามสถานะทาง LINE ได้ (ต้องเปิดสวิตช์ด้วย)
@@ -86,6 +86,9 @@ export function readinessItems({ status, auto, lastBackupMs, sheet, reports, com
     if (open.length) add('custlink', `ลูกค้าที่จองอยู่ผูก LINE แล้ว ${linked}/${open.length} คน`, linked === open.length ? 'ok' : 'todo',
       linked === open.length ? '' : `ยังไม่ผูก ${open.length - linked} คน — หน้าใบจอง › กด "🔗 ยังไม่ผูก LINE" › "📱 ส่ง SMS ชวนผูก LINE" ส่งทีเดียวทุกคน (ลูกค้ากดลิงก์แล้วกดส่งในแชต)`, '/crm/bookings')
   }
+
+  // (v1.0.3273) ค่าที่ร้านต้องตั้งเอง (ค่าแรง ค่าไฟ แต้ม ราคาล้างรถ ฯลฯ) — รวมไว้ที่เดียว · shop = shopSetup() · undefined = ไม่ตรวจ
+  for (const r of shop || []) add('shop-' + r.key, `ตั้ง${r.what}`, r.state, r.state === 'ok' ? '' : `กดปุ่ม "${r.btn}" ในหน้า${r.label}`, r.path)
 
   let backupState = 'unknown'
   let backupHint = 'ยังไม่พบประวัติสำรองข้อมูล — ตรวจที่หน้าสำรองข้อมูล'

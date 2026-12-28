@@ -24,11 +24,13 @@ import { reviveBackupDoc } from '../utils/backupRevive.js'
 // - error_log: แค่ diagnostic log ไม่ใช่ข้อมูลธุรกิจ
 // - system_backups: คือ log ของฟีเจอร์นี้เอง สำรอง/กู้คืนตัวเองจะพันกันไปมาไม่มีประโยชน์
 // - security_sessions: session ชั่วคราว restore แล้วไม่มีความหมาย
-export const BACKUP_EXCLUDED_COLLECTIONS = ['audit_log', 'error_log', 'system_backups', 'security_sessions']
+// - rag_chunks: ดัชนีค้นหาของ AI สร้างใหม่ได้จากเอกสารต้นทาง (สำรองอัตโนมัติรายคืนก็ข้ามเหมือนกัน)
+export const BACKUP_EXCLUDED_COLLECTIONS = ['audit_log', 'error_log', 'system_backups', 'security_sessions', 'rag_chunks']
 
 // รายชื่อ collection ทั้งหมดที่มีอยู่จริงในแอป ณ v1.0.316 — สำรวจจริงจากทุกจุดที่เรียก listDocs/watchDocs/
 // createDoc/updateDocData/setDocData/softDelete/listAllDocs ทั่ว src/ ทั้งโปรเจกต์ (ไม่ใช่เดา/พิมพ์มือ)
 // ⚠️ ถ้าเพิ่ม collection ใหม่ในอนาคต ต้องมาเพิ่มชื่อในลิสต์นี้ด้วย ไม่งั้น backup จะไม่ครอบคลุม collection นั้น
+// (v1.0.3273) backupCoverage.test.js ไล่โค้ดทั้งแอปให้ ถ้าลืมเพิ่ม เทสจะไม่ผ่าน
 export const ALL_COLLECTIONS = [
   'accessories', 'action_plans', 'ai_documents', 'ai_officer_chats', 'announcements_hr', 'api_keys', 'appointments',
   'assets', 'attendance', 'auto_receipts', 'auto_send_rules', 'b2b_corporate_partners', 'b2b_partners',
@@ -82,6 +84,12 @@ export const ALL_COLLECTIONS = [
   'vehicle_warranties', 'vehicles', 'vendors', 'voice_notes', 'waiting_lounge_queue', 'walk_ins',
   'warranty_claims', 'warranty_expiry_vehicles', 'warranty_service_claims', 'wash_queue', 'webhooks',
   'welfare_items', 'whitelabel_settings', 'winback_targets', 'withholding_tax_certs',
+  // (v1.0.3273) เดิมไฟล์สำรองที่กดเองขาดกลุ่มนี้ ทั้งที่เป็นข้อมูลจริงของร้าน (ค่าที่ตั้ง เป้า กระแสเงินสด แต้มสมาชิก)
+  'accessory_sales', 'ai_insight_actions', 'cash_flow', 'cashier_shift_closes', 'comm_inbox_messages', 'custom_segments',
+  'data_retention_policies', 'delivery_forecast_log', 'delivery_notes', 'ev_battery_checks', 'finance_settings',
+  'internal_memos', 'ip_whitelist', 'line_sales_targets', 'loyalty_ledger', 'loyalty_tier_ledger', 'monthly_campaign_goals',
+  'sales_targets', 'security_alerts', 'service_settings', 'settings', 'staff_pii', 'stock_audits', 'system_backup_config',
+  'tech_shifts', 'upsell_offers', 'v8_field_mappings', 'vip_care_log', 'work_notes',
 ].filter(c => !BACKUP_EXCLUDED_COLLECTIONS.includes(c)).sort()
 
 // ดึงเอกสาร "ทั้งหมดจริง" ของ collection เดียว โดย paginate ด้วย documentId() (ไม่ใช่ field ทางธุรกิจ) —

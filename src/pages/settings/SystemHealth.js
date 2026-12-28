@@ -62,7 +62,12 @@ export default async function SystemHealthPage(container) {
       try { financeBanks = await listDocs('finance_banks', [], 'name', 'asc', 100) } catch (e) {}
       let bookings
       try { const { companyScopeFilters } = await import('../../core/companyScope.js'); bookings = await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000) } catch (e) {}
-      ready = readinessItems({ status, auto, lastBackupMs, sheet, reports, company, financeBanks, bookings })
+      let shop
+      try {
+        const [{ shopSetup }, { loadShopSetup }] = await Promise.all([import('../../utils/shopAsk.js'), import('../../utils/shopSetupLoad.js')])
+        shop = shopSetup(await loadShopSetup())
+      } catch (e) {}
+      ready = readinessItems({ status, auto, lastBackupMs, sheet, reports, company, financeBanks, bookings, shop })
     }
 
     return { firestoreOk, firestoreLatency, integrations, errors, todayAudit, activeUsersToday, errorsToday, ready, lineUnknown }

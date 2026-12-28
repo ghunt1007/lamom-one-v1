@@ -1819,6 +1819,11 @@ export async function loadShopAsk(q) {
   if (!a) return null
   const go = (path, label) => ({ path, label })
   if (a.kind === 'setting') return { text: sa.settingText(a.hit), next: [], go: go(a.hit.path, `เปิดหน้า${a.hit.label}`) }
+  if (a.kind === 'setup') {
+    const { loadShopSetup } = await import('./shopSetupLoad.js')
+    const rows = sa.shopSetup(await loadShopSetup()), first = rows.find(r => r.state === 'todo')
+    return { text: sa.setupText(rows), next: [], ...(first ? { go: go(first.path, `เปิดหน้า${first.label}`) } : {}) }
+  }
   if (a.kind === 'wash') {
     const w = await import('./washPrices.js')
     return { text: sa.washText(w.WASH_SERVICES, await w.loadWashPrices()), next: [], go: go('/service/wash', '🚿 เปิดคิวล้างรถ') }
