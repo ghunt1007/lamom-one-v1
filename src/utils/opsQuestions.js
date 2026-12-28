@@ -2079,7 +2079,11 @@ const prevYm = ym => { const [y, m] = ym.split('-').map(Number); return m === 1 
 const g0 = (real, low) => low && real[0].g < 0 ? `⚠️ ขาดทุน ${real.filter(r => r.g < 0).length} คัน — เช็กส่วนลด/ของแถมก่อนปิดดีลครั้งหน้า` : ''
 // (v1.0.1483) ภาษีมูลค่าเพิ่มรายเดือน — ราคา/ต้นทุนในระบบรวม VAT แล้ว จึงถอด 7/107 (ตรงกับหน้า /finance/vat)
 // ขาออก = ราคาขายจริงของคันที่ขายในเดือน · ขาเข้า = ต้นทุนรถจริง + ใบสั่งซื้อที่รับของแล้ว (ไม่ใช่รถ) · ไม่มีราคาขาย → บอกตรงๆ ไม่โชว์ ฿0
+// (v1.0.3250) รายได้/ภาษีขาย นับเฉพาะคันที่ขายแล้วจริง (ส่งมอบ/ตัดตัวเลข) — แถวจาก salesRows มีใบจองที่ยังไม่ส่งมอบปนอยู่
+// (delivered:false) เดิมถูกนับเป็นรายได้เต็มราคาตั้งแต่วันจอง ทำให้กำไร/VAT สูงเกินจริง · แถวที่ไม่มีช่อง delivered ถือว่าขายแล้ว
+const soldOnly = rows => (rows || []).filter(x => x && x.delivered !== false)
 export function vatAnswer({ sales = [], pos = [], today, prev = false }) {
+  sales = soldOnly(sales)
   const ym = prev ? prevYm(today.slice(0, 7)) : today.slice(0, 7)
   const label = `${prev ? 'เดือนก่อน' : 'เดือนนี้'} (${ym.slice(5, 7)}/${+ym.slice(0, 4) + 543})`
   const vatOf = v => Math.round((Number(v) || 0) * 7 / 107)
@@ -2104,6 +2108,7 @@ const OPEX_CAT_WORDS = [['fuel', /น้ำมัน/], ['meals', /ค่า\s*�
 export function opexCatOf(s) { if (/ขับ|กิโล|กม\.?(?![ก-๙])|ชาร์จ/.test(s)) return ''; // (v1.0.2911) ค่าไฟชาร์จรถ ไม่ใช่ค่าไฟร้าน
   const h = OPEX_CAT_WORDS.find(([, re]) => re.test(s)); return h ? h[0] : '' }
 export function moneyMonthAnswer({ sales = [], opex = [], today, prev = false, kind = 'expense', saleCost, perUnit = false, low = false, byModel = false, cat = '', byWho = false }) {
+  sales = soldOnly(sales)
   const ym = prev ? prevYm(today.slice(0, 7)) : today.slice(0, 7)
   const word = prev ? 'เดือนก่อน' : 'เดือนนี้'
   const label = `${word} (${ym.slice(5, 7)}/${+ym.slice(0, 4) + 543})`

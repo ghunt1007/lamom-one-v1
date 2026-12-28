@@ -85,7 +85,8 @@ export default async function TaxReportPage(container) {
   let sales = []
 
   try {
-    sales = await getSalesData().catch(() => [])
+    // (v1.0.3250) ภาษีขาย/ซื้อ นับเฉพาะคันที่ส่งมอบ/ตัดตัวเลขแล้ว — ใบจองที่ยังรอรถยังไม่ได้ออกใบกำกับภาษี
+    sales = (await getSalesData().catch(() => [])).filter(s => s.delivered)
     if (container.__routerGen !== myGen) return
     // ภพ.30 แต่ละงวด: ภาษีขายจากยอดขายจริงของเดือนนั้น (ราคารวม VAT ถอดออก 7/107)
     for (const pp30 of filings.filter(f => f.type === 'pp30')) {
