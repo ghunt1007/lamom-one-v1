@@ -20,7 +20,7 @@ const LABELS = {
   sales_targets: 'เป้ายอดขาย', quick_lane_jobs: 'งานด่วน Quick Lane', webhooks: 'Webhook',
   chat_ai_assistant: 'แชต AI', chat_lami_brain: 'ความจำ LAMI', budget_planning: 'วางแผนงบ', ev_trip_charging_points: 'จุดชาร์จ EV', master_data: 'ข้อมูลหลัก',
   service_settings: 'ค่าที่ร้านตั้ง', finance_settings: 'ตั้งค่าการเงิน', cash_flow: 'กระแสเงินสด', cashier_shift_closes: 'ปิดกะแคชเชียร์', accessory_sales: 'ขายอุปกรณ์ตกแต่ง', delivery_notes: 'ใบส่งมอบ', loyalty_ledger: 'แต้มสมาชิก', loyalty_tier_ledger: 'สิทธิ์ระดับสมาชิก', vip_care_log: 'ดูแลลูกค้าพิเศษ', stock_audits: 'ตรวจนับสต็อก', tech_shifts: 'กะช่าง', work_notes: 'บันทึกงาน', internal_memos: 'บันทึกภายใน', line_sales_targets: 'เป้าขายรายคน', monthly_campaign_goals: 'เป้าแคมเปญรายเดือน', custom_segments: 'กลุ่มลูกค้า',
-  staff_points: 'แต้มพนักงาน', gamification_events: 'กิจกรรมสะสมแต้ม', System: 'ระบบ', audit_log: 'ประวัติการใช้งาน',
+  not_duplicates: 'ลูกค้าที่ไม่ซ้ำกัน', forms: 'แบบฟอร์มออนไลน์', form_responses: 'คำตอบแบบฟอร์ม', staff_points: 'แต้มพนักงาน', gamification_events: 'กิจกรรมสะสมแต้ม', System: 'ระบบ', audit_log: 'ประวัติการใช้งาน',
 }
 export function colLabel(key) { return LABELS[key] || key || '' }
 // แทนชื่อ collection ที่อยู่ในข้อความ (เช่น "สร้างข้อมูลใหม่ใน whitelabel_settings") ด้วยชื่อไทย

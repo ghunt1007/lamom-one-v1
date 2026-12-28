@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>แบบฟอร์ม</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --text:#16202e; --muted:#5b6778; --line:#d6dce6; --pri:#2563eb; --pri-text:#fff; --ok:#15803d; --bad:#b91c1c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1420; --card:#172033; --text:#eef2f8; --muted:#a3afc2; --line:#2c3a52; --pri:#4f8cff; --pri-text:#07101f; --ok:#4ade80; --bad:#fca5a5; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai","Leelawadee UI",sans-serif; font-size:16px; line-height:1.6; display:flex; align-items:flex-start; justify-content:center; padding:24px 16px; }
+  main { width:100%; max-width:440px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:22px 20px; margin-top:4vh; }
+  h1 { font-size:1.35rem; line-height:1.35; margin:0 0 6px; text-wrap:balance; }
+  p.sub { margin:0 0 18px; color:var(--muted); font-size:0.95rem; }
+  label { display:block; font-weight:600; font-size:0.92rem; margin:14px 0 5px; }
+  label small { font-weight:400; color:var(--muted); }
+  input, textarea { width:100%; font:inherit; color:inherit; background:transparent; border:1.5px solid var(--line); border-radius:12px; padding:11px 12px; }
+  input:focus, textarea:focus { outline:3px solid color-mix(in srgb, var(--pri) 35%, transparent); border-color:var(--pri); }
+  textarea { resize:vertical; min-height:72px; }
+  select { width:100%; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:12px; padding:11px 12px; }
+  select:focus { outline:3px solid color-mix(in srgb, var(--pri) 35%, transparent); border-color:var(--pri); }
+  label.chk { display:flex; align-items:center; gap:10px; margin-top:18px; cursor:pointer; }
+  label.chk input { width:22px; height:22px; flex:none; padding:0; accent-color:var(--pri); }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .row2 > div { min-width:0; }
+  @media (max-width:400px) { .row2 { grid-template-columns:1fr; gap:0; } }
+  .hint { margin:6px 0 0; color:var(--muted); font-size:0.85rem; }
+  input[type=date] { min-height:48px; }
+  .hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+  button { width:100%; margin-top:20px; font:inherit; font-weight:700; font-size:1.05rem; color:var(--pri-text); background:var(--pri); border:0; border-radius:12px; padding:13px; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:default; }
+  .msg { margin-top:14px; font-size:0.95rem; min-height:1.4em; }
+  .msg.bad { color:var(--bad); }
+  .done { text-align:center; padding:18px 0 8px; }
+  .done .big { font-size:3rem; line-height:1; }
+  .done h2 { margin:12px 0 6px; font-size:1.25rem; color:var(--ok); }
+  .line-add { display:inline-block; margin-top:14px; padding:12px 18px; border-radius:12px; background:#06c755; color:#fff; font-weight:700; text-decoration:none; }
+  .line-add[hidden] { display:none; }
+  .call-shop { display:block; margin-top:12px; padding:12px 18px; border-radius:12px; border:2px solid var(--pri); color:var(--pri); font-weight:700; text-decoration:none; text-align:center; }
+  .call-shop[hidden] { display:none !important; }
+  .done .call-shop { display:inline-block; }
+  .shop { margin:0 0 8px; font-weight:700; color:var(--pri); font-size:0.9rem; overflow-wrap:anywhere; }
+  .shop[hidden], .closed[hidden] { display:none; }
+  .closed { margin:0 0 6px; padding:14px; border-radius:12px; background:color-mix(in srgb, var(--bad) 10%, transparent); color:var(--text); }
+  .closed b { color:var(--bad); }
+  .fine { margin-top:16px; color:var(--muted); font-size:0.8rem; }
+  .rating { margin:0 0 8px; color:var(--muted, #5b6778); font-size:0.85rem; font-weight:600; }
+  fieldset { border:0; padding:0; margin:16px 0 0; } legend { font-weight:600; font-size:0.92rem; padding:0; margin-bottom:6px; overflow-wrap:anywhere; }
+  .req { color:var(--bad); } .opt { display:flex; align-items:center; gap:10px; min-height:44px; padding:8px 12px; margin:0 0 7px; border:1.5px solid var(--line); border-radius:12px; font-weight:400; font-size:1rem; cursor:pointer; overflow-wrap:anywhere; }
+  .opt input { width:20px; height:20px; flex:none; padding:0; accent-color:var(--pri); } .opt:has(input:checked) { border-color:var(--pri); background:color-mix(in srgb, var(--pri) 12%, transparent); }
+  .stars { display:flex; gap:8px; } .stars .opt { flex:1; justify-content:center; flex-direction:column; gap:2px; margin:0; padding:8px 2px; min-width:0; } .stars input { position:absolute; opacity:0; width:1px; height:1px; } .stars .opt:focus-within { outline:3px solid color-mix(in srgb, var(--pri) 35%, transparent); }
+  h1, p.sub { overflow-wrap:anywhere; } p.sub { white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<main>
+  <div id="load">กำลังเปิดฟอร์ม…</div>
+  <div id="closed" class="closed" hidden></div>
+  <div id="form-wrap" hidden>
+    <p id="shop" class="shop" hidden></p>
+    <h1 id="name"></h1>
+    <p class="sub" id="desc" hidden></p>
+    <form id="f" novalidate>
+      <div id="fields"></div>
+      <div class="hp" aria-hidden="true"><label for="website">เว็บไซต์</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+      <button type="submit" id="send">ส่งคำตอบ</button>
+      <div class="msg" id="msg" role="alert"></div>
+    </form>
+    <p class="fine" id="fine"></p>
+  </div>
+  <div id="done" class="done" hidden><div class="big">✅</div><h2>ได้รับคำตอบแล้ว ขอบคุณค่ะ</h2><p id="thanks"></p></div>
+</main>
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search), API = (location.hostname === 'localhost' && qs.get('api')) || 'https://lamom-daily-report.ghunt1007.workers.dev'
+  var clean = function (k) { return (qs.get(k) || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 60) }, id = clean('id'), s = clean('s'), $ = function (x) { return document.getElementById(x) }, fields = []
+  function el(tag, props, kids) { var e = document.createElement(tag); Object.keys(props || {}).forEach(function (k) { e[k] = props[k] }); (kids || []).forEach(function (c) { e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c) }); return e }
+  function shut(t) { $('load').hidden = true; $('closed').textContent = t; $('closed').hidden = false }
+  function say(t) { $('msg').textContent = t; $('msg').className = 'msg' + (t ? ' bad' : '') }
+  function title(f) { return [f.label].concat(f.required ? [el('span', { className: 'req', textContent: ' *' })] : []) }
+  function draw(f, i) {
+    var key = 'q' + i
+    if (['radio', 'checkbox', 'rating'].indexOf(f.type) >= 0) {
+      var opts = f.type === 'rating' ? ['1', '2', '3', '4', '5'] : f.options, box = el('div', { className: f.type === 'rating' ? 'stars' : '' }, opts.map(function (o) {
+        return el('label', { className: 'opt' }, [el('input', { type: f.type === 'checkbox' ? 'checkbox' : 'radio', name: key, value: o }), f.type === 'rating' ? el('span', { textContent: o + ' ⭐' }) : el('span', { textContent: o })])
+      }))
+      return el('fieldset', { id: 'w' + i }, [el('legend', {}, title(f)), box])
+    }
+    var inp = f.type === 'textarea' ? el('textarea', { maxLength: 1000 }) : f.type === 'select' ? el('select', {}, [el('option', { value: '', textContent: 'เลือก' })].concat(f.options.map(function (o) { return el('option', { value: o, textContent: o }) }))) : el('input', { type: { phone: 'tel', email: 'email', date: 'date' }[f.type] || 'text', maxLength: 200 })
+    inp.id = key; inp.name = key
+    if (f.type === 'number') inp.inputMode = 'decimal'
+    if (f.type === 'phone') { inp.autocomplete = 'tel'; inp.placeholder = '08x-xxx-xxxx' }
+    if (f.type === 'email') inp.autocomplete = 'email'
+    if (f.type === 'text' && /^ชื่อ/.test(f.label)) inp.autocomplete = 'name'
+    return el('div', { id: 'w' + i }, [el('label', { htmlFor: key }, title(f)), inp])
+  }
+  function value(f, i) {
+    var c = Array.prototype.slice.call(document.querySelectorAll('[name="q' + i + '"]'))
+    if (f.type === 'checkbox') return c.filter(function (x) { return x.checked }).map(function (x) { return x.value })
+    if (f.type === 'radio' || f.type === 'rating') { var p = c.filter(function (x) { return x.checked })[0]; return p ? p.value : '' }
+    return c[0].value.trim()
+  }
+  function go(i) { var w = $('w' + i); if (!w) return; w.scrollIntoView({ block: 'center' }); var t = w.querySelector('input,textarea,select'); if (t) t.focus() }
+  if (!id) { shut('ลิงก์ไม่ครบ กรุณาขอลิงก์ใหม่จากร้าน'); return }
+  fetch(API + '/form/view?id=' + encodeURIComponent(id)).then(function (r) { return r.json() }).then(function (d) {
+    if (!d.ok) return shut(d.error || 'เปิดฟอร์มไม่สำเร็จ')
+    fields = d.fields; document.title = d.name || 'แบบฟอร์ม'; $('name').textContent = d.name || 'แบบฟอร์ม'
+    if (d.desc) { $('desc').textContent = d.desc; $('desc').hidden = false }
+    $('thanks').textContent = d.thanks || ''
+    $('fine').textContent = d.lead ? 'เมื่อกดส่ง ท่านยินยอมให้เจ้าหน้าที่ใช้ชื่อและเบอร์นี้ติดต่อกลับเรื่องที่ท่านกรอก' : 'คำตอบของท่านใช้ภายในร้านเท่านั้น'
+    fields.forEach(function (f, i) { $('fields').appendChild(draw(f, i)) })
+    $('load').hidden = true; $('form-wrap').hidden = false
+    fetch(API + '/lead/info').then(function (r) { return r.ok ? r.json() : null }).then(function (x) { if (x && x.shop) { $('shop').textContent = '🚗 ' + String(x.shop).slice(0, 80); $('shop').hidden = false } }).catch(function () {})
+  }).catch(function () { shut('เปิดฟอร์มไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วเปิดลิงก์อีกครั้ง') })
+  $('f').addEventListener('submit', function (e) {
+    e.preventDefault()
+    var a = {}, miss = -1
+    fields.forEach(function (f, i) { var v = value(f, i); a[f.id] = v; if (miss < 0 && f.required && !v.length) miss = i })
+    if (miss >= 0) { say('กรุณาตอบ "' + fields[miss].label + '"'); go(miss); return }
+    var b = $('send'); say(''); b.disabled = true; b.textContent = 'กำลังส่ง…'
+    var back = function (t) { say(t); b.disabled = false; b.textContent = 'ส่งคำตอบ' }
+    fetch(API + '/form/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id, s: s, answers: a, website: $('website').value }) }).then(function (r) { return r.json() }).then(function (d) {
+      if (!d.ok) { back(d.error || 'ส่งไม่สำเร็จ กรุณาลองใหม่'); fields.forEach(function (f, i) { if (d.field && f.id === d.field) go(i) }); return }
+      $('form-wrap').hidden = true; $('done').hidden = false; scrollTo(0, 0)
+    }).catch(function () { back('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง') })
+  })
+})()
+</script>
+</body>
+</html>

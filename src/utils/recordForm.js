@@ -38,7 +38,7 @@ export function openRecord(cfg, r = null, { rows = [], reload } = {}) {
     footer: `${r && !locked && !cfg.step ? '<button class="btn btn-ghost" id="rb-del" style="color:var(--danger);margin-right:auto">ลบ</button>' : ''}<button class="btn btn-secondary" id="rb-x">ยกเลิก</button><button class="btn btn-primary" id="rb-ok">💾 บันทึก</button>`,
   })
   const name = () => cfg.nameOf ? cfg.nameOf(r) : cfg.card(r).title, col = r?._col || cfg.col
-  cfg.more?.bind?.(el)
+  cfg.more?.bind?.(el, r)
   el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => { close(); acts[b.dataset.act].run() }))
   el.querySelector('#rb-x').addEventListener('click', close)
   el.querySelector('#rb-del')?.addEventListener('click', async () => {

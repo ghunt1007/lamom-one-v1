@@ -1129,9 +1129,9 @@ export const PAGE_COLLECTIONS = {
   "bookings"
  ],
  "/quality/pdpa": [
+  "customers",
   "pdpa_consents",
-  "pdpa_dsr_requests",
-  "staff"
+  "pdpa_dsr_requests"
  ],
  "/analytics/service": [
   "job_cards",
@@ -1245,7 +1245,8 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/crm/duplicates": [
-  "customers"
+  "customers",
+  "not_duplicates"
  ],
  "/settings/health": [
   "bookings",
@@ -1481,6 +1482,7 @@ export const PAGE_COLLECTIONS = {
   "homologations"
  ],
  "/documents/form-builder": [
+  "form_responses",
   "forms"
  ],
  "/settings/digital-signage": [
@@ -1613,6 +1615,7 @@ export const PAGE_COLLECTIONS = {
   "quick_lane_jobs"
  ],
  "/hr/welfare": [
+  "staff",
   "welfare_items"
  ],
  "/finance/target-actual": [

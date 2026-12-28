@@ -71,7 +71,7 @@ export default async function VoiceCrmPage(container) {
   function saveToFile(n, c) {
     const { el, close } = openModal({
       title: `📒 ลงแฟ้ม ${escHtml(customerFullName(c))}`, size: 'md',
-      body: `${n.summary ? '' : '<div style="font-size:0.84rem;color:var(--warning);margin-bottom:10px">AI สรุปเสียงนี้ไม่ได้ พิมพ์สรุปเองได้เลย เสียงเก็บไว้แล้ว</div>'}
+      body: `${n.aiAnalyzed ? '' : '<div style="font-size:0.84rem;color:var(--warning);margin-bottom:10px">AI สรุปเสียงนี้ไม่ได้ พิมพ์สรุปเองได้เลย เสียงเก็บไว้แล้ว</div>'}
         <div class="input-group"><label class="input-label" for="vs-t">คุยอะไรกัน</label><textarea class="input" id="vs-t" rows="5">${escHtml([n.summary, n.followUps?.length ? `ต้องทำต่อ: ${n.followUps.join(' / ')}` : ''].filter(Boolean).join('\n'))}</textarea></div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px"><div class="input-group" style="margin:0"><label class="input-label" for="vs-h">ความสนใจ</label><select class="input" id="vs-h"><option value="">ไม่เปลี่ยน</option>${Object.entries(TEMP).map(([k, [l]]) => `<option value="${k}" ${k === n.sentiment ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="input-group" style="margin:0"><label class="input-label" for="vs-d">นัดคุยครั้งถัดไป</label><input class="input" type="date" id="vs-d" min="${todayBangkok()}" value="${addDaysBangkok(n.sentiment === 'hot' ? 1 : 3)}"></div></div>`,

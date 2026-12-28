@@ -1,232 +1,63 @@
 /**
- * Duplicate Manager — จัดการข้อมูลลูกค้าซ้ำ
+ * ลูกค้าซ้ำ — รวมแฟ้มที่เป็นคนเดียวกัน ย้ายประวัติตามไปให้ครบ
  * Route: /crm/duplicates
  */
 import { sellerView } from '../../utils/sellerView.js'
-import { formatDate, todayBangkok, toDate } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
+import { formatDate } from '../../utils/format.js'
+import { confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs } from '../../core/db.js'
+import { listLive, createDoc, softDelete } from '../../core/db.js'
 import { mergeCustomerRecords } from '../../utils/mergeCustomers.js'
-import { companyScopeFilters } from '../../core/companyScope.js'
+import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { callLink } from '../../utils/callLink.js'
+import { myName } from '../../utils/myName.js'
+import { dupGroups } from '../../utils/dupGroups.js'
 
-
-function normPhone(p) { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('66') && d.length === 11 ? '0' + d.slice(2) : d } // +66 = 0
-function normName(f, l) { return ((f || '') + (l || '')).trim().toLowerCase() }
-
-// สแกนหาลูกค้าซ้ำจริงจาก collection `customers` — จับคู่ตาม (1) เบอร์โทรตรงกัน หรือ (2) ชื่อ-นามสกุลตรงกันทุกตัวอักษร
-// คืนกลุ่มที่อ้างอิง id เอกสารจริงเสมอ เพื่อให้ merge เขียนกลับ Firestore ได้ตรงเป้า
-function findLiveDuplicates(customers) {
-  const groups = []
-  const usedIds = new Set()
-  let idx = 1
-
-  const byPhone = {}
-  customers.forEach(c => {
-    const phone = normPhone(c.phone)
-    if (phone.length < 8) return
-    ;(byPhone[phone] = byPhone[phone] || []).push(c)
-  })
-  Object.values(byPhone).forEach(list => {
-    if (list.length < 2) return
-    const sorted = [...list].sort((a, b) => (toDate(a.createdAt)?.getTime() || 0) - (toDate(b.createdAt)?.getTime() || 0))
-    groups.push({
-      id: `LDUP${idx++}`, confidence: 95, reason: 'เบอร์โทรตรงกัน', _live: true,
-      records: sorted.map(c => ({
-        id: c.id, name: [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ไม่ระบุชื่อ',
-        phone: c.phone || '', email: c.email || '', created: c.createdAt || '',
-        deals: c.bookingId ? 1 : 0, source: c.source || '—', _raw: c,
-      }))
-    })
-    sorted.forEach(c => usedIds.add(c.id))
-  })
-
-  const byName = {}
-  customers.forEach(c => {
-    if (usedIds.has(c.id)) return
-    const name = normName(c.firstName, c.lastName)
-    if (!name) return
-    ;(byName[name] = byName[name] || []).push(c)
-  })
-  Object.values(byName).forEach(list => {
-    if (list.length < 2) return
-    // ต้องไม่ใช่เบอร์เดียวกัน (ไม่งั้นจะถูกจับใน byPhone ไปแล้ว) — เช็คว่ามีอย่างน้อย 2 เบอร์ต่างกัน หรือมีเบอร์ว่าง
-    const sorted = [...list].sort((a, b) => (toDate(a.createdAt)?.getTime() || 0) - (toDate(b.createdAt)?.getTime() || 0))
-    groups.push({
-      id: `LDUP${idx++}`, confidence: 80, reason: 'ชื่อ-นามสกุลตรงกัน', _live: true,
-      records: sorted.map(c => ({
-        id: c.id, name: [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ไม่ระบุชื่อ',
-        phone: c.phone || '', email: c.email || '', created: c.createdAt || '',
-        deals: c.bookingId ? 1 : 0, source: c.source || '—', _raw: c,
-      }))
-    })
-    sorted.forEach(c => usedIds.add(c.id))
-  })
-
-  return groups
-}
+const WHY = { phone: '📞 เบอร์โทรเดียวกัน', name: '👤 ชื่อและนามสกุลเดียวกัน' }
+const nameOf = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || 'ไม่ระบุชื่อ'
 
 export default async function DuplicateManagerPage(container) {
-  const myGen = container.__routerGen
-  let groups = []
-  let resolved = 0
-  let dataSource = 'demo'
-  let totalCustomers = 0
-
-  try {
-    const customers = (await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => [])).filter(c => !c.deleted)
-    if (container.__routerGen !== myGen) return
-    totalCustomers = customers.length
-    // แสดงเฉพาะกลุ่มซ้ำที่สแกนเจอจริงเมื่อมีลูกค้าจริงในระบบ
-    // ถ้าลูกค้าจริงมีอยู่แต่สแกนไม่เจอซ้ำเลย ให้ถือเป็น "ฐานข้อมูลสะอาด" (groups ว่าง) ไม่ใช่ปนตัวอย่าง
-    if (customers.length > 0) {
-      const see = await sellerView()
-      const mineIds = new Set(customers.filter(c => see(c.assignedTo, c)).map(c => c.id))
-      if (container.__routerGen !== myGen) return
-      groups = findLiveDuplicates(customers).filter(g => g.records.some(x => mineIds.has(x.id))) // เซลส์เห็นเฉพาะกลุ่มที่มีลูกค้าของตัวเอง
-      dataSource = 'live'
-    }
-  } catch {}
-
-  function renderPage() {
+  const myGen = container.__routerGen, main = {}
+  let groups = [], total = 0, skipped = [], failed = false, shown = 30
+  async function load() {
+    try {
+      const f = companyScopeFilters(), [customers, nots, see] = await Promise.all([listLive('customers', f, 'createdAt', 'desc', 10000), listLive('not_duplicates', f, 'createdAt', 'desc', 3000).catch(() => []), sellerView()])
+      total = customers.length; skipped = nots; failed = false
+      groups = dupGroups(customers, new Set(nots.map(n => n.key))).filter(g => g.records.some(c => see(c.assignedTo, c))) // เซลส์เห็นเฉพาะกลุ่มที่มีลูกค้าของตัวเอง
+    } catch { failed = true; showToast('โหลดลูกค้าไม่สำเร็จ', 'error') }
+    if (container.__routerGen === myGen) render()
+  }
+  const pick = g => g.records.find(c => c.id === main[g.id]) || g.records[0]
+  async function notDup(g) {
+    try {
+      await createDoc('not_duplicates', { key: g.id, ids: g.records.map(c => c.id), names: g.records.map(nameOf), by: myName() || '', companyId: myEffectiveCompanyId() })
+      showToast('จำไว้แล้วว่าไม่ใช่คนเดียวกัน', 'success'); await load()
+    } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+  }
+  async function merge(g, btn) {
+    const keep = pick(g), rest = g.records.filter(c => c.id !== keep.id)
+    if (!await confirmDialog({ title: '🔗 รวมเป็นแฟ้มเดียว', message: `รวม ${g.records.length} แฟ้มเป็น "${escHtml(nameOf(keep))}"? ใบจอง นัด และประวัติการคุยจะย้ายตามมา ช่องที่ว่างเติมจากแฟ้มอื่นให้ แฟ้มที่เหลือไปอยู่ถังขยะ กู้คืนได้`, confirmText: 'รวมเลย' })) return
+    btn.disabled = true; btn.textContent = 'กำลังรวม...'
+    try { const res = await mergeCustomerRecords(keep, rest); showToast(res.kept.length ? '⚠️ ย้ายประวัติไม่ครบ จึงยังไม่ลบแฟ้มที่ซ้ำ กดรวมอีกครั้ง หรือให้ผู้จัดการรวมให้' : `✅ รวมแล้ว${res.moved ? ` ย้ายประวัติมา ${res.moved} รายการ` : ''}`, res.kept.length ? 'warning' : 'success') } catch { showToast('รวมไม่สำเร็จ', 'error') }
+    await load()
+  }
+  function render() {
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">👥 รวมลูกค้าซ้ำ</div>
-            <div class="page-subtitle">รวมข้อมูลลูกค้าซ้ำ — ฐานข้อมูลสะอาด CRM แม่นยำ${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="scan-btn">🔍 สแกนหาซ้ำ</button>
-          </div>
-        </div>
-        </section>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
-          ${kpi('👥 กลุ่มที่สงสัยซ้ำ', groups.length, groups.length > 0 ? 'warning' : 'success')}
-          ${kpi('✅ จัดการแล้ว (Session นี้)', resolved, 'success')}
-          ${kpi('📊 ฐานข้อมูลทั้งหมด', dataSource === 'live' ? totalCustomers.toLocaleString() + ' ราย' : '—', 'primary')}
-        </div>
-
-        ${groups.length === 0 ? `
-          <div class="card" style="padding:40px;text-align:center">
-            <div style="font-size:2.5rem;margin-bottom:10px">🎉</div>
-            <div style="font-weight:700">ฐานข้อมูลสะอาด — ไม่พบรายการซ้ำ</div>
-          </div>
-        ` : groups.map(g => `
-          <div class="card" style="padding:14px;margin-bottom:12px;--tone:var(--${g.confidence >= 90 ? 'danger' : g.confidence >= 80 ? 'warning' : 'secondary'})">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-              <div style="font-size:0.78rem">
-                <strong>ความมั่นใจ ${g.confidence}%</strong>
-                <span style="color:var(--text-muted)"> — ${g.reason}</span>
-                
-              </div>
-              <div style="display:flex;gap:6px">
-                <button class="btn btn-xs btn-success merge-btn" data-id="${g.id}">🔗 รวมข้อมูล</button>
-                <button class="btn btn-xs btn-secondary not-dup-btn" data-id="${g.id}">✋ ไม่ซ้ำ</button>
-              </div>
-            </div>
-            <div style="display:grid;grid-template-columns:repeat(${g.records.length},1fr);gap:10px">
-              ${g.records.map((r, i) => `
-                <div style="background:var(--surface-2);padding:10px 12px;border-radius:var(--radius-sm);border:2px solid ${i===0?'var(--primary)':'transparent'}">
-                  ${i===0?'<div style="font-size:0.6rem;font-weight:700;color:var(--primary);margin-bottom:4px">⭐ เรคคอร์ดหลัก (เก่ากว่า + มีดีล)</div>':''}
-                  <div style="font-weight:700;font-size:0.83rem">${escHtml(r.name)}</div>
-                  <div style="font-size:0.7rem;color:var(--text-muted);line-height:1.6">
-                    🆔 ${escHtml(r.id)}<br>
-                    📞 ${callLink(r.phone, '', { icon: '' }) || '—'}<br>
-                    📧 ${r.email ? escHtml(r.email) : '—'}<br>
-                    📅 สร้าง ${r.created ? formatDate(r.created) : '—'}<br>
-                    🤝 ${r.deals} ดีล · 📥 ${escHtml(r.source)}
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    `
-
-    container.querySelectorAll('.merge-btn').forEach(b => b.addEventListener('click', () => onMergeClick(b.dataset.id)))
-    container.querySelectorAll('.not-dup-btn').forEach(b => b.addEventListener('click', () => {
-      const g = groups.find(x => x.id === b.dataset.id)
-      if (g) { groups = groups.filter(x => x.id !== g.id); resolved++; showToast('✋ บันทึกว่าไม่ซ้ำ — จะไม่แจ้งคู่นี้อีก', 'primary'); renderPage() }
-    }))
-    document.getElementById('scan-btn')?.addEventListener('click', () => {
-      openModal({
-        title: '🔍 ผลการสแกนข้อมูลซ้ำ',
-        size: 'sm',
-        body: `
-          <div style="font-size:0.82rem;display:flex;flex-direction:column;gap:10px">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px">
-              <div style="background:var(--surface-2);padding:12px;border-radius:8px;text-align:center">
-                <div style="font-size:1.4rem;font-weight:900;color:var(--primary)">${dataSource === 'live' ? totalCustomers.toLocaleString() : '—'}</div>
-                <div style="font-size:0.68rem;color:var(--text-muted)">เรคคอร์ดทั้งหมด</div>
-              </div>
-              <div style="background:var(--surface-2);padding:12px;border-radius:8px;text-align:center">
-                <div style="font-size:1.4rem;font-weight:900;color:var(--warning)">${groups.length}</div>
-                <div style="font-size:0.68rem;color:var(--text-muted)">กลุ่มที่อาจซ้ำ</div>
-              </div>
-            </div>
-            <div style="padding:10px;background:var(--surface-2);border-radius:8px;font-size:0.74rem;color:var(--text-muted)">
-              ${groups.length === 0 ? '✅ ไม่พบกลุ่มซ้ำจากการสแกนครั้งนี้' : `⚠️ พบ ${groups.length} กลุ่มที่อาจซ้ำ — ดูรายละเอียดด้านล่าง`}<br>
-              ${dataSource === 'demo' ? 'ยังไม่มีลูกค้าในระบบ' : ''}
-            </div>
-          </div>
-        `
-      })
-    })
+        <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">👥 ลูกค้าซ้ำ</div><div class="page-subtitle">รวมแฟ้มที่เป็นคนเดียวกัน ประวัติย้ายตามมาครบ</div></div></div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">${kpi('👥 น่าจะซ้ำ', groups.length + ' กลุ่ม', groups.length ? 'warning' : 'success')}${kpi('📇 ลูกค้าทั้งหมด', total.toLocaleString('en-US'), 'primary')}${kpi('✋ บอกว่าไม่ซ้ำแล้ว', skipped.length, 'primary')}</div>
+        ${groups.slice(0, shown).map((g, i) => { const m = pick(g); return `<div class="card" style="padding:14px 16px;margin-bottom:11px;--tone:var(--${g.why === 'phone' ? 'warning' : 'border'})"><b style="font-size:0.9rem">${WHY[g.why]}</b><div style="font-size:0.8rem;color:var(--text-muted)">แตะเลือกแฟ้มที่จะเก็บไว้</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:8px;margin:10px 0">${g.records.map(c => `<label style="display:flex;gap:10px;padding:11px 12px;border-radius:12px;cursor:pointer;background:var(--surface-2);border:2px solid ${c.id === m.id ? 'var(--primary)' : 'transparent'}"><input type="radio" class="dp-m" name="dp${i}" data-g="${i}" value="${escHtml(c.id)}" ${c.id === m.id ? 'checked' : ''} style="width:18px;height:18px;flex:none;margin-top:2px"><span style="min-width:0;overflow-wrap:anywhere"><b>${escHtml(nameOf(c))}</b>${c.bookingId ? ' <span style="font-size:0.78rem;color:var(--success);font-weight:700">มีใบจอง</span>' : ''}<span style="display:block;font-size:0.82rem;color:var(--text-muted)">${[callLink(c.phone, '', { icon: '' }) || 'ไม่มีเบอร์', c.interestedModel ? escHtml(c.interestedModel) : '', c.assignedTo ? 'ดูแลโดย ' + escHtml(c.assignedTo) : 'ยังไม่มีคนดูแล', c.createdAt ? 'เพิ่ม ' + formatDate(c.createdAt) : ''].filter(Boolean).join(' · ')}</span></span></label>`).join('')}</div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn btn-sm btn-primary dp-g" data-g="${i}">🔗 รวมเป็นแฟ้มเดียว</button><button class="btn btn-sm btn-secondary dp-n" data-g="${i}">✋ คนละคน</button></div></div>` }).join('') || `<div class="card empty-state" style="padding:34px"><div class="empty-icon">${failed ? '⚠️' : '🎉'}</div><div class="empty-title">${failed ? 'โหลดไม่สำเร็จ ลองเปิดหน้านี้ใหม่' : 'ไม่มีลูกค้าซ้ำ'}</div></div>`}
+        ${groups.length > shown ? `<div style="text-align:center"><button class="btn btn-secondary" id="dp-more">ดูเพิ่มอีก ${groups.length - shown} กลุ่ม</button></div>` : ''}
+        ${skipped.length ? `<details style="margin-top:14px"><summary style="cursor:pointer;font-size:0.88rem">กลุ่มที่บอกว่าไม่ใช่คนเดียวกัน ${skipped.length}</summary>${skipped.slice(0, 100).map(n => `<div class="card" style="padding:10px 14px;margin-top:7px;display:flex;gap:10px;align-items:center"><span style="flex:1;min-width:0;font-size:0.86rem;overflow-wrap:anywhere">${escHtml((n.names || []).join(' กับ '))}</span><button class="btn btn-xs btn-secondary dp-u" data-id="${escHtml(n.id)}">ตรวจใหม่</button></div>`).join('')}</details>` : ''}
+      </div>`
+    const on = (s, fn, ev = 'click') => container.querySelectorAll(s).forEach(b => b.addEventListener(ev, () => fn(b)))
+    on('.dp-m', b => { main[groups[b.dataset.g].id] = b.value; render() }, 'change'); on('.dp-g', b => merge(groups[b.dataset.g], b)); on('.dp-n', b => notDup(groups[b.dataset.g])); on('#dp-more', () => { shown += 30; render() })
+    on('.dp-u', async b => { try { await softDelete('not_duplicates', b.dataset.id); await load() } catch { showToast('ไม่สำเร็จ', 'error') } })
   }
-
-  function onMergeClick(groupId) {
-    const g = groups.find(x => x.id === groupId)
-    if (!g) return
-
-
-    // กลุ่มจริง — เปิด modal อธิบายผลก่อน แล้วขอ confirmDialog ยืนยันอีกชั้น (การกระทำที่มีผลถาวรต่อข้อมูลจริง)
-    const winner = g.records[0]
-    const losers = g.records.slice(1)
-    openModal({
-      title: '🔗 รวมข้อมูลลูกค้า',
-      size: 'sm',
-      body: `<div style="font-size:0.82rem;line-height:1.7">
-        <p>จะรวม <strong>${g.records.length} รายการ</strong> เป็น <strong>${escHtml(winner.name)}</strong></p>
-        <p style="color:var(--text-muted);font-size:0.75rem">· ข้อมูลที่ขาดเติมจากรายการซ้ำ เบอร์ที่สองเก็บในหมายเหตุ<br>· ใบจอง นัดโทร ใบเสนอ ทดลองขับ ใบยื่นไฟแนนซ์ และบันทึกต่างๆ ย้ายมาด้วยทั้งหมด<br>· รายการซ้ำอีก ${losers.length} รายการจะถูกลบออก (กู้คืนได้)</p>
-      </div>`,
-      confirmText: '🔗 รวมข้อมูล',
-      async onConfirm() {
-        const ok = await confirmDialog({
-          title: 'ยืนยันการรวมข้อมูล',
-          message: `ต้องการรวม ${g.records.length} รายการเป็น "${winner.name}" จริงหรือไม่? รายการซ้ำจะถูกลบ (กู้คืนได้ภายหลัง)`,
-          confirmText: '🔗 ยืนยันรวม',
-          danger: true,
-        })
-        if (!ok) return false
-        try {
-          const raw = x => ({ ...(x._raw || {}), id: x.id })
-          const res = await mergeCustomerRecords(raw(winner), losers.map(raw))
-          if (res.kept.length) {
-            // ย้ายงานหลักไม่ครบ → เรคคอร์ดนั้นยังอยู่ (ไม่ลบทิ้งพร้อมประวัติ)
-            Object.assign(winner._raw || {}, res.patch)
-            g.records = [winner, ...losers.filter(l => res.kept.some(k => k.id === l.id))]
-            showToast('⚠️ ย้ายประวัติลูกค้าไม่ครบ จึงยังไม่ลบรายการซ้ำ — กดรวมอีกครั้ง หรือให้ผู้จัดการกด', 'warning')
-          } else {
-            groups = groups.filter(x => x.id !== g.id); resolved++
-            showToast(`🔗 รวมข้อมูลเป็น ${winner.name} แล้ว${res.moved ? ` · ย้ายประวัติ ${res.moved} รายการ` : ''}`, 'success')
-          }
-          renderPage()
-        } catch (e) {
-          showToast('รวมข้อมูลไม่สำเร็จ', 'error')
-          return false
-        }
-      }
-    })
-  }
-
-  renderPage()
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  await load()
 }
-
