@@ -83,7 +83,7 @@ import { stripTitle } from '../../../workers/greetName.js'
 
 let readyByModel = new Map() // (v1.0.1425) modelKey → รถพร้อมขายในสต็อก
 // (v1.0.2123) งานขายจริง (ไฟแนนซ์/ใบเสนอ/ทดลองขับ/รถเทิร์น) ปรับคะแนนโอกาสปิด — แคชต่อลูกค้า (ตารางเรียงตามคะแนนเรียกซ้ำบ่อย)
-let salesCtx = null
+let salesCtx = null, salesCtxP = null
 let boostCache = new WeakMap()
 const boostOf = c => { if (!salesCtx || !c) return null; let b = boostCache.get(c); if (!b) { b = salesSignals(c, salesCtx); boostCache.set(c, b) } return b }
 let leadConv = null // (v1.0.1417) อัตราปิดจริงรายช่องทาง คำนวณใหม่ทุกครั้งที่โหลดลูกค้า
@@ -302,7 +302,7 @@ export default async function CustomersPage(container) {
 
   // (v1.0.2123) โหลดงานขายจริงครั้งเดียวต่อการเปิดหน้า → คะแนนโอกาสปิดในตาราง/เรียงตามคะแนน
   salesCtx = null; boostCache = new WeakMap()
-  ;(async () => {
+  salesCtxP = (async () => {
     try {
       const [finApps, quotes, testDrives, tradeIns] = await Promise.all([['finance_applications', 'submittedDate'], ['quotations', 'createdDate'], ['test_drives', 'date'], ['trade_ins', 'date']].map(([col, o]) => listDocs(col, companyScopeFilters(), o, 'desc', 1500).catch(() => undefined)))
       if (container.__routerGen !== myGen) return
@@ -621,6 +621,15 @@ export default async function CustomersPage(container) {
     if (tries < 15) setTimeout(() => clickNextStep(tries + 1), 200)
   }
 
+  // (v1.0.2161) เส้นทางการขาย: ทำอะไรไปแล้ว ขั้นต่อไปคืออะไร (แตะขั้นต่อไปเพื่อทำเลย)
+  // (v1.0.3254) ขั้นที่ข้ามไปโดยไม่มีบันทึก = ขีดสีเทา ไม่ติ๊กเขียว · วาดใหม่เมื่อใบจองโหลดเสร็จ (ดูผลไฟแนนซ์จากใบจอง)
+  function journeyHtml(c, booking) {
+    const j = salesSteps(c, { ...(salesCtx || {}), booking })
+    if (!j.steps.length) return ''
+    return `<div class="wk-journey">${j.steps.map(s => `<div class="wk-js${s.skipped ? ' skipped' : s.done ? ' done' : ''}${j.next?.key === s.key ? ' next' : ''}"${s.skipped && !s.unknown ? ` title="${s.label}: ไม่มีบันทึกในระบบ"` : ''}><span class="wk-js-i">${s.skipped ? '–' : s.done ? '✓' : s.icon}</span><span class="wk-js-l">${s.label}</span>${s.note ? `<span class="wk-js-n">${escHtml(s.note)}</span>` : s.skipped && !s.unknown ? '<span class="wk-js-n">ไม่มีบันทึก</span>' : ''}</div>`).join('')}</div>
+            ${j.next && JOURNEY_GO[j.next.key] ? `<button type="button" class="btn btn-primary btn-sm wk-js-go" data-k="${j.next.key}">➡️ ขั้นต่อไป: ${JOURNEY_GO[j.next.key]}</button>` : ''}`
+  }
+
   async function openDetail(c) {
     pushRecentCustomer(c) // (v1.0.2179) ➕ บนมือถือโชว์ลูกค้าที่เปิดล่าสุด
     const { el, close } = openModal({
@@ -635,12 +644,7 @@ export default async function CustomersPage(container) {
           ${!c.isLost ? '<button type="button" class="wk-q" data-q="wk-td-btn"><span>🚙</span>ลองขับ</button>' : ''}
           <button type="button" class="wk-q" data-q="note"><span>🗒️</span>บันทึก</button>
         </div>
-        ${(() => { // (v1.0.2161) เส้นทางการขาย: ทำอะไรไปแล้ว ขั้นต่อไปคืออะไร (แตะขั้นต่อไปเพื่อทำเลย)
-          const j = salesSteps(c, salesCtx || {})
-          if (!j.steps.length) return ''
-          return `<div class="wk-journey">${j.steps.map(s => `<div class="wk-js${s.done ? ' done' : ''}${j.next?.key === s.key ? ' next' : ''}"><span class="wk-js-i">${s.done ? '✓' : s.icon}</span><span class="wk-js-l">${s.label}</span>${s.note ? `<span class="wk-js-n">${escHtml(s.note)}</span>` : ''}</div>`).join('')}</div>
-            ${j.next && JOURNEY_GO[j.next.key] ? `<button type="button" class="btn btn-primary btn-sm wk-js-go" data-k="${j.next.key}">➡️ ขั้นต่อไป: ${JOURNEY_GO[j.next.key]}</button>` : ''}`
-        })()}
+        <div id="wk-journey-box">${journeyHtml(c)}</div>
         <div class="grid-2" style="gap:24px;align-items:flex-start">
           <div style="display:flex;flex-direction:column;gap:18px">
             <div>
@@ -648,7 +652,7 @@ export default async function CustomersPage(container) {
                 <div class="avatar avatar-xl c360-av" style="background:${avatarColor(c)};color:#fff;font-size:1.4rem">${escHtml(initials(c.firstName, c.lastName))}</div>
                 <div style="min-width:0">
                   <div class="c360-name">${escHtml(fullName(c))}${c.vip ? ' ⭐' : ''}</div>
-                  ${!c.isLost && ['lead', 'pp'].includes(c.stage) ? (sc => `<div title="${escHtml(sc.signals.join('\n'))}" style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">🎯 โอกาสปิดการขาย <b style="color:${sc.score >= 80 ? 'var(--danger)' : sc.score >= 60 ? 'var(--warning)' : 'var(--text-2)'}">${sc.score}%</b></div>`)(heuristicScore(c)) : ''}
+                  ${!c.isLost && !c.bookingId && ['lead', 'pp'].includes(c.stage) ? (sc => `<div title="${escHtml(sc.signals.join('\n'))}" style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">🎯 โอกาสปิดการขาย <b style="color:${sc.score >= 80 ? 'var(--danger)' : sc.score >= 60 ? 'var(--warning)' : 'var(--text-2)'}">${sc.score}%</b></div>`)(heuristicScore(c)) : ''}
                   <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
                     <span class="badge badge-${STAGE[c.stage]?.badge || 'secondary'}">${STAGE[c.stage]?.label || escHtml(c.stage)}</span>
                     ${!c.isLost && ['lead', 'pp'].includes(c.stage)
@@ -1077,7 +1081,8 @@ export default async function CustomersPage(container) {
         if (c.budget && match?.price) overBudget = c.budget < match.price * 0.9
       }
     } catch {}
-    const rec = getFollowUpRecommendation(c, commLogs, { stockAvailable, overBudget })
+    const booking = c.bookingId ? await readDoc('bookings', c.bookingId).catch(() => null) : null // (v1.0.3254) จองแล้ว → แนะนำตามใบจอง
+    const rec = getFollowUpRecommendation(c, commLogs, { stockAvailable, overBudget, booking })
     const callHint = customerCallHint(commLogs) // (v1.0.1448) ลูกค้าคนนี้เคยรับสายช่วงไหน
     const u = URGENCY[rec.urgency] || URGENCY.low
     if (!document.getElementById('wk-followup-panel')) return
@@ -1225,6 +1230,12 @@ export default async function CustomersPage(container) {
       if (jl) prepHtml = `<div style="font-size:0.78rem;margin-top:6px;overflow-wrap:anywhere;color:var(--text-2)">${escHtml(jl)}</div>` + prepHtml
     } catch { prepHtml = '' }
     if (!document.getElementById('wk-booking-panel')) return
+    // (v1.0.3254) นัดส่งมอบที่เลยวันต้องเห็นทันที และเลื่อนได้จากแฟ้มลูกค้าเลย ไม่ต้องสลับไปหน้าใบจอง
+    const dlvDay = /^\d{4}-\d{2}-\d{2}/.test(String(booking.deliveryDate || '')) ? String(booking.deliveryDate).slice(0, 10) : ''
+    const dlvOpen = !['ส่งมอบแล้ว', 'ถอนจอง', 'ยกเลิก'].includes(booking.status)
+    const dlvLate = dlvOpen && dlvDay && dlvDay < todayBangkok() ? Math.round((Date.parse(todayBangkok()) - Date.parse(dlvDay)) / 864e5) : 0
+    const drawJourney = () => { const jb = document.getElementById('wk-journey-box'); if (jb && document.getElementById('wk-booking-panel') === el) jb.innerHTML = journeyHtml(c, booking) }
+    drawJourney(); if (!salesCtx) salesCtxP?.then(drawJourney)
     const blockerBadge = diag.blockerType === 'none' ? 'success' : diag.blockerType === 'finance_rejected' ? 'danger' : 'warning'
     el.innerHTML = `
       <div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🚗</span> ใบจองที่เชื่อมโยง</div>
@@ -1236,7 +1247,8 @@ export default async function CustomersPage(container) {
         ${detail('รุ่นรถ', escHtml(carOf(booking, true) || '-'))}
         ${detail('สถานะ', escHtml(booking.status || '-'))}
         ${detail('ไฟแนนซ์', escHtml(booking.finStatus || '-'))}
-        ${detail('นัดส่งมอบ', formatDate(booking.deliveryDate))}
+        ${detail('นัดส่งมอบ', `${booking.deliveryDate ? formatDate(booking.deliveryDate) + (booking.deliveryTime ? ' ' + escHtml(booking.deliveryTime) + ' น.' : '') : 'ยังไม่นัด'}${dlvLate > 0 ? ` <b style="color:var(--danger)">เลยมา ${dlvLate} วัน</b>` : ''}`)}
+        ${dlvOpen ? `<div class="wk-dlv"><input type="date" class="input" id="wk-dlv-date" aria-label="วันนัดส่งมอบใหม่" min="${todayBangkok()}" value="${dlvLate > 0 ? '' : escHtml(dlvDay)}"><button type="button" class="btn ${dlvLate > 0 ? 'btn-primary' : 'btn-secondary'} btn-sm" id="wk-dlv-save">📅 ${dlvDay ? 'เลื่อนนัดส่งมอบ' : 'นัดส่งมอบ'}</button></div>` : ''}
         ${booking.deliveryWish?.date && !booking.deliveryDate ? detail('ลูกค้าเลือกรับรถ', `<b>${escHtml(formatDate(booking.deliveryWish.date))}${booking.deliveryWish.time ? ' ' + escHtml(booking.deliveryWish.time) : ''}</b> · รอโทรยืนยัน`) : ''}
         ${Number(booking.rated?.score) >= 1 ? detail('คะแนนหลังรับรถ', `<span style="color:var(--warning)">${'★'.repeat(Math.min(5, Number(booking.rated.score)))}${'☆'.repeat(5 - Math.min(5, Number(booking.rated.score)))}</span> ${Number(booking.rated.score)}/5${booking.rated.comment ? ' · "' + escHtml(String(booking.rated.comment).slice(0, 200)) + '"' : ''}`) : ''}
         ${Number(booking.shareViews) > 0 ? `<div class="wk-track-viewed" style="font-size:0.75rem;color:var(--primary);margin-top:4px">📦 ลูกค้าเปิดลิงก์ติดตามรถ ${Number(booking.shareViews)} ครั้ง${booking.trackCallAt ? ' · ขอให้โทรกลับ ' + escHtml(formatDate(booking.trackCallAt)) : ''}${booking.trackAsk?.text ? ' · ❓ ถาม: "' + escHtml(String(booking.trackAsk.text).slice(0, 200)) + '"' : ''}</div>` : ''}
@@ -1251,6 +1263,17 @@ export default async function CustomersPage(container) {
         <button class="btn btn-secondary btn-sm" id="wk-view-booking" style="margin-top:10px;width:100%;justify-content:center">🔗 เปิดใบจองนี้</button>
       </div>
     `
+    document.getElementById('wk-dlv-save')?.addEventListener('click', async e => {
+      const d = document.getElementById('wk-dlv-date')?.value || ''
+      if (!d || d < todayBangkok()) { showToast('เลือกวันนัดส่งมอบ ตั้งแต่วันนี้เป็นต้นไป', 'warning'); return }
+      if (d === dlvDay) { showToast('วันเดิมอยู่แล้ว เลือกวันใหม่ก่อน', 'warning'); return }
+      e.currentTarget.disabled = true
+      try {
+        await updateDocData('bookings', c.bookingId, { deliveryDate: d, updatedAt: new Date().toISOString() })
+        showToast(`📅 นัดส่งมอบ ${formatDate(d)} แล้ว — อย่าลืมแจ้งลูกค้า`, 'success')
+        refreshBookingPanel(c); refreshFollowup(c)
+      } catch { const b = document.getElementById('wk-dlv-save'); if (b) b.disabled = false; showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
+    })
     document.getElementById('wk-view-booking')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/bookings?id=' + encodeURIComponent(c.bookingId)) })
     document.getElementById('wk-followup-link')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/followup') })
     document.getElementById('wk-winback-link')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/winback') })

@@ -139,7 +139,7 @@ export function customerBrief({ customer: c, followups = [], booking = null, tod
     else if (c.temperature === 'hot') tip = 'ลูกค้า HOT — ชวนลองขับหรือเสนอเงื่อนไขปิดการขาย'
   }
   // (v1.0.2162) เส้นทางการขายบรรทัดเดียว (ลีด/Prospect) — ข้อมูลเดียวกับรายละเอียดลูกค้า
-  if (!c.isLost && ['lead', 'pp'].includes(c.stage || 'lead') && (drives || quotes || finApp)) lines.push(journeyText(c, { testDrives: drives || [], quotes: quotes || [], finApps: finApp ? [finApp] : [] }))
+  if (!c.isLost && ['lead', 'pp'].includes(c.stage || 'lead') && (drives || quotes || finApp)) lines.push(journeyText(c, { testDrives: drives || [], quotes: quotes || [], finApps: finApp ? [finApp] : [], booking }))
   if (tip) lines.push('💡 ' + tip)
   return lines.join('\n')
 }
