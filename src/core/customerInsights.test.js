@@ -158,17 +158,33 @@ describe('getFollowUpRecommendation', () => {
     expect(r.urgency).toBe('medium')
   })
 
-  // Documents actual current behavior: the overBudget branch unconditionally sets
-  // urgency to 'medium', even when the customer was already 'high' from temperature/
-  // idle-days — a hot lead who is also over-budget gets *downgraded* to medium. This
-  // may or may not be intentional; flagged separately rather than silently changed here.
-  it('currently downgrades an already-high-urgency customer to medium when also over-budget', () => {
-    const r = getFollowUpRecommendation(
-      { stage: 'pp', temperature: 'hot', createdAt: daysAgoIso(1) },
-      [],
-      { overBudget: true }
-    )
-    expect(r.urgency).toBe('medium')
+  it('keeps a hot customer at high urgency when also over-budget', () => {
+    const r = getFollowUpRecommendation({ stage: 'pp', temperature: 'hot', createdAt: daysAgoIso(1) }, [], { overBudget: true })
+    expect(r.urgency).toBe('high')
+  })
+
+  // (v1.0.3254) สถานะลูกค้ายังเป็น pp แต่มีใบจองแล้ว
+  it('ลูกค้าที่จองแล้วไม่ถูกชวนให้จองหรือเร่งปิดการขายอีก', () => {
+    const c = { stage: 'pp', bookingId: 'b1', interestedModel: 'S05', createdAt: daysAgoIso(1) }
+    for (const booking of [null, { status: 'รอรถ' }]) {
+      const r = getFollowUpRecommendation(c, [], { stockAvailable: true, overBudget: true, booking })
+      expect(r.recommendation).not.toMatch(/ยังไม่จอง|เร่งปิดการขาย|งบประมาณ/)
+      expect(r.diagnosedProblem).toBeNull()
+    }
+    expect(getFollowUpRecommendation(c, [], { booking: { status: 'รอรถ' } }).recommendation).toContain('รอรถเข้าสต็อก')
+  })
+
+  it('เลยวันนัดส่งมอบ หรือไฟแนนซ์ไม่ผ่าน = เร่งด่วน', () => {
+    const c = { stage: 'pp', bookingId: 'b1', createdAt: daysAgoIso(1) }
+    const late = getFollowUpRecommendation(c, [], { booking: { status: 'รอส่งมอบ', deliveryDate: '2020-01-01' } })
+    expect(late).toMatchObject({ urgency: 'high', diagnosedProblem: 'เลยวันนัดส่งมอบ' })
+    expect(late.recommendation).toMatch(/^เลยวันนัดส่งมอบ/)
+    expect(getFollowUpRecommendation(c, [], { booking: { finStatus: 'ไม่ผ่าน' } })).toMatchObject({ urgency: 'high', diagnosedProblem: 'ไฟแนนซ์ไม่ผ่าน' })
+  })
+
+  it('ใบจองถูกถอนแล้ว = กลับไปแนะนำแบบยังไม่จอง', () => {
+    const r = getFollowUpRecommendation({ stage: 'pp', bookingId: 'b1', createdAt: daysAgoIso(1) }, [], { overBudget: true, booking: { status: 'ถอนจอง' } })
+    expect(r.diagnosedProblem).toBe('งบประมาณไม่พอ')
   })
 })
 

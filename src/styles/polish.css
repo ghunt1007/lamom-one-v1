@@ -656,3 +656,8 @@ html:not([data-mode="light"]) :is(.ch-chip.on, .field-chip.chip-selected, .tt-bt
 
 /* (v1.0.3009) รายได้เซลส์บนมือถือ (การ์ด): ช่องเป้าอยู่บรรทัดเดียวกับป้าย "เป้า" */
 @media (max-width: 640px) { table.tbl-cards td.si-goal { display: flex !important; align-items: center; gap: 6px; } table.tbl-cards td.si-goal > div { justify-content: flex-start !important; } }
+
+/* (v1.0.3254) ขั้นที่จองข้ามไปโดยไม่มีบันทึก + เลื่อนนัดส่งมอบในแฟ้มลูกค้า */
+.wk-js.skipped .wk-js-i { background: var(--surface-3); color: var(--text-muted); }
+.wk-dlv { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.wk-dlv .input { flex: 1 1 140px; min-width: 0; }

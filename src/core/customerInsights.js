@@ -6,6 +6,8 @@
  * Callers fetch data (comm_logs, vehicles, bookings) themselves and pass it in here.
  */
 
+import { todayBangkok } from '../utils/format.js'
+
 export function daysSince(dateStr) {
   if (!dateStr) return null
   const d = new Date(dateStr)
@@ -60,6 +62,16 @@ export function getFollowUpRecommendation(customer, commLogs = [], opts = {}) {
     return { urgency: 'low', recommendation: STAGE_ADVICE.delivered, diagnosedProblem: null }
   }
 
+  // (v1.0.3254) มีใบจองที่ยังเดินอยู่ = จองแล้ว แม้สถานะลูกค้ายังค้างที่ Prospect — แนะนำตามใบจอง ไม่ใช่ชวนให้จองซ้ำ
+  const booking = opts.booking || null
+  const booked = !!customer.bookingId && !['ถอนจอง', 'ยกเลิก'].includes(booking?.status)
+  if (booked && booking?.status === 'ส่งมอบแล้ว') {
+    const diag = getBookingDiagnosis(booking)
+    const fresh = diag.suggestedAction !== '-'
+    return { urgency: fresh ? 'high' : 'low', recommendation: fresh ? `${diag.message} — ${diag.suggestedAction}` : STAGE_ADVICE.delivered, diagnosedProblem: null }
+  }
+  const stage = booked ? 'booking' : (customer.stage || 'lead')
+
   const lastLog = commLogs && commLogs[0]
   const lastContactDate = lastLog?.createdAt || customer.stageChangedAt || customer.createdAt
   const idleDays = daysSince(lastContactDate)
@@ -72,8 +84,20 @@ export function getFollowUpRecommendation(customer, commLogs = [], opts = {}) {
   else if (idleDays != null && idleDays >= 3 && urgency === 'low') urgency = 'medium'
 
   // Lead ที่มีเบอร์/LINE แล้ว (เช่น นำเข้าจาก Sheet) ไม่ควรถูกบอกว่า "ยังไม่ได้เบอร์"
-  const leadWithContact = (customer.stage || 'lead') === 'lead' && !!(customer.phone || customer.lineId)
-  const parts = [leadWithContact ? LEAD_WITH_CONTACT_ADVICE : (STAGE_ADVICE[customer.stage] || STAGE_ADVICE.lead)]
+  const leadWithContact = stage === 'lead' && !!(customer.phone || customer.lineId)
+  const parts = [leadWithContact ? LEAD_WITH_CONTACT_ADVICE : (STAGE_ADVICE[stage] || STAGE_ADVICE.lead)]
+  let diagnosedProblem = null
+  if (booked && booking) {
+    const diag = getBookingDiagnosis(booking)
+    parts[0] = [diag.message, diag.suggestedAction].filter(t => t && t !== '-').join(' — ')
+    if (diag.blockerType === 'finance_rejected') { urgency = 'high'; diagnosedProblem = 'ไฟแนนซ์ไม่ผ่าน' }
+    const due = String(booking.deliveryDate || '').slice(0, 10)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(due) && due < todayBangkok()) {
+      parts.unshift('เลยวันนัดส่งมอบแล้ว โทรแจ้งลูกค้าและนัดวันใหม่')
+      urgency = 'high'
+      diagnosedProblem = diagnosedProblem || 'เลยวันนัดส่งมอบ'
+    }
+  }
   if (idleDays != null) {
     if (idleDays === 0) parts.push('ติดต่อล่าสุดวันนี้')
     else parts.push(`ไม่ได้ติดต่อมา ${idleDays} วันแล้ว`)
@@ -83,19 +107,19 @@ export function getFollowUpRecommendation(customer, commLogs = [], opts = {}) {
     if (urgency === 'low') urgency = 'medium'
   }
 
-  let diagnosedProblem = null
-  if (opts.stockAvailable === false && customer.interestedModel) {
+  // สต็อกกับงบเป็นเรื่องก่อนจอง — จองแล้วไม่ต้องเตือน
+  if (!booked && opts.stockAvailable === false && customer.interestedModel) {
     parts.push(`รุ่นที่สนใจ (${customer.interestedModel}) ไม่มีในสต็อกตอนนี้ — แจ้งลูกค้าและเสนอรุ่นทดแทนหรือรอรอบถัดไป`)
     diagnosedProblem = 'รถไม่มีสต็อก'
     if (urgency === 'low') urgency = 'medium'
-  } else if (opts.stockAvailable === true && customer.interestedModel && (customer.stage === 'pp')) {
+  } else if (!booked && opts.stockAvailable === true && customer.interestedModel && stage === 'pp') {
     parts.push(`รุ่นที่สนใจ (${customer.interestedModel}) มีในสต็อกพร้อมขาย — เร่งปิดการขายได้เลย`)
   }
 
-  if (opts.overBudget) {
+  if (!booked && opts.overBudget) {
     parts.push('งบประมาณของลูกค้าต่ำกว่าราคารถที่สนใจ — เสนอโปรโมชั่น/ตัวเลือกไฟแนนซ์ หรือแนะนำรุ่นย่อยที่ราคาถูกกว่า')
     diagnosedProblem = diagnosedProblem || 'งบประมาณไม่พอ'
-    urgency = 'medium'
+    if (urgency === 'low') urgency = 'medium'
   }
 
   return { urgency, recommendation: parts.join(' · '), diagnosedProblem }

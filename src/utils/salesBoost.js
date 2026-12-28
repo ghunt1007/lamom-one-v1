@@ -67,12 +67,18 @@ export function salesSteps(c, ctx = {}) {
   const tdDone = td.some(t => ['done', 'completed'].includes(t.status))
   const tdSet = td.some(t => ['scheduled', 'confirmed'].includes(t.status))
   const qAcc = qs.some(q => q.status === 'accepted')
+  // (v1.0.3254) จองแล้ว = ผ่านขั้นก่อนหน้ามาแล้ว (ไม่ชวนย้อนทำ) แต่ถ้าไม่มีบันทึกจริง ต้องไม่ติ๊กว่าทำแล้ว → skipped
+  // ไฟแนนซ์ดูจากใบจองด้วย (ctx.booking.finStatus จาก Sheet) เพราะส่วนใหญ่ไม่ได้ยื่นผ่านแอป
+  const bf = String(ctx.booking?.finStatus || '').trim()
+  const isCash = cash || bf === 'ซื้อสด'
+  const finOk = fin?.status === 'approved' || bf === 'ผ่าน'
+  const pass = (ok, known = true) => ({ done: ok || booked, ...(booked && !ok ? { skipped: true, ...(known ? {} : { unknown: true }) } : {}) }) // unknown = ข้อมูลยังโหลดไม่เสร็จ ห้ามบอกว่าไม่มีบันทึก
   const FIN_TH = { draft: 'เตรียมยื่น', submitted: 'ยื่นแล้ว รอผล', pending: 'รอผล', approved: 'อนุมัติแล้ว', rejected: 'ไม่ผ่าน' }
   const steps = [
     { key: 'contact', icon: '📞', label: 'ติดต่อ', done: !!c.lastContactAt || stage !== 'lead' || booked },
-    { key: 'td', icon: '🚙', label: 'ลองขับ', done: tdDone || booked, note: tdSet && !tdDone ? 'นัดไว้แล้ว' : '' },
-    { key: 'quote', icon: '📄', label: 'ใบเสนอ', done: qs.length > 0 || booked, note: qAcc ? 'ตกลงแล้ว' : qs.length ? 'ส่งแล้ว' : '' },
-    { key: 'fin', icon: '🏦', label: cash ? 'เงินสด' : 'ไฟแนนซ์', done: cash || fin?.status === 'approved' || booked, note: cash ? '' : fin ? FIN_TH[fin.status] || '' : '' },
+    { key: 'td', icon: '🚙', label: 'ลองขับ', ...pass(tdDone, !!ctx.testDrives), note: tdSet && !tdDone ? 'นัดไว้แล้ว' : '' },
+    { key: 'quote', icon: '📄', label: 'ใบเสนอ', ...pass(qs.length > 0, !!ctx.quotes), note: qAcc ? 'ตกลงแล้ว' : qs.length ? 'ส่งแล้ว' : '' },
+    { key: 'fin', icon: '🏦', label: isCash ? 'เงินสด' : 'ไฟแนนซ์', ...pass(isCash || finOk, !!ctx.finApps && !!ctx.booking), note: isCash ? '' : bf || (fin ? FIN_TH[fin.status] || '' : '') },
     { key: 'book', icon: '📝', label: 'จอง', done: booked },
     { key: 'deliver', icon: '🎉', label: 'ส่งมอบ', done: delivered },
   ]
@@ -80,8 +86,9 @@ export function salesSteps(c, ctx = {}) {
   return { steps, next }
 }
 
+// (v1.0.3254) – = จองไปแล้วโดยไม่มีบันทึกขั้นนั้นในระบบ
 // (v1.0.2162) "🧭 ✓ติดต่อ → ✓ลองขับ → ○ใบเสนอ → …" (ขั้นต่อไปตัวหนาด้วย ▶)
 export function journeyText(c, ctx) {
   const j = salesSteps(c, ctx)
-  return '🧭 ' + j.steps.map(s => (s.done ? '✓' : j.next?.key === s.key ? '▶' : '○') + s.label).join(' → ')
+  return '🧭 ' + j.steps.map(s => (s.skipped ? '–' : s.done ? '✓' : j.next?.key === s.key ? '▶' : '○') + s.label).join(' → ')
 }

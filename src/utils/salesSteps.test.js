@@ -31,3 +31,21 @@ describe('v1.0.2162 journeyText', () => {
       .toBe('🧭 ✓ติดต่อ → ▶ลองขับ → ✓ใบเสนอ → ○ไฟแนนซ์ → ○จอง → ○ส่งมอบ')
   })
 })
+describe('v1.0.3254 จองข้ามขั้น ไม่ติ๊กสิ่งที่ไม่มีบันทึก', () => {
+  const c = { id: 'c1', firstName: 'มาลี', stage: 'pp', bookingId: 'b1', lastContactAt: '2026-12-01' }
+  const of = ctx => Object.fromEntries(salesSteps(c, ctx).steps.map(s => [s.key, s]))
+  const empty = { testDrives: [], quotes: [], finApps: [] }
+  it('ไม่มีบันทึก = skipped แต่ขั้นต่อไปยังเป็นส่งมอบ', () => {
+    const s = of({ ...empty, booking: { finStatus: '' } })
+    expect([s.td.skipped, s.quote.skipped, s.fin.skipped, s.book.skipped]).toEqual([true, true, true, undefined])
+    expect(s.td.unknown).toBeUndefined()
+    expect(salesSteps(c, empty).next.key).toBe('deliver')
+  })
+  it('ดูผลไฟแนนซ์จากใบจอง: ผ่าน = ติ๊ก · ไม่ผ่าน = ไม่ติ๊กและบอกผล · ซื้อสด = เงินสด', () => {
+    expect(of({ ...empty, booking: { finStatus: 'ผ่าน' } }).fin.skipped).toBeUndefined()
+    const bad = of({ ...empty, booking: { finStatus: 'ไม่ผ่าน' } }).fin
+    expect([bad.skipped, bad.note]).toEqual([true, 'ไม่ผ่าน'])
+    expect(of({ ...empty, booking: { finStatus: 'ซื้อสด' } }).fin.label).toBe('เงินสด')
+  })
+  it('ข้อมูลยังไม่โหลด = unknown ไม่กล่าวหาว่าไม่มีบันทึก', () => expect(of({}).quote.unknown).toBe(true))
+})

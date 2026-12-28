@@ -39,7 +39,7 @@ export function callTalk(c, ctx) {
   const sig = salesSignals(c, ctx).signals
   if (!j.steps.length) return null
   return {
-    journey: j.steps.map(s => (s.done ? '✓' : j.next?.key === s.key ? '▶' : '○') + s.label).join(' → '),
+    journey: j.steps.map(s => (s.skipped ? '–' : s.done ? '✓' : j.next?.key === s.key ? '▶' : '○') + s.label).join(' → '),
     next: j.next ? { key: j.next.key, label: j.next.label, talk: NEXT_TALK[j.next.key] || '' } : null,
     signals: sig,
   }
