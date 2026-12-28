@@ -82,7 +82,7 @@ export const LINKED_VIEWS = [
   [{ path: '/comms/broadcast', label: '📢 ส่งกลุ่ม' }, { path: '/comms/sms', label: '📱 SMS' }, { path: '/comms/templates', label: '📋 ข้อความสำเร็จรูป' }],
   [{ path: '/comms/calls', label: '📞 การโทร' }, { path: '/comms/meetings', label: '👥 ประชุม' }],
   [{ path: '/insurance', label: '📄 กรมธรรม์' }, { path: '/insurance/renewal', label: '🔄 ต่ออายุ' }, { path: '/insurance/claims', label: '🛠 เคลม' }, { path: '/insurance/ncb', label: '🏅 ประวัติดี' }, { path: '/insurance/compare', label: '⚖️ เทียบประกัน' }],
-  [{ path: '/gamification/leaderboard', label: '🏆 อันดับ' }, { path: '/gamification/missions', label: '📅 ภารกิจประจำวัน' }, { path: '/gamification/challenges', label: '🎯 ภารกิจท้าทาย' }, { path: '/gamification/badges', label: '🏅 เหรียญ' }, { path: '/gamification/rewards', label: '🎁 แลกรางวัล' }],
+  [{ path: '/gamification', label: '🏆 แต้มและอันดับ' }, { path: '/gamification/challenges', label: '🎯 ภารกิจท้าทาย' }, { path: '/gamification/rewards', label: '🎁 แลกรางวัล' }],
   [{ path: '/documents/library', label: '🗂 คลังเอกสาร' }, { path: '/documents/contracts', label: '📜 สัญญา' }, { path: '/documents/templates', label: '📑 แม่แบบ' }],
   [{ path: '/documents/form-builder', label: '📝 สร้างแบบฟอร์ม' }, { path: '/documents/checklist', label: '✅ เช็กลิสต์' }],
 ]

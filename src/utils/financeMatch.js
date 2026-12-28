@@ -47,7 +47,7 @@ export function scoreFinanceMatch(customerProfile, bankInfo) {
   // Approval rate ของธนาคาร (ยิ่งสูงยิ่งน่าลอง)
   const approval = Number(bankInfo?.approval) || 0
   score += Math.round((approval / 100) * 20)
-  if (approval >= 80) reasons.push(`Approval Rate สูง (${approval}%)`)
+  if (approval >= 80) reasons.push(`ผ่านบ่อย ${approval}%${bankInfo?.realRate ? ` (ผลจริงของร้าน ${bankInfo.decided} เคส)` : ''}`)
 
   // เงินดาวน์ที่ลูกค้าตั้งใจจะลง เทียบกับเงินดาวน์ขั้นต่ำของธนาคาร
   const minDown = Number(bankInfo?.minDown) || 0

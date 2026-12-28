@@ -1109,6 +1109,8 @@ export function noBookSellerAnswer({ sellers = [], customers = [], bookings = []
 
 // สรุปไฟแนนซ์ 6 เดือนล่าสุด: ยื่นกี่ใบ ผ่าน/ไม่ผ่าน/รอผล ต่อบริษัท
 const FIN_WAIT = ['รอผลไฟแนนซ์', 'จัดไฟแนนซ์ก่อนจอง']
+/** ไฟแนนซ์ผ่านแล้ว (จากใบจอง) */
+export const finPassed = b => (b.finStatus === 'ผ่าน' || b.finStatus === 'รอเซ็นสัญญา' || b.finStatus === 'รอเซ็นต์' || (!FIN_WAIT.includes(b.status) && !CANCEL.test(b.status || '') && b.status !== 'รอรถ' && b.finStatus !== 'รอผล' && b.finStatus !== 'รอส่ง' && b.finStatus !== 'รอโยกหัว'))
 export function finBankAnswer(bookings, { today, months = 6, speed = false }) {
   const from = addDays(today, -Math.round(months * 30.5))
   const m = new Map()
@@ -1121,7 +1123,7 @@ export function finBankAnswer(bookings, { today, months = 6, speed = false }) {
     const sd = String(b.submitDate || '').slice(0, 10), ad = String(b.approveDate || '').slice(0, 10)
     if (/^\d{4}-\d{2}-\d{2}$/.test(sd) && /^\d{4}-\d{2}-\d{2}$/.test(ad) && ad >= sd) r.gaps.push(Math.round((Date.parse(ad) - Date.parse(sd)) / 86400000))
     if (b.finStatus === 'ไม่ผ่าน') r.fail++
-    else if (b.finStatus === 'ผ่าน' || b.finStatus === 'รอเซ็นสัญญา' || b.finStatus === 'รอเซ็นต์' || (!FIN_WAIT.includes(b.status) && !CANCEL.test(b.status || '') && b.status !== 'รอรถ' && b.finStatus !== 'รอผล' && b.finStatus !== 'รอส่ง' && b.finStatus !== 'รอโยกหัว')) r.pass++
+    else if (finPassed(b)) r.pass++
     else r.wait++
     m.set(co, r)
   })

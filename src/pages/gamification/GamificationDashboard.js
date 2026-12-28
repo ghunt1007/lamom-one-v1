@@ -1,386 +1,61 @@
+/**
+ * แต้ม ภารกิจ และอันดับ — หน้าเดียว นับจากงานจริงของแต่ละคน
+ * Route: /gamification (รวมหน้าอันดับ เหรียญ และภารกิจประจำวันเดิม)
+ */
 import { showToast, getState } from '../../core/store.js'
-import { todayBangkok, formatDate } from '../../utils/format.js'
-import { getCommissionData, listDocs, updateDocData, createDoc, listLive } from '../../core/db.js'
-import { getCurrentUser, getMyTotalPoints, getRealLeaderboard, computeMyBadges } from './gamificationData.js'
-import { escHtml as esc } from '../../utils/escape.js'
+import { todayBangkok } from '../../utils/format.js'
+import { listDocs, listLive, getSalesData, claimMission } from '../../core/db.js'
+import { getCurrentUser, computeMyBadges } from './gamificationData.js'
 import { escHtml } from '../../utils/escape.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { MEASURES, levelOf, missionRows, streakOf, rankBoard } from '../../utils/gameBoard.js'
 
-const LEVELS = [
-  { min:0,    max:999,   name:'🌱 Rookie',     color:'primary' },
-  { min:1000, max:2999,  name:'⭐ Rising Star', color:'accent'  },
-  { min:3000, max:5999,  name:'🚀 Pro Seller',  color:'primary' },
-  { min:6000, max:9999,  name:'💎 Diamond',     color:'accent'  },
-  { min:10000,max:99999, name:'🏆 Legend',      color:'warning' },
-]
-
-const LAMI_STAGES = [
-  { level:1, name:'🥚 ไข่', xp:0, desc:'LAMI ยังอยู่ในไข่... รอการฟักออกมา' },
-  { level:2, name:'🐣 ลูกไก่', xp:1000, desc:'LAMI เพิ่งฟักออกมา กำลังเรียนรู้โลก' },
-  { level:3, name:'🐥 ลูกนก', xp:3000, desc:'LAMI เติบโตขึ้นมาก ช่วยงานได้เยอะขึ้น' },
-  { level:4, name:'🤖 Robot LAMI', xp:6000, desc:'LAMI กลายเป็น AI เต็มตัว พร้อมช่วยทุกอย่าง' },
-  { level:5, name:'🦄 Super LAMI', xp:10000, desc:'LAMI บรรลุพลังสูงสุด ฉลาดเกินคน!' },
-]
-
-const MOODS = [
-  { emoji:'😊', label:'ดีมาก', value:5, color:'success' },
-  { emoji:'🙂', label:'ดี', value:4, color:'accent' },
-  { emoji:'😐', label:'ปกติ', value:3, color:'primary' },
-  { emoji:'😔', label:'เหนื่อย', value:2, color:'warning' },
-  { emoji:'😫', label:'แย่มาก', value:1, color:'danger' },
-]
-
-function getLevel(xp) { return LEVELS.filter(l => xp >= l.min).pop() || LEVELS[0] }
-function getLamiStage(xp) { return LAMI_STAGES.filter(s => xp >= s.xp).pop() || LAMI_STAGES[0] }
+const nf = n => Number(n || 0).toLocaleString('en-US')
+const PERIODS = { month: 'เดือนนี้', year: 'ปีนี้', all: 'ทั้งหมด' }
 
 export default async function GamificationDashboard(container) {
-  const myGen = container.__routerGen
-  const { name: myName } = getCurrentUser()
-  const myUid = (getState('user') || {}).uid || ''
-  const myDept = (getState('user') || {}).role || '—'
-  let xp = 0 // แต้มรวมจริงจาก staff_points ledger (awardGamePoints ใน core/db.js) — โหลดด้านล่าง
-  // Mood — ใช้ collection 'mood_responses' เดียวกับ hr/MoodSurvey.js (เดิมเก็บ localStorage แยกเครื่อง
-  // ทำให้ HR มองไม่เห็นเลย ทั้งที่ตัวหน้าเขียนไว้ตรงๆว่า "ติดตาม Wellbeing ของทีม") ไม่ปลอมอีกต่อไป
-  let todayMood = null
-  let moodLog = []
-  let missions = [] // จาก collection 'daily_missions' จริง (period: 'daily')
-  let myBadges = [] // จาก computeMyBadges() — unlock จริงตามสถิติผู้ใช้
-  let activeTab = 'me'
-  let liveLeaderboard = null
-
-  // โหลดแต้มรวมจริง + ภารกิจวันนี้ + badge ของฉัน + mood ของฉัน (ขนาน)
-  try {
-    const [totalPoints, dailyMissionsAll, badges, myMoods] = await Promise.all([
-      getMyTotalPoints(),
-      listLive('daily_missions', [], 'title', 'asc', 500).catch(() => []),
-      computeMyBadges().catch(() => []),
-      listDocs('mood_responses', [['uid', '==', myUid]], 'date', 'desc', 30).catch(() => []),
-    ])
-    if (container.__routerGen !== myGen) return
-    xp = totalPoints || 0
-    missions = dailyMissionsAll.filter(m => m.period === 'daily')
-    myBadges = badges
-    moodLog = myMoods.map(m => ({ date: m.date, value: m.score }))
-    const today = todayBangkok()
-    const todayEntry = moodLog.find(m => m.date === today)
-    todayMood = todayEntry ? today + ':' + todayEntry.value : null
-  } catch {}
-
-  // เรียงลำดับ leaderboard จากแต้มจริง (gamification_events / staff_points) — ถ้าว่างจริงๆ ค่อย fallback ไป commission/demo
-  try {
-    const real = await getRealLeaderboard()
-    if (container.__routerGen !== myGen) return
-    if (real.length) {
-      liveLeaderboard = real.slice(0, 10).map((p, i) => ({
-        name: p.name,
-        xp: p.points,
-        sales: p.salesUnits,
-        avatar: (p.name || '?').charAt(0),
-        color: ['primary','accent','success','warning','danger'][i % 5],
-      }))
-    } else {
-      const coms = await getCommissionData()
-      if (container.__routerGen !== myGen) return
-      if (coms.length) {
-        const byName = {}
-        coms.forEach(c => {
-          if (!byName[c.salesName]) byName[c.salesName] = { name: c.salesName, sales: 0, income: 0 }
-          byName[c.salesName].sales += c.carsSold
-          byName[c.salesName].income += c.incomeTotal
-        })
-        liveLeaderboard = Object.values(byName)
-          .filter(p => p.name)
-          .sort((a, b) => b.sales - a.sales)
-          .slice(0, 10)
-          .map((p, i) => ({
-            name: p.name,
-            xp: 500 + p.sales * 400 + Math.round(p.income / 1000),
-            sales: p.sales,
-            avatar: (p.name || '?').charAt(0),
-            color: ['primary','accent','success','warning','danger'][i % 5],
-          }))
-      }
-    }
-  } catch {}
-
-  async function saveMood(v) {
-    const today = todayBangkok()
-    try {
-      await createDoc('mood_responses', { staff: myName, uid: myUid, dept: myDept, date: today, score: v, note: '' })
-    } catch { showToast('บันทึกอารมณ์ไม่สำเร็จ', 'error'); return }
-    moodLog = [{ date: today, value: v }, ...moodLog.filter(m => m.date !== today)].slice(0, 30)
-    todayMood = today + ':' + v
+  const myGen = container.__routerGen, today = todayBangkok(), me = String(getCurrentUser().name || '').trim()
+  const boss = ['owner', 'admin', 'manager'].includes(getState('role') || getState('user')?.role)
+  let missions = [], events = [], wallet = 0, sales = [], badges = [], period = 'month'
+  async function load() {
+    const [m, e, p, s, b] = await Promise.all([listLive('daily_missions', [], 'title', 'asc', 500).catch(() => []), listDocs('gamification_events', [], 'createdAt', 'desc', 20000).catch(() => []), listDocs('staff_points', [], 'points', 'desc', 1000).catch(() => []), getSalesData().catch(() => []), computeMyBadges().catch(() => [])])
+    missions = m; events = e; sales = s; badges = b; wallet = Number(p.find(x => x.name === me)?.points) || 0
+    if (container.__routerGen === myGen) render()
   }
-
-  async function reloadMe() {
-    try { xp = await getMyTotalPoints() } catch {}
+  const FORM = {
+    icon: '🎯', addText: 'เพิ่มภารกิจ', editText: 'แก้ภารกิจ', col: 'daily_missions', nameOf: m => m.title,
+    fields: [{ key: 'measure', label: 'นับจากอะไร', type: 'select', required: true, options: Object.fromEntries(Object.entries(MEASURES).map(([k, [l, , i]]) => [k, `${i} ${l}`])) }, { key: 'period', label: 'รอบ', type: 'select', required: true, options: { daily: 'ทุกวัน', weekly: 'ทุกสัปดาห์' } }, { key: 'target', label: 'ทำกี่ครั้งถึงครบ', type: 'number', required: true }, { key: 'xp', label: 'ได้กี่แต้ม', type: 'number', required: true }, { key: 'title', label: 'ชื่อภารกิจ (ไม่ใส่ก็ได้)', wide: true }],
+    defaults: () => ({ measure: 'contact', period: 'daily' }),
+    toSave: r => ({ ...r, title: r.title || `${MEASURES[r.measure][0]} ${r.target} ${MEASURES[r.measure][1]}`, icon: MEASURES[r.measure][2] }),
   }
-
-  function renderPage() {
-    const topLevel = getLevel(xp)
-    const nextLevel = LEVELS[LEVELS.indexOf(topLevel) + 1]
-    const xpToNext = nextLevel ? nextLevel.min - xp : 0
-    const pct = nextLevel ? Math.round(((xp - topLevel.min) / (nextLevel.min - topLevel.min)) * 100) : 100
-    const lamiStage = getLamiStage(xp)
-    const todayMoodVal = todayMood ? parseInt(todayMood.split(':')[1]) : null
-    const todayMoodObj = MOODS.find(m => m.value === todayMoodVal)
-
+  function render() {
+    const mine = events.filter(e => String(e.userName || '').trim() === me), rows = missionRows(missions, mine, today), old = missions.filter(m => !MEASURES[m.measure])
+    const earned = Math.max(wallet, mine.reduce((s, e) => s + (Number(e.points) || 0), 0)), lv = levelOf(earned), board = rankBoard({ events, sales, today, period }), my = board.find(r => r.name === me), streak = streakOf(mine, today)
+    const month = rankBoard({ events: mine, today })[0]?.points || 0
+    const got = badges.filter(b => b.unlocked)
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🎮 Gamification</div>
-            <div class="page-subtitle">แต้ม ระดับ และอันดับของทีม</div>
-          </div>
-        </div>
-        </section>
-
-        <!-- Tabs -->
-        <div style="display:flex;gap:4px;margin-bottom:16px">
-          ${[['me','👤 ฉัน'],['missions','🎯 Daily'],['badges','🏅 Badges'],['lami','🤖 LAMI Pet'],['mood','😊 Mood'],['board','🏆 Leaderboard']].map(([t,l]) =>
-            `<button class="btn btn-sm ${activeTab===t?'btn-primary':'btn-secondary'} gam-tab" data-t="${t}">${l}</button>`
-          ).join('')}
-        </div>
-
-        <div id="gam-content">${renderGamTab()}</div>
-      </div>
-    `
-
-    function renderGamTab() {
-      if (activeTab === 'me') return renderMe()
-      if (activeTab === 'missions') return renderMissions()
-      if (activeTab === 'badges') return renderBadges()
-      if (activeTab === 'lami') return renderLami()
-      if (activeTab === 'mood') return renderMood()
-      if (activeTab === 'board') return renderLeaderboard()
-      return ''
-    }
-
-    function renderMe() {
-      const myUnlocked = myBadges.filter(b => b.unlocked).length
-      const myMissionsDone = missions.filter(m => m.done).length
-      return `
-        <div class="card" style="padding:24px;background:linear-gradient(135deg,var(--primary-dim),var(--surface));border:1px solid var(--primary)">
-          <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px">
-            <div style="width:60px;height:60px;border-radius:50%;background:var(--${topLevel.color}-dim);display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:700;color:var(--${topLevel.color})">${(myName||'?').charAt(0)}</div>
-            <div>
-              <div style="font-weight:700;font-size:1.1rem">${myName}</div>
-              <div style="font-size:1rem;color:var(--${topLevel.color});font-weight:600">${escHtml(topLevel.name)}</div>
-            </div>
-            <div style="margin-left:auto;text-align:center">
-              <div style="font-size:1.8rem;font-weight:700;color:var(--accent)">${xp.toLocaleString()}</div>
-              <div style="font-size:0.75rem;color:var(--text-muted)">แต้มรวม (จริง)</div>
-            </div>
-          </div>
-          ${nextLevel ? `
-            <div style="display:flex;justify-content:space-between;font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">
-              <span>${escHtml(topLevel.name)}</span>
-              <span>อีก ${xpToNext.toLocaleString()} XP → ${nextLevel.name}</span>
-            </div>
-            <div style="height:12px;background:var(--surface-2);border-radius:10px;overflow:hidden">
-              <div style="height:100%;width:${pct}%;background:linear-gradient(to right,var(--primary),var(--accent));border-radius:10px"></div>
-            </div>
-          ` : '<div style="color:var(--warning);font-weight:600">🏆 บรรลุระดับสูงสุดแล้ว!</div>'}
-          <div style="margin-top:16px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
-            ${[`🏅 ${myUnlocked} Badges`,`🎯 ${myMissionsDone}/${missions.length||0} Mission`,`⭐ ${xp.toLocaleString()} แต้ม`].map(t => `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-md);text-align:center;font-size:0.8rem">${t}</div>`).join('')}
-          </div>
-          <div style="margin-top:10px;font-size:0.7rem;color:var(--text-muted);text-align:center">แต้มคำนวณจากเหตุการณ์จริงในระบบ (ใบจอง/ลูกค้า/งาน/บันทึกติดต่อ) ผ่าน gamification_events ledger — ไม่ใช่ค่าจำลอง</div>
-        </div>
-      `
-    }
-
-    function renderMissions() {
-      if (!missions.length) {
-        return `<div class="empty-state"><div class="empty-icon">🎯</div><div class="empty-title">วันนี้ยังไม่มีภารกิจ</div><div class="empty-desc">ไปที่หน้า Daily Missions เพื่อดูภารกิจทั้งหมด</div></div>`
-      }
-      const doneCount = missions.filter(m => m.done).length
-      return `
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <div style="font-weight:700">🎯 Daily Missions (${doneCount}/${missions.length})</div>
-            <span class="badge badge-${doneCount===missions.length?'success':'primary'}">${doneCount===missions.length?'✅ ครบแล้ว!':doneCount+' เสร็จ'}</span>
-          </div>
-          ${missions.map(m => `
-            <div class="card" style="padding:14px;display:flex;align-items:center;gap:12px;${m.done?'opacity:0.7':''}">
-              <div style="font-size:1.5rem">${m.icon||'🎯'}</div>
-              <div style="flex:1">
-                <div style="font-weight:600;${m.done?'text-decoration:line-through':''}">${escHtml(m.title)}</div>
-                <div style="font-size:0.78rem;color:var(--accent)">+${m.xp} XP</div>
-              </div>
-              <button class="btn btn-sm ${m.done?'btn-success':'btn-primary'} mission-btn" data-mid="${m.id}" ${m.done?'disabled':''}>
-                ${m.done ? '✅' : 'ทำเสร็จ'}
-              </button>
-            </div>
-          `).join('')}
-        </div>
-      `
-    }
-
-    function renderBadges() {
-      if (!myBadges.length) return `<div class="empty-state"><div class="empty-icon">🏅</div><div class="empty-title">กำลังโหลด Badge...</div></div>`
-      return `
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">
-          ${myBadges.map(b => `
-            <div class="card" style="padding:14px;text-align:center;${!b.unlocked?'opacity:0.4':'border:1px solid var(--success)'}">
-              <div style="font-size:2.2rem;margin-bottom:6px">${b.icon}</div>
-              <div style="font-weight:700;font-size:0.85rem">${escHtml(b.name)}</div>
-              <div style="font-size:0.7rem;color:var(--text-muted);margin-top:3px">${b.desc}</div>
-              <div style="font-size:0.72rem;color:var(--accent);margin-top:6px">+${b.points} XP</div>
-              ${b.unlocked ? '<div style="font-size:0.7rem;color:var(--success);margin-top:4px">🔓 Unlocked</div>' : '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:4px">🔒 ล็อค</div>'}
-            </div>
-          `).join('')}
-        </div>
-      `
-    }
-
-    function renderLami() {
-      const stage = lamiStage
-      const nextStage = LAMI_STAGES[LAMI_STAGES.indexOf(stage) + 1]
-      const stagePct = nextStage ? Math.round(((xp - stage.xp) / (nextStage.xp - stage.xp)) * 100) : 100
-      return `
-        <div style="display:flex;flex-direction:column;align-items:center;gap:20px">
-          <div class="card" style="padding:32px;text-align:center;max-width:400px;width:100%">
-            <div style="font-size:5rem;margin-bottom:12px;animation:pulse 2s infinite">${stage.name.split(' ')[0]}</div>
-            <div style="font-size:1.4rem;font-weight:700;margin-bottom:6px">LAMI — ${stage.name.split(' ').slice(1).join(' ')}</div>
-            <div style="font-size:0.88rem;color:var(--text-muted);margin-bottom:20px">${stage.desc}</div>
-            <div style="font-size:2rem;font-weight:700;color:var(--primary)">${xp.toLocaleString()} XP</div>
-            ${nextStage ? `
-              <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted);margin-top:14px;margin-bottom:5px">
-                <span>${stage.name.split(' ').slice(1).join(' ')}</span>
-                <span>${nextStage.name.split(' ').slice(1).join(' ')}</span>
-              </div>
-              <div style="height:10px;background:var(--surface-2);border-radius:10px;overflow:hidden">
-                <div style="height:100%;width:${stagePct}%;background:linear-gradient(to right,var(--primary),var(--accent));border-radius:10px"></div>
-              </div>
-              <div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px">อีก ${(nextStage.xp - xp).toLocaleString()} XP จะ evolve!</div>
-            ` : '<div style="color:var(--warning);font-weight:700;margin-top:12px">🦄 LAMI บรรลุพลังสูงสุดแล้ว!</div>'}
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-            ${LAMI_STAGES.map(s => `
-              <div style="padding:8px 14px;border-radius:99px;background:${xp>=s.xp?'var(--primary-dim)':'var(--surface-2)'};font-size:0.8rem;color:${xp>=s.xp?'var(--primary)':'var(--text-muted)'};border:1px solid ${xp>=s.xp?'var(--primary)':'var(--border)'}">
-                ${s.name}
-              </div>
-            `).join('')}
-          </div>
-          <button class="btn btn-primary" id="lami-interact">💬 คุยกับ LAMI</button>
-        </div>
-      `
-    }
-
-    function renderMood() {
-      const avgMood = moodLog.length > 0
-        ? (moodLog.reduce((a, m) => a + m.value, 0) / moodLog.length).toFixed(1)
-        : null
-      return `
-        <div style="display:flex;flex-direction:column;gap:16px;max-width:600px">
-          <div class="card" style="padding:24px;text-align:center">
-            <div class="dash-h" style="font-weight:700;font-size:1.1rem;margin-bottom:6px"><span class="fx-chip fx-chip-sm">😊</span> อารมณ์ของฉันวันนี้</div>
-            <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:20px">ติดตาม Wellbeing ของทีมทุกวัน</div>
-            ${todayMoodObj ? `
-              <div style="font-size:3rem;margin-bottom:8px">${todayMoodObj.emoji}</div>
-              <div style="font-weight:600;color:var(--${todayMoodObj.color})">${todayMoodObj.label}</div>
-              <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">บันทึกแล้ววันนี้</div>
-            ` : `
-              <div style="display:flex;justify-content:center;gap:12px;margin:8px 0">
-                ${MOODS.map(m => `
-                  <button class="mood-select-btn" data-v="${m.value}" style="font-size:2.5rem;background:none;border:none;cursor:pointer;border-radius:var(--radius-lg);padding:8px;transition:transform 0.15s">${m.emoji}</button>
-                `).join('')}
-              </div>
-              <div style="display:flex;justify-content:center;gap:12px">
-                ${MOODS.map(m => `<span style="font-size:0.7rem;color:var(--text-muted);width:52px;text-align:center">${m.label}</span>`).join('')}
-              </div>
-            `}
-          </div>
-
-          ${moodLog.length > 0 ? `
-            <div class="card" style="padding:20px">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
-                <div style="font-weight:700">📊 Mood History (30 วัน)</div>
-                ${avgMood ? `<span class="badge badge-accent">เฉลี่ย ${avgMood}/5</span>` : ''}
-              </div>
-              <div style="display:flex;align-items:flex-end;gap:3px;height:80px;overflow-x:auto">
-                ${moodLog.slice(0, 30).reverse().map(m => {
-                  const mo = MOODS.find(x => x.value === m.value) || MOODS[2]
-                  const h = Math.round(m.value / 5 * 70)
-                  return `<div style="flex:1;min-width:8px;display:flex;flex-direction:column;align-items:center">
-                    <div style="width:100%;height:${h}px;background:var(--${mo.color});border-radius:2px 2px 0 0;opacity:0.8" title="${formatDate(m.date)}: ${mo.label}"></div>
-                  </div>`
-                }).join('')}
-              </div>
-              <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
-                ${MOODS.map(m => `<span style="font-size:0.75rem;display:flex;align-items:center;gap:4px"><span style="width:10px;height:10px;border-radius:2px;background:var(--${m.color});display:inline-block"></span>${m.label}</span>`).join('')}
-              </div>
-            </div>
-          ` : ''}
-        </div>
-      `
-    }
-
-    function renderLeaderboard() {
-      // ไม่มีแต้มจริงเลย → บอกตรงๆ แทนการโชว์อันดับของเซลส์ตัวอย่าง (ชื่อปลอม)
-      const board = liveLeaderboard || []
-      const isLive = board.length > 0
-      if (!isLive) return `<div class="card"><div class="empty-state"><div class="empty-icon">🏆</div><div class="empty-title">ยังไม่มีอันดับ</div><div class="empty-desc">อันดับจะขึ้นเองเมื่อเซลส์เริ่มสะสมแต้มหรือมียอดขาย</div></div></div>`
-      const medals = ['🥇','🥈','🥉','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣','🔟']
-      return `
-        <div class="card" style="overflow:hidden;padding:0">
-          <div style="padding:14px 16px;border-bottom:1px solid var(--border);font-weight:600;display:flex;justify-content:space-between;align-items:center">
-            <span>🏆 Leaderboard (แต้มสะสมจริง)</span>
-            ${isLive ? '<span style="font-size:0.72rem;color:var(--success)">● ข้อมูลจริง</span>' : ''}
-          </div>
-          ${board.map((p, i) => {
-            const lv = getLevel(p.xp)
-            return `<div style="padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:12px;${i===0?'background:var(--warning-dim)':''}">
-              <div style="font-size:1.5rem;width:36px;text-align:center">${medals[i]||i+1}</div>
-              <div style="width:38px;height:38px;border-radius:50%;background:var(--${p.color}-dim);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:0.9rem;color:var(--${p.color})">${p.avatar}</div>
-              <div style="flex:1">
-                <div style="font-weight:600">${esc(p.name)}</div>
-                <div style="font-size:0.75rem;color:var(--${lv.color})">${escHtml(lv.name)}</div>
-              </div>
-              <div style="text-align:right">
-                <div style="font-weight:700;color:var(--accent)">${p.xp.toLocaleString()} XP</div>
-                ${p.sales ? `<div style="font-size:0.72rem;color:var(--text-muted)">${p.sales} คัน</div>` : ''}
-              </div>
-            </div>`
-          }).join('')}
-        </div>
-      `
-    }
-
-    document.querySelectorAll('.gam-tab').forEach(btn => { btn.addEventListener('click', () => { activeTab = btn.dataset.t; renderPage() }) })
-
-    document.querySelectorAll('.mission-btn:not([disabled])').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const m = missions.find(x => x.id === btn.dataset.mid)
-        if (!m || m.done) return
-        try {
-          await updateDocData('daily_missions', m.id, { done: true, progress: m.target })
-          m.done = true
-          showToast(`🎯 Mission เสร็จ! +${m.xp} XP`, 'success')
-          await reloadMe()
-          renderPage()
-        } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
-      })
-    })
-
-    document.querySelectorAll('.mood-select-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const v = parseInt(btn.dataset.v)
-        const before = todayMood
-        await saveMood(v)
-        if (container.__routerGen !== myGen) return
-        if (todayMood === before) return // saveMood ล้มเหลว — toast error แสดงไปแล้ว
-        const mo = MOODS.find(m => m.value === v)
-        showToast(`${mo.emoji} บันทึก Mood: ${mo.label}`, 'success')
-        renderPage()
-      })
-    })
-
-    document.getElementById('lami-interact')?.addEventListener('click', () => {
-      const stage = getLamiStage(xp)
-      showToast(`🤖 LAMI: "สวัสดี! ฉัน${stage.name.split(' ').slice(1).join(' ')} มี XP ${xp.toLocaleString()} แล้ว!"`, 'info')
-    })
+        <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">🏆 แต้มและอันดับ</div><div class="page-subtitle">ได้แต้มเองจากงานที่ทำจริง</div></div><div class="page-actions"><a class="btn btn-primary" href="/gamification/rewards">🎁 แลกรางวัล</a></div></div></section>
+        <div class="card" style="padding:18px;margin-bottom:14px;--tone:var(--primary)"><div style="display:flex;gap:14px;align-items:center"><div style="font-size:2.8rem;line-height:1">${lv.icon}</div><div style="min-width:0;flex:1"><b style="font-size:1.05rem;overflow-wrap:anywhere">${escHtml(me)}</b><div style="font-size:0.84rem;color:var(--text-muted)">ระดับ ${lv.no} ${lv.name}</div></div><div style="text-align:right;flex:none"><div style="font-size:1.6rem;font-weight:900;color:var(--primary)">${nf(wallet)}</div><div style="font-size:0.78rem;color:var(--text-muted)">แต้มที่แลกได้</div></div></div>
+          <div style="height:9px;border-radius:5px;background:var(--surface-2);overflow:hidden;margin:14px 0 6px" role="progressbar" aria-valuenow="${lv.pct}"><div style="height:100%;width:${lv.pct}%;background:var(--primary)"></div></div>
+          <div style="font-size:0.82rem;color:var(--text-muted)">${lv.next ? `อีก ${nf(lv.left)} แต้มถึงระดับ ${lv.next}` : 'ถึงระดับสูงสุดแล้ว'}</div>
+          <div style="display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:12px;font-size:0.88rem"><span>📅 เดือนนี้ <b>+${nf(month)}</b></span><span>🔥 ติดต่อกัน <b>${streak} วัน</b></span><span>🏅 เหรียญ <b>${got.length}/${badges.length}</b></span></div></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 10px"><b>🎯 ภารกิจ</b>${boss ? '<button class="btn btn-sm btn-secondary" id="gm-add">+ เพิ่มภารกิจ</button>' : ''}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:10px">${rows.map(m => { const [, unit, icon, path] = MEASURES[m.measure]; return `<div class="card" style="padding:13px 15px;--tone:var(--${m.claimed ? 'success' : m.done ? 'warning' : 'border'})"><div style="display:flex;gap:10px"><span style="font-size:1.4rem">${icon}</span><div style="min-width:0;flex:1"><b style="overflow-wrap:anywhere">${escHtml(m.title)}</b><div style="font-size:0.8rem;color:var(--text-muted)">${m.period === 'weekly' ? 'สัปดาห์นี้' : 'วันนี้'} · ได้ ${nf(m.xp)} แต้ม</div></div><b style="flex:none">${m.count}/${m.target} <span style="font-weight:400;font-size:0.8rem">${unit}</span></b></div>
+          <div style="height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden;margin:10px 0"><div style="height:100%;width:${m.pct}%;background:var(--${m.done ? 'success' : 'primary'})"></div></div>
+          <div style="display:flex;gap:7px">${m.claimed ? '<span style="font-size:0.84rem;color:var(--success);font-weight:700">✅ รับแต้มแล้ว</span>' : m.done ? `<button class="btn btn-sm btn-primary gm-c" data-id="${escHtml(m.id)}">🎉 รับ ${nf(m.xp)} แต้ม</button>` : `<a class="btn btn-sm btn-secondary" href="${path}">ไปทำ</a>`}${boss ? `<button class="btn btn-sm btn-ghost gm-e" data-id="${escHtml(m.id)}">✏️ แก้ไข</button>` : ''}</div></div>` }).join('') || `<div class="card" style="padding:14px 16px;font-size:0.88rem;color:var(--text-muted);grid-column:1/-1">${boss ? 'ยังไม่มีภารกิจ เพิ่มได้ เช่น คุยกับลูกค้า 10 ครั้งต่อวัน ระบบนับให้เอง' : 'วันนี้ยังไม่มีภารกิจ'}</div>`}</div>
+        ${boss && old.length ? `<div class="card" style="padding:12px 15px;margin-top:10px;--tone:var(--warning);font-size:0.86rem"><b>ภารกิจเดิม ${old.length} รายการยังไม่บอกว่านับจากอะไร</b> ทีมจะยังไม่เห็นจนกว่าจะเลือก<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px">${old.slice(0, 20).map(m => `<button class="btn btn-sm btn-secondary gm-e" data-id="${escHtml(m.id)}">${escHtml(m.title || 'ไม่มีชื่อ')}</button>`).join('')}</div></div>` : ''}
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:22px 0 10px"><b>🏆 อันดับ${my ? ` <span style="font-weight:400;color:var(--text-muted)">คุณอยู่ที่ ${my.rank} จาก ${board.length}</span>` : ''}</b><div style="display:flex;gap:6px">${Object.entries(PERIODS).map(([k, l]) => `<button class="btn btn-sm ${k === period ? 'btn-primary' : 'btn-secondary'} gm-p" data-p="${k}">${l}</button>`).join('')}</div></div>
+        <div class="card" style="padding:6px 16px">${board.slice(0, 30).map(r => `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);${r.name === me ? 'font-weight:700' : ''}"><span style="width:34px;text-align:center;font-size:${r.rank < 4 ? '1.4rem' : '0.95rem'};flex:none">${['', '🥇', '🥈', '🥉'][r.rank] || r.rank}</span><span style="min-width:0;flex:1;overflow-wrap:anywhere">${escHtml(r.name)}${r.cars ? `<span style="font-size:0.8rem;font-weight:400;color:var(--text-muted)"> · ส่งมอบ ${r.cars} คัน</span>` : ''}</span><b style="flex:none;color:var(--primary)">${nf(r.points)}</b></div>`).join('') || '<div style="padding:14px 0;font-size:0.88rem;color:var(--text-muted)">ช่วงนี้ยังไม่มีใครได้แต้ม</div>'}</div>
+        <b style="display:block;margin:22px 0 10px">🏅 เหรียญของฉัน</b>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:10px">${[...badges].sort((a, b) => b.unlocked - a.unlocked || (b.now || 0) / (b.goal || 1) - (a.now || 0) / (a.goal || 1)).map(b => `<div class="card" style="padding:12px 14px;display:flex;gap:11px;align-items:center;--tone:var(--${b.unlocked ? 'success' : 'border'})"><span style="font-size:1.8rem;${b.unlocked ? '' : 'filter:grayscale(1);opacity:.55'}">${b.icon}</span><div style="min-width:0"><b>${escHtml(b.name)}</b><div style="font-size:0.8rem;color:var(--text-muted)">${escHtml(b.desc)}</div><div style="font-size:0.8rem;color:var(--${b.unlocked ? 'success' : 'text-muted'})">${b.unlocked ? '✅ ได้แล้ว' : b.goal ? `ตอนนี้ ${b.now}/${b.goal}` : 'ยังไม่ได้'}</div></div></div>`).join('')}</div>
+        <div style="font-size:0.8rem;color:var(--text-muted);margin-top:18px">ได้แต้มจาก ใบจองใหม่ 20 · ส่งมอบรถ 100 · ยกระดับลูกค้าเป็นสนใจจริง 10 · งานเสร็จ 5 · บันทึกการคุยกับลูกค้า 2</div>
+      </div>`
+    const on = (s, fn) => container.querySelectorAll(s).forEach(b => b.addEventListener('click', () => fn(b.dataset, b)))
+    on('#gm-add', () => openRecord(FORM, null, { rows: missions, reload: load })); on('.gm-e', d => openRecord(FORM, missions.find(m => m.id === d.id), { rows: missions, reload: load }))
+    on('.gm-p', d => { period = d.p; render() })
+    on('.gm-c', async (d, b) => { b.disabled = true; try { const m = rows.find(x => x.id === d.id), ok = await claimMission(m); showToast(ok ? `🎉 ได้ ${nf(m.xp)} แต้ม` : 'รอบนี้รับไปแล้ว', ok ? 'success' : 'info'); await load() } catch { b.disabled = false; showToast('รับแต้มไม่สำเร็จ ลองอีกครั้ง', 'error') } })
   }
-
-  renderPage()
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  await load()
 }

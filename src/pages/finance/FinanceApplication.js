@@ -505,11 +505,13 @@ export default async function FinanceApplicationPage(container) {
       const results = el.querySelector('#fr-results')
       results.innerHTML = '<div style="text-align:center;padding:12px"><span class="spinner spinner-sm"></span></div>'
       let banks = []
-      try { banks = await listDocs('bank_partner_info', [], 'bankName', 'asc', 200) } catch { banks = [] }
+      try { banks = (await listDocs('bank_partner_info', [], 'bankName', 'asc', 200)).filter(b => !b.deleted) } catch { banks = [] }
       if (!banks.length) {
         results.innerHTML = `<div style="font-size:0.8rem;color:var(--text-muted);text-align:center;padding:12px">ยังไม่มีข้อมูลธนาคารในระบบ — ไปตั้งค่าที่หน้า "Bank Finance Partners" ก่อน</div>`
         return
       }
+      // (v1.0.3308) อัตราผ่านใช้ผลจริงของร้านถ้ามีมากพอ
+      try { const { bankFacts, withRealRate } = await import('../../utils/bankFacts.js'), f = companyScopeFilters(); const [bookings, sent] = await Promise.all([listDocs('bookings', f, 'createdAt', 'desc', 3000), listDocs('finance_applications', f, 'submittedDate', 'desc', 3000)]); banks = withRealRate(banks, bankFacts({ bookings, apps: sent, names: banks.map(b => b.bankName), today: todayBangkok() })) } catch { /* ใช้ค่าที่ตั้งไว้ */ }
       const ranked = rankFinanceMatches(profile, banks).slice(0, 5)
       results.innerHTML = `
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">

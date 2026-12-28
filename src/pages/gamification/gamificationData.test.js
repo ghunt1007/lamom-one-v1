@@ -54,8 +54,8 @@ describe('ALL_BADGES — check functions only exist where the underlying data is
     expect(b011.check({ attendanceMonthsCovered: 6, attendanceAbsences: 0 })).toBe(true)
   })
 
-  it('badges lacking a reliable data source (EV Expert, Customer Whisperer, Top Revenue) stay explicitly untracked', () => {
-    ;['B004', 'B006', 'B012'].forEach(id => {
+  it('badges lacking a reliable data source (Customer Whisperer, Top Revenue) stay explicitly untracked', () => {
+    ;['B006', 'B012'].forEach(id => {
       expect(ALL_BADGES.find(b => b.id === id).check).toBe(null)
     })
   })
