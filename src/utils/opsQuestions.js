@@ -43,7 +43,7 @@ import { plateRows, deliveredOn, PLATE_LATE_DAYS } from './plateList.js'
 import { prepMissingFor } from './deliveryPrep.js'
 import { carOf } from './carLabel.js'
 import { statusBoard, STATUS_GROUPS } from './statusBoard.js'
-import { isDelivered, deliveredMonth } from './bookingStatus.js'
+import { isDelivered, isOpenBooking, deliveredMonth } from './bookingStatus.js'
 import { nextAnniversary } from './anniversary.js'
 import { lostBySeller, classifyLostReason, LOST_REASON_LABELS } from './lostReason.js'
 import { isRivalBrandQuestion } from './rivalBrands.js'
@@ -359,6 +359,8 @@ function parseOpsSpecBase(q) {
   if (/^(?:ขอ)?(?:อนุมัติ|อนุมัต)\s*(?:คำขอ)?\s*ส่วนลด/.test(s) && s.length <= 40) return { kind: 'approvals', only: 'discount' } // (v1.0.3124) "อนุมัติส่วนลดมาลี" → รายการรออนุมัติ (กดอนุมัติจากหน้านั้น)
   if (has(s, /ส่วนลด/) && has(s, /รอ(?:การ)?อนุมัติ|ยังไม่(?:ได้)?อนุมัติ|ขอ.{0,8}ค้าง|ค้างอนุมัติ/) && s.length <= 45) return { kind: 'approvals', only: 'discount' } // (v1.0.2926)
   if (has(s, /ส่วนลด/) && has(s, /เฉลี่ย|เยอะ|มากสุด|เกิน|ใคร|รุ่นไหน|สูง|รั่ว|ปกติ/) && !has(s, /โปร|แคมเปญ|ได้ส่วนลด/)) return { kind: 'discount' }
+  // (v1.0.3253) "ดีลไหนเสี่ยงหลุด" → ใบจอง + ลูกค้าที่กำลังคุย พร้อมเหตุผล (ถามเรื่องถอน/ยกเลิกยังเป็น cancelrisk)
+  if (isDealRiskAsk(s)) return { kind: 'dealrisk' }
   // (v1.0.1453) ใบจองเสี่ยงถอน (คาดจากอายุใบจองที่ในอดีตถอนสูง) — ก่อน withdrawn ที่ถามคนที่ถอนไปแล้ว
   // (v1.0.1475) "ใครซื้อรถหลายคัน" / "ลูกค้าคนไหนจองเยอะสุด" / "ลูกค้าซื้อซ้ำ" → ลูกค้าที่มีใบจอง (ไม่นับถอน) ≥ 2 ใบ
   if (/เช็[คก]\s*ระยะ\s*(?:ทุก|ครั้งแรก|ตอน|ต้อง)?\s*(?:ทุก)?\s*กี่\s*(?:กิโล|กม|เดือน|พัน|หมื่น)/.test(s)) return null
@@ -732,6 +734,8 @@ const SB_STATUS_WORDS = [
   [/ซื้อสด\s*รอ\s*เบิก/, 'ซื้อสดรอเบิกรถ'], [/ผ่าน\s*ไฟแนนซ์\s*รอ\s*เบิก/, 'ผ่านไฟแนนซ์รอเบิก'], [/ผ่าน\s*ไฟแนนซ์\s*รอ\s*จอง/, 'ผ่านไฟแนนซ์รอจอง'],
   [/จัด\s*ไฟแนนซ์\s*ก่อน\s*จอง/, 'จัดไฟแนนซ์ก่อนจอง'], [/ยอดจองคงค้าง/, 'ยอดจองคงค้าง'],
 ]
+export const isDealRiskAsk = q => { const z = String(q || '').replace(/\s+/g, '')
+  return z.length <= 45 && !/ถอน|ยกเลิก|เป้า/.test(z) && /(?:ดีล|ลูกค้า|ใบจอง|เคส|ใคร|คนไหน).{0,12}(?:เสี่ยง(?:จะ)?|กำลัง(?:จะ)?|ใกล้(?:จะ)?|น่าจะ|จะ)หลุด/.test(z) }
 function sboardSpec(s) {
   const ask = /กี่|เท่าไ|ใคร|บ้าง|มีอะไร|สรุป|ตอนนี้|ไหน|ไหม|มั้ย|รายชื่อ/.test(s)
   if (!ask || /^(?:เปลี่ยน|ตั้ง|แก้|ใส่)/.test(s)) return null
@@ -762,6 +766,7 @@ export function sboardAnswer(bookings, { today, status = '', group = '', mine = 
   }
   if (!sb.summary.pending) return { n: 0, text: '✅ ตอนนี้ไม่มีใบจองค้าง' }
   return { n: sb.summary.pending, text: [`🗂 ใบจองที่ค้างตอนนี้ ${sb.summary.pending} ใบ`,
+    ...(sb.summary.pendingValue > 0 ? [`💰 มูลค่ารถรวม ฿${Math.round(sb.summary.pendingValue).toLocaleString('en-US')}${rows.some(b => !(Number(b.price) > 0) && (isOpenBooking(b) || b.status === 'ตัดตัวเลขรอส่งมอบ')) ? ' (ไม่รวมใบที่ยังไม่กรอกราคา)' : ''}`] : []),
     ...sb.groups.filter(g => g.count).flatMap(g => [`${g.icon} ${g.label} ${g.count}`, ...g.items.filter(i => i.count).map(i => `  • ${i.status} ${i.count}${age(i)}`)]),
     '💡 ถามเจาะได้ เช่น "รอเบิกรถมีใครบ้าง" · "ได้รถแล้วรอสั่งแต่งกี่คัน"'].join('\n') }
 }
@@ -3030,6 +3035,7 @@ export const OPS_LINKS = {
   leadspeed: { path: '/crm/sales-income', label: '💰 เปิดหน้ารายได้รายเซลส์' },
   modelfunnel: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   cancelrisk: { path: '/crm/bookings', label: '📝 เปิดใบจอง' },
+  dealrisk: { path: '/crm/my-day', label: '☀️ เปิดงานของฉันวันนี้' },
   custgroup: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   notd: { path: '/crm/testdrive', label: '🚗 เปิดหน้าทดลองขับ' },
   noquote: { path: '/crm/quotation', label: '📄 เปิดหน้าใบเสนอราคา' },

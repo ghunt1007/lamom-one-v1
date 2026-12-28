@@ -593,7 +593,7 @@ export async function loadQuoteAnswer(q) {
 // (v1.0.1079) "นัดทดลองขับวันนี้มีใครบ้าง / LINE รอตอบไหม / ร้องเรียนค้างไหม / ลูกค้าใหม่เดือนนี้กี่คน / ครบรอบซื้อรถ" → null ถ้าไม่ใช่
 // ขอบเขต: เซลส์เห็นของตัวเอง/ลูกทีม (ตามผู้ดูแล) · หัวหน้า/เจ้าของเห็นทั้งโชว์รูม
 const SELLER_FILTER_KINDS = new Set(['withdrawn', 'delivered', 'newcust', 'stale', 'lost', 'topscore', 'mycust', 'nophone', 'noquote', 'notd', 'custgroup', 'tdnobook', 'testdrive', 'showroom', 'noshow', 'walkin',
-  'back', 'qrleads', 'adleads', 'cancelrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'owed', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu', 'addonsales'])
+  'back', 'qrleads', 'adleads', 'cancelrisk', 'dealrisk', 'finbank', 'bookday', 'delivery', 'income', 'anniv', 'repeat', 'upgrade', 'referask', 'vip', 'dup', 'nomodel', 'closerate', 'deposits', 'bookmodel', 'campaignbest', 'aftersales', 'owed', 'refund', 'wdcomp', 'downavg', 'tdmodel', 'noservice', 'tdpending', 'tdnoquote', 'discapproved', 'wake', 'nofu', 'addonsales'])
 // (v1.0.1940) topmodel = ยอดทั้งร้าน (ไม่กรองตามเซลส์)
 export async function loadOpsAnswer(q, customersPromise) {
   if (!(await import('./saleHowto.js')).howtoAsk(q) && (await import('./custFacts.js')).parseCustFacts(q)) return null // (v1.0.2912) "วิภามีรถเทิร์น ซิตี้ 2018 สนใจ S05" = สั่งบันทึก ไม่ใช่ถามรายการรถเทิร์น
@@ -1061,6 +1061,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     const { cancelRisk, cancelRiskText } = await import('./cancelRisk.js')
     const r = cancelRisk(await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), today)
     res = { n: r?.risky?.filter(x => mine(x.b.salesName, x.b)).length || 0, text: cancelRiskText(r, { mine }) }
+  } else if (spec.kind === 'dealrisk') {
+    const [bks, cs] = await Promise.all([listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
+    res = (await import('./dealRisk.js')).dealRiskAnswer({ bookings: bks, customers: cs || [], today, mineB: b => mine(b.salesName, b), mineC: c => mine(c.assignedTo, c) })
   } else if (spec.kind === 'modelfunnel') {
     // (v1.0.1447) ทั้งร้าน — รุ่นที่สนใจ vs ปิดได้จริง (ไม่มีชื่อลูกค้า)
     const { modelFunnel, modelFunnelText, modelInterestText } = await import('./modelFunnel.js')

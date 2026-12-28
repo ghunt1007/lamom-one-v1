@@ -40,7 +40,7 @@ describe('monthStats', () => {
     expect(s.withdrawn).toBe(1)
     expect(s.prevDelivered).toBe(1) // เดือนก่อนนับถึงวันที่ 11 เท่านั้น
     expect(s.prevBooked).toBe(3)
-    expect(s.open).toBe(3)
+    expect(s.open).toBe(4) // (v1.0.3253) รวมตัดตัวเลขรอส่งมอบ เหมือนการ์ดค้างส่งมอบในแดชบอร์ด
     expect(s.waitDeliv).toBe(1)
     expect(s.fin).toBe(1)
     expect(s.left).toBe(3)

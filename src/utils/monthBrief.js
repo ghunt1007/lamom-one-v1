@@ -1,7 +1,7 @@
 // (v1.0.1051) "ยอดเดือนนี้เป็นไง" / "ถึงเป้าหรือยัง" / "เดือนนี้ขายได้กี่คัน" / "ใครขายดีสุด" → LAMI สรุปยอดเดือนนี้จากใบจองจริงทันที (ไม่ต้องรอ AI)
 // ใช้สูตรเดียวกับหน้าภาพรวม (dashStats) ตัวเลขจึงตรงกัน · เทียบช่วงเดียวกันของเดือนก่อน · ฟังก์ชันล้วน ทดสอบได้
 import { bookingColor } from './bookingFields.js'
-import { rangeStats, shiftYm, periodLabel, openBookings, salesBoard, statRows, periodMonths, prevPeriodAnchor } from './dashStats.js'
+import { rangeStats, shiftYm, periodLabel, awaitingHandover, salesBoard, statRows, periodMonths, prevPeriodAnchor } from './dashStats.js'
 import { carOf } from './carLabel.js'
 import { bookingPace } from './bookingPace.js'
 import { isCancelled } from './bookingStatus.js'
@@ -41,6 +41,7 @@ export function sellerTargetLines(s, targets = {}) {
   return [`👥 เป้ารายคนเดือนนี้ (ถึงเป้าแล้ว ${hit}/${rows.length} คน · เรียงจากใกล้ถึงเป้าที่สุด)`, ...rows.map(r => `• ${r.n} — ส่งมอบ ${r.d}/${r.v} คัน (${Math.round(r.d / r.v * 100)}%)${r.left ? ` · ขาด ${r.left}` : ' ✅'}${r.bk ? ` · จองใหม่ ${r.bk}` : ''}`)]
 }
 export function isMonthQuestion(q) {
+  if (/หลุด/.test(String(q || ''))) return false // (v1.0.3253) "ใบจองเสี่ยงหลุดเดือนนี้" = ถามดีลเสี่ยง ไม่ใช่ยอดเดือน
   const s = String(q || '').trim().replace(/[?？]+$/, '').trim()
   if (!s || s.length > 60 || /^ลูกค้า/.test(s)) return false
   // (v1.0.2910) "เดือนนี้จะส่งมอบได้กี่คัน" = ถามคาดการณ์ (opsQuestions) ไม่ใช่ยอดที่ส่งไปแล้ว
@@ -135,7 +136,7 @@ export function monthStats({ bookings = [], today, target = 0 }) {
   const rows = bookings.filter(b => b && !b.deleted)
   const ym = today.slice(0, 7), day = Number(today.slice(8, 10))
   const cur = rangeStats(rows, [ym]), prev = rangeStats(rows, [shiftYm(ym, -1)], day)
-  const open = openBookings(rows)
+  const open = awaitingHandover(rows) // (v1.0.3253) รวมตัดตัวเลขรอส่งมอบ ให้ตรงกับแดชบอร์ด/รายงาน LINE
   const [y, m] = ym.split('-').map(Number)
   const board = salesBoard(rows, [ym]).filter(r => r.delivered || r.booked)
   return {
