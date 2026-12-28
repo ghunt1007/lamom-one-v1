@@ -1,308 +1,129 @@
 /**
- * Voice-to-CRM — อัดเสียงการคุยกับลูกค้า → AI แปลงเป็น Note + Follow-up อัตโนมัติ
+ * พูดบันทึกลูกค้า — อัดเสียงหรือเลือกไฟล์ AI สรุปให้ ตรวจแล้วลงแฟ้มลูกค้าพร้อมนัดครั้งถัดไป
  * Route: /crm/voice-crm
  */
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { formatDateTime, todayBangkok } from '../../utils/format.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
-import { myEffectiveCompanyId } from '../../core/companyScope.js'
+import { formatDateTime, formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
+import { listLive, createDoc, updateDocData, listDocs } from '../../core/db.js'
+import { myEffectiveCompanyId, companyScopeFilters } from '../../core/companyScope.js'
 import { uploadFile } from '../../utils/storage.js'
 import { analyzeVoiceNote } from '../../utils/ai.js'
 import { startMicRecording, stopMicRecording, blobToWavBase64, extFromMime } from '../../utils/audio.js'
 import { escHtml } from '../../utils/escape.js'
-import { addDaysBangkok as addDays } from '../../utils/format.js'
-import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
+import { kpi } from '../../utils/kpiCard.js'
+import { isManagerRole } from '../../utils/managerRole.js'
+import { bindDel, delBtn } from '../../utils/recordForm.js'
+import { noteCustomer, visibleNotes, voiceResult, matchCustomers, customerFullName } from '../../utils/voiceNote.js'
 
-// วิเคราะห์เสียงด้วย AI จริงแบบ "ปลอดภัย" — แปลงเป็น WAV ก่อนส่งเสมอ (Gemini ไม่รับ audio/webm)
-// ถ้าแปลงไม่ได้/ไฟล์ยาวเกินงบ 20MB inline ของ Gemini หรือ AI พัง คืน null ให้ผู้เรียก fallback เอง
-// (ไฟล์เสียงจริงยังอัปโหลด+เล่นได้ปกติเสมอ ไม่ขึ้นกับผลตรงนี้)
-async function analyzeVoiceNoteSafe(blob) {
-  try {
-    const wav = await blobToWavBase64(blob)
-    if (wav.tooLarge || wav.unsupported || !wav.base64) return null
-    return await analyzeVoiceNote(wav.base64, wav.mimeType)
-  } catch (e) { return null }
-}
+const TEMP = { hot: ['🔥 สนใจมาก', 'danger'], warm: ['🌤 สนใจ', 'warning'], cold: ['❄️ ยังไม่สนใจ', 'primary'] }
+const clock = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`
 
-// อ่านความยาวไฟล์เสียงจริงผ่าน HTML5 Audio API — เดิมสุ่มตัวเลขด้วย Math.random() ทั้งที่มีไฟล์จริงอยู่ในมือ
-function getAudioDuration(file) {
-  return new Promise(resolve => {
-    const url = URL.createObjectURL(file)
-    const audio = new Audio(url)
-    const done = sec => { URL.revokeObjectURL(url); resolve(sec != null && isFinite(sec) ? `${Math.floor(sec/60)}:${String(Math.floor(sec%60)).padStart(2,'0')}` : null) }
-    audio.addEventListener('loadedmetadata', () => done(audio.duration))
-    audio.addEventListener('error', () => done(null))
-  })
+// แปลงเป็น WAV ก่อนส่ง (AI ไม่รับ webm) · ยาวหรือแปลงไม่ได้ = null ให้คนสรุปเอง ไฟล์เสียงยังเก็บไว้ฟังได้
+async function listen(blob) {
+  try { const wav = await blobToWavBase64(blob); return wav.tooLarge || wav.unsupported || !wav.base64 ? null : voiceResult(await analyzeVoiceNote(wav.base64, wav.mimeType)) } catch { return null }
 }
-
-const SENT = {
-  hot:  { label: '🔥 Hot',  color: 'var(--danger)' },
-  warm: { label: '🌤 Warm', color: 'var(--warning)' },
-  cold: { label: '❄️ Cold', color: 'var(--primary)' },
-}
+const lengthOf = file => new Promise(done => {
+  const url = URL.createObjectURL(file), a = new Audio(url), end = v => { URL.revokeObjectURL(url); done(v) }
+  a.addEventListener('loadedmetadata', () => end(isFinite(a.duration) ? clock(a.duration) : '')); a.addEventListener('error', () => end(''))
+})
 
 export default async function VoiceCrmPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
+  const myGen = container.__routerGen, me = getState('user')?.displayName || getState('user')?.email || ''
+  let notes = [], custs = [], rec = null, sec = 0, timer = null
 
-  let NOTES = []
-  let recording = false
-  let recSec = 0
-  let recTimer = null
-  let micSession = null
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try { NOTES = await listDocs('voice_notes', [], 'date', 'desc', 100) } catch (e) { NOTES = [] }
-    loading = false
+  async function load() {
+    try {
+      const [n, c] = await Promise.all([listLive('voice_notes', [], 'date', 'desc', 1000), import('../../utils/lamiCommandCard.js').then(m => m.visibleCustomersForCommands())])
+      custs = c; notes = visibleNotes(n, c, { boss: isManagerRole(), me })
+    } catch { showToast('โหลดข้อมูลไม่สำเร็จ', 'error') }
     if (container.__routerGen === myGen) render()
   }
 
+  // เลือกลูกค้าจริงก่อน แล้วค่อยให้ AI ฟัง
+  function askCustomer(blob, length) {
+    let c = null
+    const { el, close } = openModal({
+      title: '🎙 คุยกับลูกค้าคนไหน', size: 'sm',
+      body: `<div class="input-group" style="margin:0"><label class="input-label" for="vn-q">ชื่อหรือเบอร์ลูกค้า</label><input class="input" id="vn-q" data-cp="1" autocomplete="off"></div><div id="vn-l" style="display:grid;gap:6px;margin-top:9px"></div>`,
+      footer: '<button class="btn btn-secondary" id="vn-x">ทิ้งเสียงนี้</button><button class="btn btn-primary" id="vn-ok" disabled>🤖 ให้ AI สรุป</button>',
+    })
+    const q = el.querySelector('#vn-q'), ok = el.querySelector('#vn-ok')
+    q.addEventListener('input', () => {
+      c = null; ok.disabled = true
+      const hit = matchCustomers(custs, q.value, 5)
+      el.querySelector('#vn-l').innerHTML = hit.map(x => `<button type="button" class="btn btn-secondary vn-c" data-id="${escHtml(x.id)}" style="justify-content:space-between;gap:10px"><span>${escHtml(customerFullName(x))}</span><span style="font-size:0.8rem;color:var(--text-muted)">${escHtml(x.phone || '')}</span></button>`).join('') || (q.value.trim().length > 1 ? '<div style="font-size:0.84rem;color:var(--text-muted)">ไม่พบลูกค้าคนนี้ <a href="/crm/customers">เพิ่มลูกค้าก่อน</a></div>' : '')
+      el.querySelectorAll('.vn-c').forEach(b => b.addEventListener('click', () => { c = custs.find(x => x.id === b.dataset.id); q.value = customerFullName(c); ok.disabled = false; el.querySelectorAll('.vn-c').forEach(x => { x.classList.toggle('btn-primary', x === b); x.classList.toggle('btn-secondary', x !== b) }) }))
+    })
+    el.querySelector('#vn-x').addEventListener('click', close)
+    ok.addEventListener('click', async () => {
+      ok.disabled = true; ok.textContent = '⏳ กำลังฟัง...'
+      try {
+        const [up, ai] = await Promise.all([uploadFile(new File([blob], `voice-${Date.now()}.${blob.name?.split('.').pop() || extFromMime(blob.type)}`, { type: blob.type || 'audio/webm' }), 'voice-notes'), listen(blob)])
+        const n = { customer: customerFullName(c), customerId: c.id, by: me, duration: length || '', date: new Date().toISOString(), summary: ai?.summary || '', followUps: ai?.followUps || [], sentiment: ai?.sentiment || '', tags: ai?.tags || [], aiAnalyzed: !!ai, audioUrl: up.url, audioKey: up.key, savedToCrm: false, companyId: c.companyId ?? myEffectiveCompanyId() }
+        const id = await createDoc('voice_notes', n)
+        close(); await load(); saveToFile({ ...n, id }, c)
+      } catch (e) { ok.disabled = false; ok.textContent = '🤖 ลองอีกครั้ง'; showToast('บันทึกไม่สำเร็จ เสียงยังอยู่ ลองอีกครั้ง', 'error') }
+    })
+  }
+
+  // ตรวจสรุปแล้วลงแฟ้ม: ปิดนัดที่ถึงกำหนด อัปเดตความสนใจ และนัดครั้งถัดไป (ทางเดียวกับที่ LAMI บันทึกผลโทร)
+  function saveToFile(n, c) {
+    const { el, close } = openModal({
+      title: `📒 ลงแฟ้ม ${escHtml(customerFullName(c))}`, size: 'md',
+      body: `${n.summary ? '' : '<div style="font-size:0.84rem;color:var(--warning);margin-bottom:10px">AI สรุปเสียงนี้ไม่ได้ พิมพ์สรุปเองได้เลย เสียงเก็บไว้แล้ว</div>'}
+        <div class="input-group"><label class="input-label" for="vs-t">คุยอะไรกัน</label><textarea class="input" id="vs-t" rows="5">${escHtml([n.summary, n.followUps?.length ? `ต้องทำต่อ: ${n.followUps.join(' / ')}` : ''].filter(Boolean).join('\n'))}</textarea></div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px"><div class="input-group" style="margin:0"><label class="input-label" for="vs-h">ความสนใจ</label><select class="input" id="vs-h"><option value="">ไม่เปลี่ยน</option>${Object.entries(TEMP).map(([k, [l]]) => `<option value="${k}" ${k === n.sentiment ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        <div class="input-group" style="margin:0"><label class="input-label" for="vs-d">นัดคุยครั้งถัดไป</label><input class="input" type="date" id="vs-d" min="${todayBangkok()}" value="${addDaysBangkok(n.sentiment === 'hot' ? 1 : 3)}"></div></div>`,
+      footer: '<button class="btn btn-secondary" id="vs-x">ไว้ทีหลัง</button><button class="btn btn-primary" id="vs-ok">💾 ลงแฟ้มลูกค้า</button>',
+    })
+    el.querySelector('#vs-x').addEventListener('click', close)
+    el.querySelector('#vs-ok').addEventListener('click', async e => {
+      const btn = e.currentTarget, text = el.querySelector('#vs-t').value.trim(), temp = el.querySelector('#vs-h').value, next = el.querySelector('#vs-d').value
+      if (!text) return showToast('พิมพ์สรุปก่อน', 'warning')
+      btn.disabled = true
+      try {
+        const { runLamiCommand } = await import('../../utils/lamiCommands.js')
+        await runLamiCommand({ kind: 'log', customer: c, type: 'call', contacted: true, text, today: todayBangkok(), ...(temp ? { temp } : {}), ...(next ? { next: { dueDate: next } } : {}) }, { me, db: { listDocs, createDoc, updateDocData }, companyId: myEffectiveCompanyId(), followupFilters: companyScopeFilters() })
+        await updateDocData('voice_notes', n.id, { savedToCrm: true, customerId: c.id, summary: text, followUps: [], ...(temp ? { sentiment: temp } : {}), nextDate: next || '' })
+        showToast(`✅ ลงแฟ้มแล้ว${next ? ` นัดคุย ${formatDate(next)}` : ''}`, 'success'); close(); await load()
+      } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    })
+  }
+
+  async function toggle() {
+    if (rec) { const r = rec; rec = null; clearInterval(timer); const s = sec; render(); const blob = await stopMicRecording(r); return s < 1 ? showToast('สั้นเกินไป ลองอัดใหม่', 'warning') : askCustomer(blob, clock(s)) }
+    try { rec = await startMicRecording() } catch { return showToast('เปิดไมค์ไม่ได้ อนุญาตให้ใช้ไมค์ในเบราว์เซอร์ก่อน', 'error') }
+    if (container.__routerGen !== myGen) { rec.stream?.getTracks().forEach(t => t.stop()); rec = null; return }
+    sec = 0; render()
+    timer = setInterval(() => { sec++; const t = container.querySelector('#vn-time'); if (t) t.textContent = clock(sec) }, 1000)
+  }
+
   function render() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
+    const wait = notes.filter(n => !n.savedToCrm), month = todayBangkok().slice(0, 7)
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🎙 พูดบันทึกลูกค้า</div>
-            <div class="page-subtitle">อัดเสียงการคุยกับลูกค้า → AI สรุป + สร้าง Follow-up อัตโนมัติ</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="rec-btn">${recording ? '⏹ หยุดอัด' : '🎙 อัดเสียงใหม่'}</button>
-            <button class="btn btn-secondary" id="import-btn">📁 นำเข้าไฟล์เสียง</button>
-          </div>
-        </div>
-        </section>
-
-        ${recording ? `
-          <div class="card" style="padding:16px;margin-bottom:14px;border:2px solid var(--danger);text-align:center">
-            <div style="font-size:0.76rem;color:var(--danger);font-weight:700">⏺ กำลังอัดเสียง...</div>
-            <div id="rec-timer" style="font-size:2rem;font-weight:900;color:var(--danger);font-family:monospace">00:00</div>
-            <div style="font-size:0.72rem;color:var(--text-muted)">กด "หยุดอัด" เพื่อให้ AI วิเคราะห์และสรุปการสนทนา</div>
-          </div>` : ''}
-
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px">
-          ${sc('📝 บันทึกทั้งหมด', NOTES.length, 'var(--primary)')}
-          ${sc('🔥 Hot ต้องติดตาม', NOTES.filter(n=>n.sentiment==='hot').length, 'var(--danger)')}
-          ${sc('✅ Follow-up รวม', NOTES.reduce((s,n)=>s+(n.followUps || []).length,0), 'var(--success)')}
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:12px">
-          ${NOTES.map(n => noteCard(n)).join('')}
-        </div>
-      </div>
-    `
-
-    document.getElementById('rec-btn')?.addEventListener('click', toggleRec)
-    document.getElementById('import-btn')?.addEventListener('click', openImport)
-    container.querySelectorAll('.play-btn').forEach(b => b.addEventListener('click', () => {
-      const n = NOTES.find(x => x.id === b.dataset.id)
-      if (!n) return
-      const s = SENT[n.sentiment] || SENT.warm
-      openModal({
-        title: '🎙 ' + escHtml(n.customer) + ' — ' + escHtml(n.duration),
-        size: 'sm',
-        body: `
-          <div style="font-size:0.78rem">
-            ${n.audioUrl
-              ? `<audio controls preload="none" style="width:100%;margin-bottom:12px" src="${escHtml(n.audioUrl)}"></audio>`
-              : `<div style="background:var(--surface-2);border-radius:8px;padding:10px;margin-bottom:12px;text-align:center;color:var(--text-muted);font-size:0.72rem">⚠️ ไม่มีไฟล์เสียง (บันทึกไว้ก่อนเชื่อมต่อระบบอัดเสียงจริง)</div>`}
-            <div style="margin-bottom:10px">
-              <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">📝 AI สรุปการสนทนา${n.aiAnalyzed ? '' : ' <span style="color:var(--warning)">(ยังไม่ผ่าน AI จริง)</span>'}</div>
-              <div style="background:var(--surface-2);border-radius:6px;padding:8px;line-height:1.6">${escHtml(n.summary)}</div>
-            </div>
-            <div style="margin-bottom:10px">
-              <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:4px">✅ Follow-up Actions</div>
-              ${(n.followUps || []).map(f => `<div style="display:flex;align-items:flex-start;gap:6px;padding:4px 0;border-bottom:1px solid var(--border)"><span style="color:var(--success)">•</span><span>${escHtml(f)}</span></div>`).join('')}
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between">
-              <span style="color:${s.color};font-weight:700;font-size:0.76rem">${s.label}</span>
-              <span style="font-size:0.68rem;color:var(--text-muted)">${fmtDMY(n.date)}</span>
-            </div>
-          </div>
-        `
-      })
-    }))
-    container.querySelectorAll('.save-lead-btn').forEach(b => b.addEventListener('click', async () => {
-      const n = NOTES.find(x => x.id === b.dataset.id)
-      if (!n) return
-      try {
-        // (v1.0.xxx) เดิมแค่ set savedToCrm:true บนตัว voice_notes เอง ไม่ได้สร้าง Follow-up จริงตามที่ปุ่ม
-        // อ้างเลย — ตอนนี้สร้าง doc จริงลง followups (schema เดียวกับ FollowUp.js) จาก AI summary/follow-up
-        // ที่วิเคราะห์ไว้แล้ว ก่อนค่อยตั้ง flag savedToCrm
-        const me = getState('user') || {}
-        await createDoc('followups', {
-          customerId: '', customerName: n.customer, phone: '',
-          vehicleModel: '', salesperson: me.displayName || me.email || '',
-          type: 'call', purpose: (n.followUps && n.followUps[0]) || 'ติดตามจาก Voice-to-CRM',
-          dueDate: addDays(1), status: 'pending',
-          note: n.summary || '', result: '', companyId: myEffectiveCompanyId(),
-        })
-        await updateDocData('voice_notes', n.id, { savedToCrm: true }).catch(() => {})
-        showToast(`💾 บันทึก Follow-up จาก ${n.customer} เข้าระบบ CRM แล้ว`, 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + e.message, 'error') }
-    }))
-  }
-
-  function noteCard(n) {
-    const s = SENT[n.sentiment] || { color: 'var(--text-muted)', label: 'ไม่ระบุ' }
-    return `
-      <div class="card" style="padding:14px">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">
-          <div>
-            <div style="font-weight:700;font-size:0.87rem">${escHtml(n.customer)}
-              <span style="font-size:0.66rem;background:${s.color};color:#fff;padding:1px 7px;border-radius:10px;margin-left:6px">${s.label}</span>
-            </div>
-            <div style="font-size:0.7rem;color:var(--text-muted)">${formatDateTime(n.date)} · ⏱ ${escHtml(n.duration)}</div>
-          </div>
-          <div style="display:flex;gap:6px">
-            <button class="btn btn-xs btn-secondary play-btn" data-id="${escHtml(n.id)}">▶️ ฟัง</button>
-            ${n.savedToCrm ? `<span style="font-size:0.66rem;color:var(--success)">✅ บันทึกแล้ว</span>` : `<button class="btn btn-xs btn-primary save-lead-btn" data-id="${escHtml(n.id)}">💾 บันทึก CRM</button>`}
-          </div>
-        </div>
-        <div style="margin-top:10px;font-size:0.8rem;background:var(--surface-2);padding:10px 12px;border-radius:var(--radius-sm);line-height:1.6">
-          🤖 <strong>AI สรุป:</strong> ${escHtml(n.summary)}${n.aiAnalyzed ? '' : ' <span style="color:var(--warning);font-size:0.68rem">(ยังไม่ผ่าน AI จริง)</span>'}
-        </div>
-        <div style="margin-top:8px">
-          <div style="font-size:0.72rem;font-weight:700;color:var(--text-muted);margin-bottom:4px">📋 Follow-up ที่ AI แนะนำ:</div>
-          ${(n.followUps || []).map(f => `<div style="font-size:0.76rem;padding:3px 0;display:flex;align-items:center;gap:6px">
-            <input type="checkbox"> <span>${escHtml(f)}</span>
-          </div>`).join('')}
-        </div>
-        ${(n.tags || []).length ? `<div style="margin-top:8px;display:flex;gap:4px;flex-wrap:wrap">
-          ${n.tags.map(t=>`<span style="font-size:0.62rem;background:var(--surface-2);padding:2px 8px;border-radius:10px;color:var(--text-muted)">#${escHtml(t)}</span>`).join('')}
-        </div>` : ''}
+        <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">🎙 พูดบันทึกลูกค้า</div><div class="page-subtitle">อัดเสียง AI สรุปให้ ตรวจแล้วลงแฟ้มลูกค้าพร้อมนัดครั้งถัดไป</div></div>
+          <div class="page-actions"><button class="btn btn-secondary" id="vn-file">📁 เลือกไฟล์เสียง</button><button class="btn btn-primary" id="vn-rec">${rec ? '⏹ หยุดอัด' : '🎙 อัดเสียง'}</button></div></div></section>
+        <input type="file" id="vn-f" accept="audio/*,.mp3,.wav,.m4a,.ogg" hidden>
+        ${rec ? `<div class="card" style="padding:18px;margin-bottom:14px;text-align:center;--tone:var(--danger)"><div style="color:var(--danger);font-weight:700;font-size:0.9rem">⏺ กำลังอัด</div><div id="vn-time" style="font-size:2.2rem;font-weight:900;font-variant-numeric:tabular-nums">${clock(sec)}</div></div>` : ''}
+        <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">${kpi('📒 รอลงแฟ้ม', wait.length + ' รายการ', wait.length ? 'warning' : 'success')}${kpi('🔥 สนใจมาก', wait.filter(n => n.sentiment === 'hot').length + ' รายการ', 'danger')}${kpi('🎙 เดือนนี้', notes.filter(n => String(n.date).startsWith(month)).length + ' รายการ', 'primary')}</div>
+        <div style="display:grid;gap:12px">${notes.map(n => { const c = noteCustomer(n, custs), [l, k] = TEMP[n.sentiment] || []; return `<div class="card" style="padding:14px 16px;--tone:var(--${n.savedToCrm ? 'success' : 'warning'})">
+          <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div style="min-width:0"><b>${c ? `<a href="/crm/customers?id=${encodeURIComponent(c.id)}">${escHtml(n.customer)}</a>` : escHtml(n.customer)}</b>${l ? ` <span style="font-size:0.8rem;color:var(--${k})">${l}</span>` : ''}<div style="font-size:0.78rem;color:var(--text-muted)">${escHtml([formatDateTime(n.date), n.duration, n.by].filter(Boolean).join(' · '))}</div></div>${n.savedToCrm ? '<span style="font-size:0.8rem;color:var(--success);font-weight:700">✅ ลงแฟ้มแล้ว</span>' : ''}</div>
+          <div style="font-size:0.88rem;line-height:1.6;margin-top:8px;white-space:pre-line;overflow-wrap:anywhere">${escHtml(n.summary || 'ยังไม่มีสรุป')}</div>
+          ${(n.followUps || []).length && !n.savedToCrm ? `<ul style="margin:8px 0 0;padding-left:20px;font-size:0.84rem">${n.followUps.map(f => `<li>${escHtml(f)}</li>`).join('')}</ul>` : ''}
+          ${n.audioUrl ? `<audio controls preload="none" src="${escHtml(n.audioUrl)}" style="width:100%;margin-top:10px;height:38px"></audio>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${n.savedToCrm ? '' : c ? `<button class="btn btn-sm btn-primary vn-s" data-id="${escHtml(n.id)}">📒 ตรวจแล้วลงแฟ้ม</button>` : '<span style="font-size:0.82rem;color:var(--warning)">ไม่พบลูกค้าชื่อนี้ในระบบ</span>'}${delBtn(n.id)}</div></div>` }).join('') || '<div class="empty-state"><div class="empty-icon">🎙</div><div class="empty-title">ยังไม่มีบันทึกเสียง</div><div class="empty-desc">คุยกับลูกค้าเสร็จ กดอัดเสียงแล้วเล่าให้ฟังได้เลย</div></div>'}</div>
       </div>`
+    container.querySelector('#vn-rec').addEventListener('click', toggle)
+    const f = container.querySelector('#vn-f')
+    container.querySelector('#vn-file').addEventListener('click', () => f.click())
+    f.addEventListener('change', async () => { const file = f.files[0]; f.value = ''; if (file) askCustomer(file, await lengthOf(file)) })
+    container.querySelectorAll('.vn-s').forEach(b => b.addEventListener('click', () => { const n = notes.find(x => x.id === b.dataset.id); saveToFile(n, noteCustomer(n, custs)) }))
+    bindDel(container, { col: 'voice_notes', nameOf: n => `บันทึกเสียง ${n.customer}` }, notes, load)
   }
-
-  async function toggleRec() {
-    if (!recording) {
-      try {
-        micSession = await startMicRecording()
-      } catch (e) {
-        showToast('❌ ไม่สามารถเข้าถึงไมโครโฟนได้ — ตรวจสอบว่าอนุญาตสิทธิ์ไมค์ให้เบราว์เซอร์แล้ว', 'error')
-        return
-      }
-      recording = true; recSec = 0; render()
-      recTimer = setInterval(() => {
-        recSec++
-        const t = document.getElementById('rec-timer')
-        if (t) t.textContent = `${String(Math.floor(recSec/60)).padStart(2,'0')}:${String(recSec%60).padStart(2,'0')}`
-      }, 1000)
-    } else {
-      clearInterval(recTimer); recording = false
-      const session = micSession; micSession = null
-      const durSec = recSec
-      render()
-      const blob = await stopMicRecording(session)
-      openRecordModal(blob, durSec)
-    }
-  }
-
-  function openRecordModal(blob, durSec) {
-    openModal({
-      title: '🎙 บันทึกเสียงสำเร็จ',
-      size: 'sm',
-      body: `<div style="text-align:center;padding:16px">
-        <div style="font-size:2rem;margin-bottom:8px">🔊</div>
-        <div style="font-size:0.8rem;color:var(--text-muted)">ระบุลูกค้าเพื่อบันทึก — กด "บันทึก" แล้ว AI จะฟังและวิเคราะห์เสียงจริงให้</div>
-        <div class="input-group" style="margin-top:12px"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="vc-cust"></div>
-        <div class="input-group" style="margin-top:8px"><label class="input-label">ความสนใจ (AI จะปรับให้ถ้าวิเคราะห์สำเร็จ)</label>
-          <select class="input" id="vc-sent"><option value="hot">🔥 Hot</option><option value="warm" selected>🌤 Warm</option><option value="cold">❄️ Cold</option></select>
-        </div>
-      </div>`,
-      confirmText: '✅ บันทึกและวิเคราะห์ด้วย AI',
-      async onConfirm() {
-        const cust = document.getElementById('vc-cust').value.trim()
-        if (!cust) { showToast('❗ ระบุชื่อลูกค้า', 'error'); return false }
-        const durLabel = `${String(Math.floor(durSec/60)).padStart(2,'0')}:${String(durSec%60).padStart(2,'0')}`
-        try {
-          const file = new File([blob], `voice-${Date.now()}.${extFromMime(blob.type)}`, { type: blob.type || 'audio/webm' })
-          const upload = await uploadFile(file, 'voice-notes')
-          const ai = await analyzeVoiceNoteSafe(blob)
-          await createDoc('voice_notes', {
-            customer: cust, duration: durLabel, date: new Date().toISOString(),
-            sentiment: (ai && ai.sentiment) || document.getElementById('vc-sent').value,
-            summary: (ai && ai.summary) || 'บันทึกเสียงสำเร็จแล้ว แต่ AI วิเคราะห์อัตโนมัติไม่สำเร็จ (ไฟล์ยาวเกินไปหรือรูปแบบไม่รองรับ) กรุณาสรุปเอง',
-            followUps: (ai && ai.followUps.length) ? ai.followUps : ['ติดตามลูกค้าภายใน 24 ชั่วโมง'],
-            tags: (ai && ai.tags) || [],
-            audioUrl: upload.url, audioKey: upload.key, aiAnalyzed: !!(ai && !ai.demo),
-          })
-          showToast(`🎙 บันทึกเสียง ${cust} แล้ว`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + (e.message || ''), 'error') }
-      }
-    })
-  }
-
-  function openImport() {
-    openModal({
-      title: '📁 นำเข้าไฟล์เสียง',
-      size: 'sm',
-      body: `
-        <div style="font-size:0.8rem;display:flex;flex-direction:column;gap:10px">
-          <div style="border:2px dashed var(--border);border-radius:8px;padding:20px;text-align:center;color:var(--text-muted)">
-            <div style="font-size:1.5rem;margin-bottom:6px">🎵</div>
-            <input type="file" id="vc-file" accept=".mp3,.wav,.m4a,.ogg" style="display:none">
-            <label for="vc-file" style="cursor:pointer;color:var(--primary);font-weight:600">เลือกไฟล์เสียง</label>
-            <div style="font-size:0.68rem;margin-top:4px">รองรับ .mp3 .wav .m4a .ogg</div>
-          </div>
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อลูกค้า *</label>
-            <input class="input" id="vc-imp-cust" placeholder="เช่น คุณสมชาย ใจดี" style="width:100%;margin-top:4px"></div>
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">Sentiment</label>
-            <select class="input" id="vc-imp-sent" style="width:100%;margin-top:4px">
-              <option value="hot">🔥 Hot</option>
-              <option value="warm" selected>🌤 Warm</option>
-              <option value="cold">❄️ Cold</option>
-            </select></div>
-        </div>
-      `,
-      confirmText: '🤖 วิเคราะห์ด้วย AI',
-      async onConfirm() {
-        const cust = document.getElementById('vc-imp-cust')?.value?.trim()
-        const sent = document.getElementById('vc-imp-sent')?.value || 'warm'
-        const file = document.getElementById('vc-file')?.files?.[0]
-        if (!cust) { showToast('ระบุชื่อลูกค้า', 'warning'); return false }
-        if (!file) { showToast('เลือกไฟล์เสียง', 'warning'); return false }
-        const dur = await getAudioDuration(file)
-        try {
-          const upload = await uploadFile(file, 'voice-notes')
-          const ai = await analyzeVoiceNoteSafe(file)
-          await createDoc('voice_notes', {
-            customer: cust,
-            duration: dur ?? '-',
-            date: new Date().toISOString(),
-            summary: (ai && ai.summary) || `บันทึกไฟล์เสียง "${file.name}" สำเร็จแล้ว แต่ AI วิเคราะห์อัตโนมัติไม่สำเร็จ (ไฟล์ยาวเกินไปหรือรูปแบบไม่รองรับ) กรุณาสรุปเอง`,
-            followUps: (ai && ai.followUps.length) ? ai.followUps : ['ติดตามผลการวิเคราะห์เสียง'],
-            sentiment: (ai && ai.sentiment) || sent,
-            tags: (ai && ai.tags) || [],
-            audioUrl: upload.url, audioKey: upload.key, aiAnalyzed: !!(ai && !ai.demo),
-          })
-          showToast(`✅ บันทึกไฟล์เสียง "${file.name}" ของ ${cust} แล้ว`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + (e.message || ''), 'error') }
-      }
-    })
-  }
-
-  function sc(l, v, c) {
-    return `<div class="card" style="padding:14px 16px"><div style="font-size:0.72rem;color:var(--text-muted)">${l}</div><div style="font-size:1.5rem;font-weight:900;color:${c};margin-top:2px">${v}</div></div>`
-  }
-
-  await loadData()
-
-  // ถ้าออกจากหน้านี้ระหว่างกำลังอัดเสียงอยู่ (ไม่ได้กด "หยุดอัด" เอง) เดิมไม่มี cleanup เลย ทำให้
-  // ไมโครโฟนค้างเปิดอัดต่อไปเรื่อยๆ เบื้องหลังแม้ออกจากหน้าไปแล้ว (ไฟไมค์ในเบราว์เซอร์ค้างติด สิ้นเปลือง
-  // แบตเตอรี่ และเสียงที่อัดต่อจากตรงนี้ไม่มีที่ไปเลยเพราะไม่มีใครกด "หยุดอัด" ให้ประมวลผลต่อ)
-  return function cleanupVoiceCrm() {
-    if (recTimer) clearInterval(recTimer)
-    if (micSession?.stream) micSession.stream.getTracks().forEach(t => t.stop())
-  }
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  await load()
+  // ออกจากหน้าขณะอัดอยู่ ต้องปิดไมค์
+  return () => { clearInterval(timer); rec?.stream?.getTracks().forEach(t => t.stop()) }
 }

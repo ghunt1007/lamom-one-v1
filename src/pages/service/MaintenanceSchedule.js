@@ -72,7 +72,7 @@ export default async function MaintenanceSchedulePage(container) {
     const modelCount = new Set(schedules.map(s => s.brand + '||' + s.model)).size
     const allItems = schedules.flatMap(s => normalizeItems(s.items))
     const avgItems = schedules.length ? Math.round(allItems.length / schedules.length * 10) / 10 : 0
-    const totalValue = schedules.reduce((a, s) => a + itemsTotal(s.items), 0)
+    const noPrice = schedules.filter(s => !itemsTotal(s.items)).length
 
     renderKeepFocus(container, `
       <div class="page-content animate-slide fx-page">
@@ -93,7 +93,7 @@ export default async function MaintenanceSchedulePage(container) {
           ${kpi('📋 ระยะเช็คทั้งหมด', schedules.length, 'primary')}
           ${kpi('🚗 รุ่นที่มีตาราง', modelCount, 'accent')}
           ${kpi('🔧 รายการเฉลี่ย/ระยะ', avgItems, 'warning')}
-          ${kpi('💰 มูลค่ารวมเต็มตาราง', formatCurrency(totalValue), 'success')}
+          ${kpi('💰 ยังไม่ใส่ราคา', noPrice + ' ระยะ', noPrice ? 'warning' : 'success')}
         </div>
 
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;align-items:center">

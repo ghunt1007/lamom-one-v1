@@ -1,357 +1,91 @@
-import { watchDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
-import { showToast } from '../../core/store.js'
-import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+/**
+ * ตรวจภายใน — ตรวจทีละข้อบนมือถือ ได้คะแนนและรายการที่ต้องแก้ทันที
+ * Route: /quality
+ */
+import { watchDocs, updateDocData } from '../../core/db.js'
+import { showToast, getState } from '../../core/store.js'
+import { formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
+import { openModal, promptDialog } from '../../utils/modal.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { isManagerRole } from '../../utils/managerRole.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { AUDIT_TYPES, LEVELS, TEMPLATES, auditRows, auditScore, finishAudit } from '../../utils/auditBook.js'
 
-const AUDIT_TYPES = {
-  internal: { label: 'Internal Audit', badge: 'primary' },
-  external: { label: 'External Audit', badge: 'accent' },
-  safety: { label: 'Safety Check', badge: 'warning' },
-  pdpa: { label: 'PDPA Compliance', badge: 'accent' },
-  iso: { label: 'ISO/Standard', badge: 'success' },
-}
-
-const FINDING_LEVELS = {
-  major: { label: '🔴 ร้ายแรง', badge: 'danger', order: 0 },
-  minor: { label: '🟡 เล็กน้อย', badge: 'warning', order: 1 },
-  observation: { label: '🟢 ข้อสังเกต', badge: 'success', order: 2 },
-}
-
-const AUDIT_STATUS = {
-  planned: { label: '📅 วางแผน', badge: 'primary' },
-  ongoing: { label: '⚙️ กำลังตรวจ', badge: 'primary' },
-  completed: { label: '✅ เสร็จแล้ว', badge: 'success' },
-  overdue: { label: '⏰ เกินกำหนด', badge: 'danger' },
-}
-
-const CHECKLIST_TEMPLATES = [
-  {
-    id: 'pdpa_basic', name: 'PDPA Basic Checklist', type: 'pdpa',
-    items: [
-      'มีนโยบาย Privacy Policy ที่อัพเดตล่าสุด',
-      'พนักงานทุกคนผ่านการอบรม PDPA',
-      'มีระบบ Consent Management',
-      'มีระบบ Log การเข้าถึงข้อมูล',
-      'มี Data Retention Policy',
-      'มีกระบวนการรับเรื่อง Data Subject Request',
-    ]
-  },
-  {
-    id: 'service_quality', name: 'Service Quality Checklist', type: 'internal',
-    items: [
-      'เครื่องมือวัดทุกชิ้นมี Calibration ที่ยังไม่หมดอายุ',
-      'ช่างทุกคนมีใบรับรองที่ถูกต้อง',
-      'EV Safety Equipment พร้อมใช้งาน',
-      'พื้นที่ Workshop สะอาดและปลอดภัย',
-      'มีระบบ Follow-up ลูกค้าหลังบริการ',
-    ]
-  },
-  {
-    id: 'safety_basic', name: 'Safety Inspection', type: 'safety',
-    items: [
-      'ถังดับเพลิงครบตามจำนวนและยังไม่หมดอายุ',
-      'ป้ายทางออกฉุกเฉินติดตั้งครบถ้วน',
-      'อุปกรณ์ปฐมพยาบาลพร้อมใช้',
-      'EV High-voltage warning signs ติดครบ',
-      'พนักงานรู้จุดรวมพลฉุกเฉิน',
-    ]
-  },
-]
+const STATE = { late: ['⏰ เลยกำหนด', 'danger'], doing: ['✏️ กำลังตรวจ', 'primary'], plan: ['📅 รอตรวจ', 'text-muted'], done: ['✅ ตรวจแล้ว', 'success'] }
 
 export default async function QualityCompliancePage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
+  const myGen = container.__routerGen, today = todayBangkok()
+  const boss = isManagerRole(), me = () => getState('user')?.displayName || getState('user')?.email || ''
+  let audits = [], tab = 'audits'
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
 
-  let audits = []
-  let activeTab = 'audits' // audits | checklist | findings | kpi
+  const FORM = {
+    icon: '📋', addText: 'นัดตรวจ', editText: 'แก้ไขการตรวจ', col: 'compliance_audits', nameOf: a => a.title,
+    fields: [{ key: 'title', label: 'เรื่องที่ตรวจ', required: true, wide: true }, { key: 'type', label: 'ประเภท', type: 'select', options: AUDIT_TYPES, required: true }, { key: 'dept', label: 'แผนก' }, { key: 'auditor', label: 'ผู้ตรวจ' }, { key: 'startDate', label: 'วันเริ่ม', type: 'date', required: true }, { key: 'endDate', label: 'ต้องเสร็จภายใน', type: 'date' }, { key: 'list', label: 'ข้อที่จะตรวจ (บรรทัดละข้อ)', type: 'textarea', list: '\n' }],
+    formValue: a => ({ ...a, list: (a.items || []).map(i => i.t) }),
+    check: r => r.endDate && r.endDate < r.startDate ? 'วันเสร็จอยู่ก่อนวันเริ่ม' : '',
+    toSave: ({ list, ...r }, old) => ({ ...r, items: list.map(t => old?.items?.find(i => i.t === t) || { t }), ...(old ? {} : { status: 'planned', score: null, findings: [] }) }),
+  }
+  const add = key => { const t = TEMPLATES[key]; openRecord({ ...FORM, defaults: () => ({ type: t?.[1] || 'internal', title: t ? `ตรวจ${t[0]}` : '', list: t?.[2] || [], startDate: today, endDate: addDaysBangkok(7) }) }, null, { rows: audits }) }
 
-  container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-
-  // Real-time: อัปเดตสดเมื่อมีคนสร้าง Audit/ปิด Finding จากเครื่องอื่น — หน้านี้ไม่มีช่องค้นหาจึงไม่ต้องกันโฟกัส
-  const unsubAudits = watchDocs('compliance_audits', [], 'startDate', 'desc', 300, rows => {
-    if (container.__routerGen !== myGen) { unsubAudits(); return }
-    audits = rows
-    renderPage()
-  })
-
-  function getStats() {
-    const total = audits.length
-    const completed = audits.filter(a => a.status === 'completed').length
-    const openFindings = audits.flatMap(a => a.findings || []).filter(f => f.status === 'open').length
-    const majorFindings = audits.flatMap(a => a.findings || []).filter(f => f.level === 'major' && f.status === 'open').length
-    const avgScore = audits.filter(a => a.score != null).reduce((s, a, _, arr) => s + a.score / arr.length, 0)
-    return { total, completed, openFindings, majorFindings, avgScore }
+  function run(a) {
+    const items = a.items.map(i => ({ ...i })), locked = !boss || a.state === 'done'
+    const { el, close } = openModal({
+      title: `📋 ${escHtml(a.title)}`, size: 'md',
+      body: `<div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:12px">${[AUDIT_TYPES[a.type], a.dept, a.auditor && a.auditor !== 'TBD' && `ผู้ตรวจ ${a.auditor}`, a.endDate && `ภายใน ${formatDate(a.endDate)}`].filter(Boolean).map(escHtml).join(' · ')}</div><div id="qa-l"></div>`,
+      footer: locked ? '<button class="btn btn-secondary" id="qa-x">ปิด</button>' : '<button class="btn btn-secondary" id="qa-x">พักไว้ก่อน</button><button class="btn btn-primary" id="qa-ok">✅ ปิดการตรวจ</button>',
+    })
+    const draw = () => {
+      const s = auditScore(items)
+      el.querySelector('#qa-l').innerHTML = `${s == null ? '' : `<div style="font-weight:800;margin-bottom:10px;color:var(--${s >= 80 ? 'success' : s >= 60 ? 'warning' : 'danger'})">ผ่าน ${s}% · ตรวจแล้ว ${items.filter(i => i.r).length}/${items.length} ข้อ</div>`}
+        ${items.map((it, i) => `<div style="padding:11px 0;border-bottom:1px solid var(--border)"><div style="font-size:0.9rem;margin-bottom:7px">${i + 1}. ${escHtml(it.t)}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">${[['ok', '✅ ผ่าน'], ['no', '❌ ไม่ผ่าน'], ['na', 'ไม่เกี่ยว']].map(([k, l]) => `<button type="button" class="btn btn-sm ${it.r === k ? 'btn-primary' : 'btn-secondary'} qa-r" data-i="${i}" data-r="${k}" ${locked ? 'disabled' : ''}>${l}</button>`).join('')}</div>
+          ${it.r === 'no' ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-top:7px"><input class="input qa-n" data-i="${i}" placeholder="พบอะไร" aria-label="พบอะไร ข้อ ${i + 1}" value="${escHtml(it.note || '')}" ${locked ? 'disabled' : ''}><select class="input qa-v" data-i="${i}" aria-label="ความรุนแรง" ${locked ? 'disabled' : ''}>${Object.entries(LEVELS).map(([k, [l]]) => `<option value="${k}" ${k === (it.level || 'minor') ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}</div>`).join('') || '<div style="color:var(--text-muted);font-size:0.88rem">ยังไม่มีข้อที่จะตรวจ กดแก้ไขเพื่อใส่รายการ</div>'}`
+      el.querySelectorAll('.qa-r').forEach(b => b.addEventListener('click', () => { const it = items[+b.dataset.i]; it.r = it.r === b.dataset.r ? '' : b.dataset.r; dirty = true; draw() }))
+      el.querySelectorAll('.qa-n').forEach(n => n.addEventListener('input', () => { items[+n.dataset.i].note = n.value; dirty = true }))
+      el.querySelectorAll('.qa-v').forEach(n => n.addEventListener('change', () => { items[+n.dataset.i].level = n.value; dirty = true }))
+    }
+    let dirty = false
+    draw()
+    el.querySelector('#qa-x').addEventListener('click', async () => {
+      if (!locked && dirty) { try { await updateDocData('compliance_audits', a.id, { items, status: 'ongoing' }); showToast('เก็บที่ตรวจไว้แล้ว', 'success') } catch { return showToast('บันทึกไม่สำเร็จ', 'error') } }
+      close()
+    })
+    el.querySelector('#qa-ok')?.addEventListener('click', async e => {
+      const left = items.filter(i => !i.r).length, btn = e.currentTarget
+      if (!items.length || left) return showToast(items.length ? `ยังไม่ได้ตรวจ ${left} ข้อ` : 'ยังไม่มีข้อที่จะตรวจ', 'warning')
+      btn.disabled = true
+      try { await updateDocData('compliance_audits', a.id, finishAudit(a, items, { today, by: me() })); close(); const no = items.filter(i => i.r === 'no').length; showToast(no ? `ปิดการตรวจแล้ว มี ${no} เรื่องต้องแก้` : '✅ ผ่านครบทุกข้อ', no ? 'warning' : 'success') } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    })
+  }
+  async function fixed(f) {
+    const how = await promptDialog({ title: 'แก้แล้วยังไง', label: 'สิ่งที่ทำ' })
+    if (!how?.trim()) return
+    const a = audits.find(x => x.id === f.auditId)
+    try { await updateDocData('compliance_audits', a.id, { findings: a.findings.map(x => x.id === f.id ? { ...x, status: 'closed', fix: how.trim(), fixedAt: today, fixedBy: me() } : x) }); showToast('✅ ปิดเรื่องแล้ว', 'success') } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
   }
 
-  function renderPage() {
-    const s = getStats()
+  function render() {
+    const g = auditRows(audits, today)
+    const finding = f => { const [l, c] = LEVELS[f.level] || LEVELS.observation; return `<div class="card" style="padding:13px 15px;--tone:var(--${f.status === 'closed' ? 'success' : c})"><div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><div style="min-width:0;overflow-wrap:anywhere"><b style="font-size:0.9rem">${escHtml(f.desc)}</b><div style="font-size:0.78rem;color:var(--text-muted);margin-top:3px">${l} · ${escHtml([f.auditTitle, f.dept].filter(Boolean).join(' · '))}${f.fix ? `<br>✅ ${escHtml(f.fix)} (${formatDate(f.fixedAt)}${f.fixedBy ? ` ${escHtml(f.fixedBy)}` : ''})` : ''}</div></div>${f.status === 'closed' || !boss ? '' : `<button class="btn btn-sm btn-primary qa-f" data-a="${escHtml(f.auditId)}" data-f="${escHtml(f.id)}" style="flex:none">แก้แล้ว</button>`}</div></div>` }
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">📋 Quality & Compliance</div>
-            <div class="page-subtitle">ตรวจสอบคุณภาพและ PDPA</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="new-audit-btn">+ Audit ใหม่</button>
-          </div>
-        </div>
-        </section>
-
-        <!-- KPI -->
-        <div class="kpi-grid" style="grid-template-columns:repeat(5,1fr);margin-bottom:20px">
-          ${kpi('📋 การตรวจทั้งหมด', s.total, 'primary')}
-          ${kpi('✅ เสร็จแล้ว', s.completed, 'success')}
-          ${kpi('⚠️ ข้อบกพร่องค้าง', s.openFindings, s.openFindings > 0 ? 'warning' : 'success')}
-          ${kpi('🔴 ร้ายแรง', s.majorFindings, s.majorFindings > 0 ? 'danger' : 'success')}
-          ${kpi('⭐ คะแนนเฉลี่ย', s.avgScore > 0 ? s.avgScore.toFixed(1) + '%' : 'N/A', s.avgScore >= 80 ? 'success' : 'warning')}
-        </div>
-
-        <!-- Tabs -->
-        <div style="display:flex;gap:4px;margin-bottom:16px">
-          ${['audits','checklist','findings'].map(t => `
-            <button class="btn btn-sm ${activeTab===t?'btn-primary':'btn-secondary'} tab-btn" data-tab="${t}">
-              ${{ audits:'📋 การตรวจ', checklist:'✅ เช็กลิสต์', findings:'⚠️ ข้อบกพร่อง' }[t]}
-            </button>`).join('')}
-        </div>
-
-        <div id="tab-content">
-          ${renderTab()}
-        </div>
-      </div>
-    `
-
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => { activeTab = btn.dataset.tab; renderPage() })
-    })
-    document.getElementById('new-audit-btn')?.addEventListener('click', () => openAuditForm())
-    bindTabEvents()
+        <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">📋 ตรวจภายใน</div><div class="page-subtitle">ตรวจทีละข้อ ข้อที่ไม่ผ่านกลายเป็นเรื่องที่ต้องแก้ให้เอง</div></div><div class="page-actions">${boss ? '<button class="btn btn-primary" id="qa-add">+ นัดตรวจ</button>' : ''}</div></div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">${kpi('⏰ เลยกำหนดตรวจ', g.late + ' ครั้ง', g.late ? 'danger' : 'success')}${kpi('🛠 รอแก้', g.open.length + ' เรื่อง', g.open.length ? 'warning' : 'success')}${kpi('🔴 ร้ายแรง', g.open.filter(f => f.level === 'major').length + ' เรื่อง', g.open.some(f => f.level === 'major') ? 'danger' : 'success')}${kpi('⭐ คะแนนเฉลี่ย', g.avg == null ? '—' : g.avg + '%', g.avg == null ? 'text-muted' : g.avg >= 80 ? 'success' : 'warning')}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${[['audits', `การตรวจ ${g.rows.length}`], ['open', `รอแก้ ${g.open.length}`], ['closed', `แก้แล้ว ${g.closed.length}`]].map(([k, l]) => `<button class="btn btn-sm ${tab === k ? 'btn-primary' : 'btn-secondary'} qa-t" data-t="${k}">${l}</button>`).join('')}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:12px">${tab === 'audits' ? g.rows.map(a => { const [l, c] = STATE[a.state]; return `<div class="card" style="padding:14px 16px;--tone:var(--${c === 'text-muted' ? 'border' : c})"><div style="display:flex;justify-content:space-between;gap:10px"><b style="min-width:0;overflow-wrap:anywhere">${escHtml(a.title)}</b><span style="flex:none;font-size:0.78rem;font-weight:700;color:var(--${c})">${l}</span></div>
+            <div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px;overflow-wrap:anywhere">${[AUDIT_TYPES[a.type], a.dept, a.auditor !== 'TBD' && a.auditor, a.endDate && formatDate(a.endDate)].filter(Boolean).map(escHtml).join(' · ')}</div>
+            <div style="font-size:0.84rem;margin-top:6px">${a.state === 'done' ? `${a.score == null ? 'ไม่มีคะแนน' : `ผ่าน <b>${a.score}%</b>`}${a.open ? ` · <span style="color:var(--warning)">รอแก้ ${a.open} เรื่อง</span>` : ''}` : `${a.items.length ? `ตรวจแล้ว ${a.answered}/${a.items.length} ข้อ` : '<span style="color:var(--warning)">ยังไม่มีข้อที่จะตรวจ</span>'}`}</div>
+            <div style="display:flex;gap:7px;margin-top:10px">${a.items.length ? `<button class="btn btn-sm ${a.state === 'done' ? 'btn-secondary' : 'btn-primary'} qa-go" data-id="${escHtml(a.id)}">${a.state === 'done' || !boss ? 'ดูผล' : a.answered ? '▶️ ตรวจต่อ' : '▶️ เริ่มตรวจ'}</button>` : ''}${boss ? `<button class="btn btn-sm btn-secondary qa-e" data-id="${escHtml(a.id)}">✏️ แก้ไข</button>` : ''}</div></div>` }).join('') || '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">📋</div><div class="empty-title">ยังไม่มีการตรวจ</div></div>'
+          : g[tab].map(finding).join('') || `<div class="empty-state" style="grid-column:1/-1"><div class="empty-title">${tab === 'open' ? 'ไม่มีเรื่องรอแก้' : 'ยังไม่มีเรื่องที่แก้แล้ว'}</div></div>`}</div>
+        ${boss && tab === 'audits' ? `<div style="font-weight:700;margin:20px 0 10px">รายการตรวจสำเร็จรูป</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px">${Object.entries(TEMPLATES).map(([k, [n, , l]]) => `<button class="card qa-tp" data-k="${k}" style="padding:13px 15px;text-align:left;cursor:pointer;color:inherit;font:inherit"><b>${n}</b><div style="font-size:0.8rem;color:var(--text-muted);margin-top:3px">${l.length} ข้อ แก้เพิ่มลดได้</div></button>`).join('')}</div>` : ''}
+      </div>`
+    const on = (s, fn) => container.querySelectorAll(s).forEach(b => b.addEventListener('click', () => fn(b.dataset)))
+    on('#qa-add', () => add()); on('.qa-tp', d => add(d.k)); on('.qa-t', d => { tab = d.t; render() })
+    on('.qa-go', d => run(g.rows.find(a => a.id === d.id))); on('.qa-e', d => openRecord(FORM, audits.find(a => a.id === d.id), { rows: audits }))
+    on('.qa-f', d => fixed(g.open.find(f => f.auditId === d.a && f.id === d.f)))
   }
-
-  function renderTab() {
-    switch (activeTab) {
-      case 'audits': return renderAudits()
-      case 'checklist': return renderChecklists()
-      case 'findings': return renderFindings()
-      default: return ''
-    }
-  }
-
-  function renderAudits() {
-    return `
-      <div style="display:flex;flex-direction:column;gap:12px">
-        ${audits.map(a => {
-          const st = AUDIT_STATUS[a.status] || AUDIT_STATUS.planned
-          const tp = AUDIT_TYPES[a.type] || AUDIT_TYPES.internal
-          const openF = a.findings.filter(f => f.status === 'open').length
-          return `
-          <div class="card audit-row" data-aid="${a.id}" style="padding:16px;cursor:pointer">
-            <div style="display:flex;align-items:flex-start;gap:12px">
-              <div style="flex:1">
-                <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
-                  <span class="badge badge-${tp.badge}">${tp.label}</span>
-                  <span class="badge badge-${st.badge}">${st.label}</span>
-                  ${openF > 0 ? `<span class="badge badge-warning">⚠️ ${openF} Open</span>` : ''}
-                </div>
-                <div style="font-weight:700;margin-bottom:4px">${escHtml(a.title)}</div>
-                <div style="font-size:0.8rem;color:var(--text-muted);display:flex;gap:12px;flex-wrap:wrap">
-                  <span>👤 ${escHtml(a.auditor)}</span>
-                  <span>🏢 ${escHtml(a.dept)}</span>
-                  <span>📅 ${formatDate(a.startDate)} – ${formatDate(a.endDate)}</span>
-                  ${a.score != null ? `<span>⭐ คะแนน: ${a.score}%</span>` : ''}
-                </div>
-              </div>
-              <div style="display:flex;gap:4px;flex-shrink:0">
-                ${a.status !== 'completed' ? `<button class="btn btn-primary btn-sm audit-view-btn" data-aid="${a.id}">เปิดดู</button>` : `<button class="btn btn-secondary btn-sm audit-view-btn" data-aid="${a.id}">ดูผล</button>`}
-              </div>
-            </div>
-          </div>`
-        }).join('')}
-        ${!audits.length ? `<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">ยังไม่มีการตรวจ</div></div>` : ''}
-      </div>
-    `
-  }
-
-  function renderChecklists() {
-    return `
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px, 100%),1fr));gap:16px">
-        ${CHECKLIST_TEMPLATES.map(t => {
-          const tp = AUDIT_TYPES[t.type]
-          return `
-          <div class="card" style="padding:16px">
-            <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px">
-              <span class="badge badge-${tp?.badge||'primary'}">${tp?.label||t.type}</span>
-            </div>
-            <div style="font-weight:700;margin-bottom:10px">${escHtml(t.name)}</div>
-            <div style="font-size:0.83rem;color:var(--text-muted);margin-bottom:12px">${t.items.length} รายการ</div>
-            <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:14px">
-              ${t.items.map(i => `<div style="font-size:0.78rem;display:flex;gap:6px"><span>☐</span><span>${i}</span></div>`).join('')}
-            </div>
-            <button class="btn btn-secondary btn-sm use-template-btn" data-tid="${t.id}" style="width:100%">▶ ใช้ Template นี้</button>
-          </div>`
-        }).join('')}
-      </div>
-    `
-  }
-
-  function renderFindings() {
-    const all = audits.flatMap(a => a.findings.map(f => ({ ...f, auditTitle: a.title, auditId: a.id })))
-    const open = all.filter(f => f.status === 'open').sort((a, b) => (FINDING_LEVELS[a.level]?.order ?? 9) - (FINDING_LEVELS[b.level]?.order ?? 9))
-    const closed = all.filter(f => f.status !== 'open')
-    return `
-      <div style="display:flex;flex-direction:column;gap:16px">
-        <div>
-          <div class="dash-h" style="font-weight:700;margin-bottom:10px"><span class="fx-chip fx-chip-sm">⚠️</span> ข้อบกพร่องค้าง (${open.length})</div>
-          ${open.length ? open.map(f => findingCard(f)).join('') : `<div style="color:var(--text-muted);font-size:0.85rem">🎉 ไม่มีข้อบกพร่องค้าง</div>`}
-        </div>
-        ${closed.length ? `
-          <div>
-            <div class="dash-h" style="font-weight:700;margin-bottom:10px;color:var(--text-muted)"><span class="fx-chip fx-chip-sm">✅</span> แก้แล้ว (${closed.length})</div>
-            ${closed.map(f => findingCard(f, true)).join('')}
-          </div>
-        ` : ''}
-      </div>
-    `
-  }
-
-  function findingCard(f, closed = false) {
-    const lv = FINDING_LEVELS[f.level] || FINDING_LEVELS.observation
-    return `<div class="card" style="padding:12px 16px;margin-bottom:8px;--tone:var(--${lv.badge});${closed ? 'opacity:0.6' : ''}">
-      <div style="display:flex;gap:8px;align-items:flex-start">
-        <div style="flex:1">
-          <div style="display:flex;gap:6px;margin-bottom:4px">
-            <span class="badge badge-${lv.badge}" style="font-size:0.68rem">${lv.label}</span>
-            <span style="font-size:0.72rem;color:var(--text-muted)">${escHtml(f.auditTitle)}</span>
-          </div>
-          <div style="font-size:0.88rem">${escHtml(f.desc)}</div>
-        </div>
-        ${!closed ? `<button class="btn btn-success btn-sm close-finding-btn" data-fid="${f.id}" data-aid="${f.auditId}">✅ ปิด</button>` : ''}
-      </div>
-    </div>`
-  }
-
-  function bindTabEvents() {
-    document.querySelectorAll('.audit-view-btn').forEach(btn => {
-      btn.addEventListener('click', e => {
-        e.stopPropagation()
-        const a = audits.find(x => x.id === btn.dataset.aid)
-        if (a) openAuditDetail(a)
-      })
-    })
-    document.querySelectorAll('.audit-row').forEach(row => {
-      row.addEventListener('click', () => {
-        const a = audits.find(x => x.id === row.dataset.aid)
-        if (a) openAuditDetail(a)
-      })
-    })
-    document.querySelectorAll('.close-finding-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const audit = audits.find(a => a.id === btn.dataset.aid)
-        const finding = audit?.findings.find(f => f.id === btn.dataset.fid)
-        if (!finding) return
-        const newFindings = audit.findings.map(f => f.id === finding.id ? { ...f, status: 'closed' } : f)
-        try {
-          await updateDocData('compliance_audits', audit.id, { findings: newFindings })
-          showToast('✅ ปิด Finding แล้ว', 'success')
-        } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
-      })
-    })
-    document.querySelectorAll('.use-template-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const t = CHECKLIST_TEMPLATES.find(x => x.id === btn.dataset.tid)
-        if (t) openAuditForm(t.type)
-      })
-    })
-  }
-
-  function openAuditDetail(audit) {
-    const st = AUDIT_STATUS[audit.status]
-    const openF = audit.findings.filter(f => f.status === 'open').length
-    openModal({
-      title: `📋 ${escHtml(audit.title)}`, size: 'lg',
-      body: `
-        <div style="display:flex;flex-direction:column;gap:14px">
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <span class="badge badge-${AUDIT_TYPES[audit.type]?.badge}">${AUDIT_TYPES[audit.type]?.label ?? '-'}</span>
-            <span class="badge badge-${st?.badge}">${st?.label ?? '-'}</span>
-          </div>
-          <div class="grid-2">
-            ${dr('👤','ผู้ตรวจ',escHtml(audit.auditor))}
-            ${dr('🏢','แผนก',escHtml(audit.dept))}
-            ${dr('📅','ช่วงเวลา',`${formatDate(audit.startDate)} – ${formatDate(audit.endDate)}`)}
-            ${dr('⭐','คะแนน',audit.score != null ? audit.score + '%' : 'กำลังตรวจ')}
-          </div>
-          <div>
-            <div class="dash-h" style="font-weight:700;margin-bottom:10px"><span class="fx-chip fx-chip-sm">⚠️</span> ข้อบกพร่อง (${audit.findings.length})</div>
-            ${audit.findings.length ? audit.findings.map(f => {
-              const lv = FINDING_LEVELS[f.level]
-              return `<div style="padding:10px;--tone:var(--${lv?.badge});background:var(--surface-2);margin-bottom:8px;border-radius:0 var(--radius-md) var(--radius-md) 0">
-                <span class="badge badge-${lv?.badge}" style="font-size:0.68rem">${lv?.label ?? '-'}</span>
-                <div style="font-size:0.85rem;margin-top:4px">${escHtml(f.desc)}</div>
-                <div style="font-size:0.75rem;color:var(--text-muted);margin-top:3px">สถานะ: ${f.status === 'closed' ? '✅ ปิดแล้ว' : '⚠️ ยังเปิดอยู่'}</div>
-              </div>`
-            }).join('') : '<div style="color:var(--text-muted);font-size:0.85rem">ไม่มี Finding</div>'}
-          </div>
-        </div>
-      `,
-      footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button>`
-    })
-  }
-
-  function openAuditForm(preType = 'internal') {
-    // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
-    // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-    const today = todayBangkok()
-    const { el, close } = openModal({
-      title: '➕ สร้าง Audit ใหม่', size: 'md',
-      body: `
-        <div style="display:flex;flex-direction:column;gap:12px">
-          <div class="input-group"><label class="input-label">ชื่อ Audit *</label><input class="input" id="af-title" placeholder="เช่น Q3 Safety Inspection"></div>
-          <div class="grid-2">
-            <div class="input-group"><label class="input-label">ประเภท</label>
-              <select class="input" id="af-type">
-                ${Object.entries(AUDIT_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${k===preType?'selected':''}>${v.label}</option>`).join('')}
-              </select>
-            </div>
-            <div class="input-group"><label class="input-label">แผนก</label><input class="input" id="af-dept" placeholder="เช่น Service"></div>
-          </div>
-          <div class="grid-2">
-            <div class="input-group"><label class="input-label">วันเริ่ม</label><input class="input" type="date" id="af-start" value="${__escA(today)}"></div>
-            <div class="input-group"><label class="input-label">วันสิ้นสุด</label><input class="input" type="date" id="af-end" value="${__escA(today)}"></div>
-          </div>
-          <div class="input-group"><label class="input-label">ผู้ตรวจ</label><input class="input" id="af-auditor" placeholder="ชื่อผู้ตรวจ"></div>
-        </div>
-      `,
-      footer: `<button class="btn btn-secondary" id="afc">ยกเลิก</button><button class="btn btn-primary" id="afs">💾 สร้าง</button>`
-    })
-    el.querySelector('#afc').addEventListener('click', close)
-    el.querySelector('#afs').addEventListener('click', async () => {
-      const title = el.querySelector('#af-title').value.trim()
-      if (!title) { showToast('ใส่หัวข้อก่อน', 'warning'); el.querySelector('#af-title').focus(); return }
-      const btn = el.querySelector('#afs'); btn.disabled = true
-      try {
-        await createDoc('compliance_audits', {
-          title,
-          type: el.querySelector('#af-type').value,
-          status: 'planned',
-          auditor: el.querySelector('#af-auditor').value || 'TBD',
-          dept: el.querySelector('#af-dept').value || 'ทั่วไป',
-          startDate: el.querySelector('#af-start').value,
-          endDate: el.querySelector('#af-end').value,
-          score: null, findings: [],
-        })
-        showToast('✅ สร้าง Audit แล้ว', 'success'); close()
-      } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
-  }
-
-  return function cleanupQualityCompliance() { unsubAudits() }
-}
-
-function dr(icon, label, val) {
-  return `<div style="font-size:0.83rem;display:flex;gap:6px"><span>${icon}</span><span style="color:var(--text-muted);min-width:80px">${label}</span><span>${val}</span></div>`
+  const off = watchDocs('compliance_audits', [], 'startDate', 'desc', 500, rows => { if (container.__routerGen !== myGen) return off(); audits = rows.filter(a => !a.deleted); render() })
+  return () => off()
 }

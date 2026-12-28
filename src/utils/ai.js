@@ -476,7 +476,7 @@ export async function analyzeVoiceNote(base64Audio, mimeType) {
   return {
     demo: false,
     summary: result.summary || 'AI วิเคราะห์ไม่สำเร็จ กรุณาสรุปเอง',
-    followUps: Array.isArray(result.followUps) && result.followUps.length ? result.followUps : ['ติดตามลูกค้าภายใน 24 ชั่วโมง'],
+    followUps: Array.isArray(result.followUps) && result.followUps.length ? result.followUps : [],
     sentiment: ['hot', 'warm', 'cold'].includes(result.sentiment) ? result.sentiment : 'warm',
     tags: Array.isArray(result.tags) ? result.tags : [],
   }
