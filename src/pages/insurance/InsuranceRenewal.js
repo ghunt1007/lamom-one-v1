@@ -2,6 +2,7 @@
  * Insurance Renewal — ต่ออายุประกันภัย
  * Route: /insurance/renewal
  */
+import { listInsurance, updateInsurance } from '../../utils/insuranceLoad.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -52,7 +53,7 @@ export default async function InsuranceRenewalPage(container) {
 
   async function loadData() {
     loading = true
-    try { policies = await listDocs('insurance_renewals', [], 'expiryDate', 'asc', 300) } catch (e) { policies = [] }
+    try { policies = await listInsurance() } catch (e) { policies = [] }
     // (v1.0.1380) สถานะจากวันหมดอายุจริง (เดิมค่าที่บันทึกไว้ไม่เคยเปลี่ยนเอง) — ไม่เขียนกลับฐานข้อมูล
     policies = policies.filter(p => !p.deleted).map(p => ({ ...p, savedStatus: p.status, status: renewalStatus(p, today) }))
     loading = false
@@ -91,12 +92,6 @@ export default async function InsuranceRenewalPage(container) {
           </div>
         </div>
         </section>
-
-        <div class="card" style="padding:10px 14px;margin-bottom:14px;background:var(--surface-2);border:1px dashed var(--border);font-size:0.72rem;color:var(--text-muted)">
-          ⚠️ หน้านี้เก็บข้อมูลแยกต่างหาก (collection <code>insurance_renewals</code>) — ไม่ใช่ชุดข้อมูลเดียวกับหน้า
-          <strong>🛡 Insurance</strong> (collection <code>insurance_policies</code>) ที่เชื่อมกับ Global Search / VIN Decoder /
-          Upsell Advisor / Customer Portal จริง กรมธรรม์ที่เพิ่ม/ต่ออายุที่นี่จะ<strong>ไม่ปรากฏ</strong>ในหน้าอื่นเหล่านั้น
-        </div>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('❗ หมดอายุแล้ว', expired, expired > 0 ? 'danger' : 'secondary')}
@@ -173,7 +168,7 @@ export default async function InsuranceRenewalPage(container) {
       try {
         const used = await sendToCustomer(p.phone, text, prefs)
         const patch = { renewNoticeAt: new Date().toISOString(), renewNoticeVia: used }
-        await updateDocData('insurance_renewals', p.id, patch).catch(() => {})
+        await updateInsurance(p, patch).catch(() => {})
         Object.assign(p, patch)
         b.textContent = '💬 แจ้งลูกค้า ✓'
         showToast(`✅ แจ้ง ${p.customerName || 'ลูกค้า'} ทาง ${used} แล้ว`, 'success')
@@ -183,7 +178,7 @@ export default async function InsuranceRenewalPage(container) {
     // (v1.0.2232) 📞 โทรตามต่อประกันทีละคน — วางสายกลับมา เลือกผล แล้วขึ้นคนถัดไป
     async function logInsCall(p, note) {
       const patch = { insCallAt: new Date().toISOString(), insCallCount: (Number(p.insCallCount) || 0) + 1, insCallNote: note }
-      await updateDocData('insurance_renewals', p.id, patch)
+      await updateInsurance(p, patch)
       Object.assign(p, patch)
     }
     function openInsResult(p, advance) {
@@ -295,7 +290,7 @@ export default async function InsuranceRenewalPage(container) {
           lastRenewedDate: today,
         }
         try {
-          await updateDocData('insurance_renewals', p.id, patch)
+          await updateInsurance(p, patch)
           showToast(`✅ ต่อประกัน ${p.customerName} เรียบร้อย!`, 'success')
           try { onDone?.(`ต่อประกันแล้ว ${patch.insurer || ''}`.trim()) } catch {}
           await loadData()

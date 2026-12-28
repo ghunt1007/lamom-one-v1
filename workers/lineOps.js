@@ -1,6 +1,7 @@
 // (v1.0.1661) LINE ตอบคำถามแบบ LAMI เองได้ (เดิมได้แค่ลิงก์ไปเปิด LAMI) — ใช้ฟังก์ชันคำตอบชุดเดียวกับ LAMI (utils/opsQuestions.js)
 // แต่ละ kind: cols = { collection: ช่องชื่อผู้ดูแล (กรองให้เซลส์เห็นของตัวเอง) | null (ไม่กรอง) } · run(data, spec, today, ctx)
 // (v1.0.1662) รองรับหลาย collection + ownerOnly (เรื่องของทั้งร้าน เช่น ลูกค้าที่ยังไม่มีผู้ดูแล)
+import { unifyInsurance } from '../src/utils/insuranceAll.js'
 import { closedDayAnswer } from '../src/utils/closedDay.js'
 import { callTimeAnswer } from '../src/utils/callTimes.js'
 import { serviceForecastAnswer } from '../src/utils/serviceForecast.js'
@@ -94,7 +95,7 @@ export const LINE_OPS = {
   closerate: { cols: { ...C, ...B }, run: (d, o, today) => oq.closeRateAnswer(d.customers, d.bookings, { today, prev: o.prev, bySeller: o.bySeller, fast: o.fast, bySource: o.bySource, sourceLabel: SOURCE_LABEL }) },
   walkin: { cols: { walk_ins: 'staff' }, run: (d, o, today) => oq.walkinAnswer(d.walk_ins, { today, day: o.day }) },
   tradein: { cols: { trade_ins: null, customers: null }, run: (d, o, today, { mine }) => oq.tradeInAnswer(visibleTradeIns(d.trade_ins, d.customers, c => !c.assignedTo || mine(c, 'assignedTo')), { today, month: !!o.month }) },
-  insurance: { cols: { insurance_renewals: null }, run: (d, o, today) => oq.insuranceAnswer(d.insurance_renewals, { today, range: o.range }) },
+  insurance: { cols: { insurance_renewals: null, insurance_policies: null, policy_renewals: null }, run: (d, o, today) => oq.insuranceAnswer(unifyInsurance(d), { today, range: o.range }) },
   arrived: { cols: { vehicles: null }, run: (d, o, today) => oq.arrivedAnswer(d.vehicles, { today, days: o.days }) },
   incoming: { cols: { vehicles: null, vehicle_orders: null }, run: (d, o, today) => oq.incomingAnswer(d.vehicles, d.vehicle_orders, { today, model: o.model, color: o.color }) },
   // (v1.0.1663) ชุดที่ 3
@@ -149,7 +150,7 @@ export const LINE_OPS = {
   sellervs: { cols: { bookings: null, customers: null }, ownerOnly: true, run: (d, o, today) => boss.sellerVsAnswer(d.bookings, d.customers, { ...o, today }) },
   visitnobook: { cols: { walk_ins: 'staff', appointments: 'salesperson', test_drives: 'staff', bookings: null, customers: null }, run: (d, o, today) => look.visitNoBookAnswer({ walkIns: d.walk_ins, appointments: d.appointments, drives: d.test_drives, bookings: d.bookings, customers: d.customers }, { today }) }, // (v1.0.2973)
   licexp: { cols: C, run: (d, o, today) => look.licExpAnswer(d.customers, { today }) }, // (v1.0.2972)
-  insured: { cols: { insurance_renewals: null, insurance_policies: null }, run: (d, o, today) => look.insuredAnswer(d.insurance_renewals, d.insurance_policies, { today }) },
+  insured: { cols: { insurance_renewals: null, insurance_policies: null, policy_renewals: null }, run: (d, o, today) => look.insuredAnswer(unifyInsurance(d), [], { today }) },
   redplates: { cols: { bookings: null }, run: (d, o, today) => look.redPlatesAnswer(d.bookings, { today }) },
   nocost: { cols: { bookings: null }, ownerOnly: true, run: (d, o, today) => look.noCostAnswer(d.bookings, { today }) },
   giftprep: { cols: B, run: (d, o, today) => giftPrepAnswer(o, d.bookings, today) }, // (v1.0.2970)
@@ -258,10 +259,10 @@ export const LINE_OPS = {
   eventbest: { cols: { marketing_events: null, customers: null, bookings: null, test_drives: null }, run: (d, o, today) => oq.eventBestAnswer(d.marketing_events, e => eventMetrics(e, { customers: d.customers, bookings: d.bookings, testDrives: d.test_drives }), { today }) },
   testdrive: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.testDriveAnswer(d.test_drives, { today, day: o.day, wd: o.wd, next: o.next, model: o.model, dom: o.dom, mon: o.mon }) },
   // (v1.0.1687) รับประกันรถใกล้หมด — เอกสารจริง + คำนวณจากใบจองส่งมอบแล้ว (เซลส์เห็นเฉพาะรถที่ตัวเองขาย)
-  warranty: { cols: { vehicle_warranties: null, bookings: 'salesName' }, run: (d, o, today, ctx) => {
+  warranty: { cols: { vehicle_warranties: null, bookings: 'salesName', service_settings: null }, run: (d, o, today, ctx) => {
     const ids = new Set(d.bookings.map(b => b.id))
     const stored = d.vehicle_warranties.filter(w => !w.sourceBookingId || ids.has(w.sourceBookingId) || ctx.mine(w, 'salesName'))
-    return oq.warrantyAnswer(warrantyRows(stored, d.bookings), { today, range: o.range })
+    return oq.warrantyAnswer(warrantyRows(stored, d.bookings, (d.service_settings || []).find(x => x.id === 'warranty_terms')), { today, range: o.range })
   } },
   hotlist: { cols: C, run: (d, o, today) => oq.hotListAnswer(d.customers, { today, temp: o.temp }) },
   // (v1.0.3147) ใครติดต่อลีดใหม่ช้า/เร็ว รายเซลส์ (เหมือน LAMI)
