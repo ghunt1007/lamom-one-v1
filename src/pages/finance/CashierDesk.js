@@ -23,25 +23,25 @@ import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 
 const METHOD = { cash: ['💵', 'เงินสด'], transfer: ['📲', 'โอน/พร้อมเพย์'], card: ['💳', 'บัตรเครดิต'], cheque: ['🏦', 'เช็ค'] }
-const SRC = { custom: '🎨 แต่งรถ', run: '📬 วางบิล', bill: '🧾 บิล', invoice: '📄 ใบแจ้งหนี้', debt: '💳 ลูกหนี้', txn: '📱 รอโอน', job: '🔧 งานซ่อมเพิ่งเสร็จ' }
+const SRC = { inst: '📆 งวดผ่อน', custom: '🎨 แต่งรถ', run: '📬 วางบิล', bill: '🧾 บิล', invoice: '📄 ใบแจ้งหนี้', debt: '💳 ลูกหนี้', txn: '📱 รอโอน', job: '🔧 งานซ่อมเพิ่งเสร็จ' }
 const field = (label, input) => `<div class="input-group" style="margin:0"><label class="input-label">${label}</label>${input}</div>`
 const methodBadge = m => `${METHOD[m]?.[0] || ''} ${METHOD[m]?.[1] || 'อื่นๆ'}`
 
 export default async function CashierDeskPage(container) {
   const myGen = container.__routerGen, today = todayBangkok()
-  const raw = { payments: [], txns: [], bills: [], invoices: [], debts: [], jobs: [], receipts: [], closes: [], runs: [], custom: [] }
+  const raw = { payments: [], txns: [], bills: [], invoices: [], debts: [], jobs: [], receipts: [], closes: [], runs: [], custom: [], plans: [] }
   let day = today, q = '', companies = [], wantKey = new URLSearchParams(location.search).get('pay') || ''
 
   async function load() {
     const f = companyScopeFilters(), g = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
-    ;[raw.payments, raw.txns, raw.bills, raw.invoices, raw.debts, raw.jobs, raw.receipts, raw.closes, raw.runs, raw.custom] = await Promise.all([
+    ;[raw.payments, raw.txns, raw.bills, raw.invoices, raw.debts, raw.jobs, raw.receipts, raw.closes, raw.runs, raw.custom, raw.plans] = await Promise.all([
       g('cashier_payments', 'time', 2000), g('payment_transactions', 'date', 500), g('cashier_pending_bills', 'createdAt', 500), g('invoices', 'date', 1000),
-      loadDebts().catch(() => []), g('job_cards', 'createdAt', 500), g('auto_receipts', 'date', 500), g('cashier_shift_closes', 'closedAt', 200), g('billing_runs', 'createdAt', 500), g('custom_orders', 'createdAt', 500)])
+      loadDebts().catch(() => []), g('job_cards', 'createdAt', 500), g('auto_receipts', 'date', 500), g('cashier_shift_closes', 'closedAt', 200), g('billing_runs', 'createdAt', 500), g('custom_orders', 'createdAt', 500), g('installment_plans', 'nextDate', 500)])
     if (container.__routerGen === myGen) render()
   }
   // หลายบริษัทและไม่รู้ว่าของบริษัทไหน = ไม่ขึ้นบัญชี/QR ดีกว่าให้ลูกค้าโอนผิดบริษัท
   const companyFor = id => companies.find(c => c.id === (id || myEffectiveCompanyId())) || (companies.length === 1 ? companies[0] : null)
-  const waiting = () => waitingRows({ ...raw, today })
+  const waiting = () => waitingRows({ ...raw, want: wantKey, today })
 
   function render() {
     const all = waiting(), due = all.filter(r => r.count), m = dayMoney({ ...raw, day }), s = q.trim().toLowerCase()

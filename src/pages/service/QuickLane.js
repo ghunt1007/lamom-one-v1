@@ -8,6 +8,8 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { formatDate, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { closeSideJob } from '../../utils/sideJobs.js'
+import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 
 const STATUS_CFG = {
@@ -52,7 +54,7 @@ export default async function QuickLanePage(container) {
             '<span style="font-size:0.62rem;background:'+cfg.bg+';color:'+cfg.textColor+';padding:1px 7px;border-radius:8px">' + cfg.icon + ' ' + cfg.label + '</span>' +
           '</div>' +
           '<div style="font-size:0.74rem;margin-bottom:4px">' + escHtml(j.service) + '</div>' +
-          '<div style="font-size:0.7rem;color:var(--text-muted)">⏱ เข้า ' + j.started + ' · คาด ' + j.estimated + ' นาที · ' + priceStr + '</div>' +
+          '<div style="font-size:0.7rem;color:var(--text-muted)">⏱ เข้า ' + j.started + ' · ' + priceStr + '</div>' +
         '</div>' +
         '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">' + startBtn + doneBtn + '</div>' +
       '</div>' +
@@ -69,7 +71,7 @@ export default async function QuickLanePage(container) {
     const waiting    = JOBS.filter(j=>j.status==='waiting').length
     const inProgress = JOBS.filter(j=>j.status==='in_progress').length
     const done       = JOBS.filter(j=>j.status==='done').length
-    const revenue    = JOBS.filter(j=>j.status==='done').reduce((s,j)=>s+j.price,0)
+    const revenue    = JOBS.filter(j=>j.status==='done').reduce((s,j)=>s+(Number(j.price)||0),0)
 
     const statusBtns = ['all','waiting','in_progress','done'].map(s=>{
       const lbl = s==='all'?'ทั้งหมด':STATUS_CFG[s].icon+' '+STATUS_CFG[s].label
@@ -82,7 +84,7 @@ export default async function QuickLanePage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">⚡ Quick Lane</div>
-            <div class="page-subtitle">Fast Service · วันนี้ ${JOBS.length} คิว</div>
+            <div class="page-subtitle">งานเร็วไม่ต้องนัด · วันนี้ ${JOBS.length} คิว</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="walkin-btn">+ รับคิวใหม่</button>
@@ -113,9 +115,9 @@ export default async function QuickLanePage(container) {
     container.querySelectorAll('.done-btn').forEach(b=>b.addEventListener('click',async ()=>{
       const j=JOBS.find(x=>x.id===b.dataset.id)
       if(!j) return
-      j.status='done'; render()
-      showToast('✅ เสร็จ: '+j.customer+' · '+j.service,'success')
-      try { await updateDocData('quick_lane_jobs', j.id, { status: 'done' }) } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+      b.disabled=true
+      try { await closeSideJob({ createDoc, updateDocData }, 'quick', j, { status: 'done', doneAt: new Date().toISOString() }, { amount: j.price, desc: j.service, companyId: myEffectiveCompanyId() }); showToast('✅ เสร็จ: '+j.customer+' · '+j.service,'success') } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+      await loadData()
     }))
     document.getElementById('walkin-btn')?.addEventListener('click',()=>openWalkInModal())
   }
@@ -149,7 +151,7 @@ export default async function QuickLanePage(container) {
         const now=new Date()
         const timeStr=now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0')
         try {
-          await createDoc('quick_lane_jobs', {plate,customer:cust,service:svc,bay,started:timeStr,estimated:30,status:'waiting',price})
+          await createDoc('quick_lane_jobs', {plate,customer:cust,service:svc,bay,started:timeStr,status:'waiting',price,companyId:myEffectiveCompanyId()})
           showToast('⚡ รับคิว '+cust+' เรียบร้อย','success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

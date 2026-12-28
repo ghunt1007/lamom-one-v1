@@ -1,206 +1,127 @@
 /**
- * Body & Paint (BP) — ระบบตัวถัง ประเมินความเสียหาย ติดตามซ่อม
+ * งานตัวถังและสี — ประเมิน อนุมัติ ซ่อม ส่งมอบ
  * Route: /service/bp
+ * (v1.0.3287) เดิมอนุมัติแล้วไม่มีปุ่มไปต่อ งานค้างที่ "อนุมัติแล้ว" ตลอด และค่าซ่อมไม่เข้ารายได้ศูนย์
  */
-import { openModal } from '../../utils/modal.js'
+import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData } from '../../core/db.js'
+import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
+import { formatCurrency, formatDate, todayBangkok, ymdBangkok } from '../../utils/format.js'
+import { toMoney } from '../../utils/money.js'
+import { kpi } from '../../utils/kpiCard.js'
+import { closeSideJob } from '../../utils/sideJobs.js'
 
 const ST = {
-  estimate:    { label:'รอประเมิน', color:'var(--warning)' },
-  approved:    { label:'อนุมัติแล้ว', color:'var(--primary)' },
-  in_progress: { label:'กำลังซ่อม', color:'var(--success)' },
-  ready:       { label:'ซ่อมเสร็จแล้ว', color:'var(--success)' },
-  completed:   { label:'ส่งมอบแล้ว', color:'var(--text-muted)' },
+  estimate: { label: 'รอประเมิน', color: 'warning', next: 'approved', act: '✅ อนุมัติซ่อม' },
+  approved: { label: 'อนุมัติแล้ว', color: 'primary', next: 'in_progress', act: '🔧 เริ่มซ่อม' },
+  in_progress: { label: 'กำลังซ่อม', color: 'primary', next: 'ready', act: '✨ ซ่อมเสร็จ' },
+  ready: { label: 'ซ่อมเสร็จ รอส่งมอบ', color: 'success', next: 'completed', act: '🚗 ส่งมอบ' },
+  completed: { label: 'ส่งมอบแล้ว', color: 'secondary' },
+  cancelled: { label: 'ยกเลิก', color: 'secondary' },
 }
+const OPEN = ['estimate', 'approved', 'in_progress', 'ready']
+const known = v => (v && v !== '-' && v !== '—' ? v : '')
+const field = (label, input) => `<div class="input-group" style="margin:0"><label class="input-label">${label}</label>${input}</div>`
+const daysIn = j => { const d = ymdBangkok(j.createdAt); return d ? Math.max(0, Math.round((Date.parse(todayBangkok()) - Date.parse(d)) / 864e5)) : null }
 
 export default async function BodyRepairPage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
+  let jobs = [], techs = [], filter = 'open', busy = false
 
-  let filter = 'all'
-  let jobs = []
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try { jobs = await listDocs('body_repair_jobs', [], 'daysIn', 'desc', 500) } catch (e) { jobs = [] }
-    loading = false
+  async function load() {
+    const [j, staff] = await Promise.all([listLive('body_repair_jobs', [], 'createdAt', 'desc', 500).catch(() => []), listLive('staff', [], 'firstName', 'asc', 500).catch(() => [])])
+    jobs = j
+    techs = [...new Set([...staff.filter(s => /บริการ|ช่าง|service/i.test(`${s.dept || ''} ${s.position || ''}`) && s.status !== 'inactive').map(s => [s.firstName, s.lastName].filter(Boolean).join(' ')), ...j.map(x => known(x.tech))].filter(Boolean))]
     if (container.__routerGen === myGen) render()
   }
 
-  function badge(s) {
-    const m = ST[s] || { label: s, color: 'var(--text-muted)' }
-    return '<span style="font-size:0.62rem;padding:2px 8px;border-radius:6px;background:' + m.color + '22;color:' + m.color + ';font-weight:700">' + m.label + '</span>'
-  }
-
-  function jobCard(j) {
-    return '<div class="card" style="padding:14px;margin-bottom:8px">' +
-      '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">' +
-        '<div>' +
-          '<div style="font-weight:700;font-size:0.82rem">' + escHtml(j.plate) + ' · ' + escHtml(j.model) + '</div>' +
-          '<div style="font-size:0.7rem;color:var(--text-muted)">' + escHtml(j.customer) + ' · ' + escHtml(j.insurer) + '</div>' +
-        '</div>' +
-        badge(j.status) +
-      '</div>' +
-      '<div style="font-size:0.74rem;color:var(--text-secondary,var(--text-muted));margin-bottom:8px">🔧 ' + escHtml(j.damage) + '</div>' +
-      '<div style="display:flex;justify-content:space-between;align-items:center">' +
-        '<div style="display:flex;gap:16px">' +
-          '<div style="font-size:0.7rem"><span style="color:var(--text-muted)">ประเมิน</span> <span style="font-weight:700;color:var(--success)">฿' + (Number(j.estimate) || 0).toLocaleString() + '</span></div>' +
-          '<div style="font-size:0.7rem"><span style="color:var(--text-muted)">ช่าง</span> <span style="font-weight:600">' + escHtml(j.tech) + '</span></div>' +
-          '<div style="font-size:0.7rem"><span style="color:var(--text-muted)">วันในสต็อก</span> <span>' + j.daysIn + ' วัน</span></div>' +
-        '</div>' +
-        '<button class="btn btn-sm btn-secondary view-btn" data-id="' + j.id + '">รายละเอียด</button>' +
-      '</div>' +
-    '</div>'
-  }
-
   function render() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const filtered = filter === 'all' ? jobs : jobs.filter(j => j.status === filter)
-    const total = jobs.length
-    const inProg = jobs.filter(j => j.status === 'in_progress').length
-    const ready = jobs.filter(j => j.status === 'ready').length
-    const totalEst = jobs.reduce((s, j) => s + j.estimate, 0)
-
-    const filterBtns = [['all','ทั้งหมด'],['estimate','รอประเมิน'],['approved','อนุมัติแล้ว'],['in_progress','กำลังซ่อม'],['ready','ซ่อมเสร็จ']].map(([k,l]) =>
-      '<button class="btn btn-sm ' + (filter === k ? 'btn-primary' : 'btn-secondary') + ' filter-btn" data-f="' + k + '">' + l + '</button>'
-    ).join('')
-
+    const open = jobs.filter(j => OPEN.includes(j.status)), list = filter === 'open' ? open : jobs.filter(j => j.status === filter)
+    const chips = [['open', `ค้างอยู่ ${open.length}`], ...Object.entries(ST).map(([k, v]) => [k, v.label])]
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🚗 Body & Paint (BP)</div>
-            <div class="page-subtitle">ระบบตัวถัง ประเมินความเสียหาย ติดตามซ่อม · ${total} งาน</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="new-bp-btn">+ รับงานใหม่</button>
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">🚗 งานตัวถังและสี</div><div class="page-subtitle">${open.length ? `ค้างอยู่ ${open.length} คัน` : 'ไม่มีงานค้าง'}</div></div>
+          <div class="page-actions"><button class="btn btn-primary" id="new-bp-btn">+ รับงานใหม่</button></div>
+        </div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:14px">
+          ${kpi('รออนุมัติ', jobs.filter(j => j.status === 'estimate').length, 'warning')}
+          ${kpi('กำลังซ่อม', jobs.filter(j => ['approved', 'in_progress'].includes(j.status)).length, 'primary')}
+          ${kpi('รอส่งมอบ', jobs.filter(j => j.status === 'ready').length, 'success')}
+          ${kpi('มูลค่างานค้าง', formatCurrency(open.reduce((a, j) => a + (Number(j.estimate) || 0), 0)), 'primary')}
         </div>
-        </section>
-
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
-          ${sc('🔧 งานทั้งหมด', total + ' งาน', 'var(--primary)')}
-          ${sc('⚙️ กำลังซ่อม', inProg + ' งาน', 'var(--warning)')}
-          ${sc('✅ ซ่อมเสร็จ', ready + ' งาน', 'var(--success)')}
-          ${sc('💰 ประเมินรวม', '฿' + totalEst.toLocaleString(), 'var(--success)')}
+        <div class="chip-scroll" style="display:flex;gap:6px;margin-bottom:14px;overflow-x:auto">${chips.map(([k, l]) => `<button class="btn btn-sm ${filter === k ? 'btn-primary' : 'btn-secondary'} filter-btn" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:10px">
+          ${list.map(j => {
+            const st = ST[j.status] || { label: j.status || '-', color: 'secondary' }, d = daysIn(j)
+            return `<div class="card" style="padding:14px">
+              <div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">${escHtml([j.plate, known(j.model) === 'EV' ? '' : known(j.model)].filter(Boolean).join(' · '))}</b>
+                <div style="font-size:0.8rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml([j.customer, known(j.insurer), known(j.claim)].filter(Boolean).join(' · '))}</div></div>
+                <span class="badge badge-${st.color}" style="flex:none">${st.label}</span></div>
+              <div style="font-size:0.85rem;margin:8px 0;overflow-wrap:anywhere">${escHtml(j.damage)}</div>
+              <div style="font-size:0.8rem;color:var(--text-muted)">${[`<b style="color:var(--text)">${Number(j.finalAmount || j.estimate) > 0 ? formatCurrency(j.finalAmount || j.estimate) : 'ยังไม่ประเมินราคา'}</b>`, known(j.tech) && escHtml(j.tech), OPEN.includes(j.status) && d !== null && `อยู่ที่ร้าน ${d} วัน`, j.deliveredAt && `ส่งมอบ ${formatDate(j.deliveredAt)}`].filter(Boolean).join(' · ')}</div>
+              ${OPEN.includes(j.status) ? `<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" data-next="${escHtml(j.id)}">${st.act}</button><button class="btn btn-sm btn-secondary" data-edit="${escHtml(j.id)}">แก้ไข</button><button class="btn btn-sm btn-ghost" data-cancel="${escHtml(j.id)}" style="color:var(--danger)">ยกเลิก</button></div>` : ''}
+            </div>`
+          }).join('') || '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🚗</div><div class="empty-title">ไม่มีงานในกลุ่มนี้</div></div>'}
         </div>
-
-        <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">${filterBtns}</div>
-
-        <div id="jobs-list">${filtered.map(j => jobCard(j)).join('')}</div>
       </div>`
-
+    const find = id => jobs.find(j => j.id === id)
     container.querySelectorAll('.filter-btn').forEach(b => b.addEventListener('click', () => { filter = b.dataset.f; render() }))
-    container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => {
-      const j = jobs.find(x => x.id === b.dataset.id)
-      if (!j) return
-      const body = '<div style="font-size:0.82rem">' +
-        '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">' +
-          '<div><div style="color:var(--text-muted);font-size:0.68rem">ลูกค้า</div><div style="font-weight:600">' + escHtml(j.customer) + '</div></div>' +
-          '<div><div style="color:var(--text-muted);font-size:0.68rem">รถ</div><div style="font-weight:600">' + escHtml(j.model) + '</div></div>' +
-          '<div><div style="color:var(--text-muted);font-size:0.68rem">ป้ายทะเบียน</div><div style="font-weight:600">' + escHtml(j.plate) + '</div></div>' +
-          '<div><div style="color:var(--text-muted);font-size:0.68rem">ช่าง</div><div style="font-weight:600">' + escHtml(j.tech) + '</div></div>' +
-          '<div><div style="color:var(--text-muted);font-size:0.68rem">บริษัทประกัน</div><div style="font-weight:600">' + escHtml(j.insurer) + '</div></div>' +
-          '<div><div style="color:var(--text-muted);font-size:0.68rem">เลขเคลม</div><div style="font-weight:600">' + escHtml(j.claim) + '</div></div>' +
-        '</div>' +
-        '<div style="background:var(--surface-2);padding:10px;border-radius:8px;margin-bottom:12px">' +
-          '<div style="font-size:0.68rem;color:var(--text-muted)">ความเสียหาย</div>' +
-          '<div style="font-weight:600;margin-top:2px">' + escHtml(j.damage) + '</div>' +
-        '</div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:center">' +
-          '<div><div style="color:var(--text-muted);font-size:0.68rem">ราคาประเมิน</div><div style="font-size:1.1rem;font-weight:900;color:var(--success)">฿' + (Number(j.estimate) || 0).toLocaleString() + '</div></div>' +
-          badge(j.status) +
-        '</div>' +
-      '</div>'
-      const confirmText = j.status === 'estimate' ? 'อนุมัติซ่อม' : j.status === 'ready' ? 'ส่งมอบ' : 'ปิด'
-      openModal({
-        title: '🚗 BP ' + escHtml(j.id) + ' — ' + escHtml(j.plate),
-        size: 'md',
-        body,
-        confirmText,
-        onConfirm: async () => {
-          const next = j.status === 'estimate' ? 'approved' : j.status === 'ready' ? 'completed' : null
-          if (!next) return
-          try {
-            await updateDocData('body_repair_jobs', j.id, { status: next })
-            showToast(next === 'approved' ? '✅ อนุมัติซ่อม BP ' + j.id : '🚗 ส่งมอบรถ BP ' + j.id, 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
-      })
+    container.querySelector('#new-bp-btn').addEventListener('click', () => form())
+    container.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => form(find(b.dataset.edit))))
+    container.querySelectorAll('[data-next]').forEach(b => b.addEventListener('click', () => next(find(b.dataset.next))))
+    container.querySelectorAll('[data-cancel]').forEach(b => b.addEventListener('click', async () => {
+      const j = find(b.dataset.cancel)
+      if (await confirmDialog({ title: 'ยกเลิกงาน', message: `ยกเลิกงานของ ${escHtml(j.plate)}?`, confirmText: 'ยกเลิกงาน', cancelText: 'ไม่ยกเลิก', danger: true })) save(j, { status: 'cancelled' }, 'ยกเลิกงานแล้ว')
     }))
-    document.getElementById('new-bp-btn')?.addEventListener('click', openNewJobModal)
   }
 
-  function openNewJobModal() {
+  async function save(j, patch, msg) {
+    if (busy) return
+    busy = true
+    try { await updateDocData('body_repair_jobs', j.id, patch); showToast(msg, 'success'); await load() } catch { showToast('บันทึกไม่สำเร็จ', 'error') } finally { busy = false }
+  }
+  function next(j) {
+    const st = ST[j.status], now = new Date().toISOString()
+    if (j.status === 'estimate' && !(Number(j.estimate) > 0)) { showToast('❗ ใส่ราคาประเมินก่อนอนุมัติ', 'error'); return form(j) }
+    if (j.status !== 'ready') return save(j, { status: st.next, [st.next + 'At']: now }, `✅ ${j.plate} ${ST[st.next].label}`)
     openModal({
-      title: '🚗 รับงาน Body & Paint ใหม่',
-      size: 'md',
-      body: `
-        <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">ทะเบียนรถ *</label><input id="bp-plate" class="input" placeholder="กก 1234 กทม"></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">รุ่นรถ</label><input id="bp-model" class="input" placeholder="เช่น DEEPAL S07"></div>
-          </div>
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">ชื่อลูกค้า *</label><input id="bp-customer" class="input" placeholder="คุณ..."></div>
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">ความเสียหาย/รายละเอียดงาน *</label>
-            <textarea id="bp-damage" class="input" rows="2" placeholder="เช่น ชนหน้า ไฟหน้าแตก กันชนยุบ..."></textarea>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">ราคาประเมิน (฿)</label><input id="bp-estimate" type="number" class="input" placeholder="0"></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">ช่างผู้รับผิดชอบ</label>
-              <select id="bp-tech" class="input">
-                ${['ช่างเพ็ชร','ช่างแดน','ช่างโอ'].map(t=>`<option>${t}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">บริษัทประกัน</label><input id="bp-insurer" class="input" placeholder="วิริยะประกัน..."></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">เลขที่เคลม</label><input id="bp-claim" class="input" placeholder="VIR-2026-..."></div>
-          </div>
-        </div>
-      `,
-      footer: `
-        <span></span>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-secondary btn-sm" onclick="this.closest('.modal-overlay').remove()">ยกเลิก</button>
-          <button class="btn btn-primary btn-sm" id="bp-save">✅ รับงาน</button>
-        </div>
-      `
-    })
-    document.getElementById('bp-save')?.addEventListener('click', async () => {
-      const plate = document.getElementById('bp-plate')?.value.trim()
-      const customer = document.getElementById('bp-customer')?.value.trim()
-      const damage = document.getElementById('bp-damage')?.value.trim()
-      if (!plate || !customer || !damage) { showToast('⚠️ กรุณากรอกข้อมูลที่จำเป็น', 'warning'); return }
-      try {
-        await createDoc('body_repair_jobs', {
-          plate, customer, damage,
-          model: document.getElementById('bp-model')?.value.trim() || 'EV',
-          estimate: parseFloat(document.getElementById('bp-estimate')?.value) || 0,
-          status: 'estimate',
-          tech: document.getElementById('bp-tech')?.value || 'ช่างเพ็ชร',
-          daysIn: 0,
-          insurer: document.getElementById('bp-insurer')?.value.trim() || '-',
-          claim: document.getElementById('bp-claim')?.value.trim() || '-',
-        })
-        document.querySelector('.modal-overlay')?.remove()
-        showToast('✅ รับงานแล้ว', 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+      title: '🚗 ส่งมอบรถ', size: 'sm', confirmText: '🚗 ส่งมอบ',
+      body: `<div style="display:grid;gap:12px"><div><b>${escHtml(j.plate)}</b> ${escHtml(j.customer || '')}</div>${field('ค่าซ่อมจริง (บาท)', `<input class="input" id="bp-final" type="number" inputmode="decimal" min="0" value="${Number(j.estimate) || ''}">`)}<div style="font-size:0.82rem;color:var(--text-muted)">ยอดนี้จะขึ้นที่จุดรับเงินและรวมในรายได้ศูนย์บริการ ใส่ 0 ถ้าไม่เก็บเงิน</div></div>`,
+      async onConfirm() {
+        const amount = toMoney(document.getElementById('bp-final').value)
+        try { await closeSideJob({ createDoc, updateDocData }, 'body', j, { status: 'completed', finalAmount: amount, deliveredAt: now }, { amount, desc: j.damage, companyId: myEffectiveCompanyId() }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        showToast(`🚗 ส่งมอบ ${j.plate} แล้ว`, 'success'); await load()
+      },
     })
   }
 
-  function sc(l, v, c) {
-    return `<div class="card" style="padding:14px 16px"><div style="font-size:0.72rem;color:var(--text-muted)">${l}</div><div style="font-size:1.1rem;font-weight:900;color:${c};margin-top:2px">${v}</div></div>`
+  function form(j = null) {
+    const v = k => escHtml(known(j?.[k]) === 'EV' ? '' : known(j?.[k]))
+    openModal({
+      title: j ? '✏️ แก้ไขงาน' : '🚗 รับงานใหม่', size: 'md', confirmText: j ? '💾 บันทึก' : '✅ รับงาน',
+      body: `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px">
+        ${field('ทะเบียนรถ *', `<input id="bp-plate" class="input" value="${v('plate')}">`)}
+        ${field('ชื่อลูกค้า *', `<input id="bp-customer" class="input" value="${v('customer')}">`)}
+        ${field('เบอร์โทร', `<input id="bp-phone" class="input" type="tel" value="${v('phone')}">`)}
+        ${field('รุ่นรถ', `<input id="bp-model" class="input" value="${v('model')}">`)}
+        <div style="grid-column:1/-1">${field('ความเสียหาย *', `<textarea id="bp-damage" class="input" rows="2">${v('damage')}</textarea>`)}</div>
+        ${field('ราคาประเมิน (บาท)', `<input id="bp-estimate" type="number" inputmode="decimal" min="0" class="input" value="${Number(j?.estimate) || ''}">`)}
+        ${field('ช่าง', `<input id="bp-tech" class="input" list="bp-techs" autocomplete="off" value="${v('tech')}"><datalist id="bp-techs">${techs.map(t => `<option value="${escHtml(t)}"></option>`).join('')}</datalist>`)}
+        ${field('บริษัทประกัน', `<input id="bp-insurer" class="input" value="${v('insurer')}">`)}
+        ${field('เลขที่เคลม', `<input id="bp-claim" class="input" value="${v('claim')}">`)}</div>`,
+      async onConfirm() {
+        const g = id => document.getElementById('bp-' + id)?.value.trim() || ''
+        const row = { plate: g('plate'), customer: g('customer'), phone: g('phone'), model: g('model'), damage: g('damage'), estimate: toMoney(g('estimate')), tech: g('tech'), insurer: g('insurer'), claim: g('claim') }
+        const bad = !row.plate ? 'ใส่ทะเบียนรถ' : !row.customer ? 'ใส่ชื่อลูกค้า' : !row.damage ? 'ใส่ความเสียหาย' : ''
+        if (bad) { showToast('❗ ' + bad, 'error'); return false }
+        try { j ? await updateDocData('body_repair_jobs', j.id, row) : await createDoc('body_repair_jobs', { ...row, status: 'estimate', companyId: myEffectiveCompanyId() }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        showToast(j ? 'บันทึกแล้ว' : '✅ รับงานแล้ว', 'success'); await load()
+      },
+    })
   }
 
-  await loadData()
+  await load()
 }

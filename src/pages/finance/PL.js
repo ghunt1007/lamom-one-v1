@@ -3,6 +3,7 @@ import { companyScopeFilters } from '../../core/companyScope.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { saleCost, knowsCost, costEstimateNote } from '../../utils/saleCost.js'
 import { exportToExcel } from '../../utils/importExport.js'
+import { closedIn, serviceRevenue } from '../../utils/serviceRev.js'
 import { opexEntries, payrollOpexEntries } from '../../utils/opex.js'
 
 const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
@@ -23,7 +24,7 @@ export default async function PLPage(container) {
   let selectedYear = thisYear
   let plData = emptyYear(selectedYear)
   let opexCats = []
-  let costNote = ''
+  let costNote = '', serviceIn = 0
   let viewMode = 'month' // month | quarter | year
 
   function getQuarterData() {
@@ -111,6 +112,7 @@ export default async function PLPage(container) {
           ${kpiCard('🏆 กำไรสุทธิ', tc.blind ? 'รอต้นทุน' : formatCurrency(tc.net), tc.blind?'text-muted':tc.net>=0?'success':'danger', part(tc.netPct))}
         </div>
 
+        ${serviceIn > 0 ? `<div class="card" style="padding:12px 16px;margin-bottom:16px;font-size:0.85rem">🔧 รายได้ศูนย์บริการปีนี้ <b>${formatCurrency(serviceIn)}</b> <span style="color:var(--text-muted)">ยังไม่รวมในกำไรด้านบน เพราะใบงานซ่อมไม่มีต้นทุนอะไหล่</span></div>` : ''}
         <!-- Chart + OPEX breakdown -->
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px">
           <!-- Bar Chart -->
@@ -218,9 +220,9 @@ export default async function PLPage(container) {
   if (container.__routerGen !== myGen) return
   renderPage()
 
-  let salesP = null, opexP = null
+  let salesP = null, opexP = null, jobsP = null
   async function loadYear() {
-  plData = emptyYear(selectedYear); opexCats = []; costNote = ''
+  plData = emptyYear(selectedYear); opexCats = []; costNote = ''; serviceIn = 0
   renderPage()
   // overlay ยอดขายจริงจากใบจอง (แหล่งกลาง) ทับเดือนที่มีข้อมูลจริง
   try {
@@ -235,7 +237,9 @@ export default async function PLPage(container) {
       if (!byMonth[m]) byMonth[m] = { revenue: 0, cogs: 0, cars: 0, gap: 0 }
       byMonth[m].revenue += s.salePrice || 0; byMonth[m].cogs += saleCost(s); byMonth[m].cars++; if (!knowsCost(s)) byMonth[m].gap++
     })
-    let changed = false
+    serviceIn = serviceRevenue(closedIn(await (jobsP ||= listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => [])), selectedYear + '-'))
+    if (container.__routerGen !== myGen) return
+    let changed = serviceIn > 0
     plData = plData.map(r => {
       if (byMonth[r.month]) { changed = true; return { ...r, ...byMonth[r.month], actual: true } }
       return r

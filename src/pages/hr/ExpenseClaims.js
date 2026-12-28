@@ -1,14 +1,16 @@
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+import { navigate } from '../../core/router.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
+import { oldReceipts } from '../../utils/oldReceipts.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
 
 
@@ -43,10 +45,13 @@ export default async function ExpenseClaimsPage(container) {
   let deptFilter = 'all'
   let tab = 'claims' // claims | summary
   let loading = true
+  let scanned = []
 
   async function loadData() {
     loading = true
     try { claims = (await listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 500)).filter(c => !c.deleted) } catch (e) { claims = [] }
+    // (v1.0.3287) ใบเสร็จจากหน้าสแกนเดิมเก็บแยก ไม่เคยเข้ารายจ่ายของร้าน
+    scanned = oldReceipts(await listLive('expense_receipts', companyScopeFilters(), 'date', 'desc', 300).catch(() => []))
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -84,12 +89,14 @@ export default async function ExpenseClaimsPage(container) {
             <div class="page-subtitle">การเบิกค่าใช้จ่าย</div>
           </div>
           <div class="page-actions">
+            <button class="btn btn-secondary" id="ex-scan">📷 สแกนใบเสร็จ</button>
             <button class="btn btn-secondary" id="ex-export">📥 ส่งออก</button>
             <button class="btn btn-primary" id="new-claim-btn">+ ยื่นเบิก</button>
           </div>
         </div>
         </section>
 
+        ${scanned.length ? `<div class="card" style="padding:12px 16px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 220px">🧾 ใบเสร็จที่สแกนไว้เดิม ${scanned.length} ใบ รวม ${formatCurrency(scanned.reduce((a, r) => a + r.claim.amount, 0))} ยังไม่เข้ารายการเบิก</div><button class="btn btn-sm btn-primary" id="ex-bring">ย้ายเข้ารายการเบิก</button></div>` : ''}
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
           ${kpi('⏳ รออนุมัติ', formatCurrency(s.pending), 'warning')}
@@ -109,6 +116,14 @@ export default async function ExpenseClaimsPage(container) {
     `
 
     document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; renderPage() }))
+    container.querySelector('#ex-scan')?.addEventListener('click', () => navigate('/ai/doc-reader'))
+    container.querySelector('#ex-bring')?.addEventListener('click', async e => {
+      e.currentTarget.disabled = true
+      let n = 0
+      for (const r of scanned) { try { const id = await createDoc('expense_claims', r.claim); await updateDocData('expense_receipts', r.id, { claimId: id }); n++ } catch { break } }
+      showToast(n === scanned.length ? `✅ ย้าย ${n} ใบแล้ว` : `ย้ายได้ ${n} จาก ${scanned.length} ใบ`, n === scanned.length ? 'success' : 'error')
+      await loadData()
+    })
     document.getElementById('new-claim-btn')?.addEventListener('click', () => openClaimForm())
     document.getElementById('ex-export')?.addEventListener('click', () => exportToExcel(filtered.map(c => ({ วันที่:c.date, พนักงาน:c.staffName, หมวด:CLAIM_CATS[c.cat]?.label || c.cat || '', รายละเอียด:c.desc, จำนวน:c.amount, สถานะ:CLAIM_STATUS[c.status]?.label || c.status || '' })), 'ExpenseClaims'))
     document.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
@@ -231,7 +246,7 @@ export default async function ExpenseClaimsPage(container) {
     const { el, close } = openModal({
       title: '💳 ยื่นเบิกค่าใช้จ่าย', size: 'md',
       body: `<div style="display:flex;flex-direction:column;gap:12px">
-        <div class="input-group"><label class="input-label">ชื่อพนักงาน *</label><input class="input" id="ex-name" placeholder="ชื่อ-นามสกุล"></div>
+        <div class="input-group"><label class="input-label">ชื่อพนักงาน *</label><input class="input" id="ex-name" placeholder="ชื่อ-นามสกุล" value="${__escA(myName() || '')}"></div>
         <div class="grid-2">
           <div class="input-group"><label class="input-label">หมวดหมู่</label>
             <select class="input" id="ex-cat">

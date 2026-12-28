@@ -6,6 +6,7 @@ import { addMonthsYmd } from '../../utils/nextService.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { showToast, getState, setState } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { navigate } from '../../core/router.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { sendToCustomer } from '../../utils/customerSend.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
@@ -83,7 +84,7 @@ export default async function InstallmentPage(container) {
     const overdueStr  = isOD ? ' <span style="color:var(--danger);font-weight:700">ค้าง ' + overdueDays + ' วัน</span>' : ''
     const nextStr     = isDone ? 'ปิดบัญชีแล้ว' : 'งวดถัดไป ' + formatDate(p.nextDate)
     const remindBtn   = isOD  ? '<button class="btn btn-xs btn-primary remind-btn" data-id="' + p.id + '" style="font-size:0.68rem">📱 ทวง</button>' : ''
-    const payBtn      = !isDone ? '<button class="btn btn-xs btn-secondary pay-btn" data-id="' + p.id + '" style="font-size:0.68rem">💳 บันทึกงวด</button>' : ''
+    const payBtn      = !isDone ? '<button class="btn btn-xs btn-secondary pay-btn" data-id="' + p.id + '" style="font-size:0.68rem">💵 รับเงินงวดนี้</button>' : ''
     return `<div class="card" style="padding:14px;--tone:${statusBg}">
       <div style="display:flex;align-items:flex-start;gap:12px">
         <div style="font-size:1.4rem">💳</div>
@@ -177,31 +178,8 @@ export default async function InstallmentPage(container) {
       }
     }))
 
-    container.querySelectorAll('.pay-btn').forEach(b => b.addEventListener('click', async () => {
-      const p = plans.find(x => x.id === b.dataset.id)
-      if (!p || p.status === 'completed') return
-      const newPaid = (p.paid || 0) + 1
-      const totalInst = p.totalInst || 1
-      const isDone = newPaid >= totalInst
-      const paidHistory = Array.isArray(p.paidHistory) ? [...p.paidHistory] : []
-      paidHistory.push({ date: todayBangkok(), amount: p.monthly || 0 })
-      const btn = b
-      btn.disabled = true
-      try {
-        await updateDocData('installment_plans', p.id, {
-          paid: newPaid,
-          status: isDone ? 'completed' : 'current',
-          overdue: 0,
-          nextDate: isDone ? '' : addMonths(p.nextDate, 1),
-          paidHistory,
-        })
-        showToast('💳 บันทึกงวด ' + newPaid + '/' + totalInst + ' ให้ ' + p.customer, 'success')
-        await loadData()
-      } catch (e) {
-        btn.disabled = false
-        showToast('บันทึกไม่สำเร็จ', 'error')
-      }
-    }))
+    // (v1.0.3287) เดิมกดแล้วนับงวดเลยโดยไม่ลงยอดรับเงินประจำวัน · รับที่จุดรับเงิน แล้วเลื่อนงวดให้เอง
+    container.querySelectorAll('.pay-btn').forEach(b => b.addEventListener('click', () => navigate('/finance/cashier?pay=inst:' + b.dataset.id)))
 
     document.getElementById('remind-all-btn')?.addEventListener('click', async () => {
       const overduePlans = plans.filter(p => deriveStatus(p) === 'overdue')

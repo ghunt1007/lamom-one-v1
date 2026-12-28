@@ -316,6 +316,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/pl": [
   "expense_claims",
+  "job_cards",
   "payroll_records",
   "petty_cash"
  ],
@@ -378,7 +379,8 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/hr/expense": [
-  "expense_claims"
+  "expense_claims",
+  "expense_receipts"
  ],
  "/service/appointment": [
   "service_appointments",
@@ -1021,7 +1023,8 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/accessories": [
   "accessories",
-  "accessory_sales"
+  "accessory_sales",
+  "cashier_pending_bills"
  ],
  "/dms/custom-orders": [
   "custom_order_docs",
@@ -1223,6 +1226,7 @@ export const PAGE_COLLECTIONS = {
   "custom_orders",
   "debt_settlements",
   "debts",
+  "installment_plans",
   "invoices",
   "job_cards",
   "org_companies",
@@ -1429,10 +1433,6 @@ export const PAGE_COLLECTIONS = {
   "service_settings",
   "vip_care_log"
  ],
- "/hr/expense-ocr": [
-  "expense_receipts",
-  "staff"
- ],
  "/b2b/fleet-gps": [
   "fleet_alerts",
   "fleet_vehicles"
@@ -1467,7 +1467,8 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/service/bp": [
-  "body_repair_jobs"
+  "body_repair_jobs",
+  "staff"
  ],
  "/marketing/ai-content": [
   "content_history"
