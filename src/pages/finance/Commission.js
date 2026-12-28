@@ -26,7 +26,7 @@ export default async function CommissionPage(container) {
     const [name, month] = [c.salesName, c.month]
     let premiumUnits = 0, overFloor = 0
     salesRows.forEach(s => {
-      if (s.salesName !== name || !(s.date || '').startsWith(month)) return
+      if (s.salesName !== name || !s.delivered || !(s.soldDate || s.date || '').startsWith(month)) return
       const model = (s.model || '').toLowerCase()
       if (model.includes('seal') || model.includes('han') || model.includes('atto')) premiumUnits++
       overFloor += Math.max(0, (s.salePrice || 0) - (s.floor || s.cost || s.salePrice || 0))

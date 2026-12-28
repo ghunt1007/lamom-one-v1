@@ -517,7 +517,8 @@ export async function getCommissionData() {
   const sales = await getSalesData()
   const byKey = {}
   sales.filter(s => s.delivered).forEach(s => {
-    const month = (s.date || '').slice(0, 7)
+    // (v1.0.3248) เดือนของค่าคอม = เดือนตัดตัวเลข (soldDate) ให้ตรงกับหน้ารายได้เซลส์/รายงาน LINE — เดิมใช้วันรับรถจริงก่อน
+    const month = (s.soldDate || s.date || '').slice(0, 7)
     const key = s.salesName + '|' + month
     if (!byKey[key]) byKey[key] = { id: key, salesName: s.salesName, month, carsSold: 0, salePriceTotal: 0, financeTotal: 0, insuranceTotal: 0, accessoryTotal: 0, com70Total: 0, comFinanceTotal: 0, incomeTotal: 0, status: 'pending' }
     const c = byKey[key]

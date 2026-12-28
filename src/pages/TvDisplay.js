@@ -398,8 +398,8 @@ export default async function TvDisplayPage(container) {
 
     const todayBookings = bookings.filter(b => (b.bookingDate || toDateStr(b.createdAt)).startsWith(today) && b.status !== 'ถอนจอง')
     const todayDeliveries = bookings.filter(b => b.status === 'ส่งมอบแล้ว' && (b.actualDeliveryDate || '').startsWith(today))
-    const mtdRevenue = sales.filter(s => s.delivered && (s.date || '').startsWith(thisMonth)).reduce((sum, s) => sum + (s.salePrice || 0), 0)
-    const mtdCars = sales.filter(s => s.delivered && (s.date || '').startsWith(thisMonth)).length
+    const mtdRevenue = sales.filter(s => s.delivered && (s.soldDate || s.date || '').startsWith(thisMonth)).reduce((sum, s) => sum + (s.salePrice || 0), 0)
+    const mtdCars = sales.filter(s => s.delivered && (s.soldDate || s.date || '').startsWith(thisMonth)).length
 
     const bkEl = overlay.querySelector('#tvd-k-bookings')
     const dvEl = overlay.querySelector('#tvd-k-deliveries')
