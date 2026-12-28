@@ -2,6 +2,7 @@
  * Trade-In — รับเทิร์นรถเก่า
  * Route: /dms/tradein
  */
+import { pastOffers } from '../../utils/oldCarAsk.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { saveOrAsk, ASKED_TEXT } from '../../utils/askManager.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
@@ -36,11 +37,12 @@ const TRADEIN_STATUS = {
   declined:  { label: 'ลูกค้าปฏิเสธ', color: 'danger', icon: '❌' },
 }
 
+// (v1.0.3279) เดิมราคาเสนอ = ราคาตลาด × ตัวคูณเกรด (0.92/0.82/0.70) ที่ระบบคิดเอง และแก้ไม่ได้ — ตอนนี้คนประเมินใส่ราคาเสนอเอง
 const CONDITION_GRADES = {
-  A: { label: 'A — สภาพดีมาก', adj: 1.0 },
-  B: { label: 'B — สภาพดี', adj: 0.92 },
-  C: { label: 'C — พอใช้', adj: 0.82 },
-  D: { label: 'D — ต้องซ่อมเยอะ', adj: 0.70 },
+  A: { label: 'A — สภาพดีมาก' },
+  B: { label: 'B — สภาพดี' },
+  C: { label: 'C — พอใช้' },
+  D: { label: 'D — ต้องซ่อมเยอะ' },
 }
 
 const NEXT = { appraisal: 'offered', offered: 'accepted', accepted: 'received', received: 'sold' }
@@ -146,14 +148,14 @@ export default async function TradeInPage(container) {
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
                   <span class="badge badge-${ts?.color ?? 'secondary'}" style="font-size:0.63rem">${ts?.icon ?? ''} ${ts?.label ?? '-'}</span>
                   ${Number(t.marketPrice) > 0 ? `<div style="font-size:0.7rem;color:var(--text-muted)">ตลาด ${formatCurrency(t.marketPrice)}</div>` : ''}
-                  <div style="font-size:0.85rem;font-weight:700;color:var(--success)">เสนอ ${formatCurrency(t.offerPrice)}</div>
+                  <div style="font-size:0.85rem;font-weight:700;color:var(--success)">${Number(t.offerPrice) > 0 ? `เสนอ ${formatCurrency(t.offerPrice)}` : "ยังไม่ให้ราคา"}</div>
                   ${t.outstandingLoan > 0 ? `<div style="font-size:0.68rem;color:var(--danger)">🏦 หนี้ค้าง ${formatCurrency(t.outstandingLoan)}${t.payoffUntil ? ` <span style="white-space:nowrap;${t.payoffUntil < todayBangkok() ? 'font-weight:700' : ''}">${t.payoffUntil < todayBangkok() ? '⚠️ ยอดปิดหมดอายุ' : 'ใช้ได้ถึง'} ${formatDate(t.payoffUntil)}</span>` : ''}</div><div style="font-size:0.78rem;font-weight:800;color:var(--accent)">สุทธิ ${formatCurrency(netPayout(t))}</div>` : ''}
                 </div>
               </div>
               <div style="display:flex;gap:6px">
                 ${next ? `<button class="btn btn-xs btn-${TRADEIN_STATUS[next]?.color ?? 'secondary'} next-btn" data-id="${t.id}">${TRADEIN_STATUS[next]?.icon ?? ''} → ${TRADEIN_STATUS[next]?.label ?? '-'}</button>` : ''}
                 ${t.status === 'offered' ? `<button class="btn btn-xs btn-danger decline-btn" data-id="${t.id}">❌ ปฏิเสธ</button>` : ''}
-                ${t.status === 'appraisal' ? `<button class="btn btn-xs btn-secondary regrade-btn" data-id="${t.id}">🔍 ประเมินใหม่</button>` : ''}
+                ${['appraisal', 'offered'].includes(t.status) ? `<button class="btn btn-xs btn-secondary regrade-btn" data-id="${t.id}">🔍 ประเมินใหม่</button>` : ''}
               </div>
             </div>`
           }).join('')}
@@ -165,6 +167,7 @@ export default async function TradeInPage(container) {
     container.querySelectorAll('.next-btn').forEach(b => b.addEventListener('click', async () => {
       const t = items.find(x => x.id === b.dataset.id)
       if (!t) return
+      if (t.status === 'appraisal' && !(Number(t.offerPrice) > 0)) return openAppraisalModal(t) // ยังไม่มีราคา = เปิดให้ใส่ก่อน
       const newStatus = NEXT[t.status]
       try {
         const how = await saveOrAsk('trade_ins', t.id, { status: newStatus }, { label: `รถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} → ${TRADEIN_STATUS[newStatus]?.label ?? newStatus}`, before: { status: t.status || '' } })
@@ -201,8 +204,10 @@ export default async function TradeInPage(container) {
         <div class="input-group"><label class="input-label">เลขไมล์ (km)</label><input class="input" type="number" id="ti-mileage" value="${__escA(t?.mileage||0)}"></div>
         <div class="input-group"><label class="input-label">ราคาตลาด (บาท)</label><input class="input" type="number" id="ti-market" value="${__escA(t?.marketPrice||0)}"></div>
         <div class="input-group"><label class="input-label">เกรดสภาพ</label>
-          <select class="input" id="ti-grade">${keepOpt(t?.grade, Object.keys(CONDITION_GRADES))}${Object.entries(CONDITION_GRADES).map(([k,v])=>`<option value="${__escA(k)}" ${t?.grade===k?'selected':''}>${v.label} (×${v.adj})</option>`).join('')}</select>
+          <select class="input" id="ti-grade"><option value="">ยังไม่ให้เกรด</option>${keepOpt(t?.grade, Object.keys(CONDITION_GRADES))}${Object.entries(CONDITION_GRADES).map(([k,v])=>`<option value="${__escA(k)}" ${t?.grade===k?'selected':''}>${v.label}</option>`).join('')}</select>
         </div>
+        <div class="input-group" style="grid-column:1/-1"><label class="input-label">💰 ราคาที่เสนอรับ (บาท)</label><input class="input" type="number" min="0" id="ti-offer" value="${__escA(t?.offerPrice || '')}" placeholder="ยังไม่ตกลงราคา เว้นว่างไว้ก่อนได้">
+          <div id="ti-offer-hint" style="font-size:0.75rem;color:var(--text-muted);margin-top:4px;line-height:1.5"></div></div>
         <div class="input-group" style="grid-column:1/-1"><label class="input-label">รถใหม่ที่สนใจ</label><input class="input" id="ti-newcar" value="${escHtml(t?.newCar||pre.car||'')}"></div>
         <div class="input-group"><label class="input-label">🏦 ยอดหนี้ค้างชำระ (บาท)</label><input class="input" type="number" id="ti-loan" value="${__escA(t?.outstandingLoan||0)}" placeholder="0 ถ้าไม่มีภาระผ่อน"></div>
         <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;align-self:end;padding-bottom:8px">
@@ -217,13 +222,13 @@ export default async function TradeInPage(container) {
           </div>
         </div>
       </div>
-      <p style="font-size:0.72rem;color:var(--text-muted);margin-top:8px">💡 ราคาเสนอ = ราคาตลาด × ตัวคูณเกรด · ยอดสุทธิที่จ่ายลูกค้า = ราคาเสนอ − หนี้ค้างชำระ (ร้านโอนปิดยอดไฟแนนซ์เดิมให้ลูกค้าโดยตรง)</p>`,
+      <p style="font-size:0.72rem;color:var(--text-muted);margin-top:8px">💡 ยอดสุทธิที่จ่ายลูกค้า = ราคาเสนอ − หนี้ค้างชำระ (ร้านโอนปิดยอดไฟแนนซ์เดิมให้ลูกค้าโดยตรง)</p>`,
       async onConfirm() {
         const name = document.getElementById('ti-name')?.value?.trim()
         if (!name) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
         const market = parseInt(document.getElementById('ti-market')?.value) || 0
-        const grade = document.getElementById('ti-grade')?.value || 'B'
-        const offer = Math.round(market * CONDITION_GRADES[grade].adj)
+        const grade = document.getElementById('ti-grade')?.value || ''
+        const offer = Math.max(0, Math.round(Number(document.getElementById('ti-offer')?.value) || 0))
         const mileage = parseInt(document.getElementById('ti-mileage')?.value) || (t?.mileage || 0)
         const outstandingLoan = parseInt(document.getElementById('ti-loan')?.value) || 0
         const accidentHistory = document.getElementById('ti-accident')?.checked || false
@@ -231,21 +236,30 @@ export default async function TradeInPage(container) {
         document.querySelectorAll('.ti-check').forEach(cb => { checklist[cb.dataset.k] = cb.checked })
         try {
           if (t) {
-            const how = await saveOrAsk('trade_ins', t.id, { grade, marketPrice: market, offerPrice: offer, mileage, outstandingLoan, accidentHistory, checklist, status: 'offered' }, { label: `ประเมินรถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} เสนอ ${formatCurrency(offer)}`, before: { status: t.status || '', offerPrice: t.offerPrice || '' } })
+            const how = await saveOrAsk('trade_ins', t.id, { grade, marketPrice: market, offerPrice: offer, mileage, outstandingLoan, accidentHistory, checklist, status: offer ? 'offered' : 'appraisal' }, { label: `ประเมินรถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} ${offer ? `เสนอ ${formatCurrency(offer)}` : 'ยังไม่ให้ราคา'}`, before: { status: t.status || '', offerPrice: t.offerPrice || '' } })
             if (how === 'asked') { showToast(ASKED_TEXT, 'success'); return }
           } else {
             await createDoc('trade_ins', {
               customer:name, oldCar:document.getElementById('ti-car')?.value||'—', plate:document.getElementById('ti-plate')?.value||'—',
               mileage, grade, marketPrice:market, offerPrice:offer, outstandingLoan, accidentHistory, checklist,
-              status:'appraisal', newCar:document.getElementById('ti-newcar')?.value||'—', date:addDays(0),
+              status: offer ? 'offered' : 'appraisal', newCar:document.getElementById('ti-newcar')?.value||'—', date:addDays(0),
               companyId: myEffectiveCompanyId(),
             })
           }
-          showToast(`✅ ประเมินแล้ว — เสนอ ${formatCurrency(offer)}${outstandingLoan ? ` (สุทธิ ${formatCurrency(Math.max(offer-outstandingLoan,0))})` : ''}`, 'success')
+          showToast(!offer ? '✅ บันทึกแล้ว ยังไม่ได้ให้ราคา' : `✅ ประเมินแล้ว — เสนอ ${formatCurrency(offer)}${outstandingLoan ? ` (สุทธิ ${formatCurrency(Math.max(offer-outstandingLoan,0))})` : ''}`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
     })
+    const hint = () => {
+      const v = id => document.getElementById(id)?.value || '', num = id => Number(v(id)) || 0, out = document.getElementById('ti-offer-hint')
+      if (!out) return
+      const offer = num('ti-offer'), market = num('ti-market'), loan = num('ti-loan'), past = pastOffers(items.filter(x => x.id !== t?.id), v('ti-car')).slice(0, 3)
+      out.innerHTML = [offer && market && `${offer <= market ? 'ต่ำกว่า' : '⚠️ สูงกว่า'}ราคาตลาด ${formatCurrency(Math.abs(market - offer))} (${Math.round(Math.abs(market - offer) / market * 100)}%)`,
+        offer && loan && (offer >= loan ? `หักหนี้แล้วลูกค้าได้ ${formatCurrency(offer - loan)}` : `⚠️ หนี้มากกว่าราคาเสนอ ${formatCurrency(loan - offer)}`),
+        past.length && `ร้านเคยเสนอรุ่นนี้: ${past.map(p => `${escHtml(p.oldCar)} ${formatCurrency(p.offerPrice)}${p.grade && p.grade !== '-' ? ` เกรด ${escHtml(p.grade)}` : ''}`).join(' · ')}`].filter(Boolean).join('<br>')
+    }
+    ;['ti-offer', 'ti-market', 'ti-loan', 'ti-car'].forEach(id => document.getElementById(id)?.addEventListener('input', hint)); hint()
     modal?.el?.querySelector('#ti-ai-btn')?.addEventListener('click', e => aiFromPhotos(e.currentTarget))
   }
 
@@ -275,6 +289,7 @@ export default async function TradeInPage(container) {
       const set = (id, v, onlyEmpty = true) => { const el = document.getElementById(id); if (el && v != null && v !== '' && (!onlyEmpty || !el.value || el.value === '0' || el.value === '—')) el.value = v }
       set('ti-car', r.car); set('ti-mileage', r.mileage); set('ti-market', midPrice(r))
       if (r.grade) set('ti-grade', r.grade, false)
+      document.getElementById('ti-car')?.dispatchEvent(new Event('input'))
       const li = a => a.map(x => `<li>${escHtml(x)}</li>`).join('')
       if (out) out.innerHTML = `<div style="margin-top:8px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:0.8rem;line-height:1.5">
         <div><b>🤖 AI ประเมินเบื้องต้น</b> (ความมั่นใจ: ${{ low: 'ต่ำ', medium: 'กลาง', high: 'สูง' }[r.confidence]})</div>

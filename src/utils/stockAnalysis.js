@@ -67,3 +67,8 @@ export function inStockByModel(vehicles = []) {
   }
   return out
 }
+
+/** (v1.0.3279) อายุสต็อกของคันที่อยู่หน้าร้านแล้วและยังไม่ขาย — [{ key: modelKey, days }] */
+export const agingRows = (vehicles = [], today) => (vehicles || [])
+  .filter(v => v && !v.deleted && !SOLD.includes(v.status) && !['transit', 'ระหว่างขนส่ง'].includes(v.status))
+  .map(v => ({ key: modelKey(v), days: stockAgeDays(vehicleArrived(v), today) })).filter(r => r.key && r.days != null)

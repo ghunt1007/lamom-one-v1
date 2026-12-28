@@ -28,13 +28,19 @@ export function oldCarAsk(t = '') {
 const n = v => Number(String(v ?? '').replace(/,/g, '')) || 0
 const baht = v => '฿' + Math.round(v).toLocaleString('en-US')
 
-/** ราคาที่ร้านเคยเสนอของรุ่นเดียวกัน (ปีต่างไม่เกิน 2) — ไม่โชว์ชื่อลูกค้า */
-export function oldCarAnswer(rows = [], { car, year }) {
-  const want = nameWords(car), hits = (rows || []).filter(r => {
+/** รายการที่ร้านเคยเสนอราคารุ่นเดียวกัน ปีต่างไม่เกิน 2 ใหม่สุดก่อน (ใช้ในฟอร์มประเมินด้วย) */
+export function pastOffers(rows = [], car = '', year = yearIn(car)) {
+  const want = nameWords(car)
+  return !want.length ? [] : (rows || []).filter(r => {
     if (!r || r.deleted || !(n(r.offerPrice) > 0)) return false
     const have = nameWords(r.oldCar), y = yearIn(r.oldCar) || n(r.year)
     return have.includes(want[0]) && (!year || !y || Math.abs(y - year) <= 2)
   }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+}
+
+/** ราคาที่ร้านเคยเสนอของรุ่นเดียวกัน (ปีต่างไม่เกิน 2) — ไม่โชว์ชื่อลูกค้า */
+export function oldCarAnswer(rows = [], { car, year }) {
+  const hits = pastOffers(rows, car, year)
   const how = '📸 อยากได้ราคาคันนี้: ถ่ายรูปรถกับเล่มทะเบียนส่งให้ AI อ่าน หรือกดประเมินในหน้ารถเทิร์น แล้วให้ผู้จัดการยืนยันก่อนแจ้งลูกค้า'
   if (!hits.length) return { n: 0, text: `🔄 ${car}: ร้านยังไม่เคยตีราคารุ่นนี้${year ? 'ในปีใกล้เคียง' : ''} จึงยังไม่มีตัวเลขอ้างอิงครับ\n${how}` }
   const p = hits.map(r => n(r.offerPrice)), lo = Math.min(...p), hi = Math.max(...p)

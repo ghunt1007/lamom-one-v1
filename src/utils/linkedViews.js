@@ -11,7 +11,7 @@ export const LINKED_VIEWS = [
   // (2026-11-02) หน้า AI 7 หน้า รวมเป็นเมนูเดียว "ถาม LAMI" — สลับมุมมองด้วยแท็บ
   [{ path: '/ai/ask', label: '💬 ถาม LAMI' }, { path: '/ai/lami', label: '🧠 สมอง LAMI' }, { path: '/ai/insights', label: '🔮 ข้อสังเกต' },
     { path: '/ai/sales-coach', label: '🎯 โค้ชการขาย' }, { path: '/ai/lead-scoring', label: '📈 คะแนน Lead' },
-    { path: '/ai/upsell', label: '➕ ขายเพิ่ม' }, { path: '/ai/pricing', label: '💲 แนะนำราคา' }],
+    { path: '/ai/upsell', label: '➕ ขายเพิ่ม' }, { path: '/ai/pricing', label: '💲 ดูก่อนปรับราคา' }],
   [{ path: '/marketing/leads', label: '🧲 แคมเปญหา Lead' }, { path: '/marketing/lead-sources', label: '📊 แหล่งที่มา Lead' }],
   // (2026-11-02) หมวดวิเคราะห์ข้อมูล 25 เมนู → 7 เมนู (เรื่องเดียวกันอยู่หน้าเดียว สลับด้วยแท็บ)
   [{ path: '/analytics', label: '📈 ภาพรวม' }, { path: '/analytics/executive', label: '📋 สรุปผู้บริหาร' }, { path: '/analytics/daily', label: '📅 รายวัน' },

@@ -21,14 +21,14 @@ import { modelKey as vModelKey } from '../../utils/orderNeeds.js'
 // บัคเดียวนี้) แก้ตาม pattern เดียวกับ IntegrationSettings.js — เปลี่ยนเป็นทางลัดที่ซื่อสัตย์ไปหน้าฟีเจอร์จริง
 // ที่มีอยู่แล้วในระบบแทนเลขปลอม
 const LAMI_SKILLS = [
-  { id: 'lead_scoring',  label: 'Lead Scoring', icon: '🎯', desc: 'วิเคราะห์และให้คะแนน Lead จากข้อมูลจริง', nav: '/ai/lead-scoring' },
-  { id: 'price_suggest', label: 'Price Suggest', icon: '💰', desc: 'แนะนำราคาจากยอดขาย/สต็อกจริง', nav: '/ai/pricing' },
-  { id: 'follow_up',     label: 'Follow-up', icon: '📞', desc: 'ติดตามลูกค้าที่ต้องโทร/นัดต่อ', nav: '/crm/followup' },
-  { id: 'complaint',     label: 'Complaint', icon: '😤', desc: 'บันทึกและจัดการเรื่องร้องเรียนลูกค้า', nav: '/crm/complaints' },
-  { id: 'forecast',      label: 'Sales Forecast', icon: '📈', desc: 'พยากรณ์ยอดขายจากข้อมูลขายจริง', nav: '/analytics/forecast' },
-  { id: 'inventory',     label: 'Inventory', icon: '📦', desc: 'ดูสต็อกรถและวางแผนสั่งเพิ่ม', nav: '/dms/stock' },
-  { id: 'customer_seg',  label: 'Customer Seg', icon: '👥', desc: 'จัดกลุ่มลูกค้าจากข้อมูลจริงเพื่อทำ Campaign', nav: '/crm/segments' },
-  { id: 'ev_diag',       label: 'EV Diagnostics', icon: '⚡', desc: 'ช่วยวิเคราะห์ปัญหารถ EV และแนะนำการซ่อม', nav: '/service/ev-diagnostic' },
+  { id: 'lead_scoring',  label: 'ให้คะแนนลูกค้า', icon: '🎯', desc: 'วิเคราะห์และให้คะแนน Lead จากข้อมูลจริง', nav: '/ai/lead-scoring' },
+  { id: 'price_suggest', label: 'ดูก่อนปรับราคา', icon: '💰', desc: 'ยอดจอง สต็อก ส่วนลด และราคาคู่แข่งต่อรุ่น', nav: '/ai/pricing' },
+  { id: 'follow_up',     label: 'ติดตามลูกค้า', icon: '📞', desc: 'ติดตามลูกค้าที่ต้องโทร/นัดต่อ', nav: '/crm/followup' },
+  { id: 'complaint',     label: 'เรื่องร้องเรียน', icon: '😤', desc: 'บันทึกและจัดการเรื่องร้องเรียนลูกค้า', nav: '/crm/complaints' },
+  { id: 'forecast',      label: 'พยากรณ์ยอดขาย', icon: '📈', desc: 'พยากรณ์ยอดขายจากข้อมูลขายจริง', nav: '/analytics/forecast' },
+  { id: 'inventory',     label: 'สต็อกรถ', icon: '📦', desc: 'ดูสต็อกรถและวางแผนสั่งเพิ่ม', nav: '/dms/stock' },
+  { id: 'customer_seg',  label: 'กลุ่มลูกค้า', icon: '👥', desc: 'จัดกลุ่มลูกค้าจากข้อมูลจริงเพื่อทำ Campaign', nav: '/crm/segments' },
+  { id: 'ev_diag',       label: 'ตรวจอาการรถไฟฟ้า', icon: '⚡', desc: 'ช่วยวิเคราะห์ปัญหารถ EV และแนะนำการซ่อม', nav: '/service/ev-diagnostic' },
 ]
 
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 }

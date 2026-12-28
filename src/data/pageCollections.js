@@ -858,6 +858,7 @@ export const PAGE_COLLECTIONS = {
   "onboarding_staff"
  ],
  "/ai/pricing": [
+  "bookings",
   "vehicle_models",
   "vehicles"
  ],

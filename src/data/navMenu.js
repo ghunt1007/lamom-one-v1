@@ -340,7 +340,7 @@ export const NAV = [
       { icon: '🧠', label: 'สมอง LAMI', labelEn: 'LAMI Brain', path: '/ai/lami' },
       { icon: '🎯', label: 'โค้ชการขาย (AI)', labelEn: 'Sales Coach', path: '/ai/sales-coach' },
       { icon: '🔮', label: 'ข้อสังเกตจาก AI', labelEn: 'AI Insights', path: '/ai/insights' },
-      { icon: '💲', label: 'แนะนำราคา (AI)', labelEn: 'Pricing Advisor', path: '/ai/pricing' },
+      { icon: '💲', label: 'ดูก่อนปรับราคา', labelEn: 'Pricing Advisor', path: '/ai/pricing' },
       { icon: '🧠', label: 'ให้คะแนน Lead', labelEn: 'Lead Scoring', path: '/ai/lead-scoring' },
       { icon: '🎯', label: 'แนะนำขายเพิ่ม (AI)', labelEn: 'Upsell AI', path: '/ai/upsell' },
       { icon: '✅', label: 'งานที่ต้องทำ', labelEn: 'Tasks', path: '/tasks' },
