@@ -11,6 +11,7 @@ import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.
 import { closeSideJob } from '../../utils/sideJobs.js'
 import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 const STATUS_CFG = {
   waiting:     { label:'รอคิว',      bg:'var(--surface-2)',  icon:'⏳', textColor:'var(--text-muted)' },
@@ -19,6 +20,18 @@ const STATUS_CFG = {
 }
 
 const SERVICES = ['เปลี่ยนถ่ายน้ำมัน','เติมลม / ตรวจยาง','เปลี่ยนไส้กรองอากาศ','ตรวจเช็ก EV Battery','เปลี่ยนน้ำกลั่น','ตรวจสภาพรวดเร็ว 30 จุด','เปลี่ยนหลอดไฟ','ล้างหัวฉีด']
+
+const LANE_FORM = {
+  icon: '⚡', editText: 'แก้คิว', col: 'quick_lane_jobs', nameOf: r => `${r.customer} ${r.plate}`,
+  fields: [
+    { key: 'customer', label: 'ชื่อลูกค้า', required: true },
+    { key: 'plate', label: 'ทะเบียน', required: true },
+    { key: 'service', label: 'บริการ', type: 'select', required: true, options: Object.fromEntries(SERVICES.map(s => [s, s])) },
+    { key: 'bay', label: 'ช่องซ่อม', required: true, suggest: ['1', '2', '3'] },
+    { key: 'price', label: 'ราคา (บาท)', type: 'number' },
+  ],
+  toSave: row => ({ ...row, price: row.price || 0 }),
+}
 
 export default async function QuickLanePage(container) {
   const myGen = container.__routerGen
@@ -44,7 +57,7 @@ export default async function QuickLanePage(container) {
     return '<div class="card" style="padding:14px">' +
       '<div style="display:flex;align-items:flex-start;gap:12px">' +
         '<div style="background:var(--surface-2);border-radius:8px;padding:8px 12px;text-align:center;flex-shrink:0">' +
-          '<div style="font-size:0.6rem;color:var(--text-muted)">Bay</div>' +
+          '<div style="font-size:0.6rem;color:var(--text-muted)">ช่อง</div>' +
           '<div style="font-size:1.2rem;font-weight:900;color:var(--primary)">' + escHtml(j.bay) + '</div>' +
         '</div>' +
         '<div style="flex:1">' +
@@ -56,7 +69,7 @@ export default async function QuickLanePage(container) {
           '<div style="font-size:0.74rem;margin-bottom:4px">' + escHtml(j.service) + '</div>' +
           '<div style="font-size:0.7rem;color:var(--text-muted)">⏱ เข้า ' + j.started + ' · ' + priceStr + '</div>' +
         '</div>' +
-        '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">' + startBtn + doneBtn + '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">' + startBtn + doneBtn + (j.status === 'done' ? '' : editBtn(j.id)) + '</div>' +
       '</div>' +
     '</div>'
   }
@@ -105,6 +118,7 @@ export default async function QuickLanePage(container) {
       </div>`
 
     container.querySelectorAll('.stat-btn').forEach(b=>b.addEventListener('click',()=>{filterStatus=b.dataset.s;render()}))
+    bindEdit(container, LANE_FORM, JOBS, loadData)
     container.querySelectorAll('.start-btn').forEach(b=>b.addEventListener('click',async ()=>{
       const j=JOBS.find(x=>x.id===b.dataset.id)
       if(!j) return
@@ -135,7 +149,7 @@ export default async function QuickLanePage(container) {
             ${SERVICES.map(s=>'<option>'+s+'</option>').join('')}
           </select></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">Bay</label>
+          <div><label style="font-size:0.72rem;color:var(--text-muted)">ช่องซ่อม</label>
             <select class="input" id="ql-bay" style="width:100%;margin-top:3px"><option>1</option><option>2</option><option>3</option></select></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคา (บ.)</label><input class="input" id="ql-price" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
         </div>

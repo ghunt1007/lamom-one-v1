@@ -2537,7 +2537,7 @@ async function handleLineWebhook(request, env, cors) {
       if (owner && owner === userId) {
         try {
           const url = env.ALLOWED_ORIGIN || ''
-          const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, src.key === 'discount' ? ['customer', 'model', 'discount', 'discPct', 'status', 'sales', 'date', 'deleted'] : src.key === 'leave' ? ['staff', 'type', 'from', 'to', 'days', 'status', 'deleted'] : [...(APPROVAL_DETAIL[src.key]?.fields || []), 'status', 'deleted']).catch(() => [])))
+          const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, src.key === 'discount' ? ['customer', 'model', 'discount', 'discPct', 'status', 'sales', 'date', 'deleted', 'reason'] : src.key === 'leave' ? ['staff', 'type', 'from', 'to', 'days', 'status', 'deleted'] : [...(APPROVAL_DETAIL[src.key]?.fields || []), 'status', 'deleted']).catch(() => [])))
           const counts = approvalCounts(Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]])))
           const disc = pendingDiscountText(got[0])
           // (v1.0.1786) ถาม "รออนุมัติ" = ทุกเรื่อง · ถามส่วนลด = รายการส่วนลด + เรื่องอื่นที่ค้างบรรทัดเดียว

@@ -12,6 +12,8 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { editBtn, bindEdit, openRecord } from '../../utils/recordForm.js'
+import { receiveToStock } from '../../utils/stockIn.js'
 
 const RECV_STATUS = {
   transit:  { label: 'อยู่ระหว่างขนส่ง', color: 'primary' },
@@ -19,6 +21,25 @@ const RECV_STATUS = {
   inspecting:{ label: 'กำลัง PDI', color: 'primary' },
   stocked:  { label: 'รับเข้าสต็อกแล้ว', color: 'success' },
   rejected: { label: 'ปฏิเสธรับ', color: 'danger' },
+}
+
+const RECV_FORM = {
+  icon: '📦', addText: 'บันทึกรถรับเข้าใหม่', editText: 'แก้รถรับเข้า', col: 'vehicle_receiving', scoped: true, nameOf: r => carOf(r),
+  fields: [
+    { key: 'brand', label: 'ยี่ห้อ', required: true, suggest: [] },
+    { key: 'model', label: 'รุ่น', required: true, suggest: [] },
+    { key: 'variant', label: 'รุ่นย่อย' },
+    { key: 'color', label: 'สี', suggest: [] },
+    { key: 'year', label: 'ปีรถ (ค.ศ.)', type: 'number' },
+    { key: 'vin', label: 'เลขตัวถัง' },
+    { key: 'cost', label: 'ต้นทุน (บาท)', type: 'number' },
+    { key: 'eta', label: 'วันที่คาดว่าจะถึง', type: 'date' },
+    { key: 'supplier', label: 'ผู้ส่งรถ', suggest: [] },
+    { key: 'branch', label: 'สาขา', suggest: [] },
+  ],
+  extra: { orderId: '', status: 'transit', arrivedDate: null, stockedDate: null, pdiStatus: 'pending', checklist: { exterior: false, interior: false, mechanical: false, documents: false, keys: false } },
+  defaults: () => ({ eta: addDays(7) }),
+  toSave: row => ({ ...row, cost: row.cost || 0 }),
 }
 
 export default async function VehicleReceivingPage(container) {
@@ -60,7 +81,7 @@ export default async function VehicleReceivingPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📦 รับรถเข้าสต็อก</div>
-            <div class="page-subtitle">Vehicle Receiving — ติดตามการขนส่งและ PDI</div>
+            <div class="page-subtitle">ติดตามรถระหว่างขนส่ง ตรวจรับ แล้วเข้าสต็อก</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
@@ -89,7 +110,8 @@ export default async function VehicleReceivingPage(container) {
     `
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
-    document.getElementById('add-btn')?.addEventListener('click', openAddForm)
+    document.getElementById('add-btn')?.addEventListener('click', () => openRecord(RECV_FORM, null, { rows: vehicles, reload: loadData }))
+    bindEdit(container, RECV_FORM, vehicles, loadData)
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(vehicles.map(v => ({ ID: v.id, รุ่น: carOf(v), สี: v.color, VIN: v.vin, ต้นทุน: v.cost, สถานะ: RECV_STATUS[v.status]?.label, ETA: v.eta, รับเข้า: v.stockedDate||'-' })), 'vehicle_receiving')
       showToast('📥 Export แล้ว!', 'success')
@@ -120,17 +142,17 @@ export default async function VehicleReceivingPage(container) {
       <div style="display:flex;justify-content:space-between;margin-bottom:8px">
         <div>
           <div style="font-weight:700;font-size:0.9rem">${escHtml(carOf(v))}</div>
-          <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(v.variant)} · ${escHtml(v.color)} · ${v.year}</div>
+          <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml([v.variant, v.color, v.year].filter(Boolean).join(' · '))}</div>
         </div>
         <span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>
       </div>
       <div style="font-family:monospace;font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${escHtml(v.vin)}</div>
       <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:8px">
-        <span>💰 ต้นทุน: <strong>${formatCurrency(v.cost)}</strong></span>
-        <span>🏢 ${escHtml(v.branch)}</span>
+        <span>💰 ต้นทุน: <strong>${v.cost ? formatCurrency(v.cost) : 'ยังไม่ได้ใส่'}</strong></span>
+        ${v.branch ? `<span>🏢 ${escHtml(v.branch)}</span>` : ''}
       </div>
       ${v.damage?.length && v.status !== 'stocked' ? `<div style="font-size:0.78rem;color:var(--danger);margin-bottom:6px;overflow-wrap:anywhere">⚠️ ${escHtml(v.damage.join(', '))}</div>` : ''}
-      ${v.status === 'transit' ? `<div style="font-size:0.78rem;color:${isOverdue?'var(--danger)':'var(--text-muted)'}">🚚 ETA: ${formatDate(v.eta)} ${isOverdue?'(เกินกำหนด!)':''}</div>` : ''}
+      ${v.status === 'transit' ? `<div style="font-size:0.78rem;color:${isOverdue?'var(--danger)':'var(--text-muted)'}">🚚 คาดว่าถึง ${formatDate(v.eta)} ${isOverdue?'(เกินกำหนด!)':''}</div>` : ''}
       ${v.status !== 'transit' && v.status !== 'stocked' ? `
         <div style="margin-bottom:8px">
           <div style="font-size:0.73rem;color:var(--text-muted);margin-bottom:3px">PDI Checklist ${checkCount}/${checkTotal}</div>
@@ -139,11 +161,12 @@ export default async function VehicleReceivingPage(container) {
           </div>
         </div>
       ` : ''}
-      <div style="display:flex;gap:6px;margin-top:8px">
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">
         <button class="btn btn-xs btn-secondary open-rv-btn" data-id="${v.id}">ดู</button>
         ${v.status === 'transit' ? `<button class="btn btn-xs btn-warning arrived-btn" data-id="${v.id}">📦 รับถึงแล้ว</button>` : ''}
         ${v.status === 'arrived' ? `<button class="btn btn-xs btn-primary pdi-btn" data-id="${v.id}">🔍 ทำ PDI</button>` : ''}
         ${v.status === 'inspecting' ? `<button class="btn btn-xs btn-primary pdi-btn" data-id="${v.id}">📋 ต่อ PDI</button>` : ''}
+        ${v.status !== 'stocked' ? editBtn(v.id) : ''}
       </div>
     </div>`
   }
@@ -178,20 +201,11 @@ export default async function VehicleReceivingPage(container) {
         const allPassed = Object.values(checklist).every(Boolean)
         try {
           if (allPassed) {
-            await updateDocData('vehicle_receiving', v.id, { checklist, status: 'stocked', stockedDate: today, pdiStatus: 'passed' })
-            // เดิมผ่าน PDI แล้วอัปเดตแค่ status ของ vehicle_receiving เท่านั้น ไม่เคยสร้างเอกสารจริงใน
-            // 'vehicles' เลย ทำให้รถที่ผ่าน PDI แล้วไม่โผล่ในหน้าสต็อกจริงให้ขายได้จริง
-            try {
-              await createDoc('vehicles', {
-                brand: v.brand || '', model: v.model || '', variant: v.variant || '',
-                color: v.color || '', vin: v.vin || '', year: v.year || new Date().getFullYear(),
-                price: 0, cost: v.cost || 0, status: 'available',
-                mileage: 0, location: v.branch || 'โชว์รูมหลัก', arrivedAt: v.arrivedDate || today,
-                notes: `รับเข้าจาก Vehicle Receiving${v.supplier ? ' (' + v.supplier + ')' : ''}`,
-                companyId: v.companyId || myEffectiveCompanyId(),
-              })
-            } catch (e) {}
-            showToast(`✅ PDI ผ่าน! รับ ${carOf(v)} เข้าสต็อกจริงแล้ว`, 'success')
+            // (v1.0.3296) เข้าสต็อกให้สำเร็จก่อนค่อยปิดรายการ (เดิมปิดก่อน ถ้าสร้างรถไม่สำเร็จ รถหายไปเงียบๆ)
+            const stock = await listLive('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 3000).catch(() => [])
+            const r = await receiveToStock({ createDoc, updateDocData }, v, { stock, today, companyId: myEffectiveCompanyId() })
+            await updateDocData('vehicle_receiving', v.id, { checklist, status: 'stocked', stockedDate: today, pdiStatus: 'passed', vehicleId: r.id })
+            showToast(r.merged ? `✅ ผ่านการตรวจ ${carOf(v)} มีในสต็อกอยู่แล้ว เติมข้อมูลให้คันเดิม` : `✅ ผ่านการตรวจ รับ ${carOf(v)} เข้าสต็อกแล้ว`, 'success')
           } else {
             await updateDocData('vehicle_receiving', v.id, { checklist, status: 'inspecting', pdiStatus: 'in_progress' })
             showToast('📋 บันทึก PDI บางส่วน', 'warning')
@@ -205,12 +219,12 @@ export default async function VehicleReceivingPage(container) {
   function openVehicleDetail(v) {
     const st = RECV_STATUS[v.status]
     openModal({
-      title: '📦 ' + escHtml(v.id) + ' — ' + escHtml(v.brand) + ' ' + escHtml(v.model),
+      title: '📦 ' + escHtml(v.brand) + ' ' + escHtml(v.model),
       size: 'md',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
           <div>
-            ${row('รุ่น', escHtml(v.brand)+' '+escHtml(v.model)+' '+escHtml(v.variant))}${row('สี', escHtml(v.color))}${row('ปีรถ', v.year)}${row('VIN', `<span style="font-family:monospace;font-size:0.78rem">${escHtml(v.vin)}</span>`)}
+            ${row('รุ่น', escHtml(v.brand)+' '+escHtml(v.model)+' '+escHtml(v.variant))}${row('สี', escHtml(v.color))}${row('ปีรถ', escHtml(v.year || '-'))}${row('VIN', `<span style="font-family:monospace;font-size:0.78rem">${escHtml(v.vin)}</span>`)}
           </div>
           <div>
             ${row('ต้นทุน', `<strong style="color:var(--success)">${formatCurrency(v.cost)}</strong>`)}${row('ซัพพลายเออร์', escHtml(v.supplier))}${row('ETA', v.eta ? formatDate(v.eta) : '-')}${row('ถึงวันที่', v.arrivedDate ? formatDate(v.arrivedDate) : '-')}${row('รับเข้า', v.stockedDate ? formatDate(v.stockedDate) : '-')}
@@ -224,46 +238,6 @@ export default async function VehicleReceivingPage(container) {
           </div>`).join('')}
         </div>
       `
-    })
-  }
-
-  function openAddForm() {
-    openModal({
-      title: '+ บันทึกรถรับเข้าใหม่',
-      size: 'md',
-      body: `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="input-group"><label class="input-label">แบรนด์</label><input class="input" id="rvf-brand" placeholder="เช่น DEEPAL"></div>
-          <div class="input-group"><label class="input-label">รุ่น</label><input class="input" id="rvf-model" placeholder="เช่น S07"></div>
-          <div class="input-group"><label class="input-label">สี</label><input class="input" id="rvf-color" placeholder="Cosmos Black"></div>
-          <div class="input-group"><label class="input-label">VIN</label><input class="input" id="rvf-vin" placeholder="VIN..."></div>
-          <div class="input-group"><label class="input-label">ต้นทุน (บาท)</label><input type="number" class="input" id="rvf-cost" placeholder="1280000"></div>
-          <div class="input-group"><label class="input-label">ETA (วันที่คาดถึง)</label><input type="date" class="input" id="rvf-eta" value="${addDays(7)}"></div>
-          <div class="input-group"><label class="input-label">ซัพพลายเออร์</label><input class="input" id="rvf-supplier" placeholder="เช่น ผู้แทนจำหน่ายรถ"></div>
-          <div class="input-group"><label class="input-label">สาขา</label><input class="input" id="rvf-branch" value="สาขาหลัก"></div>
-        </div>
-      `,
-      async onConfirm() {
-        const brand = document.getElementById('rvf-brand')?.value?.trim()
-        const model = document.getElementById('rvf-model')?.value?.trim()
-        if (!brand || !model) { showToast('❗ กรุณากรอกแบรนด์และรุ่น', 'error'); return false }
-        try {
-          await createDoc('vehicle_receiving', {
-            orderId: '',
-            brand, model, variant: '', color: document.getElementById('rvf-color')?.value||'',
-            year: 2024, vin: document.getElementById('rvf-vin')?.value||'',
-            cost: +document.getElementById('rvf-cost')?.value||0,
-            supplier: document.getElementById('rvf-supplier')?.value||'',
-            status: 'transit', eta: document.getElementById('rvf-eta')?.value||addDays(7),
-            arrivedDate: null, stockedDate: null, pdiStatus: 'pending',
-            branch: document.getElementById('rvf-branch')?.value||'สาขาหลัก',
-            checklist: { exterior: false, interior: false, mechanical: false, documents: false, keys: false },
-            companyId: myEffectiveCompanyId(),
-          })
-          showToast('✅ บันทึกรถรับเข้าแล้ว!', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
     })
   }
 

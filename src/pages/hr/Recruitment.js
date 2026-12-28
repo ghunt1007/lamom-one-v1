@@ -4,12 +4,13 @@ import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { callLink } from '../../utils/callLink.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 const JOB_STATUS = {
   open:    { label: 'รับสมัคร', color: 'success' },
@@ -31,6 +32,18 @@ const APP_STATUS = {
 
 const DEPARTMENTS = ['ฝ่ายขาย', 'ฝ่ายบริการ', 'ฝ่ายการตลาด', 'ฝ่ายการเงิน', 'ฝ่าย HR', 'ฝ่าย IT', 'ฝ่ายบริหาร']
 
+const APP_FORM = {
+  icon: '👤', editText: 'แก้ใบสมัคร', col: 'recruitment_applicants', nameOf: r => r.name,
+  fields: [
+    { key: 'name', label: 'ชื่อ-นามสกุล', required: true },
+    { key: 'phone', label: 'โทรศัพท์', type: 'tel' },
+    { key: 'email', label: 'อีเมล', type: 'email' },
+    { key: 'score', label: 'คะแนนประเมิน (เต็ม 100)', type: 'number' },
+    { key: 'note', label: 'หมายเหตุ / ประวัติย่อ', type: 'textarea' },
+  ],
+  check: row => row.score > 100 ? 'คะแนนเต็ม 100' : '',
+}
+
 export default async function RecruitmentPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -44,8 +57,8 @@ export default async function RecruitmentPage(container) {
   async function loadData() {
     loading = true
     try {
-      jobs = await listDocs('recruitment_jobs', companyScopeFilters(), 'openDate', 'desc', 200)
-      applicants = await listDocs('recruitment_applicants', companyScopeFilters(), 'appliedDate', 'desc', 500)
+      jobs = await listLive('recruitment_jobs', companyScopeFilters(), 'openDate', 'desc', 200)
+      applicants = await listLive('recruitment_applicants', companyScopeFilters(), 'appliedDate', 'desc', 500)
     } catch (e) { /* keep whatever loaded */ }
     loading = false
     if (container.__routerGen === myGen) renderPage()
@@ -98,6 +111,7 @@ export default async function RecruitmentPage(container) {
     document.getElementById('export-btn')?.addEventListener('click', () => { exportToExcel(applicants.map(a => ({ ID: a.id, ชื่อ: a.name, ตำแหน่ง: jobs.find(j=>j.id===a.jobId)?.title||'', วันที่สมัคร: a.appliedDate, สถานะ: APP_STATUS[a.status]?.label, คะแนน: a.score||'-' })), 'recruitment'); showToast('📥 Export แล้ว!', 'success') })
     document.getElementById('job-status-filter')?.addEventListener('change', e => { jobFilter = e.target.value; renderPage() })
     document.querySelectorAll('.open-job-btn').forEach(b => b.addEventListener('click', () => { const j = jobs.find(x => x.id === b.dataset.id); if (j) openJobDetail(j) }))
+    bindEdit(container, APP_FORM, applicants, loadData)
     document.querySelectorAll('.open-app-btn').forEach(b => b.addEventListener('click', () => { const a = applicants.find(x => x.id === b.dataset.id); if (a) openApplicantDetail(a) }))
     document.querySelectorAll('.app-status-btn').forEach(b => b.addEventListener('click', async () => {
       const a = applicants.find(x => x.id === b.dataset.id)
@@ -183,12 +197,13 @@ export default async function RecruitmentPage(container) {
                 <td style="font-size:0.82rem">${escHtml(job?.title || '-')}</td>
                 <td style="font-size:0.82rem">${formatDate(a.appliedDate)}</td>
                 <td style="text-align:center">
-                  ${a.score !== null ? `<span style="font-weight:700;color:${a.score>=80?'var(--success)':a.score>=60?'var(--warning)':'var(--danger)'}">${a.score}</span>` : '<span style="color:var(--text-muted)">-</span>'}
+                  ${a.score != null ? `<span style="font-weight:700;color:${a.score>=80?'var(--success)':a.score>=60?'var(--warning)':'var(--danger)'}">${a.score}</span>` : '<span style="color:var(--text-muted)">-</span>'}
                 </td>
                 <td><span class="badge badge-${st.color}">${st.label}</span></td>
                 <td>
                   <div style="display:flex;gap:4px">
                     <button class="btn btn-xs btn-secondary open-app-btn" data-id="${a.id}">ดู</button>
+                    ${editBtn(a.id)}
                     ${nextStatus(a.status) ? `<button class="btn btn-xs btn-primary app-status-btn" data-id="${a.id}" data-status="${nextStatus(a.status)}">${nextLabel(a.status)}</button>` : ''}
                     ${!['rejected','hired','withdrew'].includes(a.status) ? `<button class="btn btn-xs btn-danger app-status-btn" data-id="${a.id}" data-status="rejected">✗</button>` : ''}
                   </div>
@@ -251,7 +266,7 @@ export default async function RecruitmentPage(container) {
     const jApps = applicants.filter(a => a.jobId === j.id)
     const st = JOB_STATUS[j.status] || UNKNOWN_STATUS
     openModal({
-      title: '📋 ' + escHtml(j.id) + ' — ' + escHtml(j.title),
+      title: '📋 ' + escHtml(j.title),
       size: 'lg',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
@@ -277,7 +292,7 @@ export default async function RecruitmentPage(container) {
         ${row('โทรศัพท์', callLink(a.phone, '', { icon: '' }))}
         ${row('อีเมล', escHtml(a.email))}
         ${row('วันที่สมัคร', formatDate(a.appliedDate))}
-        ${row('คะแนน', a.score !== null ? `<strong style="color:${a.score>=80?'var(--success)':a.score>=60?'var(--warning)':'var(--danger)'}">${a.score}/100</strong>` : 'ยังไม่ประเมิน')}
+        ${row('คะแนน', a.score != null ? `<strong style="color:${a.score>=80?'var(--success)':a.score>=60?'var(--warning)':'var(--danger)'}">${a.score}/100</strong>` : 'ยังไม่ประเมิน')}
         ${row('สถานะ', `<span class="badge badge-${st.color}">${st.label}</span>`)}
         ${a.note ? `<div style="margin-top:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;color:var(--text-muted)">📌 ${escHtml(a.note)}</div>` : ''}
 
