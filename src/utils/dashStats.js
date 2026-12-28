@@ -44,7 +44,7 @@ export function statRows(bookings = [], months, key, upToDay) {
   if (key === 'value' || key === 'margin' || key === 'active') return bookedIn.filter(b => !isCancelled(b))
   if (key === 'withdrawn') return bookedIn.filter(isCancelled)
   if (key === 'delivered') return bookings.filter(b => isDelivered(b) && set.has(deliveredMonth(b)) && okDay(b.cutDate || b.actualDeliveryDate))
-  if (key === 'open') return openBookings(bookings)
+  if (key === 'open') return awaitingHandover(bookings)
   return []
 }
 
@@ -68,6 +68,13 @@ export function monthStats(bookings = [], ym) {
 // ใบจองที่ยังไม่จบ (ยังไม่ส่งมอบ/ตัดตัวเลข และไม่ถอน) — ยอดค้างจริงสะสมทุกเดือน
 export function openBookings(bookings = []) {
   return bookings.filter(b => !isCancelled(b) && !isDelivered(b))
+}
+
+// (v1.0.3252) รถที่ยังไม่ถึงมือลูกค้า = ใบที่ยังไม่จบ + ตัดตัวเลขรอส่งมอบ (นับเป็นยอดขายแล้ว แต่รถยังไม่ส่ง)
+// นิยามเดียวกับแถบ "ค้างอยู่ตอนนี้" ในหน้าเดียวกัน (statusBoard.js) และยอดค้างในรายงาน LINE — เดิมการ์ด "ค้างส่งมอบ" ไม่นับกลุ่มนี้
+// บนจอเดียวกันเลยโชว์ 45 กับ 50 คนละที่
+export function awaitingHandover(bookings = []) {
+  return bookings.filter(b => !b?.deleted && ((!isCancelled(b) && !isDelivered(b)) || b.status === 'ตัดตัวเลขรอส่งมอบ'))
 }
 
 // ค่าย้อนหลัง n เดือน (เก่า → ใหม่) สำหรับกราฟเส้นเล็กในการ์ดตัวเลข
