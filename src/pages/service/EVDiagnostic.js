@@ -99,7 +99,7 @@ export default async function EVDiagnosticPage(container) {
               <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px">
                 ${evMetric('🔋 SOC', s.data.battSOC + '%', s.data.battSOC >= 50 ? 'success' : 'warning')}
                 ${evMetric('❤️ SOH', s.data.battSOH + '%', s.data.battSOH >= 90 ? 'success' : s.data.battSOH >= 80 ? 'warning' : 'danger')}
-                ${evMetric('🛣 พิสัย', s.data.range + ' กม.', 'primary')}
+                ${evMetric('🛣 พิสัย', s.data.range ? s.data.range + ' กม.' : '-', 'primary')}
               </div>
 
               <!-- SOH bar -->
@@ -145,7 +145,7 @@ export default async function EVDiagnosticPage(container) {
           ${kpi('🔋 แบตคงเหลือ (SOC)', d.battSOC + '%', d.battSOC >= 50 ? 'success' : 'warning')}
           ${kpi('❤️ สุขภาพแบต (SOH)', d.battSOH + '%', d.battSOH >= 90 ? 'success' : d.battSOH >= 80 ? 'warning' : 'danger')}
           ${kpi('🌡 แบตอุณหภูมิ', d.battTemp != null ? d.battTemp + '°C' : 'ยังไม่วัด', d.battTemp == null ? 'secondary' : d.battTemp <= 35 ? 'success' : 'warning')}
-          ${kpi('🛣 พิสัย', d.range + ' กม.', 'primary')}
+          ${kpi('🛣 พิสัย', d.range ? d.range + ' กม.' : 'ยังไม่วัด', d.range ? 'primary' : 'secondary')}
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px">
           <div>
@@ -219,7 +219,7 @@ export default async function EVDiagnosticPage(container) {
             data: {
               battSOC: soc, battSOH: soh,
               cellMinV: numOrNull('ef-cellmin'), cellMaxV: numOrNull('ef-cellmax'), battTemp: numOrNull('ef-batttemp'),
-              range: +document.getElementById('ef-range')?.value||400, odometer: +document.getElementById('ef-odo')?.value||0,
+              range: numOrNull('ef-range'), odometer: +document.getElementById('ef-odo')?.value||0,
               chargeCount: numOrNull('ef-chargecount'), dcFastCount: numOrNull('ef-dcfastcount'),
               motorTemp: numOrNull('ef-motortemp'), motorEfficiency: numOrNull('ef-motoreff'),
             },

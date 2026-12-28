@@ -1944,7 +1944,7 @@ export function refundAnswer(bookings, { docs = false } = {}) {
 // (v1.0.1113) ภาระ floor plan: ยอดเงินกู้รถที่ยังไม่ปิด · ดอกเบี้ยสะสม · ต่อวัน · เดือนนี้ · คันที่ค้างนาน (สูตรเดียวกับหน้า Floor Plan)
 export function floorPlanAnswer(docs, { today }) {
   const cfg = alive(docs).find(d => d.kind === 'settings')
-  const rate = cfg && cfg.rate !== '' && Number(cfg.rate) >= 0 ? Number(cfg.rate) : 6.5
+  const rate = cfg && cfg.rate !== '' && cfg.rate != null && Number(cfg.rate) >= 0 ? Number(cfg.rate) : null // (v1.0.3270) ยังไม่ตั้ง = ไม่คิดดอกเบี้ยให้เอง
   const active = alive(docs).filter(d => d.kind !== 'settings' && d.status === 'active')
   if (!active.length) return { n: 0, text: '🏦 ไม่มีรถที่ติด floor plan อยู่ตอนนี้ 👍' }
   const t = Date.parse(today)
@@ -1959,10 +1959,10 @@ export function floorPlanAnswer(docs, { today }) {
   const baht = n => '฿' + Math.round(n).toLocaleString('en-US')
   const aged = active.map(u => ({ u, d: days(u) })).filter(x => x.d > 120).sort((a, b) => b.d - a.d)
   return { n: active.length, text: [
-    `🏦 Floor plan ตอนนี้ — ${active.length} คัน · ยอดเงินกู้ ${baht(total)} (ดอกเบี้ย ${rate}% ต่อปี)`,
-    `💸 ดอกเบี้ยเดือนนี้ถึงวันนี้ ${baht(month)} · วันละ ${baht(daily)}`,
-    `📈 ดอกเบี้ยสะสมทั้งหมดที่ยังไม่ปิด ${baht(accrued)}`,
-    ...(aged.length ? ['', `🔥 ติดเกิน 120 วัน ${aged.length} คัน`, ...aged.slice(0, 5).map(({ u, d }) => `• ${[u.model, u.color].filter(Boolean).join(' ') || 'รถ'} — ${d} วัน · ดอกเบี้ย ${baht(p(u) * rate / 100 * d / 365)}`)] : []),
+    `🏦 Floor plan ตอนนี้ — ${active.length} คัน · ยอดเงินกู้ ${baht(total)}${rate == null ? '' : ` (ดอกเบี้ย ${rate}% ต่อปี)`}`,
+    ...(rate == null ? ['⚙️ ยังไม่ได้ตั้งดอกเบี้ย จึงยังคิดดอกเบี้ยไม่ได้ — ตั้งที่หน้าสินเชื่อสต็อก'] : [`💸 ดอกเบี้ยเดือนนี้ถึงวันนี้ ${baht(month)} · วันละ ${baht(daily)}`,
+    `📈 ดอกเบี้ยสะสมทั้งหมดที่ยังไม่ปิด ${baht(accrued)}`]),
+    ...(aged.length ? ['', `🔥 ติดเกิน 120 วัน ${aged.length} คัน`, ...aged.slice(0, 5).map(({ u, d }) => `• ${[u.model, u.color].filter(Boolean).join(' ') || 'รถ'} — ${d} วัน${rate == null ? '' : ` · ดอกเบี้ย ${baht(p(u) * rate / 100 * d / 365)}`}`)] : []),
     '💡 ขายคันที่ติดนานก่อน จะลดดอกเบี้ยได้มากสุด',
   ].join('\n') }
 }

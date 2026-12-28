@@ -12,18 +12,17 @@ import { openModal } from '../../utils/modal.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
 
-// ค่าเริ่มต้นตอนยังไม่มีใครตั้งอัตราไว้ใน Firestore — seed ครั้งแรกเท่านั้น จากนั้นทีมงานแก้ไขเองได้
-const DEFAULT_RATES = [
-  { code:'USD', name:'ดอลลาร์สหรัฐ', flag:'🇺🇸', rate:0.0278,  symbol:'$' },
-  { code:'EUR', name:'ยูโร',          flag:'🇪🇺', rate:0.0258,  symbol:'€' },
-  { code:'CNY', name:'หยวนจีน',       flag:'🇨🇳', rate:0.201,   symbol:'¥' },
-  { code:'JPY', name:'เยนญี่ปุ่น',    flag:'🇯🇵', rate:4.18,    symbol:'¥' },
-  { code:'SGD', name:'ดอลลาร์สิงคโปร์',flag:'🇸🇬', rate:0.0374, symbol:'S$' },
-  { code:'AUD', name:'ดอลลาร์ออสเตรเลีย',flag:'🇦🇺',rate:0.0436,symbol:'A$' },
-  { code:'GBP', name:'ปอนด์สเตอร์ลิง',flag:'🇬🇧', rate:0.0221, symbol:'£' },
+// สกุลเงินที่มีให้ — ไม่มีอัตราในโค้ดแล้ว ต้องตั้งเองจากอัตราธนาคาร (v1.0.3270)
+const CURRENCIES = [
+  { code:'USD', name:'ดอลลาร์สหรัฐ', flag:'🇺🇸', symbol:'$' },
+  { code:'EUR', name:'ยูโร',          flag:'🇪🇺', symbol:'€' },
+  { code:'CNY', name:'หยวนจีน',       flag:'🇨🇳', symbol:'¥' },
+  { code:'JPY', name:'เยนญี่ปุ่น',    flag:'🇯🇵', symbol:'¥' },
+  { code:'SGD', name:'ดอลลาร์สิงคโปร์',flag:'🇸🇬', symbol:'S$' },
+  { code:'AUD', name:'ดอลลาร์ออสเตรเลีย',flag:'🇦🇺',symbol:'A$' },
+  { code:'GBP', name:'ปอนด์สเตอร์ลิง',flag:'🇬🇧', symbol:'£' },
 ]
 const THB_ROW = { code:'THB', name:'บาทไทย', flag:'🇹🇭', rate:1, symbol:'฿' }
-const CODE_ORDER = DEFAULT_RATES.map(r => r.code)
 
 // (v1.0.1311) เดิมเป็นรุ่น BYD/MG 5 รุ่นพร้อมราคาที่พิมพ์ไว้ในโค้ด — ตอนนี้ดึงจากหน้า "ราคารถ" (vehicle_models) จริง
 let MODELS = []
@@ -38,15 +37,11 @@ export default async function MultiCurrencyPage(container) {
   async function loadRates() {
     let docs = []
     try { docs = await listDocs('exchange_rates', [], 'code', 'asc', 50) } catch (e) {}
-    if (!docs.length) {
-      // ยังไม่เคยตั้งค่า — seed ค่าเริ่มต้นให้ครั้งแรก (ทีมงานแก้ไขได้ภายหลังทุกเมื่อ)
-      for (const r of DEFAULT_RATES) {
-        try { await createDoc('exchange_rates', r) } catch (e) {}
-      }
-      try { docs = await listDocs('exchange_rates', [], 'code', 'asc', 50) } catch (e) {}
-    }
-    docs.sort((a, b) => CODE_ORDER.indexOf(a.code) - CODE_ORDER.indexOf(b.code))
-    currencies = [THB_ROW, ...docs]
+    // อัตราที่ไม่มีชื่อคนแก้ = ค่าที่รุ่นก่อนใส่ให้เอง ไม่ใช่อัตราจริง จึงถือว่ายังไม่ได้ตั้ง (v1.0.3270)
+    currencies = [THB_ROW, ...CURRENCIES.map(c => {
+      const d = docs.find(x => x.code === c.code && !x.deleted)
+      return { ...c, id: d?.id || '', rate: d?.updatedByName && Number(d.rate) > 0 ? Number(d.rate) : null, updatedByName: d?.updatedByName, updatedAt: d?.updatedAt }
+    })]
     try {
       const vm = await listDocs('vehicle_models', [], 'basePrice', 'asc', 100)
       MODELS = vm.filter(m => !m.deleted && (Number(m.promotionPrice) || Number(m.basePrice)) > 0)
@@ -58,14 +53,14 @@ export default async function MultiCurrencyPage(container) {
 
   function convert(amtTHB, toCur) {
     const c = currencies.find(x => x.code === toCur)
-    if (!c) return amtTHB
+    if (!c?.rate) return null
     if (toCur === 'THB') return amtTHB
     return amtTHB * c.rate
   }
 
   function fmt(val, code) {
     const c = currencies.find(x => x.code === code)
-    if (!c) return val.toFixed(2)
+    if (val == null || !c) return 'ยังไม่ได้ตั้งอัตรา'
     if (code === 'THB') return '฿'+val.toLocaleString('th-TH', {minimumFractionDigits:0, maximumFractionDigits:0})
     if (code === 'JPY') return c.symbol+Math.round(val).toLocaleString()
     return c.symbol+val.toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:2})
@@ -73,7 +68,7 @@ export default async function MultiCurrencyPage(container) {
 
   // หา currency ที่ถูกแก้ไขล่าสุดโดยคน (ไม่นับค่าที่ seed อัตโนมัติซึ่งไม่มี updatedByName)
   function latestManualUpdate() {
-    const edited = currencies.filter(c => c.code !== 'THB' && c.updatedByName)
+    const edited = currencies.filter(c => c.code !== 'THB' && c.rate && c.updatedByName)
     if (!edited.length) return null
     // updatedAt คือ Firestore serverTimestamp() object — new Date() ตรงๆ ได้ Invalid Date เงียบๆ เทียบกันได้ false
     // เสมอ ทำให้ reduce เลือกตัวแรกในลิสต์ทุกครั้งแทนที่จะเป็นตัวที่แก้ไขล่าสุดจริง
@@ -94,7 +89,7 @@ export default async function MultiCurrencyPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💱 Multi-Currency Pricing</div>
+            <div class="page-title">💱 ราคารถหลายสกุลเงิน</div>
             <div class="page-subtitle">แปลงราคารถ${MODELS.length ? ` ${MODELS.length} รุ่น` : ''} เป็น ${currencies.length} สกุลเงิน · อัตราแลกเปลี่ยนตั้งค่าโดยทีมงาน (ไม่ใช่ real-time)</div>
           </div>
           <div class="page-actions">
@@ -129,11 +124,11 @@ export default async function MultiCurrencyPage(container) {
               <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📊 สถานะอัตราแลกเปลี่ยน</div>
               <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:8px">
                 ${latest
-                  ? `อัปเดตล่าสุดโดย <b style="color:var(--text)">${latest.updatedByName}</b> เมื่อ ${formatDateTime(latest.updatedAt)}`
-                  : `ยังไม่มีใครแก้ไขอัตรา — แสดงค่าเริ่มต้นของระบบ`}
+                  ? `อัปเดตล่าสุดโดย <b style="color:var(--text)">${__escA(latest.updatedByName)}</b> เมื่อ ${formatDateTime(latest.updatedAt)}`
+                  : `ยังไม่ได้ตั้งอัตราแลกเปลี่ยน กดแก้ไขแล้วใส่อัตราของธนาคารวันนี้`}
               </div>
               <div style="display:flex;flex-direction:column;gap:4px">
-                ${currencies.filter(c => c.code !== 'THB').slice(0, 3).map(c => `
+                ${currencies.filter(c => c.code !== 'THB' && c.rate).slice(0, 3).map(c => `
                   <div style="display:flex;justify-content:space-between;font-size:0.76rem"><span>1 ${c.code}</span><span style="font-weight:700">฿${(1/c.rate).toFixed(2)}</span></div>
                 `).join('')}
               </div>
@@ -152,7 +147,7 @@ export default async function MultiCurrencyPage(container) {
                   <div style="font-size:0.72rem;color:var(--text-muted)">${c.name} (${c.code})</div>
                   <div style="font-size:1.1rem;font-weight:900;color:${c.code==='THB'?'var(--primary)':'var(--text)'}">${fmt(val, c.code)}</div>
                 </div>
-                <div style="font-size:0.7rem;color:var(--text-muted)">1฿ = ${c.rate.toFixed(4)} ${c.code}</div>
+                <div style="font-size:0.7rem;color:var(--text-muted)">${c.code === 'THB' ? '' : c.rate ? `1 ${c.code} = ฿${(1 / c.rate).toFixed(c.code === 'JPY' ? 4 : 2)}` : '-'}</div>
               </div>`
             }).join('')}
 
@@ -189,11 +184,11 @@ export default async function MultiCurrencyPage(container) {
     const editable = currencies.filter(c => c.code !== 'THB')
     const body = `
       <div style="display:flex;flex-direction:column;gap:10px">
-        <div style="font-size:0.76rem;color:var(--text-muted)">แก้ไขอัตราแลกเปลี่ยนด้วยตนเอง (1 บาท = กี่หน่วยเงินต่างประเทศ) — ระบบจะบันทึกชื่อผู้แก้ไขและเวลาไว้ทุกครั้ง</div>
+        <div style="font-size:0.76rem;color:var(--text-muted)">แก้ไขอัตราแลกเปลี่ยนด้วยตนเอง (1 หน่วยเงินต่างประเทศ = กี่บาท) — ระบบจะบันทึกชื่อผู้แก้ไขและเวลาไว้ทุกครั้ง</div>
         ${editable.map(c => `
           <div style="display:flex;align-items:center;gap:10px">
             <div style="width:76px;font-size:0.8rem;font-weight:700">${c.flag} ${c.code}</div>
-            <input class="input rate-input" data-id="${c.id}" type="number" step="0.0001" min="0" value="${__escA(c.rate)}" style="flex:1">
+            <input class="input rate-input" data-code="${c.code}" type="number" step="0.0001" min="0" inputmode="decimal" aria-label="1 ${c.code} เป็นกี่บาท" value="${c.rate ? +(1 / c.rate).toFixed(4) : ''}" style="flex:1">
           </div>
         `).join('')}
       </div>
@@ -209,11 +204,11 @@ export default async function MultiCurrencyPage(container) {
         let changed = 0
         try {
           for (const inp of inputs) {
-            const newRate = parseFloat(inp.value)
-            if (!newRate || newRate <= 0) continue
-            const cur = editable.find(c => c.id === inp.dataset.id)
-            if (!cur || cur.rate === newRate) continue
-            await updateDocData('exchange_rates', inp.dataset.id, { rate: newRate, updatedByName })
+            const baht = parseFloat(inp.value)
+            const cur = editable.find(c => c.code === inp.dataset.code)
+            if (!(baht > 0) || !cur || (cur.rate && +(1 / cur.rate).toFixed(4) === baht)) continue
+            const data = { code: cur.code, name: cur.name, flag: cur.flag, symbol: cur.symbol, rate: 1 / baht, updatedByName }
+            await (cur.id ? updateDocData('exchange_rates', cur.id, data) : createDoc('exchange_rates', data))
             changed++
           }
         } catch (e) { showToast('บันทึกไม่สำเร็จ — บางรายการอาจบันทึกไปแล้ว', 'error'); await loadRates(); render(); return false }

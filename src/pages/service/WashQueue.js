@@ -10,14 +10,16 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
+import { loadWashPrices, askWashPrices, washPrice } from '../../utils/washPrices.js'
 
 
+// ราคาไม่ฝังในโค้ดแล้ว ตั้งที่ปุ่ม ⚙ ราคาบริการ (v1.0.3270)
 const WASH_SERVICES = {
-  basic:   { label: 'ล้างธรรมดา', price: 200, mins: 30, icon: '🚿' },
-  premium: { label: 'ล้าง + แว็กซ์', price: 500, mins: 60, icon: '✨' },
-  detail:  { label: 'Detailing เต็มระบบ', price: 2500, mins: 240, icon: '💎' },
-  coating: { label: 'เคลือบเซรามิก', price: 12000, mins: 480, icon: '🛡' },
-  interior:{ label: 'ซักเบาะ/ภายใน', price: 1500, mins: 180, icon: '🪑' },
+  basic:   { label: 'ล้างธรรมดา', mins: 30, icon: '🚿' },
+  premium: { label: 'ล้าง + แว็กซ์', mins: 60, icon: '✨' },
+  detail:  { label: 'Detailing เต็มระบบ', mins: 240, icon: '💎' },
+  coating: { label: 'เคลือบเซรามิก', mins: 480, icon: '🛡' },
+  interior:{ label: 'ซักเบาะ/ภายใน', mins: 180, icon: '🪑' },
 }
 
 const Q_STATUS = {
@@ -31,12 +33,13 @@ export default async function WashQueuePage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
-  let queue = []
+  let queue = [], prices = {}
   let loading = true
 
   async function loadData() {
     loading = true
     try { queue = await listDocs('wash_queue', [], 'startTime', 'desc', 500) } catch (e) { queue = [] }
+    prices = await loadWashPrices()
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -48,7 +51,7 @@ export default async function WashQueuePage(container) {
     }
     const waiting = queue.filter(q => q.status === 'waiting')
     const washing = queue.filter(q => q.status === 'washing')
-    const revenue = queue.filter(q => !q.isFree && ['done','delivered'].includes(q.status) && ymdBangkok(q.startTime || q.updatedAt || q.createdAt) === todayBangkok()).reduce((a, q) => a + (WASH_SERVICES[q.service]?.price || 0), 0)
+    const revenue = queue.filter(q => !q.isFree && ['done','delivered'].includes(q.status) && ymdBangkok(q.startTime || q.updatedAt || q.createdAt) === todayBangkok()).reduce((a, q) => a + (washPrice(q, prices) || 0), 0)
     const estWait = waiting.reduce((a, q) => a + (WASH_SERVICES[q.service]?.mins || 0), 0)
 
     container.innerHTML = `
@@ -56,11 +59,12 @@ export default async function WashQueuePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🚿 Wash & Detailing</div>
+            <div class="page-title">🚿 คิวล้างรถและดีเทลลิ่ง</div>
             <div class="page-subtitle">คิวล้างรถ — ฟรีหลังบริการ / รับรายได้เสริม</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="add-queue-btn">+ เพิ่มคิว</button>
+            <button class="btn btn-secondary" id="wash-cfg">⚙ ราคาบริการ</button>
           </div>
         </div>
         </section>
@@ -76,9 +80,9 @@ export default async function WashQueuePage(container) {
         <div class="card" style="padding:12px 14px;margin-bottom:14px">
           <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">💲 ราคาบริการ</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            ${Object.values(WASH_SERVICES).map(s => `
+            ${Object.entries(WASH_SERVICES).map(([k, s]) => `
               <div style="background:var(--surface-2);padding:6px 10px;border-radius:var(--radius-sm);font-size:0.72rem">
-                ${s.icon} ${s.label} — <strong>${formatCurrency(s.price)}</strong> <span style="color:var(--text-muted)">(~${s.mins} นาที)</span>
+                ${s.icon} ${s.label} — <strong>${prices[k] ? formatCurrency(prices[k]) : 'ยังไม่ได้ตั้งราคา'}</strong> <span style="color:var(--text-muted)">(~${s.mins} นาที)</span>
               </div>
             `).join('')}
           </div>
@@ -97,7 +101,7 @@ export default async function WashQueuePage(container) {
                   return `<div class="card" style="padding:10px 12px;--tone:var(--${qs.color})">
                     <div style="font-weight:700;font-size:0.83rem">${escHtml(q.plate)}</div>
                     <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(q.model)} · ${escHtml(q.customer)}</div>
-                    <div style="font-size:0.7rem;margin-top:3px">${sv?.icon ?? ''} ${sv?.label ?? '-'} ${q.isFree ? '<span class="badge badge-success" style="font-size:0.55rem">ฟรี</span>' : `<strong>${formatCurrency(sv?.price||0)}</strong>`}</div>
+                    <div style="font-size:0.7rem;margin-top:3px">${sv?.icon ?? ''} ${sv?.label ?? '-'} ${q.isFree ? '<span class="badge badge-success" style="font-size:0.55rem">ฟรี</span>' : `<strong>${washPrice(q, prices) == null ? 'ยังไม่มีราคา' : formatCurrency(washPrice(q, prices))}</strong>`}</div>
                     ${q.staff ? `<div style="font-size:0.65rem;color:var(--text-muted)">👷 ${escHtml(q.staff)}${q.startTime ? ' · เริ่ม ' + timeAgo(q.startTime) : ''}</div>` : ''}
                     <div style="display:flex;gap:4px;margin-top:6px">
                       ${st === 'waiting' ? `<button class="btn btn-xs btn-warning start-btn" data-id="${q.id}" style="flex:1">🧽 เริ่ม</button>` : ''}
@@ -140,6 +144,7 @@ export default async function WashQueuePage(container) {
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
+    document.getElementById('wash-cfg')?.addEventListener('click', () => askWashPrices(WASH_SERVICES, prices, p => { prices = p; renderPage() }))
     document.getElementById('add-queue-btn')?.addEventListener('click', () => {
       openModal({
         title: '+ เพิ่มคิวล้างรถ',
@@ -149,8 +154,9 @@ export default async function WashQueuePage(container) {
           <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="wq-model"></div>
           <div class="input-group"><label class="input-label">ชื่อลูกค้า</label><input class="input" id="wq-customer"></div>
           <div class="input-group"><label class="input-label">บริการ</label>
-            <select class="input" id="wq-service">${Object.entries(WASH_SERVICES).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label} — ${formatCurrency(v.price)}</option>`).join('')}</select>
+            <select class="input" id="wq-service">${Object.entries(WASH_SERVICES).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}${prices[k] ? ` — ${formatCurrency(prices[k])}` : ''}</option>`).join('')}</select>
           </div>
+          <div class="input-group"><label class="input-label">ราคาคันนี้ (บาท)</label><input class="input" id="wq-price" type="number" min="0" inputmode="decimal" value="${prices[Object.keys(WASH_SERVICES)[0]] || ''}"></div>
           <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;cursor:pointer">
             <input type="checkbox" id="wq-free" style="accent-color:var(--primary)"> ฟรี (ลูกค้าหลังบริการซ่อม)
           </label>
@@ -158,13 +164,17 @@ export default async function WashQueuePage(container) {
         async onConfirm() {
           const plate = document.getElementById('wq-plate')?.value?.trim()
           if (!plate) { showToast('❗ กรุณากรอกทะเบียน', 'error'); return false }
+          const isFree = document.getElementById('wq-free')?.checked || false
+          const price = isFree ? 0 : Number(document.getElementById('wq-price')?.value) || null
+          if (!isFree && !price) { showToast('❗ ใส่ราคา หรือติ๊กฟรี', 'error'); return false }
           try {
-            await createDoc('wash_queue', { plate, model:document.getElementById('wq-model')?.value||'—', service:document.getElementById('wq-service')?.value||'basic', status:'waiting', startTime:null, customer:document.getElementById('wq-customer')?.value||'—', staff:null, isFree:document.getElementById('wq-free')?.checked||false })
+            await createDoc('wash_queue', { plate, model:document.getElementById('wq-model')?.value||'—', service:document.getElementById('wq-service')?.value||'basic', status:'waiting', startTime:null, customer:document.getElementById('wq-customer')?.value||'—', staff:null, isFree, price })
             showToast('✅ เพิ่มคิวแล้ว', 'success')
             await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
         }
       })
+      document.getElementById('wq-service')?.addEventListener('change', e => { document.getElementById('wq-price').value = prices[e.target.value] || '' })
     })
   }
 
