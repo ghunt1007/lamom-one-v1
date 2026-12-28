@@ -2,6 +2,7 @@
  * Executive Summary — สรุปผู้บริหารหน้าเดียว
  * Route: /analytics/executive
  */
+import { loadDebts } from '../../utils/debtLoad.js'
 import { listInsurance } from '../../utils/insuranceLoad.js'
 import { formatCurrency, formatDate, toDateStr, toDate, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
@@ -78,10 +79,10 @@ async function computeRealSignals(currSales, growth) {
   } catch {}
 
   try {
-    const debts = await listLive('debts', companyScopeFilters(), 'dueDate', 'asc', 500)
+    const debts = await loadDebts()
     const critical = debts.filter(d => d.status === 'overdue90')
     if (critical.length) {
-      const amt = critical.reduce((a,d) => a + (d.amount || 0), 0)
+      const amt = critical.reduce((a, d) => a + d.amount, 0)
       concerns.push({ icon: '💳', text: `หนี้ค้างเกิน 60 วัน ${critical.length} ราย รวม ${formatCurrency(amt)}`, action: 'ผู้จัดการติดตามเอง / พิจารณาแนวทางกฎหมาย' })
     }
   } catch {}
@@ -130,7 +131,7 @@ export default async function ExecutiveSummaryPage(container) {
     }).catch(() => {}),
     // เป้าคันของเดือนนี้ จากหน้าเป้ายอดขาย (ไม่ได้ตั้ง = ไม่แสดง %)
     listLive('sales_budgets', [['year', '==', Number(ym.slice(0, 4))], ...companyScopeFilters()], 'createdAt', 'asc', 1).then(b => { summary.sales.target = Number(b[0]?.units?.[Number(ym.slice(5)) - 1]) || 0 }).catch(() => {}),
-    listLive('debts', companyScopeFilters(), 'dueDate', 'asc', 500).then(ds => {
+    loadDebts().then(ds => {
       summary.finance.ar = ds.filter(d => !d.deleted && d.status !== 'paid').reduce((a, d) => a + (Number(d.amount) || 0), 0)
     }).catch(() => {}),
   ])

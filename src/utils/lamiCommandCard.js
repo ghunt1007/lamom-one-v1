@@ -980,7 +980,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.dupAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'debt') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ข้อมูลลูกหนี้ดูได้เฉพาะผู้บริหาร/บัญชี' }
-    else res = oq.debtAnswer(await listDocs('debt_settlements', f, 'oldest', 'asc', 500).catch(() => []))
+    else res = oq.debtAnswer(await (await import('./debtLoad.js')).loadDebts().catch(() => []), today)
   } else if (spec.kind === 'nomodel') {
     res = oq.noModelAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'custappt') {

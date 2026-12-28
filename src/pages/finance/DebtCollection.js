@@ -1,201 +1,164 @@
 /**
- * Debt Collection — ติดตามหนี้ค้างชำระ
+ * ลูกหนี้ — ยอดค้าง ติดตาม รับชำระ ในหน้าเดียว (รวมหน้าควบคุมเครดิตเดิม v1.0.3283)
  * Route: /finance/debt
  */
 import { toMoney } from '../../utils/money.js'
-import { formatCurrency, formatDate, timeAgo, todayBangkok, isMonthBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
-import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
+import { showToast, getState } from '../../core/store.js'
+import { createDoc, updateDocData } from '../../core/db.js'
+import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { callLink } from '../../utils/callLink.js'
+import { copyText } from '../../utils/copyText.js'
+import { loadDebts } from '../../utils/debtLoad.js'
+import { DEBT_STATUS, debtSummary, toChase, payPatch, editPatch, debtMessage } from '../../utils/debtRows.js'
 
-const DEBT_STATUS = {
-  current:   { label: 'ยังไม่ครบกำหนด', color: 'secondary', icon: '📅' },
-  overdue30: { label: 'ค้าง 1-30 วัน', color: 'warning', icon: '⏰' },
-  overdue60: { label: 'ค้าง 31-60 วัน', color: 'danger', icon: '⚠️' },
-  overdue90: { label: 'ค้าง 60+ วัน', color: 'danger', icon: '🚨' },
-  paid:      { label: 'ชำระแล้ว', color: 'success', icon: '✅' },
-}
+const RESULTS = ['สัญญาจะจ่าย', 'ขอเลื่อน', 'ไม่รับสาย', 'ติดต่อไม่ได้', 'ส่งข้อความแล้ว']
+const TYPES = ['ค่าซ่อม', 'ค่าอะไหล่', 'ค่ารถ', 'รายย่อย', 'บริษัท', 'ราชการ', 'อื่นๆ']
+const field = (label, input, full) => `<div class="input-group" style="margin:0${full ? ';grid-column:1/-1' : ''}"><label class="input-label">${label}</label>${input}</div>`
+const grid = inner => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px">${inner}</div>`
 
 export default async function DebtCollectionPage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
-  let debts = []
-  let statusFilter = 'all'
-  let loading = true
+  const today = todayBangkok()
+  let rows = [], filter = 'open', q = '', failed = false
 
-  async function loadData() {
-    loading = true
-    try { debts = await listDocs('debts', companyScopeFilters(), 'dueDate', 'asc', 200) } catch (e) { debts = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
+  async function load() {
+    try { rows = await loadDebts(); failed = false } catch { rows = []; failed = true }
+    if (container.__routerGen === myGen) render()
+  }
+  async function save(d, patch, ok) {
+    try { await updateDocData(d.col, d.id, patch) } catch { showToast('บันทึกไม่ได้ ต้องใช้สิทธิ์บัญชีหรือผู้บริหาร', 'error'); return false }
+    showToast(ok, 'success')
+    await load()
   }
 
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const list = debts.filter(d => statusFilter === 'all' || d.status === statusFilter)
-      .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')))
-    const outstanding = debts.filter(d => d.status !== 'paid').reduce((a, d) => a + d.amount, 0)
-    const critical = debts.filter(d => d.status === 'overdue90')
-    const criticalAmt = critical.reduce((a, d) => a + d.amount, 0)
-    // (v1.0.1345) เดิมรวมยอดหนี้ที่ปิดแล้วทุกเดือน และผ่อนจนครบ (ยอดเหลือ 0) นับเป็น 0 — ตอนนี้นับเงินที่รับเดือนนี้ (paidThisMonth)
-    const ymNow = todayBangkok().slice(0, 7)
-    const collected = debts.reduce((a, d) => a + (d.paidMonth === ymNow ? (Number(d.paidThisMonth) || 0) : (d.status === 'paid' && !d.paidMonth && isMonthBangkok(d.updatedAt) ? (Number(d.amount) || 0) : 0)), 0)
+  const FILTERS = { open: ['ค้างอยู่', d => d.status !== 'paid'], chase: ['ควรตามวันนี้', null], ...Object.fromEntries(Object.entries(DEBT_STATUS).map(([k, v]) => [k, [v.label, d => d.status === k]])) }
 
+  function render() {
+    const s = debtSummary(rows, today), chase = toChase(rows, today), pick = k => k === 'chase' ? chase : rows.filter(FILTERS[k][1])
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
         <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">💳 Debt Collection</div>
-            <div class="page-subtitle">ติดตามหนี้ค้างชำระ — AR Aging</div>
+          <div class="page-header">
+            <div>
+              <div class="page-title">💳 ลูกหนี้</div>
+              <div class="page-subtitle">${failed ? 'โหลดข้อมูลไม่ได้ ลองเปิดใหม่อีกครั้ง' : s.n ? `ค้าง ${s.n} ราย${chase.length ? ` · ควรตามวันนี้ ${chase.length} ราย` : ' · วันนี้ไม่มีรายที่ต้องตาม'}` : 'ไม่มียอดค้างชำระ'}</div>
+            </div>
+            <div class="page-actions"><button class="btn btn-primary" id="debt-add">+ บันทึกหนี้</button></div>
           </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="add-debt-btn">+ บันทึกหนี้</button>
-          </div>
-        </div>
         </section>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('💰 ค้างชำระรวม', formatCurrency(outstanding), 'danger')}
-          ${kpi('🚨 ค้าง 60+ วัน', formatCurrency(criticalAmt), critical.length > 0 ? 'danger' : 'success')}
-          ${kpi('✅ เก็บได้เดือนนี้', formatCurrency(collected), 'success')}
-          ${kpi('📋 รายการค้าง', debts.filter(d=>d.status!=='paid').length, 'warning')}
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
+          ${kpi('ค้างทั้งหมด', formatCurrency(s.total), 'primary')}
+          ${kpi('เลยกำหนด', formatCurrency(s.lateSum), s.lateSum ? 'warning' : 'success')}
+          ${kpi('ค้างเกิน 60 วัน', formatCurrency(s.oldSum), s.oldSum ? 'danger' : 'success')}
+          ${kpi('เก็บได้เดือนนี้', formatCurrency(s.collected), 'success')}
         </div>
-
-        ${critical.length > 0 ? `
-          <div style="padding:10px 14px;background:var(--danger)11;border:1px solid var(--danger)33;border-radius:var(--radius);margin-bottom:12px;font-size:0.78rem">
-            🚨 <strong>ต้องจัดการด่วน:</strong> ${critical.map(d => `${escHtml(d.customer)} (${formatCurrency(d.amount)})`).join(' · ')}
-          </div>
-        ` : ''}
-
-        <!-- Status filter -->
-        <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
-          <button class="btn btn-xs ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
-          ${Object.entries(DEBT_STATUS).map(([k,v]) => `<button class="btn btn-xs ${statusFilter===k?'btn-'+v.color:'btn-secondary'} sf-btn" data-s="${k}">${v.icon} ${v.label}</button>`).join('')}
+        <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
+          ${Object.entries(FILTERS).map(([k, [label]]) => { const n = pick(k).length; return n || k === filter || k === 'open' ? `<button class="btn btn-sm ${filter === k ? 'btn-primary' : 'btn-secondary'}" data-f="${k}" aria-pressed="${filter === k}">${label} ${n}</button>` : '' }).join('')}
         </div>
-
-        <div style="display:flex;flex-direction:column;gap:8px">
-          ${list.map(d => {
-            const ds = DEBT_STATUS[d.status]
-            const daysOverdue = Math.floor((new Date() - new Date(d.dueDate)) / 86400000)
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${ds?.color ?? 'secondary'})">
-              <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
-                <div>
-                  <div style="font-weight:700;font-size:0.87rem">${escHtml(d.customer)}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(d.type)} · ครบกำหนด ${formatDate(d.dueDate)}${daysOverdue > 0 && d.status !== 'paid' ? ` (ค้าง ${daysOverdue} วัน)` : ''}</div>
-                  ${d.contacts > 0 ? `<div style="font-size:0.72rem;color:var(--text-muted)">📞 ติดตาม ${d.contacts} ครั้ง · ล่าสุด ${timeAgo(d.lastContact)}</div>` : ''}
-                  ${d.note ? `<div style="font-size:0.72rem;color:var(--warning);font-style:italic">📌 ${escHtml(d.note)}</div>` : ''}
-                </div>
-                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${ds?.color ?? 'secondary'}" style="font-size:0.62rem">${ds?.icon ?? ''} ${ds?.label ?? '-'}</span>
-                  <div style="font-size:0.92rem;font-weight:700;color:var(--${d.status==='paid'?'success':'danger'})">${formatCurrency(d.amount)}</div>
-                </div>
-              </div>
-              ${d.status !== 'paid' ? `
-                <div style="display:flex;gap:6px">
-                  <button class="btn btn-xs btn-primary contact-btn" data-id="${escHtml(d.id)}">📞 บันทึกติดตาม</button>
-                  <button class="btn btn-xs btn-success paid-btn" data-id="${escHtml(d.id)}">✅ รับชำระ</button>
-                  <button class="btn btn-xs btn-secondary partial-btn" data-id="${escHtml(d.id)}">💸 ชำระบางส่วน</button>
-                </div>
-              ` : ''}
-            </div>`
-          }).join('')}
-        </div>
-      </div>
-    `
-
-    container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
-    container.querySelectorAll('.contact-btn').forEach(b => b.addEventListener('click', () => {
-      const d = debts.find(x => x.id === b.dataset.id)
-      if (d) openModal({
-        title: '📞 บันทึกการติดตาม: ' + escHtml(d.customer),
-        size: 'sm',
-        body: `<div style="display:grid;gap:10px">
-          <div class="input-group"><label class="input-label">ผลการติดต่อ</label>
-            <select class="input" id="ct-result"><option>รับสาย — สัญญาจะจ่าย</option><option>รับสาย — ขอเลื่อน</option><option>ไม่รับสาย</option><option>ติดต่อไม่ได้</option></select>
-          </div>
-          <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="ct-note" value="${escHtml(d.note)}"></div>
-        </div>`,
-        async onConfirm() {
-          const note = document.getElementById('ct-note')?.value || d.note
-          try {
-            await updateDocData('debts', d.id, { contacts: (d.contacts||0) + 1, lastContact: addDays(0), note })
-            showToast('📞 บันทึกการติดตามแล้ว', 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
-      })
-    }))
-    container.querySelectorAll('.paid-btn').forEach(b => b.addEventListener('click', async () => {
-      const d = debts.find(x => x.id === b.dataset.id)
-      if (!d) return
-      try {
-        const ym = todayBangkok().slice(0, 7)
-        await updateDocData('debts', d.id, { status: 'paid', note: 'จ่ายครบแล้ว', paidMonth: ym, paidThisMonth: (d.paidMonth === ym ? (Number(d.paidThisMonth) || 0) : 0) + (Number(d.amount) || 0) })
-        showToast(`✅ รับชำระ ${formatCurrency(d.amount)} แล้ว`, 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
-    container.querySelectorAll('.partial-btn').forEach(b => b.addEventListener('click', () => {
-      const d = debts.find(x => x.id === b.dataset.id)
-      if (d) openModal({
-        title: '💸 ชำระบางส่วน: ' + escHtml(d.customer),
-        size: 'sm',
-        body: `<div style="display:grid;gap:10px">
-          <div style="font-size:0.82rem">ยอดค้าง: <strong style="color:var(--danger)">${formatCurrency(d.amount)}</strong></div>
-          <div class="input-group"><label class="input-label">จำนวนที่ชำระ (บาท)</label><input class="input" type="number" id="pp-amt" max="${d.amount}"></div>
-        </div>`,
-        async onConfirm() {
-          const amt = toMoney(document.getElementById('pp-amt')?.value)
-          if (amt <= 0 || amt > d.amount) { showToast('❗ จำนวนไม่ถูกต้อง', 'error'); return false }
-          const newAmount = d.amount - amt
-          try {
-            const ym = todayBangkok().slice(0, 7)
-            await updateDocData('debts', d.id, { amount: newAmount, status: newAmount === 0 ? 'paid' : d.status, paidMonth: ym, paidThisMonth: (d.paidMonth === ym ? (Number(d.paidThisMonth) || 0) : 0) + amt })
-            showToast(`💸 รับชำระ ${formatCurrency(amt)} — คงเหลือ ${formatCurrency(newAmount)}`, 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
-      })
-    }))
-    document.getElementById('add-debt-btn')?.addEventListener('click', () => {
-      openModal({
-        title: '+ บันทึกหนี้ใหม่',
-        size: 'sm',
-        body: `<div style="display:grid;gap:10px">
-          <div class="input-group"><label class="input-label">ลูกหนี้ *</label><input class="input" id="db-name"></div>
-          <div class="input-group"><label class="input-label">ประเภท</label>
-            <select class="input" id="db-type"><option>ค่าซ่อม</option><option>ค่าอะไหล่</option><option>B2B Fleet</option><option>B2B Service</option><option>อื่นๆ</option></select>
-          </div>
-          <div class="input-group"><label class="input-label">จำนวนเงิน (บาท)</label><input class="input" type="number" id="db-amt"></div>
-          <div class="input-group"><label class="input-label">ครบกำหนด</label><input class="input" type="date" id="db-due" value="${addDays(30)}"></div>
-        </div>`,
-        async onConfirm() {
-          const name = document.getElementById('db-name')?.value?.trim()
-          if (!name) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
-          try {
-            await createDoc('debts', {
-              customer: name, type: document.getElementById('db-type')?.value||'อื่นๆ',
-              amount: toMoney(document.getElementById('db-amt')?.value),
-              dueDate: document.getElementById('db-due')?.value||addDays(30),
-              status: 'current', lastContact: null, contacts: 0, note: '',
-              companyId: myEffectiveCompanyId(),
-            })
-            showToast('✅ บันทึกหนี้แล้ว', 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
-      })
+        ${rows.length > 8 ? `<input class="input" id="debt-q" type="search" placeholder="ค้นหาชื่อหรือเบอร์โทร" value="${escHtml(q)}" style="margin-bottom:12px;max-width:360px">` : ''}
+        <div id="debt-list" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:10px"></div>
+      </div>`
+    const paint = () => {
+      const w = q.trim().toLowerCase(), wn = w.replace(/\D/g, '')
+      const list = pick(filter).filter(d => !w || String(d.customer || '').toLowerCase().includes(w) || (wn.length > 2 && String(d.phone).replace(/\D/g, '').includes(wn)))
+      if (filter !== 'chase') list.sort((a, b) => b.days - a.days || String(a.dueDate || '9').localeCompare(String(b.dueDate || '9')))
+      container.querySelector('#debt-list').innerHTML = list.map(card).join('') || `<div class="empty-state" style="grid-column:1/-1;padding:32px"><div class="empty-icon">💳</div><div class="empty-title">${rows.length ? 'ไม่มีรายการในกลุ่มนี้' : 'ยังไม่ได้บันทึกลูกหนี้'}</div><div class="empty-desc">${rows.length ? '' : 'กด "+ บันทึกหนี้" เมื่อมีลูกค้าค้างชำระ ระบบจะนับวันค้างและเตือนให้ตามเอง'}</div></div>`
+    }
+    paint()
+    container.querySelector('#debt-q')?.addEventListener('input', e => { q = e.target.value; paint() })
+    container.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { filter = b.dataset.f; render() }))
+    container.querySelector('#debt-add').addEventListener('click', () => askDebt())
+    container.querySelector('#debt-list').addEventListener('click', e => {
+      const b = e.target.closest('[data-act]'), d = b && rows.find(x => x.id === b.dataset.id && x.col === b.dataset.col)
+      if (d) ({ pay: askPay, log: askLog, edit: askDebt, copy: () => copyText(debtMessage(d), 'คัดลอกข้อความแล้ว วางส่งในแชทได้เลย') })[b.dataset.act](d)
     })
   }
 
-  await loadData()
-}
+  function card(d) {
+    const st = DEBT_STATUS[d.status], lastLog = (d.contactLog || []).at(-1), over = d.creditLimit && d.amount > d.creditLimit
+    const btn = (act, label, cls) => `<button class="btn btn-sm ${cls}" data-act="${act}" data-id="${escHtml(d.id)}" data-col="${d.col}">${label}</button>`
+    const line = t => `<div style="font-size:0.76rem;color:var(--text-muted);margin-top:3px">${t}</div>`
+    return `<div class="card" style="padding:14px;--tone:var(--${st.color})">
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:start">
+        <div style="min-width:0">
+          <div style="font-weight:700;overflow-wrap:anywhere">${escHtml(d.customer || 'ไม่ระบุชื่อ')}</div>
+          ${line([escHtml(d.type), d.dueDate ? `ครบกำหนด ${formatDate(d.dueDate)}` : 'ยังไม่ได้ใส่วันครบกำหนด'].filter(Boolean).join(' · '))}
+          ${d.phone ? `<div style="margin-top:5px">${callLink(d.phone, d.customer)}</div>` : ''}
+        </div>
+        <div style="text-align:right;flex-shrink:0">
+          ${d.status === 'paid' ? '' : `<div style="font-size:1.1rem;font-weight:800">${formatCurrency(d.amount)}</div>`}
+          <span class="badge badge-${st.color}" style="margin-top:4px">${st.icon} ${d.days && d.status !== 'paid' ? `ค้าง ${d.days} วัน` : st.label}</span>
+        </div>
+      </div>
+      ${d.promise && d.status !== 'paid' ? `<div style="font-size:0.8rem;margin-top:8px;font-weight:600;color:var(--${d.promise <= today ? 'danger' : 'accent'})">🤝 นัดจ่าย ${formatDate(d.promise)}${d.promise < today ? ' เลยนัดแล้ว' : d.promise === today ? ' วันนี้' : ''}</div>` : ''}
+      ${d.contacts > 0 || d.lastContact ? line(`ตามแล้ว ${d.contacts || 1} ครั้ง ล่าสุด ${formatDate(d.lastContact)}${lastLog?.result ? ` · ${escHtml(lastLog.result)}` : ''}`) : ''}
+      ${d.payments?.length ? line(`รับแล้ว ${formatCurrency(d.payments.reduce((a, p) => a + (Number(p.amount) || 0), 0))} ล่าสุด ${formatDate(d.payments.at(-1).date)}`) : ''}
+      ${d.creditLimit ? line(`วงเงินเครดิต ${formatCurrency(d.creditLimit)}${over ? ' <b style="color:var(--danger)">เกินวงเงิน</b>' : ''}`) : ''}
+      ${d.note ? line(`📌 ${escHtml(d.note)}`) : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+        ${d.status === 'paid' ? '' : btn('pay', '✅ รับชำระ', 'btn-primary') + btn('log', '📞 บันทึกการตาม', 'btn-secondary') + btn('copy', '📋 ข้อความแจ้งยอด', 'btn-secondary')}${btn('edit', '✏️ แก้ไข', 'btn-ghost')}
+      </div>
+    </div>`
+  }
 
+  function askPay(d) {
+    openModal({
+      title: '✅ รับชำระ: ' + escHtml(d.customer), size: 'sm', confirmText: 'บันทึกรับเงิน',
+      body: `<div style="font-size:0.85rem;margin-bottom:10px">ค้างอยู่ <b>${formatCurrency(d.amount)}</b></div>
+        ${field('รับเงินมา (บาท)', `<input class="input" type="number" inputmode="decimal" id="pay-amt" min="0" step="any" value="${d.amount}">`)}
+        <div id="pay-left" style="font-size:0.8rem;color:var(--text-muted);margin-top:8px">รับครบ ปิดยอดนี้</div>`,
+      async onConfirm() {
+        const amt = toMoney(document.getElementById('pay-amt').value)
+        if (!(amt > 0 && amt <= d.amount)) { showToast(`❗ ใส่ยอดมากกว่า 0 และไม่เกิน ${formatCurrency(d.amount)}`, 'error'); return false }
+        return save(d, payPatch(d, amt, today, getState('user')?.displayName || ''), amt === d.amount ? '✅ รับครบแล้ว' : `✅ รับ ${formatCurrency(amt)} เหลือ ${formatCurrency(d.amount - amt)}`)
+      },
+    })
+    const inp = document.getElementById('pay-amt')
+    inp.addEventListener('input', () => { const a = toMoney(inp.value); document.getElementById('pay-left').textContent = a > d.amount ? 'เกินยอดที่ค้าง' : a === d.amount ? 'รับครบ ปิดยอดนี้' : `เหลือค้าง ${formatCurrency(d.amount - a)}` })
+  }
+
+  function askLog(d) {
+    const log = (d.contactLog || []).slice(-5).reverse()
+    openModal({
+      title: '📞 บันทึกการตาม: ' + escHtml(d.customer), size: 'sm',
+      body: grid(field('ผลการติดต่อ', `<select class="input" id="log-r">${RESULTS.map(r => `<option>${r}</option>`).join('')}</select>`)
+        + field('นัดจ่ายวันที่ (ถ้ามี)', `<input class="input" type="date" id="log-p" min="${today}" value="${d.promise >= today ? d.promise : ''}">`)
+        + field('หมายเหตุ', `<input class="input" id="log-n" value="${escHtml(d.note)}">`, true))
+        + (log.length ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:12px">${log.map(l => `<div style="padding:4px 0;border-top:1px solid var(--border)">${formatDate(l.date)} · ${escHtml(l.result)}${l.promise ? ` · นัดจ่าย ${formatDate(l.promise)}` : ''}</div>`).join('')}</div>` : ''),
+      async onConfirm() {
+        const v = id => document.getElementById(id).value, result = v('log-r'), promise = v('log-p'), note = v('log-n').trim()
+        return save(d, { contacts: (d.contacts || 0) + 1, lastContact: today, promiseDate: promise, note, ...(d.col === 'debt_settlements' ? { notes: note } : {}), contactLog: [...(d.contactLog || []), { date: today, result, promise }].slice(-30) }, promise ? `📞 บันทึกแล้ว จะขึ้นในรายที่ควรตามวันที่ ${formatDate(promise)}` : '📞 บันทึกการตามแล้ว')
+      },
+    })
+  }
+
+  function askDebt(d) {
+    const types = d?.type && !TYPES.includes(d.type) ? [d.type, ...TYPES] : TYPES
+    openModal({
+      title: d ? '✏️ แก้ไขยอดค้าง' : '+ บันทึกหนี้', size: 'md',
+      body: grid(field('ชื่อลูกค้า *', `<input class="input" id="debt-customer" value="${escHtml(d?.customer || '')}">`)
+        + field('เบอร์โทร', `<input class="input" type="tel" id="debt-phone" value="${escHtml(d?.phone || '')}">`)
+        + field('ยอดค้าง (บาท) *', `<input class="input" type="number" inputmode="decimal" min="0" step="any" id="debt-amt" value="${d ? d.amount : ''}">`)
+        + field('ครบกำหนดวันที่ *', `<input class="input" type="date" id="debt-due" value="${d ? d.dueDate : addDaysBangkok(30)}">`)
+        + (d?.col === 'debt_settlements' ? '' : field('ค่าอะไร', `<select class="input" id="debt-type">${types.map(t => `<option ${t === d?.type ? 'selected' : ''}>${escHtml(t)}</option>`).join('')}</select>`))
+        + field('วงเงินเครดิต (ถ้ามี)', `<input class="input" type="number" inputmode="decimal" min="0" step="any" id="debt-limit" value="${d?.creditLimit || ''}">`)
+        + field('หมายเหตุ', `<input class="input" id="debt-note" value="${escHtml(d?.note || '')}">`, true)),
+      async onConfirm() {
+        const v = id => document.getElementById(id)?.value?.trim() || ''
+        const f = { customer: v('debt-customer'), phone: v('debt-phone'), amount: toMoney(v('debt-amt')), dueDate: v('debt-due'), type: v('debt-type') || 'อื่นๆ', creditLimit: toMoney(v('debt-limit')) || 0, note: v('debt-note') }
+        const miss = !f.customer ? 'ใส่ชื่อลูกค้า' : !(f.amount > 0) && d?.status !== 'paid' ? 'ใส่ยอดค้างมากกว่า 0' : !f.dueDate ? 'ใส่วันครบกำหนด' : ''
+        if (miss) { showToast('❗ ' + miss, 'error'); return false }
+        if (d) return save(d, editPatch(d, f), '✅ แก้ไขแล้ว')
+        try { await createDoc('debts', { ...f, status: 'current', contacts: 0, lastContact: null, companyId: myEffectiveCompanyId() }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        showToast('✅ บันทึกหนี้แล้ว', 'success')
+        await load()
+      },
+    })
+  }
+
+  await load()
+}

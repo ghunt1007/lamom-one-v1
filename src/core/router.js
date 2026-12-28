@@ -185,7 +185,6 @@ const routes = {
   // Integration extras
   '/integrations/settings': () => import('../pages/settings/IntegrationSettings.js'),
   // Finance extras
-  '/finance/credit': () => import('../pages/finance/CreditControl.js'),
   // HR extras
   '/hr/orgchart': () => import('../pages/hr/OrgChart.js'),
   // Quality extras
@@ -629,7 +628,7 @@ export function refreshPage() {
 }
 
 // (v1.0.3269) หน้าที่ถูกรวมแล้ว → พาไปที่อยู่ใหม่ (ชื่อหัวจอ เมนู และแท็บจะถูกต้อง ลิงก์เก่ายังใช้ได้) · ใส่เฉพาะคู่ที่อยู่หมวดสิทธิ์เดียวกัน
-export const MERGED_ROUTES = { '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue' }
+export const MERGED_ROUTES = { '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt' }
 
 let lastRenderedPath = null
 

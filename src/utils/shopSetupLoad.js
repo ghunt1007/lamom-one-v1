@@ -12,7 +12,7 @@ import { floorRate, splitFloorPlanDocs } from '../pages/dms/FloorPlanFinance.js'
 export async function loadShopSetup() {
   const get = (p, ok) => p.then(d => !!ok(d)).catch(() => null)
   const cfg = (id, ok) => get(readDoc('service_settings', id), ok)
-  const [labor, charging, club, wash, warranty, regfee, referral, floor, fx] = await Promise.all([
+  const [labor, charging, club, wash, warranty, regfee, referral, kpi, floor, fx] = await Promise.all([
     cfg('labor', d => Number(d?.rate) > 0),
     cfg('charging', d => normTariff(d)),
     cfg('club', d => normClub(d).ready),
@@ -20,8 +20,9 @@ export async function loadShopSetup() {
     cfg('warranty_terms', d => Object.keys(d?.brands || {}).length),
     cfg('quote', d => shopRegFee(d) != null),
     cfg('referral', d => normTiers(d).length),
+    cfg('kpi', d => Object.values(d || {}).some(v => Number(v) > 0)),
     get(listDocs('floor_plan', companyScopeFilters(), 'drawDate', 'desc', 200), l => floorRate(splitFloorPlanDocs(l).cfg) != null),
     get(listDocs('exchange_rates', [], 'code', 'asc', 50), l => l.some(d => !d.deleted && d.updatedByName && Number(d.rate) > 0)),
   ])
-  return { labor, charging, club, wash, warranty, regfee, referral, floor, fx }
+  return { labor, charging, club, wash, warranty, regfee, referral, kpi, floor, fx }
 }

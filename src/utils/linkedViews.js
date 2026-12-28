@@ -30,7 +30,7 @@ export const LINKED_VIEWS = [
   [{ path: '/finance/pl', label: '📊 กำไรขาดทุน' }, { path: '/finance/cashflow', label: '💧 กระแสเงินสด' }, { path: '/finance/budget', label: '🗂 งบประมาณ' }, { path: '/finance/monthly-close', label: '📅 ปิดงบรายเดือน' }],
   [{ path: '/finance/tax', label: '🧾 ภาษี' }, { path: '/finance/vat', label: '🧾 VAT' }, { path: '/finance/withholding-tax', label: '📄 หัก ณ ที่จ่าย' }, { path: '/finance/compliance-calendar', label: '📅 ปฏิทินยื่นภาษี' }],
   [{ path: '/finance/invoice', label: '🧾 ใบแจ้งหนี้' }, { path: '/finance/billing-run', label: '📬 วางบิล' }, { path: '/finance/receipt-auto', label: '🧾 ใบเสร็จ' },
-    { path: '/finance/payment', label: '💳 รับชำระออนไลน์' }, { path: '/finance/installment', label: '📆 ผ่อนชำระ' }, { path: '/finance/debt', label: '📌 ติดตามหนี้' }, { path: '/finance/credit', label: '🛑 เครดิต' }],
+    { path: '/finance/payment', label: '💳 รับชำระออนไลน์' }, { path: '/finance/installment', label: '📆 ผ่อนชำระ' }, { path: '/finance/debt', label: '💳 ลูกหนี้' }],
   [{ path: '/finance/deposit', label: '💵 มัดจำ' }, { path: '/finance/refund', label: '↩️ คืนเงิน' }, { path: '/finance/cashier', label: '🏧 แคชเชียร์' }],
   [{ path: '/finance/expenses', label: '✅ อนุมัติค่าใช้จ่าย' }, { path: '/finance/po', label: '🛒 ใบสั่งซื้อ' }, { path: '/finance/vendor', label: '🏪 ผู้ขาย' },
     { path: '/finance/petty-cash', label: '👛 เงินสดย่อย' }, { path: '/finance/energy', label: '⚡ ค่าไฟ' }, { path: '/finance/assets', label: '🏢 ทรัพย์สิน' }],
