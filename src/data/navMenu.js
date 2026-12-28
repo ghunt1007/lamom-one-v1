@@ -237,7 +237,6 @@ export const NAV = [
       { icon: '💼', label: 'เงินเดือน & สวัสดิการ', labelEn: 'Pay & Benefits', path: '/hr/salary-scale' },
       { icon: '📁', label: 'เอกสารพนักงาน', labelEn: 'Staff Documents', path: '/hr/documents' },
       { icon: '⏱', label: 'โอที', labelEn: 'Overtime', path: '/hr/overtime' },
-      { icon: '👥', label: 'ประชุมทีม', labelEn: 'Team Meeting', path: '/hr/meetings' },
       { icon: '🧩', label: 'ทักษะพนักงาน', labelEn: 'Skill Matrix', path: '/hr/skills' },
       { icon: '📢', label: 'ประกาศ & สื่อสารภายใน', labelEn: 'Internal Comms', path: '/hr/announcements' },
       { icon: '📄', label: 'บันทึกข้อความภายใน', labelEn: 'Internal Memo', labelZh: '内部备忘录', path: '/hr/memo' },

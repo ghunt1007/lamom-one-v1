@@ -6,6 +6,7 @@ import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
+import { openRecord } from '../../utils/recordForm.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -16,6 +17,16 @@ const STATUS_CFG = {
   inspection: { label:'ประเมินอยู่', bg:'var(--warning)',     icon:'🔍' },
   reserved:   { label:'จองแล้ว',     bg:'var(--primary)',     icon:'🔒' },
   sold:       { label:'ขายแล้ว',     bg:'var(--text-muted)',  icon:'🏁' },
+}
+
+// (v1.0.3294) แก้ได้ทุกช่อง ลบรถที่รับเข้าผิดได้ (เดิมแก้ได้แค่ราคา)
+const FORM = {
+  icon: '🚗', col: 'used_cars', nameOf: c => `${carOf(c)} ${c.plate || ''}`,
+  fields: [
+    { key: 'plate', label: 'ทะเบียน', required: true }, { key: 'brand', label: 'ยี่ห้อ', required: true }, { key: 'model', label: 'รุ่น', required: true }, { key: 'year', label: 'ปี', type: 'number' }, { key: 'km', label: 'เลขไมล์ (กม.)', type: 'number' }, { key: 'date', label: 'วันที่รับเข้า', type: 'date' },
+    { key: 'appraisal', label: 'ราคารับซื้อ (บาท)', type: 'number', required: true }, { key: 'asking', label: 'ราคาตั้งขาย (บาท)', type: 'number', required: true }, { key: 'note', label: 'หมายเหตุ', type: 'textarea' },
+  ],
+  keep: c => c.tradeInId ? 'รถคันนี้มาจากรายการเทิร์น ลบที่หน้ารถเทิร์นก่อน' : c.status === 'reserved' ? 'มีคนจองอยู่ ยกเลิกจองก่อนจึงลบได้' : '',
 }
 
 export default async function UsedCarPage(container) {
@@ -46,7 +57,7 @@ export default async function UsedCarPage(container) {
     // สถานะนี้ได้จริง) แก้ให้เพิ่มปุ่มจองรถ/ยกเลิกจองที่ตั้ง-ยกเลิกสถานะนี้ได้จริง
     const reserveBtn = c.status==='for_sale'  ? '<button class="btn btn-xs btn-secondary reserve-btn" data-id="' + escHtml(c.id) + '" style="font-size:0.68rem">🔒 จองรถ</button>' : ''
     const cancelResBtn = c.status==='reserved' ? '<button class="btn btn-xs btn-secondary cancel-res-btn" data-id="' + escHtml(c.id) + '" style="font-size:0.68rem">↺ ยกเลิกจอง</button>' : ''
-    const editBtn    = c.status!=='sold'       ? '<button class="btn btn-xs btn-secondary edit-btn" data-id="' + escHtml(c.id) + '" style="font-size:0.68rem">✏️ ราคา</button>' : ''
+    const editBtn    = c.status!=='sold'       ? '<button class="btn btn-xs btn-secondary edit-btn" data-id="' + escHtml(c.id) + '" style="font-size:0.68rem">✏️ แก้ไข</button>' : ''
     return `<div class="card" style="padding:14px">
       <div style="display:flex;align-items:flex-start;gap:12px">
         <div style="font-size:1.8rem">🚗</div>
@@ -148,7 +159,7 @@ export default async function UsedCarPage(container) {
     }))
     container.querySelectorAll('.edit-btn').forEach(b=>b.addEventListener('click',()=>{
       const c=usedCars.find(x=>x.id===b.dataset.id)
-      if(c) openEditPriceModal(c)
+      if(c) openRecord(FORM, c, { reload: loadData })
     }))
     document.getElementById('add-car-btn')?.addEventListener('click',()=>openAddModal())
   }
@@ -203,43 +214,6 @@ export default async function UsedCarPage(container) {
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
-    })
-  }
-
-  function openEditPriceModal(c) {
-    openModal({
-      title: '✏️ แก้ไขราคา — ' + escHtml(c.brand) + ' ' + escHtml(c.model),
-      size: 'sm',
-      body: `
-        <div style="display:flex;flex-direction:column;gap:10px;font-size:0.82rem">
-          <div style="background:var(--surface-2);border-radius:8px;padding:8px 12px;font-size:0.76rem">
-            <span style="color:var(--text-muted)">ทะเบียน: </span><span style="font-weight:700">${escHtml(c.plate)}</span>
-            &nbsp;·&nbsp;<span style="color:var(--text-muted)">เลขไมล์: </span><span style="font-weight:700">${(Number(c.km) || 0).toLocaleString()} กม.</span>
-          </div>
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">ราคาประเมิน (บาท)</label>
-            <input id="ep-appr" type="number" class="input" value="${__escA(c.appraisal)}"></div>
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">ราคาตั้งขาย (บาท)</label>
-            <input id="ep-ask" type="number" class="input" value="${__escA(c.asking)}"></div>
-        </div>
-      `,
-      footer: `
-        <span></span>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-secondary btn-sm" onclick="this.closest('.modal-overlay').remove()">ยกเลิก</button>
-          <button class="btn btn-primary btn-sm" id="ep-save">💾 บันทึกราคา</button>
-        </div>
-      `
-    })
-    document.getElementById('ep-save')?.addEventListener('click', async () => {
-      const appraisal = parseInt(document.getElementById('ep-appr')?.value) || c.appraisal
-      const asking    = parseInt(document.getElementById('ep-ask')?.value)  || c.asking
-      if (asking < appraisal) { showToast('⚠️ ราคาขายต่ำกว่าราคาประเมิน', 'warning'); return }
-      try {
-        await updateDocData('used_cars', c.id, { appraisal, asking })
-        document.querySelector('.modal-overlay')?.remove()
-        showToast('✅ อัปเดตราคา ' + c.brand + ' ' + c.model + ' แล้ว', 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
   }
 

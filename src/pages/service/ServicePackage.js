@@ -11,12 +11,23 @@ import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 const PKG_TYPES = {
   basic:    { label: 'พื้นฐาน', color: 'secondary', icon: '🔧' },
   standard: { label: 'มาตรฐาน', color: 'primary', icon: '⭐' },
   premium:  { label: 'พรีเมียม', color: 'warning', icon: '👑' },
   ev:       { label: 'รถไฟฟ้า', color: 'success', icon: '⚡' },
+}
+
+// (v1.0.3294) แก้ราคาและรายการ หรือลบแพ็กเกจได้ (เดิมสร้างแล้วแก้ไม่ได้)
+const PKG_FORM = {
+  icon: '📦', col: 'service_packages', nameOf: p => p.name || 'แพ็กเกจ',
+  fields: [
+    { key: 'name', label: 'ชื่อแพ็กเกจ', required: true, wide: true }, { key: 'type', label: 'ประเภท', type: 'select', options: Object.fromEntries(Object.entries(PKG_TYPES).map(([k, v]) => [k, `${v.icon} ${v.label}`])), required: true },
+    { key: 'price', label: 'ราคา (บาท)', type: 'number', required: true }, { key: 'duration', label: 'ระยะเวลา (นาที)', type: 'number' }, { key: 'items', label: 'รายการที่ได้ (บรรทัดละอย่าง)', type: 'textarea', list: '\n' },
+  ],
+  keep: p => p.soldCount > 0 ? 'ขายไปแล้ว ลบไม่ได้ กดปิดใช้แทนได้' : '',
 }
 
 export default async function ServicePackagePage(container) {
@@ -92,6 +103,7 @@ export default async function ServicePackagePage(container) {
                 <div style="display:flex;gap:6px">
                   <button class="btn btn-xs btn-primary view-pkg-btn" data-id="${p.id}" style="flex:1">รายละเอียด</button>
                   <button class="btn btn-xs ${p.active?'btn-secondary':'btn-success'} toggle-btn" data-id="${p.id}">${p.active?'ปิดใช้':'เปิดใช้'}</button>
+                  ${editBtn(p.id)}
                 </div>
               </div>
             </div>`
@@ -101,6 +113,7 @@ export default async function ServicePackagePage(container) {
     `
 
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
+    bindEdit(container, PKG_FORM, packages, loadData)
     document.getElementById('add-pkg-btn')?.addEventListener('click', openAddForm)
     container.querySelectorAll('.view-pkg-btn').forEach(b => b.addEventListener('click', () => {
       const p = packages.find(x => x.id === b.dataset.id); if (p) openDetail(p)

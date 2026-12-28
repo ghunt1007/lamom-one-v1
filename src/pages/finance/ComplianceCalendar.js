@@ -2,12 +2,11 @@
  * Compliance Calendar — ต่ออายุใบอนุญาต ภาษี กฎหมาย ครบกำหนด
  * Route: /finance/compliance-calendar
  */
-import { openModal } from '../../utils/modal.js'
 import { todayBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
+import { openRecord, setTo } from '../../utils/recordForm.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { upcomingDeadlines, dmyTh } from '../../utils/taxDeadlines.js'
 import { navigate } from '../../core/router.js'
@@ -17,6 +16,17 @@ import { ssoRegList } from '../../utils/ssoReg.js'
 const dmyDate = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? dmyTh(String(d).slice(0, 10)) : escHtml(String(d || '-'))
 
 const CATEGORIES = ['ใบอนุญาต','ภาษี','แรงงาน','สัญญา']
+
+// (v1.0.3294) แตะรายการแล้วแก้ ลบ หรือย้อนกลับเป็นยังไม่เสร็จได้ (เดิมเพิ่มผิดแล้วแก้ไม่ได้)
+const FORM = {
+  icon: '📅', addText: 'เพิ่มกำหนด', col: 'compliance_events', scoped: true, extra: { status: 'pending' }, nameOf: e => e.title || 'รายการ',
+  fields: [
+    { key: 'title', label: 'ชื่อรายการ', required: true, wide: true }, { key: 'category', label: 'ประเภท', type: 'select', options: Object.fromEntries(CATEGORIES.map(c => [c, c])), required: true }, { key: 'dueDate', label: 'ครบกำหนด', type: 'date', required: true },
+    { key: 'responsible', label: 'ผู้รับผิดชอบ' }, { key: 'desc', label: 'รายละเอียด', type: 'textarea' },
+  ],
+  defaults: () => ({ dueDate: todayBangkok(), category: CATEGORIES[0] }), formValue: e => ({ ...e, responsible: e.responsible === '-' ? '' : e.responsible }),
+  actions: (e, reload) => [setTo('compliance_events', e, e.status === 'done' ? '↩️ ยังไม่เสร็จ' : '✅ ทำเสร็จแล้ว', { status: e.status === 'done' ? 'pending' : 'done' }, reload)],
+}
 
 export default async function ComplianceCalendarPage(container) {
   const myGen = container.__routerGen
@@ -64,7 +74,7 @@ export default async function ComplianceCalendarPage(container) {
     return '<tr class="event-row" data-id="'+escHtml(e.id)+'" style="border-bottom:1px solid var(--border-subtle);cursor:pointer">' +
       '<td style="padding:9px 10px">' +
         '<div style="font-weight:600;font-size:0.78rem;margin-bottom:2px">'+escHtml(e.title)+'</div>' +
-        '<div style="font-size:0.66rem;color:var(--text-muted)">ผู้รับผิดชอบ: '+escHtml(e.responsible)+'</div>' +
+        '<div style="font-size:0.66rem;color:var(--text-muted)">'+(e.responsible && e.responsible!=='-' ? 'ผู้รับผิดชอบ: '+escHtml(e.responsible) : '')+'</div>' +
       '</td>' +
       '<td style="padding:9px 10px"><span style="font-size:0.62rem;background:'+(catColors[e.category]||'var(--surface-2)')+';color:#fff;padding:2px 8px;border-radius:8px">'+escHtml(e.category)+'</span></td>' +
       '<td style="padding:9px 10px;font-size:0.74rem;white-space:nowrap">'+dmyDate(e.dueDate)+'</td>' +
@@ -180,65 +190,9 @@ export default async function ComplianceCalendarPage(container) {
       if(ev.target.tagName==='BUTTON') return
       const e = EVENTS.find(x=>x.id===r.dataset.id)
       if(!e) return
-      openModal({ title:'📅 '+escHtml(e.title), size:'sm',
-        body:'<div style="font-size:0.84rem;line-height:2"><div><b>ประเภท:</b> '+escHtml(e.category)+'</div><div><b>กำหนด:</b> '+dmyDate(e.dueDate)+'</div><div><b>ผู้รับผิดชอบ:</b> '+escHtml(e.responsible)+'</div><div><b>รายละเอียด:</b> '+escHtml(e.desc)+'</div></div>',
-        confirmText:'รับทราบ', onConfirm:()=>true })
+openRecord(FORM, e, { reload: loadData })
     }))
-    document.getElementById('add-event-btn')?.addEventListener('click', openAddEventModal)
-  }
-
-  function openAddEventModal() {
-    // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
-    // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-    const todayStr = todayBangkok()
-    openModal({
-      title: '📅 เพิ่มรายการ Compliance ใหม่',
-      size: 'md',
-      body: `
-        <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">ชื่อรายการ *</label>
-            <input id="cc-title" class="input" placeholder="เช่น ต่อใบอนุญาต / ยื่นภาษี..."></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">ประเภท</label>
-              <select id="cc-cat" class="input">
-                ${CATEGORIES.map(c=>`<option>${c}</option>`).join('')}
-              </select>
-            </div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">กำหนดวันครบ</label>
-              <input id="cc-due" type="date" class="input" value="${__escA(todayStr)}"></div>
-          </div>
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">ผู้รับผิดชอบ</label>
-            <input id="cc-resp" class="input" placeholder="ฝ่ายบัญชี / HR / ผู้จัดการ..."></div>
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">รายละเอียด</label>
-            <textarea id="cc-desc" class="input" rows="2" placeholder="รายละเอียดเพิ่มเติม..."></textarea></div>
-        </div>
-      `,
-      footer: `
-        <span></span>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-secondary btn-sm" onclick="this.closest('.modal-overlay').remove()">ยกเลิก</button>
-          <button class="btn btn-primary btn-sm" id="cc-save">💾 บันทึก</button>
-        </div>
-      `
-    })
-    document.getElementById('cc-save')?.addEventListener('click', async () => {
-      const title = document.getElementById('cc-title')?.value.trim()
-      if (!title) { showToast('⚠️ กรุณากรอกชื่อรายการ', 'warning'); return }
-      try {
-        await createDoc('compliance_events', {
-          title,
-          category: document.getElementById('cc-cat')?.value || 'ใบอนุญาต',
-          dueDate: document.getElementById('cc-due')?.value || todayStr,
-          responsible: document.getElementById('cc-resp')?.value.trim() || '-',
-          status: 'pending',
-          desc: document.getElementById('cc-desc')?.value.trim() || '',
-          companyId: myEffectiveCompanyId(),
-        })
-        document.querySelector('.modal-overlay')?.remove()
-        showToast('✅ เพิ่มรายการแล้ว', 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
+    document.getElementById('add-event-btn')?.addEventListener('click', () => openRecord(FORM, null, { reload: loadData }))
   }
 
   function sc(l,v,c){

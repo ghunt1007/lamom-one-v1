@@ -1316,8 +1316,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     const [evs, hols] = await Promise.all([listDocs('calendar_events', [], 'date', 'desc', 1000).catch(() => []), listDocs('holidays', [], 'date', 'asc', 500).catch(() => [])])
     res = oq.calEventsAnswer(evs, hols, { today, period: spec.period, only: spec.only })
   } else if (spec.kind === 'meetings') {
-    const [evs, team] = await Promise.all([listDocs('calendar_events', [], 'date', 'desc', 500).catch(() => []), listDocs('team_meetings', f, 'date', 'desc', 200).catch(() => [])])
-    res = oq.meetingsAnswer(oq.allMeetings(evs, team), { today, day: spec.day })
+    const [evs, team, mins] = await Promise.all([listDocs('calendar_events', [], 'date', 'desc', 500).catch(() => []), listDocs('team_meetings', f, 'date', 'desc', 200).catch(() => []), listDocs('meeting_minutes', [], 'date', 'desc', 200).catch(() => [])])
+    res = oq.meetingsAnswer(oq.allMeetings(evs, team, mins), { today, day: spec.day })
   } else if (spec.kind === 'workdays') {
     res = oq.workdaysAnswer(await listDocs('holidays', [], 'date', 'asc', 500).catch(() => []), { today })
   } else if (spec.kind === 'walkin') {

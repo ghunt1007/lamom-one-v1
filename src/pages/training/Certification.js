@@ -12,6 +12,7 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { printDocument, docHeader, docFooter, esc as pesc } from '../../utils/print.js'
 
 const CERT_STATUS = {
@@ -43,6 +44,14 @@ function printStaffCert(sc, cert) {
     docFooter() + '</div>', { title: pesc('ใบรับรอง ' + (sc.staff || '')) })
 }
 
+// (v1.0.3294) แก้คะแนน วันออก วันหมดอายุ หรือลบใบที่ออกผิดได้
+const CERT_FORM = {
+  icon: '🏆', col: 'staff_certifications', nameOf: c => `ใบรับรอง ${c.staff || ''}`,
+  fields: [{ key: 'certId', label: 'ใบรับรอง', type: 'select', options: Object.fromEntries(CERTS.map(c => [c.id, `${c.icon} ${c.name}`])), required: true }, { key: 'score', label: 'คะแนน', type: 'number' }, { key: 'issueDate', label: 'วันที่ออก', type: 'date' }, { key: 'expDate', label: 'วันหมดอายุ', type: 'date' }],
+  check: row => row.score > 100 ? 'คะแนน 0-100' : row.issueDate && row.expDate && row.expDate < row.issueDate ? 'วันหมดอายุต้องหลังวันที่ออก' : '',
+  toSave: (row, r) => ({ ...row, issueDate: row.issueDate || null, expDate: row.expDate || null, status: r.status === 'pending' && !row.issueDate ? 'pending' : 'active' }),
+}
+
 export default async function CertificationPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -62,7 +71,8 @@ export default async function CertificationPage(container) {
         listDocs('staff_certifications', [], 'expDate', 'asc', 300),
         listDocs('staff', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
       ])
-      staffCerts = certs
+      // (v1.0.3294) หมดอายุคิดจากวันนี้ (เดิมสถานะค้างว่าใช้งาน แม้เลยวันหมดอายุแล้ว)
+      staffCerts = certs.map(c => c.status === 'active' && c.expDate && c.expDate < todayBangkok() ? { ...c, status: 'expired' } : c)
       staffList = staff.filter(s => !s.deleted).map(s => ({ id: s.id, name: ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.name || 'พนักงาน' }))
     } catch (e) { staffCerts = []; staffList = [] }
     loading = false
@@ -125,10 +135,10 @@ export default async function CertificationPage(container) {
                 return `<tr style="border-bottom:1px solid var(--border)">
                   <td style="padding:10px 14px;font-weight:600;font-size:0.85rem">${escHtml(sc.staff)}</td>
                   <td style="padding:10px 14px;font-size:0.83rem">
-                    <span style="font-size:1.1rem">${cert?.icon ?? ''}</span> ${cert?.name}
+                    <span style="font-size:1.1rem">${cert?.icon ?? ''}</span> ${escHtml(cert?.name || sc.certName || 'ใบรับรอง')}
                     <div style="font-size:0.68rem;color:var(--text-muted)">${cert?.level || ''}</div>
                   </td>
-                  <td style="padding:10px 10px;text-align:center;font-weight:700;color:${sc.score >= 90 ? 'var(--success)' : sc.score >= 80 ? 'var(--primary)' : 'var(--warning)'}">${sc.score !== null ? sc.score + '%' : '-'}</td>
+                  <td style="padding:10px 10px;text-align:center;font-weight:700;color:${sc.score >= 90 ? 'var(--success)' : sc.score >= 80 ? 'var(--primary)' : 'var(--warning)'}">${sc.score != null ? sc.score + '%' : '-'}</td>
                   <td style="padding:10px 10px;text-align:center;font-size:0.75rem">
                     ${sc.expDate ? `${formatDate(sc.expDate)}<br><span style="color:${daysLeft < 0 ? 'var(--danger)' : daysLeft < 60 ? 'var(--warning)' : 'var(--text-muted)'}">${daysLeft < 0 ? `หมดแล้ว ${Math.abs(daysLeft)} วัน` : `เหลือ ${daysLeft} วัน`}</span>` : '-'}
                   </td>
@@ -136,7 +146,7 @@ export default async function CertificationPage(container) {
                   <td style="padding:10px 14px;text-align:center">
                     ${sc.status === 'expired' ? `<button class="btn btn-xs btn-warning renew-btn" data-id="${escHtml(sc.id)}">🔄 ต่ออายุ</button>` : ''}
                     ${sc.status === 'pending' ? `<button class="btn btn-xs btn-primary exam-btn" data-id="${escHtml(sc.id)}">📝 บันทึกผล</button>` : ''}
-                    ${sc.status === 'active' ? `<button class="btn btn-xs btn-secondary view-btn" data-id="${escHtml(sc.id)}">🖨 ใบรับรอง</button>` : ''}
+                    ${sc.status === 'active' ? `<button class="btn btn-xs btn-secondary view-btn" data-id="${escHtml(sc.id)}">🖨 ใบรับรอง</button>` : ''} ${editBtn(sc.id)}
                   </td>
                 </tr>`
               }).join('')}
@@ -161,6 +171,7 @@ export default async function CertificationPage(container) {
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     document.getElementById('issue-cert-btn')?.addEventListener('click', openIssueCert)
+    bindEdit(container, CERT_FORM, staffCerts, loadData)
     container.querySelectorAll('.renew-btn').forEach(b => b.addEventListener('click', async () => {
       try {
         await updateDocData('staff_certifications', b.dataset.id, { status: 'pending', issueDate: null, expDate: null, score: null })
@@ -189,6 +200,7 @@ export default async function CertificationPage(container) {
               })
               showToast(`🎉 ผ่าน! ${sc.staff} ได้รับใบรับรองแล้ว`, 'success')
             } else {
+              await updateDocData('staff_certifications', sc.id, { score })
               showToast(`❌ ไม่ผ่าน คะแนน ${score}% (ต้องการ 70%+)`, 'error')
             }
             await loadData()

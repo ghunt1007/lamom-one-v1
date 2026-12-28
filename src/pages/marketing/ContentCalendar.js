@@ -5,6 +5,7 @@
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
@@ -39,6 +40,19 @@ const CONTENT_STATUS = {
   review:    { label: 'รอตรวจ', color: 'warning' },
   scheduled: { label: 'รอเผยแพร่', color: 'primary' },
   published: { label: 'เผยแพร่แล้ว', color: 'success' },
+}
+
+// (v1.0.3294) แก้หัวข้อ วันลง คนรับผิดชอบ และสถานะ หรือลบได้ (เดิมสร้างแล้วเลื่อนวันไม่ได้)
+const FORM = {
+  icon: '🗓️', col: 'content_calendar', nameOf: c => c.title || 'คอนเทนต์',
+  fields: [
+    { key: 'title', label: 'หัวข้อ', required: true, wide: true }, { key: 'type', label: 'ประเภท', type: 'select', options: Object.fromEntries(Object.entries(CONTENT_TYPES).map(([k, v]) => [k, `${v.icon} ${v.label}`])), required: true }, { key: 'status', label: 'สถานะ', type: 'select', options: Object.fromEntries(Object.entries(CONTENT_STATUS).map(([k, v]) => [k, v.label])), required: true },
+    { key: 'publishDate', label: 'วันที่ลง', type: 'date', required: true }, { key: 'author', label: 'ผู้รับผิดชอบ' }, { key: 'caption', label: 'ข้อความโพสต์', type: 'textarea' }, { key: 'tags', label: 'แฮชแท็ก (คั่นด้วยจุลภาค)', list: ',', wide: true },
+  ],
+  more: {
+    html: c => `<div style="font-size:0.8rem;margin:14px 0 6px">ลงที่ไหน</div><div style="display:flex;gap:12px;flex-wrap:wrap">${Object.entries(PLATFORMS).map(([k, v]) => `<label style="display:flex;gap:6px;align-items:center;font-size:0.85rem"><input type="checkbox" class="ct-plat" value="${k}" ${(c.platforms || []).includes(k) ? 'checked' : ''}> ${v.icon} ${v.label}</label>`).join('')}</div>`,
+    read: el => ({ platforms: [...el.querySelectorAll('.ct-plat:checked')].map(x => x.value) }),
+  },
 }
 
 export default async function ContentCalendarPage(container) {
@@ -145,6 +159,7 @@ export default async function ContentCalendarPage(container) {
               <div style="display:flex;gap:6px">
                 <button class="btn btn-xs btn-secondary view-ct-btn" data-id="${c.id}" style="flex:1">ดูรายละเอียด</button>
                 ${c.status !== 'published' ? `<button class="btn btn-xs btn-success pub-ct-btn" data-id="${c.id}">บันทึกว่าเผยแพร่แล้ว</button>` : ''}
+                ${editBtn(c.id)}
               </div>
             </div>`
           }).join('')}
@@ -154,6 +169,7 @@ export default async function ContentCalendarPage(container) {
 
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
     document.getElementById('status-sel')?.addEventListener('change', e => { statusFilter = e.target.value; renderPage() })
+    bindEdit(container, FORM, content, loadData)
     document.getElementById('add-content-btn')?.addEventListener('click', openAddForm)
     container.querySelectorAll('.view-ct-btn').forEach(b => b.addEventListener('click', () => {
       const c = content.find(x => x.id === b.dataset.id); if (c) openDetail(c)
@@ -182,7 +198,7 @@ export default async function ContentCalendarPage(container) {
         </div>
         ${row('ผู้สร้าง', esc(c.author))}
         ${row('วันเผยแพร่', formatDate(c.publishDate))}
-        ${row('แพลตฟอร์ม', c.platforms.map(p => PLATFORMS[p]?.icon + ' ' + PLATFORMS[p]?.label).join(', '))}
+        ${row('แพลตฟอร์ม', (c.platforms || []).map(p => PLATFORMS[p]?.icon + ' ' + PLATFORMS[p]?.label).join(', '))}
         ${c.caption ? `<div style="margin-top:8px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.8rem;white-space:pre-wrap;overflow-wrap:anywhere">${esc(c.caption)}</div>` : ''}
         ${c.views > 0 ? row('Views', c.views.toLocaleString()) : ''}
         ${c.likes > 0 ? row('Likes', c.likes.toLocaleString()) : ''}

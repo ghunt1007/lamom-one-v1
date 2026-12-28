@@ -60,7 +60,7 @@ export const LINKED_VIEWS = [
   [{ path: '/hr/recruitment', label: '📢 รับสมัคร' }, { path: '/hr/onboarding', label: '👋 พนักงานใหม่' }, { path: '/hr/offboarding', label: '🚪 ลาออก' }, { path: '/hr/succession', label: '🪜 สืบทอดตำแหน่ง' }],
   [{ path: '/hr/expense', label: '🧾 เบิกค่าใช้จ่าย' }, { path: '/hr/loans', label: '💳 เงินกู้พนักงาน' }],
   [{ path: '/hr/salary-scale', label: '💰 โครงสร้างเงินเดือน' }, { path: '/hr/bonus-pool', label: '🎁 กองโบนัส' }, { path: '/hr/welfare', label: '🏥 สวัสดิการ' }],
-  [{ path: '/hr/announcements', label: '📣 ประกาศ' }, { path: '/hr/memo', label: '📝 บันทึกข้อความ' }, { path: '/hr/meetings', label: '👥 ประชุม' }, { path: '/hr/mood-survey', label: '😊 สำรวจความรู้สึก' }],
+  [{ path: '/hr/announcements', label: '📣 ประกาศ' }, { path: '/hr/memo', label: '📝 บันทึกข้อความ' }, { path: '/hr/mood-survey', label: '😊 สำรวจความรู้สึก' }],
   [{ path: '/hr/disciplinary', label: '⚖️ วินัย' }, { path: '/hr/grievances', label: '📮 ร้องเรียนภายใน' }],
   [{ path: '/settings/notifications', label: '🔔 แจ้งเตือน' }, { path: '/settings/daily-report', label: '📨 รายงานส่ง LINE' }],
   [{ path: '/settings/org-companies', label: '🏢 บริษัทในเครือ' }, { path: '/settings/branches', label: '🏬 สาขา' }, { path: '/settings/master-data', label: '🗂 ข้อมูลหลัก' }, { path: '/settings/whitelabel', label: '🎨 แบรนด์/โลโก้' }, { path: '/settings/holidays', label: '📅 วันหยุด' }],
