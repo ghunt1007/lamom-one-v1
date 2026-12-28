@@ -5,6 +5,7 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "compliance_events",
   "customers",
+  "delivery_forecast_log",
   "finance_applications",
   "holidays",
   "job_cards",
@@ -13,7 +14,10 @@ export const PAGE_COLLECTIONS = {
   "price_negotiations",
   "quotations",
   "sales_budgets",
+  "sales_targets",
+  "settings",
   "staff",
+  "stock_audits",
   "tasks",
   "team_targets",
   "test_drives",
@@ -114,6 +118,7 @@ export const PAGE_COLLECTIONS = {
  "/crm/command": [
   "appointments",
   "bookings",
+  "delivery_forecast_log",
   "service_appointments",
   "stock",
   "test_drives",
@@ -125,6 +130,7 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "customers",
   "followups",
+  "line_sales_targets",
   "staff"
  ],
  "/crm/my-day": [
@@ -139,6 +145,7 @@ export const PAGE_COLLECTIONS = {
   "insurance_policies",
   "insurance_renewals",
   "leave_requests",
+  "line_sales_targets",
   "marketing_events",
   "policy_renewals",
   "price_negotiations",
@@ -214,8 +221,10 @@ export const PAGE_COLLECTIONS = {
   "leave_requests",
   "offboarding_staff",
   "payroll_records",
+  "settings",
   "staff",
   "staff_documents",
+  "staff_pii",
   "staff_salaries"
  ],
  "/hr/staff": [
@@ -224,6 +233,7 @@ export const PAGE_COLLECTIONS = {
   "org_companies",
   "overtime_records",
   "staff",
+  "staff_pii",
   "staff_salaries",
   "users"
  ],
@@ -293,7 +303,8 @@ export const PAGE_COLLECTIONS = {
   "service_appointments",
   "staff",
   "tasks",
-  "test_drives"
+  "test_drives",
+  "work_notes"
  ],
  "/notes": [
   "notes"
@@ -311,8 +322,10 @@ export const PAGE_COLLECTIONS = {
   "offboarding_staff",
   "overtime_records",
   "payroll_records",
+  "settings",
   "staff",
   "staff_loans",
+  "staff_pii",
   "staff_salaries",
   "withholding_tax_certs"
  ],
@@ -343,6 +356,7 @@ export const PAGE_COLLECTIONS = {
  "/hr/leave": [
   "holidays",
   "leave_requests",
+  "settings",
   "staff"
  ],
  "/hr/attendance": [
@@ -373,6 +387,8 @@ export const PAGE_COLLECTIONS = {
   "loaner_loans"
  ],
  "/finance/cashflow": [
+  "cash_flow",
+  "finance_settings",
   "staff"
  ],
  "/finance/invoice": [
@@ -461,6 +477,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/service/warranty": [
   "bookings",
+  "service_settings",
   "vehicle_warranties",
   "warranty_claims",
   "warranty_service_claims"
@@ -486,7 +503,11 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/loyalty": [
   "job_cards",
-  "referrals"
+  "loyalty_ledger",
+  "loyalty_tier_ledger",
+  "referrals",
+  "service_settings",
+  "vip_care_log"
  ],
  "/service/inspection": [
   "vehicle_inspections"
@@ -520,7 +541,9 @@ export const PAGE_COLLECTIONS = {
   "service_reminders",
   "test_drives"
  ],
- "/analytics/delivery-forecast": [],
+ "/analytics/delivery-forecast": [
+  "delivery_forecast_log"
+ ],
  "/analytics/seller-deliveries": [
   "bookings"
  ],
@@ -625,6 +648,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/gamification/leaderboard": [],
  "/comms/inbox": [
+  "comm_inbox_messages",
   "comm_messages"
  ],
  "/ai/lami": [
@@ -679,7 +703,9 @@ export const PAGE_COLLECTIONS = {
  "/b2b/partners": [
   "b2b_partners"
  ],
- "/migration/mapping": [],
+ "/migration/mapping": [
+  "v8_field_mappings"
+ ],
  "/finance/sales-budget": [
   "sales_budgets"
  ],
@@ -700,6 +726,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/segments": [
   "bookings",
+  "custom_segments",
   "customers"
  ],
  "/dms/testdrive-schedule": [
@@ -764,6 +791,7 @@ export const PAGE_COLLECTIONS = {
   "tasks"
  ],
  "/ai/insights": [
+  "ai_insight_actions",
   "bookings",
   "customers",
   "followups",
@@ -777,6 +805,7 @@ export const PAGE_COLLECTIONS = {
   "financial_goals"
  ],
  "/service/technicians": [
+  "tech_shifts",
   "technician_schedule"
  ],
  "/crm/walkin": [
@@ -790,7 +819,9 @@ export const PAGE_COLLECTIONS = {
   "test_drive_records",
   "walk_ins"
  ],
- "/settings/backup": [],
+ "/settings/backup": [
+  "system_backup_config"
+ ],
  "/settings/page-usage": [
   "whitelabel_settings"
  ],
@@ -837,6 +868,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/marketing/monthly-goals": [
   "marketing_campaigns",
+  "monthly_campaign_goals",
   "promotions"
  ],
  "/b2b/fleet-quote": [
@@ -968,7 +1000,8 @@ export const PAGE_COLLECTIONS = {
   "quality_incidents"
  ],
  "/dms/accessories": [
-  "accessories"
+  "accessories",
+  "accessory_sales"
  ],
  "/dms/custom-orders": [
   "custom_order_docs",
@@ -992,6 +1025,7 @@ export const PAGE_COLLECTIONS = {
   "customers"
  ],
  "/finance/petty-cash": [
+  "finance_settings",
   "petty_cash"
  ],
  "/marketing/line-oa": [
@@ -1029,7 +1063,11 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/vip": [
   "job_cards",
-  "referrals"
+  "loyalty_ledger",
+  "loyalty_tier_ledger",
+  "referrals",
+  "service_settings",
+  "vip_care_log"
  ],
  "/gamification/rewards": [
   "gamification_rewards",
@@ -1053,6 +1091,7 @@ export const PAGE_COLLECTIONS = {
   "users"
  ],
  "/hr/memo": [
+  "internal_memos",
   "notifications",
   "org_companies",
   "staff",
@@ -1128,7 +1167,10 @@ export const PAGE_COLLECTIONS = {
  "/settings/health": [
   "bookings",
   "company_profile",
+  "exchange_rates",
   "finance_banks",
+  "floor_plan",
+  "service_settings",
   "system_integrations"
  ],
  "/analytics/executive": [
@@ -1151,6 +1193,7 @@ export const PAGE_COLLECTIONS = {
  "/finance/cashier": [
   "cashier_payments",
   "cashier_pending_bills",
+  "cashier_shift_closes",
   "invoices"
  ],
  "/hr/offboarding": [
@@ -1183,6 +1226,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/floorplan": [
   "floor_plan",
+  "settings",
   "vehicles"
  ],
  "/hr/loans": [
@@ -1195,6 +1239,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/stock-audit": [
   "stock_audit",
+  "stock_audits",
   "vehicles"
  ],
  "/crm/map": [
@@ -1202,9 +1247,13 @@ export const PAGE_COLLECTIONS = {
   "customers"
  ],
  "/settings/security": [
+  "ip_whitelist",
+  "security_alerts",
   "security_policies"
  ],
- "/settings/data-retention": [],
+ "/settings/data-retention": [
+  "data_retention_policies"
+ ],
  "/settings/company-data-cleanup": [
   "appointments",
   "attendance",
@@ -1232,6 +1281,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/delivery": [
   "bookings",
+  "delivery_notes",
   "keys"
  ],
  "/dms/consignment": [
@@ -1327,7 +1377,8 @@ export const PAGE_COLLECTIONS = {
   "insurance_policies",
   "insurance_renewals",
   "job_cards",
-  "policy_renewals"
+  "policy_renewals",
+  "upsell_offers"
  ],
  "/service/ev-range": [
   "ev_trip_charging_points"
@@ -1339,7 +1390,11 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/loyalty-tiers": [
   "job_cards",
-  "referrals"
+  "loyalty_ledger",
+  "loyalty_tier_ledger",
+  "referrals",
+  "service_settings",
+  "vip_care_log"
  ],
  "/hr/expense-ocr": [
   "expense_receipts",
@@ -1421,6 +1476,7 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/dms/ev-station": [
+  "ev_battery_checks",
   "ev_charging_stations"
  ],
  "/crm/deal-coach": [
@@ -1521,7 +1577,8 @@ export const PAGE_COLLECTIONS = {
   "csat"
  ],
  "/hr/bonus-pool": [
-  "bonus_pool_staff"
+  "bonus_pool_staff",
+  "settings"
  ],
  "/finance/multi-currency": [
   "exchange_rates",
