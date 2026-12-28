@@ -3,12 +3,14 @@ import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { needNum } from '../../utils/numInput.js'
 import { callLink } from '../../utils/callLink.js'
 import { printLoanerAgreement } from '../../utils/loanerDoc.js'
+import { openLoanOf, openLoanOfJob, jobsInShop, loanError, returnError, returnNotes, samePlate } from '../../utils/loanerFlow.js'
 
 const CAR_STATUS = {
   available: { label: 'พร้อมให้ยืม', color: 'success' },
@@ -23,20 +25,32 @@ export default async function LoanerCarPage(container) {
 
   let cars = []
   let loans = []
+  let jobs = []
+  // (v1.0.3276) มาจากใบงานซ่อม (?job=เลขใบงาน) → เปิดฟอร์มยืมพร้อมข้อมูลลูกค้า
+  let wantJob = new URLSearchParams(location.search).get('job') || ''
   let tab = 'fleet' // fleet | loans
   let loading = true
 
   async function loadData() {
     loading = true
     try {
-      const [c, l] = await Promise.all([
+      const [c, l, j] = await Promise.all([
         listDocs('loaner_cars', [], 'plate', 'asc', 200),
         listDocs('loaner_loans', [], 'loanDate', 'desc', 500),
+        listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
       ])
-      cars = c.filter(x => !x.deleted); loans = l
+      cars = c.filter(x => !x.deleted); loans = l.filter(x => !x.deleted); jobs = jobsInShop(j)
     } catch (e) { cars = []; loans = [] }
     loading = false
-    if (container.__routerGen === myGen) renderPage()
+    if (container.__routerGen !== myGen) return
+    renderPage()
+    if (wantJob) {
+      const no = wantJob, had = openLoanOfJob(loans, no); wantJob = ''
+      history.replaceState(history.state, '', location.pathname) // รีเฟรชแล้วไม่เปิดฟอร์มซ้ำ
+      tab = 'loans'; renderPage()
+      if (had) showToast(`ใบงาน ${no} ยืมรถ ${had.carPlate || ''} อยู่แล้ว`, 'info')
+      else openLoanForm(no)
+    }
   }
 
   function renderPage() {
@@ -54,12 +68,12 @@ export default async function LoanerCarPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🚙 Loaner Car</div>
-            <div class="page-subtitle">จัดการรถสำรอง / รถให้ยืม</div>
+            <div class="page-title">🚙 รถสำรองให้ลูกค้ายืม</div>
+            <div class="page-subtitle">ให้ยืมระหว่างรถเข้าศูนย์ และตามคืนให้ครบ</div>
           </div>
           <div class="page-actions">
             ${tab === 'fleet' ? `<button class="btn btn-primary" id="add-car-btn">+ เพิ่มรถสำรอง</button>` : ''}
-            ${tab === 'loans' ? `<button class="btn btn-primary" id="new-loan-btn">+ บันทึกยืมรถ</button>` : ''}
+            <button class="btn ${tab === 'loans' ? 'btn-primary' : 'btn-secondary'}" id="new-loan-btn">+ บันทึกยืมรถ</button>
           </div>
         </div>
         </section>
@@ -74,7 +88,7 @@ export default async function LoanerCarPage(container) {
 
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:16px">
-          <button class="btn btn-sm ${tab==='fleet'?'btn-primary':'btn-secondary'} tab-btn" data-t="fleet">🚙 Fleet รถสำรอง</button>
+          <button class="btn btn-sm ${tab==='fleet'?'btn-primary':'btn-secondary'} tab-btn" data-t="fleet">🚙 รถสำรองทั้งหมด</button>
           <button class="btn btn-sm ${tab==='loans'?'btn-primary':'btn-secondary'} tab-btn" data-t="loans">📋 ประวัติยืมรถ</button>
         </div>
 
@@ -91,6 +105,7 @@ export default async function LoanerCarPage(container) {
         e.stopPropagation()
         const car = cars.find(c => c.id === btn.dataset.id)
         if (!car) return
+        if (openLoanOf(loans, car.id)) return showToast('❗ รถคันนี้ลูกค้ายืมอยู่ รับคืนก่อนแล้วค่อยลบ', 'error')
         const ok = await confirmDialog({ title: 'ลบรถสำรอง', message: `ยืนยันลบรถสำรอง "${escHtml(car.model)} (${escHtml(car.plate)})" หรือไม่?`, confirmText: 'ลบ', danger: true })
         if (!ok) return
         try {
@@ -105,10 +120,14 @@ export default async function LoanerCarPage(container) {
         e.stopPropagation()
         const car = cars.find(c => c.id === btn.dataset.id)
         if (!car) return
-        car.status = btn.dataset.s
+        // (v1.0.3276) คืนรถจากการ์ดรถ = ปิดรายการยืมด้วย (เดิมรถว่างแล้วแต่รายการยืมค้างจนขึ้นเกินกำหนด)
+        const loan = car.status === 'loaned' ? openLoanOf(loans, car.id) : null
+        if (loan) return openReturnForm(loan)
+        btn.disabled = true
+        try { await updateDocData('loaner_cars', car.id, { status: btn.dataset.s, loanedTo: null }) } catch (e) { btn.disabled = false; return showToast('บันทึกไม่สำเร็จ', 'error') }
+        car.status = btn.dataset.s; car.loanedTo = null
         renderPage()
-        showToast('✅ อัพเดตแล้ว', 'success')
-        try { await updateDocData('loaner_cars', car.id, { status: car.status }) } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+        showToast('✅ อัปเดตแล้ว', 'success')
       })
     })
     document.querySelectorAll('.loan-print-btn').forEach(btn => btn.addEventListener('click', () => {
@@ -184,15 +203,19 @@ export default async function LoanerCarPage(container) {
     </div>`
   }
 
-  function openLoanForm() {
+  function openLoanForm(jobNo = '') {
+    const job0 = jobs.find(j => j.jobNo === jobNo)
     const availCars = cars.filter(c => c.status === 'available')
     const today = todayBangkok()
+    if (!availCars.length) return showToast('❗ ตอนนี้ไม่มีรถสำรองว่าง', 'error')
     const { el, close } = openModal({
       title: '🚙 บันทึกการยืมรถ', size: 'md',
       body: `<div style="display:flex;flex-direction:column;gap:12px">
+        <div class="input-group"><label class="input-label" for="ll-job">ใบงานซ่อม</label>
+          <select class="input" id="ll-job"><option value="">ไม่ผูกใบงาน</option>${jobs.map(j => `<option value="${__escA(j.jobNo)}" ${j.jobNo === jobNo ? 'selected' : ''}>${escHtml([j.jobNo, j.custName, j.plate].filter(Boolean).join(' · '))}</option>`).join('')}</select></div>
         <div class="grid-2">
-          <div class="input-group"><label class="input-label">ลูกค้า *</label><input class="input" id="ll-cust" placeholder="ชื่อ-นามสกุล"></div>
-          <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="ll-phone" placeholder="08x-xxx-xxxx"></div>
+          <div class="input-group"><label class="input-label">ลูกค้า *</label><input class="input" id="ll-cust" placeholder="ชื่อ-นามสกุล" value="${__escA(job0?.custName || '')}"></div>
+          <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="ll-phone" type="tel" placeholder="08x-xxx-xxxx" value="${__escA(job0?.phone || '')}"></div>
         </div>
         <div class="grid-2">
           <div class="input-group"><label class="input-label">รถสำรอง *</label>
@@ -201,42 +224,53 @@ export default async function LoanerCarPage(container) {
               ${availCars.map(c => `<option value="${__escA(c.id)}">${escHtml(c.model)} (${escHtml(c.plate)})</option>`).join('')}
             </select>
           </div>
-          <div class="input-group"><label class="input-label">Job Card</label><input class="input" id="ll-job" placeholder="JOB-2025-xxx"></div>
+          <div class="input-group"><label class="input-label">เลขไมล์ตอนออก *</label><input class="input" type="number" id="ll-km" min="0"></div>
         </div>
         <div class="grid-2">
           <div class="input-group"><label class="input-label">วันที่ยืม *</label><input class="input" type="date" id="ll-loan" value="${__escA(today)}"></div>
-          <div class="input-group"><label class="input-label">กำหนดคืน *</label><input class="input" type="date" id="ll-ret" value="${__escA(today)}"></div>
+          <div class="input-group"><label class="input-label">กำหนดคืน *</label><input class="input" type="date" id="ll-ret" min="${__escA(today)}"></div>
         </div>
         <div class="grid-2">
-          <div class="input-group"><label class="input-label">เชื้อเพลิงตอนออก (%)</label><input class="input" type="number" id="ll-fuel" min="0" max="100"></div>
+          <div class="input-group"><label class="input-label">แบต/เชื้อเพลิงตอนออก (%) *</label><input class="input" type="number" id="ll-fuel" min="0" max="100"></div>
           <div class="input-group"><label class="input-label">มัดจำ (฿)</label><input class="input" type="number" id="ll-dep" placeholder="0"></div>
         </div>
       </div>`,
       footer: `<button class="btn btn-secondary" id="ll-c">ยกเลิก</button><button class="btn btn-primary" id="ll-s">💾 บันทึก</button>`
     })
     el.querySelector('#ll-c').addEventListener('click', close)
+    el.querySelector('#ll-job').addEventListener('change', e => {
+      const j = jobs.find(x => x.jobNo === e.target.value); if (!j) return
+      el.querySelector('#ll-cust').value = j.custName || ''; el.querySelector('#ll-phone').value = j.phone || ''
+    })
+    // เลขไมล์/เชื้อเพลิงล่าสุดที่จดไว้ของคันนั้น (ตอนรับคืนครั้งก่อน) แก้ได้
+    el.querySelector('#ll-car').addEventListener('change', e => {
+      const c = cars.find(x => x.id === e.target.value)
+      el.querySelector('#ll-km').value = c?.km ?? ''; el.querySelector('#ll-fuel').value = c?.fuelLevel ?? ''
+    })
     el.querySelector('#ll-s').addEventListener('click', async () => {
       const custName = el.querySelector('#ll-cust').value.trim()
       const carId = el.querySelector('#ll-car').value
       const loanDate = el.querySelector('#ll-loan').value
       const returnDate = el.querySelector('#ll-ret').value
-      if (!custName || !carId || !loanDate || !returnDate) return showToast('❗ กรุณากรอกข้อมูลให้ครบ', 'warning')
+      const bad = loanError({ custName, carId, loanDate, returnDate }); if (bad) return showToast('❗ ' + bad, 'error')
       const car = cars.find(c => c.id === carId)
       if (!car) return
-      const fuelOut = needNum('#ll-fuel', 'เชื้อเพลิงตอนออก', { max: 100, root: el }); if (fuelOut === null) return
+      const fuelOut = needNum('#ll-fuel', 'แบต/เชื้อเพลิงตอนออก', { max: 100, root: el }); if (fuelOut === null) return
+      const kmOut = needNum('#ll-km', 'เลขไมล์ตอนออก', { root: el }); if (kmOut === null) return
+      const save = el.querySelector('#ll-s'); save.disabled = true
       try {
-        await updateDocData('loaner_cars', car.id, { status: 'loaned', loanedTo: custName })
         await createDoc('loaner_loans', {
           carId, carPlate: car.plate, carModel: car.model,
           custName, phone: el.querySelector('#ll-phone').value,
           jobCard: el.querySelector('#ll-job').value,
           loanDate, returnDate, actualReturn: null,
           fuelOut, fuelIn: null,
-          kmOut: car.km, kmIn: null, status: 'active',
+          kmOut, kmIn: null, status: 'active',
           deposit: +el.querySelector('#ll-dep').value
         })
-        showToast('🚙 บันทึกการยืมแล้ว', 'success'); close(); await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+        await updateDocData('loaner_cars', car.id, { status: 'loaned', loanedTo: custName, km: kmOut, fuelLevel: fuelOut })
+        showToast('🚙 บันทึกการยืมแล้ว', 'success'); close(); tab = 'loans'; await loadData()
+      } catch (e) { save.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
   }
 
@@ -248,20 +282,24 @@ export default async function LoanerCarPage(container) {
       body: `<div style="display:flex;flex-direction:column;gap:12px">
         <div class="input-group"><label class="input-label">วันที่คืนจริง</label><input class="input" type="date" id="ret-date" value="${__escA(today)}"></div>
         <div class="grid-2">
-          <div class="input-group"><label class="input-label">เชื้อเพลิงตอนคืน (%)</label><input class="input" type="number" id="ret-fuel" min="0" max="100" value="${escHtml(loan.fuelOut)}"></div>
-          <div class="input-group"><label class="input-label">เลขไมล์ตอนคืน</label><input class="input" type="number" id="ret-km" value="${escHtml(car?.km||loan.kmOut)}"></div>
+          <div class="input-group"><label class="input-label">แบต/เชื้อเพลิงตอนคืน (%) *</label><input class="input" type="number" id="ret-fuel" min="0" max="100" placeholder="ตอนออก ${__escA(loan.fuelOut ?? '-')}"></div>
+          <div class="input-group"><label class="input-label">เลขไมล์ตอนคืน *</label><input class="input" type="number" id="ret-km" min="0" placeholder="ตอนออก ${__escA(loan.kmOut ?? '-')}"></div>
         </div>
+        <div id="ret-note" style="font-size:0.8rem;color:var(--text-muted);display:flex;flex-direction:column;gap:3px"></div>
       </div>`,
       footer: `<button class="btn btn-secondary" id="ret-c">ยกเลิก</button><button class="btn btn-success" id="ret-s">✅ รับคืน</button>`
     })
     el.querySelector('#ret-c').addEventListener('click', close)
+    const note = () => { el.querySelector('#ret-note').innerHTML = returnNotes(loan, { kmIn: el.querySelector('#ret-km').value, fuelIn: el.querySelector('#ret-fuel').value }).map(t => `<div>${escHtml(t)}</div>`).join('') }
+    ;['#ret-km', '#ret-fuel'].forEach(i => el.querySelector(i).addEventListener('input', note)); note()
     el.querySelector('#ret-s').addEventListener('click', async () => {
       const actualReturn = el.querySelector('#ret-date').value
-      const fuelIn = +el.querySelector('#ret-fuel').value
-      const kmIn = +el.querySelector('#ret-km').value
+      const fuelIn = needNum('#ret-fuel', 'แบต/เชื้อเพลิงตอนคืน', { max: 100, root: el }); if (fuelIn === null) return
+      const kmIn = needNum('#ret-km', 'เลขไมล์ตอนคืน', { root: el }); if (kmIn === null) return
+      const bad = returnError(loan, { actualReturn, kmIn }); if (bad) return showToast('❗ ' + bad, 'error')
       try {
         await updateDocData('loaner_loans', loan.id, { actualReturn, fuelIn, kmIn, status: 'returned' })
-        if (car) await updateDocData('loaner_cars', car.id, { status: 'cleaning', km: kmIn, loanedTo: null })
+        if (car) await updateDocData('loaner_cars', car.id, { status: 'cleaning', km: kmIn, fuelLevel: fuelIn, loanedTo: null })
         showToast('✅ รับรถคืนแล้ว', 'success'); close(); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
@@ -277,11 +315,11 @@ export default async function LoanerCarPage(container) {
         </div>
         <div class="grid-2">
           <div class="input-group"><label class="input-label">สี</label><input class="input" id="nc-color" placeholder="ขาว"></div>
-          <div class="input-group"><label class="input-label">เชื้อเพลิง</label><input class="input" id="nc-fuel" placeholder="เบนซิน / EV" value="เบนซิน"></div>
+          <div class="input-group"><label class="input-label">เชื้อเพลิง</label><input class="input" id="nc-fuel" placeholder="เช่น ไฟฟ้า หรือ เบนซิน"></div>
         </div>
         <div class="grid-2">
-          <div class="input-group"><label class="input-label">เลขไมล์ (km)</label><input class="input" type="number" id="nc-km" value="0"></div>
-          <div class="input-group"><label class="input-label">ระดับเชื้อเพลิง (%)</label><input class="input" type="number" id="nc-fuellvl" min="0" max="100"></div>
+          <div class="input-group"><label class="input-label">เลขไมล์ (km) *</label><input class="input" type="number" id="nc-km" min="0"></div>
+          <div class="input-group"><label class="input-label">แบต/เชื้อเพลิง (%) *</label><input class="input" type="number" id="nc-fuellvl" min="0" max="100"></div>
         </div>
       </div>`,
       footer: `<button class="btn btn-secondary" id="nc-c">ยกเลิก</button><button class="btn btn-primary" id="nc-s">💾 บันทึก</button>`
@@ -291,13 +329,15 @@ export default async function LoanerCarPage(container) {
       const model = el.querySelector('#nc-model').value.trim()
       const plate = el.querySelector('#nc-plate').value.trim()
       if (!model || !plate) return showToast('❗ กรุณากรอกรุ่นรถและทะเบียน', 'warning')
-      const fuelLevel = needNum('#nc-fuellvl', 'ระดับเชื้อเพลิง', { max: 100, root: el }); if (fuelLevel === null) return
+      if (cars.some(c => samePlate(c.plate, plate))) return showToast('❗ มีรถทะเบียนนี้อยู่แล้ว', 'error')
+      const km = needNum('#nc-km', 'เลขไมล์', { root: el }); if (km === null) return
+      const fuelLevel = needNum('#nc-fuellvl', 'ระดับแบต/เชื้อเพลิง', { max: 100, root: el }); if (fuelLevel === null) return
       try {
         await createDoc('loaner_cars', {
           model, plate,
           color: el.querySelector('#nc-color').value.trim() || '-',
           fuel: el.querySelector('#nc-fuel').value.trim() || '-',
-          km: +el.querySelector('#nc-km').value || 0,
+          km,
           fuelLevel,
           status: 'available', loanedTo: null
         })
