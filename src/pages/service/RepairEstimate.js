@@ -1,231 +1,158 @@
 /**
  * Repair Estimate — ใบประเมินราคาซ่อม
  * Route: /service/estimate
+ * (v1.0.3267) เลือกอะไหล่จากคลังจริง ค่าแรงตามที่ศูนย์ตั้ง ผูกลูกค้า และเปิดใบงานต่อได้ — เดิมเป็นรายการ/ราคาตัวอย่างฝังในโค้ด
  */
 import { formatCurrency, formatDate } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
+import { confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
+import { navigate } from '../../core/router.js'
 import { listDocs, createDoc, softDelete } from '../../core/db.js'
+import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { sendToCustomer } from '../../utils/customerSend.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { escHtml } from '../../utils/escape.js'
 import { printRepairEstimate } from '../../utils/repairEstimateDoc.js'
-
-const LABOR_RATE = 500 // บาท/ชม.
-
-const PARTS_CATALOG = [
-  { name: 'ผ้าเบรกหน้า BYD', price: 1500, hours: 1 },
-  { name: 'ผ้าเบรกหลัง BYD', price: 1200, hours: 1 },
-  { name: 'ไส้กรองอากาศ', price: 450, hours: 0.5 },
-  { name: 'ไส้กรองแอร์', price: 380, hours: 0.5 },
-  { name: 'ยาง 215/55R17 (ต่อเส้น)', price: 4500, hours: 0.5 },
-  { name: 'ใบปัดน้ำฝน (คู่)', price: 650, hours: 0.25 },
-  { name: 'น้ำยาหล่อเย็น (เปลี่ยนถ่าย)', price: 1800, hours: 1 },
-  { name: '12V Battery', price: 3500, hours: 0.5 },
-  { name: 'ไฟหน้า LED Assembly', price: 14000, hours: 2 },
-  { name: 'ตรวจเช็คระบบ HV (เหมา)', price: 2500, hours: 1.5 },
-]
+import { mountJobParts } from '../../utils/jobPartsEditor.js'
+import { estimateTotals, jobFromEstimate } from '../../utils/estimateMath.js'
+import { loadLaborRate, askLaborRate } from '../../utils/laborRate.js'
 
 export default async function RepairEstimatePage(container) {
   const myGen = container.__routerGen
-  let items = []
-  let customer = ''
-  let phone = ''
-  let plate = ''
-  let discount = 0
-  let pastEstimates = []
-  let loadingPast = true
+  const alive = () => container.__routerGen === myGen
+  let rate = null, past = [], editor = null, picker = null
 
-  async function loadEstimates() {
-    loadingPast = true
-    try { pastEstimates = (await listDocs('repair_estimates', [], 'createdAt', 'desc', 100)).filter(e => !e.deleted) } catch { pastEstimates = [] }
-    loadingPast = false
-    if (container.__routerGen === myGen) renderPage()
-  }
-
-  function estimateRow(e) {
-    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.78rem">
-      <div>
-        <div style="font-weight:700">${escHtml(e.customer || '-')}${e.plate ? ' · ' + escHtml(e.plate) : ''}</div>
-        <div style="font-size:0.66rem;color:var(--text-muted)">${formatDate(e.createdAt)} · ${(e.items || []).length} รายการ</div>
+  container.innerHTML = `
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact">
+      <div class="page-header">
+        <div>
+          <div class="page-title">🧾 ใบประเมินราคาซ่อม</div>
+          <div class="page-subtitle" id="est-rate-sub">อะไหล่จากคลังจริง + ค่าแรง</div>
+        </div>
+        <div class="page-actions"><button class="btn btn-secondary btn-sm" id="est-rate-btn">⚙ ค่าแรง/ชม.</button></div>
       </div>
-      <div style="display:flex;align-items:center;gap:10px">
-        <strong style="color:var(--success)">${formatCurrency(e.grand)}</strong>
-        <button class="btn btn-xs btn-secondary print-est-btn" data-id="${e.id}" title="พิมพ์ใบประเมิน">🖨</button>
-        <button class="btn btn-xs btn-secondary del-est-btn" data-id="${e.id}" title="ลบ" style="color:var(--danger)">🗑</button>
+      </section>
+      <div class="est-grid">
+        <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:12px">
+          <div>
+            <div class="est-2">
+              <div class="input-group"><label class="input-label" for="est-customer">ลูกค้า *</label><input class="input" id="est-customer" autocomplete="off"></div>
+              <div class="input-group"><label class="input-label" for="est-phone">เบอร์โทร</label><input class="input" id="est-phone" inputmode="tel" autocomplete="off"></div>
+            </div>
+            <div id="est-pick"></div>
+          </div>
+          <div class="est-2">
+            <div class="input-group"><label class="input-label" for="est-plate">ทะเบียน</label><input class="input" id="est-plate"></div>
+            <div class="input-group"><label class="input-label" for="est-model">รุ่นรถ</label><input class="input" id="est-model"></div>
+          </div>
+          <div class="input-group"><label class="input-label" for="est-desc">อาการ / งานที่ทำ</label><input class="input" id="est-desc" placeholder="เช่น เปลี่ยนผ้าเบรกหน้า"></div>
+          <div class="input-group" id="est-parts"></div>
+        </div>
+        <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:12px;align-self:start">
+          <div class="est-2">
+            <div class="input-group"><label class="input-label" for="est-hours">ค่าแรง (ชั่วโมง)</label><input class="input" id="est-hours" type="number" min="0" step="0.25" inputmode="decimal" placeholder="0"></div>
+            <div class="input-group"><label class="input-label" for="est-disc">ส่วนลด (%)</label><input class="input" id="est-disc" type="number" min="0" max="100" inputmode="decimal" placeholder="0"></div>
+          </div>
+          <label style="display:flex;gap:8px;align-items:center;font-size:0.85rem"><input type="checkbox" id="est-vat" checked> รวม VAT 7%</label>
+          <div id="est-sum"></div>
+          <button class="btn btn-primary" id="est-save" style="justify-content:center">💾 บันทึกใบประเมิน</button>
+          <button class="btn btn-secondary" id="est-send" style="justify-content:center">📤 บันทึกและส่งราคาให้ลูกค้า</button>
+        </div>
+      </div>
+      <div class="card" style="padding:14px;margin-top:14px">
+        <div style="font-weight:700;margin-bottom:6px" id="est-past-h">📋 ใบประเมินที่ออกแล้ว</div>
+        <div id="est-past"><div class="skeleton" style="height:40px;border-radius:6px"></div></div>
       </div>
     </div>`
+
+  const $ = id => container.querySelector('#' + id)
+  const val = id => $(id).value.trim()
+  const calc = () => estimateTotals({ parts: editor?.value() || [], hours: val('est-hours'), rate: rate || 0, discount: val('est-disc'), vatOn: $('est-vat').checked })
+
+  function drawSum() {
+    const t = calc(), noRate = Number(val('est-hours')) > 0 && !rate
+    $('est-sum').innerHTML = `<div style="font-size:0.85rem;display:flex;flex-direction:column;gap:5px">
+      ${sumRow('ค่าอะไหล่', formatCurrency(t.partsTotal))}
+      ${sumRow('ค่าแรง', noRate ? '<button class="btn btn-xs btn-secondary" id="est-need-rate">ตั้งค่าแรง/ชม. ก่อน</button>' : formatCurrency(t.laborTotal))}
+      ${t.discountAmt ? sumRow('ส่วนลด', '−' + formatCurrency(t.discountAmt)) : ''}
+      ${t.vat ? sumRow('VAT 7%', formatCurrency(t.vat)) : ''}
+      <div style="display:flex;justify-content:space-between;font-weight:800;font-size:1.15rem;padding-top:8px;border-top:1px solid var(--border)"><span>รวมทั้งสิ้น</span><span style="color:var(--success)">${formatCurrency(t.grand)}</span></div></div>`
+    $('est-need-rate')?.addEventListener('click', setRate)
+  }
+  const drawRate = () => { $('est-rate-sub').textContent = rate ? `อะไหล่จากคลังจริง + ค่าแรง ${formatCurrency(rate)}/ชม.` : 'อะไหล่จากคลังจริง + ค่าแรง (ยังไม่ได้ตั้งค่าแรงต่อชั่วโมง)' }
+  const setRate = () => askLaborRate(rate, r => { rate = r; if (alive()) { drawRate(); drawSum() } })
+  const mountParts = (stock, initial) => { editor = mountJobParts($('est-parts'), { stock, initial, label: 'อะไหล่ที่ต้องใช้', note: '(ยังไม่ตัดสต็อก จนกว่าจะเปิดใบงาน)', onChange: drawSum }) }
+
+  function drawPast() {
+    $('est-past-h').textContent = `📋 ใบประเมินที่ออกแล้ว (${past.length})`
+    $('est-past').innerHTML = past.map(e => `<div class="est-row">
+        <div style="min-width:0;flex:1"><div style="font-weight:700">${escHtml(e.customer || '-')}${e.plate ? ' · ' + escHtml(e.plate) : ''}</div>
+          <div style="font-size:0.75rem;color:var(--text-muted)">${formatDate(e.createdAt)} · ${escHtml(e.desc || (e.items || []).map(i => i.name).join(', ') || 'ค่าแรง')}</div></div>
+        <strong style="color:var(--success)">${formatCurrency(e.grand)}</strong>
+        <div style="display:flex;gap:6px;flex-wrap:nowrap">
+          ${e.jobNo ? `<span class="badge badge-success">${escHtml(e.jobNo)}</span>` : `<button class="btn btn-sm btn-primary" data-job="${escHtml(e.id)}">🔧 เปิดใบงาน</button>`}
+          <button class="btn btn-sm btn-secondary" data-print="${escHtml(e.id)}" aria-label="พิมพ์ใบประเมิน">🖨</button>
+          <button class="btn btn-sm btn-ghost" data-del="${escHtml(e.id)}" aria-label="ลบใบประเมิน">🗑</button>
+        </div></div>`).join('') || '<div style="text-align:center;color:var(--text-muted);padding:16px;font-size:0.85rem">ยังไม่มีใบประเมิน</div>'
+  }
+  async function loadPast() {
+    const rows = await listDocs('repair_estimates', [], 'createdAt', 'desc', 100).catch(() => [])
+    past = rows.filter(e => !e.deleted)
+    if (alive()) drawPast()
   }
 
-  function renderPage() {
-    const partsTotal = items.reduce((a, i) => a + i.price * i.qty, 0)
-    const laborHours = items.reduce((a, i) => a + i.hours * i.qty, 0)
-    const laborTotal = Math.round(laborHours * LABOR_RATE)
-    const subtotal = partsTotal + laborTotal
-    const discountAmt = Math.round(subtotal * discount / 100)
-    const beforeVat = subtotal - discountAmt
-    const vat = Math.round(beforeVat * 0.07)
-    const grand = beforeVat + vat
-
-    container.innerHTML = `
-      <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🧾 Repair Estimate</div>
-            <div class="page-subtitle">ใบประเมินราคาซ่อม — ค่าอะไหล่ + ค่าแรง (${formatCurrency(LABOR_RATE)}/ชม.)</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="send-est-btn" ${items.length===0?'disabled':''}>📤 ส่งให้ลูกค้าอนุมัติ</button>
-          </div>
-        </div>
-        </section>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-          <!-- Catalog -->
-          <div class="card" style="padding:14px">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">🔩 เลือกรายการ</div>
-            <div style="display:flex;flex-direction:column;gap:4px">
-              ${PARTS_CATALOG.map((p, i) => `
-                <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 8px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.78rem">
-                  <div>
-                    <div style="font-weight:600">${escHtml(p.name)}</div>
-                    <div style="font-size:0.65rem;color:var(--text-muted)">${formatCurrency(p.price)} + แรง ${p.hours} ชม.</div>
-                  </div>
-                  <button class="btn btn-xs btn-primary add-item-btn" data-i="${i}">+</button>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-
-          <!-- Estimate -->
-          <div class="card" style="padding:14px;height:fit-content">
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
-              <div class="input-group"><label class="input-label">ลูกค้า</label><input class="input" id="est-customer" value="${escHtml(customer)}" style="padding:6px 10px;font-size:16px"></div>
-              <div class="input-group"><label class="input-label">ทะเบียน</label><input class="input" id="est-plate" value="${escHtml(plate)}" style="padding:6px 10px;font-size:16px"></div>
-              <div class="input-group" style="grid-column:1/-1"><label class="input-label">เบอร์โทร (สำหรับส่ง SMS แจ้งราคา — ไม่กรอกได้)</label><input class="input" id="est-phone" value="${escHtml(phone)}" placeholder="08xxxxxxxx" style="padding:6px 10px;font-size:16px"></div>
-            </div>
-
-            ${items.length === 0 ? `
-              <div style="text-align:center;color:var(--text-muted);padding:24px;font-size:0.8rem">เลือกรายการจากด้านซ้าย</div>
-            ` : `
-              <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:12px">
-                ${items.map((it, i) => `
-                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.78rem;padding:5px 0;border-bottom:1px solid var(--border)">
-                    <span>${it.name} ×${it.qty}</span>
-                    <div style="display:flex;gap:6px;align-items:center">
-                      <strong>${formatCurrency(it.price * it.qty)}</strong>
-                      <button class="btn btn-xs btn-secondary rm-btn" data-i="${i}">−</button>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-
-              <div style="font-size:0.78rem;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--border);padding-top:10px">
-                ${sumRow('ค่าอะไหล่', formatCurrency(partsTotal))}
-                ${sumRow('ค่าแรง (' + laborHours + ' ชม.)', formatCurrency(laborTotal))}
-                <div style="display:flex;justify-content:space-between;align-items:center">
-                  <span style="color:var(--text-muted)">ส่วนลด</span>
-                  <select class="input" id="est-discount" style="width:90px;padding:3px 8px;font-size:0.75rem">
-                    ${[0,5,10,15,20,25].map(d => `<option value="${__escA(d)}" ${discount===d?'selected':''}>${d}%</option>`).join('')}
-                  </select>
-                </div>
-                ${discount > 0 ? sumRow('ส่วนลด ' + discount + '%', '−' + formatCurrency(discountAmt), 'danger') : ''}
-                ${sumRow('VAT 7%', formatCurrency(vat))}
-                <div style="display:flex;justify-content:space-between;font-weight:900;font-size:1rem;padding-top:8px;border-top:1px solid var(--border)">
-                  <span>รวมทั้งสิ้น</span><span style="color:var(--success)">${formatCurrency(grand)}</span>
-                </div>
-              </div>
-            `}
-          </div>
-        </div>
-
-        <div class="card" style="padding:14px;margin-top:14px">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📋 ใบประเมินที่ส่งแล้ว (${pastEstimates.length})</div>
-          ${loadingPast
-            ? '<div class="skeleton" style="height:40px;border-radius:6px"></div>'
-            : pastEstimates.length === 0
-              ? '<div style="text-align:center;color:var(--text-muted);padding:16px;font-size:0.8rem">ยังไม่มีใบประเมินที่ส่ง</div>'
-              : pastEstimates.map(e => estimateRow(e)).join('')
-          }
-        </div>
-      </div>
-    `
-
-    document.getElementById('est-customer')?.addEventListener('change', e => { customer = e.target.value })
-    document.getElementById('est-plate')?.addEventListener('change', e => { plate = e.target.value })
-    document.getElementById('est-phone')?.addEventListener('change', e => { phone = e.target.value })
-    document.getElementById('est-discount')?.addEventListener('change', e => { discount = parseInt(e.target.value); renderPage() })
-    container.querySelectorAll('.add-item-btn').forEach(b => b.addEventListener('click', () => {
-      const p = PARTS_CATALOG[parseInt(b.dataset.i)]
-      const existing = items.find(x => x.name === p.name)
-      if (existing) existing.qty++
-      else items.push({ ...p, qty: 1 })
-      renderPage()
-    }))
-    container.querySelectorAll('.rm-btn').forEach(b => b.addEventListener('click', () => {
-      const it = items[parseInt(b.dataset.i)]
-      if (it.qty > 1) it.qty--
-      else items.splice(parseInt(b.dataset.i), 1)
-      renderPage()
-    }))
-    document.getElementById('send-est-btn')?.addEventListener('click', async () => {
-      customer = document.getElementById('est-customer')?.value || customer
-      phone = document.getElementById('est-phone')?.value || phone
-      if (!customer) { showToast('❗ กรอกชื่อลูกค้าก่อนส่ง', 'error'); return }
-      const btn = document.getElementById('send-est-btn')
-      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>' }
-      try {
-        await createDoc('repair_estimates', {
-          customer, phone, plate,
-          items: items.map(i => ({ name: i.name, price: i.price, hours: i.hours, qty: i.qty })),
-          discount, partsTotal, laborHours, laborTotal, subtotal, discountAmt, vat, grand,
-          status: 'sent',
-        })
-        // เดิม toast อ้างว่าส่งให้ลูกค้าทาง LINE ให้กดอนุมัติ แต่ไม่มีการส่งจริงและไม่มีระบบให้ลูกค้ากดอนุมัติออนไลน์เลย
-        // ตัวเลือก LINE จริงในระบบ (sendLineBroadcast) เป็น broadcast ทั้งฐานลูกค้าเท่านั้น ส่งเจาะรายบุคคลไม่ได้
-        // แก้ให้ส่ง SMS จริงถ้ามีเบอร์ ไม่มีเบอร์ก็บันทึกใบประเมินไว้แต่บอกตรงๆว่ายังไม่ได้แจ้งลูกค้า
-        let smsSent = false
-        if (phone) {
-          try {
-            await sendToCustomer(phone, `ใบประเมินราคาซ่อม LAMOM: ${formatCurrency(grand)} (รวม VAT) กรุณาโทรกลับเพื่อยืนยันการซ่อม`, await loadContactPrefs()) // (v1.0.1357) ผูก LINE แล้ว = LINE
-            smsSent = true
-          } catch {}
-        }
-        showToast(
-          smsSent
-            ? `📤 บันทึกใบประเมิน ${formatCurrency(grand)} และส่งข้อความแจ้ง ${customer} แล้ว (LINE ถ้าผูกไว้ ไม่งั้น SMS) — รอโทรยืนยัน`
-            : phone
-              ? `⚠️ บันทึกใบประเมินแล้ว แต่ส่งข้อความแจ้ง ${customer} ไม่สำเร็จ — กรุณาโทรแจ้งเอง`
-              : `📤 บันทึกใบประเมิน ${formatCurrency(grand)} แล้ว — ไม่มีเบอร์โทร กรุณาแจ้งลูกค้าเอง`,
-          smsSent || !phone ? 'success' : 'error'
-        )
-        items = []; discount = 0; phone = ''
-        await loadEstimates()
-      } catch {
-        showToast('บันทึกใบประเมินไม่สำเร็จ', 'error')
-        if (btn) { btn.disabled = false; btn.textContent = '📤 ส่งให้ลูกค้าอนุมัติ' }
-      }
-    })
-    container.querySelectorAll('.print-est-btn').forEach(b => b.addEventListener('click', () => {
-      const e = pastEstimates.find(x => x.id === b.dataset.id)
-      if (e) printRepairEstimate(e)
-    }))
-    container.querySelectorAll('.del-est-btn').forEach(b => b.addEventListener('click', async () => {
-      const id = b.dataset.id
-      if (!await confirmDialog({ title: 'ลบใบประเมิน', message: 'ยืนยันลบใบประเมินนี้? ไม่สามารถกู้คืนได้', confirmText: 'ลบ', danger: true })) return
-      try {
-        await softDelete('repair_estimates', id)
-        pastEstimates = pastEstimates.filter(e => e.id !== id)
-        showToast('ลบแล้ว', 'success')
-        renderPage()
-      } catch { showToast('เกิดข้อผิดพลาด', 'error') }
-    }))
+  async function save(send) {
+    const customer = val('est-customer'), phone = val('est-phone'), items = editor.value(), t = calc(), hours = Number(val('est-hours')) || 0
+    const bad = !customer ? 'กรอกชื่อลูกค้าก่อน'
+      : hours > 0 && !rate ? 'ตั้งค่าแรงต่อชั่วโมงก่อน (ปุ่ม ⚙ ด้านบน)'
+        : items.find(i => !(i.price > 0)) ? `ใส่ราคา "${items.find(i => !(i.price > 0)).name}" ก่อน`
+          : !(t.subtotal > 0) ? 'ใส่อะไหล่หรือค่าแรงก่อน'
+            : send && !phone ? 'ใส่เบอร์โทรลูกค้าก่อนส่ง' : ''
+    if (bad) { showToast('❗ ' + bad, 'error'); return }
+    const btns = [$('est-save'), $('est-send')]
+    btns.forEach(b => { b.disabled = true })
+    try {
+      await createDoc('repair_estimates', {
+        companyId: myEffectiveCompanyId(), customer, phone, customerId: picker.id || null, plate: val('est-plate'), model: val('est-model'), desc: val('est-desc'),
+        items, laborHours: hours, laborRate: hours ? rate : 0, discount: Number(val('est-disc')) || 0, ...t, status: send ? 'sent' : 'draft',
+      })
+      let sent = false
+      if (send) { try { await sendToCustomer(phone, `ใบประเมินราคาซ่อม LAMOM: ${formatCurrency(t.grand)}${t.vat ? ' (รวม VAT)' : ''} กรุณาโทรกลับเพื่อยืนยันการซ่อม`, await loadContactPrefs()); sent = true } catch { /* แจ้งด้านล่าง */ } }
+      if (send && !sent) showToast('⚠️ บันทึกแล้ว แต่ส่งข้อความไม่สำเร็จ กรุณาโทรแจ้งลูกค้าเอง', 'error', 6000)
+      else showToast(send ? `📤 บันทึกและส่งราคาให้ ${customer} แล้ว` : '✅ บันทึกใบประเมินแล้ว', 'success')
+      if (alive()) RepairEstimatePage(container)
+    } catch {
+      showToast('บันทึกใบประเมินไม่สำเร็จ', 'error')
+      btns.forEach(b => { b.disabled = false })
+    }
   }
 
-  renderPage()
-  await loadEstimates()
+  picker = attachCustomerPicker({ nameEl: $('est-customer'), phoneEl: $('est-phone'), box: $('est-pick'),
+    load: () => listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 5000).then(r => r.filter(c => !c.deleted)),
+    onPick: c => { if (!val('est-plate') && c.plate) $('est-plate').value = c.plate; const m = c.interestedModel; if (!val('est-model') && m) $('est-model').value = m } })
+  mountParts([], [])
+  drawSum()
+  ;['est-hours', 'est-disc', 'est-vat'].forEach(id => $(id).addEventListener('input', drawSum))
+  $('est-rate-btn').addEventListener('click', setRate)
+  $('est-save').addEventListener('click', () => save(false))
+  $('est-send').addEventListener('click', () => save(true))
+  $('est-past').addEventListener('click', async ev => {
+    const b = ev.target.closest('button'), id = b?.dataset.job || b?.dataset.print || b?.dataset.del, e = past.find(x => x.id === id)
+    if (!e) return
+    if (b.dataset.print) return printRepairEstimate(e)
+    if (b.dataset.job) {
+      try { sessionStorage.setItem('lamom_jobcard_prefill', JSON.stringify(jobFromEstimate(e))) } catch { /* เปิดฟอร์มเปล่า */ }
+      return navigate('/service/jobs')
+    }
+    if (!await confirmDialog({ title: 'ลบใบประเมิน', message: 'ยืนยันลบใบประเมินนี้?', confirmText: 'ลบ', danger: true })) return
+    try { await softDelete('repair_estimates', id); past = past.filter(x => x.id !== id); showToast('ลบแล้ว', 'success'); drawPast() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+  })
+
+  loadPast()
+  loadLaborRate().then(r => { rate = r; if (alive()) { drawRate(); drawSum() } })
+  listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).then(rows => { if (alive() && rows.length) mountParts(rows, editor.value()) }).catch(() => {})
 }
 
-function sumRow(l, v, c) { return `<div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">${l}</span><span style="${c?'color:var(--'+c+')':''}">${v}</span></div>` }
+const sumRow = (l, v) => `<div style="display:flex;justify-content:space-between;align-items:center"><span style="color:var(--text-muted)">${l}</span><span>${v}</span></div>`

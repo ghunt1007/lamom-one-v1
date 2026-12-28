@@ -192,6 +192,7 @@ export const PAGE_COLLECTIONS = {
  "/service/jobs": [
   "job_cards",
   "parts",
+  "repair_estimates",
   "service_reminders"
  ],
  "/service/parts": [
@@ -1127,6 +1128,8 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/service/estimate": [
+  "customers",
+  "parts",
   "repair_estimates"
  ],
  "/settings/about": [],

@@ -3,18 +3,18 @@ import { escHtml } from './escape.js'
 import { formatCurrency } from './format.js'
 import { jobParts } from './partsFlow.js'
 
-export function mountJobParts(host, { stock = [], initial = [], before = initial, labor = () => 0 } = {}) {
+export function mountJobParts(host, { stock = [], initial = [], before = initial, labor = () => 0, label = 'อะไหล่ที่ใช้', note = '(บันทึกแล้วตัดสต็อกให้เอง)', onChange = null } = {}) {
   let rows = jobParts({ parts: initial })
   const had = new Map(jobParts({ parts: before }).filter(r => r.partId).map(r => [r.partId, r.qty]))
   const left = r => { const p = stock.find(s => s.id === r.partId); return p ? (Number(p.qty) || 0) + (had.get(p.id) || 0) : null }
   const live = stock.filter(p => !p.deleted)
-  host.innerHTML = `<label class="input-label" for="jp-add">อะไหล่ที่ใช้ <span style="font-weight:400;color:var(--text-muted)">(บันทึกแล้วตัดสต็อกให้เอง)</span></label>
+  host.innerHTML = `<label class="input-label" for="jp-add">${label} <span style="font-weight:400;color:var(--text-muted)">${note}</span></label>
     <div style="display:flex;gap:6px"><input class="input" id="jp-add" list="jp-list" placeholder="${live.length ? 'พิมพ์ชื่อหรือรหัสอะไหล่' : 'พิมพ์ชื่ออะไหล่'}" style="flex:1;min-width:0"><button type="button" class="btn btn-secondary" id="jp-btn">+ เพิ่ม</button></div>
     <datalist id="jp-list">${live.map(p => `<option value="${escHtml(p.name || '')}${p.sku ? ` [${escHtml(p.sku)}]` : ''}">เหลือ ${Number(p.qty) || 0} ${escHtml(p.unit || 'ชิ้น')}</option>`).join('')}</datalist>
     <div id="jp-rows"></div>`
   const box = host.querySelector('#jp-rows'), inp = host.querySelector('#jp-add')
   const total = () => rows.reduce((s, r) => s + r.price * r.qty, 0)
-  const sumLine = () => { const s = box.querySelector('.jp-sum'); if (s) s.textContent = `อะไหล่ ${formatCurrency(total())} + ค่าแรง ${formatCurrency(labor())} = ${formatCurrency(total() + labor())}` }
+  const sumLine = () => { if (onChange) return onChange(); const s = box.querySelector('.jp-sum'); if (s) s.textContent = `อะไหล่ ${formatCurrency(total())} + ค่าแรง ${formatCurrency(labor())} = ${formatCurrency(total() + labor())}` }
   function draw() {
     box.innerHTML = rows.map((r, i) => {
       const have = left(r), over = have != null && r.qty > have
@@ -22,7 +22,7 @@ export function mountJobParts(host, { stock = [], initial = [], before = initial
         <label class="jp-f">จำนวน<input class="input jp-qty" type="number" min="1" step="any" inputmode="decimal" value="${r.qty}"></label>
         <label class="jp-f">ราคา/หน่วย<input class="input jp-price" type="number" min="0" inputmode="decimal" value="${r.price || ''}" placeholder="0"></label>
         <button type="button" class="btn btn-ghost btn-sm jp-del" aria-label="เอาออก">✕</button></div>`
-    }).join('') + (rows.length ? '<div class="jp-sum"></div>' : '')
+    }).join('') + (rows.length && !onChange ? '<div class="jp-sum"></div>' : '')
     sumLine()
   }
   const add = () => {

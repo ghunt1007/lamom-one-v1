@@ -10,6 +10,7 @@ import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { loadLaborRate, askLaborRate } from '../../utils/laborRate.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
 const WC_STATUS = {
@@ -19,8 +20,6 @@ const WC_STATUS = {
   rejected:   { label: 'ค่ายปฏิเสธ', color: 'danger', icon: '❌' },
   reimbursed: { label: 'รับเงินคืนแล้ว', color: 'success', icon: '💰' },
 }
-
-const LABOR_RATE = 500
 
 const NEXT = { draft: 'submitted', submitted: 'approved', approved: 'reimbursed' }
 
@@ -42,15 +41,18 @@ export default async function WarrantyClaimPage(container) {
   let claims = []
   let statusFilter = 'all'
   let loading = true
+  let laborRate = null // ค่าแรง/ชม. ที่ศูนย์ตั้ง (service_settings/labor) · ยังไม่ตั้ง = นับเฉพาะค่าอะไหล่
 
   async function loadData() {
     loading = true
-    try { claims = await listDocs('warranty_claims', [], 'submitted', 'desc', 500) } catch (e) { claims = [] }
+    [claims, laborRate] = await Promise.all([listDocs('warranty_claims', [], 'submitted', 'desc', 500).catch(() => []), loadLaborRate()])
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
 
-  function claimValue(c) { return warrantyClaimValue(c, LABOR_RATE) }
+  function claimValue(c) { return warrantyClaimValue(c, laborRate || 0) }
+
+  const askRate = () => askLaborRate(laborRate, r => { laborRate = r; if (container.__routerGen === myGen) renderPage() })
 
   function renderPage() {
     if (loading) {
@@ -71,9 +73,10 @@ export default async function WarrantyClaimPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🛡 Warranty Claim</div>
-            <div class="page-subtitle">เคลมรับประกันจากค่ายรถ — เบิกค่าอะไหล่+ค่าแรงคืน</div>
+            <div class="page-subtitle">เคลมรับประกันจากค่ายรถ — เบิกค่าอะไหล่+ค่าแรงคืน${laborRate ? '' : ' · มูลค่าตอนนี้ยังไม่รวมค่าแรง เพราะยังไม่ได้ตั้งค่าแรง/ชม.'}</div>
           </div>
           <div class="page-actions">
+            <button class="btn btn-secondary" id="wc-rate-btn">⚙ ค่าแรง/ชม.${laborRate ? ' ' + formatCurrency(laborRate) : ' ยังไม่ตั้ง'}</button>
             <button class="btn btn-primary" id="add-wc-btn">+ เปิดเคลม</button>
           </div>
         </div>
@@ -118,6 +121,7 @@ export default async function WarrantyClaimPage(container) {
       </div>
     `
 
+    container.querySelector('#wc-rate-btn')?.addEventListener('click', askRate)
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     container.querySelectorAll('.next-btn').forEach(b => b.addEventListener('click', async () => {
       const c = claims.find(x => x.id === b.dataset.id)
@@ -131,7 +135,8 @@ export default async function WarrantyClaimPage(container) {
     }))
     container.querySelectorAll('.wc-print-btn').forEach(b => b.addEventListener('click', () => {
       const c = claims.find(x => x.id === b.dataset.id)
-      if (c) printWarrantyClaim(c, { laborRate: LABOR_RATE, statusLabel: WC_STATUS[c.status]?.label || '' })
+      if (c && Number(c.laborHrs) > 0 && !laborRate) { showToast('❗ ตั้งค่าแรง/ชม. ก่อนพิมพ์ใบเคลม', 'error'); return askRate() }
+      if (c) printWarrantyClaim(c, { laborRate, statusLabel: WC_STATUS[c.status]?.label || '' })
     }))
     container.querySelectorAll('.reject-btn').forEach(b => b.addEventListener('click', async () => {
       const c = claims.find(x => x.id === b.dataset.id)

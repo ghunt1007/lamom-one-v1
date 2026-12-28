@@ -5,11 +5,11 @@ import { docHeader, docFooter, esc, printDocument } from './print.js'
 
 const m0 = n => Math.round(Number(n) || 0).toLocaleString('th-TH')
 
-export function warrantyClaimValue(c = {}, laborRate = 500) {
+export function warrantyClaimValue(c = {}, laborRate = 0) {
   return (Number(c.partCost) || 0) + Math.round((Number(c.laborHrs) || 0) * laborRate)
 }
 
-export function warrantyClaimHtml(c = {}, { laborRate = 500, statusLabel = '' } = {}) {
+export function warrantyClaimHtml(c = {}, { laborRate = 0, statusLabel = '' } = {}) {
   const kv = (a, b) => '<tr><td class="lbl">' + a + '</td><td class="val">' + esc(b == null || b === '' || b === '—' ? '-' : b) + '</td></tr>'
   const labor = Math.round((Number(c.laborHrs) || 0) * laborRate)
   return '<div class="doc">' + docHeader('ใบสรุปการเคลมรับประกัน', '') +
