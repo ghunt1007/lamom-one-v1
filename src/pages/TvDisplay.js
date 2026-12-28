@@ -38,6 +38,7 @@ export default async function TvDisplayPage(container) {
   // ── Full-screen overlay ต่อตรงเข้า body — คลุมทั้งจอ ไม่ให้เห็น sidebar/topbar ──
   const overlay = document.createElement('div')
   overlay.id = 'tvd-ov'
+  overlay.dataset.kiosk = ''
   document.body.appendChild(overlay)
 
   if (!document.getElementById('tvd-css')) {

@@ -26,6 +26,15 @@ describe('รอบวางบิล', () => {
     expect(runState(run, [inv('a', { status: 'paid' }), inv('b', { status: 'paid' })], '2026-12-28')).toMatchObject({ left: 0, status: 'collected' })
   })
 })
+describe('งานแต่งรถ', () => {
+  it('ขึ้นรอเก็บหลังหักส่วนลด ไม่นับรวมยอดค้าง จ่ายครบแล้วหาย', () => {
+    const o = { id: 'o1', orderNo: 'CO-1', customerName: 'ก', status: 'new', items: [{ name: 'ฟิล์ม', qty: 2, unitPrice: 1000 }], discount: 500 }
+    const [r] = waitingRows({ custom: [o, { ...o, id: 'o2', status: 'delivered' }, { ...o, id: 'o3', paidAt: '2026-12-01' }], today: '2026-12-28' })
+    expect([r.id, r.amount, r.count]).toEqual(['o1', 1500, false])
+    expect(payWrites(r, 500, '2026-12-28')[0].patch).toEqual({ paidSoFar: 500 })
+    expect(payWrites(r, 1500, '2026-12-28')[0].patch).toEqual({ paidSoFar: 1500, paidAt: '2026-12-28' })
+  })
+})
 describe('ราคาและ VAT', () => {
   it('รวม VAT แล้ว บวก VAT และไม่มี VAT', () => {
     const rows = [{ desc: 'ฟิล์ม', qty: 2, price: 1070 }]

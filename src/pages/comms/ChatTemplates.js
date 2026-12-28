@@ -3,9 +3,10 @@
  * Route: /comms/templates
  */
 import { keepOpt } from '../../utils/keepOpt.js'
-import { openModal } from '../../utils/modal.js'
+import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { copyText } from '../../utils/copyText.js'
+import { listLive, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
 import { escHtml } from '../../utils/escape.js'
@@ -29,7 +30,7 @@ export default async function ChatTemplatesPage(container) {
 
   async function loadData() {
     loading = true
-    try { templates = await listDocs('chat_templates', [], 'usage', 'desc', 200) } catch (e) { templates = [] }
+    try { templates = await listLive('chat_templates', [], 'usage', 'desc', 200) } catch (e) { templates = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -43,24 +44,24 @@ export default async function ChatTemplatesPage(container) {
       (catFilter === 'all' || t.cat === catFilter) &&
       (search === '' || t.title.toLowerCase().includes(search) || t.text.toLowerCase().includes(search))
     )
-    const totalUsage = templates.reduce((a, t) => a + t.usage, 0)
+    const totalUsage = templates.reduce((a, t) => a + (Number(t.usage) || 0), 0)
 
     renderKeepFocus(container, `
       <div class="page-content animate-slide fx-page">
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💬 Chat Templates</div>
-            <div class="page-subtitle">ข้อความตอบกลับสำเร็จรูป — LINE / Facebook / SMS</div>
+            <div class="page-title">📋 ข้อความสำเร็จรูป</div>
+            <div class="page-subtitle">กดใช้ได้จากหน้าแชต · พิมพ์ [ชื่อ] ตรงที่อยากให้ใส่ชื่อลูกค้า</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-tpl-btn">+ สร้าง Template</button>
+            <button class="btn btn-primary" id="add-tpl-btn">+ เพิ่มข้อความ</button>
           </div>
         </div>
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
-          ${kpi('💬 เทมเพลต', templates.length, 'primary')}
+          ${kpi('💬 ข้อความ', templates.length, 'primary')}
           ${kpi('📊 ใช้งานรวม', totalUsage.toLocaleString() + ' ครั้ง', 'success')}
           ${kpi('🏆 ยอดนิยม', escHtml([...templates].sort((a,b)=>b.usage-a.usage)[0]?.title || '—'), 'secondary')}
         </div>
@@ -86,7 +87,8 @@ export default async function ChatTemplatesPage(container) {
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <span style="font-size:0.65rem;color:var(--text-muted)">📊 ใช้ ${t.usage} ครั้ง</span>
                 <div style="display:flex;gap:6px">
-                  <button class="btn btn-xs btn-secondary edit-btn" data-id="${t.id}">✏️</button>
+                  <button class="btn btn-xs btn-ghost del-btn" data-id="${t.id}" aria-label="ลบ" style="color:var(--danger)">🗑</button>
+                  <button class="btn btn-xs btn-secondary edit-btn" data-id="${t.id}" aria-label="แก้ไข">✏️</button>
                   <button class="btn btn-xs btn-primary copy-btn" data-id="${t.id}">📋 คัดลอก</button>
                 </div>
               </div>
@@ -101,22 +103,26 @@ export default async function ChatTemplatesPage(container) {
     container.querySelectorAll('.copy-btn').forEach(b => b.addEventListener('click', async () => {
       const t = templates.find(x => x.id === b.dataset.id)
       if (!t) return
-      navigator.clipboard?.writeText(t.text).catch(() => {})
+      copyText(t.text, '📋 คัดลอกแล้ว วางในแชตได้เลย')
       try {
-        await updateDocData('chat_templates', t.id, { usage: t.usage + 1 })
-        showToast('📋 คัดลอกข้อความแล้ว — วางในแชทได้เลย', 'success')
+        await updateDocData('chat_templates', t.id, { usage: (Number(t.usage) || 0) + 1 })
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.edit-btn').forEach(b => b.addEventListener('click', () => {
       const t = templates.find(x => x.id === b.dataset.id); if (t) openEditForm(t)
     }))
+    container.querySelectorAll('.del-btn').forEach(b => b.addEventListener('click', async () => {
+      if (!await confirmDialog({ title: 'ลบข้อความ', message: 'ลบข้อความสำเร็จรูปนี้?', confirmText: 'ลบ', danger: true })) return
+      try { await softDelete('chat_templates', b.dataset.id) } catch { return showToast('ลบไม่สำเร็จ', 'error') }
+      await loadData()
+    }))
     document.getElementById('add-tpl-btn')?.addEventListener('click', () => openEditForm())
   }
 
   function openEditForm(t = null) {
     openModal({
-      title: t ? '✏️ แก้ไข Template' : '+ สร้าง Template',
+      title: t ? '✏️ แก้ไขข้อความ' : '+ เพิ่มข้อความ',
       size: 'sm',
       body: `<div style="display:grid;gap:10px">
         <div class="input-group"><label class="input-label">ชื่อ *</label><input class="input" id="ct-title" value="${escHtml(t?.title||'')}"></div>
@@ -128,12 +134,13 @@ export default async function ChatTemplatesPage(container) {
       async onConfirm() {
         const title = document.getElementById('ct-title')?.value?.trim()
         if (!title) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
-        const text = document.getElementById('ct-text')?.value || ''
+        const text = document.getElementById('ct-text')?.value?.trim() || ''
+        if (!text) { showToast('❗ ใส่ข้อความ', 'error'); return false }
         const cat = document.getElementById('ct-cat')?.value || 'greeting'
         try {
           if (t) await updateDocData('chat_templates', t.id, { title, text, cat })
           else await createDoc('chat_templates', { cat, title, text, usage: 0 })
-          showToast('✅ บันทึก Template แล้ว', 'success')
+          showToast('✅ บันทึกข้อความแล้ว', 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }

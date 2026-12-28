@@ -529,7 +529,6 @@ const routes = {
   '/hr/welfare':             () => import('../pages/hr/Welfare.js'),
   '/finance/target-actual':  () => import('../pages/finance/TargetActual.js'),
   '/analytics/ev-adoption':  () => import('../pages/analytics/EvAdoption.js'),
-  '/dms/model-config':       () => import('../pages/dms/ModelConfig.js'),
   // Batch 11
   '/marketing/utm-tracker':      () => import('../pages/marketing/UtmTracker.js'),
   '/marketing/digital-showroom': () => import('../pages/marketing/DigitalShowroom.js'),
@@ -620,7 +619,7 @@ export function refreshPage() {
 }
 
 // (v1.0.3269) หน้าที่ถูกรวมแล้ว → พาไปที่อยู่ใหม่ (ชื่อหัวจอ เมนู และแท็บจะถูกต้อง ลิงก์เก่ายังใช้ได้) · ใส่เฉพาะคู่ที่อยู่หมวดสิทธิ์เดียวกัน
-export const MERGED_ROUTES = { '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt', '/hr/performance-review': '/hr/performance', '/hr/kpi': '/hr/performance', '/finance/payment': '/finance/cashier', '/finance/receipt-auto': '/finance/cashier', '/comms/escalation': '/crm/command', '/settings/sms-otp': '/settings/security', '/settings/api-keys': '/integrations/settings', '/integrations/webhooks': '/integrations/settings' }
+export const MERGED_ROUTES = { '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt', '/hr/performance-review': '/hr/performance', '/hr/kpi': '/hr/performance', '/finance/payment': '/finance/cashier', '/dms/model-config': '/dms/pricelist', '/finance/receipt-auto': '/finance/cashier', '/comms/escalation': '/crm/command', '/settings/sms-otp': '/settings/security', '/settings/api-keys': '/integrations/settings', '/integrations/webhooks': '/integrations/settings' }
 
 let lastRenderedPath = null
 

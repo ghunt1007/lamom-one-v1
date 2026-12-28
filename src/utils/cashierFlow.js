@@ -17,6 +17,8 @@ export function invoiceStatus(d, today) {
 }
 export const isOpenInvoice = d => !!d && !d.deleted && d.type === 'invoice' && ['sent', 'overdue'].includes(invoiceStatus(d, '9999-12-31'))
 export const invoiceLeft = d => Math.max(0, r2(calcDoc(d).total - (Number(d.paidSoFar) || 0)))
+/** ยอดงานแต่งรถหลังหักส่วนลด */
+export const customTotal = o => Math.max(0, r2((o.items || []).reduce((a, i) => a + (Number(i.qty) || 0) * (Number(i.unitPrice) || 0), 0) - (Number(o.discount) || 0)))
 const itemText = d => (d.items || []).map(i => i.desc).filter(Boolean).join(', ')
 
 /** รอบวางบิลที่ยังเก็บไม่ครบ · ใบที่จ่ายแยกไปแล้วไม่นับซ้ำ · ทุกใบจ่ายครบ = เก็บแล้ว */
@@ -27,7 +29,7 @@ export function runState(run, invoices, today) {
   return { docs, open, left: done ? 0 : left, status: done ? 'collected' : run.dueDate && run.dueDate < today ? 'overdue' : 'submitted' }
 }
 
-export function waitingRows({ bills = [], invoices = [], debts = [], txns = [], jobs = [], runs = [], today }) {
+export function waitingRows({ bills = [], invoices = [], debts = [], txns = [], jobs = [], runs = [], custom = [], today }) {
   const out = [], billed = new Set()
   const add = (src, doc, x) => { if (x.amount > 0) out.push({ key: `${src}:${doc.id}`, src, id: doc.id, doc, due: '', late: false, phone: '', desc: '', count: true, ...x }) }
   for (const b of bills) if (!b.deleted) { if (b.invoiceId) billed.add(b.invoiceId); add('bill', b, { customer: b.customer, phone: b.phone || '', desc: b.desc && b.desc !== '—' ? b.desc : '', amount: r2(b.amount) }) }
@@ -41,9 +43,11 @@ export function waitingRows({ bills = [], invoices = [], debts = [], txns = [], 
   for (const d of openDebts(debts)) add('debt', d, { customer: d.customer, phone: d.phone, desc: [d.type, d.note].filter(Boolean).join(' '), amount: r2(d.amount), due: d.dueDate, late: d.late })
   for (const t of txns) if (!t.deleted && t.status === 'pending') add('txn', t, { customer: t.customer, desc: [t.ref, t.desc !== '—' && t.desc].filter(Boolean).join(' '), amount: r2(t.amount) })
   // งานซ่อมไม่มีช่องบอกว่าจ่ายแล้วมาก่อน จึงขึ้นเฉพาะที่เพิ่งเสร็จ และไม่รวมในยอดค้าง
-  const from = new Date(Date.parse(today) - JOB_DAYS * 864e5).toISOString().slice(0, 10)
+  const from = jobs.length ? new Date(Date.parse(today) - JOB_DAYS * 864e5).toISOString().slice(0, 10) : ''
   for (const j of jobs) if (isClosedJob(j) && !j.paidAt && closedDay(j) >= from) add('job', j, { customer: j.custName || j.customer, phone: j.phone || j.custPhone || '', desc: [j.jobNo, j.plate, j.desc].filter(Boolean).join(' '), amount: r2(jobTotal(j) - (Number(j.paidSoFar) || 0)), count: false })
-  return out.sort((a, b) => b.late - a.late || (a.src === 'job') - (b.src === 'job') || String(a.due || '9999').localeCompare(String(b.due || '9999')))
+  // งานแต่งรถเก่าไม่เคยบันทึกว่าจ่ายแล้ว จึงขึ้นเฉพาะงานที่ยังไม่ส่งมอบ และไม่รวมในยอดค้าง
+  for (const o of custom) if (!o.deleted && !o.paidAt && !['delivered', 'cancelled'].includes(o.status)) add('custom', o, { customer: o.customerName, phone: o.phone || '', desc: [o.orderNo, 'แต่งรถ', o.vehicleModel].filter(Boolean).join(' '), amount: r2(customTotal(o) - (Number(o.paidSoFar) || 0)), count: false })
+  return out.sort((a, b) => b.late - a.late || b.count - a.count || String(a.due || '9999').localeCompare(String(b.due || '9999')))
 }
 
 /** รับเงิน amt ของแถวนี้ → รายการที่ต้องบันทึก (จ่ายไม่ครบ = ยอดที่เหลือยังรอเก็บ) */
@@ -55,6 +59,7 @@ export function payWrites(row, amt, today, by = '') {
     ? [...d.open.map(i => ({ col: 'invoices', id: i.id, patch: { status: 'paid', paidDate: today, paidSoFar: calcDoc(i).total } })), { col: 'billing_runs', id: d.id, patch: { status: 'collected', collectedDate: today, paidSoFar: soFar } }]
     : [{ col: 'billing_runs', id: d.id, patch: { paidSoFar: soFar } }]
   if (row.src === 'txn') return [{ col: 'payment_transactions', id: d.id, patch: done ? { status: 'success', atCashier: true, paidDate: today } : { amount: left } }]
+  if (row.src === 'custom') return [{ col: 'custom_orders', id: d.id, patch: { paidSoFar: soFar, ...(done ? { paidAt: today } : {}) } }]
   if (row.src === 'job') return [{ col: 'job_cards', id: d.id, patch: { paidSoFar: soFar, ...(done ? { paidAt: today } : {}) } }]
   return [done ? { col: 'cashier_pending_bills', id: d.id, remove: true } : { col: 'cashier_pending_bills', id: d.id, patch: { amount: left, paidSoFar: soFar } },
     ...(d.invoiceId ? [{ col: 'invoices', id: d.invoiceId, patch: done ? { status: 'paid', paidDate: today } : { paidSoFar: soFar } }] : [])]

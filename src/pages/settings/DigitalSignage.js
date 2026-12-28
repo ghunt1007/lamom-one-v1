@@ -1,269 +1,200 @@
 /**
- * Digital Signage — จัดการจอโชว์รูม แสดงโปรโมชั่น ราคา คิว
- * Route: /settings/digital-signage
+ * จอโชว์รูม — ป้ายหมุนบนทีวี
+ * Route: /settings/digital-signage (เปิดบนทีวีให้เล่นเลย: ?play=1)
+ * (v1.0.3286) เดิมบันทึก "Playlist ไปยังจอ" แต่ไม่มีอะไรเอาไปแสดง ตอนนี้เล่นเต็มจอได้จริง
+ * แคมเปญที่ลูกค้าได้และยังไม่หมดเขตขึ้นจอเอง หมดเขตแล้วหายเอง
  */
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { formatCurrency } from '../../utils/format.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { listLive, watchDocs, createDoc, updateDocData, softDelete, readDoc, setDocData } from '../../core/db.js'
+import { navigate } from '../../core/router.js'
 import { escHtml as esc } from '../../utils/escape.js'
+import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { getOrgInfo } from '../../utils/print.js'
+import { copyText } from '../../utils/copyText.js'
+import { qrSvg } from '../../utils/qr.js'
+import { leadFormUrl, withUtm } from '../../utils/publicLinks.js'
+import { uploadFile, STORAGE_ENABLED } from '../../utils/storage.js'
+import { screenSlides, slideSecs, SLIDE_BG } from '../../utils/signage.js'
 
-// ป้องกัน XSS — หัวข้อ/คำอธิบาย Slide เป็นข้อความที่ผู้ใช้พิมพ์เอง ต้อง escape ก่อนแสดงผลเสมอ
+const field = (label, input) => `<div class="input-group" style="margin:0"><label class="input-label">${label}</label>${input}</div>`
+const RELOAD_MS = 5 * 60e3
+const askUrl = model => withUtm(leadFormUrl({ model: model || '' }), { source: 'walk-in', medium: 'signage', campaign: String(model || '').trim() })
+
+/** หน้าตาป้าย ใช้ตัวเดียวกันทั้งตัวอย่างและจอจริง (ขนาดยืดตามกรอบด้วย cqw) */
+function slideHtml(s, shop, qr = true) {
+  const photo = /^https:\/\//.test(s.image || '') ? s.image : ''
+  return `<div class="sg-slide" style="--bg:${/^#[0-9a-f]{3,8}$/i.test(s.bg || '') ? s.bg : SLIDE_BG[0]}">
+    ${photo ? `<img class="sg-img" src="${esc(photo)}" alt="">` : ''}
+    <div class="sg-in">
+      ${s.kicker ? `<div class="sg-k">${esc(s.kicker)}</div>` : ''}
+      <div class="sg-t">${esc(s.title || '')}</div>
+      ${s.lines.map(l => `<div class="sg-l">${esc(l)}</div>`).join('')}
+      ${Number(s.price) > 0 ? `<div class="sg-p">${formatCurrency(s.price)}</div>` : ''}
+    </div>
+    <div class="sg-foot"><span>${esc([shop.name, shop.phone].filter(Boolean).join(' · '))}${s.foot ? `<br>${esc(s.foot)}` : ''}</span>${qr ? `<span class="sg-qr">${qrSvg(askUrl(s.model), { size: 200, border: 2 })}<i>สแกนสอบถาม</i></span>` : ''}</div>
+  </div>`
+}
+const CSS = `<style>
+.sg-box{container-type:inline-size;aspect-ratio:16/9;border-radius:var(--radius);overflow:hidden;position:relative}
+.sg-play{container-type:size;position:fixed;inset:0;z-index:100000;background:#000;cursor:none}
+.sg-play.show{cursor:default}
+.sg-slide{--u:1cqw;position:absolute;inset:0;background:radial-gradient(120% 140% at 85% 0%,color-mix(in srgb,var(--bg) 70%,#fff) 0%,var(--bg) 45%,color-mix(in srgb,var(--bg) 55%,#000) 100%);color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:calc(4.5*var(--u)) calc(5*var(--u));animation:sg-in .7s ease}
+.sg-play .sg-slide{--u:min(1cqw,1.7778cqh)}
+@container (orientation:portrait){.sg-play .sg-slide{--u:1.6cqw}}
+@keyframes sg-in{from{opacity:0;transform:scale(1.015)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.sg-slide{animation:none}}
+.sg-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.sg-img~.sg-in,.sg-img~.sg-foot{text-shadow:0 .2em .8em rgba(0,0,0,.75)}
+.sg-img+.sg-in::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.6),rgba(0,0,0,.05) 70%);z-index:-1}
+.sg-in{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;justify-content:center;gap:calc(1.1*var(--u));min-height:0}
+.sg-img+.sg-in{position:static;z-index:auto;isolation:auto}
+.sg-img+.sg-in>*{position:relative;z-index:1}
+.sg-img+.sg-in::before{z-index:0}
+.sg-k{font-size:calc(2.1*var(--u));opacity:.85}
+.sg-t{font-size:calc(6*var(--u));font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+.sg-l{font-size:calc(3.1*var(--u));line-height:1.35;overflow-wrap:anywhere}
+.sg-p{font-size:calc(5*var(--u));font-weight:800}
+.sg-foot{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:flex-end;gap:calc(2*var(--u));font-size:calc(1.7*var(--u));line-height:1.5;opacity:.95}
+.sg-qr{background:#fff;color:#111;border-radius:calc(1*var(--u));padding:calc(.7*var(--u));text-align:center;text-shadow:none;flex:none}
+.sg-qr svg{display:block;width:calc(11*var(--u));height:calc(11*var(--u))}
+.sg-qr i{font-style:normal;font-size:calc(1.3*var(--u));line-height:1.6}
+.sg-ctl{position:absolute;top:16px;right:16px;z-index:5;display:flex;gap:8px;opacity:0;transition:opacity .3s}
+.sg-play.show .sg-ctl,.sg-ctl:focus-within{opacity:1}
+.sg-item{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--border)}
+.sg-item:last-child{border:0}
+.sg-th{width:120px;flex:none;border-radius:8px}
+</style>`
 
 export default async function DigitalSignagePage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
+  const myGen = container.__routerGen, shop = getOrgInfo()
+  const raw = { programs: [], slides: [], hidden: [] }
+  let at = 0, player = null
 
-  let slides = []
-  let screens = []
-  let previewSlide = 0
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try {
-      const [sl, sc] = await Promise.all([
-        listDocs('signage_slides', [], 'title', 'asc', 200),
-        listDocs('signage_screens', [], 'name', 'asc', 200),
-      ])
-      slides = sl.filter(x => !x.deleted); screens = sc
-    } catch (e) { slides = []; screens = [] }
-    loading = false
-    if (container.__routerGen === myGen) render()
+  const all = () => screenSlides(raw.programs, raw.slides, { today: todayBangkok(), hidden: raw.hidden })
+  const live = () => all().filter(s => s.active)
+  async function load() {
+    const [programs, slides, cfg] = await Promise.all([listLive('sales_programs', [], 'dateFrom', 'desc', 1000).catch(() => null), listLive('signage_slides', [], 'title', 'asc', 200).catch(() => null), readDoc('service_settings', 'signage').catch(() => null)])
+    // เน็ตหลุดระหว่างเล่น: ใช้ชุดเดิมต่อ ดีกว่าจอว่าง
+    if (programs) raw.programs = programs
+    if (slides) raw.slides = slides
+    if (cfg) raw.hidden = cfg.hidden || []
   }
+  const alive = () => container.__routerGen === myGen
+  const refresh = async () => { await load(); if (alive()) render() }
 
   function render() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const activeSl = slides.filter(s => s.active)
-    const cur = activeSl[previewSlide % Math.max(activeSl.length,1)]
-
-    container.innerHTML = `
+    const rows = all(), on = rows.filter(s => s.active), cur = on[at % Math.max(on.length, 1)]
+    container.innerHTML = `${CSS}
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">📺 Digital Signage</div>
-            <div class="page-subtitle">จัดการจอโชว์รูม ${screens.length} จอ · ${slides.length} Slides · ${screens.filter(s=>s.status==='online').length} Online</div>
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">📺 จอโชว์รูม</div><div class="page-subtitle">${on.length ? `กำลังใช้ ${on.length} ป้าย แคมเปญที่หมดเขตจะหายไปเอง` : 'ยังไม่มีป้ายที่ขึ้นจอได้'}</div></div>
+          <div class="page-actions"><button class="btn btn-secondary" id="sg-link">🔗 ลิงก์สำหรับทีวี</button><button class="btn btn-secondary" id="sg-add">+ ทำป้าย</button><button class="btn btn-primary" id="sg-play" ${on.length ? '' : 'disabled'}>▶️ เล่นเต็มจอ</button></div>
+        </div></section>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:16px;align-items:start">
+          <div><div class="sg-box">${cur ? slideHtml(cur, shop) : '<div style="position:absolute;inset:0;display:grid;place-items:center;background:var(--surface-2);color:var(--text-muted);padding:20px;text-align:center">ใส่แคมเปญที่ลูกค้าได้ หรือกด + ทำป้าย</div>'}</div>
+            ${on.length > 1 ? `<div style="display:flex;gap:8px;align-items:center;margin-top:8px"><button class="btn btn-secondary btn-sm" id="sg-prev" aria-label="ป้ายก่อนหน้า">◀</button><span style="flex:1;text-align:center;font-size:0.82rem;color:var(--text-muted)">ป้ายที่ ${at % on.length + 1} จาก ${on.length}</span><button class="btn btn-secondary btn-sm" id="sg-next" aria-label="ป้ายถัดไป">▶</button></div>` : ''}
           </div>
-          <div class="page-actions">
-            <button class="btn btn-secondary" id="add-screen-btn">+ เพิ่มจอ</button>
-            <button class="btn btn-secondary" id="push-all-btn">📡 Push ทุกจอ</button>
-            <button class="btn btn-primary" id="add-slide-btn">+ สร้าง Slide</button>
-          </div>
-        </div>
-        </section>
-
-        <div class="card" style="padding:12px 14px;margin-bottom:16px;--tone:var(--warning);font-size:0.8rem">
-          ⚠️ <strong>ข้อจำกัดสำคัญ:</strong> หน้านี้แค่บันทึกข้อมูล Slide/Playlist ลง Firestore (collection <code>signage_slides</code>/<code>signage_screens</code>) เท่านั้น — ระบบนี้ไม่มีแอปจอแสดงผลจริง (kiosk/TV client) กด "Push" แล้วจะ<strong>ไม่มีอะไรปรากฏบนจอทันที</strong> ต้องมีอุปกรณ์/แอปแยกต่างหากที่ดึงข้อมูลจาก Firestore ไปแสดงเองจึงจะใช้งานได้จริง
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
-          <!-- Preview -->
-          <div>
-            <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">🎞 Preview ออกอากาศ (Auto-Rotate)</div>
-            <div id="preview-box" style="aspect-ratio:16/9;background:${cur?cur.bg:'#222'};border-radius:var(--radius);display:flex;flex-direction:column;align-items:center;justify-content:center;color:${cur?cur.textColor:'#fff'};padding:20px;text-align:center;transition:background .5s;position:relative;overflow:hidden">
-              ${cur ? `
-                <div style="font-size:0.64rem;opacity:0.6;margin-bottom:8px;letter-spacing:2px">${cur.type.toUpperCase()}</div>
-                <div style="font-size:1.4rem;font-weight:900;margin-bottom:6px">${esc(cur.title)}</div>
-                <div style="font-size:0.82rem;opacity:0.85;margin-bottom:10px">${esc(cur.desc)}</div>
-                ${cur.price ? `<div style="font-size:1.1rem;font-weight:700;background:rgba(255,255,255,0.2);padding:6px 16px;border-radius:20px">${formatCurrency(cur.price)}</div>` : ''}
-                <div style="position:absolute;bottom:8px;display:flex;gap:4px">
-                  ${activeSl.map((_,i)=>`<div style="width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,${i===previewSlide%activeSl.length?'1':'0.4'})"></div>`).join('')}
-                </div>` : '<div style="opacity:0.75">ไม่มี Slide ที่ Active</div>'}
-            </div>
-            <div style="display:flex;gap:6px;margin-top:8px">
-              <button class="btn btn-secondary" id="prev-slide-btn" style="flex:1">◀</button>
-              <button class="btn btn-secondary" id="next-slide-btn" style="flex:1">▶</button>
-            </div>
-          </div>
-
-          <!-- Screens -->
-          <div>
-            <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">📺 จอที่เพิ่มไว้ (${screens.length})</div>
-            <div style="display:flex;flex-direction:column;gap:8px">
-              ${screens.length ? screens.map(sc => `
-                <div class="card" style="padding:12px">
-                  <div style="display:flex;justify-content:space-between;align-items:center">
-                    <div>
-                      <div style="font-weight:700;font-size:0.84rem">${esc(sc.name)}</div>
-                      <div style="font-size:0.7rem;color:var(--text-muted)">${esc(sc.location)} · ${sc.resolution}</div>
-                    </div>
-                    <div style="text-align:right">
-                      <span style="font-size:0.64rem;background:${sc.status==='online'?'var(--success)':'var(--danger)'};color:#fff;padding:2px 8px;border-radius:10px">${sc.status==='online'?'● Online':'○ Offline'}</span>
-                      <div style="font-size:0.64rem;color:var(--text-muted);margin-top:2px">Playlist: ${(sc.playlist||[]).length} slides</div>
-                    </div>
-                  </div>
-                  <button class="btn btn-xs btn-secondary push-sc-btn" data-id="${sc.id}" style="margin-top:8px;font-size:0.72rem">📡 Push Playlist</button>
-                </div>`).join('') : `<div class="empty-state" style="padding:24px"><div class="empty-icon">📺</div><div class="empty-title" style="font-size:0.85rem">ยังไม่มีจอที่เพิ่มไว้</div><div class="empty-desc" style="font-size:0.72rem">กด "+ เพิ่มจอ" เพื่อลงทะเบียนจอใหม่</div></div>`}
-            </div>
-          </div>
-        </div>
-
-        <!-- Slides list -->
-        <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">🎞 Slides (${slides.length})</div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">
-          ${slides.map((s,i) => slideCard(s,i)).join('')}
-        </div>
-      </div>`
-
-    document.getElementById('add-screen-btn')?.addEventListener('click', () => openAddScreenModal())
-    document.getElementById('add-slide-btn')?.addEventListener('click', () => openAddModal())
-    document.getElementById('push-all-btn')?.addEventListener('click', async () => {
-      if (!screens.length) { showToast('ยังไม่มีจอให้ Push — กด "+ เพิ่มจอ" ก่อน', 'warning'); return }
-      // เดิม Push ทั้ง playlist แต่เขียนแค่ slide แรกเก็บลง currentSlide เท่านั้น (ข้อมูลไม่ตรงกับที่อ้างว่า Push
-      // ทั้ง playlist) แก้ให้เก็บ playlist เต็มจริง (array ของ slide id ทั้งหมดที่ active ตามลำดับ) พร้อม
-      // currentSlide ชี้ไปตัวแรกไว้เพื่อความเข้ากันได้กับของเดิม
-      const playlist = activeSl.map(s => s.id)
-      try {
-        await Promise.all(screens.map(s => updateDocData('signage_screens', s.id, { playlist, currentSlide: playlist[0] || null })))
-        showToast(`📡 บันทึก Playlist ${activeSl.length} slides ไปยัง ${screens.length} จอแล้ว (จอต้องดึงข้อมูลนี้ไปแสดงเอง)`, 'success')
-        await loadData()
-      } catch (e) { showToast('Push ไม่สำเร็จ', 'error') }
-    })
-    document.getElementById('prev-slide-btn')?.addEventListener('click', () => { previewSlide = Math.max(0, previewSlide-1); render() })
-    document.getElementById('next-slide-btn')?.addEventListener('click', () => { previewSlide = (previewSlide+1) % Math.max(activeSl.length,1); render() })
-    container.querySelectorAll('.toggle-slide-btn').forEach(b => b.addEventListener('click', async () => {
-      const s = slides.find(x => x.id === b.dataset.id)
-      if (!s) return
-      const active = !s.active
-      try {
-        await updateDocData('signage_slides', s.id, { active })
-        previewSlide = 0
-        showToast(`${active?'✅':'⏸'} "${s.title}" แล้ว`, 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
-    container.querySelectorAll('.del-slide-btn').forEach(b => b.addEventListener('click', async () => {
-      const ok = await confirmDialog({ title: 'ลบ Slide', message: 'ต้องการลบ Slide นี้หรือไม่?', confirmText: 'ลบ', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('signage_slides', b.dataset.id)
-        previewSlide = 0
-        showToast('🗑 ลบ Slide แล้ว', 'success')
-        await loadData()
-      } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
-    }))
-    container.querySelectorAll('.push-sc-btn').forEach(b => b.addEventListener('click', async () => {
-      const sc = screens.find(s => s.id === b.dataset.id)
-      if (!sc) return
-      const playlist = activeSl.map(s => s.id)
-      try {
-        await updateDocData('signage_screens', sc.id, { playlist, currentSlide: playlist[0] || null })
-        showToast(`📡 บันทึก Playlist ${activeSl.length} slides ไปยัง ${sc.name} แล้ว (จอต้องดึงข้อมูลนี้ไปแสดงเอง)`, 'success')
-        await loadData()
-      } catch (e) { showToast('Push ไม่สำเร็จ', 'error') }
-    }))
-  }
-
-  function slideCard(s, i) {
-    return `
-      <div style="border-radius:var(--radius-sm);overflow:hidden;border:2px solid ${s.active?s.bg:'var(--border)'}">
-        <div style="background:${s.bg};color:${s.textColor};padding:12px;aspect-ratio:16/9;display:flex;flex-direction:column;justify-content:center;font-size:0.74rem;text-align:center">
-          <div style="font-weight:700">${esc(s.title)}</div>
-          <div style="font-size:0.66rem;opacity:0.8;margin-top:4px">${esc(s.desc.slice(0,40))}${s.desc.length>40?'...':''}</div>
-        </div>
-        <div style="background:var(--surface-2);padding:8px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-            <span style="font-size:0.64rem;color:var(--text-muted)">${esc(s.duration)}s · ${esc(s.type)}</span>
-            <span style="width:7px;height:7px;border-radius:50%;background:${s.active?'var(--success)':'var(--text-muted)'}"></span>
-          </div>
-          <div style="display:flex;gap:4px">
-            <button class="btn btn-xs btn-secondary toggle-slide-btn" data-id="${s.id}" style="flex:1;font-size:0.66rem">${s.active?'⏸':'▶'}</button>
-            <button class="btn btn-xs btn-secondary del-slide-btn" data-id="${s.id}" style="font-size:0.66rem;color:var(--danger)">✕</button>
+          <div class="card" style="padding:4px 14px">
+            ${rows.map(s => `<div class="sg-item">
+              <div class="sg-box sg-th">${slideHtml(s, { name: '' }, false)}</div>
+              <div style="flex:1 1 140px;min-width:0"><b style="overflow-wrap:anywhere">${esc(s.title || '')}</b>
+                <div style="font-size:0.78rem;color:var(--text-muted);overflow-wrap:anywhere">${[s.auto ? `จากแคมเปญ ${s.kicker}` : 'ป้ายที่ทำเอง', s.ended ? 'หมดเขตแล้ว' : s.foot.split(' · ')[0], `${slideSecs(s)} วินาที`].filter(Boolean).map(esc).join(' · ')}</div></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                ${s.ended ? '' : `<button class="btn btn-sm ${s.active ? 'btn-secondary' : 'btn-primary'}" data-on="${esc(s.id)}">${s.active ? 'ซ่อน' : 'ขึ้นจอ'}</button>`}
+                ${s.auto ? `<button class="btn btn-sm btn-ghost" data-prog>ดูแคมเปญ</button>` : `<button class="btn btn-sm btn-ghost" data-edit="${esc(s.id)}">แก้ไข</button><button class="btn btn-sm btn-ghost" data-del="${esc(s.id)}" style="color:var(--danger)">ลบ</button>`}
+              </div></div>`).join('') || '<div style="padding:24px 0;text-align:center;color:var(--text-muted)">แคมเปญของแบรนด์ โชว์รูม และไฟแนนซ์ที่ใช้อยู่จะขึ้นที่นี่เอง</div>'}
           </div>
         </div>
       </div>`
+    const $ = x => container.querySelector(x), step = n => () => { at = (at + n + on.length) % on.length; render() }
+    $('#sg-play').addEventListener('click', play); $('#sg-add').addEventListener('click', () => form())
+    $('#sg-link').addEventListener('click', () => copyText(location.origin + '/settings/digital-signage?play=1', '🔗 คัดลอกแล้ว เปิดลิงก์นี้ในทีวีที่เข้าสู่ระบบไว้ จอจะเล่นเอง'))
+    $('#sg-prev')?.addEventListener('click', step(-1)); $('#sg-next')?.addEventListener('click', step(1))
+    container.querySelectorAll('[data-prog]').forEach(b => b.addEventListener('click', () => navigate('/crm/programs')))
+    container.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => form(raw.slides.find(s => s.id === b.dataset.edit))))
+    container.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
+      if (!await confirmDialog({ title: 'ลบป้าย', message: 'ลบป้ายนี้ออกจากจอ?', confirmText: 'ลบ', danger: true })) return
+      try { await softDelete('signage_slides', b.dataset.del) } catch { return showToast('ลบไม่สำเร็จ', 'error') }
+      refresh()
+    }))
+    container.querySelectorAll('[data-on]').forEach(b => b.addEventListener('click', async () => {
+      const s = rows.find(x => x.id === b.dataset.on)
+      try {
+        if (s.auto) { const hidden = s.active ? [...raw.hidden, s.programId] : raw.hidden.filter(i => i !== s.programId); await setDocData('service_settings', 'signage', { hidden }); raw.hidden = hidden } else await updateDocData('signage_slides', s.id, { active: !s.active })
+      } catch { return showToast('บันทึกไม่สำเร็จ', 'error') }
+      refresh()
+    }))
   }
 
-  // เดิมหน้านี้ไม่มีทางเพิ่มจอ ("signage_screens") ได้เลยจาก UI — จอที่เห็นมีแต่ข้อมูล demo เท่านั้น
-  // เพิ่มฟอร์มลงทะเบียนจอแบบง่าย (ชื่อ/สถานที่) ให้พอใช้งานได้จริงขั้นต่ำ — สถานะเริ่มต้นเป็น offline เพราะ
-  // ระบบนี้ไม่มีแอปจอแสดงผลจริงที่จะ report สถานะ online กลับมา
-  function openAddScreenModal() {
+  function form(s = null) {
+    let bg = s?.bg || SLIDE_BG[0]
     openModal({
-      title: '+ เพิ่มจอใหม่', size: 'sm',
-      body: `<div style="display:flex;flex-direction:column;gap:10px;font-size:0.8rem">
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อจอ</label>
-          <input class="input" id="sc-name" placeholder="เช่น จอโชว์รูม 1" style="width:100%;margin-top:4px"></div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ตำแหน่ง/สถานที่</label>
-          <input class="input" id="sc-loc" placeholder="เช่น หน้าโชว์รูม สาขาพระราม 9" style="width:100%;margin-top:4px"></div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ความละเอียดจอ</label>
-          <select class="input" id="sc-res" style="width:100%;margin-top:4px">
-            <option value="1920x1080">1920×1080 (Full HD)</option>
-            <option value="3840x2160">3840×2160 (4K)</option>
-            <option value="1280x720">1280×720 (HD)</option>
-          </select></div>
-        <div style="font-size:0.68rem;color:var(--text-muted)">⚠️ นี่เป็นแค่การลงทะเบียนข้อมูลจอใน Firestore — ไม่มีการเชื่อมต่อกับจอจริง ต้องมีอุปกรณ์/แอปแยกต่างหากดึงข้อมูลนี้ไปแสดงเอง</div>
-      </div>`,
-      confirmText: '+ เพิ่มจอ',
+      title: s ? '✏️ แก้ไขป้าย' : '+ ทำป้าย', size: 'sm', confirmText: '💾 บันทึก',
+      body: `<div style="display:grid;gap:12px">
+        ${field('หัวข้อ *', `<input class="input" id="sl-title" value="${esc(s?.title || '')}">`)}
+        ${field('ข้อความ', `<textarea class="input" id="sl-desc" rows="2">${esc(s?.desc || '')}</textarea>`)}
+        ${field('ราคา (ถ้ามี)', `<input class="input" id="sl-price" type="number" inputmode="numeric" min="0" value="${s?.price || ''}">`)}
+        ${field('แสดงถึงวันที่ (ว่าง = ไม่มีกำหนด)', `<input class="input" id="sl-until" type="date" value="${esc(s?.until || '')}">`)}
+        ${field('รูปพื้นหลัง (ลิงก์ https)', `<input class="input" id="sl-img" type="url" value="${esc(s?.image || '')}" placeholder="https://">${STORAGE_ENABLED ? '<label class="btn btn-sm btn-secondary" style="margin-top:6px">📷 เลือกรูปจากเครื่อง<input type="file" accept="image/*" id="sl-file" hidden></label>' : ''}`)}
+        <div><div class="input-label" style="margin-bottom:6px">สีพื้น (เมื่อไม่มีรูป)</div><div style="display:flex;gap:8px;flex-wrap:wrap" role="radiogroup" aria-label="สีพื้น">${SLIDE_BG.map(c => `<button type="button" role="radio" data-bg="${c}" aria-label="สี ${c}" aria-checked="${c === bg}" style="width:36px;height:36px;border-radius:50%;background:${c};border:3px solid ${c === bg ? 'var(--text)' : 'transparent'};cursor:pointer"></button>`).join('')}</div></div>
+        ${field('แสดงนานกี่วินาที', `<input class="input" id="sl-dur" type="number" inputmode="numeric" min="3" max="120" value="${slideSecs(s)}">`)}</div>`,
       async onConfirm() {
-        const name = document.getElementById('sc-name')?.value.trim()
-        if (!name) { showToast('ใส่ชื่อจอ', 'warning'); return false }
-        try {
-          await createDoc('signage_screens', {
-            name,
-            location: document.getElementById('sc-loc')?.value || '',
-            resolution: document.getElementById('sc-res')?.value || '1920x1080',
-            status: 'offline',
-            currentSlide: null,
-            playlist: [],
-          })
-          showToast(`✅ เพิ่มจอ "${name}" แล้ว`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
+        const v = id => document.getElementById(id)?.value.trim() || '', image = v('sl-img')
+        const bad = !v('sl-title') ? 'ใส่หัวข้อ' : image && !/^https:\/\//.test(image) ? 'ลิงก์รูปต้องขึ้นต้นด้วย https://' : ''
+        if (bad) { showToast('❗ ' + bad, 'error'); return false }
+        const row = { title: v('sl-title'), desc: v('sl-desc'), price: Math.max(0, Number(v('sl-price')) || 0), until: v('sl-until'), image, bg, duration: slideSecs({ duration: v('sl-dur') }) }
+        try { s ? await updateDocData('signage_slides', s.id, row) : await createDoc('signage_slides', { ...row, active: true }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        showToast('✅ บันทึกป้ายแล้ว', 'success'); await refresh()
+      },
+    })
+    document.querySelectorAll('[data-bg]').forEach(b => b.addEventListener('click', () => {
+      bg = b.dataset.bg
+      document.querySelectorAll('[data-bg]').forEach(x => { const on = x === b; x.style.borderColor = on ? 'var(--text)' : 'transparent'; x.setAttribute('aria-checked', on) })
+    }))
+    document.getElementById('sl-file')?.addEventListener('change', async e => {
+      const f = e.target.files?.[0]; if (!f) return
+      showToast('⏳ กำลังอัปโหลดรูป')
+      try { const r = await uploadFile(f, 'signage'); if (r.demo) throw new Error('demo'); document.getElementById('sl-img').value = r.url; showToast('✅ ใส่รูปแล้ว กดบันทึก', 'success') } catch { showToast('อัปโหลดรูปไม่ได้ วางลิงก์รูปแทนได้', 'error') }
     })
   }
 
-  function openAddModal() {
-    const BG_OPTS = ['#1565C0','#00897B','#FF8F00','#4A148C','#B71C1C','#1B5E20','#212121','#880E4F']
-    openModal({
-      title: '+ สร้าง Slide ใหม่', size:'sm',
-      body: `<div style="display:flex;flex-direction:column;gap:10px;font-size:0.8rem">
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ประเภท</label>
-          <select class="input" id="sl-type" style="width:100%;margin-top:4px">
-            <option value="promo">Promotion</option><option value="model">Model Showcase</option>
-            <option value="service">Service</option><option value="queue">Queue Display</option>
-          </select></div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">หัวข้อ</label><input class="input" id="sl-title" placeholder="เช่น DEEPAL S07" style="width:100%;margin-top:4px"></div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">คำอธิบาย</label><input class="input" id="sl-desc" placeholder="รายละเอียด..." style="width:100%;margin-top:4px"></div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคา (ถ้ามี)</label><input class="input" id="sl-price" type="number" placeholder="0" style="width:100%;margin-top:4px"></div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">สีพื้นหลัง</label>
-          <div style="display:flex;gap:6px;margin-top:6px">${BG_OPTS.map(c=>`<div class="bg-pick" data-c="${c}" style="width:28px;height:28px;border-radius:50%;background:${c};cursor:pointer;border:3px solid transparent"></div>`).join('')}</div>
-          <input id="sl-bg" type="hidden" value="${BG_OPTS[0]}">
-        </div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">แสดง (วินาที)</label><input class="input" id="sl-dur" type="number" value="8" style="width:80px;margin-top:4px"></div>
-      </div>`,
-      confirmText: 'สร้าง Slide',
-      async onConfirm() {
-        const title = document.getElementById('sl-title')?.value.trim()
-        if (!title) { showToast('ใส่หัวข้อ Slide', 'warning'); return false }
-        try {
-          await createDoc('signage_slides', {
-            type: document.getElementById('sl-type')?.value||'promo',
-            title,
-            desc: document.getElementById('sl-desc')?.value||'',
-            price: parseFloat(document.getElementById('sl-price')?.value||0),
-            bg: document.getElementById('sl-bg')?.value||'#1565C0',
-            textColor:'#fff',
-            duration: parseInt(document.getElementById('sl-dur')?.value||8),
-            active: true
-          })
-          showToast(`✅ สร้าง Slide "${title}" แล้ว`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-    setTimeout(() => {
-      document.querySelectorAll('.bg-pick').forEach(el => el.addEventListener('click', () => {
-        document.querySelectorAll('.bg-pick').forEach(e => e.style.border='3px solid transparent')
-        el.style.border='3px solid var(--primary)'
-        const inp = document.getElementById('sl-bg'); if (inp) inp.value = el.dataset.c
-      }))
-    }, 100)
+  // ── เล่นเต็มจอ ──
+  function play() {
+    if (player) return
+    const el = document.createElement('div')
+    el.className = 'sg-play'; el.dataset.kiosk = ''
+    el.innerHTML = `${CSS}<div id="sg-stage"></div><div class="sg-ctl"><button class="btn btn-secondary" id="sg-full">⛶ เต็มจอ</button><button class="btn btn-secondary" id="sg-x">✕ ออก</button></div>`
+    document.body.appendChild(el)
+    let n = 0, t = 0, hide = 0, lock = null, shown = ''
+    const next = () => {
+      const on = live(), s = on[n % Math.max(on.length, 1)]
+      const html = s ? slideHtml(s, shop) : `<div class="sg-slide" style="--bg:#212121"><div class="sg-in"><div class="sg-t">${esc(shop.name || '')}</div></div></div>`
+      if (html !== shown) { el.querySelector('#sg-stage').innerHTML = html; shown = html }
+      n++; clearTimeout(t); t = setTimeout(next, slideSecs(s) * 1000)
+    }
+    const poll = setInterval(load, RELOAD_MS)
+    const stopWatch = watchDocs('signage_slides', [], 'title', 'asc', 200, rows => { raw.slides = rows })
+    const wake = () => { try { navigator.wakeLock?.request('screen').then(l => { lock = l }).catch(() => {}) } catch { /* จอดับตามเครื่องตั้งไว้ */ } }
+    const seen = () => { if (document.visibilityState === 'visible') wake() }
+    const full = () => el.requestFullscreen?.().catch?.(() => {})
+    const show = () => { el.classList.add('show'); clearTimeout(hide); hide = setTimeout(() => el.classList.remove('show'), 4000) }
+    const key = e => { if (e.key === 'Escape') close(); else if (e.key === 'ArrowRight') next(); else show() }
+    function close() {
+      clearTimeout(t); clearTimeout(hide); clearInterval(poll); stopWatch?.(); lock?.release?.().catch?.(() => {})
+      document.removeEventListener('keydown', key); document.removeEventListener('visibilitychange', seen)
+      if (document.fullscreenElement) document.exitFullscreen?.().catch?.(() => {})
+      el.remove(); player = null; if (alive()) render()
+    }
+    player = { close }
+    document.addEventListener('keydown', key); document.addEventListener('visibilitychange', seen)
+    ;['mousemove', 'touchstart'].forEach(ev => el.addEventListener(ev, show, { passive: true }))
+    el.querySelector('#sg-x').addEventListener('click', close); el.querySelector('#sg-full').addEventListener('click', full)
+    wake(); full(); show(); next()
   }
-
-  await loadData()
+  await load()
+  if (!alive()) return
+  render()
+  if (new URLSearchParams(location.search).get('play') === '1') play()
+  return () => player?.close()
 }

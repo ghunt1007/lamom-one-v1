@@ -3,6 +3,7 @@
  * แชตรวม (LINE OA + Messenger + IG) · โพสต์ลงเพจ/IG · โฆษณา Meta · บัญชีของทีม/โชว์รูม/เซลส์ · วิธีเชื่อม
  * token ทุกตัวอยู่ฝั่งเซิร์ฟเวอร์ (workers/social.js) — หน้านี้ไม่เห็นและไม่เก็บ token เลย
  */
+import { unfilled } from '../../utils/smsText.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { publicOrigin } from '../../utils/publicLinks.js'
 import './channels.css'
@@ -234,7 +235,8 @@ export default async function SocialChannelsPage(container) {
         <textarea class="input" id="ch-text" rows="2" placeholder="พิมพ์ตอบลูกค้า…">${esc(replyDraft)}</textarea>
         <div class="ch-reply-bar">
           <small>${hint}</small>
-          <span><button type="button" class="btn btn-secondary btn-sm" id="ch-ai">✨ AI ร่างคำตอบ</button>
+          <span><button type="button" class="btn btn-secondary btn-sm" id="ch-tpl">📋 ข้อความสำเร็จรูป</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="ch-ai">✨ AI ร่างคำตอบ</button>
           <button type="button" class="btn btn-primary btn-sm" id="ch-send">📤 ส่ง</button></span>
         </div>
       </div>`
@@ -286,6 +288,8 @@ export default async function SocialChannelsPage(container) {
     const i = findItem(openKey); const ta = $('#ch-text'); const btn = $('#ch-send')
     const text = ta?.value.trim()
     if (!i || !text) { ta?.focus(); return }
+    const blank = unfilled(text)
+    if (blank.length) { showToast(`❗ เติม ${blank.join(' ')} ก่อนส่ง`, 'error'); ta.focus(); return }
     btn.disabled = true; btn.textContent = '⏳ กำลังส่ง…'
     try {
       if (i.kind === 'line') await lineReply(i.id, text)
@@ -669,6 +673,11 @@ export default async function SocialChannelsPage(container) {
     if (t.closest('#au-test')) { autoTab.test(container); return }
     if (t.closest('#au-fill')) { autoTab.fill(container); return }
     if (t.closest('#ch-ai')) { aiDraft(); return }
+    if (t.closest('#ch-tpl')) {
+      const i = findItem(openKey)
+      import('../../utils/quickReply.js').then(m => m.openQuickReply({ name: linked.get(i?.id)?.firstName || i?.name, onPick: text => { const ta = $('#ch-text'); if (ta) { ta.value = [ta.value.trim(), text].filter(Boolean).join('\n'); replyDraft = ta.value; ta.focus() } } }))
+      return
+    }
     if (t.closest('#ch-lead')) { toLead(); return }
     if (t.closest('#ch-cust')) { const c = linked.get(findItem(openKey)?.id); if (c) navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`); return }
     if (t.closest('#ch-reload-meta')) { metaLoaded = false; loadMeta(); return }
