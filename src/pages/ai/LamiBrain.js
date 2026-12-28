@@ -142,7 +142,7 @@ export default async function LamiBrainPage(container) {
     try {
       const [leadsRaw, vehicleModelsRaw, jobCards, complaintsList, salesRows, debts, csat, staff, vehicles] = await Promise.all([
         listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
-        listDocs('vehicle_models', [], 'brand', 'asc', 200).catch(() => []),
+        listDocs('vehicle_models', [], 'brand', 'asc', 1000).catch(() => []),
         listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
         listDocs('complaints', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
         getSoldData().catch(() => []),

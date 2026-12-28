@@ -33,7 +33,7 @@ export default async function ServiceReminderPage(container) {
 
   async function loadData() {
     loading = true
-    try { reminders = (await listDocs('service_reminders', [], 'dueDate', 'asc', 500)).filter(r => !r.deleted) } catch (e) { reminders = [] }
+    try { reminders = (await listDocs('service_reminders', [], 'dueDate', 'desc', 5000)).filter(r => !r.deleted) } catch (e) { reminders = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

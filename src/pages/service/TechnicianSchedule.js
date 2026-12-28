@@ -1,272 +1,86 @@
 /**
- * Technician Schedule — ตารางงานช่าง
+ * ตารางงานช่าง — ใครทำคันไหนอยู่ ใครว่าง ใครหยุด และงานไหนยังไม่มีคนรับ
  * Route: /service/technicians
  */
-import { formatDate, todayBangkok } from '../../utils/format.js'
+import { formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, setDocData, updateDocData, seedDemoData } from '../../core/db.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { listLive, updateDocData } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
+import { navigate } from '../../core/router.js'
+import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { carOf } from '../../utils/carLabel.js'
+import { SHIFTS } from '../../utils/workHours.js'
+import { JOB_OPEN_STATUS } from '../../utils/apptFacts.js'
+import { techBoard } from '../../utils/techBoard.js'
 
-const TECH_SKILLS = {
-  general: { label: 'ทั่วไป', color: 'secondary', icon: '🔧' },
-  ev:      { label: 'EV Specialist', color: 'success', icon: '⚡' },
-  body:    { label: 'ตัวถัง', color: 'warning', icon: '🔨' },
-  aircon:  { label: 'แอร์', color: 'primary', icon: '❄️' },
-  electric:{ label: 'ไฟฟ้า', color: 'warning', icon: '💡' },
-}
-
-const SHIFT_COLORS = {
-  morning: '#3b82f6',
-  afternoon: '#f59e0b',
-  leave: '#94a3b8',
-}
-const SHIFT_LABELS = { morning: 'เช้า', afternoon: 'บ่าย', leave: 'ลา' }
-
-// เวรช่างจริง ผูกกับ technicianId จริงต่อสัปดาห์ (collection 'tech_shifts', docId = `${technicianId}_${weekStart}`)
-// แทนที่ SCHEDULE คงที่แบบเดิมที่ผูกกับ id ตัวอย่าง T001-T005 ล้วนๆ (ดู audit finding #18 — แก้แล้วรอบนี้)
-const WEEK_DAYS = ['จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส', 'อา']
-
-export function mondayOf(dateStr) {
-  const [y, m, d] = dateStr.split('-').map(Number)
-  const dt = new Date(Date.UTC(y, m - 1, d))
-  const dow = dt.getUTCDay() // 0=อา
-  const diffToMonday = dow === 0 ? -6 : 1 - dow
-  dt.setUTCDate(dt.getUTCDate() + diffToMonday)
-  return dt.toISOString().slice(0, 10)
-}
-export function addDaysStr(dateStr, n) {
-  const [y, m, d] = dateStr.split('-').map(Number)
-  const dt = new Date(Date.UTC(y, m - 1, d + n))
-  return dt.toISOString().slice(0, 10)
-}
-export function weekDatesOf(weekStart) {
-  return Array.from({ length: 7 }, (_, i) => addDaysStr(weekStart, i))
-}
+const COL = { job: 'job_cards', appt: 'service_appointments' }, FIELD = { job: 'techName', appt: 'tech' }
 
 export default async function TechnicianSchedulePage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
+  const myGen = container.__routerGen, today = todayBangkok()
+  let day = today, d = null, failed = false
 
-  let techs = []
-  let shiftDocs = []
-  let skillFilter = 'all'
-  let selectedWeekStart = mondayOf(todayBangkok())
-  let loading = true
-
-  async function loadData() {
-    loading = true
+  async function load() {
+    const f = companyScopeFilters(), soft = p => p.catch(() => [])
     try {
-      // ดึงเวรทั้งหมดมาแล้วกรองฝั่ง JS แทน where+orderBy คนละฟิลด์ (กันปัญหา composite index เหมือนที่เจอมาก่อนหน้านี้)
-      const [t, s] = await Promise.all([
-        listDocs('technician_schedule', [], 'name', 'asc', 200),
-        listDocs('tech_shifts', [], 'weekStart', 'desc', 500),
-      ])
-      // (v1.0.1348) jobsToday เดิมบวกสะสมไม่เคยรีเซ็ต "งานวันนี้" จึงโตทุกวัน — นับเฉพาะเมื่อ jobsDate เป็นวันนี้
-      const todayStr = todayBangkok()
-      techs = t.map(x => ({ ...x, jobsToday: x.jobsDate === todayStr ? (Number(x.jobsToday) || 0) : 0 }))
-      shiftDocs = s
-    } catch (e) { techs = []; shiftDocs = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
+      const [jobs, appts, staff, shifts, leaves, holidays] = await Promise.all([listLive('job_cards', f, 'createdAt', 'desc', 2000), listLive('service_appointments', [...f, ['date', '>=', today]], 'date', 'asc', 1000),
+        soft(listLive('staff', f, 'firstName', 'asc', 500)), soft(listLive('shift_schedules', [...f, ['date', '>=', today]], 'date', 'asc', 3000)), soft(listLive('leave_requests', f, 'createdAt', 'desc', 500)), soft(listLive('holidays', [], 'date', 'asc', 500))])
+      d = { jobs, appts, staff, shifts, leaves, holidays }; failed = false
+    } catch { failed = true }
+    if (container.__routerGen === myGen) render()
   }
 
-  function shiftsFor(techId) {
-    const doc = shiftDocs.find(s => !s.deleted && s.technicianId === techId && s.weekStart === selectedWeekStart)
-    return doc?.days || ['', '', '', '', '', '', '']
-  }
+  const age = j => { const n = Math.floor((Date.now() - new Date(j.createdAt?.toDate?.() || j.createdAt).getTime()) / 864e5); return n > 0 ? `เปิดมา ${n} วัน` : n === 0 ? 'เปิดวันนี้' : '' }
+  const line = (kind, x) => `<button type="button" class="tb-row" data-kind="${kind}" data-id="${escHtml(x.id)}" style="display:flex;width:100%;justify-content:space-between;gap:10px;align-items:center;text-align:left;padding:9px 0;border:0;border-bottom:1px solid var(--border);background:none;color:inherit;font:inherit;cursor:pointer">
+      <span style="min-width:0;overflow-wrap:anywhere;font-size:0.84rem"><b>${kind === 'appt' ? `🕘 ${escHtml(x.time || 'ไม่ระบุเวลา')} ` : ''}${escHtml([x.plate, carOf(x)].filter(v => v && v !== '-').join(' · ') || x.custName || x.jobNo || 'ไม่ระบุรถ')}</b>
+        <br><span style="font-size:0.76rem;color:var(--text-muted)">${escHtml(kind === 'appt' ? [x.type, x.custName].filter(Boolean).join(' · ') : [x.desc || x.jobNo, age(x)].filter(Boolean).join(' · '))}</span></span>
+      <span class="badge" style="flex:none;font-size:0.7rem">${kind === 'appt' ? '📅 นัด' : JOB_OPEN_STATUS[x.status] || escHtml(x.status || '')}</span></button>`
+  const lines = p => [...p.appts.map(a => line('appt', a)), ...p.jobs.map(j => line('job', j))].join('')
 
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const list = techs.filter(t =>
-      skillFilter === 'all' || (t.skills || []).includes(skillFilter)
-    )
-    const todayIdx = weekDatesOf(selectedWeekStart).indexOf(todayBangkok())
-    const onDuty = techs.filter(t => todayIdx >= 0 && shiftsFor(t.id)[todayIdx] && shiftsFor(t.id)[todayIdx] !== 'leave').length
-    const totalJobs = techs.reduce((a, t) => a + t.jobsToday, 0)
-    const avgEff = techs.length ? Math.round(techs.reduce((a, t) => a + t.efficiency, 0) / techs.length) : 0
-    const weekDates = weekDatesOf(selectedWeekStart)
-    const isThisWeek = selectedWeekStart === mondayOf(todayBangkok())
-
+  function render() {
+    if (failed) { container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">โหลดข้อมูลไม่สำเร็จ ลองเปิดหน้านี้ใหม่</div></div></div>'; return }
+    const b = techBoard({ ...d, day }), wait = b.none.jobs.length + b.none.appts.length
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">👷 Technician Schedule</div>
-            <div class="page-subtitle">ตารางงานช่าง — บริหารกำลังคนศูนย์บริการ</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="assign-job-btn">+ มอบหมายงาน</button>
-          </div>
-        </div>
-        </section>
-
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">👷 ตารางงานช่าง</div><div class="page-subtitle">ใครทำคันไหน ใครว่าง ใครหยุด แตะงานเพื่อมอบหรือเปลี่ยนช่าง</div></div>
+          <div class="page-actions"><button class="btn btn-secondary" id="tb-shift">🗓 จัดเวร</button><button class="btn btn-primary" id="tb-jobs">🗂 ใบสั่งซ่อม</button></div>
+        </div></section>
+        <div class="chip-scroll" style="display:flex;gap:6px;overflow-x:auto;margin-bottom:14px">${Array.from({ length: 7 }, (_, i) => addDaysBangkok(i)).map((x, i) => `<button class="btn btn-sm ${x === day ? 'btn-primary' : 'btn-secondary'} tb-day" data-d="${x}" style="flex:none">${i === 0 ? 'วันนี้' : i === 1 ? 'พรุ่งนี้' : formatDate(x).slice(0, 5)}</button>`).join('')}</div>
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('👷 ช่างทั้งหมด', techs.length + ' คน', 'primary')}
-          ${kpi('✅ อยู่ปฏิบัติงาน', onDuty + ' คน', 'success')}
-          ${kpi('🔧 งานวันนี้', totalJobs + ' งาน', 'warning')}
-          ${kpi('📊 ประสิทธิภาพ', avgEff + '%', avgEff >= 85 ? 'success' : 'warning')}
+          ${kpi('👷 มาทำงาน', b.working.length + ' คน', 'primary')}
+          ${kpi('🙋 ว่างรับงานได้', b.free.length + ' คน', b.free.length ? 'success' : 'secondary')}
+          ${kpi('🔧 งานที่ยังไม่เสร็จ', b.none.jobs.length + b.list.reduce((a, p) => a + p.jobs.length, 0) + ' งาน', 'warning')}
+          ${kpi('❗ ยังไม่มีช่างรับ', wait + ' งาน', wait ? 'danger' : 'success')}
         </div>
-
-        <!-- Skill filter -->
-        <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
-          <button class="btn btn-xs ${skillFilter==='all'?'btn-primary':'btn-secondary'} skill-btn" data-s="all">ทั้งหมด</button>
-          ${Object.entries(TECH_SKILLS).map(([k,v]) => `<button class="btn btn-xs ${skillFilter===k?'btn-'+v.color:'btn-secondary'} skill-btn" data-s="${k}">${v.icon} ${v.label}</button>`).join('')}
-        </div>
-
-        <!-- Weekly schedule grid -->
-        <div class="card" style="overflow:hidden;margin-bottom:14px">
-          <div style="padding:10px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted)">📅 ตารางเวร ${formatDate(selectedWeekStart)} — ${formatDate(weekDates[6])}</div>
-            <div style="display:flex;gap:4px">
-              <button class="btn btn-xs btn-secondary" id="wk-prev">◀ สัปดาห์ก่อน</button>
-              <button class="btn btn-xs ${isThisWeek?'btn-primary':'btn-secondary'}" id="wk-this">สัปดาห์นี้</button>
-              <button class="btn btn-xs btn-secondary" id="wk-next">สัปดาห์ถัดไป ▶</button>
-            </div>
-          </div>
-          <div style="overflow-x:auto">
-            <table style="width:100%;border-collapse:collapse;min-width:600px">
-              <thead>
-                <tr style="border-bottom:1px solid var(--border);font-size:0.75rem;color:var(--text-muted)">
-                  <th style="padding:8px 14px;text-align:left">ช่าง</th>
-                  ${WEEK_DAYS.map((d, i) => `<th style="padding:8px 10px;text-align:center">${d}<br><span style="font-size:0.62rem;font-weight:400">${weekDates[i].slice(8,10)}/${weekDates[i].slice(5,7)}</span></th>`).join('')}
-                </tr>
-              </thead>
-              <tbody>
-                ${list.map(t => {
-                  const sched = shiftsFor(t.id)
-                  return `<tr style="border-bottom:1px solid var(--border)">
-                    <td style="padding:8px 14px">
-                      <div style="font-weight:600;font-size:0.83rem">${__escA(t.name)}</div>
-                      <div style="font-size:0.68rem;color:var(--text-muted)">${__escA(t.level)} · Eff ${t.efficiency}%</div>
-                    </td>
-                    ${sched.map((s, i) => {
-                      const label = SHIFT_LABELS[s] || '—'
-                      const bg = SHIFT_COLORS[s] || 'var(--border)'
-                      const color = SHIFT_COLORS[s] || 'var(--text-muted)'
-                      return `<td style="padding:8px 6px;text-align:center">
-                        <button class="btn shift-cell" data-tech="${t.id}" data-day="${i}" style="background:${SHIFT_COLORS[s]?bg+'22':'var(--surface-2)'};color:${color};border:none;border-radius:3px;padding:3px 8px;font-size:0.68rem;font-weight:700;cursor:pointer;min-width:44px">${label}</button>
-                      </td>`
-                    }).join('')}
-                  </tr>`
-                }).join('')}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Technician cards -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px">
-          ${list.map(t => {
-            const eff = t.efficiency
-            const effColor = eff >= 90 ? 'var(--success)' : eff >= 75 ? 'var(--warning)' : 'var(--danger)'
-            return `<div class="card" style="padding:14px">
-              <div style="display:flex;justify-content:space-between;margin-bottom:10px">
-                <div>
-                  <div style="font-weight:700;font-size:0.88rem">${__escA(t.name)}</div>
-                  <div style="font-size:0.7rem;color:var(--text-muted)">${__escA(t.level)}</div>
-                </div>
-                <div style="font-size:1.3rem;font-weight:900;color:${effColor}">${eff}%</div>
-              </div>
-              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px">
-                ${(t.skills || []).map(s => {
-                  const sk = TECH_SKILLS[s]
-                  return `<span class="badge badge-${sk?.color ?? 'secondary'}" style="font-size:0.6rem">${sk?.icon ?? ''} ${sk?.label ?? '-'}</span>`
-                }).join('')}
-              </div>
-              <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted)">
-                <span>🔧 งานวันนี้</span><strong>${t.jobsToday} งาน</strong>
-              </div>
-              <div style="margin-top:6px;background:var(--surface-2);border-radius:3px;height:6px">
-                <div style="width:${eff}%;background:${effColor};height:6px;border-radius:3px"></div>
-              </div>
-              <button class="btn btn-xs btn-secondary assign-btn" data-id="${t.id}" style="margin-top:10px;width:100%">+ มอบงาน</button>
-            </div>`
-          }).join('')}
-        </div>
-      </div>
-    `
-
-    container.querySelectorAll('.skill-btn').forEach(b => b.addEventListener('click', () => { skillFilter = b.dataset.s; renderPage() }))
-    document.getElementById('assign-job-btn')?.addEventListener('click', () => openAssignModal())
-    container.querySelectorAll('.assign-btn').forEach(b => b.addEventListener('click', () => {
-      const t = techs.find(x => x.id === b.dataset.id); if (t) openAssignModal(t)
-    }))
-    document.getElementById('wk-prev')?.addEventListener('click', () => { selectedWeekStart = addDaysStr(selectedWeekStart, -7); renderPage() })
-    document.getElementById('wk-this')?.addEventListener('click', () => { selectedWeekStart = mondayOf(todayBangkok()); renderPage() })
-    document.getElementById('wk-next')?.addEventListener('click', () => { selectedWeekStart = addDaysStr(selectedWeekStart, 7); renderPage() })
-    container.querySelectorAll('.shift-cell').forEach(b => b.addEventListener('click', () => openShiftModal(b.dataset.tech, +b.dataset.day)))
+        ${wait ? `<div class="card" style="padding:14px 16px;margin-bottom:14px;--tone:var(--danger)"><b>❗ ยังไม่มีช่างรับ ${wait} งาน</b>${lines(b.none)}</div>` : ''}
+        ${b.covered.length ? `<div class="card" style="padding:12px 16px;margin-bottom:14px;font-size:0.85rem;--tone:var(--warning)">⚠️ ${day === today ? 'วันนี้' : formatDate(day)} หยุดแต่มีงานค้าง: ${b.covered.map(p => escHtml(p.name)).join(', ')} แตะงานเพื่อเปลี่ยนช่าง</div>` : ''}
+        ${b.list.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px;align-items:start">${b.list.map(p => {
+          const s = p.shift === 'leave' ? { icon: '🏖', label: 'ลา' } : SHIFTS[p.shift], n = p.jobs.length + p.appts.length
+          return `<div class="card" style="padding:14px 16px"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><b>${escHtml(p.name)}</b><div style="font-size:0.76rem;color:var(--text-muted)">${escHtml(p.position || (p.shift ? '' : 'ไม่อยู่ในทะเบียนพนักงาน'))}</div></div>
+            <span style="font-size:0.78rem;white-space:nowrap;color:var(--${p.away ? 'text-muted' : 'text-2'})">${s ? `${s.icon} ${s.label}` : ''}</span></div>${n ? lines(p) : `<div style="font-size:0.82rem;color:var(--${p.away ? 'text-muted' : 'success'});margin-top:8px">${p.away ? 'ไม่มีงานค้าง' : 'ว่าง รับงานได้'}</div>`}</div>` }).join('')}</div>`
+          : '<div class="empty-state"><div class="empty-icon">👷</div><div class="empty-title">ยังไม่มีรายชื่อช่าง</div><div class="empty-desc">เพิ่มพนักงานฝ่ายบริการที่หน้าพนักงาน ชื่อจะขึ้นที่นี่เอง</div></div>'}
+      </div>`
+    container.querySelector('#tb-shift').addEventListener('click', () => navigate('/hr/shift'))
+    container.querySelector('#tb-jobs').addEventListener('click', () => navigate('/service/jobs'))
+    container.querySelectorAll('.tb-day').forEach(x => x.addEventListener('click', () => { day = x.dataset.d; render() }))
+    container.querySelectorAll('.tb-row').forEach(x => x.addEventListener('click', () => assign(x.dataset.kind, (x.dataset.kind === 'job' ? d.jobs : d.appts).find(r => r.id === x.dataset.id), b)))
   }
 
-  function openShiftModal(techId, dayIdx) {
-    const t = techs.find(x => x.id === techId)
-    if (!t) return
-    const current = shiftsFor(techId)[dayIdx]
-    const dayDate = weekDatesOf(selectedWeekStart)[dayIdx]
+  function assign(kind, x, b) {
+    const now = String(x[FIELD[kind]] || '').trim(), n = p => p.jobs.length + p.appts.length
+    const pick = [...b.list].sort((p, q) => p.away - q.away || n(p) - n(q))
     openModal({
-      title: `🗓️ เวร ${__escA(t.name)} — วัน${WEEK_DAYS[dayIdx]} (${formatDate(dayDate)})`,
-      size: 'sm',
-      body: `
-        <div class="input-group"><label class="input-label">ประเภทเวร</label>
-          <select class="input" id="sh-type">
-            <option value="" ${!current?'selected':''}>— ไม่มีเวร —</option>
-            <option value="morning" ${current==='morning'?'selected':''}>เช้า</option>
-            <option value="afternoon" ${current==='afternoon'?'selected':''}>บ่าย</option>
-            <option value="leave" ${current==='leave'?'selected':''}>ลา</option>
-          </select>
-        </div>
-      `,
-      async onConfirm() {
-        const val = document.getElementById('sh-type')?.value || ''
-        try {
-          const days = [...shiftsFor(techId)]
-          days[dayIdx] = val
-          await setDocData('tech_shifts', `${techId}_${selectedWeekStart}`, { technicianId: techId, weekStart: selectedWeekStart, days })
-          showToast('✅ บันทึกเวรแล้ว', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
+      title: `👷 ${now ? 'เปลี่ยนช่าง' : 'มอบช่าง'}`, size: 'sm', confirmText: '✅ บันทึก',
+      body: `<div style="display:grid;gap:12px"><div><b>${escHtml([x.plate, carOf(x)].filter(v => v && v !== '-').join(' · ') || x.custName || '')}</b><div style="font-size:0.82rem;color:var(--text-muted)">${escHtml(kind === 'job' ? x.desc || x.jobNo || '' : `${formatDate(x.date)} ${x.time || ''} ${x.type || ''}`)}</div></div>
+        <div class="input-group" style="margin:0"><label class="input-label" for="tb-who">ช่าง (คนงานน้อยอยู่บน)</label><select class="input" id="tb-who"><option value="">ยังไม่มอบ</option>${pick.map(p => `<option value="${escHtml(p.name)}" ${(p.jobs.includes(x) || p.appts.includes(x)) ? 'selected' : ''}>${escHtml(p.name)} · ${p.away ? 'หยุด' : n(p) ? `${n(p)} งาน` : 'ว่าง'}</option>`).join('')}</select></div></div>`,
+      onConfirm: async () => {
+        try { await updateDocData(COL[kind], x.id, { [FIELD[kind]]: document.getElementById('tb-who').value }); showToast('✅ บันทึกช่างแล้ว', 'success'); await load() } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+      },
     })
   }
 
-  function openAssignModal(tech = null) {
-    openModal({
-      title: '+ มอบหมายงาน',
-      size: 'sm',
-      body: `
-        <div style="display:grid;gap:10px">
-          <div class="input-group"><label class="input-label">ช่าง</label>
-            <select class="input" id="as-tech">${techs.map(t=>`<option value="${__escA(t.id)}" ${tech?.id===t.id?'selected':''}>${__escA(t.name)} (${t.jobsToday} งาน)</option>`).join('')}</select>
-          </div>
-          <div class="input-group"><label class="input-label">ประเภทงาน</label>
-            <select class="input" id="as-type">
-              <option>ตรวจเช็คระยะ</option><option>ซ่อมทั่วไป</option>
-              <option>EV Diagnostic</option><option>ซ่อมแอร์</option><option>ซ่อมไฟฟ้า</option>
-            </select>
-          </div>
-          <div class="input-group"><label class="input-label">ทะเบียนรถ</label><input class="input" id="as-plate" placeholder="1กข-1234"></div>
-        </div>
-      `,
-      async onConfirm() {
-        const techId = document.getElementById('as-tech')?.value
-        const t = techs.find(x => x.id === techId)
-        if (!t) { showToast('❗ กรุณาเลือกช่าง (ยังไม่มีรายชื่อช่าง ให้เพิ่มพนักงานฝ่ายบริการก่อน)', 'error'); return false }
-        const jobType = document.getElementById('as-type')?.value || ''
-        const plate = document.getElementById('as-plate')?.value.trim() || ''
-        try {
-          await updateDocData('technician_schedule', t.id, { jobsToday: t.jobsToday + 1, jobsDate: todayBangkok(), lastAssignedType: jobType, lastAssignedPlate: plate })
-          showToast(`✅ มอบงานให้ ${t.name} แล้ว`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  await loadData()
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  await load()
 }
-

@@ -20,6 +20,7 @@ import { openTrash } from '../../utils/trash.js'
 import { callLink } from '../../utils/callLink.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { holdText } from '../../utils/carHold.js'
 
 // ── ป้องกันขายซ้ำ (double-selling) ──────────────────────────────────────────────
 // ระบบนี้มี 3 จุดที่ "ล็อค/จอง" รถแยกกันไม่ sync กันเลย: ReserveLock.js เขียนลง collection 'reservations',
@@ -30,16 +31,17 @@ import { escHtml } from '../../utils/escape.js'
 // (stockId มีอยู่ในสคีมาแต่ไม่เคยถูกเซ็ตจากหน้าไหนเลย) จึงเช็คได้แค่แบบ best-effort ด้วยรุ่น+สี ไม่ใช่ VIN ตรงๆ
 async function checkActiveLocks(v) {
   const conflicts = []
+  if (v.hold?.customer && (!v.hold.until || v.hold.until >= todayBangkok())) conflicts.push(`${holdText(v.hold)} (ปล่อยได้ที่หน้ากันรถให้ลูกค้า)`)
   try {
     const locks = await listDocs('reservations', [], 'lockedAt', 'desc', 300)
     locks.filter(l => l.vin && v.vin && l.vin === v.vin && (l.status === 'reserved' || l.status === 'locked'))
-      .forEach(l => conflicts.push(`🔐 ล็อคสต็อก (ReserveLock): ${l.customer || '-'} (${l.status === 'locked' ? 'ล็อคชั่วคราว' : 'จองแล้ว'})`))
+      .forEach(l => conflicts.push(`🔐 ล็อกในรายการเดิม: ${l.customer || '-'} (${l.status === 'locked' ? 'ล็อคชั่วคราว' : 'จองแล้ว'})`))
   } catch (e) {}
   try {
     const resv = await listDocs('vehicle_reservations', [], 'created', 'desc', 300)
     resv.filter(r => ['active', 'deposit', 'confirmed'].includes(r.status) &&
       ((r.stockId && r.stockId === v.id) || (r.model && v.model && r.model.toLowerCase().includes(String(v.model).toLowerCase()) && r.color === v.color)))
-      .forEach(r => conflicts.push(`📋 จองคิว (VehicleReservation): ${r.customer || '-'} (${r.status})`))
+      .forEach(r => conflicts.push(`📋 จองคิว: ${r.customer || '-'} (${r.status})`))
   } catch (e) {}
   return conflicts
 }
@@ -273,7 +275,7 @@ export default async function StockPage(container) {
         <td style="text-align:center">${v.year || '-'}</td>
         <td style="color:var(--accent);font-weight:600">${formatCurrency(v.price)}</td>
         <td style="color:${!v.price || !v.cost ? 'var(--text-muted)' : margin > 0 ? 'var(--success)' : 'var(--danger)'};font-size:0.85rem">${v.price && v.cost ? `${margin > 0 ? '+' : ''}${formatCurrency(margin)}` : '-'}</td>
-        <td><span class="badge badge-${st.badge}">${st.label}</span>${(v.vin && bookingByVin[v.vin]) ? `<div style="font-size:0.66rem;color:var(--warning);margin-top:2px" title="${escHtml(bookingByVin[v.vin].custName)}">🔗 จอง: ${escHtml(bookingByVin[v.vin].status)}</div>` : ''}</td>
+        <td><span class="badge badge-${st.badge}">${st.label}</span>${(v.vin && bookingByVin[v.vin]) ? `<div style="font-size:0.66rem;color:var(--warning);margin-top:2px" title="${escHtml(bookingByVin[v.vin].custName)}">🔗 จอง: ${escHtml(bookingByVin[v.vin].status)}</div>` : v.hold?.customer ? `<div style="font-size:0.66rem;color:var(--warning);margin-top:2px">${escHtml(holdText(v.hold))}</div>` : ''}</td>
         <td style="font-size:0.8rem;color:var(--text-2)">${escHtml(v.location || '-')}</td>
         <td style="font-size:0.78rem;color:var(--text-muted)">${formatDate(v.arrivedAt)}</td>
         <td>
@@ -586,7 +588,7 @@ export default async function StockPage(container) {
         }
         // (v1.0.1315) รถที่สร้างจากใบสั่ง (กำลังขนส่ง) ตั้งวันรับรถเป็นวันสั่ง — พอรถมาถึงจริง (ออกจากสถานะขนส่ง)
         // ใช้วันนี้เป็นวันรับรถ อายุสต็อก/ดอกเบี้ยฟลอร์แพลนจะนับจากวันที่รถอยู่ที่โชว์รูมจริง
-        const patch = { status: btn.dataset.st }
+        const patch = { status: btn.dataset.st, ...(v.hold && ['available', 'sold'].includes(btn.dataset.st) ? { hold: null } : {}) }
         if (v.status === 'transit' && btn.dataset.st !== 'transit' && btn.dataset.st !== 'sold') patch.arrivedAt = todayBangkok()
         await updateDocData('vehicles', v.id, patch)
         Object.assign(v, patch); showToast(`เปลี่ยนสถานะเป็น ${STATUS[btn.dataset.st]?.label ?? '-'}`, 'success')

@@ -2,7 +2,7 @@
  * Department Operations Dashboard — KPI + จุดคอขวดแต่ละแผนก
  * Route: /analytics/dept-ops
  */
-import { listDocs } from '../../core/db.js'
+import { listLive } from '../../core/db.js'
 import { formatCurrency, timeAgo, todayBangkok, toDate } from '../../utils/format.js'
 import { navigate } from '../../core/router.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
@@ -36,9 +36,9 @@ export default async function DeptOperationsDashboardPage(container) {
 
   try {
     const [t, b, j] = await Promise.all([
-      listDocs('tasks', companyScopeFilters(), 'dueDate', 'asc', 500).catch(() => []),
-      listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []),
-      listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []),
+      listLive('tasks', companyScopeFilters(), 'dueDate', 'desc', 3000).catch(() => []),
+      listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => []),
+      listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
     ])
     // softDelete() ไม่ได้ลบเอกสารจริง แค่ตั้ง deleted:true — กรองออกกันงาน/ใบจองที่ลบไปแล้วโผล่เป็นจุดคอขวดอีก
     tasks = t.filter(r => !r.deleted); bookings = b.filter(r => !r.deleted); jobs = j.filter(r => !r.deleted)
@@ -57,7 +57,7 @@ export default async function DeptOperationsDashboardPage(container) {
   }
 
   // จุดคอขวดจริงจากข้อมูลจริง — ฝ่ายขาย: booking ค้างสถานะเดิมนาน, บริการ: job card รออะไหล่/วินิจฉัยนาน
-  const stuckBookings = bookings.filter(b => STUCK_BOOKING_STATUSES.includes(b.status) && daysSince(b.createdAt) >= STUCK_DAYS_THRESHOLD)
+  const stuckBookings = bookings.filter(b => STUCK_BOOKING_STATUSES.includes(b.status) && daysSince(b.bookingDate || b.createdAt) >= STUCK_DAYS_THRESHOLD)
   const stuckJobs = jobs.filter(j => STUCK_JOB_STATUSES.includes(j.status) && daysSince(j.createdAt) >= STUCK_DAYS_THRESHOLD)
 
   function render() {
@@ -82,7 +82,7 @@ export default async function DeptOperationsDashboardPage(container) {
           ${stuckBookings.length ? stuckBookings.slice(0, 10).map(b => `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;background:var(--surface-2);border-radius:8px;margin-bottom:6px;cursor:pointer" class="stuck-booking-row" data-id="${b.id}">
               <div style="font-size:0.78rem"><b>${escHtml(b.bookingNo || b.id)}</b> — ${escHtml(b.custName || '-')} <span style="color:var(--text-muted)">(${escHtml(b.status)})</span></div>
-              <span class="badge badge-danger" style="font-size:0.66rem">ค้าง ${daysSince(b.createdAt)} วัน</span>
+              <span class="badge badge-danger" style="font-size:0.66rem">ค้าง ${daysSince(b.bookingDate || b.createdAt)} วัน</span>
             </div>
           `).join('') : `<div style="font-size:0.78rem;color:var(--success)">✅ ไม่มีใบจองค้างเกินกำหนด</div>`}
         </div>

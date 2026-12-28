@@ -1,286 +1,69 @@
 /**
- * Operations Dashboard — ภาพรวมการดำเนินงาน
+ * การดำเนินงาน — สต็อก ศูนย์บริการ ของที่สั่ง และคน อยู่หน้าเดียว แตะแต่ละเรื่องเพื่อไปทำต่อ
  * Route: /analytics/operations
  */
-import { formatCurrency, todayBangkok, toDateStr } from '../../utils/format.js'
-import { listDocs } from '../../core/db.js'
+import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { on } from '../../core/store.js'
+import { listLive } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
+import { opsFacts } from '../../utils/opsFacts.js'
 
-const THAI_MONTH_SHORT = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
-const FINAL_BOOKING_STATUS = ['ส่งมอบแล้ว', 'ถอนจอง']
-
-// (2026-11-02) เอาเมตริกตัวอย่าง (Turnaround, ช่างใช้งาน, Performance, ตำแหน่งว่าง, Training) ออก — ไม่มีข้อมูลจริงรองรับ
-
-function daysSince(dateStr) {
-  if (!dateStr) return 0
-  return Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000)
-}
-function monthKey(dateStr) { return (dateStr || '').slice(0, 7) }
-function last6MonthKeys() {
-  const [y, m] = todayBangkok().split('-').map(Number)
-  const keys = []
-  for (let i = 5; i >= 0; i--) {
-    let yy = y, mm = m - i
-    while (mm <= 0) { mm += 12; yy-- }
-    keys.push(`${yy}-${String(mm).padStart(2, '0')}`)
-  }
-  return keys
-}
+const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+const SHOW = 8
 
 export default async function OperationsDashboardPage(container) {
-  const myGen = container.__routerGen
-  const today = todayBangkok()
+  const myGen = container.__routerGen, today = todayBangkok()
+  let f = null, failed = false, all = false, kind = ''
 
-  const d = {
-    inventory: { totalVehicles: 0, available: 0, reserved: 0, inTransit: 0, onHold: 0, avgDaysInStock: 0, stockHealth: 0 },
-    service: { totalJobs: 0, completed: 0, inProgress: 0, pending: 0 },
-    supply: { activeSuppliers: 0, openPOs: 0, overdueDeliveries: 0, partsStockValue: 0, avgLeadTime: 0 },
-    workforce: { totalStaff: 0, present: 0 },
+  async function load() {
+    const s = companyScopeFilters(), soft = p => p.catch(() => [])
+    try {
+      const [vehicles, jobs, bookings, pos, partPos, parts, staff, attendance, leaves] = await Promise.all([
+        listLive('vehicles', s, 'arrivedAt', 'desc', 5000), listLive('job_cards', s, 'createdAt', 'desc', 3000), listLive('bookings', s, 'createdAt', 'desc', 5000),
+        soft(listLive('purchase_orders', s, 'requestDate', 'desc', 1000)), soft(listLive('parts_orders', s, 'createdDate', 'desc', 1000)), soft(listLive('parts', s, 'name', 'asc', 3000)),
+        soft(listLive('staff', s, 'firstName', 'asc', 1000)), soft(listLive('attendance', [['date', '==', today]], 'date', 'desc', 1000)), soft(listLive('leave_requests', s, 'createdAt', 'desc', 500))])
+      f = opsFacts({ vehicles, jobs, bookings, pos, partPos, parts, staff, attendance, leaves, today }); failed = false
+    } catch { failed = true }
+    if (container.__routerGen === myGen) render()
   }
-  let vehiclesSoldByMonth = last6MonthKeys().map(() => 0)
-  let bottlenecks = []
-  let pendingFeedback = 0
 
-  try {
-    const [vehicles, jobs, staffList, attendance, bookings, suppliers, pos, parts] = await Promise.all([
-      // เดิม orderBy('createdAt') — รถจริงในระบบไม่มี field นี้ (มีแต่ arrivedAt) ทำให้ Firestore orderBy
-      // ตัดออกจากผลลัพธ์ไปเงียบๆทั้งหมด เห็นสต็อกรถ 0 คันตลอด ต้องใช้ arrivedAt ให้ตรงกับ Stock.js
-      listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500).catch(() => []),
-      listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
-      // เดิม orderBy('name') — พนักงานจริงเก็บเป็น firstName/lastName แยกกัน ไม่มี field 'name' รวมเลย
-      // (ดู Staff.js) ทำให้ Firestore orderBy ตัดพนักงานทุกคนออกจากผลลัพธ์ เห็นพนักงาน 0 คนตลอด
-      listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500).catch(() => []),
-      listDocs('attendance', [['date', '==', today]], 'date', 'desc', 500).catch(() => []),
-      listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => []),
-      listDocs('suppliers', [], 'name', 'asc', 300).catch(() => []),
-      listDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc', 300).catch(() => []),
-      listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).catch(() => []),
-    ])
-    if (container.__routerGen !== myGen) return
+  const row = (label, value, tone = '') => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border);font-size:0.84rem"><span style="color:var(--text-muted)">${label}</span><b${tone ? ` style="color:var(--${tone})"` : ''}>${value}</b></div>`
+  const box = (title, path, link, rows) => `<div class="card" style="padding:14px 16px;display:flex;flex-direction:column"><div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:6px">${title}</div>${rows}<a href="${path}" style="margin-top:auto;padding-top:10px;font-size:0.82rem;color:var(--primary);text-decoration:none">${link} →</a></div>`
+  const bar = (...parts) => { const sum = parts.reduce((a, [n]) => a + n, 0); return sum ? `<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px;margin:2px 0 8px" aria-hidden="true">${parts.filter(([n]) => n).map(([n, c]) => `<span style="flex:${n};background:var(--${c})"></span>`).join('')}</div>` : '' }
 
-    const liveVehicles = vehicles.filter(v => !v.deleted)
-    const liveJobs = jobs.filter(j => !j.deleted)
-    const liveStaff = staffList.filter(s => !s.deleted)
-    const liveBookings = bookings.filter(b => !b.deleted)
-    const liveSuppliers = suppliers.filter(s => !s.deleted)
-    const livePOs = pos.filter(p => !p.deleted)
-    const liveParts = parts.filter(p => !p.deleted)
-
-    // ── สต็อกรถ ──────────────────────────────────────────────────────────────
-    if (liveVehicles.length) {
-      d.inventory.totalVehicles = liveVehicles.length
-      d.inventory.available = liveVehicles.filter(v => v.status === 'พร้อมขาย' || v.status === 'available').length
-      d.inventory.reserved = liveVehicles.filter(v => v.status === 'จอง' || v.status === 'reserved').length
-      d.inventory.inTransit = liveVehicles.filter(v => v.status === 'กำลังขนส่ง' || v.status === 'transit').length
-      d.inventory.onHold = liveVehicles.filter(v => v.status === 'พักไว้' || v.status === 'hold').length
-      const ages = liveVehicles.map(v => daysSince(v.arrivedAt))
-      d.inventory.avgDaysInStock = Math.round(ages.reduce((a, x) => a + x, 0) / ages.length)
-      // สุขภาพสต็อก = สัดส่วนรถที่ยังไม่ค้างเกิน 60 วัน (ใช้เกณฑ์เดียวกับ VehicleAging.js bucket "31-60 วัน")
-      d.inventory.stockHealth = Math.round(ages.filter(a => a <= 60).length / ages.length * 100)
-    }
-
-    // ── ศูนย์บริการ ──────────────────────────────────────────────────────────
-    if (liveJobs.length) {
-      d.service.totalJobs = liveJobs.length
-      d.service.completed = liveJobs.filter(j => j.status === 'เสร็จแล้ว' || j.status === 'completed' || j.status === 'done').length
-      d.service.inProgress = liveJobs.filter(j => j.status === 'กำลังซ่อม' || j.status === 'in_progress' || j.status === 'กำลังดำเนินการ').length
-      d.service.pending = liveJobs.filter(j => j.status === 'รอ' || j.status === 'pending').length
-    }
-
-    // ── พนักงาน ──────────────────────────────────────────────────────────────
-    if (liveStaff.length) {
-      d.workforce.totalStaff = liveStaff.length
-      d.workforce.present = attendance.filter(a => a.checkIn).length
-    }
-
-    // ── Supply Chain (จาก suppliers/purchase_orders/parts จริง) ────────────────
-    d.supply.activeSuppliers = liveSuppliers.filter(s => s.status === 'active').length
-    const openStatuses = ['pending', 'approved', 'ordered']
-    const openPOs = livePOs.filter(p => openStatuses.includes(p.status))
-    d.supply.openPOs = openPOs.length
-    d.supply.overdueDeliveries = livePOs.filter(p => p.status === 'ordered' && p.expectedDate && p.expectedDate < today).length
-    d.supply.partsStockValue = liveParts.reduce((a, p) => a + (p.qty || 0) * (p.unitCost || 0), 0)
-    const leadTimes = livePOs.filter(p => p.requestDate && p.expectedDate).map(p => {
-      const days = Math.round((new Date(p.expectedDate) - new Date(toDateStr(p.requestDate))) / 86400000)
-      return days
-    }).filter(n => Number.isFinite(n) && n >= 0)
-    d.supply.avgLeadTime = leadTimes.length ? Math.round(leadTimes.reduce((a, x) => a + x, 0) / leadTimes.length * 10) / 10 : 0
-
-    // ── ยอดส่งมอบรถรายเดือน (6 เดือนล่าสุด) จากใบจองจริง ────────────────────────
-    const monthKeys = last6MonthKeys()
-    const delivered = liveBookings.filter(b => b.status === 'ส่งมอบแล้ว' && b.actualDeliveryDate)
-    vehiclesSoldByMonth = monthKeys.map(k => delivered.filter(b => monthKey(b.actualDeliveryDate) === k).length)
-
-    // ── Bottlenecks จริง: รถค้างสต็อก / ใบจองค้างนาน / PO ส่งล่าช้า ────────────────
-    const agingVehicles = liveVehicles
-      .map(v => ({ v, days: daysSince(v.arrivedAt) }))
-      .filter(x => x.days > 60)
-      .sort((a, b) => b.days - a.days)
-      .slice(0, 3)
-    agingVehicles.forEach(({ v, days }) => {
-      bottlenecks.push({
-        issue: `รถค้างสต็อก ${days} วัน — ${escHtml(v.brand || '')} ${escHtml(v.model || '')}`.trim(),
-        impact: days > 90 ? 'high' : 'medium', dept: 'DMS', days,
-      })
-    })
-
-    const stuckBookings = liveBookings
-      .filter(b => !FINAL_BOOKING_STATUS.includes(b.status) && b.bookingDate)
-      .map(b => ({ b, days: daysSince(b.bookingDate) }))
-      .filter(x => x.days >= 14)
-      .sort((a, b) => b.days - a.days)
-      .slice(0, 3)
-    stuckBookings.forEach(({ b, days }) => {
-      bottlenecks.push({
-        issue: `ใบจองค้าง ${days} วัน — ${escHtml(b.custName || 'ลูกค้า')} (${escHtml(b.status || '')})`,
-        impact: days > 30 ? 'high' : 'medium', dept: 'Sales', days,
-      })
-    })
-
-    const overduePOs = livePOs
-      .filter(p => p.status === 'ordered' && p.expectedDate && p.expectedDate < today)
-      .map(p => ({ p, days: daysSince(p.expectedDate) }))
-      .sort((a, b) => b.days - a.days)
-      .slice(0, 2)
-    overduePOs.forEach(({ p, days }) => {
-      bottlenecks.push({ issue: `PO ล่าช้ากว่ากำหนด ${days} วัน — ${escHtml(p.title || p.id)}`, impact: days > 7 ? 'high' : 'low', dept: 'Supply', days })
-    })
-
-    bottlenecks.sort((a, b) => b.days - a.days)
-
-    pendingFeedback = delivered.length
-  } catch {}
-
-  function renderPage() {
-    const chartMax = Math.max(1, ...vehiclesSoldByMonth)
-    const monthKeys = last6MonthKeys()
-
+  function render() {
+    if (failed) { container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">โหลดข้อมูลไม่สำเร็จ ลองเปิดหน้านี้ใหม่</div></div></div>'; return }
+    const { stock: k, service: v, supply: p, team: t } = f, max = Math.max(1, ...f.months.map(m => m.n)), kinds = [...new Set(f.stuck.map(x => x.kind))], picked = f.stuck.filter(x => !kind || x.kind === kind), list = all ? picked : picked.slice(0, SHOW)
+    const top = [['🚗 รถขายได้', `${k.free} คัน`, `ในสต็อกทั้งหมด ${k.total}`, 'success', '/dms/stock'], ['🔧 งานซ่อมค้าง', `${v.open} งาน`, `รออะไหล่ ${v.parts} · รอลูกค้ารับ ${v.pickup}`, v.open ? 'warning' : 'success', '/service/jobs'],
+      ['🔑 รอส่งมอบ', `${f.waitHand} คัน`, 'ตัดตัวเลขแล้ว ลูกค้ายังไม่รับรถ', f.waitHand ? 'warning' : 'success', '/crm/bookings'], ['👥 เข้างานวันนี้', `${t.present}/${t.total}`, t.leave ? `ลา ${t.leave} คน` : 'ไม่มีคนลา', 'primary', '/hr/attendance']]
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">⚙️ การดำเนินงาน</div>
-            <div class="page-subtitle">ภาพรวมการดำเนินงาน — สต็อก / บริการ / ซัพพลาย / HR</div>
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">⚙️ การดำเนินงาน</div><div class="page-subtitle">สต็อก ศูนย์บริการ ของที่สั่ง และคน ตอนนี้ติดตรงไหน แตะเพื่อไปทำต่อ</div></div></div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">${top.map(([a, b, c, tone, path]) => `<a class="kpi-card" href="${path}" style="text-decoration:none;color:inherit"><div class="kpi-title">${a}</div><div class="kpi-value" style="color:var(--${tone})">${b}</div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px">${c}</div></a>`).join('')}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px;margin-bottom:14px;align-items:start">
+          <div class="card" style="padding:14px 16px"><div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:6px">⚠️ ติดขัดอยู่ ${f.stuck.length} เรื่อง</div>
+            ${kinds.length > 1 ? `<div class="chip-scroll" style="display:flex;gap:6px;overflow-x:auto;margin-bottom:4px">${['', ...kinds].map(x => `<button class="btn btn-xs ${x === kind ? 'btn-primary' : 'btn-secondary'} op-k" data-k="${x}" style="flex:none">${x ? `${x} ${f.stuck.filter(y => y.kind === x).length}` : 'ทั้งหมด'}</button>`).join('')}</div>` : ''}
+            ${list.map(x => `<a href="${x.path}" style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);text-decoration:none;color:inherit"><span style="min-width:0;overflow-wrap:anywhere;font-size:0.84rem"><span style="font-size:0.74rem;color:var(--text-muted)">${x.kind}</span><br>${escHtml(x.text)}</span><b style="flex:none;font-size:0.84rem;color:var(--${x.bad ? 'danger' : 'warning'})">${x.days} วัน</b></a>`).join('') || '<div style="font-size:0.86rem;color:var(--success);padding:8px 0">✅ ไม่มีเรื่องค้าง</div>'}
+            ${picked.length > SHOW ? `<button class="btn btn-sm btn-ghost" id="op-all" style="margin-top:8px">${all ? 'ย่อ' : `ดูทั้งหมด ${picked.length} เรื่อง`}</button>` : ''}
+            <div style="font-size:0.74rem;color:var(--text-muted);margin-top:8px">รถเกิน 60 วัน · ใบจองตั้งแต่ 14 วัน · งานซ่อมตั้งแต่ 7 วัน · ของเลยกำหนดรับ</div></div>
+          <div class="card" style="padding:14px 16px"><div class="dash-h" style="font-weight:700;font-size:0.9rem;margin-bottom:12px">📈 รถที่ขายได้ 6 เดือน</div>
+            <div style="display:flex;gap:8px;align-items:flex-end;height:150px">${f.months.map(m => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%"><b style="font-size:0.82rem">${m.n}</b><div style="width:100%;max-width:46px;height:${Math.round(m.n / max * 100)}px;min-height:3px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,var(--primary),color-mix(in srgb,var(--primary) 45%,transparent))"></div><span style="font-size:0.74rem;color:var(--text-muted)">${MONTHS[+m.k.slice(5) - 1]}</span></div>`).join('')}</div>
+            <div style="font-size:0.74rem;color:var(--text-muted);margin-top:8px">นับตามเดือนตัดตัวเลข</div></div>
         </div>
-        </section>
-
-        <!-- Top KPIs -->
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
-          ${opsKpi('📦 สต็อกรถพร้อมขาย', d.inventory.available + ' คัน', 'primary', d.inventory.totalVehicles + ' คันทั้งหมด')}
-          ${opsKpi('🔧 งานบริการเสร็จ', d.service.completed + ' งาน', 'success', 'กำลังซ่อม ' + d.service.inProgress)}
-          ${opsKpi('⭐ รอลูกค้าให้คะแนน', pendingFeedback + ' ใบส่งมอบ', 'warning', 'จากใบจองที่ส่งมอบแล้ว — ยังไม่มี CSAT เฉลี่ยจริงจนกว่าลูกค้าจะตอบ')}
-          ${opsKpi('👥 พนักงานวันนี้', d.workforce.present + '/' + d.workforce.totalStaff, 'primary', 'ลงเวลาแล้ว (จาก Attendance จริง)')}
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:14px">
+          ${box('🚗 สต็อกรถ', '/dms/aging', 'รถค้างสต็อก', bar([k.free, 'success'], [k.reserved, 'warning'], [k.transit, 'primary']) + row('ขายได้', k.free, 'success') + row('จองแล้ว', k.reserved, 'warning') + row('กำลังขนส่ง', k.transit, 'primary') + row('อยู่มาเฉลี่ย', k.avgDays == null ? '—' : k.avgDays + ' วัน') + row('เกิน 60 วัน', k.over60, k.over60 ? 'danger' : 'success') + (k.noDate ? row('ยังไม่ใส่วันรับเข้า', k.noDate, 'warning') : ''))}
+          ${box('🔧 ศูนย์บริการ', '/service/technicians', 'ตารางงานช่าง', row('กำลังทำ', v.open) + row('ยังไม่มีช่างรับ', v.noTech, v.noTech ? 'danger' : 'success') + row('รออะไหล่', v.parts, v.parts ? 'warning' : '') + row('ปิดงานเดือนนี้', v.closed, 'success') + row('รายได้เดือนนี้', formatCurrency(v.revenue)))}
+          ${box('📦 ของที่สั่ง', '/service/parts-order', 'สั่งอะไหล่', row('รอรับของ', p.open) + row('เลยกำหนดรับ', p.late, p.late ? 'danger' : 'success') + row('อะไหล่ถึงจุดสั่งซื้อ', p.low, p.low ? 'warning' : 'success') + row('มูลค่าอะไหล่ในคลัง', formatCurrency(p.value)))}
+          ${box('👥 คน', '/hr/attendance', 'ลงเวลา', row('พนักงาน', t.total) + row('ลงเวลาวันนี้', t.present, 'success') + row('ลาวันนี้', t.leave, t.leave ? 'warning' : '') + row('ยังไม่ลงเวลา', Math.max(0, t.total - t.present - t.leave)))}
         </div>
-
-        <!-- Main grid -->
-        <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:16px">
-          <!-- Sales trend -->
-          <div class="card" style="padding:14px">
-            <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:12px"><span class="fx-chip fx-chip-sm">📈</span> ยอดส่งมอบรถรายเดือน <span style="font-weight:400;color:var(--text-muted);font-size:0.7rem">(6 เดือนล่าสุด — จากใบจองจริง)</span></div>
-            <div style="display:flex;align-items:flex-end;gap:5px;height:80px;border-bottom:1px solid var(--border);margin-bottom:6px">
-              ${monthKeys.map((k, i) => {
-                const s = vehiclesSoldByMonth[i]
-                const h = Math.max(4, Math.round(s / chartMax * 80))
-                return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px">
-                  <div style="font-size:0.58rem;color:var(--text-muted)">${s}</div>
-                  <div style="width:100%;height:${h}px;background:var(--primary);border-radius:2px 2px 0 0;opacity:0.85"></div>
-                </div>`
-              }).join('')}
-            </div>
-            <div style="display:flex;gap:0">
-              ${monthKeys.map(k => `<div style="flex:1;text-align:center;font-size:0.62rem;color:var(--text-muted)">${THAI_MONTH_SHORT[Number(k.slice(5,7)) - 1]}</div>`).join('')}
-            </div>
-            <div style="font-size:0.72rem;color:var(--primary);margin-top:4px">🚗 ส่งมอบแล้ว (คัน)</div>
-          </div>
-
-          <!-- Bottlenecks -->
-          <div class="card" style="padding:14px">
-            <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">⚠️</span> จุดติดขัด <span style="font-weight:400;color:var(--text-muted);font-size:0.7rem">(จริง — รถค้าง&gt;60วัน / ใบจองค้าง&gt;14วัน / PO ล่าช้า)</span></div>
-            ${bottlenecks.length ? bottlenecks.map(b => `
-              <div style="display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--border)">
-                <span style="font-size:0.7rem;padding:2px 6px;border-radius:3px;background:var(--${b.impact==='high'?'danger':b.impact==='medium'?'warning':'secondary'}-dim,var(--surface-2));color:var(--${b.impact==='high'?'danger':b.impact==='medium'?'warning':'text-muted'});flex-shrink:0">${b.impact.toUpperCase()}</span>
-                <div style="flex:1">
-                  <div style="font-size:0.77rem;line-height:1.4">${b.issue}</div>
-                  <div style="font-size:0.68rem;color:var(--text-muted)">${b.dept} · ${b.days} วัน</div>
-                </div>
-              </div>
-            `).join('') : `<div style="font-size:0.8rem;color:var(--success);padding:8px 0">✅ ไม่พบปัญหาค้างขณะนี้</div>`}
-          </div>
-        </div>
-
-        <!-- Department health cards -->
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px">
-          <!-- Inventory -->
-          <div class="card" style="padding:14px">
-            <div class="dash-h" style="font-weight:700;font-size:0.82rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">📦</span> สต็อกรถ</div>
-            ${healthBar('พร้อมขาย', d.inventory.available, d.inventory.totalVehicles, 'success')}
-            ${healthBar('จอง', d.inventory.reserved, d.inventory.totalVehicles, 'warning')}
-            ${healthBar('กำลังขนส่ง', d.inventory.inTransit, d.inventory.totalVehicles, 'primary')}
-            <div style="margin-top:8px;font-size:0.75rem;color:var(--text-muted)">เฉลี่ยอยู่ในสต็อก ${d.inventory.avgDaysInStock} วัน</div>
-            <div style="margin-top:4px;display:flex;justify-content:space-between;font-size:0.73rem">
-              <span>Stock Health</span>
-              <strong style="color:var(--${d.inventory.stockHealth>=80?'success':'warning'})">${d.inventory.stockHealth}%</strong>
-            </div>
-          </div>
-
-          <!-- Service -->
-          <div class="card" style="padding:14px">
-            <div class="dash-h" style="font-weight:700;font-size:0.82rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">🔧</span> ศูนย์บริการ</div>
-            ${healthBar('เสร็จแล้ว', d.service.completed, d.service.totalJobs, 'success')}
-            ${healthBar('กำลังซ่อม', d.service.inProgress, d.service.totalJobs, 'warning')}
-            ${healthBar('รอรับ', d.service.pending, d.service.totalJobs, 'secondary')}
-          </div>
-
-          <!-- Supply -->
-          <div class="card" style="padding:14px">
-            <div class="dash-h" style="font-weight:700;font-size:0.82rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">🛒</span> ห่วงโซ่อุปทาน</div>
-            <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.78rem">
-              <span style="color:var(--text-muted)">ซัพพลายเออร์ที่ใช้งานอยู่</span><strong>${d.supply.activeSuppliers}</strong>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.78rem">
-              <span style="color:var(--text-muted)">PO เปิดอยู่</span><strong>${d.supply.openPOs}</strong>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.78rem">
-              <span style="color:var(--text-muted)">ส่งล่าช้า</span><strong style="color:${d.supply.overdueDeliveries>0?'var(--danger)':'var(--success)'}">${d.supply.overdueDeliveries}</strong>
-            </div>
-            <div style="display:flex;justify-content:space-between;padding:5px 0;font-size:0.78rem">
-              <span style="color:var(--text-muted)">Lead time เฉลี่ย (ตามแผน)</span><strong>${d.supply.avgLeadTime} วัน</strong>
-            </div>
-            <div style="margin-top:6px;font-size:0.7rem;color:var(--text-muted)">มูลค่าอะไหล่คงคลัง ${formatCurrency(d.supply.partsStockValue)}</div>
-          </div>
-
-          <!-- Workforce -->
-          <div class="card" style="padding:14px">
-            <div class="dash-h" style="font-weight:700;font-size:0.82rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">👥</span> HR</div>
-            ${healthBar('ลงเวลาวันนี้', d.workforce.present, d.workforce.totalStaff, 'success')}
-          </div>
-        </div>
-      </div>
-    `
+      </div>`
+    container.querySelectorAll('.op-k').forEach(b => b.addEventListener('click', () => { kind = b.dataset.k; all = false; render() }))
+    container.querySelector('#op-all')?.addEventListener('click', () => { all = !all; render() })
   }
 
-  renderPage()
-}
-
-function opsKpi(title, value, color, sub) {
-  return `<div class="kpi-card" style="padding:14px">
-    <div class="kpi-title">${title}</div>
-    <div class="kpi-value" style="color:var(--${color})">${value}</div>
-    <div style="font-size:0.73rem;color:var(--text-muted);margin-top:2px">${sub}</div>
-  </div>`
-}
-
-function healthBar(label, value, total, color) {
-  const pct = total ? Math.round(value / total * 100) : 0
-  return `<div style="margin-bottom:7px">
-    <div style="display:flex;justify-content:space-between;font-size:0.73rem;margin-bottom:2px">
-      <span style="color:var(--text-muted)">${label}</span><span style="font-weight:700">${value}</span>
-    </div>
-    <div style="background:var(--surface-2);border-radius:3px;height:5px">
-      <div style="width:${pct}%;background:var(--${color});height:5px;border-radius:3px"></div>
-    </div>
-  </div>`
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  load()
+  const off = on('activeCompanyFilter', load)
+  return () => off()
 }
