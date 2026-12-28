@@ -10,17 +10,8 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
-import { loadWashPrices, askWashPrices, washPrice } from '../../utils/washPrices.js'
+import { WASH_SERVICES, loadWashPrices, askWashPrices, washPrice } from '../../utils/washPrices.js'
 
-
-// ราคาไม่ฝังในโค้ดแล้ว ตั้งที่ปุ่ม ⚙ ราคาบริการ (v1.0.3270)
-const WASH_SERVICES = {
-  basic:   { label: 'ล้างธรรมดา', mins: 30, icon: '🚿' },
-  premium: { label: 'ล้าง + แว็กซ์', mins: 60, icon: '✨' },
-  detail:  { label: 'Detailing เต็มระบบ', mins: 240, icon: '💎' },
-  coating: { label: 'เคลือบเซรามิก', mins: 480, icon: '🛡' },
-  interior:{ label: 'ซักเบาะ/ภายใน', mins: 180, icon: '🪑' },
-}
 
 const Q_STATUS = {
   waiting:  { label: 'รอคิว', color: 'secondary', icon: '⏳' },

@@ -460,7 +460,8 @@ export async function loadIncomeBrief(q) {
   const ib = await import('./incomeBrief.js')
   const mm0 = !ib.wantsPrevMonth(q) ? (await import('./sellerDeliveries.js')).monthMention(q) : null
   const yr = ib.yearIncomeAsk(q) // (v1.0.3149) รายได้ทั้งปี
-  if (!yr && !ib.isIncomeQuestion(q) && !(mm0 && ib.isIncomeQuestion(mm0.rest))) return null
+  const nextQ = ib.nextIncomeAsk(q)
+  if (!nextQ && !yr && !ib.isIncomeQuestion(q) && !(mm0 && ib.isIncomeQuestion(mm0.rest))) return null
   const [{ listAllDocs }, { companyScopeFilters }, { getVisibilityScope, scopeIncludesRecord }, { todayBangkok }] = await Promise.all([
     import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js')])
   const [all, vis] = await Promise.all([
@@ -477,6 +478,7 @@ export async function loadIncomeBrief(q) {
   if (outside) return { text: `🔒 ดูรายได้ของ ${outside} ไม่ได้ — คุณดูได้เฉพาะของตัวเอง${vis.hasSubordinates ? 'และลูกทีม' : ''}`, next: ['ค่าคอมเดือนนี้เท่าไหร่', 'ยอดเดือนนี้เป็นไง'] }
   if (seller) rows = rows.filter(b => String(b.salesName || '').trim() === seller)
   if (yr) return { seller, text: ib.yearIncomeText(rows, todayBangkok(), { prev: yr.prev, scope: seller ? '👤 ' + seller : whole ? 'ทั้งโชว์รูม' : vis.hasSubordinates ? 'คุณและทีม' : 'ของคุณ' }), next: ['รายได้เดือนนี้', 'ปีนี้ขายได้กี่คัน'], go: { path: '/crm/sales-income', label: '💰 เปิดหน้ารายได้รายเซลส์' } }
+  if (nextQ) return { seller, text: ib.nextIncomeText(rows, todayBangkok(), { scope: seller ? '👤 ' + seller : whole ? 'ทั้งโชว์รูม' : vis.hasSubordinates ? 'คุณและทีม' : 'ของคุณ' }), next: ['ค่าคอมเดือนนี้เท่าไหร่', 'คาดการณ์ยอดเดือนหน้า'], go: { path: '/analytics/delivery-forecast', label: '🔮 เปิดหน้าคาดการณ์ส่งมอบ' } }
   const prevQ = ib.wantsPrevMonth(q)
   const mm = mm0
   const mym = mm ? `${mm.year}-${String(mm.month + 1).padStart(2, '0')}` : ''
@@ -938,7 +940,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'csat') {
     res = oq.csatAnswer(await listDocs('csat', [], 'createdAt', 'desc', 500).catch(() => []), { today, prev: spec.prev, low: spec.low })
   } else if (spec.kind === 'downavg') {
-    res = oq.downAvgAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today })
+    res = oq.downAvgAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, rank: spec.rank })
   } else if (spec.kind === 'vat') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ตัวเลขภาษีของโชว์รูมดูได้เฉพาะผู้จัดการและเจ้าของ' }
     else {
@@ -1810,6 +1812,34 @@ export async function loadQuoteViewsAnswer(q) {
 // (v1.0.2565) LAMI/ค้นหา: "ลิงก์ใบเสนอ วิภา" / "ลิงก์ติดตามรถ 0812345678" → ลิงก์ให้ลูกค้า (ยังไม่มีรหัส = สร้างให้) + ปุ่มคัดลอกข้อความ
 // เซลส์: ของตัวเอง · ผู้จัดการ: ทุกใบ — เหมือนคำสั่งใน LINE
 // (v1.0.2916) 🧠 คำตอบของร้าน: "สอน: คำถาม = คำตอบ" · คำถามที่ร้านตอบไว้แล้ว → ตอบตามนั้นก่อนเรื่องอื่น
+// (v1.0.3272) ค่าที่ร้านตั้งเอง · ราคาล้างรถ · จุดคุ้มทุน · สัดส่วนรถไฟฟ้า · สมาชิกและแต้ม
+export async function loadShopAsk(q) {
+  const sa = await import('./shopAsk.js')
+  const a = sa.shopAsk(q)
+  if (!a) return null
+  const go = (path, label) => ({ path, label })
+  if (a.kind === 'setting') return { text: sa.settingText(a.hit), next: [], go: go(a.hit.path, `เปิดหน้า${a.hit.label}`) }
+  if (a.kind === 'wash') {
+    const w = await import('./washPrices.js')
+    return { text: sa.washText(w.WASH_SERVICES, await w.loadWashPrices()), next: [], go: go('/service/wash', '🚿 เปิดคิวล้างรถ') }
+  }
+  const vis = await (await import('../core/hierarchy.js')).getVisibilityScope().catch(() => null)
+  if (!vis) return null
+  if (a.kind === 'breakeven') {
+    if (!(vis.unrestricted || vis.companyOnly)) return { text: '🔒 จุดคุ้มทุนของโชว์รูมดูได้เฉพาะผู้จัดการและเจ้าของ', next: [] }
+    return { text: sa.breakEvenText(await (await import('./breakEvenLoad.js')).loadBreakEvenFacts()), next: ['กำไรเดือนนี้เท่าไหร่'], go: go('/finance/breakeven', '⚖️ เปิดหน้าจุดคุ้มทุน') }
+  }
+  if (a.kind === 'evmix') {
+    const [{ getSoldData }, vd, { fuelMix }, { monthBangkok }, { scopeIncludesRecord }] = await Promise.all([import('../core/db.js'), import('../data/vehicleDatabase.js'), import('./fuelMix.js'), import('./format.js'), import('../core/hierarchy.js')])
+    await vd.loadVehicleOverrides().catch(() => {})
+    const sold = (await getSoldData()).filter(s => scopeIncludesRecord(vis, s.salesName, s))
+    return { text: sa.evMixText(fuelMix(sold, vd.getVehicles(), Array.from({ length: 6 }, (_, i) => monthBangkok(i - 5)))), next: ['รุ่นไหนขายดีสุด'], go: go('/analytics/ev-adoption', '🔋 เปิดหน้าสัดส่วนรถไฟฟ้า') }
+  }
+  const [{ loadClub }, { clubMembers }] = await Promise.all([import('./clubLoad.js'), import('./club.js')])
+  const d = await loadClub(), members = clubMembers(d.values, d.ledger, d.care, d.club)
+  return { text: a.kind === 'points' ? sa.pointsText(a.who, members, d.club) : sa.clubText(members, d.club), next: [], go: go('/crm/loyalty', '👥 เปิดหน้าสมาชิกลูกค้า') }
+}
+
 export async function loadShopFaq(q) {
   const f = await import('./shopFaq.js')
   const teach = f.parseTeach(q), list = !teach && f.isFaqListAsk(q)

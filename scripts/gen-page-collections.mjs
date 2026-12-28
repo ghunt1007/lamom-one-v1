@@ -16,9 +16,11 @@ export function buildPageCollections() {
   const out = {}
   for (const [, path, file] of router.matchAll(re)) {
     const src = readFileSync(resolve(root, 'src/pages', file), 'utf8')
-    const cols = [...new Set([...src.matchAll(/['"`]([a-z][a-z0-9_]+)['"`]/g)].map(m => m[1]).filter(n => known.has(n)))].sort()
-    // หน้าที่โหลดประกันผ่านตัวรวม (utils/insuranceLoad.js) ใช้ข้อมูล 3 แหล่ง
-    out[path] = src.includes('insuranceLoad.js') ? [...new Set([...cols, 'insurance_policies', 'insurance_renewals', 'policy_renewals'])].sort() : cols
+    const find = t => [...t.matchAll(/['"`]([a-z][a-z0-9_]+)['"`]/g)].map(m => m[1]).filter(n => known.has(n))
+    // หน้าที่โหลดข้อมูลผ่านตัวรวม (utils/xxxLoad.js) ใช้แหล่งข้อมูลของตัวรวมนั้นด้วย (v1.0.3272)
+    const loads = [...src.matchAll(/utils\/([A-Za-z]+Load)\.js/g)].map(m => readFileSync(resolve(root, 'src/utils', m[1] + '.js'), 'utf8'))
+    const extra = src.includes('insuranceLoad.js') ? ['insurance_policies', 'insurance_renewals', 'policy_renewals'] : []
+    out[path] = [...new Set([...find(src), ...loads.flatMap(find), ...extra])].sort()
   }
   return out
 }

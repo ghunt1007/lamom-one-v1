@@ -82,7 +82,7 @@ import { performHandoff } from '../src/utils/docHandoff.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText, parseReqCancel, findMyPendingByCode, myRequestLabel, otSummarySpec, otSummaryText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, isOldYearStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
-import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth, yearIncomeAsk, yearIncomeText } from '../src/utils/incomeBrief.js'
+import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth, yearIncomeAsk, yearIncomeText, nextIncomeAsk, nextIncomeText } from '../src/utils/incomeBrief.js'
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
@@ -2113,7 +2113,7 @@ async function handleLineWebhook(request, env, cors) {
           const seller = isOwner ? findSeller(cmd.q || '', rows.map(b => b.salesName)) : ''
           const mine = seller ? rows.filter(b => normSalesName(b.salesName) === normSalesName(seller)) : isOwner ? rows : rows.filter(b => normSalesName(b.salesName) === normSalesName(me.name))
           const scope = seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ'
-          reply = clipLine(cmd.year ? yearIncomeText(mine, todayBangkok(), { prev: !!cmd.prev, scope }) : incomeBriefText(incomeStats({ bookings: mine, today: todayBangkok(), month: cmd.ym < todayBangkok().slice(0, 7) ? cmd.ym : '' }), { scope }))
+          reply = clipLine(cmd.next ? nextIncomeText(mine, todayBangkok(), { scope }) : cmd.year ? yearIncomeText(mine, todayBangkok(), { prev: !!cmd.prev, scope }) : incomeBriefText(incomeStats({ bookings: mine, today: todayBangkok(), month: cmd.ym < todayBangkok().slice(0, 7) ? cmd.ym : '' }), { scope }))
         } catch { reply = '⚠️ ดึงรายได้ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'yoy') {
@@ -3302,6 +3302,7 @@ function parseLineCommandRaw(text) {
   // (v1.0.1670) "ยอดจองตุลาคม" / "ตุลาคมขายได้กี่คัน" / "ยอด ก.ย. 2568" → สรุปทั้งเดือนนั้น
   if (t.length <= 60 && isYoyMonthQuestion(t)) return { type: 'yoy', q: t } // (v1.0.1675) เดือนนี้เทียบปีที่แล้ว
   // (v1.0.1686) เดือนก่อน: "ยอดเดือนที่แล้ว" / "สรุปเดือนก่อน" → สรุปทั้งเดือนก่อน · "ค่าคอมเดือนก่อน" → รายได้เดือนก่อน (เดิมเงียบ)
+  if (nextIncomeAsk(t)) return { type: 'incomemonth', next: true, ym: '', q: t } // (v1.0.3272)
   { const yr = yearIncomeAsk(t); if (yr) return { type: 'incomemonth', year: true, prev: yr.prev, ym: '', q: t } } // (v1.0.3149) รายได้ทั้งปี
   if (t.length <= 60 && isIncomeQuestion(t) && wantsPrevMonth(t)) return { type: 'incomemonth', ym: prevMonthEnd(todayBangkok()).slice(0, 7), q: t }
   if (t.length <= 60 && isPrevMonthQuestion(t) && !/ส่ง\s*มอบ.*(?:คันไหน|ใคร|บ้าง)|(?:คันไหน|ใคร).*ส่ง\s*มอบ|ถอน/.test(t)) return { type: 'monthpast', end: prevMonthEnd(todayBangkok()), q: t, prev: true }

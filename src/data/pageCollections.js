@@ -557,7 +557,10 @@ export const PAGE_COLLECTIONS = {
  "/crm/feedback": [
   "bookings",
   "csat",
-  "customer_feedback"
+  "customer_feedback",
+  "customer_reviews",
+  "feedback_responses",
+  "marketing_reviews"
  ],
  "/hr/performance": [
   "performance_scorecards"
@@ -726,7 +729,11 @@ export const PAGE_COLLECTIONS = {
  "/quality/satisfaction": [
   "company_profile",
   "csat",
+  "customer_feedback",
+  "customer_reviews",
   "customers",
+  "feedback_responses",
+  "marketing_reviews",
   "staff"
  ],
  "/settings/activity": [],
@@ -821,7 +828,11 @@ export const PAGE_COLLECTIONS = {
  "/marketing/reviews": [
   "company_profile",
   "csat",
+  "customer_feedback",
+  "customer_reviews",
   "customers",
+  "feedback_responses",
+  "marketing_reviews",
   "staff"
  ],
  "/marketing/monthly-goals": [

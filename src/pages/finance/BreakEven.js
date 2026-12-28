@@ -2,13 +2,12 @@
  * จุดคุ้มทุน — Route: /finance/breakeven
  * (v1.0.3270) ตั้งต้นจากค่าใช้จ่าย กำไรต่อคัน และยอดขายจริงในระบบ แก้ลองได้ · เดิมเริ่มจากตัวเลขสมมติ
  */
-import { formatCurrency, monthBangkok, todayBangkok, formatDate } from '../../utils/format.js'
+import { formatCurrency, todayBangkok, formatDate } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { confirmDialog } from '../../utils/modal.js'
-import { getSoldData, listDocs, listLive } from '../../core/db.js'
-import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
-import { breakEvenFacts, breakEven } from '../../utils/breakEven.js'
+import { breakEven } from '../../utils/breakEven.js'
+import { loadBreakEvenFacts } from '../../utils/breakEvenLoad.js'
 
 const KEY = 'lamom-breakeven-v2' // ชุดเดิม (lamom-breakeven) มีตัวเลขตัวอย่างปนอยู่ จึงไม่อ่านต่อ
 const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {} } catch { return {} } }
@@ -17,13 +16,8 @@ const FIELDS = [['fixed', 'ค่าใช้จ่ายคงที่ต่�
 export default async function BreakEvenPage(container) {
   const myGen = container.__routerGen
   container.innerHTML = '<div class="page-content"><div class="skeleton" style="height:120px;border-radius:12px"></div></div>'
-  const months = [-3, -2, -1].map(i => monthBangkok(i)), scope = companyScopeFilters()
-  const [sold, claims, petty, pay, jobs] = await Promise.all([
-    getSoldData().catch(() => []), listLive('expense_claims', scope, 'date', 'desc', 2000).catch(() => []), listDocs('petty_cash', scope, 'time', 'desc', 2000).catch(() => []),
-    listDocs('payroll_records', [['month', '>=', months[0]], ['month', '<=', months[2]]], 'month', 'asc', 2000).catch(() => []), listDocs('job_cards', scope, 'createdAt', 'desc', 2000).catch(() => []),
-  ])
+  const f = await loadBreakEvenFacts()
   if (container.__routerGen !== myGen) return
-  const f = breakEvenFacts({ sold, claims, petty, pay, jobs, months, ym: monthBangkok() })
   const SRC = {
     fixed: f.fixed == null ? 'ยังไม่มีค่าใช้จ่ายในระบบ 3 เดือนล่าสุด ใส่เองได้' : `เฉลี่ยจาก ${f.fixedMonths} เดือนล่าสุดที่มีข้อมูล${f.noPayroll ? ' ยังไม่รวมเงินเดือน' : ''} ค่าเช่าหรือรายจ่ายที่ไม่ได้บันทึกให้บวกเพิ่มเอง`,
     gross: f.gross == null ? 'ยังไม่มีคันที่กรอกต้นทุน ใส่เองได้' : `เฉลี่ยจาก ${f.grossN} คันที่กรอกต้นทุนแล้ว`,

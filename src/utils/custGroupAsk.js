@@ -19,6 +19,7 @@ export function custGroupAsk(q = '') {
   if (s.length < 6 || s.length > 60) return null
   if (STAGE.test(s.replace(/\s+/g, ''))) return { kind: 'custgroup', by: 'stage' }
   if (PROMO.test(s.replace(/\s+/g, ''))) return { kind: 'custgroup', by: 'promo' }
+  if (/^(?:ลูกค้า)?\s*(?:กลุ่ม)?\s*อาชีพ\s*(?:ไหน|อะไร)\s*(?:ที่)?\s*(?:ซื้อ|จอง|ออก)\s*(?:รถ)?\s*(?:เยอะ|มาก|บ่อย)/.test(s)) return { kind: 'custgroup', by: 'occtop' } // (v1.0.3272)
   const o = s.match(OCC)
   if (o) return { kind: 'custgroup', by: 'occ', v: o[1] }
   const a = s.match(AREA)
@@ -43,6 +44,12 @@ export function custGroupAnswer(customers = [], spec = {}, { programs = [], toda
     const row = ([k, l]) => { const r = of(k), hot = r.filter(c => c.temperature === 'hot').length; return `${l} ${r.length} คน${hot && (k === 'lead' || k === 'pp') ? ` (🔥 HOT ${hot})` : ''}` }
     const lost = live.length - open.length
     return { n: live.length, text: [`👥 ลูกค้าทั้งหมด ${live.length} คน`, ...STEPS.map(row), ...(lost ? [`✖️ เสียดีล ${lost} คน`] : []), '💡 พิมพ์ "ใครควรโทรวันนี้" ดูคนที่ควรตามก่อน'].join('\n') }
+  }
+  if (spec.by === 'occtop') {
+    const buy = live.filter(c => !c.isLost && ['booked', 'booking', 'delivered'].includes(c.stage)), filled = buy.filter(c => String(c.occupation || '').trim()), by = new Map()
+    filled.forEach(c => { const k = String(c.occupation).trim(); by.set(k, (by.get(k) || 0) + 1) })
+    if (!filled.length) return { n: 0, text: `👥 ลูกค้าที่จองหรือซื้อ ${buy.length} คน ยังไม่มีใครใส่อาชีพไว้\n💡 ใส่อาชีพในแฟ้มลูกค้า แล้วระบบจะบอกได้ว่ากลุ่มไหนซื้อเยอะ` }
+    return { n: filled.length, text: [`👥 อาชีพของลูกค้าที่จองหรือซื้อรถ ${filled.length} คน`, ...[...by].sort((a, b) => b[1] - a[1]).slice(0, MAX).map(([k, n], i) => `${i + 1}. ${k} ${n} คน (${Math.round(n / filled.length * 100)}%)`), ...(buy.length > filled.length ? [`ℹ️ อีก ${buy.length - filled.length} คนยังไม่ได้ใส่อาชีพ`] : [])].join('\n') }
   }
   const occ = spec.by === 'occ' ? occupationFromText(spec.v) : ''
   const hit = live.filter(c => spec.by === 'occ' ? (String(c.occupation || '').includes(spec.v) || (occ && c.occupation === occ)) : String(c.address || '').replace(/\s+/g, '').includes(spec.v))

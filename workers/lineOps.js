@@ -75,7 +75,7 @@ export const LINE_OPS = {
   peak: { cols: { ...B, walk_ins: 'staff' }, run: (d, o, today) => oq.peakAnswer({ bookings: d.bookings, walkins: d.walk_ins, today }) }, // (v1.0.3219)
   delivery: { cols: B, run: (d, o, today) => oq.deliveryAnswer(d.bookings, { today, day: o.day, wd: o.wd, next: o.next, dom: o.dom, mon: o.mon }) },
   income: { cols: B, run: (d, o, today) => oq.incomeMissingAnswer(d.bookings, { today }) },
-  downavg: { cols: B, run: (d, o, today) => oq.downAvgAnswer(d.bookings, { today }) },
+  downavg: { cols: B, run: (d, o, today) => oq.downAvgAnswer(d.bookings, { today, rank: o.rank }) },
   anniv: { cols: { ...B, ...C }, run: (d, o, today, ctx) => oq.annivAnswer(d.bookings, { today, plus: o.plus || 0, range: o.range, asked: ctx.q, nextMonth: !!o.nextMonth, customers: (d.customers || []).filter(c => ctx.mine(c, 'assignedTo')) }) },
   collect: { cols: B, run: (d, o, today) => oq.collectAnswer(d.bookings, { today, day: o.day }) }, // (v1.0.2912)
   cancelrisk: { cols: { bookings: null }, run: (d, o, today, ctx) => { const r = cancelRisk(d.bookings, today); return { n: r?.risky?.filter(x => ctx.mine(x.b, 'salesName')).length || 0, text: cancelRiskText(r, { mine: (_n, b) => ctx.mine(b, 'salesName') }) } } },
