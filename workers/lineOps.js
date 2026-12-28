@@ -40,6 +40,7 @@ import { docAskAnswer, idExpAnswer, finDocsWhoAnswer } from '../src/utils/docAsk
 import { docWorkAnswer } from '../src/utils/docWork.js'
 import { DOC_CATEGORIES, NO_KB_CATEGORIES, PERSON_CATEGORIES } from '../src/utils/docReader.js'
 import { cancelRisk, cancelRiskText } from '../src/utils/cancelRisk.js'
+import { dealRiskAnswer } from '../src/utils/dealRisk.js'
 import { heuristicScore } from '../src/utils/leadScore.js'
 import { findSeller } from '../src/utils/monthBrief.js'
 import { speedToLead } from '../src/utils/speedToLead.js'
@@ -76,6 +77,7 @@ export const LINE_OPS = {
   anniv: { cols: { ...B, ...C }, run: (d, o, today, ctx) => oq.annivAnswer(d.bookings, { today, plus: o.plus || 0, range: o.range, asked: ctx.q, nextMonth: !!o.nextMonth, customers: (d.customers || []).filter(c => ctx.mine(c, 'assignedTo')) }) },
   collect: { cols: B, run: (d, o, today) => oq.collectAnswer(d.bookings, { today, day: o.day }) }, // (v1.0.2912)
   cancelrisk: { cols: { bookings: null }, run: (d, o, today, ctx) => { const r = cancelRisk(d.bookings, today); return { n: r?.risky?.filter(x => ctx.mine(x.b, 'salesName')).length || 0, text: cancelRiskText(r, { mine: (_n, b) => ctx.mine(b, 'salesName') }) } } },
+  dealrisk: { cols: { bookings: null, customers: null }, run: (d, o, today, ctx) => dealRiskAnswer({ bookings: d.bookings, customers: d.customers, today, mineB: b => ctx.mine(b, 'salesName'), mineC: c => ctx.mine(c, 'assignedTo') }) }, // (v1.0.3253)
   newcust: { cols: C, run: (d, o, today) => oq.newCustomerAnswer(d.customers, { today, period: o.period, source: o.source, nofollow: !!o.nofollow, compare: !!o.compare, sourceLabel: SOURCE_LABEL }) },
   stale: { cols: C, run: (d, o, today) => oq.staleProspectAnswer(d.customers, { today, ...(o.min ? { min: o.min } : {}), silent: !!o.silent }) },
   lost: { cols: C, run: (d, o, today) => oq.lostAnswer(d.customers, { today, prev: o.prev, comp: o.comp }) },
