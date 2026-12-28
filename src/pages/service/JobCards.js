@@ -343,7 +343,7 @@ export default async function JobCardsPage(container) {
             <div class="input-group"><label class="input-label">รุ่น</label><input class="input" id="jf-model" value="${escHtml(existing?.model||prefill?.model||'')}"></div>
           </div>
           <div class="grid-2">
-            <div class="input-group"><label class="input-label">ทะเบียน</label><input class="input" id="jf-plate" value="${escHtml(existing?.plate||'')}"></div>
+            <div class="input-group"><label class="input-label">ทะเบียน</label><input class="input" id="jf-plate" value="${escHtml(existing?.plate||prefill?.plate||'')}"></div>
             <div class="input-group"><label class="input-label">VIN</label><input class="input" id="jf-vin" value="${escHtml(existing?.vin||prefill?.vin||'')}"></div>
           </div>
           <div class="input-group"><label class="input-label">เลขไมล์</label><input class="input" type="number" id="jf-mileage" value="${__escA(existing?.mileage||0)}"></div>
@@ -361,9 +361,9 @@ export default async function JobCardsPage(container) {
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">ช่างรับผิดชอบ</label><input class="input" id="jf-tech" value="${escHtml(existing?.techName||'')}"></div>
-            <div class="input-group"><label class="input-label">ค่าแรง (บาท)</label><input class="input" type="number" id="jf-labor" value="${__escA(existing?.labor||0)}"></div>
+            <div class="input-group"><label class="input-label">ค่าแรง (บาท)</label><input class="input" type="number" id="jf-labor" value="${__escA(existing?.labor||prefill?.labor||0)}"></div>
           </div>
-          <div class="input-group"><label class="input-label">รายละเอียดงาน *</label><textarea class="input" id="jf-desc" rows="3">${escHtml(existing?.desc||'')}</textarea><span class="input-error" id="jf-desc-e"></span></div>
+          <div class="input-group"><label class="input-label">รายละเอียดงาน *</label><textarea class="input" id="jf-desc" rows="3">${escHtml(existing?.desc||prefill?.desc||'')}</textarea><span class="input-error" id="jf-desc-e"></span></div>
           <div class="input-group" id="jf-parts"></div>
           <div class="input-group"><label class="input-label">สถานะ</label>
             <select class="input" id="jf-status">
@@ -377,7 +377,7 @@ export default async function JobCardsPage(container) {
     el.querySelector('#jfc').addEventListener('click', close)
     // (v1.0.3265) อะไหล่ที่ใช้ → เลือกจากคลัง ตัด/คืนสต็อกตามส่วนต่างตอนบันทึก
     const laborEl = el.querySelector('#jf-labor')
-    let stock = [], partsEd = mountJobParts(el.querySelector('#jf-parts'), { initial: existing?.parts || [], labor: () => Number(laborEl.value) || 0 })
+    let stock = [], partsEd = mountJobParts(el.querySelector('#jf-parts'), { initial: existing?.parts || prefill?.parts || [], before: existing?.parts || [], labor: () => Number(laborEl.value) || 0 })
     laborEl.addEventListener('input', () => partsEd.refresh())
     const stockReady = listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).then(rows => {
       stock = rows.filter(p => !p.deleted)
@@ -409,12 +409,13 @@ export default async function JobCardsPage(container) {
         parts: newParts, partsCost: newParts.reduce((s, p) => s + p.price * p.qty, 0), createdAt: existing?.createdAt || new Date().toISOString(),
         customerId: existing?.customerId || prefill?.customerId || null,
         vehicleId: existing?.vehicleId || prefill?.vehicleId || null,
+        ...(prefill?.estimateId ? { estimateId: prefill.estimateId } : {}),
       }
       // (v1.0.1433) เปลี่ยนเป็นเสร็จ/ส่งคืนจากฟอร์ม → บันทึกเวลาเสร็จด้วย (ใช้คำนวณ "ปกติเสร็จในกี่วัน")
       Object.assign(data, statusStamp(existing || {}, data.status))
       try {
         if (isEdit) { await updateDocData('job_cards', existing.id, data); Object.assign(existing, data) }
-        else { const id = await createDoc('job_cards', data); jobs.unshift({ ...data, id }) }
+        else { const id = await createDoc('job_cards', data); jobs.unshift({ ...data, id }); if (prefill?.estimateId) await updateDocData('repair_estimates', prefill.estimateId, { status: 'job', jobId: id, jobNo }).catch(() => {}) }
         const stockOk = await moveStock(moves)
         if (stockOk) showToast((isEdit ? 'แก้ไขแล้ว' : '✅ เปิด Job Card แล้ว') + (moves.length ? ' และปรับสต็อกอะไหล่แล้ว' : ''), 'success')
         else showToast('บันทึกใบงานแล้ว แต่ปรับสต็อกอะไหล่ไม่ครบ — เช็กยอดที่หน้าคลังอะไหล่', 'error', 7000)

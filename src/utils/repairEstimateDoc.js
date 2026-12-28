@@ -10,14 +10,14 @@ export function repairEstimateHtml(e = {}) {
   const kv = (a, b) => '<tr><td class="lbl">' + a + '</td><td class="val">' + esc(b == null || b === '' ? '-' : b) + '</td></tr>'
   const sum = (label, amt, cls = '') => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td colspan="3" class="num">' + label + '</td><td class="num">' + amt + '</td></tr>'
   return '<div class="doc">' + docHeader('ใบประเมินราคาซ่อม', '') +
-    '<table class="kv"><tbody>' + kv('ลูกค้า', e.customer) + kv('ทะเบียนรถ', e.plate) + kv('โทร', e.phone) +
+    '<table class="kv"><tbody>' + kv('ลูกค้า', e.customer) + kv('ทะเบียนรถ', e.plate) + (e.model ? kv('รุ่นรถ', e.model) : '') + (e.desc ? kv('อาการ / งานที่ทำ', e.desc) : '') + kv('โทร', e.phone) +
       kv('วันที่ประเมิน', e.createdAt ? formatDate(e.createdAt) : '') + '</tbody></table>' +
     '<table class="grid"><thead><tr><th>รายการ</th><th class="num">จำนวน</th><th class="num">ราคา/หน่วย</th><th class="num">รวม (บาท)</th></tr></thead><tbody>' +
       items.map(i => '<tr><td>' + esc(i.name) + '</td><td class="num">' + (Number(i.qty) || 1) + '</td><td class="num">' + m0(i.price) + '</td><td class="num">' + m0((Number(i.price) || 0) * (Number(i.qty) || 1)) + '</td></tr>').join('') +
       sum('ค่าอะไหล่', m0(e.partsTotal)) +
       sum('ค่าแรง' + (e.laborHours ? ' (' + esc(e.laborHours) + ' ชม.)' : ''), m0(e.laborTotal)) +
       (Number(e.discountAmt) > 0 ? sum('ส่วนลด' + (e.discount ? ' ' + esc(e.discount) + '%' : ''), '-' + m0(e.discountAmt)) : '') +
-      sum('VAT 7%', m0(e.vat)) +
+      (Number(e.vat) > 0 ? sum('VAT 7%', m0(e.vat)) : '') +
       sum('รวมทั้งสิ้น', m0(e.grand), 'total-row') +
     '</tbody></table>' +
     '<div class="baht-text">(' + bahtText(e.grand) + ')</div>' +
