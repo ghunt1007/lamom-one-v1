@@ -41,7 +41,7 @@ export default async function GovBiddingPage(container) {
 
   async function loadData() {
     loading = true
-    try { bids = await listLive('gov_bids', [], 'deadline', 'asc', 100) } catch (e) { bids = [] }
+    try { bids = await listLive('gov_bids', [], 'deadline', 'asc', 1000) } catch (e) { bids = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

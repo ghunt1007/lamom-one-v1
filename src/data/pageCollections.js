@@ -676,10 +676,11 @@ export const PAGE_COLLECTIONS = {
   "attendance",
   "bookings",
   "job_cards",
+  "leave_requests",
   "parts",
+  "parts_orders",
   "purchase_orders",
   "staff",
-  "suppliers",
   "vehicles"
  ],
  "/insurance/renewal": [
@@ -869,8 +870,12 @@ export const PAGE_COLLECTIONS = {
   "job_cards"
  ],
  "/service/technicians": [
-  "tech_shifts",
-  "technician_schedule"
+  "holidays",
+  "job_cards",
+  "leave_requests",
+  "service_appointments",
+  "shift_schedules",
+  "staff"
  ],
  "/crm/walkin": [
   "customers",
@@ -1298,7 +1303,7 @@ export const PAGE_COLLECTIONS = {
   "gov_bids"
  ],
  "/service/lounge": [
-  "waiting_lounge_queue"
+  "job_cards"
  ],
  "/dms/photos": [
   "car_photos"
@@ -1511,7 +1516,7 @@ export const PAGE_COLLECTIONS = {
   "vip_care_log"
  ],
  "/b2b/fleet-gps": [
-  "fleet_alerts",
+  "fleet_accounts",
   "fleet_vehicles"
  ],
  "/marketing/lead-sources": [
@@ -1539,6 +1544,7 @@ export const PAGE_COLLECTIONS = {
   "greeting_sends"
  ],
  "/dms/reserve-lock": [
+  "bookings",
   "reservations",
   "vehicles"
  ],
@@ -1636,8 +1642,13 @@ export const PAGE_COLLECTIONS = {
  ],
  "/marketing/sentiment": [
   "comm_logs",
+  "csat",
+  "customer_feedback",
   "customer_notes",
-  "customers"
+  "customer_reviews",
+  "customers",
+  "feedback_responses",
+  "marketing_reviews"
  ],
  "/marketing/landing-pages": [
   "customers",

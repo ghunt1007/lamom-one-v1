@@ -91,7 +91,7 @@ export const NAV = [
       { icon: '📋', label: 'รับรองแบบรถ', labelEn: 'Homologation', path: '/dms/homologation' },
       { icon: '📈', label: 'ประวัติราคา', labelEn: 'Price History', path: '/dms/price-history' },
       { icon: '📋', label: 'ใบรับรองทดลองขับ', labelEn: 'TD Certificate', path: '/dms/td-cert' },
-      { icon: '🔐', label: 'ล็อกรถจอง', labelEn: 'Reserve Lock', path: '/dms/reserve-lock' },
+      { icon: '🔐', label: 'กันรถให้ลูกค้า', labelEn: 'Reserve Lock', path: '/dms/reserve-lock' },
       { icon: '🎨', label: 'ตารางสีรถ · ต้องสั่ง · คาดการณ์', labelEn: 'Color Matrix', path: '/dms/color-matrix' },
       { icon: '🚗', label: 'รถมือสอง', labelEn: 'Used Car', path: '/dms/used-car' },
       { icon: '📋', label: 'เอกสารราชการ', labelEn: 'Gov Docs', labelZh: '官方文件', path: '/dms/gov-docs' },
@@ -206,7 +206,7 @@ export const NAV = [
       { icon: '🎪', label: 'เช็กอินงานอีเวนต์', labelEn: 'Event Check-in', path: '/marketing/event-checkin' },
       { icon: '📊', label: 'วิเคราะห์โซเชียล', labelEn: 'Social Analytics', path: '/marketing/social-analytics' },
       { icon: '🧲', label: 'ที่มาลูกค้าและความคุ้มค่า', labelEn: 'Lead Sources', path: '/marketing/lead-sources' },
-      { icon: '🧠', label: 'อารมณ์ลูกค้า (AI)', labelEn: 'Sentiment AI', path: '/marketing/sentiment' },
+      { icon: '🧠', label: 'อารมณ์ลูกค้า', labelEn: 'Sentiment AI', path: '/marketing/sentiment' },
       { icon: '🌐', label: 'หน้าเว็บแคมเปญ', labelEn: 'Landing Pages', path: '/marketing/landing-pages' },
       { icon: '🔗', label: 'ลิงก์วัดผล', labelEn: 'UTM Tracker', path: '/marketing/utm-tracker' },
       { icon: '🚗', label: 'QR ประจำรุ่นรถ (โชว์รูม)', labelEn: 'Showroom QR', path: '/marketing/digital-showroom' },
@@ -372,7 +372,7 @@ export const NAV = [
       { icon: '🚌', label: 'ใบเสนอราคาฟลีต', labelEn: 'Fleet Quote', path: '/b2b/fleet-quote' },
       { icon: '🤝', label: 'ค่าแนะนำพาร์ทเนอร์', labelEn: 'Partner Commission', path: '/b2b/partner-commission' },
       { icon: '🏛', label: 'ประมูลงานราชการ', labelEn: 'Gov Bidding', path: '/b2b/gov-bidding' },
-      { icon: '🛰', label: 'GPS ฟลีต', labelEn: 'Fleet GPS', path: '/b2b/fleet-gps' },
+      { icon: '🚐', label: 'รถลูกค้าองค์กร', labelEn: 'Fleet Vehicles', path: '/b2b/fleet-gps' },
     ]
   },
   {

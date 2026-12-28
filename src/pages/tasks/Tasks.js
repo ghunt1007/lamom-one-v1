@@ -53,7 +53,7 @@ export default async function TasksPage(container) {
   // เก่าแล้วยิงใหม่ทุกครั้งที่ activeCompanyFilter (ตัวกรอง Topbar) เปลี่ยน ไม่งั้นตัวกรองจะหยุดทำงาน
   function startWatchTasks() {
     unsubTasks()
-    unsubTasks = watchDocs('tasks', companyScopeFilters(), 'dueDate', 'asc', 500, rows => {
+    unsubTasks = watchDocs('tasks', companyScopeFilters(), 'dueDate', 'asc', 3000, rows => {
       if (container.__routerGen !== myGen) { unsubTasks(); return }
       tasks = rows.filter(r => !r.deleted) // (v1.0.3260) งานที่ลบแล้วไม่โผล่บนบอร์ด
       renderBoard()

@@ -1,203 +1,67 @@
 /**
- * Sentiment Analysis — วิเคราะห์ความรู้สึกลูกค้าจากบันทึกการติดต่อจริง (comm_logs + customer_notes)
+ * อารมณ์ลูกค้า — ลูกค้าที่บันทึกหรือรีวิวบอกว่าไม่พอใจ กังวล หรือรอนาน จะได้โทรหาก่อน
  * Route: /marketing/sentiment
- *
- * หมายเหตุ: การวิเคราะห์นี้เป็นแบบ Rule-based (ให้คะแนนจากคำสำคัญ) ไม่ใช่ AI จริง —
- * ทำงานคล้าย src/core/customerInsights.js (rules engine) แต่ให้คะแนน sentiment จากข้อความจริงแทน
  */
 import { mineRows } from '../../utils/sellerView.js'
 import { listLive } from '../../core/db.js'
-import { fullName, toDateStr } from '../../utils/format.js'
-import { showToast } from '../../core/store.js'
+import { fullName, formatDate, ymdBangkok, addDaysBangkok } from '../../utils/format.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
+import { navigate } from '../../core/router.js'
 import { escHtml } from '../../utils/escape.js'
+import { kpi } from '../../utils/kpiCard.js'
+import { callLink } from '../../utils/callLink.js'
+import { listVoices } from '../../utils/voiceLoad.js'
+import { isManagerRole } from '../../utils/managerRole.js'
+import { moodRows, worried } from '../../utils/moodWords.js'
 
-// comm_logs.type / customer_notes.type → ช่องทางที่แสดงผล
-const CHANNEL_MAP = { call: 'โทรศัพท์', line: 'LINE', chat: 'LINE', email: 'Email', visit: 'เข้าโชว์รูม', note: 'อื่นๆ', internal: 'อื่นๆ' }
-
-const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
-
-// ── Rule-based keyword sentiment scoring (ภาษาไทย) ──────────────────────────
-const POS_WORDS = ['ประทับใจ', 'ดีมาก', 'ดีเยี่ยม', 'ยอดเยี่ยม', 'พอใจ', 'ขอบคุณ', 'เยี่ยม', 'สวย', 'รวดเร็ว', 'ชอบ', 'ดูแลดี', 'ใส่ใจ', 'สบายใจ', 'เรียบร้อย', 'สุภาพ', 'แนะนำ']
-const NEG_WORDS = ['ไม่พอใจ', 'แย่', 'ช้า', 'รอนาน', 'ผิดหวัง', 'ปัญหา', 'ร้องเรียน', 'โกรธ', 'เสียใจ', 'ไม่ดี', 'ไม่ใส่ใจ', 'ล่าช้า', 'เสีย', 'บ่น', 'หงุดหงิด', 'ยกเลิก']
-
-function analyzeSentiment(text) {
-  const t = String(text || '')
-  let score = 50
-  POS_WORDS.forEach(w => { if (t.includes(w)) score += 12 })
-  NEG_WORDS.forEach(w => { if (t.includes(w)) score -= 14 })
-  score = Math.max(2, Math.min(98, Math.round(score)))
-  const sentiment = score >= 65 ? 'positive' : score <= 35 ? 'negative' : 'neutral'
-  return { score, sentiment }
-}
+const FROM = { call: 'โทรศัพท์', line: 'LINE', chat: 'LINE', email: 'อีเมล', visit: 'มาโชว์รูม', internal: 'บันทึกภายใน' }
 
 export default async function SentimentPage(container) {
   const myGen = container.__routerGen
-  let filterCh = 'all'
-  let filterSent = 'all'
-  let interactions = []
-  let loading = true
+  let days = 90, tab = 'worried', notes = []
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
 
-  async function loadData() {
-    loading = true
-    let customers = [], logs = [], notes = []
-    try { customers = await mineRows(listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 1000), 'assignedTo') } catch {}
-    try { logs = await listLive('comm_logs', companyScopeFilters(), 'createdAt', 'desc', 500) } catch {}
-    try { notes = await listLive('customer_notes', [], 'time', 'desc', 500) } catch {}
-
-    const nameById = {}
-    customers.forEach(c => { nameById[c.id] = fullName(c) })
-
-    const fromLogs = logs
-      .filter(l => l.note)
-      .map(l => ({ id: 'log_' + l.id, customer: nameById[l.customerId] || 'ลูกค้า', channel: CHANNEL_MAP[l.type] || 'อื่นๆ', date: toDateStr(l.createdAt), text: l.note }))
-    const fromNotes = notes
-      .filter(n => n.text)
-      .map(n => ({ id: 'note_' + n.id, customer: n.customer || 'ลูกค้า', channel: CHANNEL_MAP[n.type] || 'อื่นๆ', date: (n.time || '').slice(0, 10), text: n.text }))
-
-    interactions = [...fromLogs, ...fromNotes]
-      .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-      .map(it => ({ ...it, ...analyzeSentiment(it.text) }))
-
-    loading = false
-    if (container.__routerGen === myGen) render()
-  }
-
-  function chatRow(c) {
-    const icon = c.sentiment === 'positive' ? '😊' : c.sentiment === 'negative' ? '😠' : '😐'
-    const bg = c.sentiment === 'positive' ? 'var(--success)' : c.sentiment === 'negative' ? 'var(--danger)' : 'var(--warning)'
-    const label = c.sentiment === 'positive' ? 'บวก' : c.sentiment === 'negative' ? 'ลบ' : 'กลางๆ'
-    return `<div class="card" style="padding:12px;--tone:${bg}">
-      <div style="display:flex;align-items:flex-start;gap:10px">
-        <div style="font-size:1.4rem">${icon}</div>
-        <div style="flex:1">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
-            <span style="font-weight:700;font-size:0.84rem">${escHtml(c.customer)}</span>
-            <span style="font-size:0.66rem;background:var(--surface-2);padding:1px 7px;border-radius:8px">${escHtml(c.channel)}</span>
-            <span style="font-size:0.62rem;background:${bg};color:#fff;padding:1px 8px;border-radius:8px">${label} ${c.score}%</span>
-            <span style="font-size:0.64rem;color:var(--text-muted);margin-left:auto">${escHtml(c.date || '-')}</span>
-          </div>
-          <div style="font-size:0.75rem;color:var(--text-muted)">"${escHtml(c.text)}"</div>
-        </div>
-      </div>
-    </div>`
-  }
-
-  function monthlyTrend() {
-    const now = new Date()
-    const months = []
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-      months.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: THAI_MONTHS[d.getMonth()] })
-    }
-    return months.map(m => {
-      const rows = interactions.filter(it => (it.date || '').startsWith(m.key))
-      const pos = rows.length ? Math.round(rows.filter(r => r.sentiment === 'positive').length / rows.length * 100) : 0
-      return { month: m.label, pos, count: rows.length }
-    })
-  }
+  const f = companyScopeFilters(), soft = p => p.catch(() => [])
+  const [customers, logs, memo, voices] = await Promise.all([soft(mineRows(listLive('customers', f, 'createdAt', 'desc', 3000), 'assignedTo')), soft(listLive('comm_logs', f, 'createdAt', 'desc', 2000)), soft(listLive('customer_notes', [], 'time', 'desc', 1000)), soft(listVoices())])
+  if (container.__routerGen !== myGen) return
+  const byId = new Map(customers.map(c => [c.id, c])), p9 = p => String(p || '').replace(/\D/g, '').slice(-9), byPhone = new Map(customers.filter(c => p9(c.phone).length === 9).map(c => [p9(c.phone), c]))
+  const of = (c, x) => ({ ...x, customerId: c?.id || '', customer: c ? fullName(c) : x.customer, phone: c?.phone || x.phone || '' })
+  // บันทึกของลูกค้าที่บัญชีนี้ไม่ได้ดูแล ไม่แสดง · รีวิวที่จับคู่ลูกค้าไม่ได้ เห็นเฉพาะผู้จัดการ
+  notes = [
+    ...logs.filter(l => l.note && byId.has(l.customerId)).map(l => of(byId.get(l.customerId), { id: 'l' + l.id, text: l.note, date: ymdBangkok(l.createdAt), by: l.createdBy, from: FROM[l.type] || 'บันทึก' })),
+    ...memo.filter(n => n.text && byId.has(n.customerId)).map(n => of(byId.get(n.customerId), { id: 'n' + n.id, text: n.text, date: ymdBangkok(n.time), by: n.staff, from: FROM[n.type] || 'บันทึก' })),
+    ...voices.filter(v => v.comment).map(v => ({ v, c: byId.get(v.customerId) || byPhone.get(p9(v.phone)) })).filter(x => x.c || isManagerRole()).map(({ v, c }) => of(c, { id: 'v' + v.id, text: v.comment, date: v.date, score: v.score, customer: v.customerName, phone: v.phone, by: '', from: v.channel })),
+  ]
 
   function render() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="skeleton" style="height:400px;border-radius:8px"></div></div>`
-      return
-    }
-
-    let rows = interactions
-    if (filterCh !== 'all') rows = rows.filter(c => c.channel === filterCh)
-    if (filterSent !== 'all') rows = rows.filter(c => c.sentiment === filterSent)
-
-    const pos = interactions.filter(c => c.sentiment === 'positive').length
-    const neg = interactions.filter(c => c.sentiment === 'negative').length
-    const neu = interactions.filter(c => c.sentiment === 'neutral').length
-    const total = interactions.length || 1
-    const avgScore = interactions.length ? Math.round(interactions.reduce((s, c) => s + c.score, 0) / interactions.length) : 0
-
-    const monthly = monthlyTrend()
-    const barMax = Math.max(1, ...monthly.map(m => m.pos))
-    const bars = monthly.map(m => {
-      const h = Math.round(m.pos / barMax * 60)
-      return '<div style="display:flex;flex-direction:column;align-items:center;gap:2px">'
-        + '<div style="width:28px;background:var(--success);border-radius:3px 3px 0 0;height:' + h + 'px"></div>'
-        + '<div style="font-size:0.6rem;color:var(--text-muted)">' + m.month + '</div>'
-        + '<div style="font-size:0.58rem;color:var(--success)">' + (m.count ? m.pos + '%' : '-') + '</div>'
-        + '</div>'
-    }).join('')
-
-    const channels = [...new Set(interactions.map(c => c.channel))]
-    const chBreakdown = channels.length ? channels.map(ch => {
-      const items = interactions.filter(c => c.channel === ch)
-      const avg = items.length ? Math.round(items.reduce((s, c) => s + c.score, 0) / items.length) : 0
-      const col = avg >= 70 ? 'var(--success)' : avg >= 50 ? 'var(--warning)' : 'var(--danger)'
-      return '<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.74rem">'
-        + '<span>' + escHtml(ch) + ' (' + items.length + ')</span>'
-        + '<b style="color:' + col + '">' + avg + '%</b>'
-        + '</div>'
-    }).join('') : '<div style="font-size:0.76rem;color:var(--text-muted)">ยังไม่มีข้อมูล</div>'
-
+    const rows = moodRows(notes, addDaysBangkok(-days)), bad = worried(rows), good = rows.filter(r => r.mood === 'good'), topics = {}
+    bad.forEach(r => r.topics.forEach(t => { topics[t] = (topics[t] || 0) + 1 }))
+    const list = tab === 'worried' ? bad : tab === 'good' ? good : rows.filter(r => r.mood === 'bad')
+    const T = [['worried', '📞 ควรโทรหา', bad.length], ['bad', '😟 ด้านลบทั้งหมด', rows.filter(r => r.mood === 'bad').length], ['good', '😊 คำชม', good.length]]
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🧠 Sentiment Analysis</div>
-            <div class="page-subtitle">วิเคราะห์ความรู้สึกลูกค้าแบบ Rule-based จากบันทึกการติดต่อจริง (comm_logs / customer_notes) · ${interactions.length} บันทึก</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="analyze-btn">🔄 วิเคราะห์ใหม่</button>
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">😊 อารมณ์ลูกค้า</div><div class="page-subtitle">อ่านจากคำในบันทึกการคุย รีวิว และแบบสำรวจ</div></div>
+          <div class="page-actions"><select class="input" id="mo-days" aria-label="ช่วงเวลา" style="width:auto">${[30, 90, 180].map(d => `<option value="${d}" ${d === days ? 'selected' : ''}>${d} วันล่าสุด</option>`).join('')}</select></div>
+        </div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+          ${kpi('📞 ควรโทรหา', bad.length + ' คน', bad.length ? 'danger' : 'success')}
+          ${kpi('💬 เรื่องที่เจอบ่อย', Object.entries(topics).sort((a, b) => b[1] - a[1])[0]?.[0] || '—', 'warning')}
+          ${kpi('😊 คำชม', good.length + ' ครั้ง', 'success')}
+          ${kpi('📝 บันทึกที่อ่าน', rows.length + ' รายการ', 'primary')}
         </div>
-        </section>
-
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
-          ${sc('😊 ความรู้สึกบวก', pos + ' (' + Math.round(pos / total * 100) + '%)', 'var(--success)')}
-          ${sc('😐 กลางๆ', neu + ' (' + Math.round(neu / total * 100) + '%)', 'var(--warning)')}
-          ${sc('😠 ความรู้สึกลบ', neg + ' (' + Math.round(neg / total * 100) + '%)', 'var(--danger)')}
-          ${sc('⭐ คะแนนเฉลี่ย', avgScore + '%', avgScore >= 70 ? 'var(--success)' : avgScore >= 50 ? 'var(--warning)' : 'var(--danger)')}
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 280px;gap:16px;margin-bottom:16px">
-          <div class="card" style="padding:14px">
-            <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">📈 แนวโน้ม Sentiment บวก รายเดือน (จากข้อมูลจริง)</div>
-            <div style="display:flex;align-items:flex-end;gap:8px;height:80px">${bars}</div>
-          </div>
-          <div class="card" style="padding:14px">
-            <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📊 แยกตามช่องทาง</div>
-            ${chBreakdown}
-          </div>
-        </div>
-
-        <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
-          ${['all', ...channels].map(ch => `<button class="btn btn-xs ${filterCh === ch ? 'btn-primary' : 'btn-secondary'} ch-btn" data-ch="${escHtml(ch)}">${ch === 'all' ? 'ทุกช่องทาง' : escHtml(ch)}</button>`).join('')}
-          <span style="width:1px;background:var(--border);margin:0 4px"></span>
-          ${['all', 'positive', 'neutral', 'negative'].map(s => `<button class="btn btn-xs ${filterSent === s ? 'btn-primary' : 'btn-secondary'} sent-btn" data-s="${s}">${s === 'all' ? 'ทั้งหมด' : s === 'positive' ? '😊 บวก' : s === 'neutral' ? '😐 กลางๆ' : '😠 ลบ'}</button>`).join('')}
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:8px">
-          ${rows.map(c => chatRow(c)).join('')}
-          ${rows.length === 0 ? `<div style="text-align:center;padding:30px;color:var(--text-muted)">${interactions.length === 0 ? 'ยังไม่มีบันทึกการติดต่อลูกค้า (comm_logs / customer_notes) ในระบบ — ลองบันทึกการติดต่อจากหน้า CRM Customer Workspace หรือ Customer Notes ก่อน' : 'ไม่พบบทสนทนาตามตัวกรอง'}</div>` : ''}
-        </div>
+        ${Object.keys(topics).length > 1 ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">${Object.entries(topics).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<span class="badge badge-warning">${t} ${n}</span>`).join('')}</div>` : ''}
+        <div class="chip-scroll" style="display:flex;gap:6px;overflow-x:auto;margin-bottom:12px">${T.map(([k, l, n]) => `<button class="btn btn-sm ${tab === k ? 'btn-primary' : 'btn-secondary'} mo-tab" data-t="${k}" style="flex:none">${l} ${n}</button>`).join('')}</div>
+        <div style="display:grid;gap:9px">${list.slice(0, 100).map(r => `<div class="card" style="padding:13px 15px;--tone:var(--${r.mood === 'bad' ? 'danger' : 'success'})">
+          <div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between"><b style="min-width:0;overflow-wrap:anywhere">${escHtml(r.customer || 'ลูกค้า')}</b><span style="font-size:0.75rem;color:var(--text-muted)">${formatDate(r.date)} · ${escHtml(r.from)}${r.score ? ` ${r.score}★` : ''}</span></div>
+          <div style="font-size:0.86rem;margin:6px 0;overflow-wrap:anywhere">${escHtml(r.text)}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:0.76rem;color:var(--text-muted)">${r.topics.map(t => `<span class="badge badge-danger" style="font-size:0.68rem">${t}</span>`).join('')}${r.words.length ? `<span>คำที่เจอ: ${escHtml(r.words.join(', '))}</span>` : ''}${r.by ? `<span>บันทึกโดย ${escHtml(r.by)}</span>` : ''}
+            <span style="display:flex;gap:6px;margin-left:auto">${r.phone ? callLink(r.phone, r.customer, { cid: r.customerId }) : ''}${r.customerId ? `<button class="btn btn-xs btn-secondary mo-open" data-c="${escHtml(r.customerId)}">เปิดแฟ้มลูกค้า</button>` : ''}</span></div></div>`).join('') || `<div class="empty-state"><div class="empty-icon">${tab === 'good' ? '💬' : '👍'}</div><div class="empty-title">${tab === 'good' ? 'ยังไม่มีคำชมในช่วงนี้' : 'ไม่มีลูกค้าที่บันทึกบอกว่าไม่พอใจ'}</div><div class="empty-desc">${rows.length ? '' : 'ยังไม่มีบันทึกการคุยในช่วงนี้ จดหลังคุยกับลูกค้าแล้วหน้านี้จะอ่านให้'}</div></div>`}
+          ${list.length > 100 ? `<div style="font-size:0.8rem;color:var(--text-muted);text-align:center">แสดง 100 จาก ${list.length} รายการ</div>` : ''}</div>
       </div>`
-
-    container.querySelectorAll('.ch-btn').forEach(b => b.addEventListener('click', () => { filterCh = b.dataset.ch; render() }))
-    container.querySelectorAll('.sent-btn').forEach(b => b.addEventListener('click', () => { filterSent = b.dataset.s; render() }))
-    document.getElementById('analyze-btn')?.addEventListener('click', async () => {
-      const btn = document.getElementById('analyze-btn')
-      if (btn) { btn.disabled = true; btn.textContent = '⏳ กำลังวิเคราะห์...' }
-      await loadData()
-      const p = interactions.filter(c => c.sentiment === 'positive').length
-      const n = interactions.filter(c => c.sentiment === 'negative').length
-      showToast(`🔄 วิเคราะห์ใหม่เสร็จ (rule-based) — บวก ${p} · ลบ ${n} · กลาง ${interactions.length - p - n}`, 'success')
-    })
+    container.querySelector('#mo-days').addEventListener('change', e => { days = +e.target.value; render() })
+    container.querySelectorAll('.mo-tab').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; render() }))
+    container.querySelectorAll('.mo-open').forEach(b => b.addEventListener('click', () => navigate('/crm/customers?id=' + encodeURIComponent(b.dataset.c))))
   }
-
-  function sc(l, v, c) {
-    return `<div class="card" style="padding:14px 16px">
-      <div style="font-size:0.72rem;color:var(--text-muted)">${l}</div>
-      <div style="font-size:1.1rem;font-weight:900;color:${c};margin-top:2px">${v}</div>
-    </div>`
-  }
-
   render()
-  await loadData()
 }

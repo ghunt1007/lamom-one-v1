@@ -1,273 +1,78 @@
 /**
- * Stock Reservation Lock — ล็อคสต็อกรอโอน / ป้องกันซ้ำซ้อน
+ * กันรถให้ลูกค้า — เลือกรถจริงในสต็อก กันไว้ให้ลูกค้าถึงวันที่ตกลง ทุกคนเห็นพร้อมกัน
  * Route: /dms/reserve-lock
  */
-import { formatDate, todayBangkok, daysFromToday } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
-import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
+import { showToast, on, getState } from '../../core/store.js'
+import { watchDocs, listLive, readDoc, updateDocData } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
+import { navigate } from '../../core/router.js'
 import { escHtml } from '../../utils/escape.js'
-import { myName } from '../../utils/myName.js'
-
-const STATUS_CFG = {
-  available: { label:'ว่าง',       bg:'var(--success)', icon:'✅' },
-  reserved:  { label:'จองแล้ว',   bg:'var(--warning)', icon:'🔒' },
-  locked:    { label:'ล็อคชั่วคราว',bg:'var(--danger)', icon:'🔐' },
-  sold:      { label:'ขายแล้ว',   bg:'var(--text-muted)',icon:'🏁' },
-}
-
-function daysLeft(expiry) {
-  if(!expiry) return null
-  return daysFromToday(expiry)
-}
+import { kpi } from '../../utils/kpiCard.js'
+import { carOf } from '../../utils/carLabel.js'
+import { callLink } from '../../utils/callLink.js'
+import { confirmDialog } from '../../utils/modal.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { getSalesStaff } from '../../data/masterData.js'
+import { HOLD, holdRows, holdPatch, releasePatch } from '../../utils/carHold.js'
 
 export default async function ReserveLockPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
-
-  let stock = []
-  let loading = true
-
-  // (v1.0.477) เปลี่ยนจาก listDocs (ดึงครั้งเดียว) เป็น watchDocs (real-time) — จุดประสงค์หน้านี้คือป้องกันการ
-  // ล็อค/จองซ้ำซ้อน เดิมสองคนเปิดพร้อมกันจะไม่เห็นการล็อคของอีกฝ่ายจนกว่าจะออกแล้วกลับเข้าหน้าใหม่
-  let unsubStock = () => {}
-  function startWatch() {
-    unsubStock()
-    unsubStock = watchDocs('reservations', [], 'lockedAt', 'desc', 200, docs => {
-      if (container.__routerGen !== myGen) { unsubStock(); return }
-      stock = docs.filter(v => !v.deleted)
-      loading = false
-      render()
-    })
+  const myGen = container.__routerGen, today = todayBangkok()
+  let vehicles = null, bookings = [], old = [], state = 'all', model = 'all', off = () => {}
+  const loadOld = () => listLive('reservations', [], 'lockedAt', 'desc', 500).then(r => { old = r }).catch(() => {})
+  function watch() {
+    off()
+    off = watchDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 5000, r => { if (container.__routerGen !== myGen) return off(); vehicles = r; render() })
+    Promise.all([listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 5000).then(r => { bookings = r }).catch(() => {}), loadOld()]).then(() => { if (vehicles && container.__routerGen === myGen) render() })
   }
-  async function loadData() {} // เหลือไว้เพราะโค้ดเดิมเรียกหลังบันทึกทุกจุด — listener ด้านบนอัปเดตให้อัตโนมัติแล้ว
 
-  let filterStatus = 'all'
-  let filterModel  = 'all'
+  // เซลส์อีกคนอาจกันคันเดียวกันพอดี จึงอ่านคันนี้ใหม่ก่อนบันทึก
+  const FORM = {
+    icon: '🔐', editText: 'กันรถให้ลูกค้า', col: 'vehicles', step: true, nameOf: v => carOf(v),
+    detail: v => `<div style="margin-bottom:12px;font-size:0.88rem"><b>${escHtml(carOf(v))}</b> ${escHtml([v.variant, v.color].filter(Boolean).join(' · '))}<div style="font-size:0.78rem;color:var(--text-muted)">${escHtml(v.vin || 'ยังไม่มีเลขตัวถัง')}</div></div>`,
+    fields: [{ key: 'customer', label: 'กันให้ใคร', required: true }, { key: 'phone', label: 'เบอร์โทร', type: 'tel' }, { key: 'agent', label: 'เซลส์', suggest: getSalesStaff() }, { key: 'until', label: 'กันถึงวันที่', type: 'date', required: true }, { key: 'note', label: 'หมายเหตุ', wide: true }],
+    formValue: v => v.hold || { agent: getState('user')?.displayName || '' }, check: r => r.until < today ? 'วันที่กันถึงผ่านไปแล้ว' : r.until > addDaysBangkok(60) ? 'กันนานเกิน 60 วัน ถ้าลูกค้าตกลงแล้วให้ทำใบจองแทน' : '',
+    more: { html: () => '', read: async (el, v) => { const now = await readDoc('vehicles', v.id); if (!v.hold && (now?.hold?.customer || ['reserved', 'sold'].includes(now?.status))) { showToast('มีคนกันหรือขายคันนี้ไปก่อนแล้ว', 'error'); throw new Error('taken') } return {} } },
+    toSave: (row, v) => holdPatch(v, { ...row, at: new Date().toISOString() }),
+  }
+  async function release(x) {
+    if (!await confirmDialog({ title: 'ปล่อยรถ', message: `${escHtml(carOf(x.v))} ที่กันให้ ${escHtml(x.hold.customer)} จะกลับมาขายได้`, confirmText: 'ปล่อยรถ' })) return
+    try { await updateDocData('vehicles', x.v.id, releasePatch(x.v, !!x.booking)); showToast('ปล่อยรถแล้ว', 'success') } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+  }
 
   function render() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    let rows = stock
-    if(filterStatus !== 'all') rows = rows.filter(v=>v.status===filterStatus)
-    if(filterModel !== 'all')  rows = rows.filter(v=>v.model===filterModel)
-
-    const models   = [...new Set(stock.map(v=>v.model))]
-    const avail    = stock.filter(v=>v.status==='available').length
-    const reserved = stock.filter(v=>v.status==='reserved').length
-    const locked   = stock.filter(v=>v.status==='locked').length
-    const expiringSoon = stock.filter(v=>v.expiry && daysLeft(v.expiry)<=3 && v.status!=='sold').length
-
+    const { cars, old: legacy } = holdRows({ vehicles, bookings, old, today }), n = k => cars.filter(c => c.state === k).length
+    const models = [...new Set(cars.map(c => carOf(c.v)))].sort(), list = cars.filter(c => (state === 'all' || c.state === state) && (model === 'all' || carOf(c.v) === model))
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🔐 Stock Reservation Lock</div>
-            <div class="page-subtitle">ล็อคสต็อกรอโอน · ป้องกันซ้ำซ้อน · ${stock.length} คัน</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-secondary" id="add-stock-btn">+ เพิ่มรถเข้าระบบ</button>
-            <button class="btn btn-secondary" id="release-exp-btn">🔓 ปลดล็อคหมดอายุ</button>
-            <button class="btn btn-primary" id="lock-btn">+ ล็อคสต็อก</button>
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">🔐 กันรถให้ลูกค้า</div><div class="page-subtitle">เลือกรถในสต็อกแล้วกันถึงวันที่ตกลง หน้าสต็อกจะขึ้นว่าจองแล้วทันที</div></div>
+          <div class="page-actions"><button class="btn btn-secondary" id="hd-stock">🚙 เปิดสต็อก</button></div>
+        </div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+          ${kpi('✅ ว่าง กันได้', n('free') + ' คัน', 'success')}${kpi('🔐 กันไว้', n('held') + ' คัน', 'warning')}
+          ${kpi('⏰ หมดเวลากัน', n('expired') + ' คัน', n('expired') ? 'danger' : 'success')}${kpi('📝 จองแล้ว', n('booked') + ' คัน', 'primary')}
         </div>
-        </section>
-
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
-          ${sc('✅ ว่าง', avail+' คัน', 'var(--success)')}
-          ${sc('🔒 จองแล้ว', reserved+' คัน', 'var(--warning)')}
-          ${sc('🔐 ล็อคชั่วคราว', locked+' คัน', 'var(--danger)')}
-          ${sc('⚠️ ใกล้หมดอายุ', expiringSoon+' คัน', expiringSoon>0?'var(--danger)':'var(--text-muted)')}
-        </div>
-
-        <!-- Filters -->
-        <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-          ${['all','available','reserved','locked','sold'].map(s=>`
-            <button class="btn btn-xs ${filterStatus===s?'btn-primary':'btn-secondary'} stat-btn" data-s="${s}">
-              ${STATUS_CFG[s]?.icon||'🔍'} ${STATUS_CFG[s]?.label||'ทั้งหมด'}
-            </button>`).join('')}
-          <select class="input" id="model-filter" style="min-width:160px;margin-left:8px">
-            <option value="all">ทุกรุ่น</option>
-            ${models.map(m=>`<option value="${escHtml(m)}" ${filterModel===m?'selected':''}>${escHtml(m)}</option>`).join('')}
-          </select>
-        </div>
-
-        <!-- Stock grid -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px, 100%),1fr));gap:12px">
-          ${rows.map(v => stockCard(v)).join('')}
-          ${rows.length===0?'<div style="text-align:center;padding:30px;color:var(--text-muted);grid-column:1/-1">ไม่พบรายการ</div>':''}
-        </div>
+        ${legacy.length ? `<div class="card" style="padding:13px 15px;margin-bottom:14px;--tone:var(--warning)"><b style="font-size:0.88rem">ล็อกที่พิมพ์ไว้ในหน้าเดิม ${legacy.length} คัน</b><div style="font-size:0.78rem;color:var(--text-muted);margin:3px 0 6px">ถ้ายังกันอยู่ ให้กันใหม่ที่รถในสต็อกด้านล่าง แล้วกดปิดรายการเดิม</div>${legacy.map(o => `<div style="display:flex;gap:10px;justify-content:space-between;align-items:center;padding:7px 0;border-top:1px solid var(--border);font-size:0.82rem"><span style="min-width:0;overflow-wrap:anywhere">${escHtml([o.model, o.color, o.vin && String(o.vin).slice(-8)].filter(Boolean).join(' · '))} ให้ <b>${escHtml(o.customer || '-')}</b>${o.expiry ? ` ถึง ${formatDate(o.expiry)}` : ''}${o.deposit > 0 ? ` · มัดจำ ฿${Number(o.deposit).toLocaleString('en-US')}` : ''}</span><button class="btn btn-xs btn-secondary hd-old" data-id="${escHtml(o.id)}">ปิดรายการ</button></div>`).join('')}</div>` : ''}
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center"><div class="chip-scroll" style="display:flex;gap:6px;overflow-x:auto">${['all', ...Object.keys(HOLD)].map(k => `<button class="btn btn-sm ${state === k ? 'btn-primary' : 'btn-secondary'} hd-st" data-s="${k}" style="flex:none">${k === 'all' ? `ทั้งหมด ${cars.length}` : `${HOLD[k][0]} ${n(k)}`}</button>`).join('')}</div>
+          ${models.length > 1 ? `<select class="input" id="hd-model" aria-label="รุ่นรถ" style="width:auto;max-width:100%"><option value="all">ทุกรุ่น</option>${models.map(m => `<option ${m === model ? 'selected' : ''}>${escHtml(m)}</option>`).join('')}</select>` : ''}</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:11px">${list.slice(0, 200).map(x => { const { v, hold: h, booking: b } = x, [label, tone] = HOLD[x.state]; return `<div class="card" style="padding:13px 15px;display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;justify-content:space-between;gap:10px"><b style="min-width:0;overflow-wrap:anywhere">${escHtml(carOf(v))}</b><span class="badge badge-${tone}" style="flex:none">${label}</span></div>
+          <div style="font-size:0.8rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml([v.variant, v.color, v.vin && `ตัวถัง ${String(v.vin).slice(-8)}`, v.status === 'transit' && 'กำลังขนส่ง'].filter(Boolean).join(' · '))}</div>
+          ${b ? `<div style="font-size:0.84rem">📝 ${escHtml(b.custName || 'ลูกค้า')} · ${escHtml(b.status || '')}</div>` : h ? `<div style="font-size:0.84rem">🔐 <b>${escHtml(h.customer)}</b>${h.phone ? ` ${callLink(h.phone, h.customer, { icon: '' })}` : ''}<div style="font-size:0.78rem;color:var(--${x.state === 'expired' ? 'danger' : 'text-muted'})">ถึง ${formatDate(h.until)}${h.agent ? ` · ${escHtml(h.agent)}` : ''}${h.note ? ` · ${escHtml(h.note)}` : ''}</div></div>` : x.state === 'booked' ? '<div style="font-size:0.8rem;color:var(--text-muted)">หน้าสต็อกตั้งว่าจองแล้ว ยังไม่พบใบจองที่ใช้เลขตัวถังนี้</div>' : ''}
+          <div style="display:flex;gap:7px;margin-top:auto;padding-top:4px">${x.state === 'free' ? `<button class="btn btn-sm btn-primary hd-on" data-id="${escHtml(v.id)}">🔐 กันคันนี้</button>` : ''}${h ? `${b ? '' : `<button class="btn btn-sm btn-secondary hd-on" data-id="${escHtml(v.id)}">📅 เลื่อน/แก้</button>`}<button class="btn btn-sm btn-secondary hd-off" data-id="${escHtml(v.id)}">${b ? 'ล้างที่กันไว้' : '🔓 ปล่อยรถ'}</button>` : ''}</div></div>` }).join('') || '<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🚙</div><div class="empty-title">ไม่มีรถในกลุ่มนี้</div></div>'}</div>
       </div>`
-
-    container.querySelectorAll('.stat-btn').forEach(b=>b.addEventListener('click',()=>{filterStatus=b.dataset.s;render()}))
-    document.getElementById('model-filter')?.addEventListener('change',e=>{filterModel=e.target.value;render()})
-    document.getElementById('release-exp-btn')?.addEventListener('click', async ()=>{
-      const expired=stock.filter(v=>v.expiry&&daysLeft(v.expiry)<=0&&v.status!=='sold')
-      try {
-        await Promise.all(expired.map(v => updateDocData('reservations', v.id, { status:'available', customer:'', agent:'', lockedAt:'', expiry:'', deposit:0 })))
-        showToast(`🔓 ปลดล็อค ${expired.length} คันที่หมดอายุแล้ว`,'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
-    document.getElementById('lock-btn')?.addEventListener('click',()=>openLockModal())
-    document.getElementById('add-stock-btn')?.addEventListener('click',()=>openAddStockModal())
-    container.querySelectorAll('.del-stock-btn').forEach(b=>b.addEventListener('click', async ()=>{
-      const v=stock.find(x=>x.id===b.dataset.id)
-      if(!v) return
-      const activeWarn = (v.status==='reserved'||v.status==='locked') ? ' ⚠️ คันนี้กำลังถูกจอง/ล็อคอยู่' : ''
-      const ok = await confirmDialog({ title:'ลบรถออกจากระบบ', message:`ยืนยันลบ "${escHtml(v.model)}" ออกจากระบบล็อคสต็อกหรือไม่?${activeWarn}`, confirmText:'ลบ', danger:true })
-      if(!ok) return
-      try {
-        await softDelete('reservations', v.id)
-        showToast('🗑 ลบออกจากระบบแล้ว','success')
-        await loadData()
-      } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
-    }))
-    container.querySelectorAll('.lock-now-btn').forEach(b=>b.addEventListener('click',()=>{
-      const v=stock.find(x=>x.id===b.dataset.id); if(v) openLockModal(v)
-    }))
-    container.querySelectorAll('.unlock-btn').forEach(b=>b.addEventListener('click',()=>{
-      const v=stock.find(x=>x.id===b.dataset.id)
-      if(v){
-        openModal({title:'🔓 ปลดล็อค — ' + escHtml(v.model),size:'xs',
-          body:`<div style="font-size:0.8rem">ปลดล็อค <b>${escHtml(v.model)}</b> คืนเป็นว่าง?${v.deposit?`<br>มัดจำ ฿${v.deposit.toLocaleString()} จะต้องคืน`:''}`,
-          confirmText:'🔓 ปลดล็อค',
-          async onConfirm(){
-            try {
-              await updateDocData('reservations', v.id, { status:'available', customer:'', agent:'', lockedAt:'', expiry:'', deposit:0 })
-              showToast('🔓 ปลดล็อคแล้ว','success')
-              await loadData()
-            } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-          }
-        })
-      }
-    }))
+    const of = b => cars.find(c => c.v.id === b.dataset.id)
+    container.querySelector('#hd-stock').addEventListener('click', () => navigate('/dms/stock'))
+    container.querySelector('#hd-model')?.addEventListener('change', e => { model = e.target.value; render() })
+    container.querySelectorAll('.hd-st').forEach(b => b.addEventListener('click', () => { state = b.dataset.s; render() }))
+    container.querySelectorAll('.hd-on').forEach(b => b.addEventListener('click', () => openRecord(FORM, of(b).v)))
+    container.querySelectorAll('.hd-off').forEach(b => b.addEventListener('click', () => release(of(b))))
+    container.querySelectorAll('.hd-old').forEach(b => b.addEventListener('click', async () => { try { await updateDocData('reservations', b.dataset.id, { status: 'available', customer: '', expiry: '' }); await loadOld(); render() } catch { showToast('บันทึกไม่สำเร็จ', 'error') } }))
   }
 
-  // เดิม 'reservations' อ่าน/แก้ไขได้เท่านั้น ไม่มีทางเพิ่มรถเข้าระบบนี้เลยจากในแอป (ต้องเข้า Firestore console
-  // ตรงหรือรอ seed data เก่า) ทำให้หน้านี้ใช้งานจริงไม่ได้เลยถ้าไม่มีข้อมูลมาก่อน — เพิ่มฟอร์มให้กรอกรถเข้าระบบ
-  // ล็อคสต็อกได้เอง (แยกจาก collection 'vehicles' จริงของ Stock.js — ระบบนี้มี 3 จุดล็อค/จองไม่ sync กันอยู่แล้ว
-  // ดู comment ใน Stock.js — ฟอร์มนี้แค่แก้บั๊ก "สร้างไม่ได้เลย" ของหน้านี้เอง ไม่ได้แก้ปัญหา sync ข้ามระบบ)
-  function openAddStockModal() {
-    openModal({
-      title:'➕ เพิ่มรถเข้าระบบล็อคสต็อก', size:'sm',
-      body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">รุ่นรถ *</label><input class="input" id="ns-model" style="width:100%;margin-top:3px" placeholder="เช่น DEEPAL S07"></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">สี</label><input class="input" id="ns-color" style="width:100%;margin-top:3px"></div>
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">ปี</label><input class="input" type="number" id="ns-year" value="${new Date().getFullYear()}" style="width:100%;margin-top:3px"></div>
-        </div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">VIN</label><input class="input" id="ns-vin" style="width:100%;margin-top:3px" placeholder="เลขตัวถัง"></div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคา (บาท)</label><input class="input" type="number" id="ns-price" placeholder="0" style="width:100%;margin-top:3px"></div>
-      </div>`,
-      confirmText:'➕ เพิ่ม',
-      async onConfirm(){
-        const model = document.getElementById('ns-model')?.value?.trim()
-        if(!model){showToast('❗ กรุณากรอกรุ่นรถ','error');return false}
-        try {
-          await createDoc('reservations', {
-            model,
-            color: document.getElementById('ns-color')?.value?.trim() || '',
-            year: parseInt(document.getElementById('ns-year')?.value) || new Date().getFullYear(),
-            vin: document.getElementById('ns-vin')?.value?.trim() || '',
-            price: parseInt(document.getElementById('ns-price')?.value) || 0,
-            status: 'available', customer: '', agent: '', lockedAt: '', expiry: '', deposit: 0,
-          })
-          showToast(`✅ เพิ่ม ${model} เข้าระบบแล้ว`,'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  function openLockModal(vehicle=null) {
-    const avail = vehicle ? [vehicle] : stock.filter(v=>v.status==='available')
-    // (v1.0.3144) ไม่มีรถว่าง เดิมเปิดหน้าต่างเลือกรถว่างๆ กดล็อคแล้วปิดไปเงียบๆ ไม่ได้บันทึกอะไร
-    if (!avail.length) { showToast(stock.length ? 'ไม่มีรถว่างให้ล็อค (ทุกคันจอง/ล็อค/ขายแล้ว) ปลดล็อคคันที่หมดอายุก่อน หรือ + เพิ่มรถเข้าระบบ' : 'ยังไม่มีรถในระบบล็อคสต็อก กด + เพิ่มรถเข้าระบบก่อน', 'warning', 6000); return }
-    openModal({
-      title:'🔒 ล็อคสต็อก', size:'sm',
-      body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">เลือกรถ</label>
-          <select class="input" id="lock-vin" style="width:100%;margin-top:3px">
-            ${avail.map(v=>`<option value="${escHtml(v.id)}">${escHtml(v.model)} ${escHtml(v.color)} (VIN:${escHtml((v.vin||'').slice(-6) || '-')})</option>`).join('')}
-          </select></div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อลูกค้า</label><input class="input" id="lock-cust" style="width:100%;margin-top:3px" placeholder="ชื่อลูกค้า..."></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">ประเภท</label>
-            <select class="input" id="lock-type" style="width:100%;margin-top:3px"><option value="reserved">จอง</option><option value="locked">ล็อคชั่วคราว</option></select></div>
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">หมดอายุ</label><input class="input" id="lock-exp" type="date" value="${new Date(Date.now()+7*86400000).toISOString().slice(0,10)}" style="width:100%;margin-top:3px"></div>
-        </div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">มัดจำ (บาท)</label><input class="input" id="lock-dep" type="number" placeholder="0" style="width:100%;margin-top:3px"></div>
-      </div>`,
-      confirmText:'🔒 ล็อคสต็อก',
-      async onConfirm(){
-        const vinId=document.getElementById('lock-vin')?.value
-        const cust=document.getElementById('lock-cust')?.value?.trim()
-        if(!cust){showToast('ใส่ชื่อลูกค้า','warning');return false}
-        const v=stock.find(x=>x.id===vinId)
-        if(!v){showToast('เลือกรถที่จะล็อคก่อน','warning');return false}
-        try {
-          await updateDocData('reservations', v.id, {
-            status: document.getElementById('lock-type')?.value||'reserved',
-            // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
-            // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-            customer: cust, agent: myName(''), lockedAt: todayBangkok(),
-            expiry: document.getElementById('lock-exp')?.value||'',
-            deposit: parseInt(document.getElementById('lock-dep')?.value)||0,
-          })
-          showToast(`🔒 ล็อค ${v.model} ให้ ${cust} แล้ว`,'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  function stockCard(v) {
-    const cfg = STATUS_CFG[v.status] || STATUS_CFG.available
-    const dl  = v.expiry ? daysLeft(v.expiry) : null
-    let expiryStr = ''
-    if (v.expiry) {
-      const dColor = dl <= 3 ? 'var(--danger)' : dl <= 7 ? 'var(--warning)' : 'var(--success)'
-      const dLabel = dl <= 0 ? 'หมดอายุ' : dl + ' วัน'
-      expiryStr = '· หมด ' + formatDate(v.expiry) + ' <span style="color:' + dColor + '">(' + dLabel + ')</span>'
-    }
-    let lockLine = v.lockedAt ? '<div style="font-size:0.68rem;color:var(--text-muted)">ล็อค ' + formatDate(v.lockedAt) + ' ' + expiryStr + '</div>' : ''
-    let depositLine = v.deposit ? '<div style="font-size:0.72rem;color:var(--primary);font-weight:700;margin-top:2px">มัดจำ ' + v.deposit.toLocaleString() + ' บ.</div>' : ''
-    let custSection = v.customer ? '<div style="font-size:0.76rem;background:var(--surface-2);padding:8px;border-radius:6px;margin-bottom:8px"><div><b>' + escHtml(v.customer) + '</b> · ' + escHtml(v.agent) + '</div>' + lockLine + depositLine + '</div>' : ''
-    const lockBtn    = v.status === 'available' ? '<button class="btn btn-xs btn-primary lock-now-btn" data-id="' + escHtml(v.id) + '" style="font-size:0.68rem">🔒 ล็อค</button>' : ''
-    const unlockBtn  = (v.status === 'reserved' || v.status === 'locked') ? '<button class="btn btn-xs btn-secondary unlock-btn" data-id="' + escHtml(v.id) + '" style="font-size:0.68rem">🔓 ปลด</button>' : ''
-    const delBtn     = '<button class="btn btn-xs btn-secondary del-stock-btn" data-id="' + escHtml(v.id) + '" title="ลบออกจากระบบ" style="font-size:0.68rem;color:var(--danger)">🗑</button>'
-    // เดิม v.vin.slice(...) / v.price.toLocaleString() ไม่มี guard เลย — ถ้าเอกสารไหนไม่มี field vin/price
-    // (undefined) จะ throw ทันทีตอน render แล้วพังทั้งหน้า (ไม่ใช่แค่การ์ดใบนั้นใบเดียว)
-    const vinShort = (v.vin || '').slice(-8) || '-'
-    const priceStr = (v.price || 0).toLocaleString()
-    return `<div class="card" style="padding:14px;border-top:3px solid ${cfg.bg}">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px">
-        <div>
-          <div style="font-weight:700;font-size:0.88rem">${escHtml(v.model)}</div>
-          <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(v.color)} · ${v.year}</div>
-        </div>
-        <span style="font-size:0.62rem;background:${cfg.bg};color:#fff;padding:2px 8px;border-radius:10px">${cfg.icon} ${cfg.label}</span>
-      </div>
-      <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:8px">VIN: ${escHtml(vinShort)}</div>
-      ${custSection}
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <div style="font-size:0.9rem;font-weight:900;color:var(--primary)">฿${priceStr}</div>
-        <div style="display:flex;gap:4px">${lockBtn}${unlockBtn}${delBtn}</div>
-      </div>
-    </div>`
-  }
-
-  function sc(l,v,c){
-    return `<div class="card" style="padding:14px 16px">
-      <div style="font-size:0.72rem;color:var(--text-muted)">${l}</div>
-      <div style="font-size:1.2rem;font-weight:900;color:${c};margin-top:2px">${v}</div>
-    </div>`
-  }
-
-  startWatch()
-  return function cleanupReserveLock() { unsubStock() }
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  watch()
+  const offFilter = on('activeCompanyFilter', watch)
+  return function cleanupReserveLock() { off(); offFilter() }
 }

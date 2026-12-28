@@ -43,7 +43,7 @@ export default async function MultiCurrencyPage(container) {
       return { ...c, id: d?.id || '', rate: d?.updatedByName && Number(d.rate) > 0 ? Number(d.rate) : null, updatedByName: d?.updatedByName, updatedAt: d?.updatedAt }
     })]
     try {
-      const vm = await listDocs('vehicle_models', [], 'basePrice', 'asc', 100)
+      const vm = await listDocs('vehicle_models', [], 'basePrice', 'asc', 1000)
       MODELS = vm.filter(m => !m.deleted && (Number(m.promotionPrice) || Number(m.basePrice)) > 0)
         .map(m => ({ model: `${m.brand || ''} ${m.model || m.name || ''}`.trim(), baseTHB: Number(m.promotionPrice) || Number(m.basePrice) }))
     } catch (e) { MODELS = [] }

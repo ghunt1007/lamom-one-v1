@@ -38,7 +38,7 @@ export default async function PricingAdvisorPage(container) {
     loading = true
     const f = companyScopeFilters()
     const [vModels, sales, vehicles, bookings] = await Promise.all([
-      listDocs('vehicle_models', [], 'basePrice', 'asc', 200).catch(() => []), getSalesData().catch(() => []),
+      listDocs('vehicle_models', [], 'basePrice', 'asc', 1000).catch(() => []), getSalesData().catch(() => []),
       // (v1.0.1351) สต็อกนับจากรถจริงใน 'vehicles' ต่อรุ่น
       listDocs('vehicles', f, 'arrivedAt', 'desc', 1000).catch(() => null), listDocs('bookings', f, 'createdAt', 'desc', 2000).catch(() => []),
     ])
