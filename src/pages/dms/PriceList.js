@@ -2,7 +2,9 @@
  * Price List — รายการราคารถ
  * Route: /dms/pricelist
  */
-import { formatCurrency } from '../../utils/format.js'
+import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { priceChange } from '../../utils/priceLog.js'
+import { myName } from '../../utils/myName.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -224,6 +226,7 @@ export default async function PriceListPage(container) {
           colors: colorsRaw ? colorsRaw.split(',').map(s=>s.trim()).filter(Boolean) : [],
           active: true,
         })
+        const log = priceChange(null, { brand, model: modelName, basePrice, promotionPrice: promo }, { by: myName(), today: todayBangkok() }); if (log) await createDoc('price_history', log).catch(() => {})
         document.querySelector('.modal-overlay')?.remove()
         showToast('✅ เพิ่ม ' + brand + ' ' + modelName + ' ใน Price List แล้ว', 'success')
         await loadData()
@@ -263,6 +266,7 @@ export default async function PriceListPage(container) {
         const promo = +document.getElementById('ep-promo')?.value || 0
         try {
           await updateDocData('vehicle_models', m.id, { basePrice, promotionPrice: promo > 0 ? promo : null })
+          const log = priceChange(m, { ...m, basePrice, promotionPrice: promo }, { by: myName(), today: todayBangkok() }); if (log) await createDoc('price_history', log).catch(() => {})
           showToast(`✅ อัปเดตราคา ${m.model} แล้ว`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

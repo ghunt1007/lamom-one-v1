@@ -3,9 +3,11 @@
  * Route: /ai/pricing
  */
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { priceChange } from '../../utils/priceLog.js'
+import { myName } from '../../utils/myName.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, updateDocData, getSalesData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, getSalesData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { agingRows, inStockByModel } from '../../utils/stockAnalysis.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
@@ -125,6 +127,7 @@ export default async function PricingAdvisorPage(container) {
             competitorPrice: compVal > 0 ? compVal : null,
             promotionPrice: priceVal > 0 && priceVal !== m.basePrice ? priceVal : null,
           })
+          const log = priceChange(m, { ...m, promotionPrice: priceVal !== m.basePrice ? priceVal : 0 }, { by: myName(), today: todayBangkok() }); if (log) await createDoc('price_history', log).catch(() => {})
           showToast(`✅ ปรับราคา ${m.brand} ${m.model} แล้ว`, 'success')
           await loadData()
         } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }

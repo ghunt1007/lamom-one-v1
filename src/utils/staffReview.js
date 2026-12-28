@@ -48,7 +48,7 @@ function perName(rows, nameOfRow, dayOf, range) {
   return (name, nick) => by.get(matchSeller(names, name, nick)?.name) || []
 }
 
-export function reviewRows({ staff = [], reviews = [], attendance = [], sold = [], customers = [], jobs = [], voice = [], period }) {
+export function reviewRows({ staff = [], reviews = [], attendance = [], sold = [], customers = [], jobs = [], voice = [], evals = [], period }) {
   const inPeriod = reviews.filter(r => !r.deleted && r.period === period), used = new Set()
   const sellers = [...new Set(sold.map(s => s.salesName).filter(Boolean))].map(name => ({ name }))
   const carsOf = (name, nick) => { const m = matchSeller(sellers, name, nick); return m ? soldInReviewPeriod(sold, m.name, period) : 0 }
@@ -56,11 +56,13 @@ export function reviewRows({ staff = [], reviews = [], attendance = [], sold = [
   const leadsOf = perName(customers.filter(c => !c.deleted), c => c.assignedTo, c => ymdBangkok(c.createdAt), range)
   const jobsOf = perName(jobs.filter(isClosedJob), j => j.techName, closedDay, range)
   const voiceOf = perName(voice.filter(v => v.score != null), v => v.salesperson, v => v.date, range)
+  // (v1.0.3288) ผลประเมินรายวัน/สัปดาห์/เดือน (หน้าประเมินรายบุคคล) ที่อยู่ในงวดนี้
+  const evalOf = id => { const v = evals.filter(e => !e.deleted && id && e.staffId === id && range && Number(e.overallScore) > 0 && e.periodType !== 'weekly' && String(e.periodValue || '').length > 4 && `${e.periodValue}-15`.slice(0, 10) >= range.from && `${e.periodValue}-15`.slice(0, 10) <= range.to); return v.length ? { n: v.length, avg: Math.round(v.reduce((a, e) => a + Number(e.overallScore), 0) / v.length) } : null }
   const facts = (name, nick) => { const v = voiceOf(name, nick); return { cars: carsOf(name, nick), leads: leadsOf(name, nick).length, jobs: jobsOf(name, nick).length, stars: v.length ? { n: v.length, avg: v.reduce((a, x) => a + x.score, 0) / v.length } : null } }
   const rows = staff.filter(s => !s.deleted && nameOf(s)).map(s => {
     const name = nameOf(s), review = inPeriod.find(r => !used.has(r.id) && (r.staffId ? r.staffId === s.id : r.name === name)) || null
     if (review) used.add(review.id)
-    return { staff: s, name, dept: s.dept || review?.dept || '', role: s.position || review?.role || '', review, ...facts(name, s.nickname), att: attendanceFacts(attendance, s, period), gone: s.status === 'inactive' || s.status === 'resigned' }
+    return { staff: s, name, dept: s.dept || review?.dept || '', role: s.position || review?.role || '', review, ...facts(name, s.nickname), att: attendanceFacts(attendance, s, period), evals: evalOf(s.id), gone: s.status === 'inactive' || s.status === 'resigned' }
   }).filter(r => r.review || !r.gone)
   // ผลประเมินเก่าที่พิมพ์ชื่อเอง ไม่ตรงกับรายชื่อพนักงาน ต้องไม่หาย
   for (const r of inPeriod) if (!used.has(r.id)) rows.push({ staff: null, name: r.name || 'ไม่ระบุชื่อ', dept: r.dept || '', role: r.role || '', review: r, ...facts(r.name || ''), att: null, gone: false })

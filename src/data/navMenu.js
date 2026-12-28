@@ -62,7 +62,7 @@ export const NAV = [
       { icon: '📦', label: 'สต็อกรถ', labelEn: 'Stock', labelZh: '库存', path: '/dms/stock' },
       { icon: '🛒', label: 'สั่งรถ & ผู้จำหน่าย', labelEn: 'Orders & Suppliers', labelZh: '新车订购', path: '/dms/orders' },
       { icon: '✅', label: 'ตรวจรถ PDI', labelEn: 'PDI', path: '/dms/pdi' },
-      { icon: '🤝', label: 'ผู้จำหน่าย', labelEn: 'Suppliers', path: '/dms/suppliers' },
+      { icon: '🤝', label: 'ผู้ขายและซัพพลายเออร์', labelEn: 'Suppliers', path: '/dms/suppliers' },
       { icon: '📦', label: 'มูลค่าสต็อก', labelEn: 'Stock Valuation', path: '/dms/stockvalue' },
       { icon: '⚖️', label: 'เปรียบเทียบรถ', labelEn: 'Vehicle Comparison', labelZh: '车型比较', path: '/dms/compare' },
       { icon: '🚗', label: 'ส่งมอบ & ทะเบียน', labelEn: 'Delivery & Registration', labelZh: '交车单', path: '/dms/delivery' },
@@ -178,7 +178,6 @@ export const NAV = [
       { icon: '💳', label: 'ผ่อนชำระ', labelEn: 'Installment', path: '/finance/installment' },
       { icon: '⚡', label: 'ค่าไฟและสาธารณูปโภค', labelEn: 'Energy & Utility', path: '/finance/energy' },
       { icon: '🎯', label: 'เป้า vs ทำได้จริง', labelEn: 'Target vs Actual', path: '/finance/target-actual' },
-      { icon: '🏭', label: 'จัดการผู้ขาย', labelEn: 'Vendor Management', path: '/finance/vendor' },
       { icon: '📅', label: 'ปฏิทินยื่นภาษี/กฎหมาย', labelEn: 'Compliance Calendar', path: '/finance/compliance-calendar' },
     ]
   },

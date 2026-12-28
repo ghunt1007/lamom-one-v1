@@ -3,6 +3,8 @@
  * Route: /service/packages
  */
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+import { closeSideJob } from '../../utils/sideJobs.js'
+import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -86,7 +88,7 @@ export default async function ServicePackagePage(container) {
                     <span class="badge ${p.active?'badge-success':'badge-secondary'}" style="font-size:0.6rem">${p.active?'ใช้งาน':'ปิดใช้'}</span>
                   </div>
                 </div>
-                <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:10px">📋 ${p.items.map(esc).join(' · ')}</div>
+                <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:10px">📋 ${(p.items || []).map(esc).join(' · ')}</div>
                 <div style="display:flex;gap:6px">
                   <button class="btn btn-xs btn-primary view-pkg-btn" data-id="${p.id}" style="flex:1">รายละเอียด</button>
                   <button class="btn btn-xs ${p.active?'btn-secondary':'btn-success'} toggle-btn" data-id="${p.id}">${p.active?'ปิดใช้':'เปิดใช้'}</button>
@@ -133,13 +135,21 @@ export default async function ServicePackagePage(container) {
           <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">📋 รายการที่ครอบคลุม</div>
           ${(p.items || []).map(item => `<div style="font-size:0.82rem;padding:4px 0;border-bottom:1px solid var(--border)">✓ ${esc(item)}</div>`).join('')}
         </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:10px;margin-top:14px">
+          <div class="input-group"><label class="input-label">ชื่อลูกค้า</label><input class="input" id="ps-name"></div>
+          <div class="input-group"><label class="input-label">ทะเบียนรถ</label><input class="input" id="ps-plate"></div>
+          <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="ps-phone" type="tel"></div>
+        </div>
       `,
-      confirmText: '🧾 บันทึกขาย 1 ครั้ง',
+      confirmText: '🧾 ขายแพ็กเกจนี้',
       cancelText: 'ปิด',
       async onConfirm() {
+        // (v1.0.3288) เดิมนับจำนวนอย่างเดียว ไม่รู้ว่าขายใครและเงินไม่เข้าระบบ
+        const g = id => document.getElementById(id).value.trim(), customer = g('ps-name'), plate = g('ps-plate')
+        if (!customer && !plate) { showToast('❗ ใส่ชื่อลูกค้าหรือทะเบียนรถ', 'error'); return false }
         try {
-          await updateDocData('service_packages', p.id, { soldCount: (Number(p.soldCount) || 0) + 1, lastSoldAt: todayBangkok() })
-          showToast('✅ บันทึกการขายแล้ว', 'success')
+          await closeSideJob({ createDoc, updateDocData }, 'pack', { id: p.id, customer, plate, phone: g('ps-phone') }, { soldCount: (Number(p.soldCount) || 0) + 1, lastSoldAt: todayBangkok() }, { amount: p.price, desc: p.name, companyId: myEffectiveCompanyId() })
+          showToast('✅ ขายแล้ว รอรับเงินที่จุดรับเงิน', 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }
