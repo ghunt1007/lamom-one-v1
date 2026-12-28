@@ -252,14 +252,15 @@ export default async function PLPage(container) {
   // เงินเดือนต่อเดือนที่ดึงมารวมได้ตรงๆ) จึงติดป้าย "✓ บางส่วน" ไม่ใช่ "✓ จริง" เหมือน revenue/cogs — กัน
   // เข้าใจผิดว่าเป็นต้นทุนดำเนินงานที่ครบถ้วนแล้ว
   try {
-    const [claims, petty] = await (opexP ||= Promise.all([
+    const [claims, petty, partners] = await (opexP ||= Promise.all([
       listLive('expense_claims', companyScopeFilters(), 'date', 'desc', 2000),
       listDocs('petty_cash', companyScopeFilters(), 'time', 'desc', 2000),
+      listLive('partner_commissions', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []),
     ]))
     if (container.__routerGen !== myGen) return
     const opexByMonth = {}
     const byCat = {}
-    opexEntries(claims, petty).filter(e => e.month.startsWith(selectedYear + '-')).forEach(e => {
+    opexEntries(claims, petty, partners).filter(e => e.month.startsWith(selectedYear + '-')).forEach(e => {
       opexByMonth[e.month] = (opexByMonth[e.month] || 0) + e.amt
       byCat[e.label] = (byCat[e.label] || 0) + e.amt
     })

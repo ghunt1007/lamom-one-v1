@@ -126,7 +126,7 @@ export const NAV = [
       { icon: '🚨', label: 'ช่วยเหลือฉุกเฉิน', labelEn: 'Roadside Assist', path: '/service/roadside' },
       { icon: '🛡', label: 'เคลมประกัน', labelEn: 'Warranty Claim', path: '/service/warranty-claim' },
       { icon: '🏗', label: 'จัดการช่องซ่อม', labelEn: 'Bay Management', path: '/service/bay' },
-      { icon: '🔍', label: 'นัดเซอร์เวเยอร์', labelEn: 'Surveyor Appt', path: '/service/surveyor' },
+      { icon: '🔍', label: 'นัดช่างประกัน', labelEn: 'Surveyor Appt', path: '/service/surveyor' },
       { icon: '🗺', label: 'วางแผนระยะทาง EV', labelEn: 'EV Range Planner', path: '/service/ev-range' },
       { icon: '🔔', label: 'ติดตามรถเรียกคืน', labelEn: 'Recall Tracker', path: '/service/recall-tracker' },
       { icon: '🔄', label: 'เลื่อนนัดอัตโนมัติ (AI)', labelEn: 'Reschedule AI', path: '/service/reschedule-ai' },
@@ -369,11 +369,11 @@ export const NAV = [
     items: [
       { icon: '🤝', label: 'ภาพรวมลูกค้าองค์กร', labelEn: 'B2B Portal', path: '/b2b' },
       { icon: '🏢', label: 'บริษัทลูกค้าองค์กร', labelEn: 'Fleet & Leasing', path: '/b2b/fleet' },
-      { icon: '🚙', label: 'ลีสซิ่ง', labelEn: 'Leasing', path: '/b2b/leasing' },
+      { icon: '🚙', label: 'สัญญาเช่ารถ', labelEn: 'Leasing', path: '/b2b/leasing' },
       { icon: '🤝', label: 'พันธมิตร', labelEn: 'Partners', path: '/b2b/partners' },
       { icon: '📄', label: 'ใบเสนอราคา & ประมูล', labelEn: 'Quotes & Bidding', path: '/b2b/quotes' },
       { icon: '🚌', label: 'ใบเสนอราคาฟลีต', labelEn: 'Fleet Quote', path: '/b2b/fleet-quote' },
-      { icon: '🤝', label: 'ค่าคอมพันธมิตร', labelEn: 'Partner Commission', path: '/b2b/partner-commission' },
+      { icon: '🤝', label: 'ค่าแนะนำพาร์ทเนอร์', labelEn: 'Partner Commission', path: '/b2b/partner-commission' },
       { icon: '🏛', label: 'ประมูลงานราชการ', labelEn: 'Gov Bidding', path: '/b2b/gov-bidding' },
       { icon: '🛰', label: 'GPS ฟลีต', labelEn: 'Fleet GPS', path: '/b2b/fleet-gps' },
     ]

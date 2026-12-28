@@ -6,9 +6,9 @@ const num = v => Number(v) || 0
 const avg = l => l.length ? Math.round(l.reduce((a, v) => a + v, 0) / l.length) : null
 
 /** months = เดือนเต็มล่าสุด ['YYYY-MM'] · ym = เดือนนี้ */
-export function breakEvenFacts({ sold = [], claims = [], petty = [], pay = [], jobs = [], months = [], ym = '' } = {}) {
+export function breakEvenFacts({ sold = [], claims = [], petty = [], partners = [], pay = [], jobs = [], months = [], ym = '' } = {}) {
   const sumBy = (rows, m) => rows.filter(r => r.month === m).reduce((a, r) => a + r.amt, 0)
-  const ox = opexEntries(claims, petty), px = payrollOpexEntries(pay)
+  const ox = opexEntries(claims, petty, partners), px = payrollOpexEntries(pay)
   const costs = months.map(m => ({ op: sumBy(ox, m), pay: sumBy(px, m) })).filter(x => x.op + x.pay > 0)
   const costed = sold.filter(s => months.concat(ym).includes(String(s.date || '').slice(0, 7)) && hasCost(s.cost, s.salePrice))
   const svc = months.map(m => jobs.filter(j => j && !j.deleted && ['done', 'delivered'].includes(j.status) && String(j.doneAt || j.createdAt || '').slice(0, 7) === m)

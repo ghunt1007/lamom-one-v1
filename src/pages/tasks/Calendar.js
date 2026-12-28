@@ -16,6 +16,7 @@ import { navigate } from '../../core/router.js'
 import { escHtml } from '../../utils/escape.js'
 import { offerNextFollowup } from '../../utils/addFollowupModal.js'
 import { touchCustomerContact } from '../../utils/customerContact.js'
+import { loadOffice } from '../../utils/officeDates.js'
 import { KINDS, KIND_ORDER, buildWorkItems, groupByDate, summarize, addDaysYmd } from '../../utils/workCalendar.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
 import { pickTomorrowConfirms, confirmPatch } from '../../utils/tomorrowConfirm.js'
@@ -118,6 +119,7 @@ export default async function CalendarPage(container) {
   const holTag = d => (hols.get(d) ? ` <em class="wc-hol">🎌 ${escHtml(hols.get(d))}</em>` : '')
   function startWatch() {
     unsubs.forEach(u => u()); unsubs = []
+    readOffice()
     const cs = companyScopeFilters()
     const w = (col, filters, sort, dir, n, key) => unsubs.push(watchDocs(col, filters, sort, dir, n, rows => {
       if (!alive()) { stop(); return }
@@ -151,6 +153,7 @@ export default async function CalendarPage(container) {
       refreshSheet()
     }))
   }
+  const readOffice = () => loadOffice().then(o => { if (alive()) { data.office = o; schedule() } }).catch(() => {})
   const offCompany = on('activeCompanyFilter', startWatch)
   function stop() { unsubs.forEach(u => u()); unsubs = []; offCompany() }
 

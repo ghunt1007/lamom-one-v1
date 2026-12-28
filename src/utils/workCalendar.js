@@ -5,6 +5,7 @@ import { ymdBangkok, daysFromToday } from './format.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
 import { isFinancePassed, isCashBooking } from './finance.js'
 import { FINANCE_WAIT_DAYS } from './myDay.js'
+import { officeItems } from './officeDates.js'
 import { eventCalendarItems } from './marketingEvents.js'
 import { usedSteps, PREP_STEPS } from './deliveryPrep.js'
 import { LEAVE_TYPES, leaveCalendarDays, weeklyOffOf, daysLabel } from './leavePolicy.js'
@@ -21,11 +22,12 @@ export const KINDS = {
   task:      { icon: '✅', label: 'งาน' },
   event:     { icon: '📌', label: 'นัดหมายอื่นๆ' },
   booth:     { icon: '🎪', label: 'บูธ/อีเวนต์' },
+  office:    { icon: '🗂', label: 'งานออฟฟิศ' },
   leave:     { icon: '🏖', label: 'วันลา' },
 }
 // ประเภทที่กด ✓ "ทำแล้ว" จากปฏิทินได้เลย (ส่งมอบ/ตรวจรถ/ไฟแนนซ์ ต้องทำในหน้าของมัน เพราะมีขั้นตอน/เอกสาร)
 export const CHECKABLE = ['appt', 'testdrive', 'followup', 'service', 'task', 'event']
-export const KIND_ORDER = ['appt', 'testdrive', 'followup', 'delivery', 'pdi', 'prep', 'finance', 'service', 'task', 'event', 'booth', 'leave']
+export const KIND_ORDER = ['appt', 'testdrive', 'followup', 'delivery', 'pdi', 'prep', 'finance', 'service', 'task', 'event', 'booth', 'office', 'leave']
 
 // งานที่ค้างนานกว่านี้ไม่นับเป็น "เลยกำหนด" (ข้อมูลเก่าจาก Excel ที่ไม่มีใครอัปเดต จะท่วมรายการค้างจนดูไม่ออก)
 export const OVERDUE_LOOKBACK_DAYS = 60
@@ -168,6 +170,9 @@ export function buildWorkItems(src = {}, today) {
   // (v1.0.972) ตารางออกบูธ/อีเวนต์ (/marketing/events) — 1 รายการต่อวันของงาน ทุกคนเห็น
   eventCalendarItems(live(src.marketingEvents), today).forEach(add)
 
+  // (v1.0.3292) งานออฟฟิศที่มีกำหนด: เอกสารราชการ บำรุงรักษา ช่างประกัน รถสำรอง ตรวจประเมิน
+  if (src.office) officeItems(src.office).forEach(add)
+
   // (v1.0.2997) วันลาพนักงาน (อนุมัติแล้ว + รออนุมัติ) — 1 รายการต่อวัน ไม่ลงวันที่ฝ่ายนั้นหยุดอยู่แล้ว · ทุกคนเห็นว่าใครไม่อยู่
   const staffOf = new Map((src.staff || []).map(s => [String(`${s.firstName || ''} ${s.lastName || ''}`).replace(/\s+/g, ''), s]))
   live(src.leaves).forEach(l => {
@@ -200,6 +205,7 @@ export function refOf(it) {
   if (it.kind === 'event' && r.refCol && r.refId) return r.refCol + ':' + r.refId
   if (it.kind === 'booth') return 'marketing_events:' + r.id
   if (it.kind === 'leave') return 'leave_requests:' + r.id
+  if (it.kind === 'office') return it.col + ':' + r.id
   const col = { appt: 'appointments', testdrive: 'test_drives', followup: 'followups', service: 'service_appointments', task: 'tasks', event: 'calendar_events' }[it.kind]
   return col + ':' + r.id
 }
