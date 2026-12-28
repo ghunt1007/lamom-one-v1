@@ -47,7 +47,7 @@ import { finPlanFromBooking, finResultPlan, finResultDone, canLinkDoc, lateDocMa
 import { FIN_BOOKING_FIELDS } from '../src/utils/finBooking.js'
 import { healStage } from '../src/utils/customerStage.js'
 import { officeAsk, officeAnswer, officeDeny, OFFICE_TOPICS } from '../src/utils/officeAsk.js'
-import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor, holidayYearOf, holidayYearText } from './holidayHeadsUp.js'
+import { holidayHeadsUp, isHolidayQuestion, holidayListText, holidayNoteFor, holidayYearOf, holidayYearText, holidayDateAsk, holidayDateText } from './holidayHeadsUp.js'
 import { otWeekHours, otWeekWarn } from '../src/utils/otWeek.js'
 import { leaveOverlap, overlapText } from '../src/utils/leaveOverlap.js'
 import { countLeaveDays, leaveTotals, weeklyOffOf, HALF_LABEL, leaveBalance, afterRequestLine } from '../src/utils/leavePolicy.js'
@@ -2580,7 +2580,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || (owner && owner === userId)) {
         try {
           const hs = await runQuery(env, accessToken, 'holidays', null, null, 500, ['date', 'name', 'type', 'showroomOpen', 'deleted', 'departments'])
-          reply = clipLine(cmd.year ? holidayYearText(hs, cmd.year) : holidayListText(hs, todayBangkok()))
+          reply = clipLine(cmd.date ? holidayDateText(hs, cmd.date) : cmd.year ? holidayYearText(hs, cmd.year) : holidayListText(hs, todayBangkok()))
         } catch { reply = '⚠️ ดึงปฏิทินวันหยุดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else otherMessage = true
     } else if (cmd.type === 'office') {
@@ -2836,6 +2836,7 @@ function parseLineCommandRaw(text) {
   // (v1.0.3160) พิมพ์เร็ว "ยอดวันนี้เปนไง" · "มีไรบ้าง" · เว้นวรรคทุกคำ → แก้คำแล้วแยกใหม่
   if (rewriteDepth < 4 && !/\n/.test(t)) { const q2 = quickTypos(t); if (q2 !== t) { rewriteDepth++; let c; try { c = parseLineCommand(q2) } finally { rewriteDepth-- } if (c && c.type !== 'none') return c } }
   // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุดจากปฏิทินวันหยุดในแอป
+  if (!/\n/.test(t)) { const hd = holidayDateAsk(t, todayBangkok()); if (hd) return { type: 'holiday', date: hd } } // (v1.0.3244)
   if (!/\n/.test(t) && isHolidayQuestion(t)) return { type: 'holiday', year: holidayYearOf(t, todayBangkok()) }
   // (v1.0.2968) ลีดที่ยังไม่ได้โทร · คะแนนต่ำ · ป้ายใครมาแล้ว (LAMI ตอบเองอยู่แล้ว)
   if (t !== 'ลีดที่ยังไม่ได้โทร' && /^(?:มี)?(?:ใคร|ลีด(?:ใหม่)?(?:ไหน|คนไหน)?|ลูกค้า(?:ใหม่|คนไหน)?)(?:ที่)?ยังไม่(?:ได้|เคย|มีใคร)*(?:โทร(?:หา|ไป)?|ติดต่อ(?:กลับ)?|ทัก)(?:เลย|บ้าง|มีใคร)*$/.test(t.replace(/\s+/g, ''))) return parseLineCommand('ลีดที่ยังไม่ได้โทร')

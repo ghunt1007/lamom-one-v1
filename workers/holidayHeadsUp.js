@@ -10,6 +10,7 @@ function label(ymd) {
 
 import { isOpenBooking } from '../src/utils/bookingStatus.js'
 import { closedClash } from '../src/utils/closedDay.js'
+import { TH_MONTHS } from './thaiClock.js'
 
 // holidays = [{ date, name, type, showroomOpen, deleted }] · คืนอาร์เรย์บรรทัด (ว่าง = ไม่มีวันหยุดใกล้ๆ)
 // bookings (ไม่บังคับ) → ใบจองที่ยังไม่ส่งมอบแต่นัดส่งมอบตรงวันหยุดธนาคาร (เงินไฟแนนซ์/โอนเข้าไม่ได้วันนั้น)
@@ -111,4 +112,28 @@ export function holidayNoteFor(holidays = [], date) {
   const name = String(h.name || 'วันหยุด').trim()
   if (h.showroomOpen === false) return `⚠️ ${label(d)} ตรงกับ${name} — โชว์รูมปิดวันนั้น ควรเลื่อนนัด (พิมพ์ "เลื่อนนัด ชื่อลูกค้า วันใหม่ เวลา")`
   return `🎌 ${label(d)} ตรงกับ${name}${h.type === 'national' ? ' — ธนาคาร/ไฟแนนซ์ปิด' : ''}`
+}
+
+// (v1.0.3244) "1/1 ร้านหยุดไหม" / "วันที่ 1 ม.ค. หยุดไหม" / "ร้านเปิดวันที่ 1 ไหม" → วันนั้นในปฏิทินวันหยุด (ข้อความผ่าน thaiMonthDates มาแล้ว: "1 ม.ค." → "1/1")
+export function holidayDateAsk(t, today) {
+  let s = String(t || '').replace(/\s+/g, '').replace(/(?:ครับ|คับ|ค่ะ|คะ|จ้า)$/, '').replace(/[?？]+$/, '')
+  if (!s || s.length > 40 || !today) return ''
+  for (const [w, n] of TH_MONTHS) s = s.replace(new RegExp(`(\\d{1,2})(?:${w})`), `$1/${n}`)
+  const Q = '(?:ไหม|มั้ย|หรือเปล่า|รึเปล่า|หรือไม่|ป่าว|ปะ)'
+  const m = s.match(new RegExp(`^(?:วันที่)?(\\d{1,2})(?:/(\\d{1,2}))?(?:/\\d{2,4})?(?:นี้)?(?:ร้าน|โชว์รูม|บริษัท|เรา|ธนาคาร|แบงก์|แบงค์|ไฟแนนซ์)?(?:หยุด|ปิด|เปิด|ทำงาน)${Q}$`))
+    || s.match(new RegExp(`^(?:ร้าน|โชว์รูม|บริษัท|เรา|ธนาคาร|แบงก์|แบงค์|ไฟแนนซ์)?(?:หยุด|ปิด|เปิด|ทำงาน)วันที่(\\d{1,2})(?:/(\\d{1,2}))?(?:/\\d{2,4})?${Q}$`))
+  if (!m) return ''
+  const d = +m[1], y0 = +today.slice(0, 4), m0 = +today.slice(5, 7), d0 = +today.slice(8, 10)
+  let mo = m[2] ? +m[2] : (d >= d0 ? m0 : m0 + 1), y = y0
+  if (mo > 12) { mo -= 12; y++ }
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return ''
+  if (m[2] && (mo < m0 || (mo === m0 && d < d0))) y++ // วันที่ผ่านไปแล้วปีนี้ = ปีหน้า
+  const iso = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  return Number.isNaN(Date.parse(iso)) ? '' : iso
+}
+export function holidayDateText(holidays = [], date) {
+  const h = (holidays || []).find(x => x && !x.deleted && String(x.date || '').slice(0, 10) === date)
+  if (!h) return `📅 ${label(date)} ไม่มีวันหยุดในปฏิทินวันหยุดของร้าน\n💡 ถ้าร้านจะหยุดวันนั้น เพิ่มได้ที่เมนู ปฏิทินวันหยุด ในแอป แล้วระบบจะเตือนนัดที่ชนให้`
+  const name = String(h.name || 'วันหยุด').trim()
+  return [`🎌 ${label(date)} ตรงกับ${name}`, h.showroomOpen === false ? '🔒 โชว์รูมปิดวันนั้น' : h.showroomOpen === true ? '🟢 โชว์รูมเปิดตามปกติ' : 'ℹ️ ยังไม่ได้ระบุว่าโชว์รูมเปิดหรือปิด (ตั้งได้ในปฏิทินวันหยุด)', ...(h.type === 'national' ? ['🏦 ธนาคาร/ไฟแนนซ์ปิด'] : [])].join('\n')
 }
