@@ -4,6 +4,15 @@ import { showToast } from '../core/store.js'
 import { openModal } from './modal.js'
 import { escHtml } from './escape.js'
 
+// ราคาไม่ฝังในโค้ดแล้ว ตั้งที่ปุ่ม ⚙ ราคาบริการ (v1.0.3270)
+export const WASH_SERVICES = {
+  basic:   { label: 'ล้างธรรมดา', mins: 30, icon: '🚿' },
+  premium: { label: 'ล้าง + แว็กซ์', mins: 60, icon: '✨' },
+  detail:  { label: 'Detailing เต็มระบบ', mins: 240, icon: '💎' },
+  coating: { label: 'เคลือบเซรามิก', mins: 480, icon: '🛡' },
+  interior:{ label: 'ซักเบาะ/ภายใน', mins: 180, icon: '🪑' },
+}
+
 export const normPrices = d => Object.fromEntries(Object.entries(d?.prices || {}).map(([k, v]) => [k, Number(v)]).filter(([, v]) => v > 0))
 /** ราคาของคิวหนึ่งคัน: ราคาที่บันทึกตอนรับงานก่อน แล้วค่อยใช้ราคาที่ตั้งไว้ (คิวเก่าที่ไม่ได้เก็บราคา) */
 export const washPrice = (q = {}, prices = {}) => q.isFree ? 0 : Number(q.price) > 0 ? Number(q.price) : prices[q.service] ?? null

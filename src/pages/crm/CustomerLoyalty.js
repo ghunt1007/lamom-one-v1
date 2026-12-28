@@ -2,21 +2,18 @@
  * สมาชิกลูกค้า — แต้ม ระดับ สิทธิ์ และการดูแลลูกค้าคนสำคัญ
  * Route: /crm/loyalty, /crm/loyalty-tiers, /crm/vip (v1.0.3269 รวม 3 หน้าที่เคยใช้คนละเกณฑ์)
  */
-import { renameBuyers } from '../../utils/salesRows.js'
-import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { getSoldData, listDocs, createDoc, readDoc, setDocData } from '../../core/db.js'
-import { companyScopeFilters } from '../../core/companyScope.js'
+import { createDoc, setDocData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { callLink } from '../../utils/callLink.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { buyerValues } from '../../utils/buyerValue.js'
 import { touchCustomerContact } from '../../utils/customerContact.js'
 import { normClub, clubMembers } from '../../utils/club.js'
+import { loadClub } from '../../utils/clubLoad.js'
 
 const pt = n => Number(n || 0).toLocaleString('th-TH')
 
@@ -25,18 +22,9 @@ export default async function CustomerLoyaltyPage(container) {
   container.innerHTML = '<div class="page-content"><div class="skeleton" style="height:120px;border-radius:12px"></div></div>'
   let tab = 'members', tier = 'all', q = '', club = normClub(null), values = [], ledger = [], care = [], members = []
 
-  const [sales, jobs, refs, l1, l2, cl, cfg] = await Promise.all([
-    mineRows(getSoldData().catch(() => []), 'salesName'),
-    listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => null),
-    listDocs('referrals', companyScopeFilters(), 'submitDate', 'desc', 1000).catch(() => null),
-    listDocs('loyalty_ledger', [], 'createdAt', 'desc', 2000).catch(() => []),
-    listDocs('loyalty_tier_ledger', [], 'createdAt', 'desc', 2000).catch(() => []),
-    listDocs('vip_care_log', [], 'createdAt', 'desc', 2000).catch(() => []),
-    readDoc('service_settings', 'club').catch(() => null),
-  ])
+  const data = await loadClub()
   if (container.__routerGen !== myGen) return
-  club = normClub(cfg); values = buyerValues(sales, jobs, refs)
-  ledger = renameBuyers([...l1, ...l2].filter(e => !e.deleted), sales); care = renameBuyers(cl.filter(e => !e.deleted), sales)
+  ;({ club, values, ledger, care } = data)
   const calc = () => { members = clubMembers(values, ledger, care, club) }
   const stale = m => !m.lastContact || m.lastContact < addDaysBangkok(-30)
   calc()

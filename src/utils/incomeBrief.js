@@ -2,7 +2,8 @@
 // ใช้สูตรเดียวกับหน้ารายได้รายเซลส์ (summarizeSalesIncome) ตัวเลขจึงตรงกัน · ฟังก์ชันล้วน ทดสอบได้
 import { summarizeSalesIncome } from './salesIncome.js'
 import { shiftYm, periodLabel } from './dashStats.js'
-import { incomeForecast, incomeForecastLine } from './incomeForecast.js'
+import { incomeForecast, incomeForecastLine, incomePerCar } from './incomeForecast.js'
+import { nextMonthOutlook } from './deliveryForecast.js'
 
 const baht = n => '฿' + Math.round(n).toLocaleString('en-US')
 const PREV = /เดือน(?:ก่อน|ที่แล้ว)/
@@ -86,6 +87,24 @@ export function yearIncomeText(bookings = [], today = '', { prev = false, scope 
   if (best) lines.push(`🏅 เดือนที่รายได้สูงสุด: ${TH[best.m - 1]} ${baht(best.income)}`)
   lines.push(missing ? `⚠️ ยังไม่กรอกรายได้ ${missing} คัน — ตัวเลขรวมยังไม่ครบ` : `💡 เฉลี่ยคันละ ${baht(income / delivered)}`)
   return lines.join('\n')
+}
+
+// (v1.0.3272) "เดือนหน้าจะได้คอมเท่าไหร่" → คันที่คาดว่าจะส่งมอบเดือนหน้าจากใบจองที่มี × คอมเฉลี่ยต่อคันที่กรอกจริง
+export function nextIncomeAsk(q) {
+  const s = String(q || '').trim().replace(/[?？]+$/, '').trim()
+  return !!s && s.length <= 50 && /เดือนหน้า/.test(s) && /คอม(?!พ)|รายได้/.test(s) && !/ศูนย์|ซ่อม|เซอร์วิส|บริการ|อะไหล่|ลูกค้า|ลีด|จ่ายวัน|วันไหน|โทร|นัด|กติกา|เรท|อัตรา|คันละ|ต่อคัน/.test(s)
+}
+export function nextIncomeText(bookings = [], today = '', { scope = '', outlook = null } = {}) {
+  const nx = outlook || nextMonthOutlook({ bookings, today }), per = incomePerCar(bookings, today)
+  const head = `🔮 คาดรายได้เดือนหน้า (${periodLabel(nx.ym)})${scope ? ` — ${scope}` : ''}`
+  if (nx.expectedRaw < 0.5) return `${head}\nใบจองที่มีตอนนี้ยังไม่น่าจะส่งมอบเดือนหน้า จึงยังคาดรายได้ไม่ได้\n💡 ใบจองใหม่ที่ได้ต้นเดือนจะเป็นยอดของเดือนหน้า`
+  if (per.n < 3) return `${head}\n🚗 จากใบจองที่มี คาดส่งมอบ ≈ ${nx.expected} คัน\n⚠️ 3 เดือนที่ผ่านมากรอกรายได้ไว้ ${per.n} คัน ยังน้อยไปที่จะบอกเป็นตัวเงิน\n💡 กรอกรายได้ของคันที่ส่งมอบแล้ว ระบบจะคาดให้ทันที`
+  const at = (n, k) => { const v = n * per[k]; return baht(v >= 10000 ? Math.round(v / 1000) * 1000 : v) }
+  return [head, `🚗 จากใบจองที่มี คาดส่งมอบ ≈ ${nx.expected} คัน (${nx.worst}–${nx.best})`,
+    `💰 คอมเซลส์ ≈ ${at(nx.expectedRaw, 'com70')} (${at(nx.worst, 'com70')}–${at(nx.best, 'com70')})`,
+    `📊 รายได้รวม ≈ ${at(nx.expectedRaw, 'income')}`,
+    `คิดจากเฉลี่ยคันละ ${baht(per.com70)} ของ ${per.n} คันที่กรอกรายได้ใน 3 เดือนก่อน`,
+    '💡 เป็นค่าประมาณ ยังไม่รวมใบจองใหม่ที่จะเข้ามา'].join('\n')
 }
 
 export function incomeFollowUps(s) {
