@@ -6,7 +6,7 @@ import { mineRows } from '../../utils/sellerView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
-import { getSoldData, listDocs } from '../../core/db.js'
+import { getSoldData, listLive } from '../../core/db.js'
 import { openModal } from '../../utils/modal.js'
 import { escHtml } from '../../utils/escape.js'
 import { buyerValues } from '../../utils/buyerValue.js'
@@ -37,8 +37,8 @@ export default async function CustomerLifetimeValuePage(container) {
     // งานศูนย์/การแนะนำอ่านไม่ได้ (สิทธิ์ไม่ถึง) = null → หน้านี้แสดง "—" ไม่ใช่ 0
     const [sales, jobs, refs] = await Promise.all([
       mineRows(getSoldData().catch(() => []), 'salesName'),
-      listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => null),
-      listDocs('referrals', companyScopeFilters(), 'submitDate', 'desc', 1000).catch(() => null),
+      listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => null),
+      listLive('referrals', companyScopeFilters(), 'submitDate', 'desc', 1000).catch(() => null),
     ])
     if (container.__routerGen !== myGen) return
     customers = buyerValues(sales, jobs, refs).map((c, i) => ({ ...c, id: `LV${i + 1}` }))

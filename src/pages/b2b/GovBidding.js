@@ -7,7 +7,7 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { dueText } from '../../utils/officeDates.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
@@ -41,7 +41,7 @@ export default async function GovBiddingPage(container) {
 
   async function loadData() {
     loading = true
-    try { bids = await listDocs('gov_bids', [], 'deadline', 'asc', 100) } catch (e) { bids = [] }
+    try { bids = await listLive('gov_bids', [], 'deadline', 'asc', 100) } catch (e) { bids = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

@@ -6,7 +6,7 @@ import { formatDate, timeAgo } from '../../utils/format.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -37,7 +37,7 @@ export default async function DocumentTemplatesPage(container) {
 
   async function loadData() {
     loading = true
-    try { templates = await listDocs('document_templates', [], 'name', 'asc', 500) } catch (e) { templates = [] }
+    try { templates = await listLive('document_templates', [], 'name', 'asc', 500) } catch (e) { templates = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

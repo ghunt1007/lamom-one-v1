@@ -68,7 +68,7 @@ export default async function VatReportPage(container) {
     } catch {}
     try {
       const pos = await listAllDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc')
-      pos.filter(p => p.status === 'received' && p.cat !== 'vehicle' && p.amount > 0).forEach(p => {
+      pos.filter(p => !p.deleted && p.status === 'received' && p.cat !== 'vehicle' && p.amount > 0).forEach(p => {
         const d = (p.requestDate || '').slice(0, 10)
         if (!d) return
         inp.push({ id: 'PO-' + p.id, date: d, supplier: p.supplier || 'ผู้จัดหา',

@@ -4,7 +4,7 @@ import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { defaultSalesperson } from '../../utils/defaultSalesperson.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getSalesStaff } from '../../data/masterData.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -85,7 +85,7 @@ export default async function ShowroomAppointmentPage(container) {
 
   async function loadData() {
     loading = true
-    try { appts = await listDocs('appointments', companyScopeFilters(), 'date', 'desc', 300) } catch (e) { appts = [] }
+    try { appts = await listLive('appointments', companyScopeFilters(), 'date', 'desc', 300) } catch (e) { appts = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

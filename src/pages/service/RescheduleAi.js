@@ -8,7 +8,7 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, softDelete, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 
 const SLOTS = ['09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30']
@@ -32,8 +32,8 @@ export default async function RescheduleAiPage(container) {
     loading = true
     // (v1.0.3263) ใช้นัดเข้าศูนย์จริง (service_appointments) ร่วมกับหน้านัดหมาย · เก็บเองเฉพาะคนที่รอคิว
     const [own, real] = await Promise.all([
-      listDocs('reschedule_appointments', [], 'date', 'desc', 1000).catch(() => []),
-      listDocs('service_appointments', companyScopeFilters(), 'date', 'desc', 2000).catch(() => []),
+      listLive('reschedule_appointments', [], 'date', 'desc', 1000).catch(() => []),
+      listLive('service_appointments', companyScopeFilters(), 'date', 'desc', 2000).catch(() => []),
     ])
     APPTS = rescheduleRows(own, real, todayBangkok())
     loading = false

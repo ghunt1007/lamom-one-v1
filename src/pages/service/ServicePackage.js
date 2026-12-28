@@ -7,7 +7,7 @@ import { closeSideJob } from '../../utils/sideJobs.js'
 import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -40,7 +40,7 @@ export default async function ServicePackagePage(container) {
 
   async function loadData() {
     loading = true
-    try { packages = await listDocs('service_packages', [], 'name', 'asc', 500) } catch (e) { packages = [] }
+    try { packages = await listLive('service_packages', [], 'name', 'asc', 500) } catch (e) { packages = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

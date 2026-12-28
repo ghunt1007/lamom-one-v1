@@ -5,13 +5,14 @@
 import { formatCurrency, formatDate, timeAgo } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, listAllDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, listAllDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { referralProgress, referralReady } from '../../utils/referralProgress.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { needNum } from '../../utils/numInput.js'
 import { loadRefTiers, askRefTiers, tierFor } from '../../utils/referralTiers.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 const APPROVER_ROLES = ['finance', 'manager', 'owner', 'admin']
 
@@ -24,6 +25,19 @@ const REF_STATUS = {
 
 
 function addDays(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString() }
+
+const REF_FORM = {
+  icon: '🤝', editText: 'แก้รายการแนะนำ', col: 'referrals', nameOf: r => `${r.referrer} → ${r.referee}`,
+  fields: [
+    { key: 'referrer', label: 'ผู้แนะนำ', required: true },
+    { key: 'referrerPhone', label: 'เบอร์ผู้แนะนำ', type: 'tel' },
+    { key: 'referee', label: 'ผู้ถูกแนะนำ', required: true },
+    { key: 'refereePhone', label: 'เบอร์ผู้ถูกแนะนำ', type: 'tel' },
+    { key: 'model', label: 'รุ่นรถ' },
+    { key: 'reward', label: 'รางวัล (บาท)', type: 'number' },
+  ],
+  toSave: row => ({ ...row, reward: row.reward || 0 }),
+}
 
 export default async function ReferralProgramPage(container) {
   const myGen = container.__routerGen
@@ -41,7 +55,7 @@ export default async function ReferralProgramPage(container) {
   async function loadData() {
     loading = true
     tiers = await loadRefTiers()
-    try { referrals = await listDocs('referrals', companyScopeFilters(), 'submitDate', 'desc', 200) } catch (e) { referrals = [] }
+    try { referrals = await listLive('referrals', companyScopeFilters(), 'submitDate', 'desc', 200) } catch (e) { referrals = [] }
     referrals = referrals.filter(r => r && !r.deleted)
     // (v1.0.2958) เพื่อนจอง/รับรถแล้วหรือยัง
     try { bookings = referrals.some(r => ['pending', 'qualified'].includes(r.status)) ? await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc') : [] } catch { bookings = [] }
@@ -135,6 +149,7 @@ export default async function ReferralProgramPage(container) {
                       <button class="btn btn-xs btn-danger reject-btn" data-id="${r.id}" style="flex:1">✗ ไม่ผ่าน</button>
                     </div>
                   ` : ''}
+                  ${canApprove && r.status !== 'paid' ? `<div style="margin-top:8px">${editBtn(r.id)}</div>` : ''}
                 </div>`
               }).join('')}
               ${!list.length ? '<div class="empty-state"><div class="empty-state-icon">🤝</div><div class="empty-title">ไม่พบรายการ</div></div>' : ''}
@@ -172,6 +187,7 @@ export default async function ReferralProgramPage(container) {
       </div>
     `
 
+    bindEdit(container, REF_FORM, referrals, loadData)
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     document.getElementById('rf-tiers')?.addEventListener('click', () => askRefTiers(tiers, t => { tiers = t; renderPage() }))
     document.getElementById('add-ref-btn')?.addEventListener('click', openAddForm)

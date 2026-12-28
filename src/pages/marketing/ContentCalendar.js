@@ -6,7 +6,7 @@ import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -67,7 +67,7 @@ export default async function ContentCalendarPage(container) {
 
   async function loadData() {
     loading = true
-    try { content = await listDocs('content_calendar', [], 'publishDate', 'desc', 500) } catch (e) { content = [] }
+    try { content = await listLive('content_calendar', [], 'publishDate', 'desc', 500) } catch (e) { content = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

@@ -6,7 +6,7 @@ import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { myName } from '../../utils/myName.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { escHtml as esc } from '../../utils/escape.js'
 
@@ -36,7 +36,7 @@ export default async function ChecklistEnginePage(container) {
   async function loadData() {
     loading = true
     try {
-      const [docs, past] = await Promise.all([listDocs('checklists', [], 'name', 'asc', 500), listLive('checklist_runs', [], 'createdAt', 'desc', 500).catch(() => [])])
+      const [docs, past] = await Promise.all([listLive('checklists', [], 'name', 'asc', 500), listLive('checklist_runs', [], 'createdAt', 'desc', 500).catch(() => [])])
       runs = past
       checklists = docs.map(cl => ({ ...cl, items: cl.items || [], usedCount: Number(cl.usedCount) || 0, progress: new Array((cl.items || []).length).fill(false) }))
     } catch (e) { checklists = [] }

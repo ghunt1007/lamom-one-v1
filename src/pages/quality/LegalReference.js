@@ -8,7 +8,7 @@ import { formatDate, timeAgo } from '../../utils/format.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
 import { escHtml as esc } from '../../utils/escape.js'
@@ -56,7 +56,7 @@ export default async function LegalReferencePage(container) {
 
   async function loadData() {
     loading = true
-    try { articles = await listDocs('legal_references', [], 'title', 'asc', 500) } catch (e) { articles = [] }
+    try { articles = await listLive('legal_references', [], 'title', 'asc', 500) } catch (e) { articles = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }

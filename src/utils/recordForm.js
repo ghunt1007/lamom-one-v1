@@ -62,4 +62,14 @@ export function openRecord(cfg, r = null, { rows = [], reload } = {}) {
 export const setTo = (col, r, label, patch, reload, msg = '✅ บันทึกแล้ว') => ({ label, run: async () => { try { await updateDocData(col, r.id, typeof patch === 'function' ? patch() : patch); showToast(msg, 'success'); await reload?.() } catch { showToast('บันทึกไม่สำเร็จ', 'error') } } })
 /** ปุ่มแก้ไขบนการ์ดของหน้าที่วาดเอง: ใส่ editBtn(id) ในการ์ด แล้วเรียก bindEdit หลังวาด */
 export const editBtn = id => `<button class="btn btn-xs btn-secondary rec-edit" data-rec="${escHtml(id)}" aria-label="แก้ไข">✏️ แก้ไข</button>`
-export const bindEdit = (root, cfg, rows, reload) => root.querySelectorAll('.rec-edit').forEach(b => b.addEventListener('click', () => { const r = rows.find(x => x.id === b.dataset.rec); if (r) openRecord(cfg, r, { rows, reload }) }))
+export const bindEdit = (root, cfg, rows, reload) => root.querySelectorAll('.rec-edit').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const r = rows.find(x => x.id === b.dataset.rec); if (r) openRecord(cfg, r, { rows, reload }) }))
+/** ปุ่มลบบนการ์ดของหน้าที่มีฟอร์มแก้ของตัวเอง · cfg: { col, nameOf, keep, afterDelete } */
+export const delBtn = id => `<button class="btn btn-xs btn-ghost rec-del" data-rec="${escHtml(id)}" style="color:var(--danger)">ลบ</button>`
+export const bindDel = (root, cfg, rows, reload) => root.querySelectorAll('.rec-del').forEach(b => b.addEventListener('click', async e => {
+  e.stopPropagation()
+  const r = rows.find(x => x.id === b.dataset.rec), locked = r && cfg.keep?.(r)
+  if (!r) return
+  if (locked) return showToast(locked, 'warning')
+  if (!await confirmDialog({ title: 'ลบรายการ', message: `ลบ "${escHtml(cfg.nameOf(r))}"?`, confirmText: 'ลบ', danger: true })) return
+  try { await softDelete(cfg.col, r.id); await cfg.afterDelete?.(r); showToast('ลบแล้ว', 'success'); await reload?.() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+}))

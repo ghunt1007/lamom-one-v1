@@ -6,7 +6,7 @@ import { modelOptionsHtml } from '../../utils/modelOptions.js'
 import { formatDate, formatDateTime, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { getSalesStaff } from '../../data/masterData.js'
@@ -14,6 +14,7 @@ import { salesOptionsHtml } from '../../utils/defaultSalesperson.js'
 import { getState } from '../../core/store.js'
 import { callLink } from '../../utils/callLink.js'
 import { printDocument, docHeader, docFooter, getOrgInfo, esc as pesc } from '../../utils/print.js'
+import { delBtn, bindDel } from '../../utils/recordForm.js'
 
 // (v1.0.1324) พิมพ์ใบรับรองทดลองขับจริง (หัวบริษัทจากหน้าข้อมูลบริษัท + ช่องเซ็น) — เดิมปุ่ม 🖨 แค่ขึ้นข้อความว่า "พิมพ์แล้ว" ไม่มีอะไรพิมพ์ออกมา
 function printCert(c) {
@@ -39,7 +40,7 @@ export default async function TdCertPage(container) {
 
   async function loadData() {
     loading = true
-    try { certs = await listDocs('test_drive_certs', [], 'date', 'desc', 200) } catch (e) { certs = [] }
+    try { certs = await listLive('test_drive_certs', [], 'date', 'desc', 200) } catch (e) { certs = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }
@@ -106,6 +107,7 @@ export default async function TdCertPage(container) {
                 <div style="display:flex;gap:6px;flex-shrink:0">
                   ${!c.signed?`<button class="btn btn-xs btn-primary sign-btn" data-id="${escHtml(c.id)}" style="font-size:0.7rem">✍️ เซ็น</button>`:''}
                   <button class="btn btn-xs btn-secondary print-btn" data-id="${escHtml(c.id)}" style="font-size:0.7rem">🖨 พิมพ์</button>
+                  ${c.signed ? '' : delBtn(c.id)}
                 </div>
               </div>
             </div>`).join('')}
@@ -132,6 +134,7 @@ export default async function TdCertPage(container) {
       showToast(`🖨 พิมพ์ใบรับรอง ${printRows.length} รายการแล้ว`, 'success')
     })
     document.getElementById('new-cert-btn')?.addEventListener('click', () => openNewModal())
+    bindDel(container, { col: 'test_drive_certs', nameOf: r => r.customer || r.name || 'ใบรับรอง' }, certs, loadData)
     container.querySelectorAll('.sign-btn').forEach(b => b.addEventListener('click', async e => {
       e.stopPropagation()
       const c = certs.find(x=>x.id===b.dataset.id)

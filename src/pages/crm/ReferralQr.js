@@ -6,7 +6,7 @@ import { posterFooter, prefetchCompanyLine } from '../../utils/companyFooter.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { sendToCustomer } from '../../utils/customerSend.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -14,9 +14,16 @@ import { escHtml } from '../../utils/escape.js'
 import { referralUrl, newReferralCode, referralStats, referrerTotals, REFERRAL_RATE } from '../../utils/publicLinks.js'
 import { qrSvg, qrDownloadLink } from '../../utils/qr.js'
 import { callLink } from '../../utils/callLink.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 const COMMISSION_RATE = REFERRAL_RATE // บาทต่อคันที่ขายได้ (ค่าเดียวกับรายงาน 18:00)
 const PAY_ROLES = ['finance', 'manager', 'owner', 'admin']
+
+const REFERRER_FORM = {
+  icon: '👤', editText: 'แก้ข้อมูลผู้แนะนำ', col: 'referrers', nameOf: r => r.name,
+  fields: [{ key: 'name', label: 'ชื่อ', required: true }, { key: 'phone', label: 'เบอร์โทร', type: 'tel' }],
+  keep: r => (r.commission || 0) > (r.paid || 0) ? 'ยังมีค่าแนะนำค้างจ่าย จึงลบไม่ได้' : '',
+}
 
 export default async function ReferralQrPage(container) {
   prefetchCompanyLine()
@@ -34,7 +41,7 @@ export default async function ReferralQrPage(container) {
 
   async function loadData() {
     loading = true
-    try { REFERRERS = await listDocs('referrers', companyScopeFilters(), 'sales', 'desc', 100) } catch (e) { REFERRERS = [] }
+    try { REFERRERS = await listLive('referrers', companyScopeFilters(), 'sales', 'desc', 100) } catch (e) { REFERRERS = [] }
     // (v1.0.1172) ลิงก์จริงไปฟอร์มรับลีด (?ref=รหัส) — นับลีดที่เข้ามาจากลิงก์ของแต่ละคนจากลูกค้าจริง
     // (สิทธิ์อ่านลูกค้าไม่พอ = ไม่แสดงตัวเลข ไม่เดา)
     leadCounts = null
@@ -123,6 +130,7 @@ export default async function ReferralQrPage(container) {
       </div>`
 
     document.getElementById('new-ref-btn')?.addEventListener('click', () => openNewModal())
+    bindEdit(container, REFERRER_FORM, REFERRERS, loadData)
     container.querySelectorAll('.ref-card').forEach(el => el.addEventListener('click', () => {
       selId = el.dataset.id === selId ? null : el.dataset.id; render()
     }))
@@ -194,6 +202,7 @@ export default async function ReferralQrPage(container) {
         </div>
         <div style="margin-top:8px">
           <button class="btn btn-xs btn-secondary share-btn" data-id="${r.id}" style="font-size:0.7rem">📤 ส่งลิงก์ทาง SMS</button>
+          ${canPay ? editBtn(r.id) : ''}
         </div>
       </div>`
   }

@@ -8,7 +8,7 @@ import { warningLetterBody } from '../../utils/hrDocs.js'
 import { printDocument, docHeader, docFooter, getOrgInfo } from '../../utils/print.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -59,7 +59,7 @@ export default async function DisciplinaryRecordsPage(container) {
 
   async function loadData() {
     loading = true
-    try { records = await listDocs('disciplinary_records', companyScopeFilters(), 'date', 'desc', 300) } catch (e) { records = [] }
+    try { records = await listLive('disciplinary_records', companyScopeFilters(), 'date', 'desc', 300) } catch (e) { records = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }

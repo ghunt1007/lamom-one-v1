@@ -10,18 +10,30 @@ import { timeAgo, todayBangkok } from '../../utils/format.js'
 import { dmy } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData } from '../../core/db.js'
+import { listLive, listDocs, createDoc, updateDocData } from '../../core/db.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { getSalesStaff } from '../../data/masterData.js'
 import { eventsForLeadTag, typeOf, checkinStaff, visitorsOf } from '../../utils/marketingEvents.js'
 import { openQuickLead } from '../../utils/quickLead.js'
 import { navigate } from '../../core/router.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 const INTEREST = {
   hot:    { label: 'Hot 🔥', color: 'danger' },
   warm:   { label: 'Warm ☀️', color: 'warning' },
   browse: { label: 'เดินดู 👀', color: 'secondary' },
+}
+
+const VISITOR_FORM = {
+  icon: '🎪', editText: 'แก้ข้อมูลผู้เยี่ยมชม', col: 'event_visitors', nameOf: r => r.name,
+  fields: [
+    { key: 'name', label: 'ชื่อ', required: true },
+    { key: 'phone', label: 'เบอร์โทร', type: 'tel' },
+    { key: 'model', label: 'รุ่นที่สนใจ', suggest: [] },
+    { key: 'interest', label: 'ความสนใจ', type: 'select', required: true, options: Object.fromEntries(Object.entries(INTEREST).map(([k, v]) => [k, v.label])) },
+    { key: 'staff', label: 'พนักงาน', suggest: [] },
+  ],
 }
 
 export default async function EventCheckinPage(container) {
@@ -36,7 +48,7 @@ export default async function EventCheckinPage(container) {
   async function loadData() {
     loading = true
     const [v, evs] = await Promise.all([
-      listDocs('event_visitors', [], 'time', 'desc', 2000).then(r => r.reverse()).catch(() => []),
+      listLive('event_visitors', [], 'time', 'desc', 2000).then(r => r.reverse()).catch(() => []),
       listDocs('marketing_events', [], 'startDate', 'desc', 60).catch(() => []),
     ])
     visitors = v
@@ -104,6 +116,7 @@ export default async function EventCheckinPage(container) {
               </div>
               <div style="display:flex;gap:6px;align-items:center">
                 <span class="badge badge-${it.color}" style="font-size:0.65rem">${it.label}</span>
+                ${editBtn(v.id)}
                 ${v.customerId ? `<span class="badge badge-success" style="font-size:0.65rem">✓ เป็นลีดแล้ว</span>` : ev && v.phone ? `<button class="btn btn-secondary btn-xs" data-lead="${esc(v.id)}" title="เพิ่มเป็นลูกค้าลีด ติดป้ายงานนี้">+ ลีด</button>` : ''}
               </div>
             </div>`
@@ -112,6 +125,7 @@ export default async function EventCheckinPage(container) {
       </div>
     `
 
+    bindEdit(container, VISITOR_FORM, visitors, loadData)
     container.querySelector('#go-events')?.addEventListener('click', () => navigate('/marketing/events'))
     container.querySelector('#ec-ev')?.addEventListener('change', e => { selId = e.target.value; renderPage() })
     container.querySelectorAll('[data-lead]').forEach(b => b.addEventListener('click', () => {

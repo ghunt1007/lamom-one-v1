@@ -2,7 +2,7 @@ import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/f
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
 import { escHtml } from '../../utils/escape.js'
@@ -36,7 +36,7 @@ export default async function ServiceHistoryPage(container) {
     loading = true
     const [old, jobs] = await Promise.all([
       listDocs('service_history_records', [], 'date', 'desc', 3000).catch(() => []),
-      listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
+      listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
     ])
     records = serviceHistory(old, jobs)
     loading = false

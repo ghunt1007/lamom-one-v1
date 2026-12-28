@@ -3,13 +3,14 @@ import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData, incrementField } from '../../core/db.js'
+import { listLive, listDocs, createDoc, updateDocData, seedDemoData, incrementField } from '../../core/db.js'
 import { matchPart, receiveMoves } from '../../utils/partsFlow.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { nextDocNo } from '../../utils/nextDocNo.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { delBtn, bindDel } from '../../utils/recordForm.js'
 
 // ป้องกัน XSS — หมายเหตุ (notes) เป็นข้อความที่ผู้ใช้พิมพ์เอง ต้อง escape ก่อนแสดงผลเสมอ
 
@@ -39,7 +40,7 @@ export default async function PartsOrderPage(container) {
 
   async function loadData() {
     loading = true
-    try { [orders, stock] = await Promise.all([listDocs('parts_orders', [], 'createdDate', 'desc', 500), listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).then(r => r.filter(p => !p.deleted)).catch(() => [])]) } catch (e) { orders = [] }
+    try { [orders, stock] = await Promise.all([listLive('parts_orders', [], 'createdDate', 'desc', 500), listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).then(r => r.filter(p => !p.deleted)).catch(() => [])]) } catch (e) { orders = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -110,6 +111,7 @@ export default async function PartsOrderPage(container) {
                   <td>
                     <div style="display:flex;gap:4px">
                       <button class="btn btn-xs btn-secondary open-po-btn" data-id="${o.id}">ดู</button>
+                      ${['pending', 'approved'].includes(o.status) ? delBtn(o.id) : ''}
                       ${o.status === 'pending' ? `<button class="btn btn-xs btn-primary approve-po-btn" data-id="${o.id}">✓ อนุมัติ</button>` : ''}
                       ${o.status === 'approved' ? `<button class="btn btn-xs btn-primary order-po-btn" data-id="${o.id}">📋 สั่งซื้อ</button>` : ''}
                       ${['ordered','partial'].includes(o.status) ? `<button class="btn btn-xs btn-success receive-po-btn" data-id="${o.id}">📦 รับสินค้า</button>` : ''}
@@ -130,6 +132,7 @@ export default async function PartsOrderPage(container) {
       exportToExcel(orders.map(o => ({ PO: poNo(o), ซัพพลายเออร์: o.supplier, สถานะ: PO_STATUS[o.status]?.label, มูลค่า: o.total, วันที่: o.createdDate })), 'parts_orders')
       showToast('📥 Export แล้ว!', 'success')
     })
+    bindDel(container, { col: 'parts_orders', nameOf: r => `${r.poNo} ${r.supplier || ''}`.trim() }, orders, loadData)
     container.querySelectorAll('.open-po-btn').forEach(b => b.addEventListener('click', () => {
       const o = orders.find(x => x.id === b.dataset.id); if (o) openPODetail(o)
     }))

@@ -15,11 +15,13 @@ import { loadContactPrefs, phoneKey } from '../../utils/marketingOptOut.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { getInsurers } from '../../data/masterData.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
+import { insuranceWrite } from '../../utils/insuranceAll.js'
 
 const INS_TYPE = {
   class1:    { label: 'ประกันชั้น 1', color: 'success' },
@@ -35,6 +37,25 @@ const RENEWAL_STATUS = {
   expired:   { label: 'หมดอายุแล้ว', color: 'danger' },
   renewed:   { label: 'ต่อแล้ว', color: 'success' },
   cancelled: { label: 'ยกเลิก', color: 'secondary' },
+}
+
+const POLICY_FORM = {
+  icon: '🛡️', editText: 'แก้กรมธรรม์', col: 'insurance_renewals', nameOf: r => `${r.customerName} ${r.vehiclePlate || ''}`.trim(),
+  fields: [
+    { key: 'customerName', label: 'ชื่อลูกค้า', required: true },
+    { key: 'phone', label: 'เบอร์โทร', type: 'tel' },
+    { key: 'vehiclePlate', label: 'ทะเบียน' },
+    { key: 'vehicleModel', label: 'รุ่นรถ' },
+    { key: 'insurer', label: 'บริษัทประกัน', suggest: [] },
+    { key: 'policyNo', label: 'เลขกรมธรรม์' },
+    { key: 'premium', label: 'เบี้ย (บาท)', type: 'number' },
+    { key: 'startDate', label: 'วันเริ่มคุ้มครอง', type: 'date' },
+    { key: 'expiryDate', label: 'วันหมดอายุ', type: 'date', required: true },
+    { key: 'salesperson', label: 'ผู้ดูแล' },
+    { key: 'notes', label: 'หมายเหตุ', type: 'textarea' },
+  ],
+  check: row => row.startDate && row.expiryDate <= row.startDate ? 'วันหมดอายุต้องหลังวันเริ่มคุ้มครอง' : '',
+  toSave: (row, r) => insuranceWrite(r, row)[2], // เขียนกลับด้วยชื่อช่องของที่เก็บเดิม
 }
 
 export default async function InsuranceRenewalPage(container) {
@@ -133,6 +154,7 @@ export default async function InsuranceRenewalPage(container) {
                 </div>
                 <div style="display:flex;flex-direction:column;gap:4px;flex:none">
                   <button class="btn btn-xs btn-secondary open-ins-btn" data-id="${p.id}">ดู</button>
+                  ${editBtn(p.id)}
                   ${p.phone && (p.status === 'upcoming' || p.status === 'expired') ? `<button class="btn btn-xs btn-primary notice-ins-btn" data-id="${p.id}" title="${p.renewNoticeAt ? 'แจ้งล่าสุด ' + __escA(formatDate(p.renewNoticeAt)) : ''}">💬 แจ้งลูกค้า${p.renewNoticeAt ? ' ✓' : ''}</button>` : ''}
                   ${p.status !== 'renewed' && p.status !== 'cancelled' ? `<button class="btn btn-xs btn-success renew-ins-btn" data-id="${p.id}">✓ ต่อแล้ว</button>` : ''}
                 </div>
@@ -150,6 +172,7 @@ export default async function InsuranceRenewalPage(container) {
       exportToExcel(policies.map(p => ({ ID: p.id, ลูกค้า: p.customerName, รถ: p.vehicleModel, ทะเบียน: p.vehiclePlate, บริษัท: p.insurer, ประเภท: INS_TYPE[p.type]?.label, เบี้ย: p.premium, หมดอายุ: p.expiryDate, สถานะ: RENEWAL_STATUS[p.status]?.label })), 'insurance_renewals')
       showToast('📥 Export แล้ว!', 'success')
     })
+    bindEdit(container, POLICY_FORM, policies, loadData)
     container.querySelectorAll('.open-ins-btn').forEach(b => b.addEventListener('click', () => {
       const p = policies.find(x => x.id === b.dataset.id); if (p) openDetail(p)
     }))

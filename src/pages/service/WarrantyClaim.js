@@ -8,7 +8,7 @@ import { formatCurrency, formatDate, timeAgo, todayBangkok, monthBangkok } from 
 import { printWarrantyClaim, warrantyClaimValue } from '../../utils/warrantyClaimDoc.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
@@ -62,7 +62,7 @@ export default async function WarrantyClaimPage(container) {
 
   async function loadData() {
     loading = true
-    ;[claims, laborRate] = await Promise.all([listDocs('warranty_claims', [], 'submitted', 'desc', 500).catch(() => []), loadLaborRate()])
+    ;[claims, laborRate] = await Promise.all([listLive('warranty_claims', [], 'submitted', 'desc', 500).catch(() => []), loadLaborRate()])
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
