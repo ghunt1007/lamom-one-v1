@@ -1,187 +1,57 @@
 /**
- * Meeting Minutes — บันทึกประชุม มติ Action Items
+ * บันทึกประชุม
  * Route: /comms/meetings
+ * (v1.0.3289) แก้และลบได้ งานที่มอบหมายขึ้นในงานของคนนั้น และทำเสร็จที่ไหนก็ขึ้นว่าเสร็จที่นี่ (เดิมงานพิมพ์เพิ่มเองไม่ได้ ติ๊กเสร็จก็ไม่ได้)
  */
-import { openModal } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
-import { todayBangkok, formatDate } from '../../utils/format.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { recordBook } from '../../utils/recordBook.js'
+import { createDoc, updateDocData, listLive } from '../../core/db.js'
+import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
+import { staffChoices } from '../../utils/leadAssign.js'
+import { formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
 import { escHtml } from '../../utils/escape.js'
 
-function statusBadge(s) {
-  const m = { upcoming:{l:'กำหนดการ',c:'var(--primary)'}, in_progress:{l:'กำลังประชุม',c:'var(--warning)'}, completed:{l:'เสร็จแล้ว',c:'var(--success)'} }
-  const x = m[s] || { l: escHtml(s), c: 'var(--text-muted)' }
-  return '<span style="font-size:0.62rem;padding:2px 8px;border-radius:6px;background:' + x.c + '22;color:' + x.c + ';font-weight:700">' + x.l + '</span>'
-}
-
-function meetingCard(m) {
-  const doneCount = m.actions.filter(a => a.done).length
-  return '<div class="card" style="padding:14px;margin-bottom:8px">' +
-    '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">' +
-      '<div>' +
-        '<div style="font-weight:700;font-size:0.82rem">' + escHtml(m.title) + '</div>' +
-        '<div style="font-size:0.68rem;color:var(--text-muted)">📅 ' + escHtml(m.date) + ' ' + escHtml(m.time) + ' · 🏢 ' + escHtml(m.dept) + '</div>' +
-      '</div>' +
-      statusBadge(m.status) +
-    '</div>' +
-    '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:8px">👥 ' + m.attendees.map(a => escHtml(a)).join(', ') + '</div>' +
-    '<div style="display:flex;justify-content:space-between;align-items:center">' +
-      '<div style="font-size:0.7rem"><span style="color:var(--text-muted)">Action Items</span> <span style="font-weight:700">' + doneCount + '/' + m.actions.length + '</span></div>' +
-      '<button class="btn btn-sm btn-secondary view-btn" data-id="' + m.id + '">รายละเอียด</button>' +
-    '</div>' +
-  '</div>'
-}
-
-function actionRow(a) {
-  return '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border-subtle)">' +
-    '<div>' +
-      '<div style="font-size:0.76rem;font-weight:600;' + (a.done ? 'text-decoration:line-through;color:var(--text-muted)' : '') + '">' + escHtml(a.task) + '</div>' +
-      '<div style="font-size:0.64rem;color:var(--text-muted)">👤 ' + escHtml(a.owner) + ' · 📅 ' + escHtml(formatDate(a.due)) + '</div>' +
-    '</div>' +
-    (a.done ? '<span style="color:var(--success)">✅</span>' : '<span style="color:var(--warning)">⏳</span>') +
-  '</div>'
-}
+const what = a => a.task || a.text || a.what || ''
+const ST = { upcoming: ['นัดไว้', 'primary'], in_progress: ['กำลังประชุม', 'warning'], completed: ['เสร็จแล้ว', 'success'] }
 
 export default async function MeetingMinutesPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
-  let meetings = []
-  let loading = true
-  let filter = 'all'
+  const today = todayBangkok()
+  const staff = staffChoices(await listLive('staff', companyScopeFilters(), 'firstName', 'asc', 1000).catch(() => [])).map(s => s.name)
+  const line = (a = {}) => `<div class="mt-act" data-task="${escHtml(a.taskId || '')}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px">
+    <input type="checkbox" class="mt-done" aria-label="เสร็จแล้ว" ${a.done ? 'checked' : ''} style="flex:none;width:20px;height:20px"><input class="input mt-what" aria-label="งาน" placeholder="งานที่ต้องทำ" value="${escHtml(what(a))}" style="flex:2 1 180px">
+    <input class="input mt-who" aria-label="ผู้รับผิดชอบ" placeholder="ใครทำ" list="mt-staff" value="${escHtml(a.owner && a.owner !== '-' ? a.owner : '')}" style="flex:1 1 120px"><input class="input mt-due" type="date" aria-label="กำหนดเสร็จ" value="${escHtml(a.due || '')}" style="flex:1 1 130px"></div>`
 
-  async function loadData() {
-    loading = true
-    try { meetings = await listDocs('meeting_minutes', [], 'date', 'desc', 100) } catch (e) { meetings = [] }
-    loading = false
-    if (container.__routerGen === myGen) render()
-  }
-
-  function render() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const filtered = filter === 'all' ? meetings : meetings.filter(m => m.status === filter)
-    const upcoming = meetings.filter(m => m.status === 'upcoming').length
-    const completed = meetings.filter(m => m.status === 'completed').length
-    const pendingActions = meetings.flatMap(m => m.actions || []).filter(a => !a.done).length
-
-    const filterBtns = [['all','ทั้งหมด'],['upcoming','กำหนดการ'],['in_progress','กำลังประชุม'],['completed','เสร็จแล้ว']].map(([k, l]) =>
-      '<button class="btn btn-sm ' + (filter === k ? 'btn-primary' : 'btn-secondary') + ' filter-btn" data-f="' + k + '">' + l + '</button>'
-    ).join('')
-
-    container.innerHTML = `
-      <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">📋 Meeting Minutes</div>
-            <div class="page-subtitle">บันทึกประชุม มติ และ Action Items</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="new-meeting-btn">+ สร้างการประชุม</button>
-          </div>
-        </div>
-        </section>
-
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px">
-          ${sc('📅 การประชุมทั้งหมด', meetings.length + ' รายการ', 'var(--primary)')}
-          ${sc('🔜 กำหนดการ', upcoming + ' รายการ', 'var(--warning)')}
-          ${sc('✅ เสร็จสิ้น', completed + ' รายการ', 'var(--success)')}
-          ${sc('⚠️ Action รอทำ', pendingActions + ' รายการ', 'var(--danger)')}
-        </div>
-
-        <div style="display:flex;gap:6px;margin-bottom:14px">${filterBtns}</div>
-
-        ${filtered.map(m => meetingCard(m)).join('')}
-      </div>`
-
-    container.querySelectorAll('.filter-btn').forEach(b => b.addEventListener('click', () => { filter = b.dataset.f; render() }))
-    container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => {
-      const m = meetings.find(x => x.id === b.dataset.id)
-      if (!m) return
-      const agendaList = m.agenda.map(a => '<li style="font-size:0.76rem;margin-bottom:3px">' + escHtml(a) + '</li>').join('')
-      const actionsHtml = m.actions.length === 0
-        ? '<div style="color:var(--text-muted);font-size:0.74rem;padding:8px 0">ยังไม่มี Action Items</div>'
-        : m.actions.map(a => actionRow(a)).join('')
-      const body = '<div style="font-size:0.82rem">' +
-        '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:10px">📅 ' + escHtml(m.date) + ' ' + escHtml(m.time) + ' · 🏢 ' + escHtml(m.dept) + ' · 👥 ' + m.attendees.map(a => escHtml(a)).join(', ') + '</div>' +
-        '<div style="margin-bottom:10px"><div style="font-size:0.76rem;font-weight:700;margin-bottom:4px">📌 วาระการประชุม</div><ul style="padding-left:16px;margin:0">' + agendaList + '</ul></div>' +
-        (m.minutes ? '<div style="background:var(--surface-2);padding:10px;border-radius:8px;margin-bottom:10px"><div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:4px">📝 บันทึกการประชุม</div><div style="font-size:0.76rem;line-height:1.6">' + escHtml(m.minutes) + '</div></div>' : '') +
-        '<div><div style="font-size:0.76rem;font-weight:700;margin-bottom:4px">🎯 งานที่ต้องทำ</div>' + actionsHtml + '</div>' +
-      '</div>'
-      openModal({ title: '📋 ' + escHtml(m.title), size: 'md', body, confirmText: 'ปิด', onConfirm: () => {} })
-    }))
-    document.getElementById('new-meeting-btn')?.addEventListener('click', openNewMeetingModal)
-  }
-
-  function openNewMeetingModal() {
-    // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
-    // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-    const today = todayBangkok()
-    openModal({
-      title: '📋 สร้างการประชุมใหม่',
-      size: 'md',
-      body: `
-        <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">ชื่อการประชุม *</label>
-            <input id="mt-title" class="input" placeholder="ประชุมทีมขาย / บอร์ดบริหาร..."></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">วันที่</label><input id="mt-date" type="date" class="input" value="${__escA(today)}"></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">เวลา</label><input id="mt-time" type="time" class="input" value="09:00"></div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">ฝ่าย/หน่วยงาน</label><input id="mt-dept" class="input" placeholder="ขาย / บริหาร..."></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">สถานะ</label>
-              <select id="mt-status" class="input">
-                <option value="upcoming">กำหนดการ</option>
-                <option value="in_progress">กำลังประชุม</option>
-                <option value="completed">เสร็จแล้ว</option>
-              </select>
-            </div>
-          </div>
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">ผู้เข้าร่วม (คั่นด้วยจุลภาค)</label>
-            <input id="mt-attendees" class="input" placeholder="ทวีศักดิ์, กิตติ, ปิยะ..."></div>
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">วาระการประชุม (แยกบรรทัด)</label>
-            <textarea id="mt-agenda" class="input" rows="3" placeholder="1. ทบทวนยอดขาย&#10;2. วางแผนโปรโมชั่น..."></textarea></div>
-        </div>
-      `,
-      footer: `
-        <span></span>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-secondary btn-sm" onclick="this.closest('.modal-overlay').remove()">ยกเลิก</button>
-          <button class="btn btn-primary btn-sm" id="mt-save">💾 บันทึก</button>
-        </div>
-      `
-    })
-    document.getElementById('mt-save')?.addEventListener('click', async () => {
-      const title = document.getElementById('mt-title')?.value.trim()
-      if (!title) { showToast('⚠️ กรุณากรอกชื่อการประชุม', 'warning'); return }
-      const agendaRaw = document.getElementById('mt-agenda')?.value.trim()
-      const attendeesRaw = document.getElementById('mt-attendees')?.value.trim()
-      try {
-        await createDoc('meeting_minutes', {
-          title,
-          date: document.getElementById('mt-date')?.value || today,
-          time: document.getElementById('mt-time')?.value || '09:00',
-          dept: document.getElementById('mt-dept')?.value.trim() || '-',
-          attendees: attendeesRaw ? attendeesRaw.split(',').map(s => s.trim()).filter(Boolean) : [],
-          agenda: agendaRaw ? agendaRaw.split('\n').filter(Boolean) : [],
-          minutes: '',
-          actions: [],
-          status: document.getElementById('mt-status')?.value || 'upcoming',
-        })
-        document.querySelector('.modal-overlay')?.remove()
-        showToast('✅ สร้างการประชุมแล้ว', 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
-  }
-
-  function sc(l, v, c) {
-    return `<div class="card" style="padding:14px 16px"><div style="font-size:0.72rem;color:var(--text-muted)">${l}</div><div style="font-size:1.1rem;font-weight:900;color:${c};margin-top:2px">${v}</div></div>`
-  }
-
-  await loadData()
+  return recordBook(container, {
+    title: 'บันทึกประชุม', sub: 'มติและงานของแต่ละคน งานขึ้นในรายการงานให้เอง', icon: '📋', addText: 'เพิ่มการประชุม', col: 'meeting_minutes', sort: ['date', 'desc'], empty: 'ยังไม่มีบันทึกประชุม',
+    fields: [
+      { key: 'title', label: 'ชื่อการประชุม', required: true, wide: true }, { key: 'date', label: 'วันที่', type: 'date', required: true }, { key: 'time', label: 'เวลา', type: 'time' },
+      { key: 'dept', label: 'ฝ่าย' }, { key: 'status', label: 'สถานะ', type: 'select', options: Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v[0]])), required: true },
+      { key: 'attendees', label: 'ผู้เข้าร่วม (คั่นด้วยจุลภาค)', list: ',', wide: true }, { key: 'agenda', label: 'หัวข้อที่คุย (บรรทัดละเรื่อง)', type: 'textarea', list: '\n' }, { key: 'minutes', label: 'สรุปและมติ', type: 'textarea' },
+    ],
+    defaults: () => ({ date: today, status: 'upcoming' }), groups: { key: 'status', labels: Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v[0]])) },
+    async prepare(rows) {
+      const ids = new Set(rows.flatMap(m => (m.actions || []).map(a => a.taskId).filter(Boolean)))
+      const tasks = ids.size ? new Map((await listLive('tasks', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => [])).map(t => [t.id, t])) : new Map()
+      rows.forEach(m => { m.actions = (m.actions || []).map(a => tasks.has(a.taskId) ? { ...a, done: tasks.get(a.taskId).status === 'done' } : a) })
+    },
+    kpis: rows => { const open = rows.flatMap(m => m.actions).filter(a => !a.done); return [['ทั้งหมด', rows.length + ' ครั้ง', 'primary'], ['นัดไว้', rows.filter(m => m.status === 'upcoming').length + ' ครั้ง', 'warning'], ['งานที่ยังไม่เสร็จ', open.length + ' งาน', open.length ? 'danger' : 'success'], ['เลยกำหนด', open.filter(a => a.due && a.due < today).length + ' งาน', 'danger']] },
+    card: m => {
+      const n = m.actions.length, done = m.actions.filter(a => a.done).length
+      return { title: m.title || '-', badge: ST[m.status] || ['-', 'secondary'], lines: [[formatDate(m.date), m.time && m.time + ' น.', m.dept !== '-' && m.dept].filter(Boolean).map(escHtml).join(' · '), (m.attendees || []).map(escHtml).join(', '), n ? `งาน ${done}/${n} เสร็จ` : '', ...m.actions.filter(a => !a.done).slice(0, 3).map(a => `▫️ ${escHtml(what(a))}${a.owner && a.owner !== '-' ? ' · ' + escHtml(a.owner) : ''}${a.due ? ` · <span style="color:var(--${a.due < today ? 'danger' : 'text-muted'})">${formatDate(a.due)}</span>` : ''}`)] }
+    },
+    more: {
+      html: m => `<datalist id="mt-staff">${staff.map(n => `<option value="${escHtml(n)}"></option>`).join('')}</datalist><div style="display:flex;align-items:center;margin:16px 0 8px"><b style="flex:1">งานที่ต้องทำ</b><button type="button" class="btn btn-sm btn-secondary" id="mt-more">+ เพิ่มงาน</button></div><div id="mt-acts">${(m.actions || []).map(line).join('') || line()}</div>`,
+      bind: el => el.querySelector('#mt-more').addEventListener('click', () => { el.querySelector('#mt-acts').insertAdjacentHTML('beforeend', line()); el.querySelector('#mt-acts .mt-act:last-child .mt-what').focus() }),
+      async read(el, old, row) {
+        const actions = [...el.querySelectorAll('.mt-act')].map(d => ({ taskId: d.dataset.task, task: d.querySelector('.mt-what').value.trim(), owner: d.querySelector('.mt-who').value.trim(), due: d.querySelector('.mt-due').value, done: d.querySelector('.mt-done').checked })).filter(a => a.task)
+        for (const a of actions) {
+          const was = (old?.actions || []).find(x => x.taskId && x.taskId === a.taskId)
+          if (was) { if (['task', 'owner', 'due', 'done'].some(k => (k === 'task' ? what(was) : was[k] || '') !== (a[k] || ''))) await updateDocData('tasks', a.taskId, { title: `📌 ${a.task}`, assignedTo: a.owner, dueDate: a.due || addDaysBangkok(3), ...(was.done === a.done ? {} : { status: a.done ? 'done' : 'todo' }) }) }
+          // งานเก่าที่ไม่มีเลขงาน (รวมที่ AI อ่านเอกสารแล้วลงงานให้ไปแล้ว) ไม่สร้างซ้ำ
+          else if (a.owner && !a.done && !(old?.actions || []).some(x => what(x) === a.task)) a.taskId = await createDoc('tasks', { title: `📌 ${a.task}`, desc: `จากประชุม: ${row.title}`, priority: 'high', status: 'todo', dueDate: a.due || addDaysBangkok(3), assignedTo: a.owner, department: '', originDept: '', companyId: myEffectiveCompanyId() || null })
+          a.text = a.task
+        }
+        return { actions }
+      },
+    },
+  })
 }

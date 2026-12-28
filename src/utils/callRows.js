@@ -15,3 +15,11 @@ export function allCalls(own = [], logs = [], customers = []) {
   })
   return [...mine, ...rest].sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')))
 }
+
+/** (v1.0.3289) สายที่ต้องตามต่อ = มีนัดโทร (ลูกค้าในระบบ) หรืองาน (คนที่ยังไม่มีในระบบ) คู่กันเสมอ จะได้ขึ้นในงานวันนี้และแจ้งเตือนไลน์
+ *  ปิดที่ไหนก็ถือว่าตามแล้ว · linked = นัดและงานทั้งหมดที่อ่านมา */
+export function followedElsewhere(calls = [], linked = []) {
+  const closed = new Set(linked.filter(x => ['done', 'skipped', 'cancelled'].includes(x.status)).map(x => x.id))
+  return calls.map(c => c.followUp && !c.followed && c.followId && closed.has(c.followId) ? { ...c, followed: true } : c)
+}
+export const needsFollow = c => !!c && !c.followed && (!!c.followUp || c.type === 'missed')

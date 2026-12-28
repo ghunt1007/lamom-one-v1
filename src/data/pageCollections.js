@@ -680,10 +680,6 @@ export const PAGE_COLLECTIONS = {
   "ev_diagnostic_scans"
  ],
  "/gamification/leaderboard": [],
- "/comms/inbox": [
-  "comm_inbox_messages",
-  "comm_messages"
- ],
  "/ai/lami": [
   "chat_lami_brain",
   "complaints",
@@ -1078,7 +1074,9 @@ export const PAGE_COLLECTIONS = {
  "/comms/calls": [
   "call_logs",
   "comm_logs",
-  "customers"
+  "customers",
+  "followups",
+  "tasks"
  ],
  "/dms/delivery-calendar": [
   "bookings"
@@ -1376,7 +1374,10 @@ export const PAGE_COLLECTIONS = {
   "staff_grievances"
  ],
  "/insurance/ncb": [
-  "ncb_policies"
+  "insurance_policies",
+  "insurance_renewals",
+  "ncb_policies",
+  "policy_renewals"
  ],
  "/crm/fleet": [
   "fleet_deals"
@@ -1486,7 +1487,9 @@ export const PAGE_COLLECTIONS = {
   "content_history"
  ],
  "/comms/meetings": [
-  "meeting_minutes"
+  "meeting_minutes",
+  "staff",
+  "tasks"
  ],
  "/insurance/policy": [
   "customers",
