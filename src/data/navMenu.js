@@ -188,7 +188,7 @@ export const NAV = [
       { icon: '🔄', label: 'ต่ออายุประกัน', labelEn: 'Insurance Renewal', labelZh: '保险续保', path: '/insurance/renewal' },
       { icon: '📋', label: 'เคลมประกันภัย', labelEn: 'Claims', path: '/insurance/claims' },
       { icon: '⚖️', label: 'เทียบประกันภัย', labelEn: 'Compare', path: '/insurance/compare' },
-      { icon: '🏅', label: 'ส่วนลดประวัติดี (NCB)', labelEn: 'No-Claim Bonus', path: '/insurance/ncb' },
+      { icon: '🏅', label: 'ส่วนลดประวัติดี', labelEn: 'No-Claim Bonus', path: '/insurance/ncb' },
     ]
   },
   {
@@ -344,7 +344,6 @@ export const NAV = [
     group: 'สื่อสาร', groupEn: 'Communications', groupZh: '沟通',
     items: [
       { icon: '💬', label: 'ภาพรวมการสื่อสาร', labelEn: 'Comm Hub', path: '/comms' },
-      { icon: '📬', label: 'กล่องข้อความ', labelEn: 'Inbox', path: '/comms/inbox' },
       { icon: '📢', label: 'ส่งข้อความ', labelEn: 'Messaging', path: '/comms/broadcast' },
       { icon: '📱', label: 'SMS การตลาด', labelEn: 'SMS Marketing', path: '/comms/sms' },
       { icon: '💬', label: 'ข้อความสำเร็จรูป', labelEn: 'Chat Templates', path: '/comms/templates' },

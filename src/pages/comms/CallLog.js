@@ -5,15 +5,16 @@
 import { timeAgo, ymdBangkok, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
-import { allCalls } from '../../utils/callRows.js'
+import { allCalls, followedElsewhere, needsFollow } from '../../utils/callRows.js'
 import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { touchCustomerContact } from '../../utils/customerContact.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
+import { buildManualFollowup } from '../../utils/customerFollowups.js'
 import { callLink } from '../../utils/callLink.js'
 
 
@@ -47,15 +48,31 @@ export default async function CallLogPage(container) {
   async function loadData() {
     loading = true
     // (v1.0.3263) รวมสายที่เซลส์บันทึกจากหน้าลูกค้า/คิวโทร/LAMI/ไลน์ (comm_logs) — เดิมหน้านี้เห็นแค่ที่พิมพ์หน้านี้เอง
-    const [own, logs, custs] = await Promise.all([
+    const [own, logs, custs, ...linked] = await Promise.all([
       listDocs('call_logs', [], 'time', 'desc', 1000).catch(() => []),
       listDocs('comm_logs', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => []),
       listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => []),
+      listLive('followups', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => []),
+      listLive('tasks', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => []),
     ])
     customers = custs.filter(c => !c.deleted)
-    calls = allCalls(own, logs, customers)
+    calls = followedElsewhere(allCalls(own, logs, customers), linked.flat())
     loading = false
     if (container.__routerGen === myGen) renderPage()
+  }
+
+  async function closeFollow(c) {
+    if (c.followId) await updateDocData(c.followCol, c.followId, c.followCol === 'followups' ? { status: 'done', result: 'โทรแล้ว' } : { status: 'done' }).catch(() => {})
+    if (c.customerId && c.type === 'missed') {
+      await createDoc('comm_logs', { customerId: c.customerId, type: 'call', note: '📤 โทรกลับสายที่ไม่ได้รับ', createdBy: myName(), companyId: customers.find(x => x.id === c.customerId)?.companyId ?? myEffectiveCompanyId() }).catch(() => {})
+      touchCustomerContact(c.customerId)
+    }
+  }
+  // ลูกค้าในระบบ = นัดโทรวันนี้ของเซลส์ผู้ดูแล · ยังไม่มีในระบบ = งานวันนี้ของคนที่บันทึก
+  async function openFollow({ picked, caller, phone, note, type }) {
+    const title = type === 'missed' ? 'โทรกลับสายที่ไม่ได้รับ' : 'ตามต่อจากสายที่คุย', companyId = picked?.companyId ?? myEffectiveCompanyId() ?? null
+    if (picked) return { followCol: 'followups', followId: await createDoc('followups', { ...buildManualFollowup(picked, { dueDate: todayBangkok(), purpose: title, note, me: myName() }), companyId }) }
+    return { followCol: 'tasks', followId: await createDoc('tasks', { title: `📞 ${title} ${caller} ${phone}`.trim(), desc: note, priority: 'high', status: 'todo', dueDate: todayBangkok(), assignedTo: myName(), department: '', originDept: '', companyId }) }
   }
 
   function renderPage() {
@@ -64,8 +81,8 @@ export default async function CallLogPage(container) {
       return
     }
     const list = calls.filter(c => typeFilter === 'all' || c.type === typeFilter)
-    const missed = calls.filter(c => c.type === 'missed').length
-    const needFollow = calls.filter(c => c.followUp && !c.followed).length
+    const missed = calls.filter(c => c.type === 'missed' && !c.followed).length
+    const needFollow = calls.filter(needsFollow).length
     const isToday = c => c.time && ymdBangkok(c.time) === todayBangkok()
 
     container.innerHTML = `
@@ -73,7 +90,7 @@ export default async function CallLogPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">☎️ Call Log</div>
+            <div class="page-title">☎️ บันทึกการโทร</div>
             <div class="page-subtitle">สายเข้า สายออก และผลการโทรลูกค้าจากทุกหน้า</div>
           </div>
           <div class="page-actions">
@@ -82,16 +99,16 @@ export default async function CallLogPage(container) {
         </div>
         </section>
 
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-bottom:16px">
           ${kpi('☎️ สายวันนี้', calls.filter(isToday).length, 'primary')}
-          ${kpi('📵 ไม่ได้รับ', missed, missed > 0 ? 'danger' : 'success')}
-          ${kpi('📞 รอ Follow-up', needFollow, needFollow > 0 ? 'warning' : 'success')}
+          ${kpi('📵 ยังไม่โทรกลับ', missed, missed > 0 ? 'danger' : 'success')}
+          ${kpi('📞 รอตามต่อ', needFollow, needFollow > 0 ? 'warning' : 'success')}
           ${kpi('📤 โทรออกวันนี้', calls.filter(c => c.type === 'outbound' && isToday(c)).length, 'secondary')}
         </div>
 
         ${missed > 0 ? `
           <div style="padding:10px 14px;background:var(--danger)11;border:1px solid var(--danger)33;border-radius:var(--radius);margin-bottom:12px;font-size:0.78rem">
-            📵 <strong>มีสายที่ไม่ได้รับ ${missed} สาย</strong> — โทรกลับภายใน 15 นาทีเพิ่มโอกาสปิดดีล 10 เท่า
+            📵 <strong>ยังไม่ได้โทรกลับ ${missed} สาย</strong>
           </div>
         ` : ''}
 
@@ -121,8 +138,8 @@ export default async function CallLogPage(container) {
               </div>
               ${c.note ? `<div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:6px">📝 ${escHtml(c.note)}</div>` : ''}
               <div style="display:flex;gap:6px">
-                ${c.type === 'missed' ? `<button class="btn btn-xs btn-danger callback-btn" data-id="${c.id}">📞 โทรกลับด่วน</button>` : ''}
-                ${c.followUp && !c.followed ? `<button class="btn btn-xs btn-success follow-btn" data-id="${c.id}">✅ ติดตามแล้ว</button>` : ''}
+                ${c.type === 'missed' && !c.followed ? `<button class="btn btn-xs btn-danger callback-btn" data-id="${c.id}">📞 โทรกลับแล้ว</button>` : ''}
+                ${c.type !== 'missed' && c.followUp && !c.followed ? `<button class="btn btn-xs btn-success follow-btn" data-id="${c.id}">✅ ติดตามแล้ว</button>` : ''}
               </div>
             </div>`
           }).join('')}
@@ -135,7 +152,8 @@ export default async function CallLogPage(container) {
       const c = calls.find(x => x.id === b.dataset.id)
       if (!c) return
       try {
-        await updateDocData('call_logs', c.id, { type: 'outbound', followed: true, staff: myName(), note: 'โทรกลับแล้ว' })
+        await updateDocData('call_logs', c.id, { followed: true, calledBackAt: new Date().toISOString(), staff: myName() })
+        await closeFollow(c)
         showToast('📞 บันทึกการโทรกลับ ' + c.phone, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -145,6 +163,7 @@ export default async function CallLogPage(container) {
       if (!c) return
       try {
         await updateDocData('call_logs', c.id, { followed: true })
+        await closeFollow(c)
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -170,28 +189,19 @@ export default async function CallLogPage(container) {
           const picked = customers.find(c => c.id === picker?.id)
           const caller = document.getElementById('cl-caller')?.value?.trim()
           if (!caller) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
+          const val = id => document.getElementById(id)?.value?.trim() || ''
+          const type = val('cl-type') || 'inbound', topic = val('cl-topic') || 'other', note = val('cl-note'), phone = val('cl-phone')
+          const follow = type === 'missed' || !!document.getElementById('cl-follow')?.checked
+          if (follow && !picked && !phone) { showToast('❗ ใส่เบอร์โทรไว้โทรกลับ', 'error'); return false }
           try {
-            const type = document.getElementById('cl-type')?.value || 'inbound', note = document.getElementById('cl-note')?.value?.trim() || ''
             // ผูกกับลูกค้า = ลงประวัติการติดต่อของลูกค้าคนนั้นด้วย (นับเป็นการโทรของเซลส์)
-            if (picked && type !== 'missed') {
-              const logId = await createDoc('comm_logs', { customerId: picked.id, type: 'call', note: `${type === 'inbound' ? '📥 ลูกค้าโทรเข้า' : '📤 โทรออก'}${note ? ' — ' + note : ''}`, createdBy: myName(), companyId: picked.companyId ?? myEffectiveCompanyId() })
-              touchCustomerContact(picked.id)
-              if (!document.getElementById('cl-follow')?.checked) { showToast('✅ บันทึกในประวัติลูกค้าแล้ว', 'success'); await loadData(); return }
-              await createDoc('call_logs', { type, topic: document.getElementById('cl-topic')?.value || 'other', caller, phone: document.getElementById('cl-phone')?.value || '', duration: 0, staff: myName(), time: new Date().toISOString(), note, followUp: true, followed: false, customerId: picked.id, commLogId: logId })
-              showToast('✅ บันทึกในประวัติลูกค้าแล้ว', 'success'); await loadData(); return
-            }
-            await createDoc('call_logs', {
-              ...(picked ? { customerId: picked.id } : {}),
-              type: document.getElementById('cl-type')?.value||'inbound',
-              topic: document.getElementById('cl-topic')?.value||'other',
-              caller, phone: document.getElementById('cl-phone')?.value||'', duration: 0,
-              staff: myName(), time: new Date().toISOString(),
-              note: document.getElementById('cl-note')?.value||'',
-              followUp: document.getElementById('cl-follow')?.checked||false, followed: false
-            })
-            showToast('✅ บันทึกสายแล้ว', 'success')
+            const talked = picked && type !== 'missed'
+            const commLogId = talked ? await createDoc('comm_logs', { customerId: picked.id, type: 'call', note: `${type === 'inbound' ? '📥 ลูกค้าโทรเข้า' : '📤 โทรออก'}${note ? ' — ' + note : ''}`, createdBy: myName(), companyId: picked.companyId ?? myEffectiveCompanyId() }) : ''
+            if (talked) touchCustomerContact(picked.id)
+            if (!talked || follow) await createDoc('call_logs', { ...(picked ? { customerId: picked.id } : {}), ...(commLogId ? { commLogId } : {}), type, topic, caller, phone, duration: 0, staff: myName(), time: new Date().toISOString(), note, followUp: follow, followed: false, ...(follow ? await openFollow({ picked, caller, phone, note, type }) : {}) })
+            showToast(follow ? '✅ บันทึกแล้ว ขึ้นในงานวันนี้ให้แล้ว' : '✅ บันทึกแล้ว', 'success')
             await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         }
       })
       const picker = attachCustomerPicker({ nameEl: document.getElementById('cl-caller'), phoneEl: document.getElementById('cl-phone'), box: document.getElementById('cl-sug'), load: () => customers })
