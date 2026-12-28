@@ -4,7 +4,7 @@
 // ทุกตัวคืน null เมื่อไม่มีข้อมูลพอ (หน้าแสดง "—" ไม่ใช่เลขสมมติ)
 import { bookingAccessories } from './bookingFields.js'
 import { ymdBangkok } from './format.js'
-import { saleCost, isCostEstimated } from './saleCost.js'
+import { saleCost, isCostEstimated, withCostRatio, costGapText } from './saleCost.js'
 import { heuristicScore } from './leadScore.js'
 import { bookingPace } from './bookingPace.js'
 import { markBooked } from './quoteQuestions.js'
@@ -146,11 +146,12 @@ export function computeSalesMetrics(src = {}, { today, period = 'month', who = '
     forecast = { units, revenue: Math.round(units * aov), pace: Math.round(pace), pipelineUnits: Math.round(pipeUnits), daysPassed: dayN, daysInMonth: dim }
   }
 
-  // GP — ราคาขาย − ต้นทุนรถ (ต้นทุนไม่ได้กรอก ใช้ประมาณ 82%) จากรถที่ส่งมอบ/ตัดตัวเลขในช่วงนี้
-  const salesRows = delivered.map(b => ({ salePrice: price(b), cost: num(b.cost) }))
+  // GP — ราคาขาย − ต้นทุนรถ (คันที่ไม่ได้กรอกต้นทุน ดู saleCost.js) จากรถที่ส่งมอบ/ตัดตัวเลขในช่วงนี้
+  const costRow = b => ({ id: b, brand: b.brand, model: [b.model, b.variant].filter(Boolean).join(' '), salePrice: price(b), cost: num(b.cost) })
+  const inSet = new Set(delivered), salesRows = withCostRatio(valid.map(costRow)).filter(x => inSet.has(x.id))
   const rev = sum(salesRows, s => s.salePrice)
   const gp = rev ? rev - sum(salesRows, saleCost) : null
-  const grossProfit = { value: gp, pct: rev && gp != null ? Math.round(gp / rev * 1000) / 10 : null, estimated: salesRows.filter(isCostEstimated).length, units: delivered.length, revenue: rev }
+  const grossProfit = { value: gp, pct: rev && gp != null ? Math.round(gp / rev * 1000) / 10 : null, estimated: salesRows.filter(isCostEstimated).length, costGap: costGapText(salesRows), units: delivered.length, revenue: rev }
 
   // RevShare — ส่วนแบ่งรายได้จากพันธมิตร: คอมไฟแนนซ์ + คอมประกัน (ถ้ามี) จากรถที่ส่งมอบในช่วงนี้
   const finShare = sum(delivered, b => num(b.comFinance))

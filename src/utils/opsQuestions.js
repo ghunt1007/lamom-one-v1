@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { costGapText } from './saleCost.js'
 import { downRankAsk, downRankAnswer } from './downRank.js'
 import { giftSpendAsk } from './giftSpend.js'
 import { partsSum } from './partsFlow.js'
@@ -2168,7 +2169,7 @@ export function moneyMonthAnswer({ sales = [], opex = [], today, prev = false, k
     return { n: ex.length, text: [`💸 ค่าใช้จ่าย${label} ${thb(exTotal)}${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}`, ...exLines, (hasPay ? 'ℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว + เงินเดือนที่กดจ่ายแล้ว' : 'ℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว (ไม่รวมเงินเดือน)')].join('\n') }
   }
   if (perUnit) {
-    // ใช้เฉพาะคันที่กรอกต้นทุนจริง (คันที่ประมาณการ 82% กำไรเท่ากันหมด เทียบกันไม่ได้) · ย้อนหลัง 90 วัน
+    // ใช้เฉพาะคันที่กรอกต้นทุนจริง (คันที่ประมาณ เทียบกันไม่ได้) · ย้อนหลัง 90 วัน
     const from = new Date(Date.parse(today) - 90 * 86400000).toISOString().slice(0, 10)
     const real = sales.filter(x => String(x.date || '').slice(0, 10) >= from && String(x.date || '').slice(0, 10) <= today && Number(x.cost) > 0 && Number(x.salePrice) > 0)
       .map(x => ({ x, g: Number(x.salePrice) - Number(x.cost) })).sort((a, b) => low ? a.g - b.g : b.g - a.g)
@@ -2188,14 +2189,14 @@ export function moneyMonthAnswer({ sales = [], opex = [], today, prev = false, k
   const rows = sales.filter(x => String(x.date || '').startsWith(ym))
   const rev = rows.reduce((a, x) => a + (Number(x.salePrice) || 0), 0)
   const cogs = rows.reduce((a, x) => a + saleCost(x), 0)
-  const est = rows.filter(x => !(Number(x.cost) > 0) && (Number(x.salePrice) || 0) > 0).length
+  const gap = costGapText(rows)
   const gross = rev - cogs, net = gross - exTotal
   if (!rev && !exTotal) return { n: 0, text: `📈 กำไร${label}: ยังไม่มียอดขายหรือค่าใช้จ่ายในระบบ` }
   return { n: rows.length, text: [`📈 กำไร${label} (ประมาณการจากระบบ)`,
     `💰 รายได้ ${thb(rev)} (${rows.length} คัน · นับแบบเดียวกับหน้า P&L) · ต้นทุนรถ ${thb(cogs)}`,
     `📊 กำไรขั้นต้น ${thb(gross)}${rev ? ` (${Math.round(gross / rev * 100)}%)` : ''}`,
     exTotal ? `💸 ค่าใช้จ่าย${hasPay ? ' (เบิก + เงินเดือน)' : 'ที่เบิก'} ${thb(exTotal)} → กำไรสุทธิ ${thb(net)}` : '💸 ยังไม่มีค่าใช้จ่ายที่เบิกผ่านระบบ — กำไรสุทธิจึงยังเท่ากับกำไรขั้นต้น',
-    est ? `ℹ️ ${est} คันยังไม่ได้ใส่ต้นทุนจริง ใช้ต้นทุนประมาณการแทน${hasPay ? '' : ' · ยังไม่รวมเงินเดือน'}` : (hasPay ? '' : 'ℹ️ ยังไม่รวมเงินเดือน')].filter(Boolean).join('\n') }
+    gap ? `ℹ️ ${gap}${hasPay ? '' : ' · ยังไม่รวมเงินเดือน'}` : (hasPay ? '' : 'ℹ️ ยังไม่รวมเงินเดือน')].filter(Boolean).join('\n') }
 }
 
 // (v1.0.1099) ผลสำรวจความพึงพอใจ (csat 1–5 · nps 0–10) ของเดือน · NPS = %promoter(9–10) − %detractor(0–6) · คะแนนต่ำขึ้นก่อน
@@ -3088,7 +3089,7 @@ export const OPS_LINKS = {
   licexp: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' },
   insured: { path: '/insurance/renewal', label: '🛡️ เปิดหน้าต่อประกัน' },
   redplates: { path: '/dms/plates', label: '🪪 เปิดหน้าป้ายทะเบียน' },
-  nocost: { path: '/crm/bookings', label: '📝 เปิดหน้าใบจอง' },
+  nocost: { path: '/finance/margin?costs=1', label: '💰 ใส่ต้นทุนทีเดียวหลายคัน' },
   insoffer: { path: '/insurance/compare', label: '🛡️ เปิดหน้าเทียบเบี้ย' },
   carqueue: { path: '/crm/bookings', label: '📋 เปิดหน้าใบจอง' },
   reviewask: { path: '/crm/customers', label: '👤 เปิดหน้าลูกค้า' },

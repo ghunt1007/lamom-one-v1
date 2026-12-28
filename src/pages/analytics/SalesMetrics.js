@@ -156,7 +156,7 @@ export default async function SalesMetricsPage(container) {
         <div class="sm-card">${head('gmv')}<div class="sm-v">${short(m.gmv)} ${dl(m.gmv, pm?.gmv)}</div><div class="sm-s">${m.units.booked} ใบจอง ${dl(m.units.booked, pm?.units.booked)}${m.units.cancelled ? ` · ถอนจอง ${m.units.cancelled}` : ''}</div></div>
         <div class="sm-card">${head('aov')}<div class="sm-v">${short(m.aov)} ${dl(m.aov, pm?.aov)}</div><div class="sm-s">ต่อใบจองในช่วงนี้</div></div>
         <div class="sm-card">${head('gp')}<div class="sm-v">${pct(m.grossProfit.pct)}<small> ${short(m.grossProfit.value)}</small> ${dl(m.grossProfit.pct, pm?.grossProfit.pct, 'pt')}</div>
-          <div class="sm-s">จากรถส่งมอบ/ตัดตัวเลข ${m.grossProfit.units} คัน${m.grossProfit.estimated ? ` · ${m.grossProfit.estimated} คันยังไม่กรอกต้นทุน ใช้ประมาณ 82%` : ''}</div>${link('/finance/margin')}</div>
+          <div class="sm-s">จากรถส่งมอบ/ตัดตัวเลข ${m.grossProfit.units} คัน${m.grossProfit.costGap ? ` · ${m.grossProfit.costGap}` : ''}</div>${link('/finance/margin')}</div>
         <div class="sm-card">${head('revshare')}<div class="sm-v">${short(m.revShare.total)} ${dl(m.revShare.total, pm?.revShare.total)}</div><div class="sm-s">คอมไฟแนนซ์ ${short(m.revShare.finance)}${m.revShare.insurance ? ` · คอมประกัน ${short(m.revShare.insurance)}` : ''}${m.revShare.perUnit ? ` · เฉลี่ย ${short(m.revShare.perUnit)}/คัน` : ''}</div></div>
       </div></div>
 

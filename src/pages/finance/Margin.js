@@ -47,7 +47,7 @@ export default async function MarginPage(container) {
     const fields = { 'sum-sales': totalSales, 'sum-cost': totalCost, 'sum-net': totalNet }
     Object.entries(fields).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.textContent = formatCurrency(v) })
     const netEl = document.getElementById('sum-net'); if (netEl && !costed.length) netEl.textContent = '-'
-    const noteEl = document.getElementById('sum-note'); if (noteEl) { const t = costedNote(filtered); noteEl.textContent = t && 'ℹ️ ' + t; noteEl.hidden = !t }
+    const noteEl = document.getElementById('sum-note'); if (noteEl) { const t = costedNote(filtered); noteEl.innerHTML = t && `ℹ️ ${t} <button type="button" class="btn btn-xs btn-secondary" data-cost-fill>✏️ ใส่ต้นทุน</button>`; noteEl.hidden = !t }
     const pctEl = document.getElementById('sum-pct')
     if (pctEl && !costed.length) { pctEl.textContent = '-'; pctEl.style.color = '' } else if (pctEl) { pctEl.textContent = `${avgPct}%`; pctEl.style.color = Number(avgPct) >= 10 ? 'var(--success)' : 'var(--danger)' }
     const cntEl = document.getElementById('sum-count'); if (cntEl) cntEl.textContent = `${filtered.length} คัน`
@@ -175,5 +175,7 @@ export default async function MarginPage(container) {
   if (container.__routerGen === myGen) {
     await loadData()
     refreshMonthBtns()
+    // (v1.0.3281) มาจาก LAMI "คันไหนยังไม่ใส่ต้นทุน"
+    if (new URLSearchParams(location.search).get('costs') === '1') { window.history.replaceState(window.history.state, '', location.pathname); document.querySelector('[data-cost-fill]')?.click() }
   }
 }
