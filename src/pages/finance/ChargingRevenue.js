@@ -1,276 +1,93 @@
 /**
- * EV Charging Revenue — รายได้จากสถานีชาร์จในโชว์รูม
- * Route: /finance/charging-revenue
- * ข้อมูลจริงจาก collection ร่วม `charging_sessions` (ดูสคีมาใน core/seed/finance.js)
- * — หน้านี้แสดงเฉพาะ session ที่ลูกค้าจ่ายเงิน (useType==='public') เป็นมุมมองรายได้
- * ส่วนต้นทุนไฟฟ้ารวมทุกประเภทการใช้งานอยู่ที่หน้า Charging Cost (/finance/charging-cost)
+ * ค่าชาร์จรถในศูนย์ — รายได้ ค่าไฟ และการใช้งาน
+ * Route: /finance/charging-revenue และ /finance/charging-cost (v1.0.3268 รวมเป็นหน้าเดียว)
  */
-import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, monthBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
-import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-import { openModal } from '../../utils/modal.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { listDocs, softDelete } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
+import { confirmDialog } from '../../utils/modal.js'
 import { escHtml } from '../../utils/escape.js'
+import { kpi } from '../../utils/kpiCard.js'
+import { chargeRow, chargeSum, chargeByUse, inMonth, useLabel } from '../../utils/chargeFlow.js'
+import { loadTariff, askTariff, openChargeForm } from '../../utils/chargeForm.js'
 
-const MONTH_LABELS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
-const RATE_PEAK = 5.8
-const RATE_OFFPEAK = 2.6
-
-const STATIONS = [
-  { id: 'CS1', name: 'Charger A (150kW)', type: 'DC Fast', port: 'CCS2', rate: 7.50, location: 'หน้าโชว์รูม' },
-  { id: 'CS2', name: 'Charger B (50kW)', type: 'DC', port: 'CCS2', rate: 6.80, location: 'ข้างทางเข้า' },
-  { id: 'CS3', name: 'AC Bay 1 (22kW)', type: 'AC', port: 'Type2', rate: 4.50, location: 'ลานจอด A' },
-  { id: 'CS4', name: 'AC Bay 2 (22kW)', type: 'AC', port: 'Type2', rate: 4.50, location: 'ลานจอด B' },
-]
-
-function last6Months() {
-  const arr = []
-  const now = new Date()
-  for (let i = 5; i >= 0; i--) {
-    const d = new Date(now.getFullYear(), now.getMonth() - i, 1)
-    arr.push({ key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'), label: MONTH_LABELS[d.getMonth()] })
-  }
-  return arr
-}
-
-function touPeriodFor(hour) {
-  return (hour >= 9 && hour < 22) ? 'peak' : 'offpeak'
-}
+const MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+const mLabel = ym => MONTHS[+ym.slice(5, 7) - 1]
+const kw = v => v.toLocaleString('th-TH', { maximumFractionDigits: 1 })
 
 export default async function ChargingRevenuePage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
-  let sessions = []
-  let selMonth = 5
-  let loading = true
+  const months = [-5, -4, -3, -2, -1, 0].map(i => monthBangkok(i))
+  let docs = [], stations = [], tariff = null, sel = months[5]
+  container.innerHTML = '<div class="page-content"><div class="skeleton" style="height:120px;border-radius:12px"></div></div>'
 
-  async function loadData() {
-    loading = true
-    if (container.__routerGen === myGen) renderLoading()
-    try { sessions = await listDocs('charging_sessions', companyScopeFilters(), 'date', 'desc', 1000) } catch (e) { sessions = [] }
-    loading = false
+  async function load() {
+    const [d, s, t] = await Promise.all([
+      listDocs('charging_sessions', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []),
+      listDocs('charging_stations', [], 'name', 'asc', 200).catch(() => []), loadTariff(),
+    ])
+    docs = d.filter(x => !x.deleted); stations = s.filter(x => !x.deleted); tariff = t
     if (container.__routerGen === myGen) render()
   }
-
-  function renderLoading() {
-    container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-  }
+  const setTariff = () => askTariff(tariff, t => { tariff = t; if (container.__routerGen === myGen) render() })
 
   function render() {
-    const months = last6Months()
-    const publicSessions = sessions.filter(s => s.useType === 'public')
-    const MONTHLY = months.map(m => {
-      const rows = publicSessions.filter(s => (s.date || '').slice(0, 7) === m.key)
-      const kwh = Math.round(rows.reduce((s, x) => s + (x.kwh || 0), 0) * 10) / 10
-      const revenue = Math.round(rows.reduce((s, x) => s + (x.revenue || 0), 0))
-      const cost = Math.round(rows.reduce((s, x) => s + (x.cost || 0), 0))
-      return { month: m.label, key: m.key, sessions: rows.length, kwh, revenue, cost, profit: revenue - cost }
-    })
-
-    // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
-    // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-    const todayStr = todayBangkok()
-    const TODAY_SESSIONS = publicSessions.filter(s => s.date === todayStr).sort((a, b) => (a.time || '').localeCompare(b.time || ''))
-
-    const m = MONTHLY[selMonth]
-    const ytdRev    = MONTHLY.slice(0, selMonth + 1).reduce((s, x) => s + x.revenue, 0)
-    const ytdProfit = MONTHLY.slice(0, selMonth + 1).reduce((s, x) => s + x.profit, 0)
-    const todayRev  = TODAY_SESSIONS.filter(s => s.status === 'done').reduce((s, x) => s + (x.revenue || 0), 0)
-    const maxRev = Math.max(1, ...MONTHLY.map(x => x.revenue))
-
+    const rows = docs.map(d => chargeRow(d, tariff)), cur = inMonth(rows, sel).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)), m = chargeSum(cur)
+    const all = months.map(ym => ({ ym, ...chargeSum(inMonth(rows, ym)) })), max = Math.max(1, ...all.map(x => Math.max(x.revenue, x.cost))), uses = chargeByUse(cur)
+    const costTxt = v => m.unknown && !m.cost ? '-' : formatCurrency(v)
+    const tou = m.peak + m.offpeak
     container.innerHTML = `
-      <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">⚡ EV Charging Revenue</div>
-            <div class="page-subtitle">รายได้จากสถานีชาร์จ ${STATIONS.length} จุด · YTD ${formatCurrency(ytdRev)}</div>
-          </div>
-          <div class="page-actions">
-            <div style="display:flex;gap:4px">
-              ${MONTHLY.map((mo, i) => `<button class="btn btn-xs ${i === selMonth ? 'btn-primary' : 'btn-secondary'} mo-btn" data-i="${i}">${mo.month}</button>`).join('')}
-            </div>
-            <button class="btn btn-secondary" id="add-session-btn" style="margin-left:8px">+ บันทึก Session</button>
-            <button class="btn btn-primary" id="report-btn">📊 รายงาน</button>
-          </div>
+    <div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact"><div class="page-header">
+        <div><div class="page-title">⚡ ค่าชาร์จรถ</div>
+          <div class="page-subtitle">${tariff ? `ค่าไฟร้าน On-Peak ${tariff.peak} · Off-Peak ${tariff.offpeak} บาท/หน่วย` : 'ยังไม่ได้ตั้งค่าไฟของร้าน จึงยังไม่คิดต้นทุน'}</div></div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="ch-add">+ บันทึกการชาร์จ</button>
+          <button class="btn btn-secondary" id="ch-tariff">⚙ ตั้งค่าไฟ</button>
+          <button class="btn btn-secondary" id="ch-xls">📥 ส่งออก</button>
+        </div></div></section>
+      <div class="chip-scroll" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${months.map(ym => `<button class="btn btn-sm ${ym === sel ? 'btn-primary' : 'btn-secondary'}" data-ym="${ym}">${mLabel(ym)}</button>`).join('')}</div>
+      <div class="kpi-grid" style="margin-bottom:14px">
+        ${kpi('⚡ ใช้ไฟ', `${kw(m.kwh)} หน่วย`, 'primary')}
+        ${kpi('💰 เก็บจากลูกค้า', formatCurrency(m.revenue), 'success')}
+        ${kpi('💸 ค่าไฟที่จ่าย', costTxt(m.cost), 'warning')}
+        ${kpi(m.net < 0 ? 'ร้านออกเอง' : 'เหลือ', costTxt(Math.abs(m.net)), m.net < 0 ? 'danger' : 'success')}
+      </div>
+      ${m.unknown ? `<div class="card" style="padding:10px 14px;margin-bottom:14px;font-size:0.85rem">ℹ️ มี ${m.unknown} ครั้งที่ยังคิดค่าไฟไม่ได้ ${tariff ? 'เพราะไม่รู้เวลาที่ชาร์จ' : '<button class="btn btn-xs btn-primary" id="ch-tariff2">ตั้งค่าไฟ</button>'}</div>` : ''}
+      <div class="est-grid">
+        <div class="card" style="padding:14px"><div style="font-weight:700;margin-bottom:10px">รายการเดือน ${mLabel(sel)} (${m.n} ครั้ง)</div>
+          ${cur.slice(0, 100).map(r => `<div class="est-row"><div style="flex:1;min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${escHtml(r.vehicle || '-')}</div>
+            <div style="font-size:0.75rem;color:var(--text-muted)">${formatDate(r.date)}${r.time ? ` ${escHtml(r.time)} น.` : ''} · ${escHtml(useLabel(r.useType))}${r.station ? ' · ' + escHtml(r.station) : ''}</div></div>
+            <div style="text-align:right"><div style="font-weight:700">${kw(r.kwh)} หน่วย</div><div style="font-size:0.75rem;color:var(--text-muted)">${r.useType === 'public' ? 'เก็บ ' + formatCurrency(r.revenue) : r.cost == null ? '-' : 'ค่าไฟ ' + formatCurrency(r.cost)}</div></div>
+            <button class="btn btn-ghost btn-sm" data-del="${escHtml(r.id)}" aria-label="ลบรายการ">🗑</button></div>`).join('') || '<div style="text-align:center;padding:24px;color:var(--text-muted)">ยังไม่มีการชาร์จเดือนนี้</div>'}
+          ${cur.length > 100 ? `<div style="padding-top:8px;font-size:0.8rem;color:var(--text-muted)">แสดง 100 จาก ${cur.length} รายการ ที่เหลือดูในไฟล์ส่งออก</div>` : ''}</div>
+        <div style="display:flex;flex-direction:column;gap:14px;align-self:start">
+          <div class="card" style="padding:14px"><div style="font-weight:700;margin-bottom:10px">6 เดือนล่าสุด</div>
+            ${all.map(x => `<div style="margin-bottom:9px"><div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:3px"><span>${mLabel(x.ym)}</span><span style="color:var(--text-muted)">${kw(x.kwh)} หน่วย · เก็บ ${formatCurrency(x.revenue)} · ค่าไฟ ${x.unknown && !x.cost ? '-' : formatCurrency(x.cost)}</span></div>
+              ${[['success', x.revenue], ['warning', x.cost]].map(([c, v]) => `<div style="height:6px;background:var(--surface-2);border-radius:3px;margin-bottom:2px"><div style="height:6px;width:${Math.round(v / max * 100)}%;background:var(--${c});border-radius:3px"></div></div>`).join('')}</div>`).join('')}
+            <div style="font-size:0.72rem;color:var(--text-muted)"><span style="color:var(--success)">■</span> เก็บจากลูกค้า <span style="color:var(--warning);margin-left:8px">■</span> ค่าไฟ</div></div>
+          ${uses.length ? `<div class="card" style="padding:14px"><div style="font-weight:700;margin-bottom:10px">ชาร์จให้ใครบ้าง</div>
+            ${uses.map(u => `<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:3px"><span>${u.label}</span><span style="color:var(--text-muted)">${kw(u.kwh)} หน่วย (${u.pct}%)</span></div><div style="height:7px;background:var(--surface-2);border-radius:4px"><div style="height:7px;width:${u.pct}%;background:var(--primary);border-radius:4px"></div></div></div>`).join('')}
+            ${m.own ? `<div style="font-size:0.78rem;color:var(--text-muted)">ค่าไฟที่ไม่ได้เก็บเงิน ${formatCurrency(m.own)}</div>` : ''}
+            ${tou && tariff && tariff.peak > tariff.offpeak && m.peak ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px">💡 ชาร์จช่วง On-Peak ${Math.round(m.peak / tou * 100)}% ถ้าย้ายไป Off-Peak ทั้งหมดจะลดค่าไฟได้ถึง ${formatCurrency(m.peak * (tariff.peak - tariff.offpeak))}</div>` : ''}</div>` : ''}
         </div>
-        </section>
-
-        <!-- Month stats -->
-        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px">
-          ${sc('⚡ Sessions', m.sessions, 'var(--primary)')}
-          ${sc('🔋 kWh ขาย', m.kwh.toLocaleString(), 'var(--text)')}
-          ${sc('💰 รายได้', formatCurrency(m.revenue), 'var(--success)')}
-          ${sc('💸 ค่าไฟ (ทุน)', formatCurrency(m.cost), 'var(--danger)')}
-          ${sc('📈 กำไร', formatCurrency(m.profit), 'var(--primary)')}
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
-          <!-- Trend chart -->
-          <div class="card" style="padding:14px">
-            <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">📈 รายได้ vs กำไร (6 เดือน)</div>
-            <div style="display:flex;flex-direction:column;gap:8px">
-              ${MONTHLY.map((mo, i) => {
-                const revW = Math.round(mo.revenue / maxRev * 100)
-                const profW = Math.round(mo.profit / maxRev * 100)
-                return `<div>
-                  <div style="display:flex;justify-content:space-between;font-size:0.7rem;margin-bottom:3px">
-                    <span style="color:${i === selMonth ? 'var(--primary)' : 'var(--text-muted)'};font-weight:${i === selMonth ? 700 : 400}">${mo.month}</span>
-                    <span style="color:var(--text-muted)">${formatCurrency(mo.revenue)} · กำไร ${formatCurrency(mo.profit)}</span>
-                  </div>
-                  <div style="position:relative;height:10px;background:var(--surface-2);border-radius:5px;margin-bottom:3px;overflow:hidden">
-                    <div style="height:100%;width:${revW}%;background:${i === selMonth ? 'var(--primary)' : 'var(--primary)66'};border-radius:5px"></div>
-                  </div>
-                  <div style="height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden">
-                    <div style="height:100%;width:${profW}%;background:${i === selMonth ? 'var(--success)' : 'var(--success)66'};border-radius:3px"></div>
-                  </div>
-                </div>`
-              }).join('')}
-            </div>
-            <div style="display:flex;gap:12px;margin-top:10px;font-size:0.68rem">
-              <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:6px;background:var(--primary);border-radius:2px"></span>รายได้</span>
-              <span style="display:flex;align-items:center;gap:4px"><span style="width:10px;height:6px;background:var(--success);border-radius:2px"></span>กำไร</span>
-            </div>
-          </div>
-
-          <!-- Right col -->
-          <div style="display:flex;flex-direction:column;gap:12px">
-            <!-- Stations -->
-            <div class="card" style="padding:14px">
-              <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">🔌 สถานีชาร์จ</div>
-              ${STATIONS.map(s => `
-                <div style="display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:0.76rem">
-                  <span style="font-size:1.1rem">${s.type === 'DC Fast' ? '⚡' : '🔌'}</span>
-                  <div style="flex:1">
-                    <div style="font-weight:600">${escHtml(s.name)}</div>
-                    <div style="font-size:0.66rem;color:var(--text-muted)">${s.location} · ${s.port} · ${s.rate} บ/kWh</div>
-                  </div>
-                  <span style="font-size:0.62rem;background:${TODAY_SESSIONS.some(x => x.stationId === s.id && x.status === 'charging') ? 'var(--success)' : 'var(--surface-2)'};color:${TODAY_SESSIONS.some(x => x.stationId === s.id && x.status === 'charging') ? '#fff' : 'var(--text-muted)'};padding:2px 8px;border-radius:10px">${TODAY_SESSIONS.some(x => x.stationId === s.id && x.status === 'charging') ? '⚡ ชาร์จอยู่' : 'ว่าง'}</span>
-                </div>`).join('')}
-            </div>
-
-            <!-- Today sessions -->
-            <div class="card" style="padding:14px">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted)">📋 Session วันนี้</div>
-                <div style="font-size:0.8rem;font-weight:700;color:var(--success)">${formatCurrency(todayRev)}</div>
-              </div>
-              ${TODAY_SESSIONS.map(s => `
-                <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:0.74rem">
-                  <span style="color:var(--text-muted);font-size:0.68rem;flex-shrink:0">${s.time || ''}</span>
-                  <div style="flex:1">
-                    <div style="font-weight:600">${escHtml(s.vehicle || '')}</div>
-                    <div style="font-size:0.66rem;color:var(--text-muted)">${escHtml(s.stationId)} · ${s.kwh}kWh · ${s.durationMin} นาที</div>
-                  </div>
-                  <div style="text-align:right">
-                    <div style="font-weight:700;color:var(--primary)">${formatCurrency(s.revenue)}</div>
-                    <span style="font-size:0.6rem;background:${s.status === 'charging' ? 'var(--success)' : 'var(--text-muted)'};color:#fff;padding:1px 6px;border-radius:8px">${s.status === 'charging' ? '⚡' : '✅'}</span>
-                  </div>
-                </div>`).join('')}
-              ${!TODAY_SESSIONS.length ? '<div style="text-align:center;padding:10px;color:var(--text-muted);font-size:0.72rem">ยังไม่มี session วันนี้</div>' : ''}
-            </div>
-
-            <div class="card" style="padding:14px;background:var(--success)11;border:1px solid var(--success)44">
-              <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:4px">📊 YTD Summary</div>
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:0.78rem">
-                <div><div style="color:var(--text-muted);font-size:0.64rem">รายได้รวม</div><div style="font-weight:700;color:var(--success)">${formatCurrency(ytdRev)}</div></div>
-                <div><div style="color:var(--text-muted);font-size:0.64rem">กำไรรวม</div><div style="font-weight:700;color:var(--primary)">${formatCurrency(ytdProfit)}</div></div>
-                <div><div style="color:var(--text-muted);font-size:0.64rem">Margin</div><div style="font-weight:700">${ytdRev ? Math.round(ytdProfit / ytdRev * 100) : 0}%</div></div>
-                <div><div style="color:var(--text-muted);font-size:0.64rem">Sessions รวม</div><div style="font-weight:700">${MONTHLY.slice(0, selMonth + 1).reduce((s, x) => s + x.sessions, 0)}</div></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>`
-
-    container.querySelectorAll('.mo-btn').forEach(b => b.addEventListener('click', () => { selMonth = parseInt(b.dataset.i); render() }))
-    document.getElementById('add-session-btn')?.addEventListener('click', openAddSessionForm)
-    document.getElementById('report-btn')?.addEventListener('click', () => {
-      exportToExcel(
-        MONTHLY.map(mo => ({
-          'เดือน': mo.month,
-          'จำนวน Session': mo.sessions,
-          'kWh รวม': mo.kwh,
-          'รายได้ (บาท)': mo.revenue,
-          'ต้นทุนไฟฟ้า (บาท)': mo.cost,
-          'กำไร (บาท)': mo.profit,
-          'Margin %': mo.revenue ? Math.round(mo.profit / mo.revenue * 100) : 0,
-        })),
-        'Charging_Revenue_Report.xlsx',
-        'Charging Revenue'
-      )
-      showToast('📥 Export Charging Revenue Report แล้ว', 'success')
-    })
-  }
-
-  function openAddSessionForm() {
-    const now = new Date()
-    const nowTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
-    openModal({
-      title: '+ บันทึก Charging Session',
-      size: 'md',
-      body: `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="input-group"><label class="input-label">สถานี *</label>
-            <select class="input" id="cs-station">${STATIONS.map(s => `<option value="${__escA(s.id)}">${escHtml(s.name)}</option>`).join('')}</select>
-          </div>
-          <div class="input-group"><label class="input-label">รถ/ทะเบียน *</label><input class="input" id="cs-vehicle" placeholder="เช่น BYD Atto 3"></div>
-          <div class="input-group"><label class="input-label">ประเภทการใช้งาน</label>
-            <select class="input" id="cs-usetype">
-              <option value="public">ลูกค้าจ่ายเงิน (Public)</option>
-              <option value="test_drive">รถ Demo / Test Drive</option>
-              <option value="free_customer">ชาร์จฟรีให้ลูกค้า</option>
-              <option value="company_car">รถบริษัท (รับ-ส่ง)</option>
-              <option value="delivery_prep">เตรียมรถส่งมอบ</option>
-            </select>
-          </div>
-          <div class="input-group"><label class="input-label">kWh *</label><input type="number" step="0.1" class="input" id="cs-kwh" placeholder="0"></div>
-          <div class="input-group"><label class="input-label">ระยะเวลา (นาที)</label><input type="number" class="input" id="cs-duration" placeholder="30"></div>
-          <div class="input-group"><label class="input-label">วันที่</label><input type="date" class="input" id="cs-date" value="${todayBangkok()}"></div>
-          <div class="input-group"><label class="input-label">เวลา</label><input type="time" class="input" id="cs-time" value="${__escA(nowTime)}"></div>
-          <div class="input-group"><label class="input-label">สถานะ</label>
-            <select class="input" id="cs-status"><option value="done">✅ เสร็จแล้ว</option><option value="charging">⚡ กำลังชาร์จ</option></select>
-          </div>
-        </div>
-      `,
-      async onConfirm() {
-        const stationId = document.getElementById('cs-station')?.value
-        const station = STATIONS.find(s => s.id === stationId) || STATIONS[0]
-        const vehicle = document.getElementById('cs-vehicle')?.value?.trim()
-        const useType = document.getElementById('cs-usetype')?.value || 'public'
-        const kwh = +document.getElementById('cs-kwh')?.value || 0
-        const durationMin = +document.getElementById('cs-duration')?.value || 0
-        const date = document.getElementById('cs-date')?.value || todayBangkok()
-        const time = document.getElementById('cs-time')?.value || nowTime
-        const status = document.getElementById('cs-status')?.value || 'done'
-        if (!vehicle) { showToast('❗ กรุณากรอกรถ/ทะเบียน', 'error'); return false }
-        if (kwh <= 0) { showToast('❗ กรุณากรอกจำนวน kWh', 'error'); return false }
-        const hour = +(time.split(':')[0] || 0)
-        const touPeriod = touPeriodFor(hour)
-        const rate = useType === 'public' ? station.rate : 0
-        const revenue = useType === 'public' ? Math.round(kwh * rate) : 0
-        const cost = Math.round(kwh * (touPeriod === 'peak' ? RATE_PEAK : RATE_OFFPEAK))
-        try {
-          await createDoc('charging_sessions', {
-            date, time, stationId: station.id, stationName: station.name,
-            vehicle, kwh, durationMin, touPeriod, useType, rate, revenue, cost, status,
-            companyId: myEffectiveCompanyId(),
-          })
-          showToast('⚡ บันทึก Session แล้ว', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  function sc(l, v, c) {
-    return `<div class="card" style="padding:12px 14px">
-      <div style="font-size:0.7rem;color:var(--text-muted)">${l}</div>
-      <div style="font-size:1.1rem;font-weight:900;color:${c};margin-top:2px">${v}</div>
+      </div>
     </div>`
+    const $ = i => container.querySelector('#' + i)
+    $('ch-add').addEventListener('click', () => openChargeForm({ stations, tariff, onSaved: load }))
+    $('ch-tariff').addEventListener('click', setTariff)
+    $('ch-tariff2')?.addEventListener('click', setTariff)
+    $('ch-xls').addEventListener('click', () => {
+      if (!cur.length) { showToast('เดือนนี้ยังไม่มีรายการ', 'info'); return }
+      exportToExcel(cur.map(r => ({ วันที่: formatDate(r.date), เวลา: r.time, รถ: r.vehicle, หัวชาร์จ: r.station, การใช้งาน: useLabel(r.useType), kWh: r.kwh, นาที: r.mins, 'เก็บเงิน (บาท)': r.revenue, 'ค่าไฟ (บาท)': r.cost ?? '' })), `ค่าชาร์จรถ_${sel}.xlsx`, 'ค่าชาร์จรถ')
+    })
+    container.querySelectorAll('[data-ym]').forEach(b => b.addEventListener('click', () => { sel = b.dataset.ym; render() }))
+    container.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
+      if (!await confirmDialog({ title: 'ลบรายการชาร์จ', message: 'ยืนยันลบรายการนี้?', confirmText: 'ลบ', danger: true })) return
+      try { await softDelete('charging_sessions', b.dataset.del); docs = docs.filter(d => d.id !== b.dataset.del); showToast('ลบแล้ว', 'success'); render() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+    }))
   }
-
-  await loadData()
+  await load()
 }
