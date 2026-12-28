@@ -1,3 +1,4 @@
+import { loadDebts } from '../../utils/debtLoad.js'
 import { recordFacts, isFollowUpQuestion } from '../../utils/recordFacts.js'
 import { showToast, getState } from '../../core/store.js'
 import { listDocs, createDoc, softDelete, seedDemoData, getSoldData, readDoc } from '../../core/db.js'
@@ -108,7 +109,7 @@ export default async function AiAssistantChatPage(container) {
         getSoldData().catch(() => []),
         listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500).catch(() => []),
         listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
-        listDocs('debts', companyScopeFilters(), 'dueDate', 'asc', 200).catch(() => []),
+        loadDebts().catch(() => []),
         listDocs('csat', [], 'createdAt', 'desc', 100).catch(() => []),
         listDocs('staff', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
         listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),

@@ -4,6 +4,7 @@
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
 import { isClosedJob, closedDay } from './serviceRev.js'
 import { costGapText } from './saleCost.js'
+import { DEBT_STATUS, debtRows, openDebts, toChase } from './debtRows.js'
 import { downRankAsk, downRankAnswer } from './downRank.js'
 import { giftSpendAsk } from './giftSpend.js'
 import { partsSum } from './partsFlow.js'
@@ -1889,8 +1890,7 @@ export function dupAnswer(customers) {
     ...more(rows.length), '💡 รวมรายชื่อซ้ำได้ที่หน้าจัดการลูกค้าซ้ำ'].join('\n') }
 }
 
-// (v1.0.1114) ลูกหนี้ที่บันทึกในหน้าควบคุมเครดิต (ไม่นับที่ชำระแล้ว) · ค้างนานก่อน
-const DEBT_TH = { current: 'ปกติ', overdue_7: 'ค้าง 1-7 วัน', overdue_30: 'ค้าง 8-30 วัน', overdue_60: 'ค้าง 31-60 วัน', bad_debt: 'หนี้เสีย' }
+// (v1.0.1114) ลูกหนี้ที่บันทึกในหน้าลูกหนี้ (ไม่นับที่ชำระแล้ว) · ค้างนานก่อน
 // (v1.0.1125) ยอดเงินสดย่อยคงเหลือ — สูตรเดียวกับหน้าเงินสดย่อย (วงเงิน 20,000 + รับ − จ่าย ที่ไม่ใช่รออนุมัติ/ไม่อนุมัติ)
 export const PETTY_FLOAT = 20000
 export function pettyAnswer(rows, { today, float }) {
@@ -1908,13 +1908,14 @@ export function pettyAnswer(rows, { today, float }) {
     bal < limit * 0.2 ? `💡 เหลือน้อยแล้ว — เบิกเติมอีก ${thb(limit - bal)} ให้เต็มวงเงิน` : ''].filter(Boolean).join('\n') }
 }
 
-export function debtAnswer(rows) {
-  const list = alive(rows).filter(d => d.status !== 'settled' && (Number(d.used) || 0) > 0).sort((a, b) => String(a.oldest || '').localeCompare(String(b.oldest || '')))
-  if (!list.length) return { n: 0, text: '💸 ไม่มีลูกหนี้ค้างชำระที่บันทึกไว้ 👍\nℹ️ ลูกหนี้นับจากที่บันทึกในหน้าควบคุมเครดิต' }
-  const total = list.reduce((a, d) => a + (Number(d.used) || 0), 0)
-  const late = list.filter(d => d.status !== 'current')
+export function debtAnswer(raw, today) {
+  const list = openDebts(debtRows(raw, today)).sort((a, b) => b.days - a.days || String(a.dueDate || '9').localeCompare(String(b.dueDate || '9')))
+  if (!list.length) return { n: 0, text: '💸 ไม่มีลูกหนี้ค้างชำระที่บันทึกไว้ 👍\nℹ️ ลูกหนี้นับจากที่บันทึกในหน้าลูกหนี้' }
+  const total = list.reduce((a, d) => a + d.amount, 0), late = list.filter(d => d.late), chase = toChase(list, today)
+  const when = d => d.days ? `ค้าง ${d.days} วัน` : DEBT_STATUS[d.status].label
   return { n: list.length, text: [`💸 ลูกหนี้ค้างชำระ ${list.length} ราย · รวม ${thb(total)}${late.length ? ` · เกินกำหนด ${late.length} ราย` : ''}`,
-    ...list.slice(0, MAX).map(d => `• ${d.customer || 'ลูกค้า'} — ${thb(d.used)} · ${DEBT_TH[d.status] || d.status || ''}${d.phone ? ' · 📞 ' + d.phone : ''}`), ...more(list.length)].join('\n') }
+    ...list.slice(0, MAX).map(d => `• ${d.customer || 'ลูกค้า'} — ${thb(d.amount)} · ${when(d)}${d.promise ? ` · นัดจ่าย ${dmy(d.promise)}` : ''}${d.phone ? ' · 📞 ' + d.phone : ''}`), ...more(list.length),
+    chase.length && chase.length < list.length ? `💡 ควรตามวันนี้ ${chase.length} ราย: ${chase.slice(0, 3).map(d => d.customer || 'ลูกค้า').join(', ')}` : ''].filter(Boolean).join('\n') }
 }
 
 // (v1.0.1503) ถอนจองไปซื้อคู่แข่ง: ยี่ห้อ/รุ่นที่บันทึก (cancelCompetitor) ในรอบ days วัน ตามวันที่ถอน (ไม่มีวันถอนใช้วันจอง)
@@ -2969,7 +2970,7 @@ export const OPS_LINKS = {
   plate: { path: '/dms/plates', label: '🟥 เปิดหน้าติดตามทะเบียน' },
   late: { path: '/hr/attendance', label: '🕘 เปิดหน้าลงเวลา' },
   floorplan: { path: '/dms/floorplan', label: '🏦 เปิดหน้า Floor Plan' },
-  debt: { path: '/finance/credit', label: '💸 เปิดหน้าควบคุมเครดิต' },
+  debt: { path: '/finance/debt', label: '💳 เปิดหน้าลูกหนี้' },
   dup: { path: '/crm/duplicates', label: '👥 เปิดหน้าลูกค้าซ้ำ' },
   refund: { path: '/finance/refund', label: '💵 เปิดหน้าคืนเงิน' },
   finpay: { path: '/finance', label: '💸 เปิดภาพรวมการเงิน' },

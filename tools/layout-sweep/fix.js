@@ -9,6 +9,11 @@ const vehicles = Array.from({ length: 20 }, (_, k) => ({ id: 'v' + k, brand: mod
 globalThis.__FIX = {
   users: [{ id: 'u9', uid: 'u9', email: 'former@example.com', displayName: 'อดีต พนักงาน', role: 'sales' }, { id: 'u1', uid: 'u1', email: 'owner@example.com', name: 'เจ้าของ ทดสอบ', displayName: 'เจ้าของ ทดสอบ', role: globalThis.__ROLE || 'owner', programOwner: !globalThis.__ROLE, active: true }],
   bookings, customers, vehicles,
+  debts: [
+    { id: 'db1', customer: 'ลูกค้าทดสอบ1 นามสกุลยาวยาว', phone: '0820000001', type: 'ค่าซ่อม', amount: 12500, dueDate: d(-75), status: 'current', contacts: 2, lastContact: d(-3), contactLog: [{ date: d(-3), result: 'สัญญาจะจ่าย', promise: d(0) }], promiseDate: d(0), note: 'รอเงินเดือนออก' },
+    { id: 'db2', customer: 'ลูกค้าทดสอบ2', type: 'ค่าอะไหล่', amount: 3200, dueDate: d(12), status: 'current', payments: [{ date: d(-1), amount: 1800 }] },
+  ],
+  debt_settlements: [{ id: 'ds1', customer: 'บริษัท ขนส่งทดสอบ จำกัด (มหาชน)', type: 'b2b', used: 64000, creditLimit: 50000, oldest: d(-20), status: 'overdue_7', invoices: 1, phone: '021234567' }],
   csat: [{ id: 'cs1', customerId: 'cu1', customer: 'คุณลูกค้าทดสอบชื่อยาวมาก นามสกุลยาวมาก 9', model: 'S07', date: d(-1), csat: 2, comment: 'รอรถนานเกินไปมากและไม่มีใครโทรแจ้งความคืบหน้าเลย', salesName: 'สมชาย ใจดีมากมาย', source: 'track', createdAt: d(-1) }, { id: 'cs2', customer: 'คุณเอ', model: 'Seal', date: d(-2), csat: 5, nps: 10, salesName: 'วิภา', createdAt: d(-2) }],
   sales_targets: [{ id: '2026-12', month: '2026-12', targets: { 'วิภา': 4, 'กมล': 3, 'สมชาย ใจดีมากมาย': 2 } }],
   stock_audits: [{ id: 'sa1', date: '2026-11-30', total: 15, found: 14, moved: 2, missing: [{ vin: 'LVTTEST0000000003', model: 'BYD Seal' }], rows: [{ vin: 'LVTTEST0000000003', model: 'BYD Seal', systemLoc: 'โชว์รูม', foundLoc: 'ไม่พบ!' }], by: 'ทดสอบ' }],

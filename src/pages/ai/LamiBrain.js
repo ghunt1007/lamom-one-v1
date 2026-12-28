@@ -2,6 +2,7 @@
  * LAMI Brain — ศูนย์บัญชาการ AI Officer LAMI
  * Route: /ai/lami
  */
+import { loadDebts } from '../../utils/debtLoad.js'
 import { timeAgo, todayBangkok, toDate, toDateStr, formatCurrency, monthBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -145,7 +146,7 @@ export default async function LamiBrainPage(container) {
         listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
         listDocs('complaints', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
         getSoldData().catch(() => []),
-        listDocs('debts', companyScopeFilters(), 'dueDate', 'asc', 200).catch(() => []),
+        loadDebts().catch(() => []),
         listDocs('csat', [], 'createdAt', 'desc', 100).catch(() => []),
         listDocs('staff', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
         listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 1000).catch(() => null),

@@ -1455,7 +1455,6 @@ export default async function BookingsPage(container) {
     }
 
     function total() { return (Number(w.price) || 0) - (Number(w.discount) || 0) + (Number(w.accessories) || 0) - (Number(w.tradeIn) || 0) } // รถเทิร์นหักเหมือนในใบเสนอราคา ค่างวดจึงตรงกัน
-    function commission() { return Math.round((total() + (Number(w.tradeIn) || 0)) * 0.03) }
     function monthly() {
       const t = total()
       if (w.cash || t <= w.down) return 0
@@ -1503,7 +1502,7 @@ export default async function BookingsPage(container) {
             <div class="input-group"><label class="input-label">ส่วนลด (บาท)</label><input class="input" type="number" id="wz-disc" value="${__escA(w.discount)}"></div>
           </div>
           <div class="input-group"><label class="input-label">อุปกรณ์เสริม (บาท)</label><input class="input" type="number" id="wz-acc" value="${__escA(w.accessories)}"></div>
-          <div style="background:var(--surface-2);border-radius:8px;padding:10px;margin-top:6px;font-size:0.8rem">ยอดสุทธิ: <b style="color:var(--accent)">${formatCurrency(total())}</b> · ค่าคอมประมาณ (3%): <b style="color:var(--success)">${formatCurrency(commission())}</b></div>`
+          <div style="background:var(--surface-2);border-radius:8px;padding:10px;margin-top:6px;font-size:0.8rem">ยอดสุทธิ: <b style="color:var(--accent)">${formatCurrency(total())}</b><div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px">ค่าคอมเซลส์กรอกยอดจริงตอนส่งมอบ</div></div>`
       }
       if (step === 3) {
         const fin = w.cash ? ' style="display:none"' : ''
@@ -1612,7 +1611,7 @@ export default async function BookingsPage(container) {
           bookingNo: bkNo, custName: w.custName, phone: w.phone, salesName: w.salesName, customerId: w.customerId || null,
           brand: w.brand, model: w.model, variant: w.variant, rightsOnly: w.rightsOnly || false,
           price: w.price, bookingDeposit: w.bookingDeposit, down: w.down, financeAmount: Math.max(t - w.down, 0), installments: w.installments, interestRate: rateVal(w.interestRate) ?? 0, monthly: monthly(),
-          margin: 0, budgetUsed: 0, com70: commission(), comFinance: 0, marginLeft: 0, totalIncome: commission(),
+          margin: 0, budgetUsed: 0, com70: 0, comFinance: 0, marginLeft: 0, totalIncome: 0, // (v1.0.3283) เจ้าของเลือก 29/12/2569: เริ่มที่ 0 แล้วกรอกจริงตอนส่งมอบ (เดิมใส่ 3% ของราคาให้เอง)
           bookingDate: w.bookingDate || todayBangkok(), status: 'ยอดจองคงค้าง', notes: '',
           createdAt: new Date().toISOString(),
           // Phase 2 หลายบริษัท — ติด companyId ของบริษัทหลักที่พนักงานคนสร้างสังกัดอยู่ (ถ้ามี)

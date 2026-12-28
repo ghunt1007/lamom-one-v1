@@ -531,7 +531,18 @@ export const PAGE_COLLECTIONS = {
   "test_drives"
  ],
  "/analytics/kpi": [
-  "customers"
+  "attendance",
+  "bookings",
+  "csat",
+  "customer_feedback",
+  "customer_reviews",
+  "customers",
+  "debt_settlements",
+  "debts",
+  "feedback_responses",
+  "job_cards",
+  "marketing_reviews",
+  "service_settings"
  ],
  "/analytics/sales-metrics": [
   "bookings",
@@ -665,6 +676,7 @@ export const PAGE_COLLECTIONS = {
   "complaints",
   "csat",
   "customers",
+  "debt_settlements",
   "debts",
   "job_cards",
   "staff",
@@ -679,10 +691,6 @@ export const PAGE_COLLECTIONS = {
  ],
  "/integrations/settings": [
   "system_integrations"
- ],
- "/finance/credit": [
-  "bookings",
-  "debt_settlements"
  ],
  "/hr/orgchart": [
   "org_companies",
@@ -952,6 +960,7 @@ export const PAGE_COLLECTIONS = {
   "service_reminders"
  ],
  "/finance/debt": [
+  "debt_settlements",
   "debts"
  ],
  "/ai/lead-scoring": [
@@ -1122,6 +1131,7 @@ export const PAGE_COLLECTIONS = {
   "chat_ai_assistant",
   "csat",
   "customers",
+  "debt_settlements",
   "debts",
   "followups",
   "job_cards",
@@ -1187,6 +1197,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/analytics/executive": [
   "csat",
+  "debt_settlements",
   "debts",
   "insurance_policies",
   "insurance_renewals",
