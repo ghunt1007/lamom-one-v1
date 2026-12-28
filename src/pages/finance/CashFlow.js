@@ -11,28 +11,14 @@ import { readDoc, setDocData } from '../../core/db.js'
 import { costEstimateNote } from '../../utils/saleCost.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { moneyRows, likelyDoubles, isCarMoney } from '../../utils/moneyBook.js'
+import { moneyRows, balanceAt, likelyDoubles, isCarMoney } from '../../utils/moneyBook.js'
 import { loadMoney } from '../../utils/moneyLoad.js'
 import { openRecord } from '../../utils/recordForm.js'
+import { CASH_LABEL as LABEL, CASH_FORM as FORM } from '../../utils/cashForm.js'
 import { monthChipValues, monthChipLabel } from '../../utils/monthChips.js'
 import { toMoney } from '../../utils/money.js'
 
-const INCOME = { vehicle_sale: '🚗 ขายรถ', service: '🔧 งานซ่อม', parts: '🔩 อะไหล่', insurance: '🛡 ประกัน', finance_comm: '💳 ค่าคอมไฟแนนซ์', other_income: '💰 รายรับอื่น' }
-const EXPENSE = { cogs: '📦 ต้นทุนรถ', salary: '👤 เงินเดือน', rent: '🏢 ค่าเช่า', marketing: '📣 การตลาด', parts_purch: '🔩 ซื้ออะไหล่', utilities: '💡 ค่าน้ำค่าไฟ', other_exp: '📋 รายจ่ายอื่น' }
-const LABEL = { ...INCOME, ...EXPENSE }
 const PAGE = 60
-
-const FORM = {
-  icon: '💸', addText: 'เพิ่มรายการเงิน', editText: 'แก้รายการเงิน', col: 'cash_flow', scoped: true, nameOf: r => r.desc,
-  fields: [
-    { key: 'cat', label: 'หมวด', type: 'select', required: true, options: { ...Object.fromEntries(Object.entries(INCOME).map(([k, v]) => [k, `รับ ${v}`])), ...Object.fromEntries(Object.entries(EXPENSE).map(([k, v]) => [k, `จ่าย ${v}`])) } },
-    { key: 'date', label: 'วันที่', type: 'date', required: true },
-    { key: 'desc', label: 'รายละเอียด', required: true, wide: true },
-    { key: 'amount', label: 'จำนวนเงิน (บาท)', type: 'number', required: true },
-  ],
-  defaults: () => ({ cat: 'rent', date: todayBangkok() }),
-  toSave: row => ({ ...row, type: row.cat in INCOME ? 'income' : 'expense' }),
-}
 
 export default async function CashFlowPage(container) {
   const myGen = container.__routerGen
@@ -41,7 +27,7 @@ export default async function CashFlowPage(container) {
   let period = '', type = 'all', limit = PAGE
 
   async function load() {
-    const [d, s] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'bills', 'payroll', 'manual']), readDoc('finance_settings', 'cash_flow').catch(() => null)])
+    const [d, s] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual']), readDoc('finance_settings', 'cash_flow').catch(() => null)])
     if (container.__routerGen !== myGen) return
     raw = d; rows = moneyRows(d); loading = false
     start = typeof s?.startBalance === 'number' ? { amount: s.startBalance, date: s.startDate || '' } : null
@@ -52,7 +38,7 @@ export default async function CashFlowPage(container) {
 
   const total = (list, t) => list.reduce((a, r) => a + (r.type === t ? r.amount : 0), 0)
   // ยอดคงเหลือนับต่อจากวันที่ตั้งยอดยกมา รายการก่อนวันนั้นรวมอยู่ในยอดยกมาแล้ว
-  const balanceAt = day => start?.date && day >= start.date ? start.amount + rows.filter(r => r.date <= day && r.date >= start.date).reduce((a, r) => a + (r.type === 'income' ? r.amount : -r.amount), 0) : null
+  const balNow = day => balanceAt(rows, start && { startBalance: start.amount, startDate: start.date }, day)
 
   function bars(list) {
     const year = period.length === 4, by = {}
@@ -81,7 +67,7 @@ export default async function CashFlowPage(container) {
   function render() {
     if (loading) { container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'; return }
     const list = rows.filter(r => r.date.startsWith(period)), inn = total(list, 'income'), out = total(list, 'expense'), today = todayBangkok()
-    const endDay = period.length === 4 ? `${period}-12-31` : `${period}-31`, bal = balanceAt(endDay < today ? endDay : today)
+    const endDay = period.length === 4 ? `${period}-12-31` : `${period}-31`, bal = balNow(endDay < today ? endDay : today)
     const doubles = new Set(likelyDoubles(rows).map(r => r.id)), nDouble = list.filter(r => doubles.has(r.id)).length
     const shown = list.filter(r => type === 'all' || r.type === type).reverse()
     const carDesk = (raw.payments || []).filter(p => isCarMoney(p)).length
@@ -89,7 +75,7 @@ export default async function CashFlowPage(container) {
       <div class="page-content animate-slide fx-page">
         <section class="fx-hero fx-compact"><div class="page-header">
           <div><div class="page-title">💸 กระแสเงินสด</div>
-            <div class="page-subtitle">รวมค่ารถ จุดรับเงิน ใบเบิก เงินสดย่อย ค่าน้ำค่าไฟ พาร์ทเนอร์ และเงินเดือนให้เอง</div>${costEstimateNote((raw.sales || []).filter(s => s.delivered && String(s.date || '').startsWith(period)))}</div>
+            <div class="page-subtitle">รวมค่ารถ จุดรับเงิน ค่าใช้จ่าย และเงินเดือนจากทั้งโปรแกรมให้เอง</div>${costEstimateNote((raw.sales || []).filter(s => s.delivered && String(s.date || '').startsWith(period)))}</div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="cf-export">📥 ส่งออก</button>
             ${canManage ? '<button class="btn btn-secondary" id="cf-start">✏️ ยอดยกมา</button><button class="btn btn-primary" id="cf-new">+ เพิ่มรายการ</button>' : ''}

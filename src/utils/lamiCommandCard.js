@@ -446,9 +446,12 @@ export async function loadMonthBrief(q) {
       const [{ listDocs }, ys] = await Promise.all([import('../core/db.js'), import('./yearSummary.js')])
       const docs = await listDocs('sales_budgets', [['year', '==', y], ...companyScopeFilters()], 'createdAt', 'asc', 5).catch(() => [])
       const tp = ys.yearTargetProgress(docs.find(d => Number(d.year) === y), { span: ps.perMonth.length, delivered: ps.delivered })
+      if (!tp && /เป้า/.test(q)) goal = `\n🎯 ยังไม่ได้ตั้งเป้าปี ${y + 543} ตั้งได้ที่หน้าเป้าทั้งปี`
       if (tp) goal = `\n🎯 เป้าปี ${y + 543}: ส่งมอบ ${tp.done}/${tp.total} คัน (${tp.pct}%)${tp.done >= tp.total ? ' — ถึงเป้าแล้ว 🎉' : per.prev ? ` — ขาด ${tp.left} คัน` : tp.ahead >= 0 ? ` — นำแผน ${tp.ahead} คัน` : ` — ตามหลังแผน ${-tp.ahead} คัน (แผนถึงเดือนนี้ ${tp.toDate})`}`
     }
-    return { text: mb.periodBriefText(ps, { scope: scopeLabel, colors: mb.isColorRankQuestion(q), best: !!per.best }) + goal, next: ['ยอดเดือนนี้เป็นไง', per.period === 'year' ? 'ยอดไตรมาสนี้' : 'ปีนี้ขายได้กี่คัน', 'รถรุ่นไหนขายดีสุดเดือนนี้'], ...(per.period === 'year' ? { go: { path: `/analytics/year-summary?y=${Number(today.slice(0, 4)) - (per.prev ? 1 : 0)}`, label: '🎆 เปิดหน้าสรุปทั้งปี' } } : {}) }
+    // ถามเรื่องไหน ตอบเรื่องนั้นก่อน แล้วค่อยรายละเอียด
+    const lead = goal && /เป้า/.test(q) ? goal.trim() + '\n\n' : ''
+    return { text: lead + mb.periodBriefText(ps, { scope: scopeLabel, colors: mb.isColorRankQuestion(q), best: !!per.best, who: !seller && mb.isWhoTop(q) }) + (lead.includes('🎯') ? '' : goal), next: ['ยอดเดือนนี้เป็นไง', per.period === 'year' ? 'ยอดไตรมาสนี้' : 'ปีนี้ขายได้กี่คัน', 'รถรุ่นไหนขายดีสุดเดือนนี้'], ...(per.period === 'year' ? { go: { path: `/analytics/year-summary?y=${Number(today.slice(0, 4)) - (per.prev ? 1 : 0)}`, label: '🎆 เปิดหน้าสรุปทั้งปี' } } : {}) }
   }
   const st = mb.monthStats({ bookings, today, target })
   if (past) return { text: mb.monthBriefText(st, { scope: scopeLabel, past: true, named: !!named, models: mb.isModelRankQuestion(q), colors: mb.isColorRankQuestion(q), value: mb.isValueQuestion(q) }), next: ['ยอดเดือนนี้เป็นไง', 'ค่าคอมเดือนก่อนเท่าไหร่', 'ลูกค้าเสียดีลเดือนก่อนมีใครบ้าง'] }
@@ -954,11 +957,11 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ตัวเลขกำไร/ค่าใช้จ่ายของโชว์รูมดูได้เฉพาะผู้จัดการและเจ้าของ — ถามค่าคอมของตัวเองได้ เช่น "ค่าคอมเดือนนี้เท่าไหร่"' }
     else {
       const withPay = spec.kind === 'profit' || (!spec.cat && !spec.byWho) // (v1.0.3060) รวมเงินเดือนที่กดจ่ายแล้ว (ไม่มีสิทธิ์อ่าน = ข้าม)
-      const [{ opexEntries, payrollOpexEntries }, { saleCost }, { getSalesData }, claims, petty, pay, partners, bills] = await Promise.all([import('./opex.js'), import('./saleCost.js'), import('../core/db.js'),
+      const [{ opexEntries, payrollOpexEntries, otherIncome }, { saleCost }, { getSalesData }, claims, petty, pay, partners, bills, approvals, manual] = await Promise.all([import('./opex.js'), import('./saleCost.js'), import('../core/db.js'),
         listDocs('expense_claims', f, 'date', 'desc', 2000).catch(() => []), listDocs('petty_cash', f, 'time', 'desc', 2000).catch(() => []),
-        withPay ? listDocs('payroll_records', [['month', '>=', (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(String(today).slice(0, 7).split('-').map(Number))]], 'month', 'desc', 1000).catch(() => []) : [], listLive('partner_commissions', f, 'date', 'desc', 1000).catch(() => []), listLive('energy_readings', f, 'createdAt', 'desc', 500).catch(() => [])])
+        withPay ? listDocs('payroll_records', [['month', '>=', (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(String(today).slice(0, 7).split('-').map(Number))]], 'month', 'desc', 1000).catch(() => []) : [], listLive('partner_commissions', f, 'date', 'desc', 1000).catch(() => []), listLive('energy_readings', f, 'createdAt', 'desc', 500).catch(() => [, listLive('expense_approvals', f, 'submitDate', 'desc', 1000).catch(() => []), listLive('cash_flow', f, 'date', 'desc', 1000).catch(() => [])])])
       const sales = spec.kind === 'profit' ? await getSalesData().catch(() => []) : []
-      res = oq.moneyMonthAnswer({ sales, opex: [...opexEntries(claims, petty, partners, bills), ...payrollOpexEntries(pay)], today, prev: spec.prev, kind: spec.kind, saleCost, perUnit: !!spec.perUnit, low: !!spec.low, byModel: !!spec.byModel, cat: spec.cat || '', byWho: !!spec.byWho })
+      res = oq.moneyMonthAnswer({ sales, other: otherIncome(manual), opex: [...opexEntries(claims, petty, partners, bills, approvals, manual), ...payrollOpexEntries(pay)], today, prev: spec.prev, kind: spec.kind, saleCost, perUnit: !!spec.perUnit, low: !!spec.low, byModel: !!spec.byModel, cat: spec.cat || '', byWho: !!spec.byWho })
     }
   } else if (spec.kind === 'calls') {
     const whole = !!(vis.unrestricted || vis.companyOnly)
@@ -1249,6 +1252,11 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = docAskAnswer({ docs, tasks, cats: DOC_CATEGORIES }, spec, { today, mine: d => boss || !d.byName || [u.displayName, u.email].includes(d.byName) })
   } else if (spec.kind === 'collect') {
     res = oq.collectAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today, day: spec.day })
+    // (v1.0.3301) "วันนี้ต้องเก็บเงินใคร" ไม่ได้มีแค่ค่ารถ — ใบแจ้งหนี้ ลูกหนี้ ค่างวด ที่ถึงกำหนดก็ต้องเก็บ
+    if (spec.day === 'today' && (vis.unrestricted || vis.companyOnly)) {
+      const d = await loadOpsAnswer('ลูกหนี้ค้างชำระ', customersPromise).catch(() => null)
+      if (d?.text) res = { ...res, n: res.n + 1, text: `${res.n ? res.text : '🚗 วันนี้ไม่มีค่ารถที่ต้องเก็บเพิ่ม'}\n\n${d.text}` }
+    }
   } else if (spec.kind === 'leadmodel') {
     const customers = ((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c))
     let bodyOf = null
@@ -1833,8 +1841,27 @@ export async function loadQuoteViewsAnswer(q) {
 export async function loadShopAsk(q) {
   const sa = await import('./shopAsk.js')
   const a = sa.shopAsk(q)
-  if (!a) return null
   const go = (path, label) => ({ path, label })
+  if (!a) {
+    const ma = await import('./moneyAsk.js'), m = ma.moneyAsk(q)
+    if (!m) return null
+    const [{ listLive, listDocs, readDoc }, { companyScopeFilters }, { getVisibilityScope }, { todayBangkok, monthBangkok }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js')])
+    const f = companyScopeFilters(), v = await getVisibilityScope().catch(() => null), ym = monthBangkok(m.prev ? -1 : 0)
+    if (m.kind === 'rewards') return { text: ma.rewardText(await listLive('reward_redemptions', [], 'createdAt', 'desc', 500)), next: [], go: go('/gamification/rewards', '🎁 เปิดร้านแลกของรางวัล') }
+    if (m.kind === 'province') {
+      const pb = await import('./provinceBook.js'), rows = await listLive('bookings', f, 'createdAt', 'desc', 5000)
+      return { text: ma.provinceText(pb.provinceRows(rows), pb.buyerCount(rows)), next: ['ลูกค้ามาจากช่องทางไหนเยอะสุด'], go: go('/crm/map', '🗺 เปิดแผนที่ลูกค้า') }
+    }
+    if (!v || !(v.unrestricted || v.companyOnly)) return { text: '🔒 ตัวเลขเงินของร้านดูได้เฉพาะผู้จัดการและเจ้าของ', next: [] }
+    const [{ loadMoney }, mb] = await Promise.all([import('./moneyLoad.js'), import('./moneyBook.js')]), d = await loadMoney()
+    if (m.kind === 'cash') {
+      const [{ CASH_LABEL }, set] = await Promise.all([import('./cashForm.js'), readDoc('finance_settings', 'cash_flow').catch(() => null)]), rows = mb.moneyRows(d)
+      return { text: ma.cashText({ rows, ym, balance: mb.balanceAt(rows, set, todayBangkok()), startDate: set?.startDate, missing: d.missing, label: CASH_LABEL }), next: ['กำไรเดือนนี้เท่าไหร่', 'วันนี้รับเงินเท่าไหร่'], go: go('/finance/cashflow', '💸 เปิดกระแสเงินสด') }
+    }
+    const [{ monthCloseChecks }, closings, ev] = await Promise.all([import('./monthCloseChecks.js'), listLive('financial_closings', f, 'period', 'desc', 100).catch(() => []), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => [])])
+    const left = monthCloseChecks({ month: ym, payroll: d.payroll, claims: d.claims, done: ev.filter(e => !e.deleted && e.status === 'done' && e.key).map(e => e.key) }).items.filter(c => !c.ok)
+    return { text: ma.closeText({ ym, p: mb.profitOf(d, ym), closed: closings.find(c => c.period === ym), left }), next: ['เงินเข้าเงินออกเดือนนี้เท่าไหร่'], go: go('/finance/monthly-close', '📅 เปิดหน้าปิดงบ') }
+  }
   if (a.kind === 'setting') return { text: sa.settingText(a.hit), next: [], go: go(a.hit.path, `เปิดหน้า${a.hit.label}`) }
   if (a.kind === 'setup') {
     const { loadShopSetup } = await import('./shopSetupLoad.js')

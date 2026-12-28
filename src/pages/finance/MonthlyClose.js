@@ -3,7 +3,7 @@
  * Route: /finance/monthly-close
  * (v1.0.3300) เดิมต้องพิมพ์ยอดขายและค่าใช้จ่ายเองทุกบรรทัด หน้าจึงขึ้น 0 ตลอดทั้งที่ระบบมีข้อมูลครบ
  */
-import { formatCurrency, formatDate, monthBangkok, toDateStr } from '../../utils/format.js'
+import { formatCurrency, formatDate, monthBangkok, todayBangkok, toDateStr } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listLive, listDocs, createDoc, softDelete } from '../../core/db.js'
@@ -16,28 +16,26 @@ import { monthCloseChecks } from '../../utils/monthCloseChecks.js'
 import { profitOf } from '../../utils/moneyBook.js'
 import { loadMoney } from '../../utils/moneyLoad.js'
 import { openRecord } from '../../utils/recordForm.js'
+import { CASH_FORM } from '../../utils/cashForm.js'
 
 export default async function MonthlyClosePage(container) {
   const myGen = container.__routerGen
   let raw = null, items = [], closings = [], events = []
-  let month = monthBangkok()
+  // ต้นเดือน งานที่ทำอยู่คือปิดเดือนก่อน
+  let month = monthBangkok(Number(todayBangkok().slice(8)) <= 10 ? -1 : 0)
 
-  const form = () => ({
-    icon: '📅', addText: 'เพิ่มรายการ', editText: 'แก้รายการ', col: 'monthly_close_items', scoped: true, nameOf: r => r.name,
-    extra: { status: 'done', period: month, responsible: myName() },
-    fields: [
-      { key: 'kind', label: 'ชนิด', type: 'select', required: true, options: { out: 'รายจ่าย', in: 'รายได้' } },
-      { key: 'name', label: 'รายการ', required: true, placeholder: 'เช่น ค่าเช่าโชว์รูม' },
-      { key: 'amount', label: 'จำนวนเงิน (บาท)', type: 'number', required: true },
-    ],
-    defaults: () => ({ kind: 'out' }),
-    formValue: r => ({ ...r, kind: r.amount < 0 ? 'out' : 'in', amount: Math.abs(Number(r.amount) || 0) }),
-    toSave: row => ({ name: row.name, category: row.kind === 'in' ? 'รายได้อื่น' : 'ค่าใช้จ่ายอื่น', amount: row.kind === 'in' ? row.amount : -row.amount }),
-  })
+  // รายการใหม่ลงสมุดเงินเล่มเดียวกับกระแสเงินสด จึงขึ้นในกำไรขาดทุนด้วย
+  const addForm = () => ({ ...CASH_FORM, defaults: () => ({ cat: 'rent', date: month === monthBangkok() ? todayBangkok() : new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10) }) })
+  const oldForm = {
+    icon: '📅', editText: 'แก้รายการ', col: 'monthly_close_items', nameOf: r => r.name,
+    fields: [{ key: 'name', label: 'รายการ', required: true }, { key: 'amount', label: 'จำนวนเงิน (บาท)', type: 'number', required: true }],
+    formValue: r => ({ ...r, amount: Math.abs(Number(r.amount) || 0) }),
+    toSave: (row, r) => ({ name: row.name, amount: r.amount < 0 ? -row.amount : row.amount }),
+  }
 
   async function load() {
     const f = companyScopeFilters(), get = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
-    const [d, i, c, e] = await Promise.all([raw || loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'bills', 'payroll']), get('monthly_close_items', 'createdAt', 1000), get('financial_closings', 'period', 200), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => [])])
+    const [d, i, c, e] = await Promise.all([loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual']), get('monthly_close_items', 'createdAt', 1000), get('financial_closings', 'period', 200), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => [])])
     if (container.__routerGen !== myGen) return
     raw = d; items = i; closings = c; events = e
     render()
@@ -49,7 +47,7 @@ export default async function MonthlyClosePage(container) {
     if (!raw) { container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'; return }
     const p = profitOf(raw, month), mine = items.filter(i => (i.period || monthBangkok()) === month), closed = closings.find(c => c.period === month)
     const plus = mine.filter(i => i.amount > 0).reduce((a, i) => a + i.amount, 0), minus = mine.filter(i => i.amount < 0).reduce((a, i) => a - i.amount, 0)
-    const revenue = p.revenue + plus, costs = p.cogs + p.opex + p.wages + minus, net = p.net == null ? null : revenue - costs
+    const revenue = p.revenue + p.other + plus, costs = p.cogs + p.opex + p.wages + minus, net = p.net == null ? null : revenue - costs
     const margin = net == null || !revenue ? null : Math.round(net / revenue * 1000) / 10
     // รายการเก่าที่เคยพิมพ์ยอดขายรถเอง จะซ้ำกับที่ระบบดึงมาตอนนี้
     const twice = p.revenue > 0 ? mine.filter(i => i.amount > 0 && /ขายรถ|ยอดขาย|รถใหม่/.test(`${i.name} ${i.category}`)) : []
@@ -80,7 +78,8 @@ export default async function MonthlyClosePage(container) {
             ${line(`ขายรถ ${p.cars} คัน`, formatCurrency(p.revenue))}
             ${line('ต้นทุนรถ', p.blind ? 'ยังไม่กรอก' : '−' + formatCurrency(p.cogs), { sub: p.gap ? `ยังขาดต้นทุน ${p.gap} จาก ${p.cars} คัน <button type="button" class="btn btn-xs btn-secondary" data-cost-fill>✏️ ใส่ต้นทุน</button>` : '' })}
             ${line('กำไรขั้นต้น', money(p.gross), { big: true })}
-            ${line('ค่าใช้จ่ายที่อนุมัติแล้ว', '−' + formatCurrency(p.opex), { sub: 'ใบเบิก เงินสดย่อย ค่าน้ำค่าไฟ พาร์ทเนอร์' })}
+            ${p.other ? line('รายได้อื่น', formatCurrency(p.other), { sub: 'จากหน้ากระแสเงินสด' }) : ''}
+            ${line('ค่าใช้จ่าย', '−' + formatCurrency(p.opex), { sub: p.opexBy.slice(0, 5).map(([k, v]) => `${escHtml(k)} ${formatCurrency(v)}`).join('<br>') || 'ยังไม่มีรายการที่อนุมัติ' })}
             ${line('เงินเดือนที่จ่ายแล้ว', '−' + formatCurrency(p.wages))}
             ${mine.map(i => `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">${line(escHtml(i.name), (i.amount < 0 ? '−' : '+') + formatCurrency(Math.abs(i.amount)), { sub: `กรอกเอง${i.responsible ? ` · ${escHtml(i.responsible)}` : ''}` })}</div>${closed ? '' : `<button class="btn btn-xs btn-secondary" data-item="${escHtml(i.id)}" aria-label="แก้ไข">✏️</button>`}</div>`).join('')}
             ${line('กำไรสุทธิ', money(net), { big: true, color: net == null ? 'text-muted' : net >= 0 ? 'success' : 'danger' })}
@@ -96,8 +95,8 @@ export default async function MonthlyClosePage(container) {
     const go = n => { const [y, m] = month.split('-').map(Number), t = y * 12 + m - 1 + n; month = `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; render() }
     const on = (id, fn) => container.querySelector(id)?.addEventListener('click', fn)
     on('#mc-prev', () => go(-1)); on('#mc-next', () => go(1))
-    on('#mc-add', () => openRecord(form(), null, { reload: load }))
-    container.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => openRecord(form(), items.find(x => x.id === b.dataset.item), { reload: load })))
+    on('#mc-add', () => openRecord(addForm(), null, { reload: load }))
+    container.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => openRecord(oldForm, items.find(x => x.id === b.dataset.item), { reload: load })))
     on('#mc-open', async () => {
       if (!await confirmDialog({ title: 'เปิดแก้ไขใหม่', message: `เปิดงบ ${monFull(month)} ให้แก้ได้อีกครั้ง? ตัวเลขที่บันทึกตอนปิดงบจะถูกลบ แล้วกดปิดใหม่ได้`, confirmText: 'เปิดแก้ไข' })) return
       try { await softDelete('financial_closings', closed.id); showToast('เปิดงบให้แก้แล้ว', 'success'); await load() } catch { showToast('ทำไม่สำเร็จ', 'error') }

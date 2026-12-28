@@ -317,7 +317,9 @@ export const PAGE_COLLECTIONS = {
   "notes"
  ],
  "/finance/pl": [
+  "cash_flow",
   "energy_readings",
+  "expense_approvals",
   "expense_claims",
   "job_cards",
   "partner_commissions",
@@ -396,6 +398,7 @@ export const PAGE_COLLECTIONS = {
   "cash_flow",
   "cashier_payments",
   "energy_readings",
+  "expense_approvals",
   "expense_claims",
   "finance_settings",
   "job_cards",
@@ -885,6 +888,7 @@ export const PAGE_COLLECTIONS = {
   "cashier_payments",
   "compliance_events",
   "energy_readings",
+  "expense_approvals",
   "expense_claims",
   "financial_closings",
   "job_cards",
@@ -1383,7 +1387,9 @@ export const PAGE_COLLECTIONS = {
   "deposits"
  ],
  "/finance/breakeven": [
+  "cash_flow",
   "energy_readings",
+  "expense_approvals",
   "expense_claims",
   "job_cards",
   "partner_commissions",

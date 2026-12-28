@@ -95,8 +95,8 @@ export default async function ExpenseApprovalPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💸 Expense Approval</div>
-            <div class="page-subtitle">อนุมัติค่าใช้จ่ายพนักงาน</div>
+            <div class="page-title">💸 อนุมัติค่าใช้จ่าย</div>
+            <div class="page-subtitle">อนุมัติแล้วนับเป็นค่าใช้จ่ายในกำไรขาดทุนให้เอง</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="add-exp-btn">+ ยื่นค่าใช้จ่าย</button>

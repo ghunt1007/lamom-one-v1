@@ -3,7 +3,7 @@
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
 import { isClosedJob, closedDay } from './serviceRev.js'
-import { costGapText } from './saleCost.js'
+import { knowsCost, costGapText } from './saleCost.js'
 import { DEBT_STATUS, debtDays, debtRows, openDebts, toChase } from './debtRows.js'
 import { isChatTopicsAsk } from './chatTopics.js'
 import { waitingRows, dayMoney } from './cashierFlow.js'
@@ -2137,7 +2137,7 @@ function lowStockBase(vehicles, bookings) {
 }
 
 // (v1.0.1098) ค่าใช้จ่าย / กำไรของเดือน — นิยามเดียวกับหน้า P&L (รายได้+ต้นทุนจากใบจอง · ค่าใช้จ่ายที่เบิกผ่านระบบ ไม่รวมเงินเดือน)
-const thb = n => '฿' + Math.round(Number(n) || 0).toLocaleString('th-TH')
+const thb = n => { const v = Math.round(Number(n) || 0); return `${v < 0 ? '-' : ''}฿${Math.abs(v).toLocaleString('th-TH')}` }
 const prevYm = ym => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}` }
 const g0 = (real, low) => low && real[0].g < 0 ? `⚠️ ขาดทุน ${real.filter(r => r.g < 0).length} คัน — เช็กส่วนลด/ของแถมก่อนปิดดีลครั้งหน้า` : ''
 // (v1.0.1483) ภาษีมูลค่าเพิ่มรายเดือน — ราคา/ต้นทุนในระบบรวม VAT แล้ว จึงถอด 7/107 (ตรงกับหน้า /finance/vat)
@@ -2170,7 +2170,7 @@ const OPEX_CAT_NAMES = { rent: 'ค่าเช่า', utility: 'ค่าน�
 const OPEX_CAT_WORDS = [['fuel', /น้ำมัน/], ['meals', /ค่า\s*อาหาร|ค่า\s*ข้าว/], ['transport', /ค่า\s*(?:เดินทาง|รถ\s*(?:แท็กซี่|เมล์)|ทางด่วน)/], ['phone', /ค่า\s*(?:โทรศัพท์|มือถือ)/], ['accom', /ค่า\s*ที่พัก|ค่า\s*โรงแรม/], ['office', /เครื่องเขียน/], ['supplies', /ของใช้\s*สำนักงาน/], ['refresh', /รับรอง\s*ลูกค้า/], ['postage', /ไปรษณีย์|ค่า\s*ส่ง\s*เอกสาร/], ['repair', /ค่า\s*ซ่อม\s*(?:เล็กน้อย|ออฟฟิศ|สำนักงาน)/], ['utility', /ค่า\s*(?:น้ำ(?!มัน)|ไฟ(?:ฟ้า)?)\s*(?:ประปา)?/], ['rent', /ค่า\s*เช่า(?!\s*(?:รถ|ซื้อ))/]]
 export function opexCatOf(s) { if (/ขับ|กิโล|กม\.?(?![ก-๙])|ชาร์จ/.test(s)) return ''; // (v1.0.2911) ค่าไฟชาร์จรถ ไม่ใช่ค่าไฟร้าน
   const h = OPEX_CAT_WORDS.find(([, re]) => re.test(s)); return h ? h[0] : '' }
-export function moneyMonthAnswer({ sales = [], opex = [], today, prev = false, kind = 'expense', saleCost, perUnit = false, low = false, byModel = false, cat = '', byWho = false }) {
+export function moneyMonthAnswer({ sales = [], opex = [], other = [], today, prev = false, kind = 'expense', saleCost, perUnit = false, low = false, byModel = false, cat = '', byWho = false }) {
   sales = soldOnly(sales)
   const ym = prev ? prevYm(today.slice(0, 7)) : today.slice(0, 7)
   const word = prev ? 'เดือนก่อน' : 'เดือนนี้'
@@ -2188,8 +2188,8 @@ export function moneyMonthAnswer({ sales = [], opex = [], today, prev = false, k
     const name = cat ? (OPEX_CAT_NAMES[cat] || 'หมวดนี้') : 'ค่าใช้จ่าย'
     const before = cat ? opex.filter(e => e.month === prevYm(ym) && e.cat === cat).reduce((a, e) => a + e.amt, 0) : 0
     // (v1.0.1602) ค่าน้ำ/ค่าไฟ ยังไม่มีหมวดในใบเบิก → บอกตรงๆ แทนการเดา
-    if (cat === 'rent' && !rows.length) return { n: 0, text: `💸 ค่าเช่า${label}: ใบเบิก/เงินสดย่อยยังไม่มีหมวดค่าเช่า จึงยังตอบยอดไม่ได้\nℹ️ ค่าเช่าที่วางไว้ดูได้ที่หน้ากระแสเงินสดและงบประมาณ` } // (v1.0.3157)
-    if (cat === 'utility' && !rows.length) return { n: 0, text: `💸 ${name}${label}: ยังไม่มีหมวด "ค่าน้ำ/ค่าไฟ" ในใบเบิกหรือเงินสดย่อย จึงยังตอบยอดไม่ได้\nℹ️ ถ้าบันทึกไว้ในหมวด "อื่นๆ" ลองถาม "ค่าใช้จ่ายเดือนนี้เท่าไหร่"` }
+    if (cat === 'rent' && !rows.length) return { n: 0, text: `💸 ค่าเช่า${label}: ยังไม่มีบันทึก\n💡 จ่ายแล้วใส่ที่หน้ากระแสเงินสด กด + เพิ่มรายการ เลือกหมวดค่าเช่า แล้วกำไรขาดทุนจะนับให้เอง` } // (v1.0.3157)
+    if (cat === 'utility' && !rows.length) return { n: 0, text: `💸 ${name}${label}: ยังไม่ได้บันทึกบิลของเดือนนี้\n💡 ใส่บิลได้ที่หน้าค่าไฟและสาธารณูปโภค` }
     if (!rows.length) return { n: 0, text: `💸 ${name}${label}: ยังไม่มีรายการเบิกที่อนุมัติ${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}\nℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว` }
     const by = {}
     rows.forEach(e => { const k = e.who || 'ไม่ระบุชื่อ'; by[k] = (by[k] || 0) + e.amt })
@@ -2225,13 +2225,15 @@ export function moneyMonthAnswer({ sales = [], opex = [], today, prev = false, k
   const rows = sales.filter(x => String(x.date || '').startsWith(ym))
   const rev = rows.reduce((a, x) => a + (Number(x.salePrice) || 0), 0)
   const cogs = rows.reduce((a, x) => a + saleCost(x), 0)
-  const gap = costGapText(rows)
-  const gross = rev - cogs, net = gross - exTotal
-  if (!rev && !exTotal) return { n: 0, text: `📈 กำไร${label}: ยังไม่มียอดขายหรือค่าใช้จ่ายในระบบ` }
+  const gap = costGapText(rows), blind = rows.length > 0 && !rows.some(knowsCost) // ไม่รู้ต้นทุนสักคัน = ยังบอกกำไรไม่ได้ เหมือนหน้ากำไรขาดทุน
+  const extra = other.filter(e => e.month === ym).reduce((a, e) => a + e.amt, 0)
+  const gross = rev - cogs, net = gross + extra - exTotal
+  if (!rev && !exTotal && !extra) return { n: 0, text: `📈 กำไร${label}: ยังไม่มียอดขายหรือค่าใช้จ่ายในระบบ` }
   return { n: rows.length, text: [`📈 กำไร${label} (ประมาณการจากระบบ)`,
-    `💰 รายได้ ${thb(rev)} (${rows.length} คัน · นับแบบเดียวกับหน้า P&L) · ต้นทุนรถ ${thb(cogs)}`,
-    `📊 กำไรขั้นต้น ${thb(gross)}${rev ? ` (${Math.round(gross / rev * 100)}%)` : ''}`,
-    exTotal ? `💸 ค่าใช้จ่าย${hasPay ? ' (เบิก + เงินเดือน)' : 'ที่เบิก'} ${thb(exTotal)} → กำไรสุทธิ ${thb(net)}` : '💸 ยังไม่มีค่าใช้จ่ายที่เบิกผ่านระบบ — กำไรสุทธิจึงยังเท่ากับกำไรขั้นต้น',
+    `💰 รายได้ ${thb(rev)} (${rows.length} คัน · นับแบบเดียวกับหน้า P&L) · ต้นทุนรถ ${blind ? 'ยังไม่กรอก' : thb(cogs)}`,
+    blind ? '📊 กำไร: ยังบอกไม่ได้ ต้องกรอกต้นทุนรถก่อน' : `📊 กำไรขั้นต้น ${thb(gross)}${rev ? ` (${Math.round(gross / rev * 100)}%)` : ''}`,
+    extra ? `💰 รายได้อื่น ${thb(extra)}` : '',
+    exTotal ? `💸 ค่าใช้จ่าย${hasPay ? ' (เบิก + เงินเดือน)' : 'ที่เบิก'} ${thb(exTotal)}${blind ? '' : ` → กำไรสุทธิ ${thb(net)}`}` : `💸 ยังไม่มีค่าใช้จ่ายที่เบิกผ่านระบบ${blind ? '' : ' — กำไรสุทธิจึงยังเท่ากับกำไรขั้นต้น'}`,
     gap ? `ℹ️ ${gap}${hasPay ? '' : ' · ยังไม่รวมเงินเดือน'}` : (hasPay ? '' : 'ℹ️ ยังไม่รวมเงินเดือน')].filter(Boolean).join('\n') }
 }
 
