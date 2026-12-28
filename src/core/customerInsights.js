@@ -7,6 +7,7 @@
  */
 
 import { todayBangkok } from '../utils/format.js'
+import { bookingNextStep } from '../utils/bookingNext.js'
 
 export function daysSince(dateStr) {
   if (!dateStr) return null
@@ -88,14 +89,16 @@ export function getFollowUpRecommendation(customer, commLogs = [], opts = {}) {
   const parts = [leadWithContact ? LEAD_WITH_CONTACT_ADVICE : (STAGE_ADVICE[stage] || STAGE_ADVICE.lead)]
   let diagnosedProblem = null
   if (booked && booking) {
-    const diag = getBookingDiagnosis(booking)
-    parts[0] = [diag.message, diag.suggestedAction].filter(t => t && t !== '-').join(' — ')
-    if (diag.blockerType === 'finance_rejected') { urgency = 'high'; diagnosedProblem = 'ไฟแนนซ์ไม่ผ่าน' }
+    // (v1.0.3264) ใช้ขั้นต่อไปชุดเดียวกับหน้าใบจอง — สองหน้าต้องแนะนำตรงกัน
+    const diag = getBookingDiagnosis(booking), next = bookingNextStep(booking, todayBangkok())
+    const rejected = diag.blockerType === 'finance_rejected'
+    parts[0] = (!rejected && next?.text) || [diag.message, diag.suggestedAction].filter(t => t && t !== '-').join(' — ')
+    if (rejected) { urgency = 'high'; diagnosedProblem = 'ไฟแนนซ์ไม่ผ่าน' }
     const due = String(booking.deliveryDate || '').slice(0, 10)
     if (/^\d{4}-\d{2}-\d{2}$/.test(due) && due < todayBangkok()) {
-      parts.unshift('เลยวันนัดส่งมอบแล้ว โทรแจ้งลูกค้าและนัดวันใหม่')
       urgency = 'high'
       diagnosedProblem = diagnosedProblem || 'เลยวันนัดส่งมอบ'
+      if (rejected && next?.text) parts.unshift(next.text)
     }
   }
   if (idleDays != null) {

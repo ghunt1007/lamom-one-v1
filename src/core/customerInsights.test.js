@@ -3,6 +3,8 @@ import {
   daysSince, deriveInitialStage, shouldAutoPromoteToPP,
   getFollowUpRecommendation, getBookingDiagnosis, isModelInStock,
 } from './customerInsights.js'
+import { bookingNextStep } from '../utils/bookingNext.js'
+import { todayBangkok } from '../utils/format.js'
 
 function daysAgoIso(n) {
   return new Date(Date.now() - n * 86400000).toISOString()
@@ -171,20 +173,33 @@ describe('getFollowUpRecommendation', () => {
       expect(r.recommendation).not.toMatch(/ยังไม่จอง|เร่งปิดการขาย|งบประมาณ/)
       expect(r.diagnosedProblem).toBeNull()
     }
-    expect(getFollowUpRecommendation(c, [], { booking: { status: 'รอรถ' } }).recommendation).toContain('รอรถเข้าสต็อก')
+    expect(getFollowUpRecommendation(c, [], { booking: { status: 'รอรถ' } }).recommendation).toContain('เช็กวันรถเข้า')
   })
 
   it('เลยวันนัดส่งมอบ หรือไฟแนนซ์ไม่ผ่าน = เร่งด่วน', () => {
     const c = { stage: 'pp', bookingId: 'b1', createdAt: daysAgoIso(1) }
     const late = getFollowUpRecommendation(c, [], { booking: { status: 'รอส่งมอบ', deliveryDate: '2020-01-01' } })
     expect(late).toMatchObject({ urgency: 'high', diagnosedProblem: 'เลยวันนัดส่งมอบ' })
-    expect(late.recommendation).toMatch(/^เลยวันนัดส่งมอบ/)
+    expect(late.recommendation).toMatch(/^เลยกำหนดส่งมอบ/)
     expect(getFollowUpRecommendation(c, [], { booking: { finStatus: 'ไม่ผ่าน' } })).toMatchObject({ urgency: 'high', diagnosedProblem: 'ไฟแนนซ์ไม่ผ่าน' })
   })
 
   it('ใบจองถูกถอนแล้ว = กลับไปแนะนำแบบยังไม่จอง', () => {
     const r = getFollowUpRecommendation({ stage: 'pp', bookingId: 'b1', createdAt: daysAgoIso(1) }, [], { overBudget: true, booking: { status: 'ถอนจอง' } })
     expect(r.diagnosedProblem).toBe('งบประมาณไม่พอ')
+  })
+})
+
+describe('แฟ้มลูกค้าแนะนำตรงกับหน้าใบจอง (v1.0.3264)', () => {
+  const rec = b => getFollowUpRecommendation({ stage: 'booking', bookingId: 'b1', createdAt: daysAgoIso(1) }, [], { booking: b }).recommendation
+  it('ข้อความเดียวกับ bookingNextStep และใบเลยนัดไม่ชวนตามเอกสารไฟแนนซ์', () => {
+    const late = { status: 'ยอดจองคงค้าง', deliveryDate: '2020-01-01', bookingDate: '2020-01-01' }
+    expect(rec(late)).toContain(bookingNextStep(late, todayBangkok()).text)
+    expect(rec(late)).not.toContain('ก่อนเข้าสู่กระบวนการไฟแนนซ์')
+  })
+  it('ไฟแนนซ์ไม่ผ่านต้องยังเห็น แม้เลยวันนัดหรือสถานะไปไกลกว่านั้น', () => {
+    expect(rec({ status: 'รอส่งมอบ', finStatus: 'ไม่ผ่าน' })).toContain('ไฟแนนซ์ไม่ผ่าน')
+    expect(rec({ status: 'รอส่งมอบ', finStatus: 'ไม่ผ่าน', deliveryDate: '2020-01-01' })).toMatch(/เลยกำหนดส่งมอบ.*ไฟแนนซ์ไม่ผ่าน/)
   })
 })
 

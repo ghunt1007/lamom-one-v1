@@ -267,7 +267,7 @@ export default async function BookingsPage(container) {
       updates.forEach(u => u.changes.forEach(f => { changeCount[f] = (changeCount[f] || 0) + 1 }))
       const FIELD_TH = { status: 'สถานะ', finStatus: 'สถานะเช่าซื้อ', actualDeliveryDate: 'วันที่รับจริง', deliveryDate: 'กำหนดส่งมอบ', vin: 'VIN',
         approveDate: 'วันที่ผ่าน', cutDate: 'วันที่ตัดตัวเลข', margin: 'มาจิ้น', budgetUsed: 'งบที่ใช้', phone: 'เบอร์โทร', address: 'ที่อยู่', price: 'ราคารถ',
-        salesName: 'ชื่อเซลล์', companyId: 'บริษัท (ซ่อมให้ตรงแบรนด์)', financeCo: 'ไฟแนนซ์', down: 'ดาวน์', model: 'รุ่นรถ', custName: 'ชื่อลูกค้า', ...Object.fromEntries(SHEET_COLUMNS.map(c => [c.f, c.h])) }
+        salesName: 'ชื่อเซลส์', companyId: 'บริษัท (ซ่อมให้ตรงแบรนด์)', financeCo: 'ไฟแนนซ์', down: 'ดาวน์', model: 'รุ่นรถ', custName: 'ชื่อลูกค้า', ...Object.fromEntries(SHEET_COLUMNS.map(c => [c.f, c.h])) }
       const topChanges = Object.entries(changeCount).sort((a, b) => b[1] - a[1]).slice(0, 8)
         .map(([f, n]) => `${escHtml(FIELD_TH[f] || f)} ${n} ใบ`).join(' · ')
       // รถในสต็อกที่สถานะยังไม่ตรงกับใบจอง (นับไว้แสดง + ให้กดยืนยันได้แม้ข้อมูลใบจองจะตรงหมดแล้ว)
@@ -675,7 +675,7 @@ export default async function BookingsPage(container) {
       <button class="btn btn-ghost btn-xs" id="bk-bulk-clear">✕ ยกเลิกการเลือก</button>
     </div>` : ''
 
-    const sellerOpts = `<option value="">ทุกเซลล์</option>` + getSalesStaff().map(s => `<option value="${escHtml(s)}" ${s === sellerFilter ? 'selected' : ''}>${escHtml(s)}</option>`).join('')
+    const sellerOpts = `<option value="">ทุกเซลส์</option>` + getSalesStaff().map(s => `<option value="${escHtml(s)}" ${s === sellerFilter ? 'selected' : ''}>${escHtml(s)}</option>`).join('')
     const brandOpts = `<option value="">🏷️ ทุกแบรนด์</option>` + [...new Set([...BRANDS, ...detectedBrands])].map(br => `<option value="${escHtml(br)}" ${br === brandFilter ? 'selected' : ''}>${BRAND_ICONS[br] || '🏷️'} ${escHtml(br)}</option>`).join('')
 
     renderKeepFocus(container, `
@@ -835,7 +835,7 @@ export default async function BookingsPage(container) {
       <div class="table-wrap"><table class="bk-table">
         <thead><tr>
           <th style="width:28px"><input type="checkbox" id="bk-select-all" ${allSelected ? 'checked' : ''}></th>
-          <th>เลขจอง</th><th>ชื่อลูกค้า</th><th>รุ่นรถ</th><th>สถานะ</th><th>เซลล์</th><th>วันที่จอง</th><th>กำหนดส่งมอบ</th>
+          <th>เลขจอง</th><th>ชื่อลูกค้า</th><th>รุ่นรถ</th><th>สถานะ</th><th>เซลส์</th><th>วันที่จอง</th><th>กำหนดส่งมอบ</th>
           <th>วันที่ตัดตัวเลข</th><th>ส่งมอบจริง</th>
           <th>สีภายนอก</th><th>สีภายใน</th><th>แหล่งที่มา</th><th></th>
         </tr></thead>
@@ -914,7 +914,7 @@ export default async function BookingsPage(container) {
       <div class="bkc-grid">
         ${cell('จอง', formatDate(b.bookingDate))}
         ${cell('ส่งมอบ', b.deliveryDate ? deliveryCell(b, true) : '<span style="opacity:.5">—</span>')}
-        ${cell('เซลล์', escHtml(b.salesName || '—'))}
+        ${cell('เซลส์', escHtml(b.salesName || '—'))}
         ${cell('เลขจอง', b.bookingNo ? `<span style="color:var(--primary)">${b.ccUrgent ? '🔥' : ''}${escHtml(b.bookingNo)}${b.lastHandoff?.at && !b.lastHandoff.ackAt ? ' ⏳' : ''}</span>` : '—')}
       </div>
       ${cardMoreLine(b, chance)}
