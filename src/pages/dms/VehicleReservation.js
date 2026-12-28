@@ -7,11 +7,12 @@ import { modelOptionsHtml } from '../../utils/modelOptions.js'
 import { formatDate, formatCurrency, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { watchDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { confirmDialog } from '../../utils/modal.js'
 import { callLink } from '../../utils/callLink.js'
 
 const RESERVATION_STATUS = {
@@ -22,6 +23,10 @@ const RESERVATION_STATUS = {
   cancelled:{ label: 'ยกเลิก', color: 'danger', icon: '❌' },
 }
 
+
+// (v1.0.3295) หมดอายุคิดจากวันนี้ (เดิมไม่มีอะไรตั้งสถานะหมดอายุเลย แท็บนี้ว่างตลอด)
+const live = r => ['active', 'deposit', 'confirmed'].includes(r.status)
+export const withExpiry = (r, today = addDays(0)) => live(r) && r.status !== 'confirmed' && r.expiry && r.expiry < today ? { ...r, status: 'expired' } : r
 
 export default async function VehicleReservationPage(container) {
   const myGen = container.__routerGen
@@ -38,7 +43,7 @@ export default async function VehicleReservationPage(container) {
     unsubReservations()
     unsubReservations = watchDocs('vehicle_reservations', [], 'created', 'desc', 200, docs => {
       if (container.__routerGen !== myGen) { unsubReservations(); return }
-      reservations = docs
+      reservations = docs.filter(r => !r.deleted).map(r => withExpiry(r))
       loading = false
       renderPage()
     })
@@ -52,8 +57,8 @@ export default async function VehicleReservationPage(container) {
     }
     const list = reservations.filter(r => statusFilter === 'all' || r.status === statusFilter)
     const active = reservations.filter(r => ['active','deposit','confirmed'].includes(r.status)).length
-    const deposit = reservations.filter(r => r.deposit > 0).reduce((a, r) => a + r.deposit, 0)
-    const expiringSoon = reservations.filter(r => r.status !== 'expired' && r.status !== 'cancelled' && r.expiry <= addDays(3)).length
+    const deposit = reservations.filter(r => r.deposit > 0 && r.status !== 'cancelled').reduce((a, r) => a + r.deposit, 0)
+    const expiringSoon = reservations.filter(r => live(r) && r.expiry && r.expiry <= addDays(3)).length
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -70,7 +75,7 @@ export default async function VehicleReservationPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('📋 จองที่ active', active + ' รายการ', 'primary')}
+          ${kpi('📋 กำลังจองอยู่', active + ' รายการ', 'primary')}
           ${kpi('💰 มัดจำรวม', formatCurrency(deposit), 'warning')}
           ${kpi('⏰ ใกล้หมดอายุ', expiringSoon + ' รายการ', expiringSoon > 0 ? 'danger' : 'secondary')}
           ${kpi('📊 ทั้งหมด', reservations.length, 'secondary')}
@@ -86,12 +91,12 @@ export default async function VehicleReservationPage(container) {
         <div style="display:flex;flex-direction:column;gap:8px">
           ${list.map(r => {
             const rs = RESERVATION_STATUS[r.status]
-            const isExpiring = r.status !== 'expired' && r.status !== 'cancelled' && r.expiry <= addDays(3)
+            const isExpiring = live(r) && r.expiry && r.expiry <= addDays(3)
             return `<div class="card" style="padding:12px 14px;--tone:var(--${rs?.color ?? 'secondary'})${isExpiring?';background:var(--warning)08':''}">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(r.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(r.phone)}</span></div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(r.model)} · 🎨 ${escHtml(r.color)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(r.model)}${r.color ? ` · 🎨 ${escHtml(r.color)}` : ''}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">👤 ${escHtml(r.staff)} · จอง ${timeAgo(r.created)}</div>
                   <div style="font-size:0.72rem;color:var(--${isExpiring?'danger':'text-muted'})">⏰ หมดอายุ ${formatDate(r.expiry)}${isExpiring?' ⚠️':''}</div>
                 </div>
@@ -105,7 +110,8 @@ export default async function VehicleReservationPage(container) {
                 ${r.status === 'active' ? `<button class="btn btn-xs btn-warning deposit-btn" data-id="${escHtml(r.id)}">💰 รับมัดจำ</button>` : ''}
                 ${r.status === 'deposit' ? `<button class="btn btn-xs btn-success confirm-btn" data-id="${escHtml(r.id)}">✅ ยืนยัน</button>` : ''}
                 ${['active','deposit'].includes(r.status) ? `<button class="btn btn-xs btn-danger cancel-btn" data-id="${escHtml(r.id)}">❌ ยกเลิก</button>` : ''}
-                <button class="btn btn-xs btn-secondary edit-btn" data-id="${escHtml(r.id)}">✏️</button>
+                <button class="btn btn-xs btn-secondary edit-btn" data-id="${escHtml(r.id)}">✏️ แก้ไข</button>
+                ${r.deposit > 0 && r.status !== 'cancelled' ? '' : `<button class="btn btn-xs btn-ghost del-btn" data-id="${escHtml(r.id)}">ลบ</button>`}
               </div>
             </div>`
           }).join('')}
@@ -140,6 +146,11 @@ export default async function VehicleReservationPage(container) {
       try { await updateDocData('vehicle_reservations', r.id, { status: 'cancelled' }); showToast('❌ ยกเลิกการจองแล้ว','secondary'); await loadData() }
       catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
+    container.querySelectorAll('.del-btn').forEach(b => b.addEventListener('click', async () => {
+      const r = reservations.find(x => x.id === b.dataset.id)
+      if (!r || !await confirmDialog({ title: 'ลบการจองคิว', message: `ลบการจองของ ${escHtml(r.customer)}?`, confirmText: 'ลบ', danger: true })) return
+      try { await softDelete('vehicle_reservations', r.id); showToast('ลบแล้ว', 'success') } catch { showToast('ลบไม่สำเร็จ', 'error') }
+    }))
     document.getElementById('add-res-btn')?.addEventListener('click', () => openAddForm())
     container.querySelectorAll('.edit-btn').forEach(b => b.addEventListener('click', () => {
       const r = reservations.find(x=>x.id===b.dataset.id); if (r) openAddForm(r)
@@ -168,7 +179,7 @@ export default async function VehicleReservationPage(container) {
         const data = {
           customer:name, phone:document.getElementById('rs-phone')?.value||'',
           model:document.getElementById('rs-model')?.value||'',
-          color:document.getElementById('rs-color')?.value||'ขาว', deposit:dep,
+          color:document.getElementById('rs-color')?.value||'', deposit:dep,
           expiry:document.getElementById('rs-expiry')?.value||addDays(14),
         }
         try {

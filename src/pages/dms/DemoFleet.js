@@ -3,6 +3,7 @@
  * Route: /dms/demo-fleet
  */
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -13,9 +14,21 @@ import { addDaysBangkok as addDays } from '../../utils/format.js'
 
 const DEMO_STATUS = {
   available: { label: 'พร้อมใช้', color: 'success', icon: '✅' },
-  in_use:    { label: 'กำลัง Test Drive', color: 'warning', icon: '🚗' },
+  in_use:    { label: 'กำลังทดลองขับ', color: 'warning', icon: '🚗' },
   charging:  { label: 'กำลังชาร์จ', color: 'primary', icon: '⚡' },
   maintenance:{ label: 'ซ่อมบำรุง', color: 'danger', icon: '🔧' },
+}
+
+// (v1.0.3295) แก้ทะเบียน ไมล์ วันประกันหมด หรือเอารถออกจากรายการได้
+const FORM = {
+  icon: '🚗', col: 'demo_fleet', nameOf: c => `${c.model || 'รถทดลองขับ'} ${c.plate || ''}`,
+  fields: [
+    { key: 'model', label: 'รุ่น', required: true }, { key: 'plate', label: 'ทะเบียน' }, { key: 'mileage', label: 'เลขไมล์ (กม.)', type: 'number' }, { key: 'soc', label: 'แบตเตอรี่ (%)', type: 'number' }, { key: 'insuranceExp', label: 'ประกันภัยหมด', type: 'date' }, { key: 'lastClean', label: 'ล้างล่าสุด', type: 'date' },
+    { key: 'status', label: 'สถานะ', type: 'select', options: Object.fromEntries(Object.entries(DEMO_STATUS).map(([k, v]) => [k, v.label])), required: true }, { key: 'note', label: 'หมายเหตุ', wide: true },
+  ],
+  formValue: c => ({ ...c, lastClean: String(c.lastClean || '').slice(0, 10) }), check: row => row.soc > 100 ? 'แบตเตอรี่ 0-100' : '',
+  toSave: row => ({ ...row, mileage: row.mileage ?? 0, soc: row.soc ?? 0 }),
+  keep: c => c.status === 'in_use' ? 'รถกำลังออกทดลองขับ รับคืนก่อนจึงลบได้' : '',
 }
 
 export default async function DemoFleetPage(container) {
@@ -56,7 +69,7 @@ export default async function DemoFleetPage(container) {
             <div class="page-subtitle">จัดการรถทดลองขับ — ${cars.length} คัน</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-car-btn">+ เพิ่มรถ Demo</button>
+            <button class="btn btn-primary" id="add-car-btn">+ เพิ่มรถทดลองขับ</button>
           </div>
         </div>
         </section>
@@ -99,16 +112,17 @@ export default async function DemoFleetPage(container) {
               </div>
 
               <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:8px">
-                🚗 TD 30 วัน: ${td30(c)} ครั้ง${Number(c.tdCount30) ? ` (สะสม ${Number(c.tdCount30)})` : ''} · 🧽 ล้างล่าสุด ${timeAgo(c.lastClean)}
+                🚗 ทดลองขับ 30 วัน: ${td30(c)} ครั้ง${Number(c.tdCount30) ? ` (สะสม ${Number(c.tdCount30)})` : ''} · 🧽 ล้างล่าสุด ${timeAgo(c.lastClean)}
               </div>
               ${c.note ? `<div style="font-size:0.7rem;color:var(--warning);font-style:italic;margin-bottom:8px">📌 ${escHtml(c.note)}</div>` : ''}
 
               <div style="display:flex;gap:5px;flex-wrap:wrap">
-                ${c.status === 'available' ? `<button class="btn btn-xs btn-warning checkout-btn" data-id="${c.id}">🚗 เริ่ม TD</button>` : ''}
+                ${c.status === 'available' ? `<button class="btn btn-xs btn-warning checkout-btn" data-id="${c.id}">🚗 ออกทดลองขับ</button>` : ''}
                 ${c.status === 'in_use' ? `<button class="btn btn-xs btn-success return-btn" data-id="${c.id}">✅ รับคืน</button>` : ''}
                 ${c.status === 'charging' ? `<button class="btn btn-xs btn-success ready-btn" data-id="${c.id}">✅ พร้อมใช้</button>` : ''}
                 ${c.status === 'available' && c.soc < 60 ? `<button class="btn btn-xs btn-primary charge-btn" data-id="${c.id}">⚡ ชาร์จ</button>` : ''}
                 ${c.status === 'maintenance' ? `<button class="btn btn-xs btn-success fixed-btn" data-id="${c.id}">🔧 ซ่อมเสร็จ</button>` : ''}
+                ${editBtn(c.id)}
               </div>
             </div>`
           }).join('')}
@@ -116,10 +130,11 @@ export default async function DemoFleetPage(container) {
       </div>
     `
 
+    bindEdit(container, FORM, cars, loadData)
     container.querySelectorAll('.checkout-btn').forEach(b => b.addEventListener('click', () => {
       const c = cars.find(x => x.id === b.dataset.id)
       if (c) openModal({
-        title: '🚗 เริ่ม Test Drive: ' + escHtml(c.model),
+        title: '🚗 ออกทดลองขับ: ' + escHtml(c.model),
         size: 'sm',
         body: `<div style="display:grid;gap:10px">
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="td-customer"></div>
@@ -197,7 +212,7 @@ export default async function DemoFleetPage(container) {
     }))
     document.getElementById('add-car-btn')?.addEventListener('click', () => {
       openModal({
-        title: '+ เพิ่มรถ Demo',
+        title: '+ เพิ่มรถทดลองขับ',
         size: 'sm',
         body: `<div style="display:grid;gap:10px">
           <div class="input-group"><label class="input-label">รุ่น *</label><input class="input" id="dm-model"></div>
@@ -210,7 +225,7 @@ export default async function DemoFleetPage(container) {
           if (!model) { showToast('❗ กรอกรุ่น', 'error'); return false }
           try {
             await createDoc('demo_fleet', { model, plate: document.getElementById('dm-plate')?.value || 'ทด-ใหม่', soc: 100, mileage: Math.max(0, Math.round(Number(document.getElementById('dm-mile')?.value) || 0)), status: 'available', tdCount30: 0, lastClean: addDays(0), insuranceExp: document.getElementById('dm-ins')?.value || '', note: '' }) // (v1.0.3119) ประกัน: ไม่เดาวันหมดอีก
-            showToast('✅ เพิ่มรถ Demo แล้ว', 'success')
+            showToast('✅ เพิ่มรถแล้ว', 'success')
             await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
         }
