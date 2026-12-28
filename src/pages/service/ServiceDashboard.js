@@ -1,3 +1,4 @@
+import { jobTotal } from '../../utils/partsFlow.js'
 import { listDocs, seedDemoData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -105,7 +106,7 @@ export default async function ServiceDashboard(container) {
 
   const active = jobs.filter(j => !['done', 'delivered'].includes(j.status))
   const done = jobs.filter(j => j.status === 'done' || j.status === 'delivered')
-  const revenue = done.reduce((s, j) => s + (j.labor || 0), 0)
+  const revenue = done.reduce((s, j) => s + jobTotal(j), 0)
   // เดิม "lowParts || 3" — ถ้าอะไหล่ใกล้หมดจริง 0 รายการ (ค่าจริงคือ 0 ซึ่งเป็นค่า falsy) จะโชว์เลข 3
   // ปลอมแทนทันที ทำให้เข้าใจผิดว่ามีปัญหาทั้งที่ไม่มี แก้ให้ใช้ค่าจริงตรงๆ
   const lowParts = parts.filter(p => (p.qty || 0) <= (p.minQty || 0)).length
@@ -114,7 +115,7 @@ export default async function ServiceDashboard(container) {
   if (kpiEl) kpiEl.innerHTML = `
     ${kCard('🔧', 'งาน Active', active.length, 'warning', '/service/jobs')}
     ${kCard('✅', 'เสร็จแล้ว', done.length, 'success', '/service/jobs')}
-    ${kCard('💰', 'รายได้ค่าแรง', formatCurrency(revenue), 'accent', '/service/jobs')}
+    ${kCard('💰', 'รายได้ค่าแรง + อะไหล่', formatCurrency(revenue), 'accent', '/service/jobs')}
     ${kCard('⚠️', 'อะไหล่ใกล้หมด', lowParts, lowParts > 0 ? 'danger' : 'success', '/service/parts')}
   `
 

@@ -2,7 +2,7 @@
  * Customer Satisfaction — ความพึงพอใจลูกค้า
  * Route: /quality/satisfaction
  */
-import { formatDate, timeAgo } from '../../utils/format.js'
+import { formatDate } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -11,6 +11,8 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { lineMulticast } from '../../utils/socialApi.js'
+import { listVoices, saveVoiceReply } from '../../utils/voiceLoad.js'
+import { voiceStats, needsReply } from '../../utils/voiceRows.js'
 import { pickReviewTargets, reviewMessage, isHttpsLink } from '../../utils/reviewRequest.js'
 
 const REVIEW_LINK_KEY = 'lamom_review_link'
@@ -47,7 +49,8 @@ export default async function CustomerSatisfactionPage(container) {
 
   async function loadData() {
     loading = true
-    try { reviews = await listDocs('customer_reviews', [], 'date', 'desc', 300) } catch (e) { reviews = [] }
+    // (v1.0.3265) รวมแบบสำรวจ CSAT + รีวิว + ที่พนักงานบันทึก เป็นชุดเดียวกับหน้าความเห็นลูกค้า
+    try { reviews = (await listVoices()).filter(r => r.score != null).map(r => ({ ...r, customer: r.customerName, replied: r.responded })) } catch { reviews = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -58,10 +61,7 @@ export default async function CustomerSatisfactionPage(container) {
       return
     }
     const list = reviews.filter(r => scoreFilter === 'all' || +scoreFilter === r.score)
-    const avgScore = reviews.length ? (reviews.reduce((a, r) => a + r.score, 0) / reviews.length).toFixed(1) : '0.0'
-    const excellent = reviews.filter(r => r.score >= 4).length
-    const poor = reviews.filter(r => r.score <= 2).length
-    const unreplied = reviews.filter(r => !r.replied).length
+    const st = voiceStats(reviews), avgScore = st.avg == null ? '—' : st.avg.toFixed(1), excellent = st.good, poor = st.bad, unreplied = st.toReply
 
     const scoreDist = [5,4,3,2,1].map(s => ({
       s, count: reviews.filter(r => r.score === s).length,
@@ -73,8 +73,8 @@ export default async function CustomerSatisfactionPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">⭐ Customer Satisfaction</div>
-            <div class="page-subtitle">ความพึงพอใจลูกค้า — ติดตามและตอบรีวิว</div>
+            <div class="page-title">⭐ ความพึงพอใจลูกค้า</div>
+            <div class="page-subtitle">${st.split ? escHtml(st.split) : 'รวมแบบสำรวจ รีวิว และที่พนักงานบันทึก'}</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="add-review-btn">+ บันทึกรีวิว</button>
@@ -96,18 +96,18 @@ export default async function CustomerSatisfactionPage(container) {
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">📊 การกระจายคะแนน</div>
             ${scoreDist.map(d => `
               <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-                <div style="width:20px;font-size:0.8rem;text-align:right;color:color-mix(in srgb, #f59e0b 62%, var(--text))">★${d.s}</div>
+                <div style="width:28px;flex-shrink:0;white-space:nowrap;font-size:0.8rem;text-align:right;color:color-mix(in srgb, #f59e0b 62%, var(--text))">★${d.s}</div>
                 <div style="flex:1;background:var(--surface-2);border-radius:3px;height:10px">
                   <div style="width:${d.pct}%;background:#f59e0b;height:10px;border-radius:3px"></div>
                 </div>
-                <div style="width:40px;font-size:0.75rem;text-align:right">${d.count} (${d.pct}%)</div>
+                <div style="min-width:58px;flex-shrink:0;white-space:nowrap;font-size:0.75rem;text-align:right">${d.count} (${d.pct}%)</div>
               </div>
             `).join('')}
           </div>
 
           <!-- Monthly trend -->
           <div class="card" style="padding:14px">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">📈 Trend รายเดือน</div>
+            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">📈 คะแนนรายเดือน</div>
             ${computeMonthlyTrend(reviews).map(m => `
               <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid var(--border)">
                 <span style="font-size:0.78rem">${m.label}</span>
@@ -134,18 +134,18 @@ export default async function CustomerSatisfactionPage(container) {
               <div style="display:flex;justify-content:space-between;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${escHtml(r.customer)}</div>
-                  <div style="font-size:0.7rem;color:var(--text-muted)">🚗 ${escHtml(r.model)} · ${escHtml(r.channel)} · ${timeAgo(r.date)}</div>
+                  <div style="font-size:0.7rem;color:var(--text-muted)">${r.model ? `🚗 ${escHtml(r.model)} · ` : ''}${escHtml(r.channel)} · ${formatDate(r.date)}</div>
                 </div>
                 <div style="text-align:right">
                   <div>${stars(r.score)}</div>
-                  ${r.replied ? '<span style="font-size:0.62rem;color:var(--success)">✓ ตอบแล้ว</span>' : '<span style="font-size:0.62rem;color:var(--warning)">⏳ รอตอบ</span>'}
+                  ${r.replied ? '<span style="font-size:0.62rem;color:var(--success)">✓ ตอบแล้ว</span>' : !needsReply(r) ? '' : '<span style="font-size:0.62rem;color:var(--warning)">⏳ รอตอบ</span>'}
                 </div>
               </div>
-              <div style="font-size:0.83rem;font-style:italic;color:var(--text-muted);margin-bottom:10px">"${escHtml(r.comment)}"</div>
+              ${r.comment ? `<div style="font-size:0.83rem;font-style:italic;color:var(--text-muted);margin-bottom:10px">"${escHtml(r.comment)}"</div>` : ''}
               <div style="display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap">
                 ${(r.tags||[]).map(t => `<span class="badge badge-secondary" style="font-size:0.62rem">${t}</span>`).join('')}
               </div>
-              ${!r.replied ? `<button class="btn btn-xs btn-primary reply-btn" data-id="${r.id}">💬 ตอบรีวิว</button>` : ''}
+              ${needsReply(r) ? `<button class="btn btn-xs btn-primary reply-btn" data-id="${r.id}">💬 ตอบรีวิว</button>` : ''}
             </div>
           `).join('')}
           ${!list.length ? `<div class="empty-state"><div class="empty-icon">⭐</div><div class="empty-title">ไม่มีรีวิว</div>${!reviews.length ? '<div class="empty-desc">กดปุ่ม "➕ บันทึกรีวิว" ด้านบนเพื่อลงรีวิวที่ลูกค้าให้ทางโทรศัพท์/โซเชียล</div>' : ''}</div>` : ''}
@@ -269,7 +269,7 @@ export default async function CustomerSatisfactionPage(container) {
       async onConfirm() {
         const text = document.getElementById('reply-text')?.value?.trim()
         if (!text) { showToast('❗ กรุณากรอกข้อความ', 'error'); return false }
-        await updateDocData('customer_reviews', r.id, { replied: true, replyText: text })
+        try { await saveVoiceReply(r, text) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         showToast(`✅ ตอบรีวิว ${r.customer} แล้ว!`, 'success'); await loadData()
       }
     })

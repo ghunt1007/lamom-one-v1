@@ -1,5 +1,6 @@
 // (v1.0.1427) คาดรถเข้าศูนย์เดือนหน้า — จากรายการเตือนเช็คระยะที่ครบกำหนดเดือนหน้า × อัตรานัดได้จริง 6 เดือนก่อน
 // และรายได้คาด = จำนวนคาด × ยอดเฉลี่ยต่อใบงานเช็คระยะ 3 เดือนก่อน · ข้อมูลไม่พอ (เตือนในอดีต < 10 รายการ) คืน null — ไม่เดา
+import { jobTotal } from './partsFlow.js'
 import { shiftYm } from './dashStats.js'
 import { toDate } from './format.js'
 const _F = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit' })  // ใช้ซ้ำ (สร้างใหม่ทุกครั้งช้า)
@@ -13,8 +14,7 @@ export function jobMonth(j) {
 // ยอดเงินของใบงาน: total ถ้ามี ไม่งั้น ค่าแรง + อะไหล่
 export function jobAmount(j) {
   if (Number(j?.total) > 0) return Number(j.total)
-  const parts = Array.isArray(j?.parts) ? j.parts.reduce((a, p) => a + (Number(p?.qty) || 1) * (Number(p?.price) || 0), 0) : Number(j?.partsCost) || 0
-  return (Number(j?.labor) || 0) + parts
+  return jobTotal(j)
 }
 
 const ymOf = v => String(v || '').slice(0, 7)
