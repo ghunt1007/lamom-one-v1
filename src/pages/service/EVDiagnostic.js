@@ -2,10 +2,11 @@
  * EV Diagnostic — วินิจฉัยระบบ EV
  * Route: /service/ev-diagnostic
  */
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
@@ -29,6 +30,15 @@ const FAULT_CODES = {
 
 function addMins(n) { const d = new Date(); d.setMinutes(d.getMinutes() - n); return d.toISOString() }
 
+const SCAN_FORM = {
+  col: 'ev_diagnostic_scans', nameOf: s => `${s.vehiclePlate} ${s.vehicleModel}`,
+  formValue: s => ({ ...s, soc: s.data?.battSOC, soh: s.data?.battSOH, range: s.data?.range }),
+  fields: [{ key: 'vehiclePlate', label: 'ทะเบียน', required: true }, { key: 'vehicleModel', label: 'รุ่นรถ' }, { key: 'customerName', label: 'ลูกค้า' }, { key: 'technicianName', label: 'ช่าง' }, { key: 'mileage', label: 'เลขไมล์', type: 'number' },
+    { key: 'soc', label: 'แบตคงเหลือ (%)', type: 'number', required: true }, { key: 'soh', label: 'สุขภาพแบต (%)', type: 'number', required: true }, { key: 'range', label: 'วิ่งได้อีก (กม.)', type: 'number' }, { key: 'notes', label: 'หมายเหตุ', type: 'textarea' }],
+  check: r => r.soc > 100 || r.soh > 100 ? 'เปอร์เซ็นต์แบตเกิน 100' : '',
+  toSave: ({ soc, soh, range, ...r }, old) => ({ ...r, mileage: r.mileage || 0, data: { ...(old?.data || {}), battSOC: soc, battSOH: soh, range, odometer: r.mileage || 0 } }),
+}
+
 export default async function EVDiagnosticPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -39,7 +49,7 @@ export default async function EVDiagnosticPage(container) {
 
   async function loadData() {
     loading = true
-    try { scans = await listDocs('ev_diagnostic_scans', [], 'scanDate', 'desc', 500) } catch (e) { scans = [] }
+    try { scans = await listLive('ev_diagnostic_scans', [], 'scanDate', 'desc', 500) } catch (e) { scans = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -120,7 +130,7 @@ export default async function EVDiagnosticPage(container) {
                 }).join('')}
               </div>` : ''}
 
-              <button class="btn btn-xs btn-secondary view-scan-btn" data-id="${s.id}" style="width:100%">ดูรายละเอียด</button>
+              <button class="btn btn-xs btn-secondary view-scan-btn" data-id="${s.id}">ดูรายละเอียด</button> ${editBtn(s.id)}
             </div>`
           }).join('')}
         </div>
@@ -129,6 +139,7 @@ export default async function EVDiagnosticPage(container) {
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     document.getElementById('new-scan-btn')?.addEventListener('click', openNewScan)
+    bindEdit(container, SCAN_FORM, scans, loadData)
     container.querySelectorAll('.view-scan-btn').forEach(b => b.addEventListener('click', () => {
       const s = scans.find(x => x.id === b.dataset.id); if (s) openScanDetail(s)
     }))
@@ -138,7 +149,7 @@ export default async function EVDiagnosticPage(container) {
     const st = DIAG_STATUS[s.status]
     const d = s.data
     openModal({
-      title: '⚡ ' + escHtml(s.id) + ' — ' + escHtml(s.vehicleModel) + ' ' + escHtml(s.vehiclePlate),
+      title: '⚡ ' + escHtml(s.vehicleModel) + ' ' + escHtml(s.vehiclePlate),
       size: 'lg',
       body: `
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px">

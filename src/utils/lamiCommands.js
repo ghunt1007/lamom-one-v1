@@ -539,7 +539,7 @@ async function saveFacts(db, c, f, me, companyId) {
   const oldCar = [f.trade.car, f.trade.year].filter(Boolean).join(' ')
   let filters = []
   try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }
-  const rows = await db.listDocs('trade_ins', filters, 'date', 'desc', 500).catch(() => [])
+  const rows = await db.listDocs('trade_ins', filters, 'date', 'desc', 500).then(r => r.filter(x => !x.deleted)).catch(() => [])
   const open = (rows || []).find(r => r && !r.deleted && r.status === 'appraisal' && r.customerId === c.id)
   const patch = { ...(oldCar ? { oldCar } : {}), ...(f.trade.mileage ? { mileage: f.trade.mileage } : {}) }
   if (open) { if (Object.keys(patch).length) await db.updateDocData('trade_ins', open.id, patch); return }
@@ -714,7 +714,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
   if (cmd.kind === 'tiresult') {
     let filters = []
     try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }
-    const rows = await db.listDocs('trade_ins', filters, 'date', 'desc', 500).catch(() => [])
+    const rows = await db.listDocs('trade_ins', filters, 'date', 'desc', 500).then(r => r.filter(x => !x.deleted)).catch(() => [])
     const nm = x => String(x || '').replace(/\s+/g, '')
     const open = (rows || []).filter(r => r && !r.deleted && ['appraisal', 'offered', 'accepted'].includes(r.status) && (r.customerId === c.id || (!r.customerId && nm(r.customer) === nm(fullName(c)))))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]
@@ -725,7 +725,7 @@ export async function runLamiCommand(cmd, { me = '', db, companyId, followupFilt
   if (cmd.kind === 'tiprice') {
     let filters = []
     try { filters = (await import('../core/companyScope.js')).companyScopeFilters() } catch { filters = [] }
-    const rows = await db.listDocs('trade_ins', filters, 'date', 'desc', 500).catch(() => [])
+    const rows = await db.listDocs('trade_ins', filters, 'date', 'desc', 500).then(r => r.filter(x => !x.deleted)).catch(() => [])
     const nm = x => String(x || '').replace(/\s+/g, '')
     const open = (rows || []).filter(r => r && !r.deleted && !['declined', 'sold', 'received'].includes(r.status) && (r.customerId === c.id || (!r.customerId && nm(r.customer) === nm(fullName(c)))))
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0]

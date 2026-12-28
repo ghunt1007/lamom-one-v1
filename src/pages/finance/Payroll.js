@@ -2,7 +2,7 @@ import { navigate } from '../../core/router.js'
 import { monthlyWithholding, withholdingWithBonus } from '../../utils/withholdingTax.js'
 import { payrollVariance, varianceWhy } from '../../utils/payrollVariance.js'
 import { ssoEmployee, ssoMax } from '../../utils/socialSecurity.js'
-import { listDocs, createDoc, updateDocData, setDocData, seedDemoData, getCommissionData, incrementField, readDoc } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, setDocData, seedDemoData, getCommissionData, incrementField, readDoc } from '../../core/db.js'
 import { isProgramOwner } from '../../core/hierarchy.js'
 import { payDateOf } from '../../utils/payDue.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
@@ -544,7 +544,7 @@ export default async function PayrollPage(container) {
     const pii = {}
     try { (await listDocs('staff_pii', companyScopeFilters(), 'updatedAt', 'desc', 500)).forEach(d => { pii[d.id] = d }) } catch {}
     let certs = []
-    try { certs = await listDocs('withholding_tax_certs', companyScopeFilters(), 'paymentDate', 'desc', 500) } catch {}
+    try { certs = await listLive('withholding_tax_certs', companyScopeFilters(), 'paymentDate', 'desc', 500) } catch {}
     const nos = certs.map(c => c.certNo)
     const out = []
     let fail = 0

@@ -2,6 +2,7 @@
  * Walk-In Traffic — บันทึกลูกค้าเดินเข้า
  * Route: /crm/walkin
  */
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { formatDate, timeAgo, ymdBangkok, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -54,6 +55,13 @@ function computeHourlyTraffic(walkins) {
   return counts
 }
 
+const opts = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.label]))
+const WALK_FORM = {
+  col: 'walk_ins', nameOf: w => w.name,
+  fields: [{ key: 'name', label: 'ชื่อลูกค้า', required: true }, { key: 'phone', label: 'เบอร์โทร', type: 'tel' }, { key: 'interestedIn', label: 'รุ่นที่สนใจ' }, { key: 'interest', label: 'ความสนใจ', type: 'select', options: opts(INTEREST_LEVEL), required: true },
+    { key: 'outcome', label: 'ผลการเยี่ยม', type: 'select', options: opts(VISIT_OUTCOMES), required: true }, { key: 'staff', label: 'เซลส์', suggest: getSalesStaff() }, { key: 'notes', label: 'หมายเหตุ', type: 'textarea' }],
+}
+
 export default async function WalkInPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -64,7 +72,7 @@ export default async function WalkInPage(container) {
 
   async function loadData() {
     loading = true
-    try { walkins = await listDocs('walk_ins', [], 'visitTime', 'desc', 200) } catch (e) { walkins = [] }
+    try { walkins = await listLive('walk_ins', [], 'visitTime', 'desc', 200) } catch (e) { walkins = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -141,12 +149,14 @@ export default async function WalkInPage(container) {
                 </div>
               </div>
               ${w.notes ? `<div style="font-size:0.72rem;color:var(--text-muted);font-style:italic">📌 ${escHtml(w.notes)}</div>` : ''}
+              <div style="margin-top:8px">${editBtn(w.id)}</div>
             </div>`
           }).join('')}
         </div>
       </div>
     `
 
+    bindEdit(container, WALK_FORM, walkins, loadData)
     container.querySelectorAll('.if-btn').forEach(b => b.addEventListener('click', () => { interestFilter = b.dataset.i; renderPage() }))
     document.getElementById('add-walkin-btn')?.addEventListener('click', openAddForm)
   }

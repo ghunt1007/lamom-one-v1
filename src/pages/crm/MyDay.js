@@ -7,7 +7,7 @@ import { carOf, colorLabel } from '../../utils/carLabel.js'
 // งานของฉันวันนี้ — Route: /crm/my-day
 // เปิดมาเจอทันทีว่าวันนี้ต้องโทรใคร/ทำอะไร (เกณฑ์เดียวกับข้อความเตือน 9 โมงเช้า ดู utils/myDay.js) และกดทำได้จากหน้านี้เลย
 // เซลส์เห็นเฉพาะงานตัวเอง/ลูกทีม (getVisibilityScope) — เจ้าของ/ผู้จัดการเลือกดูรายคนได้
-import { listAllDocs, listDocs, updateDocData, readDoc } from '../../core/db.js'
+import { listAllDocs, listDocs, listLive, updateDocData, readDoc } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord, normName } from '../../core/hierarchy.js'
 import { showToast, getState } from '../../core/store.js'
@@ -118,7 +118,7 @@ export default async function MyDayPage(container) {
       custdocs: listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'customer_doc']], 'createdAt', 'desc', 400).then(v => ({ v }), e => ({ e })),
       cars: listDocs('vehicles', f, 'arrivedAt', 'desc', 1000).then(v => ({ v }), e => ({ e })),
       fin: listDocs('finance_applications', f, 'submittedDate', 'desc', 300).then(v => ({ v }), e => ({ e })),
-      ti: listDocs('trade_ins', f, 'date', 'desc', 300).then(v => ({ v }), e => ({ e })),
+      ti: listLive('trade_ins', f, 'date', 'desc', 300).then(v => ({ v }), e => ({ e })),
       staff: listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 1000).then(v => ({ v }), e => ({ e })),
       regs: listDocs('line_sales_targets', [], 'registeredAt', 'desc', 500).then(v => ({ v }), e => ({ e })),
     }

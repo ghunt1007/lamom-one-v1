@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { bookValue } from './bookValue.js'
-import { readFields } from './recordBook.js'
+import { readFields } from './recordForm.js'
 const F = [{ key: 'name', label: 'ชื่อ', required: true }, { key: 'cost', label: 'ราคา', type: 'number', required: true }, { key: 'n', label: 'จำนวน', type: 'number' }]
 const read = o => readFields(F, k => o[k])
 describe('ทะเบียนกลาง', () => {

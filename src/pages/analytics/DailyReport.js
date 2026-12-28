@@ -6,7 +6,7 @@ import { monFull } from '../../utils/monthShort.js'
  */
 import { formatCurrency, formatDate, todayBangkok, toDateStr } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
-import { getSoldData, listDocs } from '../../core/db.js'
+import { getSoldData, listDocs, listLive } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { escHtml } from '../../utils/escape.js'
@@ -88,7 +88,7 @@ export default async function DailyReportPage(container) {
       getSoldData().catch(() => []),
       loadSalesBudget(new Date().getFullYear()),
       listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
-      listDocs('walk_ins', [], 'visitTime', 'desc', 500).catch(() => []),
+      listLive('walk_ins', [], 'visitTime', 'desc', 500).catch(() => []),
       listDocs('test_drive_records', [], 'date', 'desc', 500).catch(() => []),
       listDocs('appointments', companyScopeFilters(), 'date', 'desc', 500).catch(() => []),
     ])

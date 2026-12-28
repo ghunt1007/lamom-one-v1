@@ -2,10 +2,11 @@
  * Withholding Tax Certificate — หนังสือรับรองการหักภาษี ณ ที่จ่าย (ใบ 50 ทวิ)
  * Route: /finance/withholding-tax
  */
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, seedDemoData } from '../../core/db.js'
 import { printWithholdingTaxCert } from '../../utils/taxDocs.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -31,6 +32,13 @@ const INCOME_TYPES = {
   other:     { label: 'อื่นๆ', rate: 3 },
 }
 
+const CERT_FORM = {
+  col: 'withholding_tax_certs', nameOf: c => `${c.certNo} ${c.payeeName}`,
+  fields: [{ key: 'payeeName', label: 'ผู้รับเงิน', required: true, wide: true }, { key: 'payeeTaxId', label: 'เลขผู้เสียภาษี' }, { key: 'incomeType', label: 'ประเภทเงินได้', type: 'select', options: Object.fromEntries(Object.entries(INCOME_TYPES).map(([k, v]) => [k, v.label])), required: true },
+    { key: 'paymentDate', label: 'วันที่จ่าย', type: 'date', required: true }, { key: 'amountPaid', label: 'ยอดเงินที่จ่าย', type: 'number', required: true }, { key: 'taxRate', label: 'อัตราภาษี (%)', type: 'number', required: true }, { key: 'payeeAddress', label: 'ที่อยู่', type: 'textarea' }],
+  toSave: r => ({ ...r, incomeTypeLabel: INCOME_TYPES[r.incomeType]?.label || '', taxWithheld: Math.round(r.amountPaid * r.taxRate / 100) }),
+}
+
 export default async function WithholdingTaxPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -41,7 +49,7 @@ export default async function WithholdingTaxPage(container) {
 
   async function loadData() {
     loading = true
-    try { certs = await listDocs('withholding_tax_certs', companyScopeFilters(), 'paymentDate', 'desc', 500) } catch (e) { certs = [] }
+    try { certs = await listLive('withholding_tax_certs', companyScopeFilters(), 'paymentDate', 'desc', 500) } catch (e) { certs = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }
@@ -95,7 +103,7 @@ export default async function WithholdingTaxPage(container) {
                 <td class="text-right" style="font-size:0.83rem" data-l="ยอด">${formatCurrency(c.amountPaid)}</td>
                 <td class="text-right" style="font-size:0.83rem">${c.taxRate == null || c.taxRate === '' ? '-' : c.taxRate + '%'}</td>
                 <td class="text-right" style="font-weight:700;color:var(--warning)" data-l="ภาษี">${formatCurrency(c.taxWithheld)}</td>
-                <td><button class="btn btn-xs btn-secondary print-btn" data-id="${c.id}">🖨 พิมพ์</button></td>
+                <td><button class="btn btn-xs btn-secondary print-btn" data-id="${c.id}">🖨 พิมพ์</button>${c.year == null ? ' ' + editBtn(c.id) : ''}</td>
               </tr>`).join('')}
               ${!list.length ? `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--text-muted)">ไม่พบรายการ</td></tr>` : ''}
             </tbody>
@@ -107,6 +115,7 @@ export default async function WithholdingTaxPage(container) {
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; render() }))
     document.getElementById('new-cert-btn')?.addEventListener('click', openNewCertModal)
     document.getElementById('wt-filing-btn')?.addEventListener('click', openFiling)
+    bindEdit(container, CERT_FORM, certs, loadData)
     container.querySelectorAll('.print-btn').forEach(b => b.addEventListener('click', () => {
       const c = certs.find(x => x.id === b.dataset.id); if (c) printWithholdingTaxCert(c)
     }))

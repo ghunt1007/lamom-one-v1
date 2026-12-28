@@ -18,7 +18,7 @@ import { syncCustomerContact } from '../../utils/contactSyncDb.js'
 import { contactNote } from '../../utils/contactSync.js'
 import { openTrash } from '../../utils/trash.js'
 import { afterCustomerDeleted, openBookingsOf } from '../../utils/afterDelete.js'
-import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, readDoc, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, readDoc, seedDemoData } from '../../core/db.js'
 import { mergeFresh, readFresh } from '../../utils/freshEdit.js'
 import { markCustomerBooked, openBookingOf, openBookingAsk } from '../../utils/bookingSync.js'
 import { showToast, getState, on } from '../../core/store.js'
@@ -1311,7 +1311,7 @@ export default async function CustomersPage(container) {
     if (!el) return
     const [apps, tis] = await Promise.all([
       listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300).catch(() => []),
-      listDocs('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(() => []),
+      listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(() => []),
     ])
     if (!document.getElementById('wk-fin-panel')) return
     const fa = pickFinApp((apps || []).filter(a => !a.deleted), c, { withRejected: true })

@@ -138,7 +138,7 @@ export default async function TaxReportPage(container) {
     } catch {}
     const wht = []
     try {
-      const certs = await listAllDocs('withholding_tax_certs', companyScopeFilters(), 'paymentDate', 'desc')
+      const certs = (await listAllDocs('withholding_tax_certs', companyScopeFilters(), 'paymentDate', 'desc')).filter(c => !c.deleted)
       certs.forEach(c => {
         const d = (c.paymentDate || '').slice(0, 10)
         if (!d) return

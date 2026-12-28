@@ -1,3 +1,4 @@
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { carOf } from '../../utils/carLabel.js'
 /**
  * Vehicle Transfer — โอนรถระหว่างสาขา
@@ -6,7 +7,7 @@ import { carOf } from '../../utils/carLabel.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -24,6 +25,13 @@ const TRANSFER_STATUS = {
 }
 
 
+const MOVE_FORM = {
+  col: 'vehicle_transfers', nameOf: t => `${t.vehicleModel} ไป ${t.toBranch}`, keep: t => t.status === 'in_transit' ? 'รถออกเดินทางแล้ว ถ้าไม่ส่งแล้วกดยกเลิกการโอน' : '',
+  actions: (t, reload) => [{ label: '✖ ยกเลิกการโอน', run: async () => { try { await updateDocData('vehicle_transfers', t.id, { status: 'cancelled' }); showToast('ยกเลิกแล้ว', 'success'); await reload() } catch { showToast('บันทึกไม่สำเร็จ', 'error') } } }],
+  fields: [{ key: 'fromBranch', label: 'ต้นทาง', required: true }, { key: 'toBranch', label: 'ปลายทาง', required: true }, { key: 'vehiclePlate', label: 'ทะเบียน' }, { key: 'eta', label: 'คาดว่าถึง', type: 'date' }, { key: 'trackingNo', label: 'เลขติดตามหรือทะเบียนรถขนส่ง' }, { key: 'reason', label: 'เหตุผล', wide: true }],
+  check: r => r.fromBranch === r.toBranch ? 'ต้นทางและปลายทางต้องต่างกัน' : '',
+}
+
 export default async function VehicleTransferPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -34,7 +42,7 @@ export default async function VehicleTransferPage(container) {
 
   async function loadData() {
     loading = true
-    try { transfers = await listDocs('vehicle_transfers', [], 'requestDate', 'desc', 200) } catch (e) { transfers = [] }
+    try { transfers = await listLive('vehicle_transfers', [], 'requestDate', 'desc', 200) } catch (e) { transfers = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -53,8 +61,8 @@ export default async function VehicleTransferPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🚛 Vehicle Transfer</div>
-            <div class="page-subtitle">โอนรถระหว่างสาขา — ติดตามสถานะการขนส่ง</div>
+            <div class="page-title">🚛 โอนรถระหว่างสาขา</div>
+            <div class="page-subtitle">ขอโอน อนุมัติ และติดตามจนรถถึง</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="add-transfer-btn">+ ขอโอนรถ</button>
@@ -80,8 +88,8 @@ export default async function VehicleTransferPage(container) {
             return `<div class="card" style="padding:14px;--tone:var(--${st?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;margin-bottom:10px">
                 <div>
-                  <div style="font-weight:700">${escHtml(t.id)} — ${escHtml(t.vehicleModel)}</div>
-                  <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(t.vehiclePlate)} · ${escHtml(t.color)} · VIN: ${escHtml(t.vin)}</div>
+                  <div style="font-weight:700">${escHtml(t.vehicleModel)}</div>
+                  <div style="font-size:0.75rem;color:var(--text-muted)">${[t.vehiclePlate, t.color, t.vin && 'เลขถัง ' + t.vin].filter(Boolean).map(escHtml).join(' · ')}</div>
                 </div>
                 <span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>
               </div>
@@ -101,12 +109,13 @@ export default async function VehicleTransferPage(container) {
 
               <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px">
                 <div><div style="font-size:0.68rem;color:var(--text-muted)">ขอโดย</div><div style="font-size:0.82rem">${escHtml(t.requestedBy)}</div></div>
-                <div><div style="font-size:0.68km;color:var(--text-muted)">วันที่ขอ</div><div style="font-size:0.82rem">${formatDate(t.requestDate)}</div></div>
-                ${t.eta ? `<div><div style="font-size:0.68rem;color:var(--text-muted)">ETA</div><div style="font-size:0.82rem;font-weight:700">${formatDate(t.eta)}</div></div>` : '<div></div>'}
+                <div><div style="font-size:0.68rem;color:var(--text-muted)">วันที่ขอ</div><div style="font-size:0.82rem">${formatDate(t.requestDate)}</div></div>
+                ${t.eta ? `<div><div style="font-size:0.68rem;color:var(--text-muted)">คาดว่าถึง</div><div style="font-size:0.82rem;font-weight:700">${formatDate(t.eta)}</div></div>` : '<div></div>'}
               </div>
 
               <div style="display:flex;gap:6px">
                 <button class="btn btn-xs btn-secondary view-btn" data-id="${escHtml(t.id)}">ดูรายละเอียด</button>
+                ${['pending', 'approved', 'in_transit'].includes(t.status) ? editBtn(t.id) : ''}
                 ${t.status === 'pending' ? `<button class="btn btn-xs btn-success approve-btn" data-id="${escHtml(t.id)}">✓ อนุมัติ</button>` : ''}
                 ${t.status === 'approved' ? `<button class="btn btn-xs btn-primary transit-btn" data-id="${escHtml(t.id)}">🚚 เริ่มขนส่ง</button>` : ''}
                 ${t.status === 'in_transit' ? `<button class="btn btn-xs btn-success arrived-btn" data-id="${escHtml(t.id)}">📍 ถึงปลายทาง</button>` : ''}
@@ -120,6 +129,7 @@ export default async function VehicleTransferPage(container) {
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     document.getElementById('add-transfer-btn')?.addEventListener('click', openAddForm)
+    bindEdit(container, MOVE_FORM, transfers, loadData)
     container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => {
       const t = transfers.find(x => x.id === b.dataset.id); if (t) openDetail(t)
     }))
@@ -170,7 +180,7 @@ export default async function VehicleTransferPage(container) {
   function openDetail(t) {
     const st = TRANSFER_STATUS[t.status]
     openModal({
-      title: `🚛 ${t.id}`,
+      title: `🚛 ${escHtml(t.vehicleModel)}`,
       size: 'md',
       body: `
         <div style="margin-bottom:10px"><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></div>
@@ -181,8 +191,8 @@ export default async function VehicleTransferPage(container) {
         ${row('ขอโดย', t.requestedBy)}
         ${t.approvedBy ? row('อนุมัติโดย', t.approvedBy) : ''}
         ${row('เหตุผล', t.reason)}
-        ${t.trackingNo ? row('Tracking No.', t.trackingNo) : ''}
-        ${t.eta ? row('ETA', formatDate(t.eta)) : ''}
+        ${t.trackingNo ? row('เลขติดตาม', t.trackingNo) : ''}
+        ${t.eta ? row('คาดว่าถึง', formatDate(t.eta)) : ''}
       `
     })
   }

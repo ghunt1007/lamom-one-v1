@@ -2,6 +2,7 @@
  * Billing Run — ระบบวางบิล (รวมใบแจ้งหนี้เป็นรอบ ส่งเก็บเงินลูกค้า)
  * Route: /finance/billing-run
  */
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok, addDaysBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -22,6 +23,12 @@ const RUN_STATUS = {
   submitted: { label: 'วางบิลแล้ว', color: 'primary', icon: '📑' },
   overdue:   { label: 'เกินกำหนดเก็บเงิน', color: 'danger', icon: '⚠️' },
   collected: { label: 'เก็บเงินแล้ว', color: 'success', icon: '✅' },
+}
+
+// ลบใบวางบิล = ใบแจ้งหนี้ในใบนั้นกลับไปรอวางบิลเอง (รอวางบิล = ใบที่ไม่อยู่ในใบวางบิลไหนเลย)
+const RUN_FORM = {
+  col: 'billing_runs', nameOf: r => `${r.runNo} ${r.customerName}`, keep: r => Number(r.paidSoFar) > 0 ? 'รับเงินบางส่วนแล้ว จึงลบไม่ได้' : '',
+  fields: [{ key: 'submittedDate', label: 'วันที่วางบิล', type: 'date', required: true }, { key: 'dueDate', label: 'กำหนดชำระ', type: 'date', required: true }],
 }
 
 export default async function BillingRunPage(container) {
@@ -103,7 +110,7 @@ export default async function BillingRunPage(container) {
                   <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.icon ?? ''} ${st?.label ?? '-'}</span></td>
                   <td>
                     <div style="display:flex;gap:4px">
-                      <button class="btn btn-xs btn-secondary view-run-btn" data-id="${r.id}">ดู</button>
+                      <button class="btn btn-xs btn-secondary view-run-btn" data-id="${r.id}">ดู</button>${effStatus(r) !== 'collected' ? editBtn(r.id) : ''}
                       ${effStatus(r) !== 'collected' ? `<button class="btn btn-xs btn-primary collect-btn" data-id="${r.id}">💵 รับเงิน</button>` : ''}
                     </div>
                   </td>
@@ -121,6 +128,7 @@ export default async function BillingRunPage(container) {
     container.querySelectorAll('.view-run-btn').forEach(b => b.addEventListener('click', () => {
       const r = runs.find(x => x.id === b.dataset.id); if (r) openDetailModal(r)
     }))
+    bindEdit(container, RUN_FORM, runs, loadData)
     container.querySelectorAll('.collect-btn').forEach(b => b.addEventListener('click', () => navigate('/finance/cashier?pay=run:' + encodeURIComponent(b.dataset.id))))
   }
 

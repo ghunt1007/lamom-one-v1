@@ -34,7 +34,7 @@ import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { isCashQuote } from '../../utils/installment.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { pickVehicle, quoteEditable, quotePrefill, splitAccessories, earlierQuote, reuseQuote } from '../../utils/quoteCopy.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData, readDoc } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, softDelete, seedDemoData, readDoc } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { scheduleQuoteFollowup } from '../../utils/quoteFollowup.js'
 import { buildRejectRecall, REJECT_RECALL_DAYS, buildQuoteFollowup } from '../../utils/quoteFollowupPlan.js'
@@ -893,7 +893,7 @@ export default async function QuotationBuilderPage(container) {
     const fillTradeIn = async () => {
       const inp = document.getElementById('qf-tradein'), hint = document.getElementById('qf-ti-hint')
       if (!inp || !hint || prefill?.fromQuote || (Number(inp.value) > 0 && !inp.dataset.auto)) return
-      if (!tiRows) tiRows = await listDocs('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(() => [])
+      if (!tiRows) tiRows = await listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(() => [])
       const ti = tradeInForCustomer(tiRows, { customerId: customerId || '', name: document.getElementById('qf-name')?.value || '' })
       if (!ti) { if (inp.dataset.auto) { inp.value = 0; delete inp.dataset.auto; hint.textContent = ''; updateSummary() } return }
       inp.value = ti.net; inp.dataset.auto = '1'

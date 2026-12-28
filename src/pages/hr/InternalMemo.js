@@ -6,10 +6,11 @@
  * มีเลขที่/เรียน/จาก พิมพ์ออกมาเป็นเอกสาร A4 พร้อมช่องเซ็นได้ — ใช้ collection แยก (internal_memos) ไม่ปนกับ
  * announcements_hr เพราะเป็นเอกสารคนละประเภทกันจริง (feed แจ้งเตือน vs เอกสารทางการที่ต้องอ้างอิงเลขที่ได้)
  */
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { db } from '../../core/firebase.js'
 import { doc, updateDoc, arrayUnion } from 'firebase/firestore'
 import { printDocument, docHeader, docFooter, esc as pesc } from '../../utils/print.js'
@@ -28,6 +29,13 @@ function genMemoNo() {
   const beYear = new Date().getFullYear() + 543
   const seq = String(Math.floor(Math.random() * 9000) + 1000)
   return `${seq}/${beYear}`
+}
+
+// แก้เนื้อหาหลังมีคนรับทราบแล้ว = ให้ทุกคนอ่านใหม่ ไม่งั้นจะเหมือนรับทราบข้อความที่ไม่เคยเห็น
+const MEMO_FORM = {
+  col: 'internal_memos', nameOf: m => `${m.memoNo} ${m.subject}`,
+  fields: [{ key: 'to', label: 'เรียน', required: true }, { key: 'from', label: 'จาก' }, { key: 'subject', label: 'เรื่อง', required: true, wide: true }, { key: 'body', label: 'รายละเอียด', type: 'textarea', required: true }],
+  toSave: (row, old) => row.body === String(old.body || '').trim() && row.subject === String(old.subject || '').trim() ? row : { ...row, readByUids: [] },
 }
 
 export default async function InternalMemoPage(container) {
@@ -57,7 +65,7 @@ export default async function InternalMemoPage(container) {
 
   async function loadData() {
     loading = true
-    try { memos = await listDocs('internal_memos', [], 'time', 'desc', 200) } catch (e) { memos = [] }
+    try { memos = await listLive('internal_memos', [], 'time', 'desc', 200) } catch (e) { memos = [] }
     try { allUsers = await listDocs('users', [], 'createdAt', 'desc', 500) } catch (e) { allUsers = [] }
     try { companiesList = await listDocs('org_companies', [], 'name', 'asc', 50) } catch (e) { companiesList = [] }
     memos = memos.filter(isInScope)
@@ -161,7 +169,7 @@ export default async function InternalMemoPage(container) {
                 </div>
                 <div style="display:flex;gap:6px">
                   ${m.readBy < m.totalStaff ? `<button class="btn btn-xs btn-warning remind-btn" data-id="${m.id}">🔔 เตือนคนยังไม่รับทราบ</button>` : ''}
-                  <button class="btn btn-xs btn-secondary print-btn" data-id="${m.id}">🖨 พิมพ์</button>
+                  <button class="btn btn-xs btn-secondary print-btn" data-id="${m.id}">🖨 พิมพ์</button>${isHandler ? editBtn(m.id) : ''}
                 </div>
               </div>
             </div>`
@@ -172,6 +180,7 @@ export default async function InternalMemoPage(container) {
     `)
 
     document.getElementById('memo-search')?.addEventListener('input', e => { search = e.target.value; renderPage() })
+    bindEdit(container, MEMO_FORM, memos, loadData)
     container.querySelectorAll('.print-btn').forEach(b => b.addEventListener('click', () => {
       const m = memos.find(x => x.id === b.dataset.id); if (m) printMemo(m)
     }))

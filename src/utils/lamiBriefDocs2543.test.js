@@ -8,7 +8,7 @@ const DATA = {
   ],
 }
 vi.mock('../core/db.js', () => ({
-  listDocs: vi.fn(async col => DATA[col] || []), listAllDocs: vi.fn(async () => []),
+  listDocs: vi.fn(async col => DATA[col] || []), listLive: vi.fn(async col => DATA[col] || []), listAllDocs: vi.fn(async () => []),
   readDoc: vi.fn(async (col, id) => (col === 'bookings' && id === 'b1' ? { id: 'b1', status: 'จอง', bookingDeposit: 5000, bookingDate: '2026-12-10' } : null)),
 }))
 vi.mock('../core/companyScope.js', () => ({ companyScopeFilters: () => [], myEffectiveCompanyId: () => null }))
