@@ -5,6 +5,7 @@ import { suggestNextDue } from './nextFollowup.js'
 import { DATE } from './selfRemind.js'
 import { mentionedCustomers } from './aiActions.js'
 import { dmy } from './format.js'
+import { driveClash } from './testDriveDay.js'
 
 const CLOSED = ['done', 'completed', 'cancelled', 'no_show', 'noshow', 'in_progress', 'arrived']
 const nameOf = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.nickname || 'ลูกค้า'
@@ -52,8 +53,10 @@ export function openApptsOf(rows = [], c = {}, today = '', act = 'move') {
 
 /** นัดอื่นที่เวลาชนกัน | null */
 export function apptClash(rows = [], r, date, time) {
-  const who = x => x._col === 'appointments' ? x.salesperson : x.staff
-  return rows.find(x => x._col === r._col && x.id !== r.id && !x.deleted && String(x.date || '').slice(0, 10) === date && x.time === time && !CLOSED.includes(x.status) && (r._col !== 'appointments' || same(who(x), who(r)))) || null
+  // (v1.0.3304) ทดลองขับ: ชนเมื่อรุ่นหรือเซลส์ซ้ำและเวลาทับกัน (คนละรุ่นคนละเซลส์นัดพร้อมกันได้)
+  if (r._col !== 'appointments') return driveClash(rows.filter(x => x._col === r._col), { ...r, date, time })?.t || null
+  const who = x => x.salesperson
+  return rows.find(x => x._col === r._col && x.id !== r.id && !x.deleted && String(x.date || '').slice(0, 10) === date && x.time === time && !CLOSED.includes(x.status) && same(who(x), who(r))) || null
 }
 
 export async function runApptCmd(cmd, { db, me = '', filters = [], today, followup } = {}) {

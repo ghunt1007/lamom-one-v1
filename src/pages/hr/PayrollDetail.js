@@ -5,8 +5,9 @@
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { printPayslip } from '../../utils/payrollDocs.js'
-import { listLive, updateDocData, seedDemoData } from '../../core/db.js'
+import { navigate } from '../../core/router.js'
+import { printPayslip, printPayslips } from '../../utils/payrollDocs.js'
+import { listLive, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { normPayroll, netOf } from '../../utils/payrollRecord.js'
@@ -45,7 +46,7 @@ export default async function PayrollDetailPage(container) {
   let month = todayBangkok().slice(0, 7)
   let deptFilter = 'all'
   let statusFilter = 'all'
-  let loading = true
+  let loading = true, noRight = false
 
   async function loadData() {
     loading = true
@@ -54,7 +55,7 @@ export default async function PayrollDetailPage(container) {
       allRecs = canViewAll ? all : all.filter(s => s.name.trim().toLowerCase() === myName)
       // เดือนนี้ยังไม่มีรายการ → เปิดเดือนล่าสุดที่มี
       if (!allRecs.some(s => s.month === month)) { const last = allRecs.map(s => s.month).filter(Boolean).sort().pop(); if (last) month = last }
-    } catch (e) { allRecs = [] }
+    noRight = false } catch (e) { allRecs = []; noRight = true }
     staff = allRecs.filter(s => !s.month || s.month === month)
     loading = false
     if (container.__routerGen === myGen) renderPage()
@@ -79,11 +80,11 @@ export default async function PayrollDetailPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💳 Payroll Detail</div>
-            <div class="page-subtitle">${canViewAll ? 'รายละเอียดเงินเดือน — ประมวลผลและอนุมัติ' : 'สลิปเงินเดือนของฉัน'}</div>
+            <div class="page-title">🧾 สลิปเงินเดือน</div>
+            <div class="page-subtitle">${canViewAll ? 'ดูและพิมพ์สลิปรายคนของแต่ละเดือน' : 'สลิปเงินเดือนของฉัน'}</div>
           </div>
           <div class="page-actions">
-            ${canViewAll ? `<button class="btn btn-primary" id="pay-all-btn">💳 จ่ายที่อนุมัติแล้ว</button>` : ''}
+            ${canViewAll ? `<button class="btn btn-secondary" id="pd-print">🖨 พิมพ์ทุกคน</button><button class="btn btn-primary" id="pd-pay">💳 ไปหน้าจ่ายเงินเดือน</button>` : ''}
           </div>
         </div>
         </section>
@@ -145,14 +146,12 @@ export default async function PayrollDetailPage(container) {
                     <td style="padding:10px 14px;text-align:center"><span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span></td>
                     <td style="padding:10px 14px;text-align:center">
                       <div style="display:flex;gap:4px;justify-content:center">
-                        <button class="btn btn-xs btn-secondary slip-btn" data-id="${s.id}">slip</button>
-                        ${canViewAll && s.status === 'draft' ? `<button class="btn btn-xs btn-primary approve-btn" data-id="${s.id}">อนุมัติ</button>` : ''}
-                        ${canViewAll && (s.status === 'approved' || s.status === 'pending') ? `<button class="btn btn-xs btn-success pay-btn" data-id="${s.id}">จ่าย</button>` : ''}
+                        <button class="btn btn-xs btn-secondary slip-btn" data-id="${s.id}">🧾 ดูสลิป</button>
                       </div>
                     </td>
                   </tr>`
                 }).join('')}
-                ${!list.length ? `<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--text-muted)">ไม่มีรายการ</td></tr>` : ''}
+                ${!list.length ? `<tr><td colspan="9" style="text-align:center;padding:24px;color:var(--text-muted)">${noRight ? 'บัญชีนี้ยังไม่มีสิทธิ์อ่านสลิป ขอสลิปจากฝ่ายการเงินได้เลย' : 'ยังไม่มีสลิปของเดือนนี้'}</td></tr>` : ''}
               </tbody>
               <tfoot>
                 <tr style="border-top:2px solid var(--border);font-weight:700">
@@ -175,27 +174,9 @@ export default async function PayrollDetailPage(container) {
     document.getElementById('pd-month')?.addEventListener('change', e => { if (!e.target.value) return; month = e.target.value; staff = allRecs.filter(s => !s.month || s.month === month); renderPage() })
     container.querySelectorAll('.st-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     document.getElementById('dept-filter')?.addEventListener('change', e => { deptFilter = e.target.value; renderPage() })
-    document.getElementById('pay-all-btn')?.addEventListener('click', async () => {
-      const toPay = staff.filter(s => s.status === 'approved')
-      if (!toPay.length) { showToast('ไม่มีรายการที่อนุมัติ', 'warning'); return }
-      try {
-        for (const s of toPay) { await updateDocData('payroll_records', s.id, { status: 'paid', paidAt: new Date().toISOString() }) }
-        showToast(`✅ จ่ายเงินเดือน ${toPay.length} คนแล้ว!`, 'success'); await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ — บางรายการอาจจ่ายไปแล้ว', 'error'); await loadData() }
-    })
-    container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', async () => {
-      try {
-        await updateDocData('payroll_records', b.dataset.id, { status: 'approved' })
-        showToast('✅ อนุมัติแล้ว', 'success'); await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
-    container.querySelectorAll('.pay-btn').forEach(b => b.addEventListener('click', async () => {
-      const s = staff.find(x => x.id === b.dataset.id)
-      try {
-        await updateDocData('payroll_records', b.dataset.id, { status: 'paid', paidAt: new Date().toISOString() })
-        showToast(`✅ จ่ายเงินเดือน ${s?.name} แล้ว`, 'success'); await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
+    // (v1.0.3304) จ่ายที่หน้าเงินเดือนที่เดียว: ที่นั่นตัดงวดเงินกู้ ปิดใบเบิก และลงโบนัสว่าจ่ายแล้วให้ครบ (เดิมกดจ่ายจากหน้านี้ ของพวกนั้นค้างอยู่)
+    document.getElementById('pd-pay')?.addEventListener('click', () => navigate('/finance/payroll'))
+    document.getElementById('pd-print')?.addEventListener('click', () => list.length ? printPayslips(list, monthLabel(month)) : showToast('ยังไม่มีสลิปของเดือนนี้', 'warning'))
     container.querySelectorAll('.slip-btn').forEach(b => b.addEventListener('click', () => {
       const s = staff.find(x => x.id === b.dataset.id); if (s) openSlip(s)
     }))
@@ -204,7 +185,7 @@ export default async function PayrollDetailPage(container) {
   function openSlip(s) {
     const net = netPay(s)
     openModal({
-      title: '💳 Pay Slip — ' + escHtml(s.name),
+      title: '🧾 สลิปเงินเดือน ' + escHtml(s.name),
       size: 'sm',
       body: `
         <div style="text-align:center;padding:10px 0;margin-bottom:14px">
@@ -214,7 +195,7 @@ export default async function PayrollDetailPage(container) {
         <div style="border-top:1px solid var(--border);padding-top:10px">
           <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">+ รายได้</div>
           ${row('เงินเดือน', formatCurrency(s.base))}
-          ${s.commission > 0 ? row('Commission', formatCurrency(s.commission)) : ''}
+          ${s.commission > 0 ? row('คอมมิชชั่น / เบี้ยเลี้ยง', formatCurrency(s.commission)) : ''}
           ${s.bonus > 0 ? row('โบนัส', formatCurrency(s.bonus)) : ''}
           ${s.ot > 0 ? row('OT', formatCurrency(s.ot)) : ''}
         </div>
