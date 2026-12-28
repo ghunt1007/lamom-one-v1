@@ -53,7 +53,8 @@ const STATUS = {
   demo:       { label: '🚗 รถทดลองขับ', badge: 'primary' },
 }
 
-const BRANDS = ['BYD','MG','NETA','DEEPAL','CHANGAN','GWM','CHERY','ZEEKR','AION','ORA']
+// ยี่ห้อที่ร้านขายก่อน แล้วตามด้วยยี่ห้ออื่น (รถมือสอง/รับเทิร์น) — เดิมไม่มี OMODA, JAECOO, SUZUKI, NISSAN
+const BRANDS = ['DEEPAL','AION','OMODA','JAECOO','SUZUKI','NISSAN','BYD','MG','NETA','CHANGAN','GWM','CHERY','ZEEKR','ORA','TOYOTA','HONDA','ISUZU','MAZDA','MITSUBISHI','FORD']
 
 export default async function StockPage(container) {
   const myGen = container.__routerGen
@@ -173,7 +174,19 @@ export default async function StockPage(container) {
   // รถพร้อมขายที่อยู่ในสต็อก 60 วันขึ้นไป (เกณฑ์เดียวกับป้าย "ในสต็อก N วัน" สีเหลือง/แดง) — ควรเร่งขาย/จัดโปร
   const isAged = v => v.status === 'available' && (stockAgeDays(v.arrivedAt, todayBangkok()) ?? 0) >= 60
   const isOldYear = v => isOldYearStock(v, todayBangkok())
+  // (v1.0.3266) ตัวกรองยี่ห้อ = ยี่ห้อที่มีรถอยู่จริง (เดิมเป็นรายชื่อตายตัว เลือกแล้วว่าง และขาดยี่ห้อที่ร้านขาย)
+  function fillBrandFilter() {
+    const sel = document.getElementById('brand-filter')
+    if (!sel) return
+    const n = {}; stock.forEach(v => { const b = String(v.brand || '').toUpperCase(); if (b) n[b] = (n[b] || 0) + 1 })
+    const list = Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b))
+    if (brandFilter !== 'all' && !list.includes(brandFilter)) brandFilter = 'all'
+    sel.innerHTML = '<option value="all">ทุกยี่ห้อ</option>' + list.map(b => `<option value="${__escA(b)}">${escHtml(b)} (${n[b]})</option>`).join('')
+    sel.value = brandFilter
+  }
+
   function updateStats() {
+    fillBrandFilter()
     const counts = {}
     Object.keys(STATUS).forEach(k => counts[k] = stock.filter(v => v.status === k).length)
     Object.keys(STATUS).forEach(k => {
@@ -201,7 +214,7 @@ export default async function StockPage(container) {
     // ไม่ต้องกรองซ้ำที่นี่อีก
     filtered = stock.filter(v => {
       const ms = statusFilter === 'all' || v.status === statusFilter || (statusFilter === 'aged' && isAged(v)) || (statusFilter === 'oldyear' && isOldYear(v))
-      const bs = brandFilter === 'all' || v.brand === brandFilter
+      const bs = brandFilter === 'all' || String(v.brand || '').toUpperCase() === brandFilter
       // (v1.0.1053) ค้นหลายคำได้ เช่น "s07 ขาว" — ทุกคำต้องเจอ ไม่ต้องเรียงติดกัน
       const hay = `${v.brand} ${v.model} ${v.color} ${v.vin}`.toLowerCase()
       const ss = !search || search.split(/\s+/).filter(Boolean).every(w => hay.includes(w))
@@ -759,7 +772,6 @@ export default async function StockPage(container) {
           </div>
           <select class="input" id="brand-filter" style="width:140px">
             <option value="all">ทุกยี่ห้อ</option>
-            ${BRANDS.map(b => `<option value="${__escA(b)}">${b}</option>`).join('')}
           </select>
         </div>
       </div>

@@ -52,11 +52,11 @@ export const OFFICE_TOPICS = {
     },
   },
   reviews: {
-    re: /รีวิว.*(?:ตอบ|ใหม่|ค้าง|อะไรบ้าง|กี่|ดาว|ล่าสุด)|^(?:มี)?รีวิว(?:ลูกค้า|ไหม)?$/, cols: ['marketing_reviews'], page: '/marketing/reviews', label: '🌟 เปิดหน้ารีวิว',
-    answer({ marketing_reviews }) {
-      const all = alive(marketing_reviews), wait = all.filter(r => !r.reply && r.status !== 'replied').sort((a, b) => (a.rating || 5) - (b.rating || 5))
+    re: /รีวิว.*(?:ตอบ|ใหม่|ค้าง|อะไรบ้าง|กี่|ดาว|ล่าสุด)|^(?:มี)?รีวิว(?:ลูกค้า|ไหม)?$/, cols: ['marketing_reviews', 'customer_reviews'], page: '/marketing/reviews', label: '🌟 เปิดหน้ารีวิว',
+    answer({ marketing_reviews, customer_reviews }) {
+      const all = [...alive(marketing_reviews), ...alive(customer_reviews).map(r => ({ author: r.customer, rating: Number(r.score) || 0, text: r.comment, reply: r.replyText, status: r.replied ? 'replied' : 'pending' }))], wait = all.filter(r => !r.reply && r.status !== 'replied').sort((a, b) => (a.rating || 5) - (b.rating || 5))
       if (!all.length) return '🌟 ยังไม่มีรีวิวในแอป\n💡 แคปหน้าจอรีวิวแล้วโยนให้ AI อ่าน ได้ข้อความตอบพร้อมก๊อปเลย'
-      const avg = all.reduce((s, r) => s + (Number(r.rating) || 0), 0) / all.length
+      const scored = all.filter(r => Number(r.rating) > 0), avg = scored.length ? scored.reduce((s, r) => s + Number(r.rating), 0) / scored.length : 0
       return [`🌟 รีวิวรอตอบ ${wait.length} จาก ${all.length} รีวิว · เฉลี่ย ${avg.toFixed(1)} ดาว`, ...wait.slice(0, 5).map(r => `• ${r.rating || '-'}⭐ ${r.author || 'ลูกค้า'}: "${String(r.text || '').slice(0, 80)}"${r.draftReply ? '\n   ↳ มีร่างข้อความตอบแล้ว' : ''}`), ...more(wait, 5)].join('\n')
     },
   },

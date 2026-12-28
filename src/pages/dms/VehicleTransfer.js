@@ -23,7 +23,6 @@ const TRANSFER_STATUS = {
   cancelled: { label: 'ยกเลิก', color: 'danger' },
 }
 
-const BRANCHES = ['สาขากรุงเทพ', 'สาขาเชียงใหม่', 'สาขาภูเก็ต', 'สาขาขอนแก่น', 'สาขาพัทยา']
 
 export default async function VehicleTransferPage(container) {
   const myGen = container.__routerGen
@@ -193,6 +192,9 @@ export default async function VehicleTransferPage(container) {
     // เซ็ตเป็นสตริงว่างตายตัวเสมอ — แก้ให้ต้องเลือกรถจริงจาก 'vehicles' เท่านั้น ดึง vin/color จริงมาเก็บ
     let realVehicles = []
     try { realVehicles = (await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 300)).filter(v => !v.deleted) } catch (e) { realVehicles = [] }
+    // (v1.0.3266) สถานที่จริงของร้าน: สาขาที่ตั้งไว้ + ที่จอดในสต็อก + ที่เคยโอน (เดิมเป็นชื่อสาขาสมมติ)
+    const branches = (await listDocs('branches', [], 'name', 'asc', 200).catch(() => [])).filter(b => !b.deleted)
+    const places = [...new Set([...branches.map(b => b.name), ...realVehicles.map(v => v.location || v.branch), ...transfers.flatMap(t => [t.fromBranch, t.toBranch])].map(x => String(x || '').trim()).filter(Boolean))]
     openModal({
       title: '+ ขอโอนรถ',
       size: 'md',
@@ -206,10 +208,11 @@ export default async function VehicleTransferPage(container) {
           </div>
           <div class="input-group"><label class="input-label">ทะเบียน (ถ้ามี)</label><input class="input" id="tf-plate" placeholder="กก 1234"></div>
           <div class="input-group"><label class="input-label">ต้นทาง</label>
-            <select class="input" id="tf-from">${BRANCHES.map(b=>`<option>${b}</option>`).join('')}</select>
+            <input class="input" id="tf-from" list="tf-places" placeholder="เช่น โชว์รูม" autocomplete="off">
+            <datalist id="tf-places">${places.map(b => `<option value="${escHtml(b)}"></option>`).join('')}</datalist>
           </div>
           <div class="input-group"><label class="input-label">ปลายทาง</label>
-            <select class="input" id="tf-to">${BRANCHES.map(b=>`<option>${b}</option>`).join('')}</select>
+            <input class="input" id="tf-to" list="tf-places" placeholder="ปลายทาง" autocomplete="off">
           </div>
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">เหตุผล</label><input class="input" id="tf-reason" placeholder="เหตุผลที่ขอโอน"></div>
         </div>
@@ -218,8 +221,9 @@ export default async function VehicleTransferPage(container) {
         const vehicleId = document.getElementById('tf-vehicle')?.value
         const vehicle = realVehicles.find(v => v.id === vehicleId)
         if (!vehicle) { showToast('❗ กรุณาเลือกรถจากสต็อกจริง', 'error'); return false }
-        const from = document.getElementById('tf-from')?.value
-        const to = document.getElementById('tf-to')?.value
+        const from = document.getElementById('tf-from')?.value?.trim()
+        const to = document.getElementById('tf-to')?.value?.trim()
+        if (!from || !to) { showToast('❗ ใส่ต้นทางและปลายทาง', 'error'); return false }
         if (from === to) { showToast('❗ ต้นทางและปลายทางต้องต่างกัน', 'error'); return false }
         try {
           await createDoc('vehicle_transfers', {

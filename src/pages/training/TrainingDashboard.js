@@ -14,7 +14,7 @@ const LINKS = [
   { icon: '🏆', title: 'ใบรับรอง (Certification)', path: '/training/certification', desc: 'ใบรับรองพนักงาน วันหมดอายุ' },
   { icon: '📋', title: 'SOP มาตรฐานการทำงาน', path: '/quality/sop', desc: 'ขั้นตอนมาตรฐานทุกแผนก' },
   { icon: '📈', title: 'ความคืบหน้าการเรียนรู้', path: '/training/progress', desc: 'ภาพรวมความคืบหน้ารายบุคคล/ทีม' },
-  { icon: '🔍', title: 'ข้อมูลคู่แข่ง', path: '/training/competitor', desc: 'วิเคราะห์คู่แข่งสำหรับทีมขาย' },
+  { icon: '🔍', title: 'เทียบคู่แข่ง', path: '/training/competitor', desc: 'วิเคราะห์คู่แข่งสำหรับทีมขาย' },
   { icon: '🤖', title: 'AI Training Bot', path: '/training/bot', desc: 'ถาม-ตอบระหว่างอบรมด้วย AI' },
 ]
 

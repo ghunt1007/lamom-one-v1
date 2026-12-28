@@ -271,7 +271,7 @@ export const NAV = [
       { icon: '🏆', label: 'ใบรับรอง', labelEn: 'Certification', path: '/training/certification' },
       { icon: '📝', label: 'แบบทดสอบ', labelEn: 'Training Quiz', path: '/training/quiz' },
       { icon: '📚', label: 'คลังความรู้', labelEn: 'Knowledge Base', path: '/training/knowledge' },
-      { icon: '🕵️', label: 'ข้อมูลคู่แข่ง', labelEn: 'Competitor Intel', path: '/training/competitor' },
+      { icon: '🥊', label: 'เทียบคู่แข่ง', labelEn: 'Competitor Intel', path: '/training/competitor' },
       { icon: '📚', label: 'ความรู้สินค้า', labelEn: 'Product Knowledge', path: '/training/product-knowledge' },
       { icon: '🤖', label: 'ผู้ช่วยอบรม (AI)', labelEn: 'TrainingBot AI', path: '/training/bot' },
     ]
