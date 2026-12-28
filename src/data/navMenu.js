@@ -48,7 +48,7 @@ export const NAV = [
       { icon: '🎙', label: 'พูดบันทึกลูกค้า', labelEn: 'Voice-to-CRM', path: '/crm/voice-crm' },
       { icon: '🏢', label: 'ดีลลูกค้าองค์กร', labelEn: 'Fleet & Corporate', path: '/crm/fleet' },
       { icon: '💎', label: 'มูลค่าลูกค้าตลอดอายุ', labelEn: 'Customer CLV', path: '/crm/clv' },
-      { icon: '🔮', label: 'ทำนายลูกค้าหาย', labelEn: 'Churn Prediction', path: '/crm/churn' },
+      { icon: '🤝', label: 'ลูกค้าเก่าที่ควรดูแล', labelEn: 'Customers to Win Back', path: '/crm/churn' },
       { icon: '🔗', label: 'QR แนะนำเพื่อน', labelEn: 'Referral QR', path: '/crm/referral-qr' },
       { icon: '⭐', label: 'ความพึงพอใจ CSAT', labelEn: 'CSAT / NPS', path: '/crm/csat' },
       { icon: '💬', label: 'ต่อรองราคา', labelEn: 'Price Negotiation', path: '/crm/price-negotiation' },
@@ -132,7 +132,7 @@ export const NAV = [
       { icon: '🔄', label: 'เลื่อนนัดอัตโนมัติ (AI)', labelEn: 'Reschedule AI', path: '/service/reschedule-ai' },
       { icon: '🛡', label: 'ประกันใกล้หมด', labelEn: 'Warranty Expiry', path: '/service/warranty-expiry' },
       { icon: '↩️', label: 'คืนอะไหล่', labelEn: 'Parts RMA', path: '/service/parts-rma' },
-      { icon: '🔧', label: 'KPI ช่าง', labelEn: 'Technician KPI', path: '/service/tech-kpi' },
+      { icon: '🔧', label: 'ผลงานช่าง', labelEn: 'Technician Results', path: '/service/tech-kpi' },
       { icon: '⚡', label: 'ช่องบริการด่วน', labelEn: 'Quick Lane', path: '/service/quick-lane' },
       { icon: '🚗', label: 'ซ่อมสีและตัวถัง (BP)', labelEn: 'Body & Paint (BP)', path: '/service/bp' },
     ]

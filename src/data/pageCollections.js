@@ -1405,7 +1405,15 @@ export const PAGE_COLLECTIONS = {
   "job_cards",
   "referrals"
  ],
- "/crm/churn": [],
+ "/crm/churn": [
+  "complaints",
+  "csat",
+  "insurance_policies",
+  "insurance_renewals",
+  "job_cards",
+  "service_appointments",
+  "service_reminders"
+ ],
  "/dms/model-year": [
   "model_year_changeovers",
   "notifications",
@@ -1475,6 +1483,7 @@ export const PAGE_COLLECTIONS = {
   "test_drive_certs"
  ],
  "/service/tech-kpi": [
+  "csat",
   "job_cards"
  ],
  "/finance/bank-partners": [
