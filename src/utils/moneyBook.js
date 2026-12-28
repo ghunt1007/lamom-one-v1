@@ -4,7 +4,7 @@
 import { ymdBangkok, todayBangkok } from './format.js'
 import { carOf } from './carLabel.js'
 import { saleCost, knowsCost } from './saleCost.js'
-import { opexEntries, payrollOpexEntries, otherIncome } from './opex.js'
+import { opexEntries, payrollOpexEntries, otherIncome, consignIncome } from './opex.js'
 import { closedIn, serviceRevenue } from './serviceRev.js'
 
 const n = v => Number(v) || 0
@@ -23,7 +23,7 @@ const deskCat = p => {
 const OPEX_CAT = { marketing: 'marketing', utility: 'utilities', payroll: 'salary' }
 
 /** ทุกแถวเงินเข้า-ออก · auto = ระบบดึงมา · est = ต้นทุนประมาณ */
-export function moneyRows({ sales = [], payments = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [] } = {}, today = todayBangkok()) {
+export function moneyRows({ sales = [], payments = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [] } = {}, today = todayBangkok()) {
   const out = []
   // บิลที่รู้แค่เดือน ลงวันสิ้นเดือน ถ้ายังไม่ถึงให้นับวันนี้
   const add = (id, day, type, cat, desc, amount, from, x = {}) => { const date = day > today ? today : day; if (/^\d{4}-\d{2}-\d{2}$/.test(date) && n(amount) > 0) out.push({ id, date, type, cat, desc, amount: n(amount), from, auto: true, ...x }) }
@@ -35,6 +35,7 @@ export function moneyRows({ sales = [], payments = [], claims = [], petty = [], 
     else add('CF-C-' + s.id, day, 'expense', 'cogs', `ต้นทุน ${car} (ยังไม่กรอก ใส่เท่าราคาขายไว้ก่อน)`, s.salePrice, 'ใบจอง', { est: true })
   }
   for (const p of payments) if (!p.deleted && !isCarMoney(p)) add('CF-P-' + p.id, ymdBangkok(p.time), 'income', deskCat(p), [p.desc !== '—' && p.desc, p.customer].filter(Boolean).join(' — ') || 'รับเงิน', p.amount, 'จุดรับเงิน')
+  for (const e of consignIncome(consign)) add('CF-K-' + e.id, e.date, 'income', 'other_income', e.desc, e.amt, 'รถฝากขาย')
   opexEntries(claims, petty, partners, bills, approvals).forEach((e, i) => add('CF-X-' + i, e.date, 'expense', OPEX_CAT[e.cat] || 'other_exp', [e.label, e.who].filter(Boolean).join(' — '), e.amt, 'ค่าใช้จ่าย'))
   const pay = {}
   for (const e of payrollOpexEntries(payroll)) { const p = pay[e.date] ||= { amt: 0, k: 0, month: e.month }; p.amt += e.amt; p.k++ }
@@ -54,12 +55,12 @@ export function likelyDoubles(rows) {
 }
 
 /** ผลของเดือน (หรือปี) แบบเดียวกับหน้ากำไรขาดทุน · gross/net = null เมื่อยังไม่รู้ต้นทุนรถสักคัน */
-export function profitOf({ sales = [], jobs = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [] } = {}, ym) {
+export function profitOf({ sales = [], jobs = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [] } = {}, ym) {
   const cars = sales.filter(s => s.delivered && String(s.date || '').startsWith(ym))
   const revenue = sum(cars, s => s.salePrice), cogs = sum(cars, saleCost), gap = cars.filter(s => !knowsCost(s)).length
   const spent = opexEntries(claims, petty, partners, bills, approvals, manual).filter(e => e.month.startsWith(ym)), opex = sum(spent, e => e.amt), by = {}
   for (const e of spent) by[e.label] = (by[e.label] || 0) + e.amt
-  const other = sum(otherIncome(manual).filter(e => e.month.startsWith(ym)), e => e.amt)
+  const other = sum(otherIncome(manual, consign).filter(e => e.month.startsWith(ym)), e => e.amt)
   const wages = sum(payrollOpexEntries(payroll).filter(e => e.month.startsWith(ym)), e => e.amt)
   const blind = cars.length > 0 && gap >= cars.length
   return { cars: cars.length, revenue, cogs, gap, blind, opex, opexBy: Object.entries(by).sort((a, b) => b[1] - a[1]), other, wages, service: serviceRevenue(closedIn(jobs, ym)), gross: blind ? null : revenue - cogs, net: blind ? null : revenue - cogs + other - opex - wages }

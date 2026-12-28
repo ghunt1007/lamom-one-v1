@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { moneyAsk, cashText, closeText, provinceText, rewardText } from './moneyAsk.js'
+import { moneyAsk, cashText, closeText, provinceText, rewardText, consignText, payTypeText, washText, partnerText } from './moneyAsk.js'
 import { opexEntries, otherIncome } from './opex.js'
 import { normalizeQuery } from './queryNormalize.js'
 import { periodSpec, periodStats, periodBriefText, isWhoTop } from './monthBrief.js'
@@ -40,6 +40,33 @@ describe('ค่าใช้จ่ายครบทุกทาง', () => {
     expect(balanceAt(rows, { startBalance: 100000, startDate: '2026-12-05' }, '2026-12-31')).toBe(100500)
     expect(balanceAt(rows, { startBalance: 100000 }, '2026-12-31')).toBeNull()
   })
+})
+
+describe('ค่าคอมรถฝากขาย', () => {
+  const consign = [{ id: 'k', status: 'sold', soldAt: 300000, commPct: 4, soldDate: '2026-12-10', model: 'Mazda 2' }, { id: 'j', status: 'selling', ask: 9, commPct: 4 }]
+  it('ร้านได้เฉพาะค่าคอม และไม่นับซ้ำกับที่กรอกเอง', () => {
+    expect(profitOf({ consign }, '2026-12')).toMatchObject({ other: 12000, net: 12000, revenue: 0 })
+    expect(moneyRows({ consign }, '2026-12-31').map(r => [r.date, r.type, r.amount])).toEqual([['2026-12-10', 'income', 12000]])
+    expect(otherIncome([{ type: 'income', cat: 'other_income', date: '2026-12-11', amount: 12000, desc: 'ค่าคอมฝากขาย' }, { type: 'income', cat: 'other_income', date: '2026-12-11', amount: 5, desc: 'ขายกระดาษ' }], consign).map(e => e.amt)).toEqual([12000, 5])
+  })
+})
+
+it('LAMI ตอบรถฝากขาย และคำถามที่เคยได้คำตอบผิดเรื่อง', () => {
+  expect(moneyAsk('รถฝากขายมีกี่คัน').kind).toBe('consign')
+  const t = consignText([{ status: 'selling', model: 'City', ask: 420000, start: '2026-12-01' }, { status: 'sold', model: 'Mazda 2', owner: 'ดนัย', soldAt: 300000, commPct: 4 }], '2026-12-29')
+  expect(t).toContain('ฝากมา 28 วัน'); expect(t).toContain('ดนัย (Mazda 2) ฿288,000')
+  expect(normalizeQuery('คู่แข่งตอนนี้ทำโปรอะไร')).toBe('โปรคู่แข่ง')
+  expect(normalizeQuery('ค่าคอมค้างจ่ายใครบ้าง')).toBe('คันไหนยังไม่ได้จ่ายค่าคอม')
+})
+
+it('คิวล้างรถ · สดหรือผ่อน · ค่าแนะนำพาร์ทเนอร์', () => {
+  expect(moneyAsk('คิวล้างรถวันนี้').kind).toBe('washq'); expect(moneyAsk('ลูกค้าจ่ายสดกี่คน').kind).toBe('paytype'); expect(moneyAsk('ค่าแนะนำพาร์ทเนอร์ค้างจ่ายเท่าไหร่').kind).toBe('partner')
+  for (const q of ['ล้างรถราคาเท่าไหร่', 'วิภาซื้อสดลดเท่าไหร่', 'ซื้อสด S05 ลดเท่าไหร่']) expect(moneyAsk(q), q).toBeNull()
+  const B = x => ({ status: 'จอง', bookingDate: '2026-03-01', ...x })
+  const t = payTypeText([B({ finStatus: 'ซื้อสด' }), B({ financeCo: 'ธนาคาร ก' }), B({ financeCo: 'ธนาคาร ก' }), B({}), B({ status: 'ถอนจอง', finStatus: 'ซื้อสด' })], '2026')
+  expect(t).toContain('ซื้อสด 1 ใบ (33%)'); expect(t).toContain('ผ่อนไฟแนนซ์ 2 ใบ (67%)'); expect(t).toContain('อีก 1 ใบ')
+  expect(washText([{ status: 'waiting', plate: '1กข 1', service: 'basic' }, { status: 'washing', plate: '2กข 2', service: 'basic', staff: 'เอ' }], { basic: { label: 'ล้างธรรมดา' } }, '2026-12-29').split('\n')[1]).toContain('2กข 2')
+  expect(partnerText([{ status: 'approved', partner: 'อู่', dealValue: 100000, rate: 2 }])).toContain('อู่ ฿2,000')
 })
 
 describe('ถามว่าใคร ตอบชื่อก่อน', () => {

@@ -27,7 +27,7 @@ export default async function CashFlowPage(container) {
   let period = '', type = 'all', limit = PAGE
 
   async function load() {
-    const [d, s] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual']), readDoc('finance_settings', 'cash_flow').catch(() => null)])
+    const [d, s] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), readDoc('finance_settings', 'cash_flow').catch(() => null)])
     if (container.__routerGen !== myGen) return
     raw = d; rows = moneyRows(d); loading = false
     start = typeof s?.startBalance === 'number' ? { amount: s.startBalance, date: s.startDate || '' } : null

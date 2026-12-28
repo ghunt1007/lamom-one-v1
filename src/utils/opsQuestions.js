@@ -949,10 +949,13 @@ export function bookDayAnswer(bookings, { today, day = 'today', wd = -1 }) {
   const word = mLabel ? `${mLabel} (${dmy(from)}–${dmy(to)})` : wdDate ? `วัน${WEEKDAYS[wd]}${wdDate === today ? 'นี้ (วันนี้)' : 'ที่ผ่านมา'} (${dmy(wdDate)})` : day === 'yesterday' ? `เมื่อวาน (${dmy(from)})` : day === 'week' ? `ในรอบ 7 วัน (${dmy(from)}–${dmy(to)})` : `วันนี้ (${dmy(today)})`
   const rows = alive(bookings).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return d >= from && d <= to })
   const live = rows.filter(b => !/ถอน|ยกเลิก/.test(b.status || ''))
-  if (!rows.length) return { n: 0, text: `📝 ยอดจอง${word}: ยังไม่มีใบจองใหม่` }
+  // (v1.0.3302) บอก 7 วันก่อนหน้าไว้เทียบ
+  const was = day === 'week' ? alive(bookings).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return d >= addDays(from, -7) && d < from && !/ถอน|ยกเลิก/.test(b.status || '') }).length : 0
+  const vs = day === 'week' ? `📊 7 วันก่อนหน้า ${was} ใบ${was === live.length ? ' (เท่ากัน)' : live.length > was ? ` (เพิ่มขึ้น ${live.length - was})` : ` (ลดลง ${was - live.length})`}` : ''
+  if (!rows.length) return { n: 0, text: [`📝 ยอดจอง${word}: ยังไม่มีใบจองใหม่`, vs].filter(Boolean).join('\n') }
   const by = {}
   live.forEach(b => { const k = b.salesName || 'ไม่ระบุเซลส์'; by[k] = (by[k] || 0) + 1 })
-  return { n: live.length, text: [`📝 ยอดจอง${word} ${live.length} ใบ${rows.length > live.length ? ` · ถอนแล้ว ${rows.length - live.length} ใบ` : ''}`,
+  return { n: live.length, text: [`📝 ยอดจอง${word} ${live.length} ใบ${rows.length > live.length ? ` · ถอนแล้ว ${rows.length - live.length} ใบ` : ''}`, ...(vs ? [vs] : []),
     ...live.slice(0, MAX).map(b => `• ${nm(b)}${carOf(b) ? ' · ' + carOf(b) : ''}${b.salesName ? ' · 👤 ' + b.salesName : ''}${day !== 'today' && day !== 'wd' ? ' · ' + dmy(String(b.bookingDate).slice(0, 10)) : ''}`), ...more(live.length),
     ...(Object.keys(by).length > 1 ? ['', '🏆 ' + Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')] : [])].join('\n') }
 }
@@ -2190,19 +2193,19 @@ export function moneyMonthAnswer({ sales = [], opex = [], other = [], today, pre
     // (v1.0.1602) ค่าน้ำ/ค่าไฟ ยังไม่มีหมวดในใบเบิก → บอกตรงๆ แทนการเดา
     if (cat === 'rent' && !rows.length) return { n: 0, text: `💸 ค่าเช่า${label}: ยังไม่มีบันทึก\n💡 จ่ายแล้วใส่ที่หน้ากระแสเงินสด กด + เพิ่มรายการ เลือกหมวดค่าเช่า แล้วกำไรขาดทุนจะนับให้เอง` } // (v1.0.3157)
     if (cat === 'utility' && !rows.length) return { n: 0, text: `💸 ${name}${label}: ยังไม่ได้บันทึกบิลของเดือนนี้\n💡 ใส่บิลได้ที่หน้าค่าไฟและสาธารณูปโภค` }
-    if (!rows.length) return { n: 0, text: `💸 ${name}${label}: ยังไม่มีรายการเบิกที่อนุมัติ${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}\nℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว` }
+    if (!rows.length) return { n: 0, text: `💸 ${name}${label}: ยังไม่มีรายการเบิกที่อนุมัติ${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}\nℹ️ นับใบเบิก เงินสดย่อย และค่าใช้จ่ายที่อนุมัติแล้ว` }
     const by = {}
     rows.forEach(e => { const k = e.who || 'ไม่ระบุชื่อ'; by[k] = (by[k] || 0) + e.amt })
     const ppl = Object.entries(by).sort((a, b) => b[1] - a[1])
     const tot = rows.reduce((a, e) => a + e.amt, 0)
     return { n: rows.length, text: [`💸 ${name}${label} ${thb(tot)} · ${rows.length} รายการ${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}`,
       ...(byWho || ppl.length > 1 ? ppl.slice(0, 6).map(([k, v], i) => `${byWho && i === 0 ? '🥇' : '•'} ${k} ${thb(v)}`) : []),
-      'ℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว'].join('\n') }
+      'ℹ️ นับใบเบิก เงินสดย่อย และค่าใช้จ่ายที่อนุมัติแล้ว'].join('\n') }
   }
   if (kind === 'expense') {
     const before = opex.filter(e => e.month === prevYm(ym)).reduce((a, e) => a + e.amt, 0)
-    if (!ex.length) return { n: 0, text: `💸 ค่าใช้จ่าย${label}: ยังไม่มีรายการเบิกที่อนุมัติ${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}\nℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว (ไม่รวมเงินเดือน)` }
-    return { n: ex.length, text: [`💸 ค่าใช้จ่าย${label} ${thb(exTotal)}${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}`, ...exLines, (hasPay ? 'ℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว + เงินเดือนที่กดจ่ายแล้ว' : 'ℹ️ นับจากเบิกพนักงาน + เงินสดย่อยที่อนุมัติแล้ว (ไม่รวมเงินเดือน)')].join('\n') }
+    if (!ex.length) return { n: 0, text: `💸 ค่าใช้จ่าย${label}: ยังไม่มีรายการเบิกที่อนุมัติ${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}\nℹ️ นับใบเบิก เงินสดย่อย และค่าใช้จ่ายที่อนุมัติแล้ว บิลค่าน้ำค่าไฟ และค่าเช่าที่กรอกไว้ (ไม่รวมเงินเดือน)` }
+    return { n: ex.length, text: [`💸 ค่าใช้จ่าย${label} ${thb(exTotal)}${before ? ` · เดือนก่อนหน้า ${thb(before)}` : ''}`, ...exLines, (hasPay ? 'ℹ️ นับใบเบิก เงินสดย่อย และค่าใช้จ่ายที่อนุมัติแล้ว บิลค่าน้ำค่าไฟ ค่าเช่าที่กรอกไว้ และเงินเดือนที่กดจ่ายแล้ว' : 'ℹ️ นับใบเบิก เงินสดย่อย และค่าใช้จ่ายที่อนุมัติแล้ว บิลค่าน้ำค่าไฟ และค่าเช่าที่กรอกไว้ (ไม่รวมเงินเดือน)')].join('\n') }
   }
   if (perUnit) {
     // ใช้เฉพาะคันที่กรอกต้นทุนจริง (คันที่ประมาณ เทียบกันไม่ได้) · ย้อนหลัง 90 วัน

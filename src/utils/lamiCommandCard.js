@@ -957,11 +957,11 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ตัวเลขกำไร/ค่าใช้จ่ายของโชว์รูมดูได้เฉพาะผู้จัดการและเจ้าของ — ถามค่าคอมของตัวเองได้ เช่น "ค่าคอมเดือนนี้เท่าไหร่"' }
     else {
       const withPay = spec.kind === 'profit' || (!spec.cat && !spec.byWho) // (v1.0.3060) รวมเงินเดือนที่กดจ่ายแล้ว (ไม่มีสิทธิ์อ่าน = ข้าม)
-      const [{ opexEntries, payrollOpexEntries, otherIncome }, { saleCost }, { getSalesData }, claims, petty, pay, partners, bills, approvals, manual] = await Promise.all([import('./opex.js'), import('./saleCost.js'), import('../core/db.js'),
+      const [{ opexEntries, payrollOpexEntries, otherIncome }, { saleCost }, { getSalesData }, claims, petty, pay, partners, bills, approvals, manual, consign] = await Promise.all([import('./opex.js'), import('./saleCost.js'), import('../core/db.js'),
         listDocs('expense_claims', f, 'date', 'desc', 2000).catch(() => []), listDocs('petty_cash', f, 'time', 'desc', 2000).catch(() => []),
-        withPay ? listDocs('payroll_records', [['month', '>=', (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(String(today).slice(0, 7).split('-').map(Number))]], 'month', 'desc', 1000).catch(() => []) : [], listLive('partner_commissions', f, 'date', 'desc', 1000).catch(() => []), listLive('energy_readings', f, 'createdAt', 'desc', 500).catch(() => [, listLive('expense_approvals', f, 'submitDate', 'desc', 1000).catch(() => []), listLive('cash_flow', f, 'date', 'desc', 1000).catch(() => [])])])
+        withPay ? listDocs('payroll_records', [['month', '>=', (([y, m]) => m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`)(String(today).slice(0, 7).split('-').map(Number))]], 'month', 'desc', 1000).catch(() => []) : [], listLive('partner_commissions', f, 'date', 'desc', 1000).catch(() => []), listLive('energy_readings', f, 'createdAt', 'desc', 500).catch(() => []), listLive('expense_approvals', f, 'submitDate', 'desc', 1000).catch(() => []), listLive('cash_flow', f, 'date', 'desc', 1000).catch(() => []), listLive('consignments', f, 'start', 'desc', 500).catch(() => [])])
       const sales = spec.kind === 'profit' ? await getSalesData().catch(() => []) : []
-      res = oq.moneyMonthAnswer({ sales, other: otherIncome(manual), opex: [...opexEntries(claims, petty, partners, bills, approvals, manual), ...payrollOpexEntries(pay)], today, prev: spec.prev, kind: spec.kind, saleCost, perUnit: !!spec.perUnit, low: !!spec.low, byModel: !!spec.byModel, cat: spec.cat || '', byWho: !!spec.byWho })
+      res = oq.moneyMonthAnswer({ sales, other: otherIncome(manual, consign), opex: [...opexEntries(claims, petty, partners, bills, approvals, manual), ...payrollOpexEntries(pay)], today, prev: spec.prev, kind: spec.kind, saleCost, perUnit: !!spec.perUnit, low: !!spec.low, byModel: !!spec.byModel, cat: spec.cat || '', byWho: !!spec.byWho })
     }
   } else if (spec.kind === 'calls') {
     const whole = !!(vis.unrestricted || vis.companyOnly)
@@ -1847,12 +1847,16 @@ export async function loadShopAsk(q) {
     if (!m) return null
     const [{ listLive, listDocs, readDoc }, { companyScopeFilters }, { getVisibilityScope }, { todayBangkok, monthBangkok }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('../core/hierarchy.js'), import('./format.js')])
     const f = companyScopeFilters(), v = await getVisibilityScope().catch(() => null), ym = monthBangkok(m.prev ? -1 : 0)
+    if (m.kind === 'consign') return { text: ma.consignText(await listLive('consignments', f, 'start', 'desc', 500), todayBangkok(), { money: !!(v?.unrestricted || v?.companyOnly) }), next: [], go: go('/dms/consignment', '🤝 เปิดรถฝากขาย') }
     if (m.kind === 'rewards') return { text: ma.rewardText(await listLive('reward_redemptions', [], 'createdAt', 'desc', 500)), next: [], go: go('/gamification/rewards', '🎁 เปิดร้านแลกของรางวัล') }
     if (m.kind === 'province') {
       const pb = await import('./provinceBook.js'), rows = await listLive('bookings', f, 'createdAt', 'desc', 5000)
       return { text: ma.provinceText(pb.provinceRows(rows), pb.buyerCount(rows)), next: ['ลูกค้ามาจากช่องทางไหนเยอะสุด'], go: go('/crm/map', '🗺 เปิดแผนที่ลูกค้า') }
     }
     if (!v || !(v.unrestricted || v.companyOnly)) return { text: '🔒 ตัวเลขเงินของร้านดูได้เฉพาะผู้จัดการและเจ้าของ', next: [] }
+    if (m.kind === 'washq') return { text: ma.washText(await listLive('wash_queue', [], 'startTime', 'desc', 500), (await import('./washPrices.js')).WASH_SERVICES, todayBangkok()), next: [], go: go('/service/wash', '🚿 เปิดคิวล้างรถ') }
+    if (m.kind === 'paytype') return { text: ma.payTypeText(await listLive('bookings', f, 'createdAt', 'desc', 5000), todayBangkok().slice(0, 4)), next: ['ไฟแนนซ์เจ้าไหนอนุมัติเยอะสุด'], go: go('/crm/bookings', '📝 เปิดใบจอง') }
+    if (m.kind === 'partner') return { text: ma.partnerText(await listLive('partner_commissions', f, 'date', 'desc', 1000)), next: [], go: go('/b2b/partner-commission', '🤝 เปิดค่าแนะนำพาร์ทเนอร์') }
     const [{ loadMoney }, mb] = await Promise.all([import('./moneyLoad.js'), import('./moneyBook.js')]), d = await loadMoney()
     if (m.kind === 'cash') {
       const [{ CASH_LABEL }, set] = await Promise.all([import('./cashForm.js'), readDoc('finance_settings', 'cash_flow').catch(() => null)]), rows = mb.moneyRows(d)
