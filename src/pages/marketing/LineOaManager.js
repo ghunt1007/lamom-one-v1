@@ -1,213 +1,73 @@
 /**
- * LINE OA Manager — จัดการ LINE Official Account
+ * LINE OA ของร้าน
  * Route: /marketing/line-oa
+ * (v1.0.3284) เดิมหน้านี้ตั้งเวลาส่งและตั้งคำตอบอัตโนมัติได้ แต่ไม่มีส่วนไหนของระบบเอาไปส่งจริง
+ * ตอนนี้เป็นหน้ารวม: ตัวเลขจริงจาก LINE · ข้อความที่ส่งจริง · ทางไปหน้าส่งกลุ่มและ AI ตอบแชตที่ทำงานจริง · ของเก่าที่ค้างย้ายไปใช้ต่อได้
  */
-import { formatDate, timeAgo } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
+import { formatDateTime } from '../../utils/format.js'
+import { confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { navigate } from '../../core/router.js'
+import { listLive, createDoc, softDelete } from '../../core/db.js'
 import { getLineOaInsight } from '../../utils/comms.js'
-import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { copyText } from '../../utils/copyText.js'
 
-function addDays(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString() }
-
-const MSG_TYPES = {
-  broadcast: { label: 'Broadcast', color: 'primary', icon: '📢' },
-  rich:      { label: 'Rich Message', color: 'success', icon: '🖼' },
-  coupon:    { label: 'คูปอง', color: 'warning', icon: '🎟' },
-  auto:      { label: 'ตอบอัตโนมัติ', color: 'secondary', icon: '🤖' },
-}
-
-// (v1.0.332) เดิม OA_STATS ด้านนี้เป็นตัวเลขปลอมตายตัว (followers:4820, replyRate:92 ฯลฯ) ไม่มีความ
-// เกี่ยวข้องกับ LINE OA จริงเลย แก้ให้ดึงจริงจาก LINE Messaging API ผ่าน workers/comms-send.js
-// (endpoint ใหม่ /line/insight — ใช้ LINE_CHANNEL_ACCESS_TOKEN เดียวกับที่ใช้ส่ง broadcast จริงอยู่แล้ว)
-// LINE ไม่มี API คืนค่า "reply rate" ให้เลย จึงตัด stat นี้ออก แทนด้วย "Broadcast ส่งแล้ว" ที่นับจากข้อมูล
-// จริงในระบบเอง ส่วน followers/blocked/monthlyGrowth ถ้า LINE ยังไม่มีข้อมูลพร้อม (มี delay 2-3 วัน) จะ
-// โชว์ "ไม่มีข้อมูล" ตรงไปตรงมา ไม่ใช่เลขแต่งขึ้น
+const num = (v, plus) => v == null ? '—' : (plus && v > 0 ? '+' : '') + Number(v).toLocaleString()
 
 export default async function LineOaManagerPage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
+  let insight = null, waiting = true, sent = [], oldMsgs = [], oldRules = []
 
-  let broadcasts = []
-  let autoReplies = []
-  let oaInsight = null
-  let activeTab = 'broadcast'
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try {
-      const [b, a, insight] = await Promise.all([
-        listDocs('line_oa_broadcasts', [], 'time', 'desc', 200),
-        listDocs('line_oa_auto_replies', [], 'keyword', 'asc', 200),
-        getLineOaInsight().catch(() => null),
-      ])
-      broadcasts = b.filter(x => !x.deleted); autoReplies = a; oaInsight = insight
-    } catch (e) { broadcasts = []; autoReplies = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
+  async function load() {
+    const [b, m, r] = await Promise.all([listLive('broadcasts', [], 'sentAt', 'desc', 300).catch(() => []), listLive('line_oa_broadcasts', [], 'time', 'desc', 200).catch(() => []), listLive('line_oa_auto_replies', [], 'keyword', 'asc', 200).catch(() => [])])
+    sent = b.filter(x => x.channel === 'line'); oldMsgs = m.filter(x => x.message && x.status !== 'sent'); oldRules = r
+    if (container.__routerGen === myGen) render()
   }
 
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
+  function render() {
+    const done = sent.filter(b => b.status === 'sent'), next = sent.filter(b => b.status === 'scheduled').sort((a, b) => String(a.scheduledAt).localeCompare(String(b.scheduledAt)))
+    const note = waiting ? 'กำลังดึงตัวเลขจาก LINE…' : !insight ? 'ดึงตัวเลขจาก LINE ไม่ได้ในตอนนี้' : insight.configured === false ? 'ยังไม่ได้เชื่อม LINE OA' : insight.followers == null ? 'LINE ยังไม่สรุปตัวเลขของเมื่อวาน ปกติช้า 1-3 วัน' : ''
+    const go = (href, icon, title, text) => `<a class="card" href="${href}" style="padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;color:inherit;text-decoration:none"><span style="font-size:1.6rem">${icon}</span><span><b>${title}</b><br><span style="font-size:0.78rem;color:var(--text-muted)">${text}</span></span></a>`
+    const item = (title, meta, body, btns = '') => `<div class="card" style="padding:12px 14px"><div style="font-weight:700;overflow-wrap:anywhere">${escHtml(title || 'ไม่มีชื่อ')}</div><div style="font-size:0.75rem;color:var(--text-muted)">${meta}</div><div style="font-size:0.82rem;margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden">${escHtml(body || '')}</div>${btns ? `<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap">${btns}</div>` : ''}</div>`
+    const grid = html => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px;margin-bottom:18px">${html}</div>`
+    const head = t => `<h2 style="font-size:0.95rem;font-weight:700;margin:4px 0 10px">${t}</h2>`
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">💚 LINE OA Manager</div>
-            <div class="page-subtitle">จัดการ LINE Official Account — @lamom</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="new-broadcast-btn">+ Broadcast ใหม่</button>
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">💚 LINE OA</div><div class="page-subtitle">${note || 'ตัวเลขจาก LINE ณ เมื่อวาน'}</div></div>
+          <div class="page-actions"><button class="btn btn-primary" id="lo-new">📢 ส่งข้อความ</button></div>
+        </div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
+          ${kpi('ผู้ติดตาม', num(insight?.followers), 'success')}
+          ${kpi('เพิ่มเดือนนี้', num(insight?.monthlyGrowth, true), 'primary')}
+          ${kpi('บล็อก', num(insight?.blocks), 'warning')}
+          ${kpi('ส่งกลุ่มแล้ว', done.length + ' ครั้ง', 'primary')}
         </div>
-        </section>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('💚 ผู้ติดตาม', oaInsight?.followers != null ? oaInsight.followers.toLocaleString() : '— ไม่มีข้อมูล', 'success')}
-          ${kpi('📈 เพิ่มเดือนนี้', oaInsight?.monthlyGrowth != null ? (oaInsight.monthlyGrowth >= 0 ? '+' : '') + oaInsight.monthlyGrowth : '— ไม่มีข้อมูล', 'primary')}
-          ${kpi('🚫 บล็อก', oaInsight?.blocks != null ? oaInsight.blocks.toLocaleString() : '— ไม่มีข้อมูล', 'warning')}
-          ${kpi('📢 Broadcast ส่งแล้ว', broadcasts.filter(b=>b.status==='sent').length, 'success')}
-        </div>
-        ${oaInsight && oaInsight.configured === false ? `<div style="padding:8px 14px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.72rem;color:var(--text-muted);margin-bottom:12px">⚠️ ${escHtml(oaInsight.error || 'LINE ยังไม่ได้ตั้งค่า')}</div>` : ''}
-        ${oaInsight && oaInsight.configured && oaInsight.followers == null ? `<div style="padding:8px 14px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.72rem;color:var(--text-muted);margin-bottom:12px">ℹ️ LINE ยังไม่มีข้อมูล Followers พร้อมใช้งาน (ปกติมี delay 2-3 วัน)</div>` : ''}
-
-        <!-- Tabs -->
-        <div style="display:flex;gap:4px;margin-bottom:14px">
-          <button class="btn btn-xs ${activeTab==='broadcast'?'btn-primary':'btn-secondary'} tab-btn" data-t="broadcast">📢 บรอดแคสต์</button>
-          <button class="btn btn-xs ${activeTab==='auto'?'btn-primary':'btn-secondary'} tab-btn" data-t="auto">🤖 ตอบอัตโนมัติ (${autoReplies.filter(a=>a.active).length})</button>
-        </div>
-
-        ${activeTab === 'broadcast' ? `
-          <div style="display:flex;flex-direction:column;gap:10px">
-            ${broadcasts.map(b => {
-              const mt = MSG_TYPES[b.type]
-              const openRate = b.sent > 0 ? Math.round(b.opened / b.sent * 100) : 0
-              const ctr = b.opened > 0 ? Math.round(b.clicked / b.opened * 100) : 0
-              return `<div class="card" style="padding:13px 14px;--tone:var(--${mt?.color ?? 'secondary'})">
-                <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
-                  <div>
-                    <div style="font-weight:700;font-size:0.87rem">${escHtml(b.name)}</div>
-                    <div style="font-size:0.7rem;color:var(--text-muted)">${b.status === 'scheduled' ? '⏰ กำหนดส่ง ' + formatDate(b.time) : 'ส่งแล้ว ' + timeAgo(b.time)}</div>
-                  </div>
-                  <span class="badge badge-${mt?.color ?? 'secondary'}" style="font-size:0.62rem">${mt?.icon ?? ''} ${mt?.label ?? '-'}</span>
-                </div>
-                ${b.message ? `<div style="font-size:0.75rem;color:var(--text-muted);background:var(--surface-2);padding:6px 8px;border-radius:var(--radius-sm);margin-bottom:8px">${escHtml(b.message)}</div>` : ''}
-                ${b.status === 'sent' ? `
-                  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
-                    ${mini('📤 ส่ง', b.sent.toLocaleString())}
-                    ${mini('👁 เปิดอ่าน', b.opened.toLocaleString() + ' (' + openRate + '%)')}
-                    ${mini('👆 คลิก', b.clicked.toLocaleString())}
-                    ${mini('📊 CTR', ctr + '%')}
-                  </div>
-                ` : `<button class="btn btn-xs btn-warning cancel-bc-btn" data-id="${b.id}">🚫 ยกเลิกกำหนดส่ง</button>`}
-              </div>`
-            }).join('')}
-          </div>
-        ` : `
-          <div style="display:flex;flex-direction:column;gap:8px">
-            ${autoReplies.map(a => `
-              <div class="card" style="padding:12px 14px${a.active?'':';opacity:0.55'}">
-                <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
-                  <div style="flex:1">
-                    <div style="font-size:0.75rem;color:var(--text-muted)">Keywords: <strong style="color:var(--primary)">${escHtml(a.keyword)}</strong></div>
-                    <div style="font-size:0.8rem;margin-top:4px;background:var(--surface-2);padding:8px 10px;border-radius:var(--radius-sm)">🤖 ${escHtml(a.reply)}</div>
-                  </div>
-                </div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-                  <span style="font-size:0.67rem;color:var(--text-muted)">ทำงาน ${a.triggers30d} ครั้ง/30 วัน</span>
-                  <div style="display:flex;gap:6px">
-                    <button class="btn btn-xs btn-secondary edit-ar-btn" data-id="${a.id}">✏️</button>
-                    <button class="btn btn-xs ${a.active?'btn-success':'btn-secondary'} toggle-ar-btn" data-id="${a.id}">${a.active?'✅ เปิด':'⏸ ปิด'}</button>
-                  </div>
-                </div>
-              </div>
-            `).join('')}
-            <button class="btn btn-secondary" id="add-ar-btn">+ เพิ่มกฎตอบอัตโนมัติ</button>
-          </div>
-        `}
-      </div>
-    `
-
-    container.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { activeTab = b.dataset.t; renderPage() }))
-    container.querySelectorAll('.toggle-ar-btn').forEach(b => b.addEventListener('click', async () => {
-      const a = autoReplies.find(x => x.id === b.dataset.id)
-      if (!a) return
-      a.active = !a.active
-      renderPage()
-      try { await updateDocData('line_oa_auto_replies', a.id, { active: a.active }) } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
-    container.querySelectorAll('.edit-ar-btn').forEach(b => b.addEventListener('click', () => {
-      const a = autoReplies.find(x => x.id === b.dataset.id); if (a) openArForm(a)
-    }))
-    container.querySelectorAll('.cancel-bc-btn').forEach(b => b.addEventListener('click', async () => {
-      const ok = await confirmDialog({ title: 'ยกเลิก Broadcast', message: 'ต้องการยกเลิก Broadcast นี้หรือไม่?', confirmText: 'ยกเลิก Broadcast', danger: true })
-      if (!ok) return
+        ${grid(go('/comms/broadcast', '📢', 'ส่งกลุ่มและตั้งเวลา', 'เลือกกลุ่มลูกค้า ถึงเวลาระบบส่งให้เอง') + go('/marketing/channels?tab=auto', '🤖', 'AI ตอบแชตลูกค้า', 'เปิดปิด เวลาทำการ และข้อมูลร้านที่ให้ AI ใช้ตอบ') + go('/marketing/channels?tab=inbox', '💬', 'แชตรวม', 'อ่านและตอบลูกค้าทุกช่องทาง'))}
+        ${oldMsgs.length ? head(`⚠️ ข้อความที่เคยตั้งไว้ในหน้านี้ แต่ไม่เคยถูกส่ง (${oldMsgs.length})`) + grid(oldMsgs.map(m => item(m.name, m.time ? `ตั้งไว้ ${formatDateTime(m.time)}` : '', m.message, `<button class="btn btn-sm btn-primary" data-move="${escHtml(m.id)}">ย้ายไปหน้าส่งกลุ่ม</button><button class="btn btn-sm btn-ghost" data-del="${escHtml(m.id)}">ลบ</button>`)).join('')) : ''}
+        ${oldRules.length ? head(`⚠️ คำตอบที่เคยตั้งไว้ แต่ยังไม่เคยตอบลูกค้าจริง (${oldRules.length})`) + `<div class="card" style="padding:14px;margin-bottom:18px"><div style="font-size:0.84rem;margin-bottom:10px">คัดลอกทั้งหมดไปวางในช่อง "ข้อมูลโชว์รูมที่ให้ AI ใช้ตอบ" แล้ว AI จะตอบตามนี้</div>${oldRules.map(r => `<div style="font-size:0.82rem;padding:6px 0;border-top:1px solid var(--border);overflow-wrap:anywhere"><b>${escHtml(r.keyword || '')}</b> ${escHtml(r.reply || '')}</div>`).join('')}<div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" id="lo-copy">📋 คัดลอกแล้วไปหน้า AI</button></div></div>` : ''}
+        ${next.length ? head('⏰ รอส่ง') + grid(next.map(b => item(b.title, `${formatDateTime(b.scheduledAt)}${b.autoSend ? ' ระบบส่งเอง' : ' ต้องกดส่งเอง'}`, b.message)).join('')) : ''}
+        ${head('ส่งล่าสุด')}${done.length ? grid(done.slice(0, 6).map(b => item(b.title, `${formatDateTime(b.sentAt)}${b.recipients ? ` · ${Number(b.recipients).toLocaleString()} คน` : ''}`, b.message)).join('')) : '<div class="empty-state" style="padding:24px"><div class="empty-icon">💚</div><div class="empty-title">ยังไม่เคยส่งข้อความกลุ่มทาง LINE</div></div>'}
+      </div>`
+    container.querySelector('#lo-new').addEventListener('click', () => navigate('/comms/broadcast'))
+    container.querySelector('#lo-copy')?.addEventListener('click', async () => { await copyText(oldRules.map(r => `ถ้าลูกค้าถามเรื่อง ${r.keyword}: ${r.reply}`).join('\n'), '📋 คัดลอกแล้ว วางในช่องข้อมูลโชว์รูมได้เลย'); navigate('/marketing/channels?tab=auto') })
+    container.querySelectorAll('[data-move]').forEach(b => b.addEventListener('click', async () => {
+      const m = oldMsgs.find(x => x.id === b.dataset.move)
+      b.disabled = true
       try {
-        await softDelete('line_oa_broadcasts', b.dataset.id)
-        showToast('🚫 ยกเลิกแล้ว', 'secondary')
-        await loadData()
-      } catch (e) { showToast('ยกเลิกไม่สำเร็จ', 'error') }
+        await createDoc('broadcasts', { title: m.name || 'ข้อความจาก LINE OA', channel: 'line', status: 'draft', target: 'all', subject: '', recipients: null, sent: null, failed: null, delivered: null, opened: null, clicked: null, sentAt: null, scheduledAt: null, message: m.message })
+        await softDelete('line_oa_broadcasts', m.id)
+      } catch { showToast('ย้ายไม่สำเร็จ', 'error'); b.disabled = false; return }
+      showToast('ย้ายเป็นฉบับร่างแล้ว ยังไม่ได้ส่งถึงลูกค้า', 'success'); navigate('/comms/broadcast')
     }))
-    document.getElementById('add-ar-btn')?.addEventListener('click', () => openArForm())
-    document.getElementById('new-broadcast-btn')?.addEventListener('click', () => {
-      openModal({
-        title: '+ สร้าง Broadcast',
-        size: 'sm',
-        body: `<div style="display:grid;gap:10px">
-          <div class="input-group"><label class="input-label">ชื่อ Campaign *</label><input class="input" id="bc-name"></div>
-          <div class="input-group"><label class="input-label">ประเภท</label>
-            <select class="input" id="bc-type">${Object.entries(MSG_TYPES).filter(([k])=>k!=='auto').map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
-          </div>
-          <div class="input-group"><label class="input-label">กำหนดส่ง</label><input class="input" type="date" id="bc-date" value="${addDays(1).slice(0,10)}"></div>
-          <div class="input-group"><label class="input-label">ข้อความที่จะส่ง *</label><textarea class="input" id="bc-msg" rows="4" placeholder="พิมพ์ข้อความ Broadcast..."></textarea></div>
-          <div style="font-size:0.7rem;color:var(--text-muted)">💚 จะส่งถึงเพื่อน LINE OA ทั้งหมด${oaInsight?.followers != null ? ` (~${oaInsight.followers.toLocaleString()} คน)` : ''}</div>
-        </div>`,
-        async onConfirm() {
-          const name = document.getElementById('bc-name')?.value?.trim()
-          const message = document.getElementById('bc-msg')?.value?.trim()
-          if (!name) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
-          if (!message) { showToast('❗ กรุณากรอกข้อความที่จะส่ง', 'error'); return false }
-          try {
-            await createDoc('line_oa_broadcasts', { name, type:document.getElementById('bc-type')?.value||'broadcast', message, sent:0, opened:0, clicked:0, status:'scheduled', time:document.getElementById('bc-date')?.value||addDays(1) })
-            showToast('📢 สร้าง Broadcast แล้ว', 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
-      })
-    })
+    container.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
+      if (!await confirmDialog({ title: 'ลบข้อความนี้', message: 'ข้อความนี้ยังไม่เคยถูกส่ง ลบออกเลยไหม', confirmText: 'ลบ', danger: true })) return
+      try { await softDelete('line_oa_broadcasts', b.dataset.del); await load() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+    }))
   }
 
-  function openArForm(a = null) {
-    openModal({
-      title: a ? '✏️ แก้ไขกฎ' : '+ กฎตอบอัตโนมัติ',
-      size: 'sm',
-      body: `<div style="display:grid;gap:10px">
-        <div class="input-group"><label class="input-label">Keywords (คั่นด้วย ,) *</label><input class="input" id="ar-kw" value="${__escA(a?.keyword||'')}"></div>
-        <div class="input-group"><label class="input-label">ข้อความตอบ *</label><textarea class="input" id="ar-reply" rows="3">${escHtml(a?.reply||'')}</textarea></div>
-      </div>`,
-      async onConfirm() {
-        const kw = document.getElementById('ar-kw')?.value?.trim()
-        const reply = document.getElementById('ar-reply')?.value?.trim()
-        if (!kw || !reply) { showToast('❗ กรอกให้ครบ', 'error'); return false }
-        try {
-          if (a) await updateDocData('line_oa_auto_replies', a.id, { keyword: kw, reply })
-          else await createDoc('line_oa_auto_replies', { keyword: kw, reply, active: true, triggers30d: 0 })
-          showToast('✅ บันทึกกฎแล้ว', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  await loadData()
+  getLineOaInsight().catch(() => null).then(r => { insight = r; waiting = false; if (container.__routerGen === myGen && container.querySelector('#lo-new')) render() })
+  await load()
 }
-
-function mini(l, v) { return `<div style="background:var(--surface-2);padding:6px 8px;border-radius:var(--radius-sm)"><div style="color:var(--text-muted);font-size:0.63rem">${l}</div><div style="font-weight:700;font-size:0.78rem">${v}</div></div>` }

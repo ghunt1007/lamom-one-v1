@@ -15,6 +15,7 @@ import { kpi } from '../../utils/kpiCard.js'
 import { festivalTemplates } from '../../utils/festivalTemplates.js'
 import { SHOWROOM_DEFAULT } from '../../utils/showroomDefault.js'
 import { todayBangkok } from '../../utils/format.js'
+import { unfilledMsg } from '../../utils/smsText.js'
 
 const BCAST_STATUS = {
   draft:     { label: 'ร่าง', color: 'secondary' },
@@ -130,6 +131,8 @@ export default async function BroadcastPage(container) {
     container.querySelectorAll('.send-bc-btn').forEach(b => b.addEventListener('click', async () => {
       const bc = broadcasts.find(x => x.id === b.dataset.id)
       if (!bc) return
+      const left = unfilledMsg(bc.message)
+      if (left) { showToast('❗ ' + left, 'error'); return }
       let reachable = null
       let confirmMsg
       if (bc.channel === 'line') {
@@ -213,6 +216,7 @@ export default async function BroadcastPage(container) {
         const at = new Date(val)
         if (!(at.getTime() > Date.now())) { showToast('❗ เวลาที่เลือกผ่านไปแล้ว — เลือกเวลาในอนาคต', 'error'); return false }
         try {
+          if (unfilledMsg(bc.message)) { showToast('❗ ' + unfilledMsg(bc.message), 'error'); return false }
           let recipients = null
           if (auto) {
             let ids = null
@@ -296,6 +300,7 @@ export default async function BroadcastPage(container) {
         const channel = document.getElementById('bc-channel')?.value || 'line'
         const subject = document.getElementById('bc-subject')?.value?.trim() || ''
         if (!title || !msg) { showToast('❗ กรุณากรอกชื่อและข้อความ', 'error'); return false }
+        if (unfilledMsg(msg)) { showToast('❗ ' + unfilledMsg(msg), 'error'); return false }
         if (channel === 'email' && !subject) { showToast('❗ กรุณากรอกหัวข้อ Email', 'error'); return false }
         try {
           await createDoc('broadcasts', {

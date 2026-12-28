@@ -59,7 +59,7 @@ export const LINKED_VIEWS = [
   [{ path: '/service/ev-diagnostic', label: '🔋 ตรวจระบบ EV' }, { path: '/service/ev-battery', label: '💚 สุขภาพแบต' }, { path: '/service/ev-range', label: '🗺 ระยะทาง EV' }, { path: '/service/charging', label: '🔌 จุดชาร์จ' }, { path: '/finance/charging-revenue', label: '💰 ค่าชาร์จ' }],
   [{ path: '/service/loaner', label: '🚗 รถสำรอง' }, { path: '/service/lounge', label: '☕ ห้องรับรอง' }, { path: '/service/wash', label: '🧽 ล้าง/เคลือบ' }, { path: '/service/roadside', label: '🆘 ช่วยเหลือฉุกเฉิน' }],
   [{ path: '/hr/attendance', label: '⏰ ลงเวลา' }, { path: '/hr/leave', label: '🌴 ลา' }, { path: '/hr/shift', label: '🗓 กะ/ตารางงาน' }, { path: '/hr/overtime', label: '⏱ โอที' }],
-  [{ path: '/hr/kpi', label: '🎯 KPI' }, { path: '/hr/targets', label: '🏁 เป้าทีม' }, { path: '/hr/employee-kpi', label: '📋 KPI รายคน' }, { path: '/hr/performance', label: '📈 ผลงาน' }, { path: '/hr/performance-review', label: '📝 ประเมินผล' }, { path: '/hr/skills', label: '🧠 ทักษะ' }],
+  [{ path: '/hr/targets', label: '🏁 เป้าทีม' }, { path: '/hr/employee-kpi', label: '📋 KPI รายคน' }, { path: '/hr/performance', label: '📝 ประเมินผลงาน' }, { path: '/hr/skills', label: '🧠 ทักษะ' }],
   [{ path: '/hr/recruitment', label: '📢 รับสมัคร' }, { path: '/hr/onboarding', label: '👋 พนักงานใหม่' }, { path: '/hr/offboarding', label: '🚪 ลาออก' }, { path: '/hr/succession', label: '🪜 สืบทอดตำแหน่ง' }],
   [{ path: '/hr/expense', label: '🧾 เบิกค่าใช้จ่าย' }, { path: '/hr/expense-ocr', label: '📷 สแกนใบเสร็จ' }, { path: '/hr/loans', label: '💳 เงินกู้พนักงาน' }],
   [{ path: '/hr/salary-scale', label: '💰 โครงสร้างเงินเดือน' }, { path: '/hr/bonus-pool', label: '🎁 กองโบนัส' }, { path: '/hr/welfare', label: '🏥 สวัสดิการ' }],

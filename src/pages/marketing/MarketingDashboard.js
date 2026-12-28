@@ -5,18 +5,18 @@ import { escHtml } from '../../utils/escape.js'
 import { avgIncomePerCar, campaignRoiPct } from '../../utils/campaignRoi.js'
 
 const QUICK_LINKS = [
-  { icon:'🎯', label:'Campaigns', sub:'สร้างและจัดการแคมเปญ', path:'/marketing/campaigns', color:'primary' },
-  { icon:'📱', label:'Social Hub', sub:'Facebook, TikTok, IG', path:'/marketing/social', color:'accent' },
-  { icon:'🎪', label:'Events', sub:'งานอีเวนต์และมอเตอร์โชว์', path:'/marketing/events', color:'warning' },
-  { icon:'📊', label:'Marketing ROI', sub:'วัดผลตอบแทน', path:'/marketing/roi', color:'success' },
-  { icon:'📅', label:'Content Calendar', sub:'ปฏิทินคอนเทนต์', path:'/marketing/content', color:'primary' },
-  { icon:'🧲', label:'Lead Generation', sub:'แหล่ง Lead ใหม่', path:'/marketing/leads', color:'accent' },
-  { icon:'🎪', label:'Promotions', sub:'โปรโมชันและส่วนลด', path:'/marketing/promotions', color:'warning' },
-  { icon:'⭐', label:'Reviews', sub:'รีวิวและ Rating', path:'/marketing/reviews', color:'success' },
-  { icon:'💚', label:'LINE OA', sub:'ส่งข้อความ Line', path:'/marketing/line-oa', color:'success' },
+  { icon:'🎯', label:'แคมเปญ', sub:'สร้างและจัดการแคมเปญ', path:'/marketing/campaigns', color:'primary' },
+  { icon:'📱', label:'โซเชียล', sub:'Facebook, TikTok, IG', path:'/marketing/social', color:'accent' },
+  { icon:'🎪', label:'งานอีเวนต์', sub:'งานอีเวนต์และมอเตอร์โชว์', path:'/marketing/events', color:'warning' },
+  { icon:'📊', label:'ความคุ้มค่า', sub:'วัดผลตอบแทน', path:'/marketing/roi', color:'success' },
+  { icon:'📅', label:'ปฏิทินโพสต์', sub:'ปฏิทินคอนเทนต์', path:'/marketing/content', color:'primary' },
+  { icon:'🧲', label:'ที่มาของลูกค้า', sub:'ลูกค้าใหม่มาจากไหน', path:'/marketing/leads', color:'accent' },
+  { icon:'🎪', label:'โปรโมชัน', sub:'โปรโมชันและส่วนลด', path:'/marketing/promotions', color:'warning' },
+  { icon:'⭐', label:'รีวิว', sub:'คะแนนจากลูกค้า', path:'/marketing/reviews', color:'success' },
+  { icon:'💚', label:'LINE OA', sub:'ผู้ติดตามและข้อความ', path:'/marketing/line-oa', color:'success' },
   { icon:'🚗', label:'QR ประจำรุ่นรถ', sub:'ป้ายสแกนที่รถโชว์', path:'/marketing/digital-showroom', color:'primary' },
-  { icon:'🔗', label:'UTM Tracker', sub:'ติดตาม Link', path:'/marketing/utm-tracker', color:'accent' },
-  { icon:'✨', label:'AI Content', sub:'สร้างคอนเทนต์ด้วย AI', path:'/marketing/ai-content', color:'warning' },
+  { icon:'🔗', label:'ลิงก์วัดผล', sub:'ดูว่าลิงก์ไหนได้ลูกค้า', path:'/marketing/utm-tracker', color:'accent' },
+  { icon:'✨', label:'AI เขียนโพสต์', sub:'สร้างคอนเทนต์ด้วย AI', path:'/marketing/ai-content', color:'warning' },
 ]
 
 // (แก้ไข) เดิม CAMPAIGNS เป็น array ปลอมตายตัว ไม่เกี่ยวข้องกับแคมเปญจริงใน Firestore เลย — ตอนนี้ดึงจาก
@@ -26,7 +26,7 @@ const CAMPAIGN_TYPE_LABELS = {
   sms: '💬 SMS', event: '🎪 Event / ออกบูธ', google: '🔍 Google Ads',
 }
 const CAMPAIGN_STATUS_LABELS = {
-  draft: 'Draft', planned: 'วางแผนแล้ว', active: '✅ กำลังดำเนิน', paused: 'หยุดชั่วคราว', ended: '🏁 สิ้นสุดแล้ว',
+  draft: 'ฉบับร่าง', planned: 'วางแผนแล้ว', active: '✅ กำลังดำเนิน', paused: 'หยุดชั่วคราว', ended: '🏁 สิ้นสุดแล้ว',
 }
 
 export default async function MarketingDashboard(container) {

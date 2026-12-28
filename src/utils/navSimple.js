@@ -43,7 +43,7 @@ export const ROLE_ESSENTIALS = {
     ESSENTIALS[3], ESSENTIALS[4],
   ],
 }
-ROLE_ESSENTIALS.hr = [G('people', 'บุคคล', 'HR', ['/hr', '/hr/leave', '/hr/attendance', '/hr/shift', '/hr/kpi', '/hr/expense', '/finance/payroll', '/hr/recruitment', '/calendar']), ESSENTIALS[3], ESSENTIALS[4]]
+ROLE_ESSENTIALS.hr = [G('people', 'บุคคล', 'HR', ['/hr', '/hr/leave', '/hr/attendance', '/hr/shift', '/hr/performance', '/hr/expense', '/finance/payroll', '/hr/recruitment', '/calendar']), ESSENTIALS[3], ESSENTIALS[4]]
 export function essentialsFor(role) { return ROLE_ESSENTIALS[role] || ESSENTIALS }
 
 // ชื่อเมนูหลักที่อ่านง่ายกว่าชื่อเดิมในเมนูเต็ม (เมนูเต็มยังใช้ชื่อเดิม)

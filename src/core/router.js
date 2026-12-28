@@ -77,7 +77,6 @@ const routes = {
   // HR extras
   '/hr/leave':          () => import('../pages/hr/Leave.js'),
   '/hr/attendance':     () => import('../pages/hr/Attendance.js'),
-  '/hr/kpi':            () => import('../pages/hr/KpiManagement.js'),
   '/hr/targets':        () => import('../pages/hr/TeamTargets.js'),
   '/hr/employee-kpi':   () => import('../pages/hr/EmployeeKpi.js'),
   '/hr/expense':        () => import('../pages/hr/ExpenseClaims.js'),
@@ -240,7 +239,6 @@ const routes = {
   // Marketing extras
   '/marketing/promotions': () => import('../pages/marketing/PromotionEngine.js'),
   // HR extras
-  '/hr/performance-review': () => import('../pages/hr/PerformanceReview.js'),
   // Finance extras
   '/finance/po': () => import('../pages/finance/PurchaseOrder.js'),
   // AI extras
@@ -628,7 +626,7 @@ export function refreshPage() {
 }
 
 // (v1.0.3269) หน้าที่ถูกรวมแล้ว → พาไปที่อยู่ใหม่ (ชื่อหัวจอ เมนู และแท็บจะถูกต้อง ลิงก์เก่ายังใช้ได้) · ใส่เฉพาะคู่ที่อยู่หมวดสิทธิ์เดียวกัน
-export const MERGED_ROUTES = { '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt' }
+export const MERGED_ROUTES = { '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt', '/hr/performance-review': '/hr/performance', '/hr/kpi': '/hr/performance' }
 
 let lastRenderedPath = null
 
