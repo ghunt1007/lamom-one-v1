@@ -156,7 +156,7 @@ export default async function FloorPlanFinancePage(container) {
             </tbody>
           </table>
         </div>
-        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 ขายรถแล้วต้องปิดยอด Floor Plan ภายใน 3 วันทำการ — ดอกเบี้ยคิดรายวันจนกว่าจะปิด</p>
+        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 ขายรถแล้วรีบปิดยอดตามกำหนดของไฟแนนซ์ — ดอกเบี้ยคิดรายวันจนกว่าจะปิด</p>
       </div>
     `
 

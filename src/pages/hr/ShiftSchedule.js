@@ -1,19 +1,15 @@
 import { openModal } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
+import { showToast, getState } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { todayBangkok, formatDate, addDaysBangkok, weekDatesOf } from '../../utils/format.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { SHIFTS, hoursReady, shiftOf, shiftTime } from '../../utils/workHours.js'
+import { askHours, loadHours } from '../../utils/workHoursSet.js'
+import { isManagerRole } from '../../utils/managerRole.js'
 import { leaveCalendarDays, weeklyOffOf, holidayAppliesTo, LEAVE_TYPES } from '../../utils/leavePolicy.js'
-
-const SHIFTS = {
-  morning:   { label: 'เช้า', time: '06:00-14:00', color: 'warning', icon: '🌅' },
-  day:       { label: 'กลางวัน', time: '08:00-17:00', color: 'primary', icon: '☀️' },
-  afternoon: { label: 'บ่าย', time: '14:00-22:00', color: 'accent', icon: '🌆' },
-  off:       { label: 'หยุด', time: '-', color: 'primary', icon: '🏖' },
-}
 
 const getWeekDates = (weekOffset = 0) => weekDatesOf(todayBangkok(), weekOffset)
 
@@ -23,19 +19,11 @@ function roleToDeptKey(role) {
   return 'admin'
 }
 
-function defaultShiftFor(s, dow) {
-  // (v1.0.3073) ตั้งวันหยุดประจำสัปดาห์รายคนไว้ (staff.weeklyOff) → ใช้ตามนั้น
-  if (s.weeklyOff?.length) return s.weeklyOff.includes(dow) ? 'off' : (s.dept === 'service' ? 'morning' : 'day')
-  if (dow === 0) return 'off'
-  if (dow === 6 && s.dept === 'admin') return 'off'
-  if (dow === 6) return 'day'
-  return s.dept === 'service' ? 'morning' : 'day'
-}
-
 export default async function ShiftSchedulePage(container) {
   const myGen = container.__routerGen
   seedDemoData()
-  let activeStaff = []
+  let activeStaff = [], hours = null
+  const canSet = isManagerRole() || getState('user')?.role === 'hr'
   let weekOffset = 0
   let schedule = {}        // schedule[date][staffId] = shift — persisted assignments only
   let scheduleDocs = []     // raw shift_schedules docs, for id lookup on save
@@ -47,14 +35,15 @@ export default async function ShiftSchedulePage(container) {
   async function loadData() {
     loading = true
     try {
-      const [staff, shifts, leaves, holidays] = await Promise.all([
+      const [staff, shifts, leaves, holidays, hrs] = await Promise.all([
         listLive('staff', companyScopeFilters(), 'firstName', 'asc', 200),
         // (v1.0.1321) ดึงตั้งแต่ 120 วันก่อนเป็นต้นไป — เดิมดึง 2,000 กะ "เก่าสุดก่อน" เมื่อกะสะสมเกิน 2,000 (พนักงาน 15 คน ≈ 4 เดือน)
         // กะสัปดาห์นี้/สัปดาห์หน้าจะหายจากตารางเงียบๆ
         listLive('shift_schedules', [...companyScopeFilters(), ['date', '>=', addDaysBangkok(-120)]], 'date', 'asc', 3000),
         listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
-        listLive('holidays', [], 'date', 'asc', 500).catch(() => []),
+        listLive('holidays', [], 'date', 'asc', 500).catch(() => []), loadHours(),
       ])
+      hours = hrs
       activeStaff = staff.filter(s => !s.deleted && s.status !== 'inactive').map(s => ({ // (v1.0.3086) ไม่เอาคนที่พ้นสภาพ/ลบแล้ว
         id: s.id,
         name: `${s.firstName || ''} ${s.lastName || ''}`.trim() || s.name || 'พนักงาน',
@@ -87,10 +76,7 @@ export default async function ShiftSchedulePage(container) {
   function getWeek() { return getWeekDates(weekOffset) }
 
   function getShift(date, staffId, s) {
-    if (schedule[date]?.[staffId]) return schedule[date][staffId]
-    // (v1.0.3073) วันหยุดของฝ่ายนั้น (หน้าวันหยุด) → หยุด ถ้ายังไม่ได้จัดกะเอง
-    if ((holidayOn[date] || []).some(h => h.type !== 'special' && holidayAppliesTo(h, s.realDept))) return 'off'
-    return defaultShiftFor(s, new Date(date).getDay())
+    return shiftOf(s, date, { assigned: schedule[date]?.[staffId], holidays: holidayOn[date] })
   }
 
   function getFilteredStaff() {
@@ -124,6 +110,7 @@ export default async function ShiftSchedulePage(container) {
             <button class="btn btn-secondary" id="prev-week">◀ สัปดาห์ก่อน</button>
             <button class="btn btn-secondary" id="this-week">วันนี้</button>
             <button class="btn btn-secondary" id="next-week">สัปดาห์ถัดไป ▶</button>
+            ${canSet ? '<button class="btn btn-secondary" id="sch-hours">⏰ เวลาทำงาน</button>' : ''}
             <button class="btn btn-secondary" id="sch-export">📥 ส่งออก</button>
           </div>
         </div>
@@ -134,12 +121,16 @@ export default async function ShiftSchedulePage(container) {
           ${['all','sales','service','admin'].map(d => `<button class="btn btn-sm ${deptFilter===d?'btn-primary':'btn-secondary'} dept-btn" data-d="${d}">${{all:'ทุกแผนก',sales:'Sales',service:'Service',admin:'Admin'}[d]}</button>`).join('')}
           <!-- Shift legend -->
           <div style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
-            ${Object.entries(SHIFTS).map(([k,v]) => `<span style="font-size:0.72rem;padding:2px 8px;border-radius:99px;background:var(--${v.color}-dim);color:var(--${v.color})">${v.icon} ${v.label} ${v.time!=='-'?v.time:''}</span>`).join('')}
+            ${Object.entries(SHIFTS).map(([k,v]) => `<span style="font-size:0.72rem;padding:2px 8px;border-radius:99px;background:var(--${v.color}-dim);color:var(--${v.color})">${v.icon} ${v.label} ${shiftTime(hours, k)}</span>`).join('')}
             <span style="font-size:0.72rem;padding:2px 8px;border-radius:99px;background:var(--danger-dim);color:var(--danger)">🤒 ลา (เส้นประ = รออนุมัติ)</span>
             <span style="font-size:0.72rem;padding:2px 8px;border-radius:99px;border:1px solid var(--danger);color:var(--danger)">🎌 ทำงานวันหยุด (จ่ายค่าทำงานวันหยุด)</span>
           </div>
         </div>
 
+        ${(() => {
+          const no = staff.filter(s => !s.weeklyOff.length).length, l = [hoursReady(hours) ? '' : 'ร้านยังไม่ได้ตั้งเวลาทำงาน', no ? `${no} คนยังไม่ได้ตั้งวันหยุดประจำสัปดาห์ จึงแสดงเป็นวันทำงานทุกวัน (ตั้งที่หน้าพนักงาน)` : ''].filter(Boolean)
+          return l.length ? `<div class="card" style="padding:12px 16px;margin-bottom:12px;font-size:0.82rem;--tone:var(--warning)">⏰ ${l.join(' · ')}${canSet && !hoursReady(hours) ? ' <button class="btn btn-xs btn-primary" id="sch-hours2" style="margin-left:6px">⏰ ตั้งเลย</button>' : ''}</div>` : ''
+        })()}
         <div class="shift-scroll"><div class="shift-inner">
         <!-- Summary row -->
         <div class="shift-grid" style="gap:4px;margin-bottom:4px">
@@ -179,7 +170,7 @@ export default async function ShiftSchedulePage(container) {
                   text-align:center;padding:6px 2px;border-radius:var(--radius-sm);
                   background:var(--${shift.color}-dim);cursor:pointer;
                   border:1px solid var(--${shift.color});
-                " title="${shift.label} ${shift.time}">
+                " title="${shift.label} ${shiftTime(hours, shiftKey)}">
                   <div style="font-size:0.9rem">${shift.icon}</div>
                   <div style="font-size:0.6rem;color:var(--${shift.color})">${shift.label}</div>
                 </div>`
@@ -204,9 +195,10 @@ export default async function ShiftSchedulePage(container) {
     document.getElementById('this-week')?.addEventListener('click', () => { weekOffset=0; renderPage() })
     document.getElementById('next-week')?.addEventListener('click', () => { weekOffset++; renderPage() })
     document.querySelectorAll('.dept-btn').forEach(b => b.addEventListener('click', () => { deptFilter = b.dataset.d; renderPage() }))
+    container.querySelectorAll('#sch-hours,#sch-hours2').forEach(b => b.addEventListener('click', () => askHours(h => { hours = h; renderPage() })))
     document.getElementById('sch-export')?.addEventListener('click', () => {
       const rows = []
-      dates.forEach(d => staff.forEach(s => { const k = getShift(d, s.id, s), sh = SHIFTS[k], lv = k !== 'off' && leaveOn[d]?.[s.id]; rows.push({ วันที่:formatDate(d), พนักงาน:s.name, แผนก:s.dept, กะ:lv ? `${LEAVE_TYPES[lv.type]?.short || 'ลา'}${lv.status === 'pending' ? ' (รออนุมัติ)' : ''}` : sh.label, เวลา:lv ? '-' : sh.time }) }))
+      dates.forEach(d => staff.forEach(s => { const k = getShift(d, s.id, s), sh = SHIFTS[k], lv = k !== 'off' && leaveOn[d]?.[s.id]; rows.push({ วันที่:formatDate(d), พนักงาน:s.name, แผนก:s.dept, กะ:lv ? `${LEAVE_TYPES[lv.type]?.short || 'ลา'}${lv.status === 'pending' ? ' (รออนุมัติ)' : ''}` : sh.label, เวลา:lv ? '-' : shiftTime(hours, k) }) }))
       exportToExcel(rows, 'ShiftSchedule')
     })
 
@@ -232,7 +224,7 @@ export default async function ShiftSchedulePage(container) {
               <span style="font-size:1.1rem">${v.icon}</span>
               <div>
                 <div style="font-size:0.85rem;font-weight:600">${v.label}</div>
-                <div style="font-size:0.72rem;color:var(--text-muted)">${v.time}</div>
+                <div style="font-size:0.72rem;color:var(--text-muted)">${shiftTime(hours, k) || (k === 'off' ? '' : 'ยังไม่ได้ตั้งเวลา')}</div>
               </div>
             </label>
           `).join('')}

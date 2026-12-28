@@ -182,13 +182,13 @@ export default async function EmployeeKpiPage(container) {
         <div style="font-size:0.8rem;font-weight:700;margin-bottom:8px">ให้คะแนนแต่ละด้าน (0-100)</div>
         <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px">
           ${CRITERIA.map(c => {
-            const v = existing?.criteriaScores?.[c.key] ?? 70
+            const v = existing?.criteriaScores?.[c.key], set = v != null // ยังไม่ให้คะแนน = ต้องเลื่อนเอง ไม่ตั้งคะแนนไว้ให้ก่อน
             return `
             <div>
               <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:3px">
-                <span>${c.label}</span><span id="ev-${c.key}-val">${v}</span>
+                <span>${c.label}</span><span id="ev-${c.key}-val"${set ? '' : ' style="color:var(--text-muted)"'}>${set ? v : 'ยังไม่ให้คะแนน'}</span>
               </div>
-              <input type="range" class="ev-score" data-key="${c.key}" min="0" max="100" value="${__escA(v)}" style="width:100%">
+              <input type="range" class="ev-score" data-key="${c.key}" data-set="${set ? 1 : ''}" aria-label="${__escA(c.label)}" min="0" max="100" value="${__escA(set ? v : 50)}" style="width:100%${set ? '' : ';opacity:.45'}">
             </div>
           `}).join('')}
         </div>
@@ -199,6 +199,8 @@ export default async function EmployeeKpiPage(container) {
       async onConfirm() {
         const staffId = document.getElementById('ev-staff')?.value
         if (!staffId) { showToast('❗ กรุณาเลือกพนักงาน', 'error'); return false }
+        const left = [...document.querySelectorAll('.ev-score')].filter(i => !i.dataset.set)
+        if (left.length) { showToast(`❗ ยังไม่ได้ให้คะแนนอีก ${left.length} ด้าน`, 'error'); return false }
         const criteriaScores = {}
         document.querySelectorAll('.ev-score').forEach(inp => { criteriaScores[inp.dataset.key] = +inp.value })
         const overallScore = calcScore(criteriaScores)
@@ -222,7 +224,8 @@ export default async function EmployeeKpiPage(container) {
       document.querySelectorAll('.ev-score').forEach(inp => {
         inp.addEventListener('input', () => {
           const el = document.getElementById('ev-' + inp.dataset.key + '-val')
-          if (el) el.textContent = inp.value
+          if (el) { el.textContent = inp.value; el.style.color = '' }
+          inp.dataset.set = '1'; inp.style.opacity = ''
         })
       })
       const ptypeSel = document.getElementById('ev-ptype')

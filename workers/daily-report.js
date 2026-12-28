@@ -1828,7 +1828,7 @@ async function handleLineWebhook(request, env, cors) {
           } else {
             const [rows, staff, leaves] = await Promise.all([
               runQuery(env, accessToken, 'attendance', null, null, 500, att, ['date', today]),
-              runQuery(env, accessToken, 'staff', null, null, 500, ['firstName', 'lastName', 'name', 'active', 'status', 'deleted']),
+              runQuery(env, accessToken, 'staff', null, null, 500, ['firstName', 'lastName', 'name', 'active', 'status', 'weeklyOff', 'deleted']),
               runQuery(env, accessToken, 'leave_requests', null, null, 3000, ['staff', 'from', 'to', 'status', 'deleted']),
             ])
             reply = clipLine(lateAnswer(rows, staff, leaves, { today, out: !!cmd.out }).text)

@@ -174,16 +174,16 @@ export default async function VehicleInspectionPage(container) {
     const pct = total ? Math.round(checked / total * 100) : 0
 
     return `<div class="card" style="padding:14px 16px;--tone:var(--${tp.color})">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start">
-        <div style="flex:1">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px 12px">
+        <div style="flex:1 1 240px;min-width:0">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:4px">
             <span>${tp.icon}</span>
             <span style="font-weight:700;font-size:0.9rem">${escHtml(carOf(ins))}</span>
             <span style="font-family:monospace;font-size:0.75rem;color:var(--text-muted)">${escHtml(ins.vehiclePlate)}</span>
             <span class="badge badge-${st.color}">${st.label}</span>
             ${ins.overallResult === 'pass' ? '<span class="badge badge-success">✅ ผ่าน</span>' : ins.overallResult === 'fail' ? '<span class="badge badge-danger">❌ ไม่ผ่าน</span>' : ''}
           </div>
-          <div style="font-size:0.8rem;color:var(--text-muted)">${ins.tp?.label || INSPECTION_TYPES[ins.type]?.label} · ลูกค้า: ${escHtml(ins.customerName)} · ช่าง: ${escHtml(ins.techName)} · ${formatDate(ins.date)} · ${(Number(ins.mileage) || 0).toLocaleString()} กม.</div>
+          <div style="font-size:0.8rem;color:var(--text-muted)">${[INSPECTION_TYPES[ins.type]?.label, ins.customerName && `ลูกค้า: ${escHtml(ins.customerName)}`, ins.techName && `ช่าง: ${escHtml(ins.techName)}`, formatDate(ins.date)].filter(Boolean).join(' · ')} · ${(Number(ins.mileage) || 0).toLocaleString()} กม.</div>
           <!-- Progress -->
           <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
             <div style="flex:1;height:5px;background:var(--surface-2);border-radius:3px;overflow:hidden">
@@ -192,7 +192,7 @@ export default async function VehicleInspectionPage(container) {
             <span style="font-size:0.75rem;color:var(--text-muted)">${checked}/${total} รายการ${failed ? ` · <span style="color:var(--danger)">ไม่ผ่าน ${failed}</span>` : ''}</span>
           </div>
         </div>
-        <div style="display:flex;gap:6px;flex-shrink:0;margin-left:12px">
+        <div style="display:flex;gap:6px;flex-shrink:0">
           ${ins.status === 'pending' ? `<button class="btn btn-sm btn-primary start-ins-btn" data-id="${ins.id}">▶ เริ่มตรวจ</button>` : ''}
           <button class="btn btn-sm btn-secondary open-ins-btn" data-id="${ins.id}">${ins.status === 'inprog' ? '📝 ตรวจต่อ' : '🔍 ดูรายการตรวจ'}</button>
           ${ins.status === 'pending' ? delBtn(ins.id) : ''}
