@@ -1038,9 +1038,6 @@ export const PAGE_COLLECTIONS = {
   "custom_order_docs",
   "custom_orders"
  ],
- "/hr/meetings": [
-  "team_meetings"
- ],
  "/analytics/funnel": [
   "bookings",
   "customers",
@@ -1358,6 +1355,7 @@ export const PAGE_COLLECTIONS = {
   "surveyor_appointments"
  ],
  "/finance/deposit": [
+  "bookings",
   "deposits"
  ],
  "/finance/breakeven": [
@@ -1497,7 +1495,8 @@ export const PAGE_COLLECTIONS = {
  "/comms/meetings": [
   "meeting_minutes",
   "staff",
-  "tasks"
+  "tasks",
+  "team_meetings"
  ],
  "/insurance/policy": [
   "customers",

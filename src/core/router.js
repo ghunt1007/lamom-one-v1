@@ -342,7 +342,6 @@ const routes = {
   '/dms/accessories': () => import('../pages/dms/AccessoryShop.js'),
   '/dms/custom-orders': () => import('../pages/dms/CustomOrder.js'),
   // HR extras
-  '/hr/meetings': () => import('../pages/hr/TeamMeeting.js'),
   // Analytics extras
   '/analytics/funnel': () => import('../pages/analytics/ConversionFunnel.js'),
   // Service extras
@@ -613,7 +612,7 @@ export function refreshPage() {
 }
 
 // (v1.0.3269) หน้าที่ถูกรวมแล้ว → พาไปที่อยู่ใหม่ (ชื่อหัวจอ เมนู และแท็บจะถูกต้อง ลิงก์เก่ายังใช้ได้) · ใส่เฉพาะคู่ที่อยู่หมวดสิทธิ์เดียวกัน
-export const MERGED_ROUTES = { '/b2b': '/b2b/partners', '/marketing/leads': '/marketing/campaigns', '/marketing/roi': '/marketing/lead-sources', '/comms/inbox': '/marketing/channels', '/finance/vendor': '/dms/suppliers', '/hr/expense-ocr': '/hr/expense', '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt', '/hr/performance-review': '/hr/performance', '/hr/kpi': '/hr/performance', '/finance/payment': '/finance/cashier', '/dms/model-config': '/dms/pricelist', '/finance/receipt-auto': '/finance/cashier', '/comms/escalation': '/crm/command', '/settings/sms-otp': '/settings/security', '/settings/api-keys': '/integrations/settings', '/integrations/webhooks': '/integrations/settings' }
+export const MERGED_ROUTES = { '/hr/meetings': '/comms/meetings', '/b2b': '/b2b/partners', '/marketing/leads': '/marketing/campaigns', '/marketing/roi': '/marketing/lead-sources', '/comms/inbox': '/marketing/channels', '/finance/vendor': '/dms/suppliers', '/hr/expense-ocr': '/hr/expense', '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt', '/hr/performance-review': '/hr/performance', '/hr/kpi': '/hr/performance', '/finance/payment': '/finance/cashier', '/dms/model-config': '/dms/pricelist', '/finance/receipt-auto': '/finance/cashier', '/comms/escalation': '/crm/command', '/settings/sms-otp': '/settings/security', '/settings/api-keys': '/integrations/settings', '/integrations/webhooks': '/integrations/settings' }
 
 let lastRenderedPath = null
 

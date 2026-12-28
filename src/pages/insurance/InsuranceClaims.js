@@ -1,185 +1,49 @@
 /**
- * Insurance Claims — เคลมประกัน
+ * เคลมประกัน
  * Route: /insurance/claims
+ * (v1.0.3294) แก้และลบได้ มีวันนัดหมายครั้งต่อไป เลขเคลมของบริษัทประกัน (เดิมแก้อะไรไม่ได้ และโชว์รหัสภายในแทนเลขเคลม)
  */
-import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
-import { openModal } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { recordBook } from '../../utils/recordBook.js'
+import { openRecord, setTo } from '../../utils/recordForm.js'
+import { formatCurrency, formatDate, todayBangkok, daysFromToday } from '../../utils/format.js'
 import { escHtml } from '../../utils/escape.js'
-import { kpi } from '../../utils/kpiCard.js'
-import { addDaysBangkok as addDays } from '../../utils/format.js'
 
-const CLAIM_STATUS = {
-  reported:  { label: 'แจ้งเคลม', color: 'secondary', icon: '📋' },
-  surveying: { label: 'สำรวจภัย', color: 'primary', icon: '🔍' },
-  approved:  { label: 'อนุมัติ', color: 'success', icon: '✅' },
-  repairing: { label: 'กำลังซ่อม', color: 'warning', icon: '🔧' },
-  completed: { label: 'เสร็จสิ้น', color: 'success', icon: '🏁' },
-  rejected:  { label: 'ปฏิเสธ', color: 'danger', icon: '❌' },
+const ST = { reported: ['แจ้งเคลมแล้ว', 'secondary'], surveying: ['สำรวจภัย', 'primary'], approved: ['อนุมัติแล้ว', 'success'], repairing: ['กำลังซ่อม', 'warning'], completed: ['เสร็จแล้ว', 'success'], rejected: ['ไม่อนุมัติ', 'danger'] }
+const LABEL = Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v[0]]))
+const TYPES = { collision: '🚗 ชนกับรถ', object: '🚧 ชนสิ่งของ', theft: '🔒 สูญหาย', flood: '🌊 น้ำท่วม', glass: '🪟 กระจกแตก', other: '📌 อื่นๆ' }
+const INSURERS = ['วิริยะประกันภัย', 'กรุงเทพประกันภัย', 'ทิพยประกันภัย', 'เมืองไทยประกันภัย', 'ธนชาตประกันภัย']
+const closed = c => ['completed', 'rejected'].includes(c.status)
+const real = v => v && v !== '—' && v !== '-' ? v : ''
+
+const approve = (c, reload) => openRecord({
+  icon: '✅', editText: 'บริษัทประกันอนุมัติแล้ว', col: 'insurance_claims', step: true,
+  fields: [{ key: 'approved', label: 'วงเงินที่อนุมัติ (บาท)', type: 'number', required: true }],
+  formValue: r => ({ approved: r.approved || r.estimate || null }), toSave: row => ({ ...row, status: 'approved' }),
+}, c, { reload })
+
+export default function InsuranceClaimsPage(container) {
+  const today = todayBangkok()
+  return recordBook(container, {
+    title: 'เคลมประกัน', sub: 'ติดตามเคลมของลูกค้าจนซ่อมเสร็จ', icon: '🛡️', addText: 'แจ้งเคลม', col: 'insurance_claims', sort: ['reported', 'desc'], empty: 'ยังไม่มีเคลมประกัน',
+    fields: [
+      { key: 'customer', label: 'ชื่อลูกค้า', required: true }, { key: 'phone', label: 'เบอร์โทร', type: 'tel' }, { key: 'plate', label: 'ทะเบียนรถ' }, { key: 'model', label: 'รุ่นรถ' },
+      { key: 'type', label: 'เหตุที่เคลม', type: 'select', options: TYPES, required: true }, { key: 'insurer', label: 'บริษัทประกัน', suggest: INSURERS }, { key: 'claimNo', label: 'เลขที่เคลม' }, { key: 'reported', label: 'วันที่แจ้ง', type: 'date', required: true },
+      { key: 'estimate', label: 'ประเมินค่าซ่อม (บาท)', type: 'number' }, { key: 'approved', label: 'วงเงินที่อนุมัติ (บาท)', type: 'number' }, { key: 'nextDate', label: 'ตามเรื่องอีกครั้ง', type: 'date' }, { key: 'status', label: 'สถานะ', type: 'select', options: LABEL, required: true },
+      { key: 'note', label: 'รายละเอียด', type: 'textarea' },
+    ],
+    defaults: () => ({ reported: today, type: 'collision', status: 'reported' }),
+    formValue: r => ({ ...r, plate: real(r.plate), model: real(r.model), insurer: real(r.insurer), approved: r.approved || null, estimate: r.estimate || null }),
+    toSave: row => ({ ...row, estimate: row.estimate ?? 0, approved: row.approved ?? 0 }),
+    groups: { key: 'status', labels: LABEL },
+    kpis: rows => { const live = rows.filter(c => !closed(c)), late = live.filter(c => c.nextDate && c.nextDate < today); return [['กำลังดำเนินการ', live.length + ' เรื่อง', live.length ? 'warning' : 'success'], ['เลยวันตามเรื่อง', late.length + ' เรื่อง', late.length ? 'danger' : 'success'], ['วงเงินที่อนุมัติ', formatCurrency(rows.filter(c => c.status !== 'rejected').reduce((s, c) => s + (+c.approved || 0), 0)), 'success'], ['ทั้งหมด', rows.length + ' เรื่อง', 'primary']] },
+    card: c => ({ title: c.customer || '-', badge: ST[c.status] || ['-', 'secondary'], lines: [
+      [real(c.plate), real(c.model), TYPES[c.type]].filter(Boolean).map(escHtml).join(' · '), [real(c.insurer), c.claimNo && `เลขเคลม ${c.claimNo}`].filter(Boolean).map(escHtml).join(' · '),
+      c.approved > 0 ? `อนุมัติ ${formatCurrency(c.approved)}` : c.estimate > 0 ? `ประเมิน ${formatCurrency(c.estimate)}` : '',
+      `แจ้ง ${formatDate(c.reported)}${closed(c) || !c.reported ? '' : ` · ผ่านมา ${Math.max(0, -daysFromToday(c.reported))} วัน`}`,
+      !closed(c) && c.nextDate && `<span style="color:var(--${c.nextDate < today ? 'danger' : 'text-muted'})">ตามเรื่อง ${formatDate(c.nextDate)}</span>`, c.note && escHtml(c.note)] }),
+    actions: (c, reload) => {
+      const go = (status, label) => setTo('insurance_claims', c, label, { status }, reload), no = go('rejected', 'ประกันไม่อนุมัติ')
+      return { reported: [go('surveying', '🔍 เริ่มสำรวจภัย'), no], surveying: [{ label: '✅ อนุมัติแล้ว', run: () => approve(c, reload) }, no], approved: [go('repairing', '🔧 เริ่มซ่อม')], repairing: [go('completed', '🏁 ซ่อมเสร็จแล้ว')] }[c.status] || []
+    },
+  })
 }
-
-const CLAIM_TYPES = {
-  collision: { label: 'ชนกับรถ', icon: '🚗' },
-  object:    { label: 'ชนสิ่งของ', icon: '🚧' },
-  theft:     { label: 'สูญหาย/โจรกรรม', icon: '🔒' },
-  flood:     { label: 'น้ำท่วม', icon: '🌊' },
-  glass:     { label: 'กระจกแตก', icon: '🪟' },
-  other:     { label: 'อื่นๆ', icon: '📌' },
-}
-
-const NEXT_STATUS = { reported: 'surveying', surveying: 'approved', approved: 'repairing', repairing: 'completed' }
-
-export default async function InsuranceClaimsPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
-
-  let claims = []
-  let statusFilter = 'all'
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try { claims = await listDocs('insurance_claims', [], 'reported', 'desc', 300) } catch (e) { claims = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
-  }
-
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const list = claims.filter(c => statusFilter === 'all' || c.status === statusFilter)
-    const active = claims.filter(c => !['completed','rejected'].includes(c.status)).length
-    const totalApproved = claims.reduce((a, c) => a + c.approved, 0)
-    const approvalRate = Math.round(claims.filter(c => c.approved > 0).length / claims.filter(c => c.status !== 'reported' && c.status !== 'surveying').length * 100) || 0
-
-    container.innerHTML = `
-      <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🛡 Insurance Claims</div>
-            <div class="page-subtitle">เคลมประกัน — ติดตามทุกขั้นตอน</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="add-claim-btn">+ แจ้งเคลม</button>
-          </div>
-        </div>
-        </section>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('📋 เคลมทั้งหมด', claims.length, 'primary')}
-          ${kpi('🔄 กำลังดำเนินการ', active, active > 0 ? 'warning' : 'secondary')}
-          ${kpi('💰 อนุมัติรวม', formatCurrency(totalApproved), 'success')}
-          ${kpi('📊 อัตราอนุมัติ', approvalRate + '%', approvalRate >= 80 ? 'success' : 'warning')}
-        </div>
-
-        <!-- Status filter -->
-        <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
-          <button class="btn btn-xs ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
-          ${Object.entries(CLAIM_STATUS).map(([k,v]) => `<button class="btn btn-xs ${statusFilter===k?'btn-'+v.color:'btn-secondary'} sf-btn" data-s="${k}">${v.icon} ${v.label}</button>`).join('')}
-        </div>
-
-        <!-- Claims list -->
-        <div style="display:flex;flex-direction:column;gap:10px">
-          ${list.map(c => {
-            const cs = CLAIM_STATUS[c.status]
-            const ct = CLAIM_TYPES[c.type]
-            const next = NEXT_STATUS[c.status]
-            return `<div class="card" style="padding:13px 14px;--tone:var(--${cs?.color ?? 'secondary'})">
-              <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
-                <div>
-                  <div style="font-weight:700;font-size:0.88rem">${escHtml(c.id)} — ${escHtml(c.customer)}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(c.plate)} · ${escHtml(c.model)} · ${ct?.icon ?? ''} ${ct?.label ?? '-'}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">🏢 ${escHtml(c.insurer)} · แจ้ง ${formatDate(c.reported)}</div>
-                </div>
-                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${cs?.color ?? 'secondary'}" style="font-size:0.63rem">${cs?.icon ?? ''} ${cs?.label ?? '-'}</span>
-                  ${c.estimate > 0 ? `<div style="font-size:0.72rem;color:var(--text-muted)">ประเมิน ${formatCurrency(c.estimate)}</div>` : ''}
-                  ${c.approved > 0 ? `<div style="font-size:0.8rem;font-weight:700;color:var(--success)">อนุมัติ ${formatCurrency(c.approved)}</div>` : ''}
-                </div>
-              </div>
-              ${c.note ? `<div style="font-size:0.73rem;color:var(--text-muted);font-style:italic;margin-bottom:8px">📌 ${escHtml(c.note)}</div>` : ''}
-              <div style="display:flex;gap:6px">
-                ${next ? `<button class="btn btn-xs btn-${CLAIM_STATUS[next]?.color ?? 'secondary'} next-btn" data-id="${c.id}">${CLAIM_STATUS[next]?.icon ?? ''} → ${CLAIM_STATUS[next]?.label ?? '-'}</button>` : ''}
-                ${['reported','surveying'].includes(c.status) ? `<button class="btn btn-xs btn-danger reject-btn" data-id="${c.id}">❌ ปฏิเสธ</button>` : ''}
-              </div>
-            </div>`
-          }).join('')}
-          ${!list.length ? `<div class="empty-state"><div class="empty-icon">🛡</div><div class="empty-title">ไม่มีเคลมประกัน</div></div>` : ''}
-        </div>
-      </div>
-    `
-
-    container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
-    container.querySelectorAll('.next-btn').forEach(b => b.addEventListener('click', () => {
-      const c = claims.find(x => x.id === b.dataset.id)
-      if (!c) return
-      const next = NEXT_STATUS[c.status]
-      if (next === 'approved' && c.approved === 0) {
-        openModal({
-          title: '✅ อนุมัติเคลม ' + c.id,
-          size: 'sm',
-          body: `<div class="input-group"><label class="input-label">วงเงินอนุมัติ (บาท)</label><input class="input" type="number" id="clm-approved" value="${__escA(c.estimate)}"></div>`,
-          async onConfirm() {
-            const approved = parseInt(document.getElementById('clm-approved')?.value) || c.estimate
-            try {
-              await updateDocData('insurance_claims', c.id, { approved, status: 'approved' })
-              showToast('✅ อนุมัติเคลมแล้ว', 'success'); await loadData()
-            } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
-          }
-        })
-      } else {
-        updateDocData('insurance_claims', c.id, { status: next }).then(() => {
-          showToast(`${CLAIM_STATUS[next]?.icon ?? ''} เปลี่ยนสถานะแล้ว`, 'success'); loadData()
-        }).catch(() => showToast('บันทึกไม่สำเร็จ', 'error'))
-      }
-    }))
-    container.querySelectorAll('.reject-btn').forEach(b => b.addEventListener('click', async () => {
-      try {
-        await updateDocData('insurance_claims', b.dataset.id, { status: 'rejected' })
-        showToast('❌ ปฏิเสธเคลมแล้ว', 'secondary'); await loadData()
-      } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
-    document.getElementById('add-claim-btn')?.addEventListener('click', openAddForm)
-  }
-
-  function openAddForm() {
-    openModal({
-      title: '+ แจ้งเคลมใหม่',
-      size: 'md',
-      body: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-        <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="cl-name"></div>
-        <div class="input-group"><label class="input-label">ทะเบียนรถ</label><input class="input" id="cl-plate" placeholder="1กข-1234"></div>
-        <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="cl-model"></div>
-        <div class="input-group"><label class="input-label">ประเภทเหตุ</label>
-          <select class="input" id="cl-type">${Object.entries(CLAIM_TYPES).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
-        </div>
-        <div class="input-group"><label class="input-label">บริษัทประกัน</label>
-          <select class="input" id="cl-insurer"><option>วิริยะประกันภัย</option><option>กรุงเทพประกันภัย</option><option>ทิพยประกันภัย</option><option>เมืองไทยประกันภัย</option></select>
-        </div>
-        <div class="input-group"><label class="input-label">ประเมินเบื้องต้น (บาท)</label><input class="input" type="number" id="cl-estimate" value="0"></div>
-        <div class="input-group" style="grid-column:1/-1"><label class="input-label">รายละเอียดเหตุการณ์</label><input class="input" id="cl-note"></div>
-      </div>`,
-      async onConfirm() {
-        const name = document.getElementById('cl-name')?.value?.trim()
-        if (!name) { showToast('❗ กรุณากรอกชื่อลูกค้า', 'error'); return false }
-        try {
-          await createDoc('insurance_claims', {
-            customer: name, plate: document.getElementById('cl-plate')?.value||'—', model: document.getElementById('cl-model')?.value||'—',
-            type: document.getElementById('cl-type')?.value||'other', insurer: document.getElementById('cl-insurer')?.value||'—',
-            status: 'reported', estimate: parseInt(document.getElementById('cl-estimate')?.value)||0, approved: 0,
-            reported: addDays(0), note: document.getElementById('cl-note')?.value||'',
-          })
-          showToast('✅ แจ้งเคลมแล้ว', 'success'); await loadData()
-        } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
-      }
-    })
-  }
-
-  await loadData()
-}
-

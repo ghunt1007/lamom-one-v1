@@ -7,7 +7,7 @@ import { exportToExcel } from './importExport.js'
 import { renderKeepFocus } from './keepFocus.js'
 import { kpi } from './kpiCard.js'
 
-/** cfg = ของ recordForm บวก { title, sub, icon, addText, col, sort, scoped, fields[], defaults, card(row) → { title, badge:[label,color], lines:[html] }, kpis(rows) → [[label, value, color]], groups: { key, all, labels }, excel(row), empty, load() แทนการอ่าน col เอง, prepare(rows) เติมข้อมูลจากที่อื่นก่อนวาด, openNew() = true เปิดฟอร์มเพิ่มให้เลย (มาจากปุ่มหน้าอื่น) } */
+/** cfg = ของ recordForm บวก { title, sub, icon, addText, col, sort, scoped, fields[], defaults, card(row) → { title, badge:[label,color], lines:[html] }, kpis(rows) → [[label, value, color]], groups: { key, all, labels }, excel(row), empty, load() แทนการอ่าน col เอง, prepare(rows) เติมข้อมูลจากที่อื่นก่อนวาด, openNew() = true เปิดฟอร์มเพิ่มให้เลย (มาจากปุ่มหน้าอื่น), tap(row) = true ถ้าพาไปที่อื่นแทนการเปิดฟอร์ม } */
 export async function recordBook(container, cfg) {
   const myGen = container.__routerGen
   let rows = [], q = '', group = 'all'
@@ -39,7 +39,7 @@ export async function recordBook(container, cfg) {
     container.querySelector('#rb-xls')?.addEventListener('click', () => exportToExcel(list.map(cfg.excel || (r => Object.fromEntries(cfg.fields.map(f => [f.label, f.options?.[r[f.key]] || (Array.isArray(r[f.key]) ? r[f.key].join(', ') : r[f.key]) || ''])))), cfg.col))
     container.querySelector('#rb-q')?.addEventListener('input', e => { q = e.target.value; render() })
     container.querySelectorAll('.rb-g').forEach(b => b.addEventListener('click', () => { group = b.dataset.g; render() }))
-    container.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => form(rows.find(r => r.id === b.dataset.id))))
+    container.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { const r = rows.find(x => x.id === b.dataset.id); if (!cfg.tap?.(r)) form(r) }))
   }
 
   const form = r => openRecord(cfg, r || null, { rows, reload: load })

@@ -12,6 +12,7 @@ import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 const LEVELS = {
   verbal:  { label: 'ตักเตือนวาจา', color: 'var(--text-muted)', score: 1 },
@@ -19,6 +20,14 @@ const LEVELS = {
   written2:{ label: 'ใบเตือนครั้งที่ 2', color: 'var(--warning)', score: 3 },
   final:   { label: 'ใบเตือนสุดท้าย', color: 'var(--danger)', score: 4 },
   suspend: { label: 'พักงาน', color: 'var(--danger)', score: 5 },
+}
+// (v1.0.3294) พิมพ์ผิดแก้หรือลบได้จนกว่าพนักงานจะลงนาม (ลงนามแล้วเป็นหลักฐาน ห้ามแก้)
+const FORM = {
+  icon: '⚠️', col: 'disciplinary_records', nameOf: r => `ใบเตือน ${r.staff || ''}`,
+  fields: [
+    { key: 'staff', label: 'ชื่อพนักงาน', required: true }, { key: 'dept', label: 'แผนก' }, { key: 'level', label: 'ระดับ', type: 'select', options: Object.fromEntries(Object.entries(LEVELS).map(([k, v]) => [k, v.label])), required: true },
+    { key: 'date', label: 'วันที่', type: 'date', required: true }, { key: 'by', label: 'ผู้ออก' }, { key: 'reason', label: 'สาเหตุ', type: 'textarea', required: true },
+  ],
 }
 // เอกสารเก่า/พิมพ์ผิดบางฉบับอาจไม่มี level ที่ตรงกับ LEVELS เลย — ใช้ fallback นี้กัน LEVELS[r.level] undefined
 // แล้วโค้ดพัง (เดิม r.level ผิด/ว่างจะทำให้ .score พังทั้งหน้าเพราะ TypeError)
@@ -109,7 +118,7 @@ export default async function DisciplinaryRecordsPage(container) {
                   <td style="text-align:center;font-size:0.74rem" data-l="วันที่">${formatDate(r.date)}${(() => { const u = warningUntil(r); if (!u) return ''; const live = u >= todayBangkok(); return `<div style="font-size:0.66rem;color:var(--${live ? 'warning' : 'text-muted'})">${live ? 'มีผลถึง' : 'หมดผลแล้ว'} ${formatDate(u)}</div>` })()}</td>
                   <td style="text-align:center" data-l="รับทราบ">${r.ack
                     ? '<span style="color:var(--success);font-size:0.74rem">✓ แล้ว</span>'
-                    : `<button class="btn btn-xs btn-secondary ack-btn" data-id="${r.id}">ให้ลงนาม</button>`}${!warningUntil(r) ? '' : ` <button class="btn btn-xs btn-ghost pr-btn" data-id="${r.id}" title="พิมพ์หนังสือเตือน" aria-label="พิมพ์หนังสือเตือน">🖨</button>`}</td>
+                    : `<button class="btn btn-xs btn-secondary ack-btn" data-id="${r.id}">ให้ลงนาม</button> ${editBtn(r.id)}`}${!warningUntil(r) ? '' : ` <button class="btn btn-xs btn-ghost pr-btn" data-id="${r.id}" title="พิมพ์หนังสือเตือน" aria-label="พิมพ์หนังสือเตือน">🖨</button>`}</td>
                 </tr>`).join('')}
               ${!records.length ? `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-muted)">ไม่มีบันทึก</td></tr>` : ''}
             </tbody>
@@ -119,6 +128,7 @@ export default async function DisciplinaryRecordsPage(container) {
       </div>
     `
 
+    bindEdit(container, FORM, records, loadData)
     container.querySelectorAll('.ack-btn').forEach(b => b.addEventListener('click', async () => {
       try {
         await updateDocData('disciplinary_records', b.dataset.id, { ack: true })

@@ -5,6 +5,8 @@
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
+import { dueText } from '../../utils/officeDates.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -19,6 +21,16 @@ const BID_STATUS = {
 }
 
 const DOC_CHECKLIST = ['หนังสือรับรองบริษัท', 'งบการเงิน 3 ปี', 'ผลงานที่ผ่านมา', 'หนังสือค้ำประกัน (Bid Bond)', 'สเปครถ + ใบเสนอราคา', 'ลงทะเบียน e-GP']
+
+// (v1.0.3294) แก้ชื่อโครงการ งบ วันปิดรับ ราคาที่เสนอ หรือลบได้ (เดิมหน่วยงานเลื่อนวันแล้วแก้ไม่ได้)
+const FORM = {
+  icon: '🏛️', col: 'gov_bids', nameOf: b => b.project || 'งานประมูล',
+  fields: [
+    { key: 'project', label: 'ชื่อโครงการ', required: true, wide: true }, { key: 'budget', label: 'งบประมาณ (บาท)', type: 'number' }, { key: 'deadline', label: 'วันปิดรับ', type: 'date', required: true }, { key: 'ourBid', label: 'ราคาที่เราเสนอ (บาท)', type: 'number' },
+    { key: 'status', label: 'สถานะ', type: 'select', options: Object.fromEntries(Object.entries(BID_STATUS).map(([k, v]) => [k, v.label])), required: true }, { key: 'note', label: 'หมายเหตุ', type: 'textarea' },
+  ],
+  formValue: b => ({ ...b, ourBid: b.ourBid || null }), toSave: row => ({ ...row, budget: row.budget ?? 0, ourBid: row.ourBid ?? 0 }),
+}
 
 export default async function GovBiddingPage(container) {
   const myGen = container.__routerGen
@@ -76,7 +88,7 @@ export default async function GovBiddingPage(container) {
         <div style="display:flex;flex-direction:column;gap:10px">
           ${list.map(b => {
             const bs = BID_STATUS[b.status]
-            const docsDone = b.docs.filter(Boolean).length
+            const docsDone = (b.docs || []).filter(Boolean).length
             const daysLeft = Math.ceil((new Date(b.deadline) - new Date()) / 86400000)
             const isUrgent = ['watching','preparing'].includes(b.status) && daysLeft <= 14
             return `<div class="card" style="padding:14px;--tone:var(--${bs?.color ?? 'secondary'})">
@@ -84,9 +96,9 @@ export default async function GovBiddingPage(container) {
                 <div>
                   <div style="font-weight:700;font-size:0.87rem">${escHtml(b.project)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">
-                    💰 งบประมาณ ${formatCurrency(b.budget)}${b.ourBid > 0 ? ' · เสนอ ' + formatCurrency(b.ourBid) + ' (' + Math.round((1 - b.ourBid/b.budget)*100) + '% ต่ำกว่างบ)' : ''}
+                    💰 งบประมาณ ${formatCurrency(b.budget)}${b.ourBid > 0 ? ' · เสนอ ' + formatCurrency(b.ourBid) + ' (' + (b.budget > 0 ? Math.round((1 - b.ourBid/b.budget)*100) + '% ต่ำกว่างบ' : 'ยังไม่ใส่งบ') + ')' : ''}
                   </div>
-                  <div style="font-size:0.72rem;color:var(--${isUrgent?'danger':'text-muted'})">⏰ ปิดรับ ${formatDate(b.deadline)}${isUrgent ? ` (เหลือ ${daysLeft} วัน!)` : ''}</div>
+                  <div style="font-size:0.72rem;color:var(--${isUrgent?'danger':'text-muted'})">⏰ ปิดรับ ${formatDate(b.deadline)}${isUrgent ? ` (${dueText(b.deadline)})` : ''}</div>
                   ${b.note ? `<div style="font-size:0.72rem;color:var(--warning);font-style:italic">📌 ${escHtml(b.note)}</div>` : ''}
                 </div>
                 <span class="badge badge-${bs?.color ?? 'secondary'}" style="font-size:0.63rem;white-space:nowrap">${bs?.icon ?? ''} ${bs?.label ?? '-'}</span>
@@ -97,8 +109,8 @@ export default async function GovBiddingPage(container) {
                   <div style="display:flex;flex-wrap:wrap;gap:5px">
                     ${DOC_CHECKLIST.map((d, i) => `
                       <label style="display:flex;align-items:center;gap:4px;font-size:0.66rem;cursor:pointer;background:var(--surface-2);padding:3px 8px;border-radius:10px">
-                        <input type="checkbox" class="doc-check" data-id="${b.id}" data-i="${i}" ${b.docs[i]?'checked':''} style="accent-color:var(--success)">
-                        <span style="${b.docs[i]?'color:var(--success)':''}">${d}</span>
+                        <input type="checkbox" class="doc-check" data-id="${b.id}" data-i="${i}" ${b.docs?.[i]?'checked':''} style="accent-color:var(--success)">
+                        <span style="${b.docs?.[i]?'color:var(--success)':''}">${d}</span>
                       </label>
                     `).join('')}
                   </div>
@@ -110,6 +122,7 @@ export default async function GovBiddingPage(container) {
                 ${b.status === 'submitted' ? `
                   <button class="btn btn-xs btn-success won-btn" data-id="${b.id}">🏆 ชนะ</button>
                   <button class="btn btn-xs btn-danger lost-btn" data-id="${b.id}">😔 ไม่ชนะ</button>` : ''}
+                ${editBtn(b.id)}
               </div>
             </div>`
           }).join('')}
@@ -118,10 +131,11 @@ export default async function GovBiddingPage(container) {
     `
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
+    bindEdit(container, FORM, bids, loadData)
     container.querySelectorAll('.doc-check').forEach(cb => cb.addEventListener('change', async () => {
       const b = bids.find(x => x.id === cb.dataset.id)
       if (!b) return
-      const docs = [...b.docs]
+      const docs = [...(b.docs || [])]
       docs[parseInt(cb.dataset.i)] = cb.checked
       try {
         await updateDocData('gov_bids', b.id, { docs })
@@ -141,11 +155,12 @@ export default async function GovBiddingPage(container) {
       if (x) openModal({
         title: '📤 บันทึกการยื่นประมูล',
         size: 'sm',
-        body: `<div class="input-group"><label class="input-label">ราคาที่เสนอ (บาท) — งบ ${formatCurrency(x.budget)}</label><input class="input" type="number" id="gb-bid" value="${Math.round(x.budget * 0.95)}"></div>
+        body: `<div class="input-group"><label class="input-label">ราคาที่เสนอ (บาท) — งบ ${formatCurrency(x.budget)}</label><input class="input" type="number" id="gb-bid" value="${x.ourBid || ''}"></div>
           <div style="margin-top:8px;font-size:0.72rem;color:var(--warning)">⚠️ ปุ่มนี้บันทึกสถานะในระบบภายในเท่านั้น — เจ้าหน้าที่ต้องยื่นเอกสาร/ยื่นราคาผ่านระบบ e-GP จริงด้วยตนเอง ระบบนี้ไม่ได้เชื่อมต่อ e-GP</div>`,
         confirmText: '📤 บันทึก',
         async onConfirm() {
           const ourBid = parseInt(document.getElementById('gb-bid')?.value) || 0
+          if (!(ourBid > 0)) { showToast('❗ ใส่ราคาที่เสนอ', 'error'); return false }
           try {
             await updateDocData('gov_bids', x.id, { ourBid, status: 'submitted', note: 'รอประกาศผล' })
             showToast('📝 บันทึกในระบบแล้ว — ต้องยื่นประมูลผ่านระบบ e-GP จริงด้วยตนเอง', 'success')

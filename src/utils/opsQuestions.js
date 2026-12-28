@@ -1781,8 +1781,8 @@ export function workdaysAnswer(holidays, { today }) {
     ...all.slice(0, 6).map(h => `🏖 ${dm(String(h.date))} ${h.name || 'วันหยุด'}${part(h) ? ` (โชว์รูมเปิด${h.departments?.length ? ` หยุดเฉพาะ ${h.departments.join(', ')}` : ''})` : ''}`),
     '💡 พิมพ์ "ต้องขายอีกกี่คันถึงเป้า" ดูว่าต้องส่งวันละกี่คัน'].join('\n') }
 }
-// ประชุมมี 2 ที่: ปฏิทินงาน (type meeting) และหน้าประชุมทีม (team_meetings)
-export const allMeetings = (events = [], team = []) => [...(events || []), ...(team || []).filter(t => t && !t.done).map(t => ({ ...t, type: 'meeting' }))]
+// ประชุมมาจากปฏิทินงาน (type meeting) หน้าบันทึกประชุม (meeting_minutes) และหน้าประชุมทีมเดิม (team_meetings)
+export const allMeetings = (events = [], team = [], minutes = []) => [...(events || []), ...[...(team || []), ...(minutes || [])].filter(t => t && !t.done && t.status !== 'completed').map(t => ({ ...t, type: 'meeting' }))]
 export function meetingAsk(q) {
   const s = String(q || '').replace(/\s+/g, '').replace(/[?？]+$|(?:ครับ|คะ|ค่ะ)$/g, '')
   const day = /พรุ่งนี้/.test(s) ? 'tomorrow' : /วันนี้/.test(s) ? 'today' : ''

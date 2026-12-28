@@ -1,157 +1,49 @@
 /**
- * Deposit Management — มัดจำ รับ/คืน/ตัดยอด
+ * เงินจองและมัดจำ
  * Route: /finance/deposit
+ * (v1.0.3294) แสดงเงินจองจากใบจองทุกใบให้เอง + มัดจำอื่นที่ไม่มีใบจอง (แก้และลบได้ เก็บเหตุผลที่คืนเงิน)
  */
-import { toMoney } from '../../utils/money.js'
-import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
+import { recordBook } from '../../utils/recordBook.js'
+import { openRecord, setTo } from '../../utils/recordForm.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
-import { openModal } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
-import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
+import { listLive } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
+import { mineRows } from '../../utils/sellerView.js'
+import { bookingDeposits, sumState } from '../../utils/depositRows.js'
 import { escHtml } from '../../utils/escape.js'
 
-const ST = {
-  held:     { label: 'ถือไว้',   color: 'var(--primary)' },
-  applied:  { label: 'ตัดเข้าค่ารถ', color: 'var(--success)' },
-  refunded: { label: 'คืนแล้ว',  color: 'var(--text-muted)' },
+const ST = { held: ['ถืออยู่', 'primary'], refund: ['รอคืนเงิน', 'danger'], applied: ['ตัดเข้าค่ารถแล้ว', 'success'], refunded: ['คืนแล้ว', 'secondary'] }
+const LABEL = Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v[0]]))
+const go = path => import('../../core/router.js').then(m => m.navigate(path))
+
+const refund = (d, reload) => openRecord({
+  icon: '↩️', editText: `คืนมัดจำ ${formatCurrency(d.amount)}`, col: 'deposits', step: true,
+  fields: [{ key: 'refundDate', label: 'วันที่คืนเงิน', type: 'date', required: true }, { key: 'refundReason', label: 'เหตุผล', type: 'textarea', required: true }],
+  formValue: () => ({ refundDate: todayBangkok() }), toSave: row => ({ ...row, status: 'refunded' }),
+}, d, { reload })
+
+async function load() {
+  const [bk, own] = await Promise.all([mineRows(listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 5000), 'salesName').catch(() => []), listLive('deposits', companyScopeFilters(), 'date', 'desc', 1000).catch(() => [])])
+  return [...bookingDeposits(bk), ...own.map(d => ({ ...d, state: d.status || 'held', booking: d.booking === '-' ? '' : d.booking }))].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
 }
 
-export default async function DepositManagementPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
-  let deposits = []
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try { deposits = await listDocs('deposits', companyScopeFilters(), 'date', 'desc', 200) } catch (e) { deposits = [] }
-    loading = false
-    if (container.__routerGen === myGen) render()
-  }
-
-  function render() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const held = deposits.filter(d => d.status === 'held')
-    const heldTotal = held.reduce((s, d) => s + d.amount, 0)
-    const appliedTotal = deposits.filter(d => d.status === 'applied').reduce((s, d) => s + d.amount, 0)
-    const refundTotal = deposits.filter(d => d.status === 'refunded').reduce((s, d) => s + d.amount, 0)
-
-    container.innerHTML = `
-      <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">💵 Deposit Management</div>
-            <div class="page-subtitle">บริหารเงินมัดจำ — รับ / ตัดเข้าค่ารถ / คืนเงิน</div>
-          </div>
-          <div class="page-actions"><button class="btn btn-primary" id="add-btn">+ รับมัดจำ</button></div>
-        </div>
-        </section>
-
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px">
-          ${stat('🔒 มัดจำคงเหลือ', formatCurrency(heldTotal), 'var(--primary)', held.length + ' รายการ')}
-          ${stat('✅ ตัดเข้าค่ารถ', formatCurrency(appliedTotal), 'var(--success)')}
-          ${stat('↩️ คืนเงินแล้ว', formatCurrency(refundTotal), 'var(--text-muted)')}
-        </div>
-
-        <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;min-width:780px">
-            <thead><tr style="border-bottom:2px solid var(--border);font-size:0.72rem;color:var(--text-muted);text-align:left">
-              <th style="padding:10px 12px">เลขที่</th><th>ลูกค้า / รถ</th><th>ใบจอง</th>
-              <th style="text-align:right">จำนวน</th><th style="text-align:center">ช่องทาง</th>
-              <th style="text-align:center">วันที่รับ</th><th style="text-align:center">สถานะ</th><th></th>
-            </tr></thead>
-            <tbody>
-              ${deposits.map(d => `
-                <tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
-                  <td style="padding:9px 12px;font-weight:600">${escHtml(d.id)}</td>
-                  <td>${escHtml(d.customer)}<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(d.model)}</div></td>
-                  <td style="font-size:0.74rem;color:var(--text-muted)">${escHtml(d.booking)}</td>
-                  <td style="text-align:right;font-weight:700">${formatCurrency(d.amount)}</td>
-                  <td style="text-align:center;font-size:0.74rem">${escHtml(d.method)}</td>
-                  <td style="text-align:center;font-size:0.74rem">${formatDate(d.date)}</td>
-                  <td style="text-align:center"><span style="font-size:0.66rem;background:${(ST[d.status] || UNKNOWN_STATUS).color};color:#fff;padding:2px 8px;border-radius:10px">${(ST[d.status] || UNKNOWN_STATUS).label}</span></td>
-                  <td style="text-align:right;padding-right:12px">${d.status==='held'?`
-                    <button class="btn btn-xs btn-secondary apply-btn" data-id="${escHtml(d.id)}">ตัดค่ารถ</button>
-                    <button class="btn btn-xs btn-secondary refund-btn" data-id="${escHtml(d.id)}" style="color:var(--danger)">คืน</button>`:''}</td>
-                </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>
-        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 "ตัดค่ารถ" = นำมัดจำหักจากยอดที่ลูกค้าต้องชำระ · "คืน" = ลูกค้ายกเลิกการจอง</p>
-      </div>
-    `
-
-    container.querySelectorAll('.apply-btn').forEach(b => b.addEventListener('click', () => act(b.dataset.id, 'applied')))
-    container.querySelectorAll('.refund-btn').forEach(b => b.addEventListener('click', () => act(b.dataset.id, 'refunded')))
-    document.getElementById('add-btn')?.addEventListener('click', openAdd)
-  }
-
-  function act(id, status) {
-    const d = deposits.find(x => x.id === id)
-    if (!d) return
-    openModal({
-      title: status === 'applied' ? '✅ ตัดมัดจำเข้าค่ารถ ' + escHtml(d.id) : '↩️ คืนมัดจำ ' + escHtml(d.id),
-      size: 'sm',
-      body: `<div style="font-size:0.84rem">ลูกค้า: <strong>${escHtml(d.customer)}</strong><br>รถ: ${escHtml(d.model)}<br>จำนวน: <strong style="color:var(--primary)">${formatCurrency(d.amount)}</strong></div>
-        ${status === 'refunded' ? `<div class="input-group" style="margin-top:10px"><label class="input-label">เหตุผลการคืน</label><input class="input" id="dp-reason" placeholder="เช่น ลูกค้ายกเลิกจอง"></div>` : ''}`,
-      confirmText: status === 'applied' ? '✅ ยืนยันตัดยอด' : '↩️ ยืนยันคืนเงิน',
-      async onConfirm() {
-        try {
-          await updateDocData('deposits', d.id, { status })
-          showToast(status === 'applied'
-            ? `ตัดมัดจำ ${formatCurrency(d.amount)} เข้าค่ารถ ${d.model} แล้ว`
-            : `บันทึกคืนมัดจำ ${formatCurrency(d.amount)} ให้ ${d.customer} แล้ว`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  function openAdd() {
-    openModal({
-      title: '➕ รับเงินมัดจำ',
-      size: 'sm',
-      body: `<div style="display:grid;gap:10px">
-        <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="dp-cust"></div>
-        <div class="input-group"><label class="input-label">รุ่นรถ *</label><input class="input" id="dp-model"></div>
-        <div style="display:flex;gap:8px">
-          <div class="input-group" style="flex:1"><label class="input-label">จำนวนเงิน *</label><input class="input" type="number" id="dp-amt"></div>
-          <div class="input-group" style="width:120px"><label class="input-label">ช่องทาง</label><select class="input" id="dp-method"><option>โอน</option><option>เงินสด</option><option>บัตรเครดิต</option><option>QR</option></select></div>
-        </div>
-        <div class="input-group"><label class="input-label">เลขที่ใบจอง</label><input class="input" id="dp-bk" placeholder="BK-xxxx"></div>
-      </div>`,
-      confirmText: '💾 รับมัดจำ',
-      async onConfirm() {
-        const customer = document.getElementById('dp-cust').value.trim()
-        const model = document.getElementById('dp-model').value.trim()
-        const amount = toMoney(document.getElementById('dp-amt').value)
-        if (!customer || !model || !amount) { showToast('❗ กรอกข้อมูลที่จำเป็น', 'error'); return false }
-        try {
-          await createDoc('deposits', {
-            customer, model, amount, method: document.getElementById('dp-method').value,
-            // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
-            // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-            date: todayBangkok(), status: 'held',
-            booking: document.getElementById('dp-bk').value.trim() || '-',
-            companyId: myEffectiveCompanyId(),
-          })
-          showToast(`รับมัดจำ ${formatCurrency(amount)} จาก ${customer} แล้ว`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  function stat(label, value, color, sub) {
-    return `<div class="card" style="padding:14px 16px"><div style="font-size:0.72rem;color:var(--text-muted)">${label}</div>
-      <div style="font-size:1.4rem;font-weight:900;color:${color};margin-top:2px">${value}</div>
-      ${sub ? `<div style="font-size:0.66rem;color:var(--text-muted)">${sub}</div>` : ''}</div>`
-  }
-
-  await loadData()
+export default function DepositManagementPage(container) {
+  return recordBook(container, {
+    title: 'เงินจองและมัดจำ', sub: 'เงินจองมาจากใบจองให้เอง เพิ่มเฉพาะมัดจำที่ไม่มีใบจอง', icon: '💵', addText: 'รับมัดจำอื่น', col: 'deposits', scoped: true, load, empty: 'ยังไม่มีเงินจองหรือมัดจำ',
+    fields: [
+      { key: 'customer', label: 'ชื่อลูกค้า', required: true }, { key: 'phone', label: 'เบอร์โทร', type: 'tel' }, { key: 'model', label: 'มัดจำค่าอะไร', required: true, suggest: [] }, { key: 'amount', label: 'จำนวนเงิน (บาท)', type: 'number', required: true },
+      { key: 'method', label: 'ช่องทาง', type: 'select', options: { โอน: 'โอน', เงินสด: 'เงินสด', บัตรเครดิต: 'บัตรเครดิต' }, required: true }, { key: 'date', label: 'วันที่รับ', type: 'date', required: true },
+    ],
+    defaults: () => ({ date: todayBangkok(), method: 'โอน' }), extra: { status: 'held' },
+    tap: r => r.bookingId ? (go(r.state === 'refund' ? '/finance/refund' : `/crm/bookings?id=${r.bookingId}`), true) : false,
+    groups: { key: 'state', labels: LABEL },
+    kpis: rows => {
+      const bk = rows.filter(r => r.bookingId), own = rows.filter(r => !r.bookingId && r.state === 'held')
+      return [['เงินจองที่ร้านถืออยู่', formatCurrency(sumState(bk, 'held', 'refund')), 'primary'], ['ในนั้นรอคืนลูกค้า', formatCurrency(sumState(bk, 'refund')), sumState(bk, 'refund') ? 'danger' : 'success'], ['มัดจำนอกใบจอง', formatCurrency(sumState(own, 'held')), 'warning'], ['ใบจองที่มีเงินจอง', bk.filter(r => r.state === 'held').length + ' ใบ', 'success']]
+    },
+    card: d => ({ title: d.customer || '-', badge: ST[d.state] || ['-', 'secondary'], lines: [`<b style="color:var(--text);font-size:1rem">${formatCurrency(d.amount)}</b>`, [d.model, d.booking && `ใบจอง ${d.booking}`].filter(Boolean).map(escHtml).join(' · '), [d.date && `รับ ${formatDate(d.date)}`, d.method, d.sales].filter(Boolean).map(escHtml).join(' · '), d.refundReason && `คืนเพราะ ${escHtml(d.refundReason)}`] }),
+    excel: d => ({ ลูกค้า: d.customer, รถหรือรายการ: d.model, ใบจอง: d.booking || '', จำนวนเงิน: d.amount, วันที่รับ: d.date, สถานะ: LABEL[d.state] || '', เซลส์: d.sales || '' }),
+    keep: d => d.state === 'held' ? '' : 'ปิดรายการแล้ว ลบไม่ได้',
+    actions: (d, reload) => d.state === 'held' ? [setTo('deposits', d, '✅ ตัดเข้าค่าใช้จ่ายแล้ว', { status: 'applied' }, reload), { label: '↩️ คืนเงิน', run: () => refund(d, reload) }] : [setTo('deposits', d, 'กลับเป็นถืออยู่', { status: 'held' }, reload)],
+  })
 }
