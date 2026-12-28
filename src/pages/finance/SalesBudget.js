@@ -159,7 +159,7 @@ export default async function SalesBudgetPage(container) {
     const since = `${y - 1}-${t.slice(5, 10)}`
     const shares = {}
     for (const r of rows) {
-      if (!r?.delivered || !r.salesName || String(r.date || '') < since) continue
+      if (!r?.delivered || !r.salesName || String(r.soldDate || r.date || '') < since) continue
       shares[r.salesName] = (shares[r.salesName] || 0) + 1
     }
     if (!Object.keys(shares).length) return null
@@ -172,7 +172,7 @@ export default async function SalesBudgetPage(container) {
   function personTab() {
     const per = {}
     for (const r of rows) {
-      if (!r?.delivered || String(r.date || '').slice(0, 4) !== String(year)) continue
+      if (!r?.delivered || String(r.soldDate || r.date || '').slice(0, 4) !== String(year)) continue // (v1.0.3249) ปีของวันตัดตัวเลข
       const k = r.salesName || 'ไม่ระบุ'
       per[k] = per[k] || { units: 0, revenue: 0 }
       per[k].units++; per[k].revenue += Number(r.salePrice) || 0

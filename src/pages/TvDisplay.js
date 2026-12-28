@@ -10,6 +10,7 @@
  */
 import { listLive, getSalesData, getCommissionData, seedDemoData } from '../core/db.js'
 import { carOf } from '../utils/carLabel.js'
+import { monthBoardCounts } from '../utils/monthBoard.js'
 import { formatCurrency, todayBangkok, toDateStr } from '../utils/format.js'
 import { companyScopeFilters } from '../core/companyScope.js'
 import { escHtml } from '../utils/escape.js'
@@ -312,17 +313,14 @@ export default async function TvDisplayPage(container) {
   function renderBoard2(bookings, thisMonth) {
     const el = overlay.querySelector('#tvd-board2')
     if (!el) return
-    const inMonth = bookings.filter(b => (b.bookingDate || '').startsWith(thisMonth))
-    const delivered = inMonth.filter(b => b.status === 'ส่งมอบแล้ว').length
-    const pendingDelivery = inMonth.filter(b => b.status === 'รอส่งมอบ' || b.status === 'ตัดตัวเลขรอส่งมอบ').length
-    const waitingFinance = inMonth.filter(b => b.status === 'รอผลไฟแนนซ์').length
-    const withdrawn = inMonth.filter(b => b.status === 'ถอนจอง').length
+    // (v1.0.3249) นิยามเดียวกับรายงาน LINE/แดชบอร์ด — เดิมนับเฉพาะใบที่จองเดือนนี้ทั้งหมด (ส่งมอบ/ค้าง/ถอน) ตัวเลขเลยไม่ตรงกับหน้าอื่น
+    const { booked, delivered, pendingDelivery, waitingFinance, withdrawn } = monthBoardCounts(bookings, thisMonth)
     const rows = [
-      { icon: '📝', label: 'ใบจองรวมเดือนนี้', val: inMonth.length, color: '#38bdf8' },
-      { icon: '✅', label: 'ส่งมอบแล้ว', val: delivered, color: '#4ade80' },
+      { icon: '📝', label: 'จองใหม่เดือนนี้', val: booked, color: '#38bdf8' },
+      { icon: '✅', label: 'ส่งมอบเดือนนี้', val: delivered, color: '#4ade80' },
       { icon: '📦', label: 'รอส่งมอบ', val: pendingDelivery, color: '#fbbf24' },
       { icon: '🏦', label: 'รอผลไฟแนนซ์', val: waitingFinance, color: '#818cf8' },
-      { icon: '❌', label: 'ถอนจอง', val: withdrawn, color: '#f87171' },
+      { icon: '❌', label: 'ถอนจองเดือนนี้', val: withdrawn, color: '#f87171' },
     ]
     el.innerHTML = rows.map(r => `
       <div class="tvd-row">
