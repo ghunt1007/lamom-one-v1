@@ -4,7 +4,6 @@
 export const LINKED_VIEWS = [
   [{ path: '/crm/testdrive', label: '📋 รายการ/ผล' }, { path: '/dms/testdrive-schedule', label: '🗓 ตารางเวลา' }],
   [{ path: '/finance/application', label: '🏦 ยื่นไฟแนนซ์' }, { path: '/finance/tracker', label: '📋 ติดตามขั้นตอน' }],
-  [{ path: '/service/recall', label: '🔔 แคมเปญเรียกคืน' }, { path: '/service/recall-tracker', label: '🚗 รถที่ต้องเรียกคืน' }],
   [{ path: '/service/warranty', label: '🛡 การรับประกัน' }, { path: '/service/warranty-claim', label: '📋 เคลมประกัน' }, { path: '/service/warranty-expiry', label: '⏳ ใกล้หมดประกัน' }],
   [{ path: '/finance/payroll', label: '💳 เงินเดือน' }, { path: '/finance/payroll-detail', label: '🧾 สลิปรายคน' }],
   [{ path: '/finance/commission', label: '🏆 ค่าคอม' }, { path: '/finance/commission-rules', label: '⚙️ กฎค่าคอม' }],

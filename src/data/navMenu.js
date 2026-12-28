@@ -128,7 +128,6 @@ export const NAV = [
       { icon: '🏗', label: 'จัดการช่องซ่อม', labelEn: 'Bay Management', path: '/service/bay' },
       { icon: '🔍', label: 'นัดช่างประกัน', labelEn: 'Surveyor Appt', path: '/service/surveyor' },
       { icon: '🗺', label: 'วางแผนระยะทาง EV', labelEn: 'EV Range Planner', path: '/service/ev-range' },
-      { icon: '🔔', label: 'ติดตามรถเรียกคืน', labelEn: 'Recall Tracker', path: '/service/recall-tracker' },
       { icon: '🔄', label: 'เลื่อนนัดอัตโนมัติ (AI)', labelEn: 'Reschedule AI', path: '/service/reschedule-ai' },
       { icon: '🛡', label: 'ประกันใกล้หมด', labelEn: 'Warranty Expiry', path: '/service/warranty-expiry' },
       { icon: '↩️', label: 'คืนอะไหล่', labelEn: 'Parts RMA', path: '/service/parts-rma' },

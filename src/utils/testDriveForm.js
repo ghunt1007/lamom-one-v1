@@ -5,7 +5,9 @@ import { splitInterest, carWanted } from './carWanted.js'
 import { createDoc, listDocs } from '../core/db.js'
 import { getState, showToast } from '../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../core/companyScope.js'
-import { openModal } from './modal.js'
+import { openModal, confirmDialog } from './modal.js'
+import { driveClash } from './testDriveDay.js'
+import { clashWho } from './tradeInOwner.js'
 import { reviveIfLost } from './bookingSync.js'
 import { todayBangkok } from './format.js'
 import { suggestNextDue } from './nextFollowup.js'
@@ -88,8 +90,8 @@ export function openTestDriveForm(c = {}, { hint = '', onSaved } = {}) {
     // กันจองช่วงเวลาซ้อน (เหมือนหน้า Test Drive) — ถ้าเช็คไม่ได้ (ออฟไลน์/ไม่มี index) ก็ให้นัดต่อได้
     try {
       const same = await listDocs('test_drives', [...companyScopeFilters(), ['date', '==', d]], 'date', 'desc', 50)
-      const clash = same.find(x => x.date === d && x.time === tm && !['cancelled', 'no_show'].includes(x.status))
-      if (clash) { showToast(`❗ เวลา ${tm} มีนัดของ ${clash.customerName || 'ลูกค้าอื่น'} อยู่แล้ว ลองเปลี่ยนเวลา`, 'error'); btn.disabled = false; return }
+      const clash = driveClash(same, { date: d, time: tm, model: v('#tdf-model'), staff: v('#tdf-staff') })
+      if (clash && !await confirmDialog({ title: 'เวลานี้มีนัดอยู่แล้ว', message: `${escHtml(clash.t.time)} มีนัดของ ${escHtml(clashWho(clash.t, clash.t.staff === me))} ใช้${clash.same === 'car' ? 'รถรุ่นเดียวกัน' : 'เซลส์คนเดียวกัน'} นัดซ้อนเลยไหม`, confirmText: 'นัดซ้อน' })) { btn.disabled = false; return }
     } catch { /* เช็คไม่ได้ ไม่ขวางการนัด */ }
     try {
       await createDoc('test_drives', {

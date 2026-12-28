@@ -748,8 +748,10 @@ export const PAGE_COLLECTIONS = {
   "content_calendar"
  ],
  "/service/recall": [
+  "bookings",
   "recall_campaign_vehicles",
-  "recall_campaigns"
+  "recall_campaigns",
+  "service_appointments"
  ],
  "/b2b/partners": [
   "b2b_corporate_partners",
@@ -784,7 +786,12 @@ export const PAGE_COLLECTIONS = {
   "customers"
  ],
  "/dms/testdrive-schedule": [
+  "bookings",
+  "customers",
+  "quotations",
+  "sales_programs",
   "staff",
+  "test_drive_records",
   "test_drives"
  ],
  "/finance/expenses": [
@@ -1492,7 +1499,8 @@ export const PAGE_COLLECTIONS = {
  "/service/recall-tracker": [
   "bookings",
   "recall_campaign_vehicles",
-  "recall_campaigns"
+  "recall_campaigns",
+  "service_appointments"
  ],
  "/crm/loyalty-tiers": [
   "job_cards",

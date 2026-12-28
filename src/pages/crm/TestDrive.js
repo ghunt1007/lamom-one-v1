@@ -1,4 +1,5 @@
 import { mineRows } from '../../utils/sellerView.js'
+import { dayRows, driveClash } from '../../utils/testDriveDay.js'
 import { clashWho } from '../../utils/tradeInOwner.js'
 import { tapToOpen } from '../../utils/tapCard.js'
 import { reviveIfLost } from '../../utils/bookingSync.js'
@@ -80,7 +81,8 @@ export default async function TestDrivePage(container) {
   // (v1.0.1957) ใบเสนอราคาของลูกค้าแต่ละคัน (id/เบอร์) — มีใบที่ออกหลังวันขับแล้ว → ปุ่มเปิดใบนั้นแทนทำใหม่
   let quotesOf = () => []
   let filterStatus = new URLSearchParams(window.location.search).get('filter') === 'nores' ? 'nores' : 'all' // (v1.0.1880) ?filter=nores จากศูนย์สั่งการ
-  let viewMode = 'list' // list | calendar
+  const dayView = window.location.pathname === '/dms/testdrive-schedule' // (v1.0.3304) แท็บ "ตารางเวลา" = หน้านี้ มุมมองรายวัน เห็นนัดของทั้งร้าน
+  let day = todayBangkok()
   let loading = true
   let legacyCount = 0
   let migrating = false
@@ -176,6 +178,13 @@ export default async function TestDrivePage(container) {
     // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
     const today = todayBangkok()
     const todayTDs = testdrives.filter(t => t.date === today && ['scheduled','confirmed'].includes(t.status))
+    if (dayView) {
+      container.innerHTML = `<div class="page-content animate-slide fx-page"><section class="fx-hero fx-compact"><div class="page-header">
+        <div><div class="page-title">🗓 ตารางทดลองขับ</div><div class="page-subtitle">นัดของทั้งร้านในแต่ละวัน แตะช่องว่างเพื่อนัดได้เลย</div></div>
+        <div class="page-actions"><button class="btn btn-primary" id="new-td-btn">+ นัดทดลองขับ</button></div></div></section>${dayHtml()}</div>`
+      document.getElementById('new-td-btn').addEventListener('click', () => openNewForm({ date: day }))
+      return bindDay()
+    }
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -213,7 +222,7 @@ export default async function TestDrivePage(container) {
                     <div style="font-weight:600">${escHtml(t.customerName)} · ${escHtml(t.time)}${t.licenseOk === true ? ' <span title="เช็คใบขับขี่แล้ว (AI อ่านจากรูปใบขับขี่)" style="font-size:0.66rem;font-weight:600;color:var(--success)">🪪✓</span>' : t.licenseOk === false ? ' <span title="ใบขับขี่หมดอายุ" style="font-size:0.66rem;font-weight:600;color:var(--danger)">🪪 หมดอายุ</span>' : ''}${t.formSigned ? ' <span title="มีใบขอทดลองขับที่ลูกค้าเซ็นแล้ว (AI อ่านจากรูป)" style="font-size:0.66rem;font-weight:600;color:var(--success)">📝✓</span>' : ''}${t.via === 'line' ? ' <span title="ลงนัดทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}${t.rescheduledVia === 'line' ? ' <span title="เลื่อนนัดทาง LINE" style="font-size:0.66rem;color:var(--text-muted)">↻เลื่อนแล้ว</span>' : ''}</div>
                     <div style="font-size:0.78rem;color:var(--text-muted)">${escHtml(t.model)} · ${escHtml(t.staff)}</div>
                   </div>
-                  <button class="btn btn-primary btn-sm start-td-btn" data-id="${t.id}">▶ เริ่ม</button>
+                  <button class="btn btn-primary btn-sm start-td-btn" data-id="${t.id}">✅ บันทึกผล</button>
                 </div>
               `).join('')}
             </div>
@@ -265,7 +274,7 @@ export default async function TestDrivePage(container) {
       </div>
     `
 
-    document.getElementById('new-td-btn')?.addEventListener('click', openNewForm)
+    document.getElementById('new-td-btn')?.addEventListener('click', () => openNewForm())
     document.getElementById('td-callq')?.addEventListener('click', () => {
       const rows = tdQueue()
       const pseudo = rows.map(({ td, days }) => ({ _pseudo: true, id: td.customerId, name: td.customerName || 'ลูกค้า', phone: td.phone, interestedModel: td.model || '', notes: `🚙 ทดลองขับเมื่อ ${days} วันก่อน${td.staff ? ' · ' + td.staff : ''}` }))
@@ -285,6 +294,36 @@ export default async function TestDrivePage(container) {
       b.addEventListener('click', () => { const t = testdrives.find(x => x.id === b.dataset.id); if (t) openResultForm(t) })
     })
     document.getElementById('migrate-legacy-btn')?.addEventListener('click', runMigration)
+  }
+
+  // มุมมองรายวัน: ทุกนัดของร้านในวันนั้น รวมเวลาที่ไม่ลงชั่วโมงเต็มและนัดที่ตรงกัน
+  function dayHtml() {
+    const today = todayBangkok(), list = allDrives.filter(t => String(t.date || '').slice(0, 10) === day), n = k => list.filter(t => k.includes(t.status)).length
+    const name = { [today]: 'วันนี้', [addDaysYmd(today, 1)]: 'พรุ่งนี้', [addDaysYmd(today, -1)]: 'เมื่อวาน' }[day]
+    return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <button class="btn btn-secondary btn-sm" id="tdd-prev" aria-label="วันก่อนหน้า">◀</button><input type="date" class="input" id="tdd-day" value="${day}" aria-label="เลือกวัน" style="width:auto"><button class="btn btn-secondary btn-sm" id="tdd-next" aria-label="วันถัดไป">▶</button>
+        ${day === today ? '' : '<button class="btn btn-ghost btn-sm" id="tdd-today">กลับมาวันนี้</button>'}
+        <span style="font-size:0.84rem;color:var(--text-muted)">${name ? `<b style="color:var(--text)">${name}</b> ` : ''}${list.length ? `${list.length} นัด${n(['done', 'completed']) ? ` · ขับแล้ว ${n(['done', 'completed'])}` : ''}${n(['no_show']) ? ` · ไม่มา ${n(['no_show'])}` : ''}` : 'ยังไม่มีนัด'}</span></div>
+      <div class="card" style="padding:4px 14px">${dayRows(allDrives, day).map(r => `<div style="display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);align-items:flex-start">
+        <div style="flex:0 0 46px;font-size:0.82rem;font-weight:700;color:var(--text-muted);padding-top:9px">${r.time || 'ไม่ระบุ'}</div>
+        <div style="flex:1;min-width:0;display:grid;gap:7px">${r.list.map(t => { const st = tdStatus(t.status), mine = testdrives.some(x => x.id === t.id), rs = mine && TD_RESULT[t.result]; return `<div ${mine ? `class="tdd-item" data-id="${escHtml(t.id)}" role="button" tabindex="0"` : ''} style="display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:space-between;align-items:center;padding:9px 12px;background:var(--surface-2);border-radius:var(--radius-sm);cursor:${mine ? 'pointer' : 'default'}">
+          <span style="min-width:0;overflow-wrap:anywhere;font-size:0.86rem"><b>${escHtml(t.time || '')} ${escHtml(clashWho(t, mine) || 'ลูกค้า')}</b><br><span style="font-size:0.76rem;color:var(--text-muted)">${[t.model, t.staff].filter(Boolean).map(escHtml).join(' · ')}</span></span>
+          <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="badge badge-${st?.badge}">${st?.label ?? '-'}</span>${rs ? `<span class="badge badge-${rs.badge}">${rs.label}</span>` : ''}${mine && t.status === 'scheduled' && day >= today ? `<button class="btn btn-secondary btn-xs tdd-ok" data-id="${escHtml(t.id)}">✓ ลูกค้ายืนยัน</button>` : ''}${mine && ['scheduled', 'confirmed', 'in_progress'].includes(t.status) && day <= today ? `<button class="btn btn-primary btn-xs tdd-res" data-id="${escHtml(t.id)}">บันทึกผล</button>` : ''}</span></div>` }).join('')}
+          ${!r.list.length ? day < today ? '<div style="font-size:0.78rem;color:var(--text-muted);padding:9px 0">ไม่มีนัด</div>' : `<button type="button" class="tdd-free" data-t="${r.time}" style="text-align:left;padding:9px 12px;border:1px dashed var(--border);border-radius:var(--radius-sm);background:none;color:var(--text-muted);font:inherit;font-size:0.78rem;cursor:pointer">+ ว่าง แตะเพื่อนัด</button>` : ''}</div></div>`).join('')}</div>`
+  }
+  function bindDay() {
+    const $ = s => container.querySelector(s), go = d => { if (d) { day = d; renderPage() } }, of = b => allDrives.find(x => x.id === b.dataset.id)
+    $('#tdd-prev').addEventListener('click', () => go(addDaysYmd(day, -1)))
+    $('#tdd-next').addEventListener('click', () => go(addDaysYmd(day, 1)))
+    $('#tdd-today')?.addEventListener('click', () => go(todayBangkok()))
+    $('#tdd-day').addEventListener('change', e => go(e.target.value))
+    container.querySelectorAll('.tdd-free').forEach(b => b.addEventListener('click', () => openNewForm({ date: day, time: b.dataset.t })))
+    container.querySelectorAll('.tdd-item').forEach(b => { b.addEventListener('click', () => openDetail(of(b))); b.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === b) openDetail(of(b)) }) })
+    container.querySelectorAll('.tdd-res').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); openResultForm(of(b)) }))
+    container.querySelectorAll('.tdd-ok').forEach(b => b.addEventListener('click', async e => {
+      e.stopPropagation(); b.disabled = true
+      try { await updateDocData('test_drives', b.dataset.id, { status: 'confirmed' }); showToast('✅ บันทึกว่าลูกค้ายืนยันแล้ว', 'success'); await loadData() } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
   }
 
   function openDetail(t) {
@@ -473,10 +512,11 @@ export default async function TestDrivePage(container) {
       const time = el.querySelector('#nf-time').value
       // (v1.0.523) รวมเข้า collection เดียวกับ TestDriveScheduler.js แล้ว — เพิ่มเช็คจองซ้อนเหมือนกัน
       // (เดิมหน้านี้ไม่เคยเช็คเลย ต่างจาก Scheduler ที่กันไว้แล้ว ตอนนี้ใช้ข้อมูลร่วมกันต้องกันให้ตรงกันทั้ง 2 ทาง)
-      const conflict = [...testdrives, ...allDrives].find(x => x.date === date && x.time === time && !['cancelled','no_show'].includes(x.status))
-      if (conflict) { showToast(`❗ ช่วงเวลา ${time} วัน ${formatDate(date)} มีนัดของ ${clashWho(conflict, testdrives.some(x => x.id === conflict.id))} อยู่แล้ว`, 'error'); return }
+      // (v1.0.3304) คนละรุ่นคนละเซลส์นัดเวลาเดียวกันได้ · รุ่นหรือเซลส์ซ้ำ = ถามก่อน (ร้านอาจมีรถทดลองขับรุ่นเดียวกันหลายคัน)
+      const clash = pre?.result ? null : driveClash(allDrives, { date, time, model: el.querySelector('#nf-vehicle').value, staff: el.querySelector('#nf-staff').value })
+      if (clash && !await confirmDialog({ title: 'เวลานี้มีนัดอยู่แล้ว', message: `${formatDate(date)} ${escHtml(clash.t.time)} มีนัดของ ${escHtml(clashWho(clash.t, testdrives.some(x => x.id === clash.t.id)))} ใช้${clash.same === 'car' ? 'รถรุ่นเดียวกัน' : 'เซลส์คนเดียวกัน'} นัดซ้อนเลยไหม`, confirmText: 'นัดซ้อน' })) return
       // เดิมปุ่มนี้ไม่ disable ระหว่างรอบันทึก กดซ้ำเร็วๆจะสร้างนัด Test Drive ซ้ำ 2 รายการ
-      const btn = e.currentTarget
+      const btn = el.querySelector('#nfs')
       btn.disabled = true
       const cid = pre?.customerId || picker?.id || uniqueByPhone(picker?.list() || [], el.querySelector('#nf-phone').value)?.id || ''
       try {
