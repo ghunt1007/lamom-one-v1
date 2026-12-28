@@ -76,3 +76,13 @@ describe('booking-only customer car status (v1.0.3245)', () => {
     expect(r).not.toContain('ไม่พบลูกค้า')
   })
 })
+
+describe('"มาลีผ่อนไหวไหม" (v1.0.3246)', () => {
+  it('answers the customer payment table with affordability', async () => {
+    mock({ __docs: { 'line_sales_targets/OWNER': { name: S('บี') } }, customers: [['C1', { firstName: S('มาลี'), assignedTo: S('บี'), interestedModel: S('S07'), stage: S('lead'), monthlyIncome: I(40000) }]], bookings: [] })
+    const r = await say('มาลีผ่อนไหวไหม')
+    expect(r).toContain('มาลี')
+    expect(r).toContain('ผ่อนไหว')
+    expect(r).not.toMatch(/^🤖/)
+  })
+})
