@@ -14,6 +14,7 @@ import { companyScopeFilters } from '../../core/companyScope.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { escHtml } from '../../utils/escape.js'
 import { serviceForecast, jobAmount, jobMonth } from '../../utils/serviceForecast.js'
+import { closedIn, isClosedJob, serviceRevenue } from '../../utils/serviceRev.js'
 
 const TH_M = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
 const TYPE_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#06b6d4']
@@ -44,13 +45,13 @@ export default async function ServiceAnalyticsPage(container) {
   const byMonth = months.map(m => jobs.filter(j => jobMonth(j) === m))
   const monthly = {
     jobs: byMonth.map(l => l.length),
-    revenue: byMonth.map(l => l.reduce((a, j) => a + jobAmount(j), 0)),
+    revenue: months.map(m => serviceRevenue(closedIn(jobs, m))), // (v1.0.3282) เฉพาะงานที่ปิดแล้ว ให้ตรงกับ LAMI และสรุปผู้บริหาร
   }
   const thisMonth = byMonth[5]
 
   function group(list, key, fallback) {
     const g = {}
-    list.forEach(j => { const k = String(j[key] || '').trim() || fallback; (g[k] ||= { name: k, jobs: 0, revenue: 0 }); g[k].jobs++; g[k].revenue += jobAmount(j) })
+    list.forEach(j => { const k = String(j[key] || '').trim() || fallback; (g[k] ||= { name: k, jobs: 0, revenue: 0 }); g[k].jobs++; g[k].revenue += isClosedJob(j) ? serviceRevenue([j]) : 0 })
     return Object.values(g).sort((a, b) => b.jobs - a.jobs || b.revenue - a.revenue)
   }
 
@@ -58,7 +59,8 @@ export default async function ServiceAnalyticsPage(container) {
     const jobsNow = monthly.jobs[5] // เดือนนี้ยังไม่จบ ไม่โชว์ % เทียบเดือนก่อน (ต้นเดือนจะขึ้น -100% เสมอ)
     const revNow = monthly.revenue[5]
     const openNow = jobs.filter(j => !DONE.includes(j.status)).length
-    const avgTicket = jobsNow ? Math.round(revNow / jobsNow) : 0
+    const closedNow = closedIn(jobs, nowYm).length
+    const avgTicket = closedNow ? Math.round(revNow / closedNow) : 0
     const data = monthly[metric]
     const maxV = Math.max(...data, 1)
     const types = group(thisMonth, 'type', 'ไม่ระบุประเภท')
@@ -81,9 +83,9 @@ export default async function ServiceAnalyticsPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('🔧 งานเดือนนี้', jobsNow + ' งาน', 'success')}
-          ${kpi('💰 รายได้เดือนนี้', formatCurrency(revNow), 'primary')}
-          ${kpi('🧾 เฉลี่ยต่องาน', jobsNow ? formatCurrency(avgTicket) : '—', 'accent')}
+          ${kpi('🔧 เปิดงานเดือนนี้', jobsNow + ' งาน', 'success')}
+          ${kpi('💰 รายได้งานที่ปิดเดือนนี้', formatCurrency(revNow), 'primary')}
+          ${kpi('🧾 เฉลี่ยต่องาน', closedNow ? formatCurrency(avgTicket) : '—', 'accent')}
           ${kpi('⏳ งานที่ยังไม่เสร็จ', openNow + ' งาน', openNow ? 'warning' : 'success')}
         </div>
         ${(() => {

@@ -16,7 +16,7 @@ const QUICK_LINKS = [
   { icon:'🎯', label:'เป้าทั้งปี & งบแถม', sub:'ตั้งเป้าคัน/ยอดเงินรายเดือน', path:'/finance/sales-budget', color:'warning' },
   { icon:'📈', label:'เปรียบเทียบยอดจริง', sub:'Target vs Actual', path:'/finance/target-actual', color:'success' },
   { icon:'📉', label:'กำไร-ขาดทุน', sub:'P&L', path:'/finance/pl', color:'danger' },
-  { icon:'💸', label:'กระแสเงินสด', sub:'Cash Flow', path:'/finance/cashflow', color:'primary' },
+  { icon:'💸', label:'กระแสเงินสด', sub:'เงินเข้าออกรายวัน', path:'/finance/cashflow', color:'primary' },
   { icon:'⚙️', label:'กฎคำนวณค่าคอม', sub:'Commission Rules', path:'/finance/commission-rules', color:'accent' },
   { icon:'💳', label:'เงินเดือนพนักงาน', sub:'Payroll', path:'/finance/payroll', color:'primary' },
   { icon:'🧾', label:'ใบแจ้งหนี้', sub:'Invoice', path:'/finance/invoice', color:'warning' },

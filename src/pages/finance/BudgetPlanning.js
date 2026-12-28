@@ -4,7 +4,9 @@ import { navigate } from '../../core/router.js'
 import { openModal, promptDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { getSoldData, listDocs, createDoc, updateDocData } from '../../core/db.js'
+import { isClosedJob, closedIn } from '../../utils/serviceRev.js'
+import { partsSum } from '../../utils/partsFlow.js'
+import { getSoldData, listDocs, listLive, createDoc, updateDocData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -123,6 +125,20 @@ export default async function BudgetPlanningPage(container) {
     }
   } catch {}
 
+  // (v1.0.3282) ค่าแรงและอะไหล่จากใบงานที่ปิดแล้ว (แบบเดียวกับยอดขายรถ: เดือนที่มีของจริงใช้ของจริง)
+  try {
+    const jobs = (await listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => [])).filter(isClosedJob)
+    if (container.__routerGen !== myGen) return
+    const rowOf = name => budget.revenue.find(x => x.name === name)
+    for (const [name, amount] of [['รายได้บริการซ่อม', j => Number(j.labor) || 0], ['รายได้อะไหล่', partsSum]]) {
+      const row = rowOf(name)
+      if (row) for (let mo = 0; mo < 12; mo++) {
+        const sum = closedIn(jobs, `${budget.year}-${String(mo + 1).padStart(2, '0')}`).reduce((a, j) => a + amount(j), 0)
+        if (sum > 0) row.actuals[mo] = sum
+      }
+    }
+  } catch {}
+
   // คืน true/false ให้รู้ผลจริงว่าบันทึกสำเร็จหรือไม่
   async function saveBudget() {
     if (!budgetDocId) return false
@@ -166,8 +182,8 @@ export default async function BudgetPlanningPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📊 Budget Planning ${budget.year + 543}</div>
-            <div class="page-subtitle">วางแผนงบประมาณและเปรียบเทียบ Actual vs Budget${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ยอดขายจริง</span>' : ''}</div>
+            <div class="page-title">📊 วางแผนงบประมาณ ${budget.year + 543}</div>
+            <div class="page-subtitle">วางแผนงบประมาณและเทียบกับที่เกิดขึ้นจริง${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ยอดขายจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">
             <div style="display:flex;gap:6px">
@@ -184,8 +200,8 @@ export default async function BudgetPlanningPage(container) {
 
         <!-- Annual KPIs -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
-          ${kpi('💰 รายได้ Budget', formatCurrency(totalRevBudget), 'primary')}
-          ${kpi('💰 รายได้ Actual', formatCurrency(totalRevActual), 'success')}
+          ${kpi('💰 รายได้ตามงบ', formatCurrency(totalRevBudget), 'primary')}
+          ${kpi('💰 รายได้จริง', formatCurrency(totalRevActual), 'success')}
           ${kpi('📊 กำไรสุทธิตามงบ', formatCurrency(totalNetBudget), 'primary')}
           ${kpi('📊 กำไรสุทธิจริง', formatCurrency(totalNetActual), totalNetActual >= totalNetBudget ? 'success' : 'danger')}
         </div>${costNote}
@@ -206,7 +222,7 @@ export default async function BudgetPlanningPage(container) {
         const mIdx = +cell.dataset.m
         const field = cell.dataset.field
         const current = budget[cat][rowIdx][field][mIdx]
-        const val = await promptDialog({ title: `✏️ ${budget[cat][rowIdx].name}`, label: `${MONTHS[mIdx]} · ${field === 'budgets' ? 'Budget' : 'Actual'} (บาท)`, value: current, type: 'number', confirmText: '✅ บันทึก' })
+        const val = await promptDialog({ title: `✏️ ${budget[cat][rowIdx].name}`, label: `${MONTHS[mIdx]} · ${field === 'budgets' ? 'งบ' : 'ของจริง'} (บาท)`, value: current, type: 'number', confirmText: '✅ บันทึก' })
         if (val === null || val === '' || isNaN(+val)) return
         const prev = budget[cat][rowIdx][field][mIdx]
         budget[cat][rowIdx][field][mIdx] = +val
@@ -274,9 +290,9 @@ export default async function BudgetPlanningPage(container) {
               `
             }).join('')}
 
-            <!-- Net Profit row -->
+            <!-- กำไรสุทธิ -->
             <tr style="background:var(--surface);border-top:2px solid var(--border)">
-              <td style="font-weight:800;font-size:0.88rem">💎 Net Profit</td>
+              <td style="font-weight:800;font-size:0.88rem">💎 กำไรสุทธิ</td>
               ${MONTHS.map((_, mi) => {
                 const nb = netProfit(mi)
                 const na = netActual(mi)
@@ -316,7 +332,7 @@ export default async function BudgetPlanningPage(container) {
           <select class="input" id="month-select" style="width:140px">
             ${MONTHS.map((mo, i) => `<option value="${__escA(i)}" ${i===m?'selected':''}>${mo} ${budget.year + 543}</option>`).join('')}
           </select>
-          <div style="font-size:0.85rem;color:var(--text-muted)">Actual vs Budget เดือน ${MONTHS[m]}</div>
+          <div style="font-size:0.85rem;color:var(--text-muted)">ของจริงเทียบงบ เดือน ${MONTHS[m]}</div>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 320px;gap:16px">
@@ -355,18 +371,18 @@ export default async function BudgetPlanningPage(container) {
               ${summaryRow('💰 รายได้', revB, revA, 'revenue')}
               ${summaryRow('🔧 ต้นทุนขาย', cogsB, cogsA, 'cogs')}
               <div style="border-top:1px solid var(--border);margin:8px 0;padding-top:8px">
-              ${summaryRow('📊 Gross Profit', gpB, gpA, 'revenue')}
+              ${summaryRow('📊 กำไรขั้นต้น', gpB, gpA, 'revenue')}
               </div>
               ${summaryRow('📋 ค่าใช้จ่าย', opexB, opexA, 'cogs')}
               <div style="border-top:2px solid var(--border);margin:8px 0;padding-top:8px">
-              ${summaryRow('💎 Net Profit', npB, npA, 'revenue')}
+              ${summaryRow('💎 กำไรสุทธิ', npB, npA, 'revenue')}
               </div>
             </div>
 
             <!-- Waterfall chart (simple) -->
             <div class="card" style="padding:16px">
               <div class="dash-h" style="font-weight:700;font-size:0.85rem;margin-bottom:10px"><span class="fx-chip fx-chip-sm">📈</span> ที่มาของกำไร</div>
-              ${[['รายได้', revA, 'success'],['ต้นทุน', -cogsA, 'warning'],['ค่าใช้จ่าย', -opexA, 'danger'],['Net Profit', npA, npA>=0?'success':'danger']].map(([label, val, color]) => {
+              ${[['รายได้', revA, 'success'],['ต้นทุน', -cogsA, 'warning'],['ค่าใช้จ่าย', -opexA, 'danger'],['กำไรสุทธิ', npA, npA>=0?'success':'danger']].map(([label, val, color]) => {
                 const maxVal = revA || 1
                 const pct = Math.abs(Math.round(val / maxVal * 100))
                 return `<div style="margin-bottom:8px">
@@ -404,9 +420,9 @@ export default async function BudgetPlanningPage(container) {
     Object.entries(CATEGORIES).forEach(([cat, catInfo]) => {
       budget[cat].forEach(row => {
         const obj = { หมวด: catInfo.label, รายการ: row.name }
-        MONTHS.forEach((m, i) => { obj[`Budget ${m}`] = row.budgets[i]; obj[`Actual ${m}`] = row.actuals[i] })
-        obj['Budget รวม'] = sumRow(row, 'budgets')
-        obj['Actual รวม'] = sumRow(row, 'actuals')
+        MONTHS.forEach((m, i) => { obj[`งบ ${m}`] = row.budgets[i]; obj[`จริง ${m}`] = row.actuals[i] })
+        obj['งบรวม'] = sumRow(row, 'budgets')
+        obj['จริงรวม'] = sumRow(row, 'actuals')
         rows.push(obj)
       })
     })

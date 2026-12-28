@@ -39,6 +39,9 @@ export function knownGross(rows = []) {
   return k.length ? { cost, gross: rev - cost, pct: Math.round((rev - cost) / rev * 1000) / 10 } : { cost: null, gross: null, pct: null }
 }
 
+/** รู้ต้นทุนคันนี้ไหม (กรอกแล้ว หรือประมาณจากคันอื่นของร้านได้) · ไม่มีราคาขายเลย = ไม่ต้องนับว่าขาด */
+export const knowsCost = r => !(n(r?.salePrice) > 0) || n(r.cost) > 0 || r.costRatio > 0
+
 /** ข้อความล้วน บอกว่ากี่คันยังไม่กรอกต้นทุน และคิดให้ยังไง (ว่างถ้ากรอกครบ) */
 export function costGapText(sales) {
   const rows = (sales || []).filter(isCostEstimated), est = rows.filter(r => r.costRatio > 0).length, none = rows.length - est, c = v => v.toLocaleString('en-US')

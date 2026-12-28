@@ -11,10 +11,10 @@ import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 
 const PKG_TYPES = {
-  basic:    { label: 'Basic', color: 'secondary', icon: '🔧' },
-  standard: { label: 'Standard', color: 'primary', icon: '⭐' },
-  premium:  { label: 'Premium', color: 'warning', icon: '👑' },
-  ev:       { label: 'EV Special', color: 'success', icon: '⚡' },
+  basic:    { label: 'พื้นฐาน', color: 'secondary', icon: '🔧' },
+  standard: { label: 'มาตรฐาน', color: 'primary', icon: '⭐' },
+  premium:  { label: 'พรีเมียม', color: 'warning', icon: '👑' },
+  ev:       { label: 'รถไฟฟ้า', color: 'success', icon: '⚡' },
 }
 
 export default async function ServicePackagePage(container) {
@@ -79,7 +79,7 @@ export default async function ServicePackagePage(container) {
                   <div>
                     <div style="font-size:1.2rem">${t?.icon ?? ''}</div>
                     <div style="font-weight:700;font-size:0.9rem;margin-top:4px">${esc(p.name)}</div>
-                    <div style="font-size:0.72rem;color:var(--text-muted)">⏱ ${p.duration} นาที · ขายแล้ว ${Number(p.soldCount) || 0} ครั้ง</div>
+                    <div style="font-size:0.72rem;color:var(--text-muted)">${Number(p.duration) > 0 ? `⏱ ${p.duration} นาที · ` : ''}ขายแล้ว ${Number(p.soldCount) || 0} ครั้ง</div>
                   </div>
                   <div style="text-align:right">
                     <div style="font-size:1.2rem;font-weight:900;color:var(--${t?.color ?? 'secondary'})">${formatCurrency(p.price)}</div>
@@ -126,7 +126,7 @@ export default async function ServicePackagePage(container) {
           <span class="badge ${p.active?'badge-success':'badge-secondary'}" style="margin-left:6px">${p.active?'ใช้งาน':'ปิดใช้'}</span>
         </div>
         ${row('ราคา', formatCurrency(p.price))}
-        ${row('ระยะเวลา', p.duration + ' นาที')}
+        ${Number(p.duration) > 0 ? row('ระยะเวลา', p.duration + ' นาที') : ''}
         ${row('ขายไปแล้ว', (Number(p.soldCount) || 0) + ' ครั้ง' + (p.lastSoldAt ? ` · ล่าสุด ${formatDate(p.lastSoldAt)}` : ''))}
         ${row('รายได้รวม', formatCurrency((Number(p.price) || 0) * (Number(p.soldCount) || 0)))}
         <div style="margin-top:12px">
@@ -157,8 +157,8 @@ export default async function ServicePackagePage(container) {
             <select class="input" id="pg-type">${Object.entries(PKG_TYPES).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">ราคา (บาท) *</label><input type="number" class="input" id="pg-price"></div>
-          <div class="input-group"><label class="input-label">ระยะเวลา (นาที)</label><input type="number" class="input" id="pg-duration" value="60"></div>
-          <div class="input-group" style="grid-column:1/-1"><label class="input-label">รายการ (คั่นด้วย comma)</label><input class="input" id="pg-items" placeholder="น้ำมันเครื่อง, ไส้กรอง, ..."></div>
+          <div class="input-group"><label class="input-label">ระยะเวลา (นาที)</label><input type="number" class="input" id="pg-duration" placeholder="ไม่ใส่ก็ได้"></div>
+          <div class="input-group" style="grid-column:1/-1"><label class="input-label">รายการ (คั่นด้วยจุลภาค ,)</label><input class="input" id="pg-items" placeholder="น้ำมันเครื่อง, ไส้กรอง, ..."></div>
         </div>
       `,
       async onConfirm() {
@@ -170,7 +170,7 @@ export default async function ServicePackagePage(container) {
           await createDoc('service_packages', {
             name,
             type: document.getElementById('pg-type')?.value || 'basic',
-            price, duration: +document.getElementById('pg-duration')?.value || 60,
+            price, duration: +document.getElementById('pg-duration')?.value || null,
             items: (document.getElementById('pg-items')?.value||'').split(',').map(s=>s.trim()).filter(Boolean),
             soldCount: 0, active: true
           })

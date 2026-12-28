@@ -9,7 +9,8 @@ import { openModal } from '../../utils/modal.js'
 import { getSoldData, getCommissionData, listLive } from '../../core/db.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
-import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
+import { knownGross, costEstimateNote } from '../../utils/saleCost.js'
+import { closedIn, serviceRevenue } from '../../utils/serviceRev.js'
 import { escHtml } from '../../utils/escape.js'
 import { PUBLIC_ORIGIN } from '../../utils/publicLinks.js'
 
@@ -18,7 +19,7 @@ const SUMMARY = {
   sales: { actual: 0, target: 0, revenue: 0, lastMonth: 0 },
   // (v1.0.1308) null = ยังไม่มีข้อมูลจริง → แสดง "-" (เดิมเป็น 0 + ป้าย "ตัวอย่าง")
   service: { jobs: null, revenue: null, csat: null },
-  finance: { grossProfit: 0, netProfit: 0, margin: 0, cashflow: 0, ar: null },
+  finance: { grossProfit: null, margin: null, ar: null },
   people: { headcount: null, attendance: null, topSales: '-', topTech: '-' },
 }
 
@@ -50,8 +51,8 @@ async function computeRealSignals(currSales, growth) {
     const moCsat = csat.filter(f => !f.deleted && toDateStr(f.createdAt).startsWith(thisMo) && Number(f.csat || f.csatScore) >= 1) // ไม่มีคะแนน = ไม่นับ
     if (moCsat.length >= 3) {
       const avg = Math.round(moCsat.reduce((a,f) => a + Number(f.csat || f.csatScore), 0) / moCsat.length / 5 * 100)
-      if (avg >= 85) highlights.push({ icon: '⭐', text: `CSAT เดือนนี้ ${avg}% จาก ${moCsat.length} รีวิว` })
-      else if (avg < 70) concerns.push({ icon: '⭐', text: `CSAT เดือนนี้ ${avg}% ต่ำกว่าปกติ (${moCsat.length} รีวิว)`, action: 'ตรวจสอบรีวิวล่าสุดที่หน้า CSAT / NPS' })
+      if (avg >= 85) highlights.push({ icon: '⭐', text: `คะแนนลูกค้าเดือนนี้ ${avg}% จาก ${moCsat.length} รีวิว` })
+      else if (avg < 70) concerns.push({ icon: '⭐', text: `คะแนนลูกค้าเดือนนี้ ${avg}% ต่ำกว่าปกติ (${moCsat.length} รีวิว)`, action: 'ตรวจสอบรีวิวล่าสุดที่หน้า CSAT / NPS' })
     }
   } catch {}
 
@@ -59,7 +60,7 @@ async function computeRealSignals(currSales, growth) {
     const vehicles = await listLive('vehicles', companyScopeFilters(), 'arrivedAt', 'asc', 500)
     const aging = vehicles.filter(v => !v.deleted && (v.status === 'available' || v.status === 'demo') && v.arrivedAt && (now - new Date(v.arrivedAt)) / 86400000 > 90)
     if (aging.length) {
-      const value = aging.reduce((a,v) => a + (v.price || 0), 0)
+      const value = aging.reduce((a,v) => a + (Number(v.price || v.listPrice || v.salePrice) || 0), 0)
       concerns.push({ icon: '📦', text: `รถค้างสต็อกเกิน 90 วัน ${aging.length} คัน มูลค่า ${formatCurrency(value)}`, action: 'พิจารณาโปรโมชั่นระบายสต็อก' })
     }
   } catch {}
@@ -116,6 +117,7 @@ export default async function ExecutiveSummaryPage(container) {
   // ศูนย์บริการ/ทีมงาน/ลูกหนี้ จากข้อมูลจริง (อ่านไม่ได้ = คงเป็น "-")
   await Promise.all([
     listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).then(jobs => {
+      summary.service.revenue = serviceRevenue(closedIn(jobs, ym))
       summary.service.jobs = jobs.filter(j => !j.deleted && toDateStr(j.createdAt).startsWith(ym)).length
     }).catch(() => {}),
     listLive('csat', [], 'createdAt', 'desc', 500).then(rows => {
@@ -126,6 +128,8 @@ export default async function ExecutiveSummaryPage(container) {
       const live = st.filter(x => !x.deleted && x.status !== 'resigned' && x.status !== 'inactive')
       if (live.length) summary.people.headcount = live.length
     }).catch(() => {}),
+    // เป้าคันของเดือนนี้ จากหน้าเป้ายอดขาย (ไม่ได้ตั้ง = ไม่แสดง %)
+    listLive('sales_budgets', [['year', '==', Number(ym.slice(0, 4))], ...companyScopeFilters()], 'createdAt', 'asc', 1).then(b => { summary.sales.target = Number(b[0]?.units?.[Number(ym.slice(5)) - 1]) || 0 }).catch(() => {}),
     listLive('debts', companyScopeFilters(), 'dueDate', 'asc', 500).then(ds => {
       summary.finance.ar = ds.filter(d => !d.deleted && d.status !== 'paid').reduce((a, d) => a + (Number(d.amount) || 0), 0)
     }).catch(() => {}),
@@ -149,16 +153,14 @@ export default async function ExecutiveSummaryPage(container) {
       const prevSales = sales.filter(s => (s.date||'').startsWith(lastMonth) && (s.date||'').slice(8, 10) <= dayNow)
       costNote = costEstimateNote(currSales)
       const totalRevenue = currSales.reduce((a, s) => a + (s.salePrice || 0), 0)
-      // (v1.0.xxx) เดิมประมาณ Gross Profit ที่ 12% ของรายได้เสมอ ทั้งที่ getSalesData() มี field cost จริง
-      // ต่อใบจอง (b.cost) — เปลี่ยนมาคำนวณจาก salePrice - cost จริงต่อคัน เหมือน pattern เดียวกับ
-      // CashFlow.js/VatReport.js (ใช้ cost จริงถ้ามี ไม่มีค่อย fallback ประมาณ 82% ของราคาขาย)
-      const grossProfit = currSales.reduce((a, s) => a + ((s.salePrice || 0) - saleCost(s)), 0)
-      const topSales = coms.length ? [...coms].sort((a,b)=>b.carsSold-a.carsSold)[0] : null
+      // กำไรขั้นต้นนับเฉพาะคันที่รู้ต้นทุน (utils/saleCost.js)
+      const known = knownGross(currSales)
+      // (v1.0.3282) coms แยกแถวต่อเดือน เดิมไม่กรองเดือน เซลส์อันดับ 1 จึงเป็นของเดือนที่ขายดีสุดในประวัติ ไม่ใช่เดือนนี้
+      const topSales = coms.filter(c => c.month === thisMonth && c.salesName).sort((a, b) => b.carsSold - a.carsSold)[0]
       summary.sales.actual = currSales.length
       summary.sales.revenue = totalRevenue
       summary.sales.lastMonth = prevSales.length
-      summary.finance.grossProfit = grossProfit
-      summary.finance.cashflow = totalRevenue
+      Object.assign(summary.finance, { grossProfit: known.gross, margin: known.pct })
       if (topSales) summary.people.topSales = `${topSales.salesName} (${topSales.carsSold} คัน)`
       dataSource = 'live'
       const growth = prevSales.length ? Math.round((currSales.length - prevSales.length) / prevSales.length * 100) : 0
@@ -171,10 +173,6 @@ export default async function ExecutiveSummaryPage(container) {
     const s = summary
     const salesPct = s.sales.target ? Math.round(s.sales.actual / s.sales.target * 100) : 0
     const growth = s.sales.lastMonth ? Math.round((s.sales.actual - s.sales.lastMonth) / s.sales.lastMonth * 100) : 0
-    // (v1.0.360) HIGHLIGHTS/CONCERNS/DECISIONS_NEEDED คำนวณจากสัญญาณจริงแล้ว (ดู computeRealSignals ด้านบน)
-    // ส่วนที่ยังปลอมอยู่ตอนนี้เหลือแค่ service.jobs/csat, finance.netProfit/margin/ar, people.headcount/
-    // attendance/topTech (ต้องดึงข้อมูล HR/attendance เพิ่ม เป็นขอบเขตแยกจากรอบแก้นี้) — คงป้ายกำกับไว้เฉพาะ
-    // ตัวเลขกลุ่มนั้นต่อไป ไม่ให้ badge "● ข้อมูลจริง" ระดับหน้าคลุมเนื้อหาที่ยังแต่งขึ้นเองแบบเงียบๆ
     const useRealSections = dataSource === 'live'
     const HIGHLIGHTS = useRealSections ? real.highlights : []
     const CONCERNS = useRealSections ? real.concerns : []
@@ -191,7 +189,7 @@ export default async function ExecutiveSummaryPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="share-btn">📤 ส่งให้เจ้าของ</button>
-            <button class="btn btn-primary" id="pdf-btn">📄 ส่งออก PDF</button>
+            <button class="btn btn-primary" id="pdf-btn">📥 ส่งออก Excel</button>
           </div>
         </div>
         </section>
@@ -200,7 +198,7 @@ export default async function ExecutiveSummaryPage(container) {
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🚗 ยอดขาย', s.sales.actual + ' คัน' + (s.sales.target ? ' (' + salesPct + '% เป้า)' : ''), 'success')}
           ${kpi('💰 รายได้รวม', formatCurrency(s.sales.revenue + (s.service.revenue || 0)), 'primary')}
-          ${kpi('📊 กำไรขั้นต้น', formatCurrency(s.finance.grossProfit) + (s.sales.revenue ? ' (' + Math.round(s.finance.grossProfit / s.sales.revenue * 100) + '%)' : ''), 'success')}
+          ${kpi('📊 กำไรขั้นต้น', gpText(s) + (s.finance.margin != null ? ' (' + s.finance.margin + '%)' : ''), 'success')}
           ${kpi('📈 เทียบเดือนก่อน', (growth>0?'+':'') + growth + '%', growth >= 0 ? 'success' : 'danger', '<span style="font-size:0.62rem;color:var(--text-muted)">วันที่ 1–' + new Date().getDate() + ' เท่ากัน</span>')}
         </div>
 
@@ -246,18 +244,18 @@ export default async function ExecutiveSummaryPage(container) {
           <div class="card" style="padding:12px 14px">
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">🔧 ศูนย์บริการ</div>
             ${row('ใบงานเดือนนี้', s.service.jobs == null ? '-' : s.service.jobs + ' งาน')}
-            ${row('CSAT', s.service.csat == null ? '-' : '⭐ ' + s.service.csat + '/5')}
+            ${row('รายได้งานที่ปิดแล้ว', s.service.revenue == null ? '-' : formatCurrency(s.service.revenue))}
+            ${row('คะแนนลูกค้า', s.service.csat == null ? '-' : '⭐ ' + s.service.csat + '/5')}
           </div>
           <div class="card" style="padding:12px 14px">
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">💰 การเงิน</div>
-            ${row('Gross Profit', formatCurrency(s.finance.grossProfit))}
-            ${row('Cash Flow', formatCurrency(s.finance.cashflow))}
+            ${row('กำไรขั้นต้น', gpText(s))}
             ${row('ลูกหนี้ค้าง', s.finance.ar == null ? '-' : formatCurrency(s.finance.ar))}
           </div>
           <div class="card" style="padding:12px 14px">
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">👥 ทีมงาน</div>
             ${row('พนักงาน', s.people.headcount == null ? '-' : s.people.headcount + ' คน')}
-            ${row('🏆 Top Sales', escHtml(s.people.topSales))}
+            ${row('🏆 เซลส์อันดับ 1 เดือนนี้', escHtml(s.people.topSales))}
           </div>
         </div>
       </div>
@@ -271,20 +269,20 @@ export default async function ExecutiveSummaryPage(container) {
         { 'หัวข้อ': 'เป้าหมาย (คัน)', 'ข้อมูล': s.sales.target },
         { 'หัวข้อ': 'รายได้ยอดขาย (บาท)', 'ข้อมูล': s.sales.revenue },
         { 'หัวข้อ': 'ใบงานบริการเดือนนี้', 'ข้อมูล': s.service.jobs ?? '-' },
-        { 'หัวข้อ': 'CSAT (เต็ม 5)', 'ข้อมูล': s.service.csat ?? '-' },
+        { 'หัวข้อ': 'รายได้บริการ (บาท)', 'ข้อมูล': s.service.revenue ?? '-' },
+        { 'หัวข้อ': 'คะแนนลูกค้า (เต็ม 5)', 'ข้อมูล': s.service.csat ?? '-' },
         { 'หัวข้อ': 'ลูกหนี้ค้าง (บาท)', 'ข้อมูล': s.finance.ar ?? '-' },
         { 'หัวข้อ': 'พนักงาน (คน)', 'ข้อมูล': s.people.headcount ?? '-' },
-        { 'หัวข้อ': 'Gross Profit (บาท)', 'ข้อมูล': s.finance.grossProfit },
-        { 'หัวข้อ': 'Cashflow (บาท)', 'ข้อมูล': s.finance.cashflow },
-        { 'หัวข้อ': 'Top Sales', 'ข้อมูล': s.people.topSales },
+        { 'หัวข้อ': 'กำไรขั้นต้น (บาท)', 'ข้อมูล': s.finance.grossProfit ?? '-' },
+        { 'หัวข้อ': 'เซลส์อันดับ 1 เดือนนี้', 'ข้อมูล': s.people.topSales },
       ], `Executive_Summary_${s.month.replace(' ', '_')}.xlsx`, 'Summary')
-      showToast('📥 Export Executive Summary แล้ว', 'success')
+      showToast('📥 ส่งออกสรุปแล้ว', 'success')
     })
     document.getElementById('share-btn')?.addEventListener('click', () => {
-      const text = `📊 LAMOM ONE — Executive Summary ${s.month}\n\n🚗 ยอดขาย: ${s.sales.actual}${s.sales.target ? `/${s.sales.target} คัน (${Math.round(s.sales.actual/s.sales.target*100)}%)` : ' คัน'}\n💰 รายได้: ${formatCurrency(s.sales.revenue)}\n🔧 ใบงานบริการ: ${s.service.jobs ?? '-'} งาน${s.service.csat != null ? ` · CSAT ⭐${s.service.csat}/5` : ''}\n📈 Gross Profit: ${formatCurrency(s.finance.grossProfit)}\n👑 Top Sales: ${s.people.topSales}`
+      const text = `📊 สรุปร้าน ${s.month}\n\n🚗 ยอดขาย: ${s.sales.actual}${s.sales.target ? `/${s.sales.target} คัน (${Math.round(s.sales.actual/s.sales.target*100)}%)` : ' คัน'}\n💰 รายได้: ${formatCurrency(s.sales.revenue)}\n🔧 ใบงานบริการ: ${s.service.jobs ?? '-'} งาน${s.service.csat != null ? ` · คะแนนลูกค้า ⭐${s.service.csat}/5` : ''}\n📈 กำไรขั้นต้น: ${gpText(s)}\n👑 Top Sales: ${s.people.topSales}`
       const lineUrl = `https://social-plugins.line.me/lineit/share?url=${encodeURIComponent(PUBLIC_ORIGIN + '/analytics/executive')}&text=${encodeURIComponent(text)}`
       openModal({
-        title: '📤 แชร์ Executive Summary',
+        title: '📤 ส่งสรุปร้าน',
         size: 'sm',
         body: `
           <div style="font-size:0.78rem">
@@ -301,8 +299,8 @@ export default async function ExecutiveSummaryPage(container) {
         showToast('เปิด LINE Share แล้ว', 'success')
       })
       document.getElementById('exec-copy-text')?.addEventListener('click', () => {
-        navigator.clipboard?.writeText(text).then(() => showToast('📋 Copy ข้อความสรุปแล้ว', 'success'))
-          .catch(() => showToast('📋 Copy ไม่ได้ — ลอง Select + Copy เอง', 'warning'))
+        navigator.clipboard?.writeText(text).then(() => showToast('📋 คัดลอกแล้ว', 'success'))
+          .catch(() => showToast('คัดลอกไม่ได้ ลองลากเลือกข้อความเอง', 'warning'))
       })
     })
   }
@@ -310,5 +308,6 @@ export default async function ExecutiveSummaryPage(container) {
   renderPage()
 }
 
+const gpText = s => s.finance.grossProfit == null ? 'ยังไม่มีต้นทุน' : formatCurrency(s.finance.grossProfit)
 function kpi(t, v, c, note) { return `<div class="kpi-card"><div class="kpi-title">${t}</div><div class="kpi-value" style="color:var(--${c})">${v}</div>${note ? `<div style="margin-top:2px">${note}</div>` : ''}</div>` }
 function row(l, v) { return `<div style="display:flex;justify-content:space-between;font-size:0.73rem;padding:3px 0"><span style="color:var(--text-muted)">${l}</span><span style="font-weight:600">${v}</span></div>` }

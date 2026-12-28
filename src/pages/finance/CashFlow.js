@@ -75,11 +75,9 @@ export default async function CashFlowPage(container) {
         const label = carOf(s)
         liveFlows.push({ id: 'CF-' + s.id, date: d, type: 'income', cat: 'vehicle_sale',
           desc: 'ขาย ' + label + (s.salesName ? ' — ' + s.salesName : ''), amount: s.salePrice, _live: true })
-        // (v1.0.347) เดิมประมาณต้นทุนที่ 82% ของราคาขายเสมอ ทั้งที่ getSalesData() มี field cost จริงต่อ
-        // ใบจองอยู่แล้ว (ใช้จริงแล้วใน VatReport.js v1.0.320) ใช้ค่าประมาณเฉพาะใบจองที่ยังไม่มีต้นทุนจริง
-        // กรอกไว้เท่านั้น (cost falsy/0)
+        // ต้นทุนจากใบจอง ถ้ายังไม่กรอก ดู utils/saleCost.js
         liveFlows.push({ id: 'CF-C-' + s.id, date: d, type: 'expense', cat: 'cogs',
-          desc: 'ต้นทุน ' + label, amount: saleCost(s), _live: true })
+          desc: 'ต้นทุน ' + label + (s.cost > 0 ? '' : s.costRatio > 0 ? ' (ประมาณจากคันอื่นของร้าน)' : ' (ยังไม่กรอก ใส่เท่าราคาขายไว้ก่อน)'), amount: saleCost(s), _live: true })
       })
     } catch {}
 
@@ -133,7 +131,7 @@ export default async function CashFlowPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💸 Cash Flow</div>
+            <div class="page-title">💸 กระแสเงินสด</div>
             <div class="page-subtitle">กระแสเงินสดรายวัน
               ${dataSource === 'live' ? '<span style="font-size:0.72rem;color:var(--success);margin-left:8px">● ข้อมูลจริง</span>' : '<span style="font-size:0.72rem;color:var(--text-muted);margin-left:8px">ยังไม่มีข้อมูล</span>'}
             </div>${costNote}
