@@ -143,10 +143,10 @@ export default async function SpecialEditionPage(container) {
       body: `
         <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
           <div><label style="font-size:0.74rem;color:var(--text-muted)">ชื่อ Edition *</label>
-            <input id="se-name" class="input" placeholder="BYD Seal Performance Edition..."></div>
+            <input id="se-name" class="input" placeholder="เช่น DEEPAL S07 รุ่นพิเศษ"></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">รุ่นรถ *</label>
-              <input id="se-model" class="input" placeholder="BYD Seal / BYD Han..."></div>
+              <input id="se-model" class="input" placeholder="เช่น DEEPAL S07"></div>
             <div><label style="font-size:0.74rem;color:var(--text-muted)">สีพิเศษ</label>
               <input id="se-color" class="input" placeholder="Midnight Black / Dynasty Red..."></div>
           </div>

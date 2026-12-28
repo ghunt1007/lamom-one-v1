@@ -155,7 +155,7 @@ export default async function NoClaimPage(container) {
               <div><label style="font-size:0.72rem;color:var(--text-muted)">ทะเบียนรถ</label>
                 <input class="input" id="nc-plate" placeholder="กข-1234" style="width:100%;margin-top:4px"></div>
               <div><label style="font-size:0.72rem;color:var(--text-muted)">รุ่นรถ</label>
-                <input class="input" id="nc-model" placeholder="BYD Atto 3" style="width:100%;margin-top:4px"></div>
+                <input class="input" id="nc-model" placeholder="เช่น DEEPAL S07" style="width:100%;margin-top:4px"></div>
             </div>
             <div><label style="font-size:0.72rem;color:var(--text-muted)">บริษัทประกัน</label>
               <input class="input" id="nc-insurer" placeholder="กรุงเทพประกันภัย" style="width:100%;margin-top:4px"></div>

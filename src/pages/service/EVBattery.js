@@ -165,7 +165,7 @@ export default async function EVBatteryPage(container) {
       size: 'sm',
       body: `<div style="display:grid;gap:10px">
         <div class="input-group"><label class="input-label">ทะเบียน *</label><input class="input" id="nv-plate" placeholder="1กข-1234"></div>
-        <div class="input-group"><label class="input-label">รุ่นรถ *</label><input class="input" id="nv-model" placeholder="BYD Seal"></div>
+        <div class="input-group"><label class="input-label">รุ่นรถ *</label><input class="input" id="nv-model" placeholder="เช่น DEEPAL S07"></div>
         <div class="input-group"><label class="input-label">ปี</label><input class="input" type="number" id="nv-year" value="${new Date().getFullYear()+543}"></div>
         <div class="input-group"><label class="input-label">เจ้าของ</label><input class="input" id="nv-owner" placeholder="ชื่อลูกค้า"></div>
         <div class="input-group"><label class="input-label">Capacity เดิม (kWh) *</label><input class="input" type="number" step="0.1" id="nv-cap" placeholder="ดูจากสเปกรถ"></div>

@@ -242,7 +242,7 @@ function openNewDocForm(preType = '') {
         </div>
         <div class="input-group">
           <label class="input-label">ชื่อเอกสาร <span class="required">*</span></label>
-          <input class="input" id="new-doc-title" placeholder="เช่น ใบจอง BYD Seal — สมชาย">
+          <input class="input" id="new-doc-title" placeholder="เช่น ใบจอง DEEPAL S07 สมชาย">
           <span class="input-error" id="new-doc-err"></span>
         </div>
         <div class="input-group">

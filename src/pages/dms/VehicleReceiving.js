@@ -233,13 +233,13 @@ export default async function VehicleReceivingPage(container) {
       size: 'md',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="input-group"><label class="input-label">แบรนด์</label><input class="input" id="rvf-brand" placeholder="BYD / MG / Neta"></div>
-          <div class="input-group"><label class="input-label">รุ่น</label><input class="input" id="rvf-model" placeholder="Seal AWD"></div>
+          <div class="input-group"><label class="input-label">แบรนด์</label><input class="input" id="rvf-brand" placeholder="เช่น DEEPAL"></div>
+          <div class="input-group"><label class="input-label">รุ่น</label><input class="input" id="rvf-model" placeholder="เช่น S07"></div>
           <div class="input-group"><label class="input-label">สี</label><input class="input" id="rvf-color" placeholder="Cosmos Black"></div>
           <div class="input-group"><label class="input-label">VIN</label><input class="input" id="rvf-vin" placeholder="VIN..."></div>
           <div class="input-group"><label class="input-label">ต้นทุน (บาท)</label><input type="number" class="input" id="rvf-cost" placeholder="1280000"></div>
           <div class="input-group"><label class="input-label">ETA (วันที่คาดถึง)</label><input type="date" class="input" id="rvf-eta" value="${addDays(7)}"></div>
-          <div class="input-group"><label class="input-label">ซัพพลายเออร์</label><input class="input" id="rvf-supplier" placeholder="BYD Thailand"></div>
+          <div class="input-group"><label class="input-label">ซัพพลายเออร์</label><input class="input" id="rvf-supplier" placeholder="เช่น ผู้แทนจำหน่ายรถ"></div>
           <div class="input-group"><label class="input-label">สาขา</label><input class="input" id="rvf-branch" value="สาขาหลัก"></div>
         </div>
       `,

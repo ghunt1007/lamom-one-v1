@@ -123,9 +123,9 @@ export default async function ModelConfigPage(container) {
         <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">แบรนด์ *</label>
-              <input id="mc-brand" class="input" placeholder="BYD / MG / Tesla..."></div>
+              <input id="mc-brand" class="input" placeholder="เช่น DEEPAL"></div>
             <div><label style="font-size:0.74rem;color:var(--text-muted)">รุ่น *</label>
-              <input id="mc-model" class="input" placeholder="Atto 3 / Seal..."></div>
+              <input id="mc-model" class="input" placeholder="เช่น S07"></div>
           </div>
           <div style="border-top:1px solid var(--border);padding-top:10px">
             <div style="font-size:0.76rem;font-weight:700;margin-bottom:8px">Variant หลัก</div>

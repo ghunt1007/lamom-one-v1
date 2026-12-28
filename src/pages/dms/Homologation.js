@@ -169,7 +169,7 @@ export default async function HomologationPage(container) {
         <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">รุ่นรถ *</label>
-              <input id="hm-model" class="input" placeholder="BYD Atto 3 / MG ZS EV..."></div>
+              <input id="hm-model" class="input" placeholder="เช่น DEEPAL S07"></div>
             <div><label style="font-size:0.74rem;color:var(--text-muted)">VIN Prefix</label>
               <input id="hm-vin" class="input" placeholder="LGXC4..."></div>
           </div>

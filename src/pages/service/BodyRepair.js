@@ -147,7 +147,7 @@ export default async function BodyRepairPage(container) {
         <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">ทะเบียนรถ *</label><input id="bp-plate" class="input" placeholder="กก 1234 กทม"></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">รุ่นรถ</label><input id="bp-model" class="input" placeholder="BYD Atto 3"></div>
+            <div><label style="font-size:0.74rem;color:var(--text-muted)">รุ่นรถ</label><input id="bp-model" class="input" placeholder="เช่น DEEPAL S07"></div>
           </div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">ชื่อลูกค้า *</label><input id="bp-customer" class="input" placeholder="คุณ..."></div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">ความเสียหาย/รายละเอียดงาน *</label>

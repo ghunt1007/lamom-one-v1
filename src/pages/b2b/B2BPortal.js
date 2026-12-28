@@ -245,7 +245,7 @@ export default async function B2BPortalPage(container) {
     const { el, close } = openModal({
       title: `➕ Deal ใหม่ — ${escHtml(p.name)}`, size: 'md',
       body: `<div style="display:flex;flex-direction:column;gap:12px">
-        <div class="input-group"><label class="input-label">รายละเอียด Deal *</label><input class="input" id="df-desc" placeholder="เช่น BYD Seal x5 Fleet"></div>
+        <div class="input-group"><label class="input-label">รายละเอียด Deal *</label><input class="input" id="df-desc" placeholder="เช่น DEEPAL S07 จำนวน 5 คัน"></div>
         <div class="grid-2">
           <div class="input-group"><label class="input-label">จำนวนคัน</label><input class="input" id="df-units" type="number" min="1" value="1"></div>
           <div class="input-group"><label class="input-label">มูลค่า (บาท)</label><input class="input" id="df-value" type="number" value="0"></div>

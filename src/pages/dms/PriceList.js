@@ -173,7 +173,7 @@ export default async function PriceListPage(container) {
             </div>
           </div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">ชื่อรุ่น *</label>
-            <input id="am-model" class="input" placeholder="BYD Atto 3 Pro..."></div>
+            <input id="am-model" class="input" placeholder="เช่น S07"></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">ราคาปกติ (บาท) *</label>
               <input id="am-base" type="number" class="input" placeholder="1099000"></div>

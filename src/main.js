@@ -158,6 +158,7 @@ async function bootstrapShell() {
   { const shared = takeShared(); if (shared) setTimeout(() => import('./utils/quickLead.js').then(m => m.openQuickLead({ pasteText: shared })).catch(() => {}), 700) }
   initAutoTableTools()  // เสริม sort+filter แบบ Excel ให้ทุกตารางอัตโนมัติ
   import('./utils/phoneInputs.js').then(m => m.initPhoneInputs()).catch(() => {}) // (v1.0.2151) ช่องเบอร์โทร → แป้นตัวเลขบนมือถือ
+  import('./utils/smartFormUi.js').then(m => m.initSmartForm()).catch(() => {}) // (v1.0.3280) พิมพ์ชื่อลูกค้าในฟอร์มไหนก็เลือกจากรายชื่อเดิมได้
   import('./utils/modalBack.js').then(m => m.initModalBack()).catch(() => {}) // (v1.0.2171) ปุ่มย้อนกลับปิดหน้าต่างบนมือถือ
   import('./core/tapGuard.js').then(m => m.initTapGuard(document, () => showToast('⏳ กำลังบันทึกอยู่ รอสักครู่', 'info'))).catch(() => {}) // (v1.0.2758) กันกดบันทึกซ้ำ
   import('./utils/netBanner.js').then(m => m.initNetBanner()).catch(() => {}) // (v1.0.2165) แถบไม่มีสัญญาณ
