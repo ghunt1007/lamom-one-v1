@@ -84,7 +84,7 @@ export default async function CommissionPage(container) {
     })
 
     el.innerHTML = `
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:20px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px;margin-bottom:20px">
         ${summCard('💰','ค่าคอมทั้งหมด', formatCurrency(total), 'accent')}
         ${summCard('✅','จ่ายแล้ว', formatCurrency(paid), 'success')}
         ${summCard('⏳','ค้างจ่าย', formatCurrency(pending), 'warning')}

@@ -175,7 +175,7 @@ export default async function SalesIncomePage(container) {
           <div style="flex:1;min-width:200px"><div style="font-weight:700">🎯 ${escHtml(monthLabel(month))} ยังไม่ได้ตั้งเป้ารายคน</div>
           <div style="font-size:0.8rem;color:var(--text-muted)">เดือนก่อน: ${Object.entries(prevTargets).map(([n, v]) => `${escHtml(n)} ${v}`).join(' · ')} คัน</div></div>
           <button class="btn btn-primary btn-sm" id="si-copy-prev">📋 ใช้เป้าเดือนก่อน</button></div>` : ''}
-        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:16px">
+        <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px">
           ${card('💰', 'รายได้รวม', formatCurrency(total.income), 'accent', `เดือนก่อน ${formatCurrency(prev.total.income)}`)}
           ${ifc ? `<div class="card" id="si-ifc" style="padding:14px 16px" title="${__escA(incomeForecastNote(ifc))}">
             <div style="font-size:0.75rem;color:var(--text-muted)">🔮 คาดรายได้สิ้นเดือน</div>
