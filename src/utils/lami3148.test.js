@@ -192,7 +192,7 @@ describe('v1.0.3157 คำถามบัญชี/การเงิน', () =>
   it('ค่าเช่าเดือนนี้ = บอกตรงๆ ว่ายังไม่มีหมวด (ค่าเช่ารถ ไม่ใช่)', async () => {
     expect(ask('ค่าเช่าเดือนนี้')).toEqual({ kind: 'expense', cat: 'rent', prev: false })
     const { moneyMonthAnswer } = await import('./opsQuestions.js')
-    expect(moneyMonthAnswer({ opex: [], today: '2026-12-26', cat: 'rent' }).text).toContain('ยังไม่มีหมวดค่าเช่า')
+    expect(moneyMonthAnswer({ opex: [], today: '2026-12-26', cat: 'rent' }).text).toContain('ยังไม่มีบันทึก')
   })
 })
 

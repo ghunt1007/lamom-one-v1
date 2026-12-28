@@ -5,14 +5,17 @@ import { billMonth, billTotal } from './utilityBill.js'
 export const OPEX_LABELS = {
   fuel: '⛽ น้ำมัน', meals: '🍽 ค่าอาหาร', transport: '🚌 ค่าเดินทาง', phone: '📱 ค่าโทรศัพท์', accom: '🏨 ที่พัก',
   marketing: '📣 ค่าการตลาด', office: '🖊 เครื่องเขียน', supplies: '📎 ของใช้สำนักงาน', refresh: '☕ รับรองลูกค้า',
-  postage: '📮 ไปรษณีย์/เอกสาร', repair: '🔨 ซ่อมเล็กน้อย', utility: '⚡ ค่าไฟ น้ำ เน็ต', partner: '🤝 ค่าแนะนำพาร์ทเนอร์', other: '📋 อื่นๆ',
+  postage: '📮 ไปรษณีย์/เอกสาร', repair: '🔨 ซ่อมเล็กน้อย', utility: '⚡ ค่าไฟ น้ำ เน็ต', partner: '🤝 ค่าแนะนำพาร์ทเนอร์', rent: '🏢 ค่าเช่า', other: '📋 อื่นๆ',
 }
 // คืน [{ month: 'YYYY-MM', cat, label, amt }]
 // (v1.0.3292) partners = ค่าแนะนำที่จ่ายพาร์ทเนอร์แล้ว (partner_commissions) เดิมจ่ายไปแล้วไม่เคยขึ้นเป็นค่าใช้จ่าย
 export const partnerPay = c => Math.round((Number(c.dealValue) || 0) * (Number(c.rate) || 0) / 100)
 // บิลที่รู้แค่เดือน ลงวันสุดท้ายของเดือนนั้น
 const lastDay = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).toISOString().slice(0, 10)
-export function opexEntries(claims = [], petty = [], partners = [], bills = []) {
+// (v1.0.3301) approvals = หน้าอนุมัติค่าใช้จ่าย (เดิมอนุมัติแล้วไม่เคยขึ้นเป็นค่าใช้จ่ายที่ไหนเลย) · manual = รายจ่ายที่กรอกเองในหน้ากระแสเงินสด
+const APPROVAL_CAT = { travel: 'transport', meal: 'meals' }
+const MANUAL_CAT = { rent: 'rent', marketing: 'marketing', utilities: 'utility', other_exp: 'other' }
+export function opexEntries(claims = [], petty = [], partners = [], bills = [], approvals = [], manual = []) {
   const out = []
   const add = (d, cat, amt, who) => { const s = typeof d === 'string' && !d.includes('T') ? d.slice(0, 10) : ymdBangkok(d), month = s.slice(0, 7); if (month) out.push({ month, date: s.length === 10 ? s : lastDay(month), cat, label: OPEX_LABELS[cat] || OPEX_LABELS.other, amt: Number(amt) || 0, who: String(who || '').trim() }) }
   claims.filter(c => c && !c.deleted && (c.status === 'approved' || c.status === 'paid')).forEach(c => add(c.date, c.cat, c.amount, c.staffName))
@@ -20,8 +23,15 @@ export function opexEntries(claims = [], petty = [], partners = [], bills = []) 
   // (v1.0.3293) ค่าไฟ น้ำ เน็ต ลงตามเดือนของบิล
   bills.filter(b => b && !b.deleted && billMonth(b)).forEach(b => add(billMonth(b), 'utility', billTotal(b)))
   petty.filter(p => p && !p.deleted && p.type === 'out' && p.status === 'approved').forEach(p => add(p.time, p.cat, p.amount, p.by && p.by !== '—' ? p.by : ''))
+  approvals.filter(a => a && !a.deleted && (a.status === 'approved' || a.status === 'paid')).forEach(a => add(a.submitDate || a.createdAt, APPROVAL_CAT[a.cat] || a.cat, a.amount, a.submittedBy))
+  // เดือนที่มีบิลค่าน้ำค่าไฟในระบบแล้ว ไม่นับที่กรอกเองซ้ำ
+  const billed = new Set(out.filter(e => e.cat === 'utility').map(e => e.month))
+  manual.filter(m => m && !m.deleted && m.type === 'expense' && MANUAL_CAT[m.cat] && !(m.cat === 'utilities' && billed.has(String(m.date || '').slice(0, 7)))).forEach(m => add(m.date, MANUAL_CAT[m.cat], m.amount))
   return out
 }
+
+/** รายได้อื่นที่กรอกเองในหน้ากระแสเงินสด · [{ month, amt }] */
+export const otherIncome = (manual = []) => manual.filter(m => m && !m.deleted && m.type === 'income' && m.cat !== 'vehicle_sale' && /^\d{4}-\d{2}/.test(String(m.date || ''))).map(m => ({ month: String(m.date).slice(0, 7), amt: Number(m.amount) || 0, desc: m.desc || '' }))
 
 // (v1.0.3060) เงินเดือนที่กดจ่ายแล้ว (ค่าจ้าง + ประกันสังคมส่วนบริษัท) เป็นค่าใช้จ่ายรายเดือน — รูปแบบเดียวกับ opexEntries
 export const PAYROLL_LABEL = '👥 เงินเดือน + ประกันสังคมบริษัท'

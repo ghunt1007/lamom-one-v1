@@ -37,7 +37,7 @@ describe('บัญชีเงินเข้าออก', () => {
     expect(isCarMoney({ desc: 'ฟิล์ม' })).toBe(false)
   })
   it('กำไรของเดือน และเดือนที่ยังไม่รู้ต้นทุนไม่เดากำไร', () => {
-    expect(profitOf(D, '2026-12')).toMatchObject({ cars: 1, revenue: 1000000, cogs: 900000, opex: 500, wages: 20875, gross: 100000, net: 78625 })
+    expect(profitOf(D, '2026-12')).toMatchObject({ cars: 1, revenue: 1000000, cogs: 900000, opex: 40500, wages: 20875, gross: 100000, net: 38625 })
     expect(profitOf(D, '2026-11')).toMatchObject({ cars: 1, gap: 1, blind: true, net: null })
   })
 })

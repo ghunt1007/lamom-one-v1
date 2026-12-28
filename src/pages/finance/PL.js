@@ -4,14 +4,14 @@ import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { saleCost, knowsCost, costEstimateNote } from '../../utils/saleCost.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { closedIn, serviceRevenue } from '../../utils/serviceRev.js'
-import { opexEntries, payrollOpexEntries } from '../../utils/opex.js'
+import { opexEntries, payrollOpexEntries, otherIncome } from '../../utils/opex.js'
 
 const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
 
 // (v1.0.950) เดิมหลังเอาตัวเลขตัวอย่างออก (v1.0.907) ตารางเดือนกลายเป็นว่าง → ยอดขายจริงไม่มีเดือนให้ "ทับ" เลย
 // หน้า P&L จึงเป็น 0 ตลอดแม้มีใบจองจริง ตอนนี้เริ่มจาก 12 เดือนของปีที่เลือก (ค่า 0) แล้วเติมยอดจริง
 function emptyYear(year) {
-  return MONTHS.map((label, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, label, revenue: 0, cogs: 0, opex: 0, cars: 0, gap: 0 }))
+  return MONTHS.map((label, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, label, revenue: 0, cogs: 0, opex: 0, other: 0, cars: 0, gap: 0 }))
 }
 
 
@@ -42,6 +42,7 @@ export default async function PLPage(container) {
         revenue: rows.reduce((s,r) => s + r.revenue, 0),
         cogs: rows.reduce((s,r) => s + r.cogs, 0),
         opex: rows.reduce((s,r) => s + r.opex, 0),
+        other: rows.reduce((s,r) => s + (r.other || 0), 0),
         cars: rows.reduce((s,r) => s + (r.cars || 0), 0),
         gap: rows.reduce((s,r) => s + (r.gap || 0), 0),
       }
@@ -51,7 +52,7 @@ export default async function PLPage(container) {
   function getDisplayData() {
     if (viewMode === 'quarter') return getQuarterData()
     if (viewMode === 'year') {
-      const t = plData.reduce((a,r) => ({ label:`ทั้งปี ${Number(selectedYear) + 543}`, revenue: a.revenue+r.revenue, cogs: a.cogs+r.cogs, opex: a.opex+r.opex, cars: a.cars+(r.cars||0), gap: a.gap+(r.gap||0) }), { revenue:0,cogs:0,opex:0,cars:0,gap:0 })
+      const t = plData.reduce((a,r) => ({ label:`ทั้งปี ${Number(selectedYear) + 543}`, revenue: a.revenue+r.revenue, cogs: a.cogs+r.cogs, opex: a.opex+r.opex, other: a.other+(r.other||0), cars: a.cars+(r.cars||0), gap: a.gap+(r.gap||0) }), { revenue:0,cogs:0,opex:0,cars:0,gap:0 })
       return [t]
     }
     return plData
@@ -60,7 +61,7 @@ export default async function PLPage(container) {
   function calc(r) {
     const gross = r.revenue - r.cogs
     const grossPct = r.revenue > 0 ? (gross / r.revenue * 100).toFixed(1) : 0
-    const net = gross - r.opex
+    const net = gross + (r.other || 0) - r.opex // other = รายได้อื่นที่กรอกในหน้ากระแสเงินสด
     const netPct = r.revenue > 0 ? (net / r.revenue * 100).toFixed(1) : 0
     // (v1.0.3282) gap = คันที่ไม่รู้ต้นทุน · ไม่รู้สักคัน = ยังบอกกำไรไม่ได้ (เดิมขึ้นเป็นขาดทุนเท่าค่าใช้จ่าย)
     return { gross, grossPct, net, netPct, blind: r.gap > 0 && r.gap >= r.cars, gap: r.gap || 0 }
@@ -72,9 +73,10 @@ export default async function PLPage(container) {
       revenue: a.revenue + r.revenue,
       cogs: a.cogs + r.cogs,
       opex: a.opex + r.opex,
+      other: a.other + (r.other || 0),
       cars: a.cars + (r.cars || 0),
       gap: a.gap + (r.gap || 0),
-    }), { revenue: 0, cogs: 0, opex: 0, cars: 0, gap: 0 })
+    }), { revenue: 0, cogs: 0, opex: 0, other: 0, cars: 0, gap: 0 })
     const tc = calc(totals)
     const money = (c, v) => c.blind ? '<span style="color:var(--text-muted);font-weight:400">รอต้นทุน</span>' : formatCurrency(v)
     const badge = (c, v, p) => c.blind || !Number(p) ? '<span class="badge badge-secondary">—</span>' : `<span class="badge badge-${v>=0?'success':'danger'}">${p}%</span>`
@@ -112,6 +114,7 @@ export default async function PLPage(container) {
           ${kpiCard('🏆 กำไรสุทธิ', tc.blind ? 'รอต้นทุน' : formatCurrency(tc.net), tc.blind?'text-muted':tc.net>=0?'success':'danger', part(tc.netPct))}
         </div>
 
+        ${totals.other > 0 ? `<div class="card" style="padding:12px 16px;margin-bottom:16px;font-size:0.85rem">💰 กำไรสุทธิรวมรายได้อื่น <b>${formatCurrency(totals.other)}</b> ที่กรอกในหน้า <a href="/finance/cashflow">กระแสเงินสด</a> แล้ว</div>` : ''}
         ${serviceIn > 0 ? `<div class="card" style="padding:12px 16px;margin-bottom:16px;font-size:0.85rem">🔧 รายได้ศูนย์บริการปีนี้ <b>${formatCurrency(serviceIn)}</b> <span style="color:var(--text-muted)">ยังไม่รวมในกำไรด้านบน เพราะใบงานซ่อมไม่มีต้นทุนอะไหล่</span></div>` : ''}
         <!-- Chart + OPEX breakdown -->
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px">
@@ -252,16 +255,18 @@ export default async function PLPage(container) {
   // เงินเดือนต่อเดือนที่ดึงมารวมได้ตรงๆ) จึงติดป้าย "✓ บางส่วน" ไม่ใช่ "✓ จริง" เหมือน revenue/cogs — กัน
   // เข้าใจผิดว่าเป็นต้นทุนดำเนินงานที่ครบถ้วนแล้ว
   try {
-    const [claims, petty, partners, bills] = await (opexP ||= Promise.all([
+    const [claims, petty, partners, bills, approvals, manual] = await (opexP ||= Promise.all([
       listLive('expense_claims', companyScopeFilters(), 'date', 'desc', 2000),
       listDocs('petty_cash', companyScopeFilters(), 'time', 'desc', 2000),
       listLive('partner_commissions', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []),
       listLive('energy_readings', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
+      listLive('expense_approvals', companyScopeFilters(), 'submitDate', 'desc', 1000).catch(() => []),
+      listLive('cash_flow', companyScopeFilters(), 'date', 'desc', 2000).catch(() => []),
     ]))
     if (container.__routerGen !== myGen) return
     const opexByMonth = {}
     const byCat = {}
-    opexEntries(claims, petty, partners, bills).filter(e => e.month.startsWith(selectedYear + '-')).forEach(e => {
+    opexEntries(claims, petty, partners, bills, approvals, manual).filter(e => e.month.startsWith(selectedYear + '-')).forEach(e => {
       opexByMonth[e.month] = (opexByMonth[e.month] || 0) + e.amt
       byCat[e.label] = (byCat[e.label] || 0) + e.amt
     })
@@ -277,6 +282,7 @@ export default async function PLPage(container) {
     const catTotal = Object.values(byCat).reduce((a, v) => a + v, 0)
     opexCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([label, amt]) => ({ label, amt, pct: catTotal ? Math.round(amt / catTotal * 100) : 0 }))
     let opexChanged = false
+    for (const e of otherIncome(manual)) { const r = plData.find(x => x.month === e.month); if (r) { r.other = (r.other || 0) + e.amt; opexChanged = true } }
     plData = plData.map(r => {
       if (opexByMonth[r.month] > 0) { opexChanged = true; return { ...r, opex: opexByMonth[r.month], opexActual: true } }
       return r

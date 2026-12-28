@@ -102,7 +102,7 @@ it('ค่าน้ำค่าไฟ + รออะไหล่ (v1.0.1602)', a
   const oq = await import('./opsQuestions.js')
   expect(pos('ค่าน้ำค่าไฟเดือนนี้')).toMatchObject({ kind: 'expense', cat: 'utility' })
   expect(pos('ค่าน้ำมันเดือนนี้')).toMatchObject({ kind: 'expense', cat: 'fuel' })
-  expect(oq.moneyMonthAnswer({ opex: [], today: '2026-11-29', kind: 'expense', cat: 'utility' }).text).toContain('ยังไม่มีหมวด')
+  expect(oq.moneyMonthAnswer({ opex: [], today: '2026-11-29', kind: 'expense', cat: 'utility' }).text).toContain('ยังไม่ได้บันทึกบิล')
   expect(pos('อะไหล่ที่สั่งยังไม่มา')).toMatchObject({ kind: 'service', parts: true })
   expect(pos('ลูกค้าที่นัดแล้วไม่มา')).toMatchObject({ kind: 'noshow' })
   const r = oq.serviceAnswer([], [{ status: 'waiting_parts', customerName: 'ลูกค้า A', plate: '1กข', createdAt: '2026-11-20' }, { status: 'inprogress', customerName: 'B' }], { today: '2026-11-29', parts: true })

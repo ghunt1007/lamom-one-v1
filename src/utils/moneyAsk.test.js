@@ -1,0 +1,58 @@
+import { describe, it, expect } from 'vitest'
+import { moneyAsk, cashText, closeText, provinceText, rewardText } from './moneyAsk.js'
+import { opexEntries, otherIncome } from './opex.js'
+import { normalizeQuery } from './queryNormalize.js'
+import { periodSpec, periodStats, periodBriefText, isWhoTop } from './monthBrief.js'
+import { moneyMonthAnswer } from './opsQuestions.js'
+import { profitOf, balanceAt, moneyRows } from './moneyBook.js'
+
+describe('LAMI เรื่องเงินของร้าน', () => {
+  it('รู้จักคำถาม', () => {
+    for (const q of ['เงินเข้าเงินออกเดือนนี้เท่าไหร่', 'เดือนนี้เงินเหลือเท่าไหร่', 'กระแสเงินสดเดือนนี้เป็นไง', 'เงินในบัญชีเหลือเท่าไหร่']) expect(moneyAsk(q)?.kind, q).toBe('cash')
+    expect(moneyAsk('เงินเข้าออกเดือนที่แล้ว')).toEqual({ kind: 'cash', prev: true })
+    expect(moneyAsk('ปิดงบเดือนที่แล้วหรือยัง')).toEqual({ kind: 'close', prev: true })
+    expect(moneyAsk('ลูกค้าอยู่จังหวัดไหนเยอะสุด').kind).toBe('province')
+    expect(moneyAsk('ใครรอรับของรางวัล').kind).toBe('rewards')
+  })
+  it('ไม่แย่งคำถามเรื่องอื่น', () => {
+    for (const q of ['เงินสดย่อยเหลือเท่าไหร่', 'งบแถมเหลือเท่าไหร่', 'วิภาเงินดาวน์เท่าไหร่', 'ลูกค้าเหลือจ่ายเท่าไหร่', 'รถเหลือกี่คัน', 'ปิดการขายเดือนนี้กี่คัน']) expect(moneyAsk(q), q).toBeNull()
+  })
+  it('ข้อความ', () => {
+    const rows = [{ date: '2026-12-02', type: 'income', cat: 'service', amount: 3000 }, { date: '2026-12-03', type: 'expense', cat: 'rent', amount: 5000 }]
+    const t = cashText({ rows, ym: '2026-12', balance: null, label: { service: '🔧 งานซ่อม', rent: '🏢 ค่าเช่า' } })
+    expect(t).toContain('สุทธิ −฿2,000'); expect(t).toContain('🏢 ค่าเช่า ฿5,000'); expect(t).toContain('ยังไม่ตั้งยอดยกมา')
+    expect(closeText({ ym: '2026-11', p: { net: null }, left: [{ label: 'จ่ายเงินเดือน', detail: 'ค้าง 2 คน' }] })).toContain('ยังไม่กรอกต้นทุนรถ')
+    expect(provinceText([{ name: 'ไม่ระบุจังหวัด', customers: 3 }], 3)).toContain('ยังไม่ได้ใส่จังหวัดเลย')
+    expect(rewardText([{ status: 'pending', staff: 'กมล', reward: 'บัตรกาแฟ' }, { staff: 'เก่า' }])).toContain('1 ชิ้น')
+  })
+})
+
+describe('ค่าใช้จ่ายครบทุกทาง', () => {
+  const approvals = [{ status: 'approved', submitDate: '2026-12-05T03:00:00.000Z', cat: 'repair', amount: 1500, submittedBy: 'วิภา' }, { status: 'pending', submitDate: '2026-12-05T03:00:00.000Z', amount: 9 }]
+  const manual = [{ id: 'r', type: 'expense', cat: 'rent', date: '2026-12-01', amount: 40000 }, { id: 's', type: 'expense', cat: 'salary', date: '2026-12-01', amount: 7 }, { id: 'u', type: 'expense', cat: 'utilities', date: '2026-12-01', amount: 900 }, { id: 'o', type: 'income', cat: 'other_income', date: '2026-12-09', amount: 2000 }]
+  it('รายการที่อนุมัติแล้วและค่าเช่าที่กรอกเองถูกนับ', () => {
+    expect(opexEntries([], [], [], [], approvals, manual).map(e => [e.cat, e.amt])).toEqual([['repair', 1500], ['rent', 40000], ['utility', 900]])
+    expect(otherIncome(manual)).toEqual([{ month: '2026-12', amt: 2000, desc: '' }])
+    expect(profitOf({ approvals, manual }, '2026-12')).toMatchObject({ opex: 42400, other: 2000, net: -40400 })
+  })
+  it('ยอดคงเหลือนับจากวันที่ตั้งยอดยกมา', () => {
+    const rows = moneyRows({ approvals, manual }, '2026-12-31')
+    expect(balanceAt(rows, { startBalance: 100000, startDate: '2026-12-05' }, '2026-12-31')).toBe(100500)
+    expect(balanceAt(rows, { startBalance: 100000 }, '2026-12-31')).toBeNull()
+  })
+})
+
+describe('ถามว่าใคร ตอบชื่อก่อน', () => {
+  it('ใครขายดีสุดปีนี้', () => {
+    const q = normalizeQuery('ใครขายดีสุดปีนี้')
+    expect(periodSpec(q)).toMatchObject({ period: 'year' }); expect(isWhoTop(q)).toBe(true)
+    const B = (id, salesName) => ({ id, salesName, status: 'ส่งมอบแล้ว', bookingDate: '2026-05-01', cutDate: '2026-05-10', actualDeliveryDate: '2026-05-12', brand: 'DEEPAL', model: 'S05' })
+    const s = periodStats({ bookings: [B('1', 'กมล'), B('2', 'กมล'), B('3', 'วิภา')], today: '2026-12-29', period: 'year' })
+    expect(periodBriefText(s, { who: true }).split('\n')[0]).toMatch(/🏆.*กมล 2 คัน$/)
+    expect(periodBriefText(s).startsWith('📊')).toBe(true)
+  })
+  it('ไม่รู้ต้นทุนรถ = ไม่บอกกำไร', () => {
+    const t = moneyMonthAnswer({ sales: [{ date: '2026-12-05', salePrice: 1000000 }], opex: [], other: [{ month: '2026-12', amt: 500 }], today: '2026-12-25', kind: 'profit', saleCost: x => x.salePrice }).text
+    expect(t).toContain('ยังบอกไม่ได้'); expect(t).toContain('รายได้อื่น ฿500'); expect(t).not.toContain('กำไรสุทธิ')
+  })
+})

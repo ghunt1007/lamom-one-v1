@@ -293,9 +293,12 @@ export function periodStats({ bookings = [], today, period, prev = false }) {
     colors: modelBoard(rows, months, undefined, colorOf),
   }
 }
-export function periodBriefText(s, { scope = '', colors = false, best = false } = {}) {
+/** ถาม "ใครขายมากสุด" → ตอบชื่อก่อน แล้วค่อยรายละเอียด */
+export const isWhoTop = q => /ใคร|เซลส์คนไหน|อันดับเซลส์/.test(String(q || ''))
+export function periodBriefText(s, { scope = '', colors = false, best = false, who = false } = {}) {
+  const b0 = who && s.board[0]?.delivered ? s.board[0] : null, tie = b0 ? s.board.filter(x => x.delivered === b0.delivered).map(x => x.name) : []
   const top = best ? s.perMonth.filter(r => r.delivered || r.booked).sort((a, b) => b.delivered - a.delivered || b.booked - a.booked)[0] : null
-  const lines = [`📊 ยอด${s.label}${scope ? ` — ${scope}` : ''}${s.partial ? ' (ถึงวันนี้)' : ''}`,
+  const lines = [...(b0 ? [`🏆 ${s.label} ส่งมอบมากสุด ${tie.join(' และ ')} ${b0.delivered} คัน${tie.length > 1 ? 'เท่ากัน' : ''}`, ''] : []), `📊 ยอด${s.label}${scope ? ` — ${scope}` : ''}${s.partial ? ' (ถึงวันนี้)' : ''}`,
     ...(best ? [top ? `🏅 เดือนที่ขายดีสุด: ${TH_M[+top.m.slice(5, 7) - 1]} — ส่งมอบ ${top.delivered} คัน · จอง ${top.booked} ใบ` : `ℹ️ ${s.label} ยังไม่มีใบจองหรือการส่งมอบในระบบ จึงยังบอกเดือนที่ขายดีสุดไม่ได้`] : []),
     // (v1.0.1489) ช่วงก่อนหน้าไม่มีข้อมูลเลย (ยังไม่ได้ใช้ระบบ) → ไม่เทียบกับ 0
     ...(s.prevDelivered || s.prevBooked ? [`🚗 ส่งมอบ ${s.delivered} คัน · ${s.prevLabel} ${s.prevDelivered} คัน${s.partial ? '' : ` (${diff(s.delivered, s.prevDelivered)})`}`,
