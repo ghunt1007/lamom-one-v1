@@ -13,6 +13,7 @@ import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { allOrders, vendorRows } from '../../utils/vendorBook.js'
 import { myName } from '../../utils/myName.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 
 const PO_STATUS = {
@@ -34,6 +35,17 @@ const PO_CATS = {
 // เดิมไม่มีการเช็คสิทธิ์เลย — พนักงานคนไหนก็อนุมัติ/ยกเลิก PO ได้ และไม่มี confirmDialog ก่อนกดจริง
 // แก้ให้จำกัดเฉพาะฝ่ายการเงิน/ผู้จัดการขึ้นไป (มิเรอร์ pattern จาก Payroll.js) พร้อม confirmDialog
 const PO_APPROVE_ROLES = ['owner', 'admin', 'manager', 'finance']
+
+const PO_FORM = {
+  icon: '🛒', editText: 'แก้ใบสั่งซื้อ', col: 'purchase_orders', nameOf: r => r.title,
+  fields: [
+    { key: 'title', label: 'รายการสินค้า/บริการ', required: true, wide: true },
+    { key: 'cat', label: 'ประเภท', type: 'select', options: Object.fromEntries(Object.entries(PO_CATS).map(([k, c]) => [k, c.label])) },
+    { key: 'supplier', label: 'ผู้จัดหา', required: true, suggest: [] },
+    { key: 'amount', label: 'มูลค่า (บาท)', type: 'number', required: true },
+    { key: 'expectedDate', label: 'กำหนดรับ', type: 'date' },
+  ],
+}
 
 export default async function PurchaseOrderPage(container) {
   const myGen = container.__routerGen
@@ -114,12 +126,13 @@ export default async function PurchaseOrderPage(container) {
                 📅 กำหนดรับ ${formatDate(o.expectedDate)}
                 ${o.approvedBy ? ` · ✓ ${escHtml(o.approvedBy)}` : ''}
               </div>
-              <div style="display:flex;gap:6px">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button class="btn btn-xs btn-secondary view-btn" data-id="${o.id}">รายละเอียด</button>
                 ${o.status === 'pending' && canApprove ? `<button class="btn btn-xs btn-success approve-btn" data-id="${o.id}">✓ อนุมัติ</button>` : ''}
                 ${o.status === 'pending' && canApprove ? `<button class="btn btn-xs btn-danger reject-btn" data-id="${o.id}">✗ ยกเลิก</button>` : ''}
-                ${o.status === 'approved' ? `<button class="btn btn-xs btn-primary order-btn" data-id="${o.id}">📤 สั่งซื้อ</button>` : ''}
-                ${o.status === 'ordered' ? `<button class="btn btn-xs btn-success receive-btn" data-id="${o.id}">📦 รับแล้ว</button>` : ''}
+                ${o.status === 'approved' && canApprove ? `<button class="btn btn-xs btn-primary order-btn" data-id="${o.id}">📤 สั่งซื้อ</button>` : ''}
+                ${o.status === 'ordered' && canApprove ? `<button class="btn btn-xs btn-success receive-btn" data-id="${o.id}">📦 รับแล้ว</button>` : ''}
+                ${canApprove && o._col !== 'supplier_pos' && o.status !== 'received' ? editBtn(o.id) : ''}
               </div>
             </div>`
           }).join('') || '<div class="empty-state"><div class="empty-icon">🛒</div><div class="empty-title">ไม่มีใบสั่งซื้อในกลุ่มนี้</div></div>'}
@@ -129,6 +142,7 @@ export default async function PurchaseOrderPage(container) {
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     document.getElementById('add-po-btn')?.addEventListener('click', () => openAddForm())
+    bindEdit(container, PO_FORM, orders, loadData)
     container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => {
       const o = orders.find(x => x.id === b.dataset.id); if (o) openDetail(o)
     }))

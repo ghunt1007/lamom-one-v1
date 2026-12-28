@@ -765,6 +765,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/expenses": [
   "expense_approvals",
+  "notes",
   "staff"
  ],
  "/service/packages": [
@@ -833,7 +834,8 @@ export const PAGE_COLLECTIONS = {
   "staff_certifications"
  ],
  "/finance/goals": [
-  "financial_goals"
+  "financial_goals",
+  "job_cards"
  ],
  "/service/technicians": [
   "tech_shifts",
@@ -1055,7 +1057,8 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/petty-cash": [
   "finance_settings",
-  "petty_cash"
+  "petty_cash",
+  "staff"
  ],
  "/marketing/line-oa": [
   "broadcasts",

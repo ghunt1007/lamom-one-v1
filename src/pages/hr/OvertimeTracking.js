@@ -7,7 +7,7 @@ import { otWeekHours, otWeekWarn } from '../../utils/otWeek.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -26,6 +26,7 @@ const OT_STATUS = {
 
 import { OT_KINDS, otMult } from '../../utils/payrollAuto.js'
 import { countLeaveDays, weeklyOffOf } from '../../utils/leavePolicy.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 const OT_RATE = 1.5 // เท่าของค่าจ้างปกติ
 const MONTHLY_LIMIT_HOURS = 36 // เพดาน OT ตามกฎหมาย
 
@@ -43,6 +44,18 @@ function hourlyRateFromSalary(salary) { return Math.round((Number(salary) || 0) 
 // (v1.0.3021) ใบ OT จาก LINE ไม่มีค่าแรง/ชม. → ใช้ค่าจากเงินเดือนของคนนั้น (rateOf) เหมือนหน้าเงินเดือน
 function otPay(o, rate = Number(o.hourlyRate) || 0) { return Math.round((Number(o.hours) || 0) * rate * otMult(o)) }
 
+const OT_FORM = {
+  icon: '⏱', editText: 'แก้รายการ OT', col: 'overtime_records', nameOf: r => `${r.staff} ${formatDate(r.date)}`,
+  fields: [
+    { key: 'date', label: 'วันที่', type: 'date', required: true },
+    { key: 'hours', label: 'จำนวนชั่วโมง', type: 'number', required: true },
+    { key: 'otKind', label: 'ประเภท', type: 'select', required: true, options: Object.fromEntries(Object.entries(OT_KINDS).map(([k, v]) => [k, `${v.label} (× ${v.mult})`])) },
+    { key: 'reason', label: 'เหตุผล', required: true, wide: true },
+  ],
+  formValue: r => ({ ...r, otKind: r.otKind || 'ot' }),
+  check: row => row.hours > 24 ? 'จำนวนชั่วโมงไม่ถูกต้อง' : '',
+}
+
 export default async function OvertimeTrackingPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -58,7 +71,7 @@ export default async function OvertimeTrackingPage(container) {
 
   async function loadData() {
     loading = true
-    try { records = await listDocs('overtime_records', companyScopeFilters(), 'date', 'desc', 300) } catch (e) { records = [] }
+    try { records = await listLive('overtime_records', companyScopeFilters(), 'date', 'desc', 300) } catch (e) { records = [] }
     try {
       const [staffDocs, hol, salaryDocs] = await Promise.all([
         listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500).catch(() => []),
@@ -171,9 +184,10 @@ export default async function OvertimeTrackingPage(container) {
                 <div style="display:flex;gap:6px">
                   <button class="btn btn-xs btn-success approve-btn" data-id="${o.id}">✅ อนุมัติ</button>
                   <button class="btn btn-xs btn-danger reject-btn" data-id="${o.id}">❌ ไม่อนุมัติ</button>
+                  ${editBtn(o.id)}
                 </div>
               ` : ''}
-              ${o.status === 'approved' ? `<button class="btn btn-xs btn-secondary pay-btn" data-id="${o.id}">💸 จ่ายพร้อมเงินเดือน</button>` : ''}
+              ${o.status === 'approved' ? `<button class="btn btn-xs btn-secondary pay-btn" data-id="${o.id}">💸 จ่ายพร้อมเงินเดือน</button> ${canManage ? editBtn(o.id) : ''}` : ''}
             </div>`
           }).join('')}
           ${!list.length ? `<div class="empty-state"><div class="empty-icon">⏱</div><div class="empty-title">ไม่มีรายการ OT</div></div>` : ''}
@@ -194,6 +208,7 @@ export default async function OvertimeTrackingPage(container) {
       try { await updateDocData('overtime_records', sl.dataset.id, { otKind: sl.value }); const o = records.find(x => x.id === sl.dataset.id); if (o) o.otKind = sl.value; showToast('✅ เปลี่ยนประเภท OT แล้ว', 'success'); renderPage() }
       catch { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
+    bindEdit(container, OT_FORM, records, loadData)
     container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', async () => {
       try {
         await updateDocData('overtime_records', b.dataset.id, { status: 'approved' })

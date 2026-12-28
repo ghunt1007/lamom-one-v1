@@ -8,7 +8,7 @@ import { navigate } from '../../core/router.js'
 import { showToast, getState } from '../../core/store.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { mineRows } from '../../utils/sellerView.js'
-import { listDocs, createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { getVehicles } from '../../data/vehicleDatabase.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
@@ -17,6 +17,7 @@ import { notifyTeam } from '../../utils/teamNotify.js'
 import { discountNotice } from '../../utils/discountApproval.js'
 import { pickVehicle } from '../../utils/quoteCopy.js'
 import { attachCustomerPicker } from '../../utils/customerPickUi.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 
 const STATUS_CFG = {
@@ -27,6 +28,19 @@ const STATUS_CFG = {
 }
 
 const APPROVER_ROLES = ['manager', 'owner', 'admin']
+
+const NEG_FORM = {
+  icon: '💬', editText: 'แก้คำขอส่วนลด', col: 'price_negotiations', nameOf: r => `คำขอของ ${r.customer}`,
+  fields: [
+    { key: 'customer', label: 'ลูกค้า', required: true },
+    { key: 'model', label: 'รุ่นรถ', required: true },
+    { key: 'listPrice', label: 'ราคาตั้ง (บาท)', type: 'number' },
+    { key: 'discount', label: 'ส่วนลดที่ขอ (บาท)', type: 'number', required: true },
+    { key: 'reason', label: 'เหตุผล', type: 'textarea' },
+  ],
+  check: row => row.listPrice && row.discount >= row.listPrice ? 'ส่วนลดมากกว่าราคารถ' : '',
+  toSave: row => ({ ...row, listPrice: row.listPrice || 0, offerPrice: row.listPrice ? row.listPrice - row.discount : 0, discPct: row.listPrice ? +(row.discount / row.listPrice * 100).toFixed(1) : 0 }),
+}
 
 export default async function PriceNegotiationPage(container) {
   const myGen = container.__routerGen
@@ -44,7 +58,7 @@ export default async function PriceNegotiationPage(container) {
 
   async function loadData() {
     loading = true
-    try { NEGOTIATIONS = await listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 200) } catch (e) { NEGOTIATIONS = [] }
+    try { NEGOTIATIONS = await listLive('price_negotiations', companyScopeFilters(), 'date', 'desc', 200) } catch (e) { NEGOTIATIONS = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }
@@ -75,7 +89,7 @@ export default async function PriceNegotiationPage(container) {
           (n.reason ? '<div style="font-size:0.72rem;color:var(--text-secondary);margin-top:5px;overflow-wrap:anywhere">📝 เหตุผล: ' + escHtml(n.reason) + '</div>' : '') +
           (quoteBtn ? '<div style="margin-top:8px">' + quoteBtn + '</div>' : '') +
         '</div>' +
-        '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">' + approveBtn + rejectBtn + '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">' + approveBtn + rejectBtn + (n.status === 'pending' && canApprove ? editBtn(n.id) : '') + '</div>' +
       '</div>' +
     '</div>'
   }
@@ -124,6 +138,7 @@ export default async function PriceNegotiationPage(container) {
         </div>
       </div>`
 
+    bindEdit(container, NEG_FORM, NEGOTIATIONS, loadData)
     container.querySelectorAll('.stat-btn').forEach(b=>b.addEventListener('click',()=>{filterStatus=b.dataset.s;render()}))
     container.querySelectorAll('.appr-btn').forEach(b=>b.addEventListener('click', async ()=>{
       const n=NEGOTIATIONS.find(x=>x.id===b.dataset.id)

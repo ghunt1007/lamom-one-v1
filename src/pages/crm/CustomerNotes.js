@@ -6,12 +6,13 @@ import { mineRows } from '../../utils/sellerView.js'
 import { timeAgo } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 
 const NOTE_TYPES = {
@@ -23,6 +24,14 @@ const NOTE_TYPES = {
 }
 
 function custName(c) { return `${c.firstName || ''} ${c.lastName || ''}`.trim() || '(ไม่มีชื่อ)' }
+
+const NOTE_FORM = {
+  icon: '📒', editText: 'แก้บันทึก', col: 'customer_notes', nameOf: r => String(r.text || '').slice(0, 40),
+  fields: [
+    { key: 'type', label: 'ช่องทาง', type: 'select', required: true, options: Object.fromEntries(Object.entries(NOTE_TYPES).map(([k, t]) => [k, t.label])) },
+    { key: 'text', label: 'บันทึก', type: 'textarea', required: true },
+  ],
+}
 
 export default async function CustomerNotesPage(container) {
   const myGen = container.__routerGen
@@ -39,7 +48,7 @@ export default async function CustomerNotesPage(container) {
 
   async function loadData() {
     loading = true
-    try { notes = await listDocs('customer_notes', [], 'time', 'desc', 500) } catch (e) { notes = [] }
+    try { notes = await listLive('customer_notes', [], 'time', 'desc', 500) } catch (e) { notes = [] }
     try { customers = (await mineRows(listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500), 'assignedTo')).filter(c => !c.deleted) } catch (e) { customers = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
@@ -105,7 +114,7 @@ export default async function CustomerNotesPage(container) {
               <div style="font-size:0.8rem;margin-bottom:6px;line-height:1.5">${escHtml(n.text)}</div>
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <span style="font-size:0.67rem;color:var(--text-muted)">✍️ ${escHtml(n.staff)} · ${nt?.label ?? '-'}</span>
-                <button class="btn btn-xs btn-secondary pin-btn" data-id="${n.id}">${n.pinned?'📌 เลิกปัก':'📌 ปักหมุด'}</button>
+                <span style="display:flex;gap:6px"><button class="btn btn-xs btn-secondary pin-btn" data-id="${n.id}">${n.pinned?'📌 เลิกปัก':'📌 ปักหมุด'}</button>${editBtn(n.id)}</span>
               </div>
             </div>`
           }).join('')}
@@ -115,6 +124,7 @@ export default async function CustomerNotesPage(container) {
 
     document.getElementById('cust-filter')?.addEventListener('change', e => { customerFilter = e.target.value; renderPage() })
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
+    bindEdit(container, NOTE_FORM, notes, loadData)
     container.querySelectorAll('.pin-btn').forEach(b => b.addEventListener('click', async () => {
       const n = notes.find(x => x.id === b.dataset.id)
       if (!n) return

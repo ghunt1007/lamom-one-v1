@@ -5,7 +5,7 @@
 import { toMoney } from '../../utils/money.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok, toDateStr } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
+import { showToast, getState } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, readDoc, setDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -13,6 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 const PC_CATS = {
   supplies: { label: 'ของใช้สำนักงาน', icon: '📎' },
@@ -23,12 +24,27 @@ const PC_CATS = {
   other:    { label: 'อื่นๆ', icon: '📌' },
 }
 
+const APPROVERS = ['owner', 'admin', 'manager', 'finance']
+const TXN_FORM = {
+  icon: '💵', editText: 'แก้รายการเงินสดย่อย', col: 'petty_cash', nameOf: r => r.desc,
+  fields: [
+    { key: 'desc', label: 'รายการ', required: true, wide: true },
+    { key: 'cat', label: 'หมวด', type: 'select', required: true, options: Object.fromEntries(Object.entries(PC_CATS).map(([k, c]) => [k, c.label])) },
+    { key: 'amount', label: 'จำนวนเงิน (บาท)', type: 'number', required: true },
+    { key: 'by', label: 'ผู้เบิก' },
+    { key: 'receipt', label: 'ใบเสร็จ', type: 'select', required: true, options: { yes: 'มีใบเสร็จ', no: 'ไม่มีใบเสร็จ' } },
+  ],
+  formValue: r => ({ ...r, receipt: r.receipt ? 'yes' : 'no' }),
+  toSave: row => ({ ...row, receipt: row.receipt === 'yes' }),
+}
+
 const DEFAULT_FLOAT = 20000 // วงเงินตั้งต้นที่ใช้จนกว่าจะตั้งเองในหน้านี้ (finance_settings/petty_cash)
 
 export default async function PettyCashPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
+  const isApprover = APPROVERS.includes(getState('role') || getState('user')?.role || 'staff')
   let txns = []
   let floatAmount = DEFAULT_FLOAT
   let loading = true
@@ -111,6 +127,7 @@ export default async function PettyCashPage(container) {
               <div style="display:flex;gap:4px">
                 <button class="btn btn-xs btn-success approve-btn" data-id="${t.id}">✓ อนุมัติ</button>
                 <button class="btn btn-xs btn-danger reject-btn" data-id="${t.id}">✕ ปฏิเสธ</button>
+                ${isApprover ? editBtn(t.id) : ''}
               </div>
             </div>`
           }).join('')}
@@ -127,7 +144,7 @@ export default async function PettyCashPage(container) {
                   <div style="font-size:0.82rem;font-weight:600">${pc?.icon ?? ''} ${escHtml(t.desc)}</div>
                   <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(t.by)} · ${timeAgo(t.time)} ${t.receipt ? '· 🧾 มีใบเสร็จ' : '· <span style="color:var(--danger)">❗ ไม่มีใบเสร็จ</span>'}</div>
                 </div>
-                <div style="font-weight:700;font-size:0.88rem;color:var(--${isIn?'success':'danger'})">${isIn?'+':'−'}${formatCurrency(t.amount)}</div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0"><div style="font-weight:700;font-size:0.88rem;color:var(--${isIn?'success':'danger'})">${isIn?'+':'−'}${formatCurrency(t.amount)}</div>${isApprover ? editBtn(t.id) : ''}</div>
               </div>`
             }).join('')}
           </div>
@@ -152,6 +169,7 @@ export default async function PettyCashPage(container) {
       </div>
     `
 
+    bindEdit(container, TXN_FORM, txns, loadData)
     document.getElementById('add-txn-btn')?.addEventListener('click', () => {
       openModal({
         title: '+ ขอเบิกเงินสดย่อย',

@@ -13,6 +13,7 @@ import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 
 const EXP_CATS = {
@@ -37,6 +38,19 @@ const EXP_STATUS = {
 // (v1.0.1851) firestore.rules: expense_approvals แก้สถานะได้เฉพาะผู้จัดการ/เจ้าของ/แอดมิน — เดิมการเงินเห็นปุ่มแต่บันทึกไม่ได้
 const EXP_APPROVE_ROLES = ['owner', 'admin', 'manager']
 
+const EXP_FORM = {
+  icon: '💸', editText: 'แก้รายการที่ยื่น', col: 'expense_approvals', nameOf: r => r.title,
+  fields: [
+    { key: 'title', label: 'รายละเอียด', required: true, wide: true },
+    { key: 'cat', label: 'ประเภท', type: 'select', required: true, options: Object.fromEntries(Object.entries(EXP_CATS).map(([k, c]) => [k, c.label])) },
+    { key: 'amount', label: 'จำนวนเงิน (บาท)', type: 'number', required: true },
+    { key: 'receipt', label: 'ใบเสร็จ', type: 'select', required: true, options: { yes: 'มีใบเสร็จ', no: 'ยังไม่มี' } },
+    { key: 'notes', label: 'หมายเหตุ', wide: true },
+  ],
+  formValue: r => ({ ...r, receipt: r.receipt ? 'yes' : 'no' }),
+  toSave: row => ({ ...row, receipt: row.receipt === 'yes' }),
+}
+
 export default async function ExpenseApprovalPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -55,7 +69,7 @@ export default async function ExpenseApprovalPage(container) {
     unsubExpenses()
     unsubExpenses = watchDocs('expense_approvals', companyScopeFilters(), 'submitDate', 'desc', 200, docs => {
       if (container.__routerGen !== myGen) { unsubExpenses(); return }
-      expenses = docs
+      expenses = docs.filter(d => !d.deleted)
       loading = false
       renderPage()
     })
@@ -135,8 +149,9 @@ export default async function ExpenseApprovalPage(container) {
                   <button class="btn btn-xs btn-success approve-btn" data-id="${e.id}" style="flex:1">✓ อนุมัติ</button>
                   <button class="btn btn-xs btn-danger reject-btn" data-id="${e.id}" style="flex:1">✗ ปฏิเสธ</button>
                   <button class="btn btn-xs btn-secondary view-btn" data-id="${e.id}">ดูรายละเอียด</button>
+                  ${editBtn(e.id)}
                 </div>
-              ` : `<button class="btn btn-xs btn-secondary view-btn" data-id="${e.id}" style="margin-top:8px">ดูรายละเอียด</button>
+              ` : `<button class="btn btn-xs btn-secondary view-btn" data-id="${e.id}" style="margin-top:8px">ดูรายละเอียด</button> ${canApprove ? editBtn(e.id) : ''}
                 ${canApprove && e.submittedBy === currentUserName ? '<div style="font-size:0.66rem;color:var(--text-muted);margin-top:4px">⚠️ ไม่สามารถอนุมัติรายการของตัวเองได้</div>' : ''}`
               ) : `<button class="btn btn-xs btn-secondary view-btn" data-id="${e.id}" style="margin-top:8px">ดูรายละเอียด</button>`}
             </div>`
@@ -146,6 +161,7 @@ export default async function ExpenseApprovalPage(container) {
       </div>
     `
 
+    bindEdit(container, EXP_FORM, expenses, loadData)
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     container.querySelectorAll('.cf-btn').forEach(b => b.addEventListener('click', () => { catFilter = b.dataset.c; renderPage() }))
     document.getElementById('add-exp-btn')?.addEventListener('click', openAddForm)

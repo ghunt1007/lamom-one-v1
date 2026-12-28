@@ -7,12 +7,13 @@ import { closeSideJob } from '../../utils/sideJobs.js'
 import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
 import { WASH_SERVICES, loadWashPrices, askWashPrices, washPrice } from '../../utils/washPrices.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 
 const Q_STATUS = {
@@ -20,6 +21,20 @@ const Q_STATUS = {
   washing:  { label: 'กำลังทำ', color: 'warning', icon: '🧽' },
   done:     { label: 'เสร็จแล้ว', color: 'success', icon: '✅' },
   delivered:{ label: 'ส่งมอบแล้ว', color: 'secondary', icon: '🏁' },
+}
+
+const WASH_FORM = {
+  icon: '🚿', editText: 'แก้คิว', col: 'wash_queue', nameOf: r => r.plate,
+  fields: [
+    { key: 'plate', label: 'ทะเบียน', required: true },
+    { key: 'model', label: 'รุ่นรถ' },
+    { key: 'customer', label: 'ชื่อลูกค้า' },
+    { key: 'service', label: 'บริการ', type: 'select', required: true, options: Object.fromEntries(Object.entries(WASH_SERVICES).map(([k, s]) => [k, s.label])) },
+    { key: 'price', label: 'ราคาคันนี้ (บาท)', type: 'number' },
+    { key: 'isFree', label: 'คิดเงิน', type: 'select', required: true, options: { no: 'คิดเงิน', yes: 'ฟรี (ลูกค้าหลังบริการซ่อม)' } },
+  ],
+  formValue: r => ({ ...r, isFree: r.isFree ? 'yes' : 'no' }),
+  toSave: row => ({ ...row, isFree: row.isFree === 'yes', price: row.isFree === 'yes' ? 0 : row.price }),
 }
 
 export default async function WashQueuePage(container) {
@@ -31,7 +46,7 @@ export default async function WashQueuePage(container) {
 
   async function loadData() {
     loading = true
-    try { queue = await listDocs('wash_queue', [], 'startTime', 'desc', 500) } catch (e) { queue = [] }
+    try { queue = await listLive('wash_queue', [], 'startTime', 'desc', 500) } catch (e) { queue = [] }
     prices = await loadWashPrices()
     loading = false
     if (container.__routerGen === myGen) renderPage()
@@ -99,7 +114,7 @@ export default async function WashQueuePage(container) {
                     <div style="display:flex;gap:4px;margin-top:6px">
                       ${st === 'waiting' ? `<button class="btn btn-xs btn-warning start-btn" data-id="${q.id}" style="flex:1">🧽 เริ่ม</button>` : ''}
                       ${st === 'washing' ? `<button class="btn btn-xs btn-success finish-btn" data-id="${q.id}" style="flex:1">✅ เสร็จ</button>` : ''}
-                      ${st === 'done' ? `<button class="btn btn-xs btn-secondary deliver-btn" data-id="${escHtml(q.id)}" style="flex:1">🏁 ส่งมอบรถแล้ว</button>` : ''}
+                      ${st === 'done' ? `<button class="btn btn-xs btn-secondary deliver-btn" data-id="${escHtml(q.id)}" style="flex:1">🏁 ส่งมอบรถแล้ว</button>` : editBtn(q.id)}
                     </div>
                   </div>`
                 }).join('') || '<div style="font-size:0.72rem;color:var(--text-muted);padding:10px;text-align:center">— ว่าง —</div>'}
@@ -110,6 +125,7 @@ export default async function WashQueuePage(container) {
       </div>
     `
 
+    bindEdit(container, WASH_FORM, queue, loadData)
     container.querySelectorAll('.start-btn').forEach(b => b.addEventListener('click', async () => {
       const q = queue.find(x => x.id === b.dataset.id)
       if (!q) return

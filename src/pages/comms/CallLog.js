@@ -16,6 +16,7 @@ import { touchCustomerContact } from '../../utils/customerContact.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { buildManualFollowup } from '../../utils/customerFollowups.js'
 import { callLink } from '../../utils/callLink.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 
 const CALL_TYPES = {
@@ -36,6 +37,17 @@ function fmtDur(sec) {
   if (!sec) return '—'
   const m = Math.floor(sec / 60), s = sec % 60
   return m + ':' + String(s).padStart(2, '0') + ' นาที'
+}
+
+const CALL_FORM = {
+  icon: '📞', editText: 'แก้บันทึกสาย', col: 'call_logs', nameOf: r => `สายของ ${r.caller}`,
+  fields: [
+    { key: 'caller', label: 'ชื่อผู้โทร', required: true },
+    { key: 'phone', label: 'เบอร์โทร', type: 'tel' },
+    { key: 'type', label: 'ประเภทสาย', type: 'select', required: true, options: Object.fromEntries(Object.entries(CALL_TYPES).map(([k, t]) => [k, t.label])) },
+    { key: 'topic', label: 'เรื่อง', type: 'select', required: true, options: Object.fromEntries(Object.entries(CALL_TOPICS).map(([k, t]) => [k, t.label])) },
+    { key: 'note', label: 'บันทึก', type: 'textarea' },
+  ],
 }
 
 export default async function CallLogPage(container) {
@@ -140,6 +152,7 @@ export default async function CallLogPage(container) {
               <div style="display:flex;gap:6px">
                 ${c.type === 'missed' && !c.followed ? `<button class="btn btn-xs btn-danger callback-btn" data-id="${c.id}">📞 โทรกลับแล้ว</button>` : ''}
                 ${c.type !== 'missed' && c.followUp && !c.followed ? `<button class="btn btn-xs btn-success follow-btn" data-id="${c.id}">✅ ติดตามแล้ว</button>` : ''}
+                ${c._comm ? '' : editBtn(c.id)}
               </div>
             </div>`
           }).join('')}
@@ -147,6 +160,7 @@ export default async function CallLogPage(container) {
       </div>
     `
 
+    bindEdit(container, CALL_FORM, calls, loadData)
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
     container.querySelectorAll('.callback-btn').forEach(b => b.addEventListener('click', async () => {
       const c = calls.find(x => x.id === b.dataset.id)
