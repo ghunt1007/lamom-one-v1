@@ -1,0 +1,26 @@
+import { describe, it, expect } from 'vitest'
+import { hotListAnswer } from './opsQuestions.js'
+import { salesPhraseRewrite, salesAlias } from './salesPhrase.js'
+import { howtoAsk, howtoText } from './saleHowto.js'
+
+describe('v1.0.3241 phrasing', () => {
+  it('warm/cold lists', () => {
+    const cs = [{ firstName: 'มาลี', temperature: 'warm', stage: 'lead', createdAt: '2026-12-20' }, { firstName: 'สมพร', temperature: 'hot', stage: 'lead' }]
+    const w = hotListAnswer(cs, { today: '2026-12-28', temp: 'warm' })
+    expect(w.n).toBe(1); expect(w.text).toContain('🌤 ลูกค้า WARM'); expect(w.text).toContain('มาลี')
+    expect(hotListAnswer(cs, { today: '2026-12-28' }).text).toContain('สมพร')
+    expect(hotListAnswer(cs, { today: '2026-12-28', temp: 'cold' }).n).toBe(0)
+  })
+  it('rewrites', () => {
+    expect(salesPhraseRewrite('ฉันลาเหลือกี่วัน')).toBe('วันลาเหลือกี่วัน')
+    expect(salesPhraseRewrite('ลาป่วยเหลือกี่วัน')).toBe('วันลาเหลือกี่วัน')
+    expect(salesPhraseRewrite('รายชื่อลูกค้าของฉัน')).toBe('ลูกค้าของฉัน')
+    expect(salesPhraseRewrite('ต้องเตรียมเงินเท่าไหร่วันรับรถ')).toBe('ค่าใช้จ่ายวันออกรถ')
+    expect(salesAlias('เอกสารจองรถ')).toBe('จองรถใช้เอกสารอะไรบ้าง')
+  })
+  it('password how-to', () => {
+    for (const q of ['ลืมรหัสผ่าน', 'เข้าแอปไม่ได้', 'รีเซ็ตรหัสผ่าน']) expect(howtoAsk(q), q).toBe('pwreset')
+    expect(howtoAsk('รหัสผ่านไวไฟร้าน')).not.toBe('pwreset')
+    expect(howtoText('pwreset')).toContain('ลืมรหัสผ่าน')
+  })
+})

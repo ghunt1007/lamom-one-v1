@@ -2736,7 +2736,7 @@ export function parseLineCommand(text) {
   // (v1.0.3232) "ตรวจโพสต์ <ข้อความ>" — ต้องมาก่อน เพราะข้อความโพสต์มีคำสั่งอื่นปนได้
   { const p = typeof text === 'string' ? postCheckAsk(text) : ''; if (p) return { type: 'postcheck', text: p } }
   // (v1.0.3223) ขั้นตอนงานในร้าน — ต้องมาก่อน เพราะ "พิมพ์ใบจอง…" ถูกตัดคำว่า "พิมพ์" ออกด้านล่าง
-  { const h = typeof text === 'string' && !/\n/.test(text.trim()) ? howtoAsk(text.trim()) : ''; if (['wdsteps', 'bkprint', 'mkquote', 'dlvcheck', 'needincome', 'myslip'].includes(h)) return { type: 'howto', what: h } }
+  { const h = typeof text === 'string' && !/\n/.test(text.trim()) ? howtoAsk(text.trim()) : ''; if (['wdsteps', 'bkprint', 'mkquote', 'dlvcheck', 'needincome', 'myslip', 'pwreset'].includes(h)) return { type: 'howto', what: h } }
   // (v1.0.3224) "walk in วันนี้" / "มีใครมาโชว์รูมบ้าง" → รายการ walk-in (เดิม LINE ไม่เข้าใจ)
   if (typeof text === 'string' && text.length <= 60 && !/\n/.test(text.trim())) { const n = normalizeQuery(text.trim()); if (/^(?:วันนี้|เมื่อวาน)?\s*(?:มี)?\s*(?:ใคร|ลูกค้า)?\s*(?:มา|เข้า(?:มา)?)?\s*(?:ที่)?\s*(?:walk\s*-?\s*in|โชว์รูม|วอล์?คอิน)\s*(?:วันนี้|เมื่อวาน|สัปดาห์นี้|เดือนนี้)?\s*(?:บ้าง|กี่คน|ไหม|มั้ย)?$/i.test(n)) { const o = parseOpsSpec(n); if (o?.kind === 'walkin') { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: text.trim() } } } }
   // (v1.0.3208) "ของแต่งขายได้เท่าไหร่เดือนนี้" (เคยเป็นยอดของเซลส์ชื่อ "ของแต่ง") · "อัตราลูกค้ามาโชว์รูมแล้วจอง"
@@ -3097,6 +3097,9 @@ function parseLineCommandRaw(text) {
   const lo = t.match(/^เสียดีล\s+(\S+)\s+(.+)$/)
   if (lo && lo[1].length >= 2) return { type: 'lost', q: lo[1].slice(0, 40), reason: lo[2].trim().replace(/^[-–—:]\s*/, '').slice(0, 200) }
   if (/^เสียดีล(?:\s+\S+)?$/.test(t)) return { type: 'lost', q: '', reason: '' }
+  // (v1.0.3241) "ลูกค้า warm มีใครบ้าง" / "ลูกค้าวอร์ม" / "ลูกค้า cold มีกี่คน" (เดิม LINE ไม่เข้าใจ มีแต่ hot)
+  { const wm = t.replace(/\s+/g, '').match(/^(?:ลูกค้า|ลีด)(warm|cold|อุ่น|เย็น|วอร์ม|โคลด์)(?:ของ(?:ฉัน|ผม|หนู|เรา|ตัวเอง))?(?:มี)?(?:ใคร(?:บ้าง)?|กี่คน|บ้าง|คนไหน)?(?:ครับ|คะ|ค่ะ)?$/i) || t.replace(/\s+/g, '').match(/^(warm|cold|วอร์ม|โคลด์)(?:มี)?(?:กี่คน|ใครบ้าง|บ้าง|คนไหน)$/i)
+    if (wm) return { type: 'ops', kind: 'hotlist', spec: { temp: /warm|อุ่น|วอร์ม/i.test(wm[1]) ? 'warm' : 'cold' }, q: t } }
   // (v1.0.1978) "ลูกค้า hot ของฉัน" / "ลีดร้อนมีใครบ้าง" → รายชื่อ HOT · "สรุปยอดวันนี้" / "สรุปงานขายวันนี้" → สรุปวันนี้
   if (/^(?:ลูกค้า|ลีด)\s*(?:hot|ร้อน)\s*(?:ของ\s*(?:ฉัน|ผม|หนู|เรา|ตัวเอง))?\s*(?:มี)?\s*(?:ใคร(?:บ้าง)?|กี่คน|บ้าง|คนไหน)?$/i.test(t) || /^(?:hot|ร้อน)\s*ของ\s*(?:ฉัน|ผม|หนู|เรา|ตัวเอง)$/i.test(t)) return { type: 'ops', kind: 'hotlist', spec: {}, q: t }
   if (/^สรุป\s*(?:ยอด|งานขาย|การขาย|ยอดขาย)\s*(?:ของ)?\s*วันนี้$|^สรุป\s*(?:งานขาย|การขาย)$/.test(t)) return { type: 'report' }

@@ -260,7 +260,7 @@ export const LINE_OPS = {
     const stored = d.vehicle_warranties.filter(w => !w.sourceBookingId || ids.has(w.sourceBookingId) || ctx.mine(w, 'salesName'))
     return oq.warrantyAnswer(warrantyRows(stored, d.bookings), { today, range: o.range })
   } },
-  hotlist: { cols: C, run: (d, o, today) => oq.hotListAnswer(d.customers, { today }) },
+  hotlist: { cols: C, run: (d, o, today) => oq.hotListAnswer(d.customers, { today, temp: o.temp }) },
   // (v1.0.3147) ใครติดต่อลีดใหม่ช้า/เร็ว รายเซลส์ (เหมือน LAMI)
   leadspeed: { cols: C, run: (d, o, today) => {
     const prevYm = oq.addDaysIso(today.slice(0, 7) + '-01', -1).slice(0, 7)
