@@ -27,11 +27,11 @@ export async function recordBook(container, cfg) {
   const myGen = container.__routerGen
   let rows = [], q = '', group = 'all'
   const load = async () => {
-    rows = await listLive(cfg.col, cfg.scoped ? companyScopeFilters() : [], cfg.sort[0], cfg.sort[1], 1000).catch(() => []); if (container.__routerGen === myGen) render()
+    rows = cfg.load ? await cfg.load().catch(() => []) : await listLive(cfg.col, cfg.scoped ? companyScopeFilters() : [], cfg.sort[0], cfg.sort[1], 1000).catch(() => []); if (container.__routerGen === myGen) render()
   }
 
   function render() {
-    const g = cfg.groups, s = q.trim().toLowerCase(), keys = g ? [...new Set(rows.map(r => r[g.key]).filter(Boolean))] : []
+    const g = cfg.groups, s = q.trim().toLowerCase(), order = Object.keys(g?.labels || {}), keys = g ? [...new Set(rows.map(r => r[g.key]).filter(Boolean))].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99)) : []
     const list = rows.filter(r => (group === 'all' || r[g.key] === group) && (!s || cfg.fields.map(f => r[f.key]).join(' ').toLowerCase().includes(s)))
     renderKeepFocus(container, `
       <div class="page-content animate-slide fx-page">
@@ -43,7 +43,7 @@ export async function recordBook(container, cfg) {
         ${rows.length > 5 || q ? `<input class="input" id="rb-q" type="search" placeholder="🔍 ค้นหา" value="${escHtml(q)}" style="max-width:360px;margin-bottom:10px">` : ''}
         ${keys.length > 1 ? `<div style="display:flex;gap:6px;margin-bottom:14px;overflow-x:auto">${['all', ...keys].map(k => `<button class="btn btn-sm ${group === k ? 'btn-primary' : 'btn-secondary'} rb-g" data-g="${escHtml(k)}" aria-pressed="${group === k}" style="flex:none">${escHtml(k === 'all' ? 'ทั้งหมด' : g.labels?.[k] || k)}</button>`).join('')}</div>` : ''}
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px">
-          ${list.map(r => { const c = cfg.card(r); return `<button type="button" class="card" data-id="${escHtml(r.id)}" style="padding:14px;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%">
+          ${list.map(r => { const c = cfg.card(r); return `<button type="button" class="card" data-id="${escHtml(r.id)}" style="padding:14px;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%;display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch">
             <span style="display:flex;gap:10px;align-items:flex-start"><b style="flex:1;min-width:0;overflow-wrap:anywhere">${escHtml(c.title)}</b>${c.badge ? `<span class="badge badge-${c.badge[1]}" style="flex:none">${escHtml(c.badge[0])}</span>` : ''}</span>
             ${c.lines.filter(Boolean).map(l => `<span style="display:block;font-size:0.82rem;color:var(--text-muted);margin-top:4px;overflow-wrap:anywhere">${l}</span>`).join('')}</button>` }).join('') || `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">${cfg.icon}</div><div class="empty-title">${rows.length ? 'ไม่พบรายการที่ค้นหา' : cfg.empty}</div></div>`}
         </div>
@@ -63,7 +63,7 @@ export async function recordBook(container, cfg) {
     return `<input class="input" ${id} type="${f.type || 'text'}" ${f.type === 'number' ? 'inputmode="decimal" min="0"' : ''} value="${val}" ${sug ? `list="rb-${f.key}-l" autocomplete="off"` : ''}>${sug ? `<datalist id="rb-${f.key}-l">${sug.map(x => `<option value="${escHtml(x)}"></option>`).join('')}</datalist>` : ''}`
   }
   function form(r = null) {
-    const v = r || (cfg.defaults ? cfg.defaults() : {})
+    const v = r ? cfg.formValue?.(r) || r : (cfg.defaults ? cfg.defaults() : {})
     const { el, close } = openModal({
       title: `${cfg.icon} ${r ? 'แก้ไข' : cfg.addText}`, size: 'md',
       body: `${r && cfg.detail ? cfg.detail(r) : ''}<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px">${cfg.fields.map(f => `<div class="input-group" style="margin:0${f.wide || f.type === 'textarea' ? ';grid-column:1/-1' : ''}"><label class="input-label" for="rb-${f.key}">${f.label}${f.required ? ' *' : ''}</label>${input(f, v[f.key])}</div>`).join('')}</div>${cfg.more ? cfg.more.html(v) : ''}`,
@@ -73,7 +73,7 @@ export async function recordBook(container, cfg) {
     el.querySelector('#rb-x').addEventListener('click', close)
     el.querySelector('#rb-del')?.addEventListener('click', async () => {
       if (!await confirmDialog({ title: 'ลบรายการ', message: `ลบ "${escHtml(cfg.card(r).title)}"?`, confirmText: 'ลบ', danger: true })) return
-      try { await softDelete(cfg.col, r.id); showToast('ลบแล้ว', 'success'); close(); await load() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+      try { await softDelete(r._col || cfg.col, r.id); showToast('ลบแล้ว', 'success'); close(); await load() } catch { showToast('ลบไม่สำเร็จ', 'error') }
     })
     el.querySelector('#rb-ok').addEventListener('click', async e => {
       const btn = e.currentTarget, { row, bad } = readFields(cfg.fields, k => el.querySelector('#rb-' + k).value), more = bad || cfg.check?.(row) || ''
@@ -81,7 +81,8 @@ export async function recordBook(container, cfg) {
       btn.disabled = true
       try {
         if (cfg.more) Object.assign(row, await cfg.more.read(el, r, row))
-        r ? await updateDocData(cfg.col, r.id, row) : await createDoc(cfg.col, { ...(cfg.extra || {}), ...row, ...(cfg.scoped ? { companyId: myEffectiveCompanyId() } : {}) })
+        const data = cfg.toSave?.(row) || row
+        r ? await updateDocData(r._col || cfg.col, r.id, data) : await createDoc(cfg.col, { ...(cfg.extra || {}), ...data, ...(cfg.scoped ? { companyId: myEffectiveCompanyId() } : {}) })
         showToast('✅ บันทึกแล้ว', 'success'); close(); await load()
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })

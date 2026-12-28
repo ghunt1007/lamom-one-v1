@@ -26,7 +26,7 @@ const REPORT_TEMPLATES = [
   { id:'R004', cat:'service', name:'งานซ่อมและรายได้ศูนย์', desc:'งานที่ปิดแล้ว รายได้ และประวัติรถแต่ละคัน', fields:[], go:'/service/history' },
   { id:'R005', cat:'finance', name:'กระแสเงินสด', desc:'เงินเข้า เงินออก และยอดคงเหลือแต่ละเดือน', fields:[], go:'/finance/cashflow' },
   { id:'R006', cat:'hr', name:'รายงานการมาทำงาน', desc:'สรุปการมา-ขาด-สาย ของพนักงาน', fields:['พนักงาน','มา','ขาด','สาย','อัตรา%'] },
-  { id:'R007', cat:'marketing', name:'ผลตอบแทนแคมเปญ', desc:'งบที่ใช้เทียบลูกค้าและยอดขายที่ได้', fields:[], go:'/marketing/roi' },
+  { id:'R007', cat:'marketing', name:'ผลตอบแทนแคมเปญ', desc:'งบที่ใช้เทียบลูกค้าและยอดขายที่ได้', fields:[], go:'/marketing/lead-sources' },
   { id:'R008', cat:'sales', name:'ดีลที่เสียไป', desc:'ใบจองที่ถอน พร้อมสาเหตุ', fields:['วันที่','ลูกค้า','รุ่น','สาเหตุ','มูลค่า'] },
 ]
 

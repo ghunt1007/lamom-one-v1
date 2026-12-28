@@ -212,7 +212,8 @@ export const PAGE_COLLECTIONS = {
   "parts"
  ],
  "/marketing": [
-  "marketing_campaigns"
+  "bookings",
+  "customers"
  ],
  "/finance": [
   "bookings"
@@ -423,6 +424,8 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/marketing/campaigns": [
+  "bookings",
+  "customers",
   "marketing_campaigns"
  ],
  "/marketing/social": [
@@ -621,10 +624,6 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/analytics/customers": [],
- "/marketing/leads": [
-  "customers",
-  "lead_gen_campaigns"
- ],
  "/finance/tracker": [
   "finance_applications",
   "finance_tracker",
@@ -896,7 +895,8 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/marketing/monthly-goals": [
-  "marketing_campaigns",
+  "bookings",
+  "customers",
   "monthly_campaign_goals",
   "promotions"
  ],
@@ -957,11 +957,6 @@ export const PAGE_COLLECTIONS = {
  "/hr/documents": [
   "staff",
   "staff_documents"
- ],
- "/marketing/roi": [
-  "customers",
-  "lead_gen_campaigns",
-  "marketing_budgets"
  ],
  "/service/reminders": [
   "service_appointments",
@@ -1453,7 +1448,8 @@ export const PAGE_COLLECTIONS = {
  "/marketing/lead-sources": [
   "bookings",
   "customers",
-  "lead_gen_campaigns"
+  "marketing_budgets",
+  "marketing_campaigns"
  ],
  "/dms/td-cert": [
   "test_drive_certs"

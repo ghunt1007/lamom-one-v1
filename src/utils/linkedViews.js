@@ -12,7 +12,6 @@ export const LINKED_VIEWS = [
   [{ path: '/ai/ask', label: '💬 ถาม LAMI' }, { path: '/ai/lami', label: '🧠 สมอง LAMI' }, { path: '/ai/insights', label: '🔮 ข้อสังเกต' },
     { path: '/ai/sales-coach', label: '🎯 โค้ชการขาย' }, { path: '/ai/lead-scoring', label: '📈 คะแนน Lead' },
     { path: '/ai/upsell', label: '➕ ขายเพิ่ม' }, { path: '/ai/pricing', label: '💲 ดูก่อนปรับราคา' }],
-  [{ path: '/marketing/leads', label: '🧲 แคมเปญหา Lead' }, { path: '/marketing/lead-sources', label: '📊 แหล่งที่มา Lead' }],
   // (2026-11-02) หมวดวิเคราะห์ข้อมูล 25 เมนู → 7 เมนู (เรื่องเดียวกันอยู่หน้าเดียว สลับด้วยแท็บ)
   [{ path: '/analytics', label: '📈 ภาพรวม' }, { path: '/analytics/executive', label: '📋 สรุปผู้บริหาร' }, { path: '/analytics/daily', label: '📅 รายวัน' },
     { path: '/analytics/kpi', label: '🎯 KPI' }, { path: '/analytics/monthly', label: '📈 รายเดือน' }, { path: '/analytics/seasonal', label: '🗓 ตามฤดูกาล' }, { path: '/analytics/forecast', label: '🔮 พยากรณ์' }],
@@ -71,7 +70,7 @@ export const LINKED_VIEWS = [
   [{ path: '/integrations', label: '🔗 เชื่อมต่อ' }, { path: '/integrations/settings', label: '⚙️ ตั้งค่า' }],
   [{ path: '/migration', label: '📥 ย้ายข้อมูล' }, { path: '/migration/mapping', label: '🔀 จับคู่ข้อมูล' }, { path: '/migration/export', label: '📤 ส่งออก' }],
   // (2026-11-02) การตลาด 18→6 · คุณภาพ 10→5 · อบรม 9→3 · B2B 9→4 · สื่อสาร 8→4 · ประกัน 6→2 · เกม 6→2 · เอกสาร 6→3
-  [{ path: '/marketing/campaigns', label: '📣 แคมเปญ' }, { path: '/marketing/monthly-goals', label: '🎯 เป้ารายเดือน' }, { path: '/marketing/promotions', label: '🏷 โปรโมชั่น' }, { path: '/marketing/roi', label: '💹 ผลตอบแทน' }, { path: '/marketing/landing-pages', label: '🌐 หน้าเว็บแคมเปญ' }, { path: '/marketing/utm-tracker', label: '🔗 ติดตามลิงก์' }],
+  [{ path: '/marketing/campaigns', label: '📣 แคมเปญ' }, { path: '/marketing/monthly-goals', label: '🎯 เป้ารายเดือน' }, { path: '/marketing/promotions', label: '🏷 โปรโมชั่น' }, { path: '/marketing/lead-sources', label: '💹 ที่มาและความคุ้มค่า' }, { path: '/marketing/landing-pages', label: '🌐 หน้าเว็บแคมเปญ' }, { path: '/marketing/utm-tracker', label: '🔗 ติดตามลิงก์' }],
   [{ path: '/marketing/social', label: '📱 โซเชียล' }, { path: '/marketing/content', label: '🗓 ปฏิทินคอนเทนต์' }, { path: '/marketing/ai-content', label: '🤖 สร้างคอนเทนต์' }, { path: '/marketing/line-oa', label: '💬 LINE OA' }, { path: '/marketing/reviews', label: '⭐ รีวิว' }, { path: '/marketing/social-analytics', label: '📊 วิเคราะห์' }, { path: '/marketing/sentiment', label: '😊 อารมณ์ลูกค้า' }],
   [{ path: '/marketing/events', label: '🎪 อีเวนต์' }, { path: '/marketing/event-checkin', label: '✅ เช็กอิน' }],
   [{ path: '/quality/sop', label: '📘 SOP' }, { path: '/quality/compliance', label: '✅ การปฏิบัติตามกฎ' }, { path: '/quality/legal-reference', label: '⚖️ กฎหมาย' }, { path: '/quality/audit-schedule', label: '🗓 ตารางตรวจสอบ' }],
