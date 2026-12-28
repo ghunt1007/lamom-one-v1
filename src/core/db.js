@@ -407,7 +407,11 @@ export async function hardDeleteDoc(colName, id) {
 // เกินจำนวนนั้น ตัวเลขสรุปและตารางจะ "ไม่ครบ" แบบเงียบๆ ยกเพดานขั้นต่ำเป็น 3000 ให้ทุกจุดในที่เดียว (ยกเว้นการขอ
 // "N รายการล่าสุด" จำนวนน้อยๆ ≤ 50 ที่ตั้งใจดึงแค่ไม่กี่รายการ)
 // (v1.0.2799) + งานขาย: หน้าใบเสนอราคาเดิมเห็นแค่ 200 ใบล่าสุด ใบเก่ากว่านั้นหายจากรายการ/เปิดจากลิงก์ไม่ได้
-const CORE_COLLECTIONS = ['bookings', 'customers', 'job_cards', 'vehicles', 'quotations', 'finance_applications', 'test_drives', 'trade_ins']
+const CORE_COLLECTIONS = ['bookings', 'customers', 'job_cards', 'vehicles', 'quotations', 'finance_applications', 'test_drives', 'trade_ins',
+  // (v1.0.3260) เรียงจากเก่าไปใหม่แล้วตัดที่ 300-500 = รายการใหม่ ๆ หายเงียบ ๆ พอข้อมูลสะสม (เตือนเข้าศูนย์ ต่อประกัน ประกันรถ ลูกหนี้ งาน)
+  'service_reminders', 'insurance_renewals', 'insurance_policies', 'vehicle_warranties', 'ncb_policies', 'debts', 'tasks',
+  // ยอดเงินที่ต้องรวมให้ครบ
+  'expense_claims', 'petty_cash', 'cash_flow', 'deposits', 'refund_requests']
 function effectiveLimit(colName, maxDocs) {
   return CORE_COLLECTIONS.includes(colName) && maxDocs > 50 ? Math.max(maxDocs, 3000) : maxDocs
 }

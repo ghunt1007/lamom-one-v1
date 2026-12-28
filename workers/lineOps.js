@@ -60,7 +60,8 @@ export const SOURCE_LABEL = { event: '🎪 ออกบูธ/อีเวนต
 const B = { bookings: 'salesName' }, C = { customers: 'assignedTo' }
 
 export const LINE_OPS = {
-  meetings: { cols: { calendar_events: null }, run: (d, o, today) => oq.meetingsAnswer(d.calendar_events, { today, day: o.day }) },
+  meetings: { cols: { calendar_events: null, team_meetings: null }, run: (d, o, today) => oq.meetingsAnswer(oq.allMeetings(d.calendar_events, d.team_meetings), { today, day: o.day }) },
+  workdays: { cols: { holidays: null }, run: (d, o, today) => oq.workdaysAnswer(d.holidays, { today }) }, // (v1.0.3261)
   calevents: { cols: { calendar_events: null, holidays: null }, run: (d, o, today) => oq.calEventsAnswer(d.calendar_events, d.holidays, { today, period: o.period, only: o.only }) },
   delivered: { cols: B, run: (d, o, today) => oq.deliveredAnswer(d.bookings, { today, period: o.period }) },
   withdrawn: { cols: B, run: (d, o, today) => (o.bySeller ? oq.withdrawnBySellerAnswer(d.bookings, { today }) : o.byModel ? oq.withdrawnByModelAnswer(d.bookings, { today }) : oq.withdrawnAnswer(d.bookings, { today, prev: o.prev, reasons: !!o.reasons })) },

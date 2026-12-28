@@ -3,7 +3,7 @@ import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -46,7 +46,7 @@ export default async function ComplaintsPage(container) {
 
   async function loadData() {
     loading = true
-    try { complaints = await listDocs('complaints', companyScopeFilters(), 'createdAt', 'desc', 200) } catch (e) { complaints = [] }
+    try { complaints = await listLive('complaints', companyScopeFilters(), 'createdAt', 'desc', 200) } catch (e) { complaints = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

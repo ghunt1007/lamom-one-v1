@@ -74,7 +74,7 @@ export default async function DeliveryNotePage(container) {
           price: b.price || 0,
           salesperson: b.salesName || '',
           deliveryDate: b.deliveryDate || b.actualDeliveryDate || addDays(7),
-          deliveryTime: b.deliveryTime || '10:00',
+          deliveryTime: b.deliveryTime || '',
           location: b.deliveryLocation || (getBranches()[0] || 'โชว์รูมหลัก'),
           status: (BOOKING_TO_DN[b.status] === 'pending' && b.dnScheduledAt) ? 'scheduled' : (BOOKING_TO_DN[b.status] || 'pending'),
           signedAt: b.signedAt || null,
@@ -103,7 +103,7 @@ export default async function DeliveryNotePage(container) {
         brand: d.brand || '', model: d.model || '', variant: d.variant || '', color: d.color || '',
         vin: d.vin || '', plate: d.plate || '', price: d.price || 0,
         salesperson: d.salesperson || '', deliveryDate: d.deliveryDate || addDays(7),
-        deliveryTime: d.deliveryTime || '10:00', location: d.location || '',
+        deliveryTime: d.deliveryTime || '', location: d.location || '',
         status: d.status || 'pending', signedAt: d.signedAt || null, notes: d.notes || '',
         accessories: d.accessories || [], checklist: d.checklist || { docs:false, keys:false, charger:false, manual:false, mats:false, spare:false },
       })
@@ -141,7 +141,7 @@ export default async function DeliveryNotePage(container) {
         ${todayList.length ? `<div class="card" style="padding:12px 14px;margin-bottom:14px;--tone:var(--warning)">
           <div style="font-size:0.8rem;font-weight:700;margin-bottom:6px">📅 ส่งมอบวันนี้ (${todayList.length} คัน)</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            ${todayList.map(n => `<span class="badge badge-warning" style="font-size:0.75rem;white-space:normal;max-width:100%;overflow-wrap:anywhere;text-align:left">${escHtml(n.deliveryTime)} · ${escHtml(n.customerName)} · ${escHtml(carOf(n))}</span>`).join('')}
+            ${todayList.map(n => `<span class="badge badge-warning" style="font-size:0.75rem;white-space:normal;max-width:100%;overflow-wrap:anywhere;text-align:left">${escHtml(n.deliveryTime || 'ยังไม่ระบุเวลา')} · ${escHtml(n.customerName)} · ${escHtml(carOf(n))}</span>`).join('')}
           </div>
         </div>` : ''}
 
@@ -177,7 +177,7 @@ export default async function DeliveryNotePage(container) {
                   </td>
                   <td>
                     <div style="font-size:0.83rem;font-weight:${isToday?700:400};color:${isToday?'var(--warning)':isOverdue?'var(--danger)':'inherit'}">${formatDate(n.deliveryDate)}</div>
-                    <div style="font-size:0.73rem;color:var(--text-muted)">${escHtml(n.deliveryTime)}</div>
+                    <div style="font-size:0.73rem;color:var(--text-muted)">${escHtml(n.deliveryTime || 'ยังไม่ระบุเวลา')}</div>
                   </td>
                   <td style="font-size:0.8rem;max-width:160px">${escHtml(n.location)}</td>
                   <td style="font-size:0.82rem">${escHtml(n.salesperson)}</td>
@@ -241,7 +241,7 @@ export default async function DeliveryNotePage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
           <div>
             <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">กำหนดส่งมอบ</div>
-            ${row('วัน',formatDate(n.deliveryDate))}${row('เวลา',escHtml(n.deliveryTime))}
+            ${row('วัน',formatDate(n.deliveryDate))}${row('เวลา',escHtml(n.deliveryTime || 'ยังไม่ระบุ'))}
             ${row('สถานที่',escHtml(n.location))}${row('สถานะ',`<span class="badge badge-${st.color}">${st.label}</span>`)}
             ${n.signedAt ? row('ส่งมอบแล้ว',formatDate(n.signedAt)) : ''}
           </div>
@@ -413,7 +413,7 @@ export default async function DeliveryNotePage(container) {
           brand:brand||'', model:rest.join(' ')||model, variant:'', color:document.getElementById('df-color')?.value||'',
           vin:document.getElementById('df-vin')?.value||'', plate:'', price:+(document.getElementById('df-price')?.value||0),
           salesperson:document.getElementById('df-sales')?.value||'',
-          deliveryDate:date, deliveryTime:document.getElementById('df-time')?.value||'10:00',
+          deliveryDate:date, deliveryTime:document.getElementById('df-time')?.value||'',
           location:document.getElementById('df-loc')?.value||'',
           status:'pending', signedAt:null, notes:'',
           accessories:[], checklist:{ docs:false, keys:false, charger:false, manual:false, mats:false, spare:false }

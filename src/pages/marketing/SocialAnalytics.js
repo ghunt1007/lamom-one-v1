@@ -7,7 +7,7 @@
  */
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs } from '../../core/db.js'
+import { listLive } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 
 const PLATFORMS = {
@@ -22,7 +22,7 @@ const PLATFORMS = {
 export default async function SocialAnalyticsPage(container) {
   let posts = []
   try {
-    posts = await listDocs('social_posts', [], 'createdAt', 'desc', 500)
+    posts = await listLive('social_posts', [], 'createdAt', 'desc', 500)
   } catch (e) {}
 
   function aggregate() {

@@ -3,7 +3,7 @@
  * Route: /analytics/stock
  */
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
-import { listDocs, listAllDocs } from '../../core/db.js'
+import { listAllDocs, listLive } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { stockAnalysis } from '../../utils/stockAnalysis.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
@@ -23,8 +23,8 @@ export default async function StockAnalysisPage(container) {
   try {
     // เดิม orderBy('createdAt') — รถจริงในระบบไม่มี field นี้ (มีแต่ arrivedAt) ต้องใช้ arrivedAt ให้ตรงกับ Stock.js
     const [vehicles, bookings] = await Promise.all([
-      listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500).catch(() => []),
-      listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc').catch(() => []),
+      listLive('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 500).catch(() => []),
+      listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc').then(r => r.filter(x => !x.deleted)).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
     const r = stockAnalysis({ vehicles, bookings, today: todayBangkok() })

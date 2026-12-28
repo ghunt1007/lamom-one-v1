@@ -4,7 +4,7 @@
  */
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, seedDemoData, listLive } from '../../core/db.js'
 import { todayBangkok } from '../../utils/format.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { withUtm, utmLeadCounts, utmKey, leadFormUrl } from '../../utils/publicLinks.js'
@@ -25,7 +25,7 @@ export default async function UtmTrackerPage(container) {
     try { UTM_LINKS = await listDocs('utm_links', [], 'created', 'desc', 500) } catch (e) { UTM_LINKS = [] }
     // (v1.0.1176) นับลีดจริงที่เข้าฟอร์มของเราผ่านลิงก์ UTM (ลีดอัตโนมัติที่มี utmCampaign) — อ่านไม่ได้ = ใช้ตัวเลขที่บันทึกไว้
     let counts = null
-    try { counts = utmLeadCounts(await listDocs('customers', [...companyScopeFilters(), ['autoLead', '==', true]], 'createdAt', 'desc', 2000)) } catch (e) { counts = null }
+    try { counts = utmLeadCounts(await listLive('customers', [...companyScopeFilters(), ['autoLead', '==', true]], 'createdAt', 'desc', 2000)) } catch (e) { counts = null }
     liveCounts = !!counts
     UTM_LINKS = UTM_LINKS.map(u => ({ ...u, clicks: Number(u.clicks) || 0, leads: counts ? (counts[utmKey(u.source, u.campaign)] || 0) : (Number(u.leads) || 0), link: withUtm(u.url, u) }))
     loading = false

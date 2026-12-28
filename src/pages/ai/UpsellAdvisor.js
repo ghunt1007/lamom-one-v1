@@ -8,7 +8,7 @@ import { carOf } from '../../utils/carLabel.js'
 import { formatCurrency, formatDate, todayBangkok, toDate } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData, listDocs, createDoc } from '../../core/db.js'
+import { getSalesData, listDocs, createDoc, listLive } from '../../core/db.js'
 import { loadContactPrefs, phoneKey } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor, viaSummary } from '../../utils/customerSend.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
@@ -48,7 +48,7 @@ export default async function UpsellAdvisorPage(container) {
     let sales = [], policies = [], jobCards = []
     try { sales = await mineRows(getSalesData(), 'salesName') } catch {}
     try { policies = await listDocs('insurance_policies', [], 'endDate', 'desc', 500) } catch {}
-    try { jobCards = await listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500) } catch {}
+    try { jobCards = await listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500) } catch {}
     if (container.__routerGen !== myGen) return
 
     // รวมยอดขายเป็นรายลูกค้า (ชื่อ+เบอร์เดียวกัน) ใช้ยอดขายล่าสุดของคนนั้นเป็นตัวแทน

@@ -5,7 +5,7 @@
 import { formatDate, timeAgo, ymdBangkok, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, seedDemoData, listLive } from '../../core/db.js'
 import { getSalesStaff } from '../../data/masterData.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -192,7 +192,7 @@ export default async function WalkInPage(container) {
         try {
           // (v1.0.1926) มีเบอร์ → เข้าระบบลูกค้า (Lead + นัดติดตาม) หรือผูกกับลูกค้าเดิม ไม่ให้หลุดจากการตามต่อ
           let customers = []
-          if (w.phone) { try { customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000) } catch { customers = [] } }
+          if (w.phone) { try { customers = await listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000) } catch { customers = [] } }
           const plan = walkInPlan(w, customers)
           let customerId = plan.dup?.id || '', fu = 0
           if (plan.lead) {

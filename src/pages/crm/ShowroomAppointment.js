@@ -4,7 +4,7 @@ import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { defaultSalesperson } from '../../utils/defaultSalesperson.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getSalesStaff } from '../../data/masterData.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -31,14 +31,14 @@ async function afterStatus(a, status) {
   if (status === 'arrived') return afterArrived(a)
   if (status !== 'noshow') return
   let c = null
-  if (a.phone) { try { c = findDuplicate({ phone: a.phone }, await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000)) } catch {} }
+  if (a.phone) { try { c = findDuplicate({ phone: a.phone }, await listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000)) } catch {} }
   if (await scheduleNoShowFollowup(a, c?.id || '')) showToast(`📞 เพิ่ม "โทรนัดใหม่" ${a.custName || 'ลูกค้า'} ในงานวันนี้ของ ${a.salesperson || 'เซลส์'} แล้ว`, 'info')
 }
 
 async function afterArrived(a) {
   if (!a?.phone) return
   let customers = []
-  try { customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000) } catch { return }
+  try { customers = await listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000) } catch { return }
   const c = findDuplicate({ phone: a.phone }, customers)
   if (c) {
     if (await touchCustomerContact(c.id)) showToast(`🏪 บันทึกว่า ${c.firstName || a.custName || 'ลูกค้า'} มาโชว์รูมวันนี้แล้ว`, 'success')
@@ -319,7 +319,7 @@ export default async function ShowroomAppointmentPage(container) {
     if (!appt) el.querySelector('#sa-phone').addEventListener('change', async e => {
       const phone = e.target.value.trim(); if (phone.replace(/\D/g, '').length < 9) return
       try {
-        const c = findDuplicate({ phone }, await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000))
+        const c = findDuplicate({ phone }, await listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000))
         if (!c) return
         const nm = el.querySelector('#sa-name'), md = el.querySelector('#sa-interest')
         if (nm && !nm.value.trim()) nm.value = [c.firstName, c.lastName].filter(Boolean).join(' ')

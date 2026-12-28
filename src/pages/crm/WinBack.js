@@ -2,7 +2,8 @@
  * Win-Back Campaign — ดึงลูกค้าเก่ากลับมา
  * Route: /crm/winback
  */
-import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
+import { addMonthsYmd } from '../../utils/nextService.js'
+import { formatCurrency, formatDate, timeAgo, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -42,16 +43,18 @@ export default async function WinBackPage(container) {
       const stored = await listDocs('winback_targets', [], 'lastVisit', 'asc', 300)
       let virtual = []
       try {
-        const delivered = await listDocs('bookings', [['status','==','ส่งมอบแล้ว'], ...companyScopeFilters()], 'deliveryDate', 'asc', 300)
-        const cutoff = new Date(); cutoff.setMonth(cutoff.getMonth() - 10)
-        const inactive = delivered.filter(b => {
-          const d = new Date(b.deliveryDate || b.bookingDate || 0)
-          return d < cutoff && !stored.some(s => s.sourceBookingId === b.id)
-        })
+        // (v1.0.3260) ใช้วันรับรถจริง ตัดใบที่ลบแล้ว และไม่ดึงลูกค้าที่เพิ่งจองคันใหม่กลับมาในรายชื่อ (เดิมใบที่ไม่มีวันนัดส่งหายไปเลย)
+        const all = (await listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000)).filter(b => b && !b.deleted && !['ถอนจอง', 'ยกเลิก'].includes(b.status))
+        const got = b => ymdBangkok(b.actualDeliveryDate || b.deliveryDate || b.bookingDate)
+        const tel = b => String(b.phone || '').replace(/\D/g, '').slice(-9)
+        const cutoff = addMonthsYmd(todayBangkok(), -10)
+        const recent = new Set(all.filter(b => (ymdBangkok(b.bookingDate) || got(b)) >= cutoff && tel(b).length === 9).map(tel))
+        const inactive = all.filter(b => b.status === 'ส่งมอบแล้ว' && got(b) && got(b) < cutoff && !recent.has(tel(b)) && !stored.some(s => s.sourceBookingId === b.id))
+          .sort((a, b) => got(a).localeCompare(got(b)))
         virtual = inactive.map(b => ({
           id: `WL-${b.id}`, customerId: b.id, sourceBookingId: b.id,
           customer: b.customerName || b.custName || 'ลูกค้า',
-          phone: b.phone || '', lastVisit: b.deliveryDate || b.bookingDate || '',
+          phone: b.phone || '', lastVisit: got(b),
           reason: 'unknown', value: 0, status: 'target', offer: '', attempts: 0,
           _source: 'booking',
         }))

@@ -1,4 +1,4 @@
-import { listDocs, seedDemoData, getSalesData } from '../../core/db.js'
+import { listDocs, seedDemoData, getSalesData, listLive } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { saleCost, costEstimateNote } from '../../utils/saleCost.js'
@@ -242,7 +242,7 @@ export default async function PLPage(container) {
   // เข้าใจผิดว่าเป็นต้นทุนดำเนินงานที่ครบถ้วนแล้ว
   try {
     const [claims, petty] = await (opexP ||= Promise.all([
-      listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 2000),
+      listLive('expense_claims', companyScopeFilters(), 'date', 'desc', 2000),
       listDocs('petty_cash', companyScopeFilters(), 'time', 'desc', 2000),
     ]))
     if (container.__routerGen !== myGen) return

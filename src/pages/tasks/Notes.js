@@ -25,7 +25,7 @@ export default async function NotesPage(container) {
   // #notes-tag-row/#notes-stat เท่านั้น ไม่แตะช่องค้นหาเลย จึงอัปเดตสดได้ตรงๆไม่ต้องกันโฟกัส
   const unsubNotes = watchDocs('notes', [], 'updatedAt', 'desc', 500, rows => {
     if (container.__routerGen !== myGen) { unsubNotes(); return }
-    notes = rows
+    notes = rows.filter(r => !r.deleted)
     renderBoard()
   })
 

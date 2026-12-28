@@ -46,9 +46,9 @@ export default async function DeliveryCalendarPage(container) {
   async function loadData() {
     loading = true
     try {
-      const docs = await listLive('bookings', companyScopeFilters(), 'deliveryDate', 'asc', 200)
+      const docs = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000)
       const pending = docs.filter(d => d.deliveryDate && ['จองแล้ว','รอส่งมอบ','ตัดตัวเลขรอส่งมอบ','ส่งมอบแล้ว'].includes(d.status))
-      deliveries = pending.map(d => ({
+      deliveries = pending.sort((a, b) => String(a.deliveryDate).localeCompare(String(b.deliveryDate))).map(d => ({
         id: d.id,
         customer: d.customerName || d.custName || 'ลูกค้า',
         phone: d.phone || '',
@@ -56,7 +56,7 @@ export default async function DeliveryCalendarPage(container) {
         color: d.colorOut || d.color || '',
         vin: d.vin || d.chassisNo || '',
         date: d.deliveryDate || d.bookingDate || '',
-        time: d.deliveryTime || '10:00',
+        time: d.deliveryTime || '', // (v1.0.3260) ยังไม่ระบุเวลา = บอกตรง ๆ ไม่ใส่ 10:00 ให้เอง
         status: d.status === 'ส่งมอบแล้ว' ? 'delivered' : (d.status === 'รอส่งมอบ' || d.status === 'ตัดตัวเลขรอส่งมอบ') ? 'ready' : 'preparing',
         staff: d.salesName || d.salesPerson || '',
         prep: Array.isArray(d.prep) ? d.prep : [false, false, false, false, false],
@@ -130,7 +130,7 @@ export default async function DeliveryCalendarPage(container) {
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml([d.model || 'รถ', colorLabel(d.color)].filter(Boolean).join(' '))}${d.vin ? ` <span style="font-size:0.7rem;color:var(--text-muted)">VIN ${escHtml(d.vin)}</span>` : ''}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">👤 ${escHtml(d.customer)} ${callLink(d.phone)} · 🗓 ${formatDate(d.date)} ${d.time} · เซลส์: ${escHtml(d.staff)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">👤 ${escHtml(d.customer)} ${callLink(d.phone)} · 🗓 ${formatDate(d.date)} ${escHtml(d.time || 'ยังไม่ระบุเวลา')} · เซลส์: ${escHtml(d.staff)}</div>
                 </div>
                 <span class="badge badge-${ds?.color ?? 'secondary'}" style="font-size:0.63rem">${ds?.icon ?? ''} ${ds?.label ?? '-'}</span>
               </div>
@@ -250,8 +250,8 @@ export default async function DeliveryCalendarPage(container) {
         extra: { label: '🗓️ เลือกวัน/เวลาเอง', onClick: () => pickCustom(b) },
         onPick: async to => {
           try {
-            await updateDocData('bookings', b.id, { deliveryDate: to, deliveryTime: b.deliveryTime || '10:00' })
-            showToast(`📅 นัดส่งมอบ ${formatDate(to)} ${b.deliveryTime || '10:00'} แล้ว`, 'success')
+            await updateDocData('bookings', b.id, { deliveryDate: to, deliveryTime: b.deliveryTime || '' })
+            showToast(`📅 นัดส่งมอบ ${formatDate(to)}${b.deliveryTime ? ' ' + b.deliveryTime : ' (ยังไม่ระบุเวลา)'} แล้ว`, 'success')
             await loadData()
           } catch (err) { showToast('บันทึกไม่สำเร็จ', 'error') }
         },
@@ -266,7 +266,7 @@ export default async function DeliveryCalendarPage(container) {
           const deliveryDate = document.getElementById('dc-date')?.value
           if (!/^\d{4}-\d{2}-\d{2}$/.test(deliveryDate || '')) { showToast('❗ กรุณาเลือกวัน', 'error'); return false }
           try {
-            await updateDocData('bookings', b.id, { deliveryDate, deliveryTime: document.getElementById('dc-time')?.value || '10:00' })
+            await updateDocData('bookings', b.id, { deliveryDate, deliveryTime: document.getElementById('dc-time')?.value || '' })
             showToast(`📅 นัดส่งมอบ ${formatDate(deliveryDate)} แล้ว`, 'success')
             await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
@@ -292,7 +292,7 @@ export default async function DeliveryCalendarPage(container) {
             await createDoc('bookings', {
               custName: name, phone: document.getElementById('dl-phone')?.value||'—',
               model: document.getElementById('dl-model')?.value||'—', colorOut: document.getElementById('dl-color')?.value||'—',
-              vin: '', deliveryDate: document.getElementById('dl-date')?.value||addDays(3), deliveryTime: document.getElementById('dl-time')?.value||'10:00',
+              vin: '', deliveryDate: document.getElementById('dl-date')?.value||addDays(3), deliveryTime: document.getElementById('dl-time')?.value||'',
               status: LOCAL_TO_BOOKING_STATUS.preparing, salesName: myName(), prep: [false,false,false,false,false],
               bookingNo: '', address: '', province: '', source: 'Walk-in',
               brand: '', variant: '', colorIn: '', motorNo: '', batNo: '',

@@ -55,7 +55,7 @@ export default async function TasksPage(container) {
     unsubTasks()
     unsubTasks = watchDocs('tasks', companyScopeFilters(), 'dueDate', 'asc', 500, rows => {
       if (container.__routerGen !== myGen) { unsubTasks(); return }
-      tasks = rows
+      tasks = rows.filter(r => !r.deleted) // (v1.0.3260) งานที่ลบแล้วไม่โผล่บนบอร์ด
       renderBoard()
     })
   }
