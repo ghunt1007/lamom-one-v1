@@ -155,7 +155,7 @@ export default async function AnalyticsDashboard(container) {
         <div class="kpi-grid" style="margin-bottom:16px">
           ${kpi('💰 รายได้รวม', formatCurrency(totalSales), 'success', dataSource === 'live' ? `ปี ${YEAR + 543}${lastYearView ? ' (ปีนี้ยังไม่มียอด)' : ''}` : 'ตัวอย่าง')}
           ${kpi('🚗 รถที่ขาย', `${totalUnits} คัน`, 'primary', `ปี ${YEAR + 543}`)}
-          ${+convRate > 100 ? kpi('🧲 อัตราปิดการขาย', '—', 'warning', `ขาย ${totalUnits} คัน > Lead ที่บันทึก ${totalLeads} — ข้อมูล Lead ไม่ครบ`) : kpi('🧲 อัตราปิดการขาย', `${convRate}%`, convRate >= 12 ? 'success' : 'warning', `จาก ${totalLeads} Leads`)}
+          ${+convRate > 100 ? kpi('🧲 อัตราปิดการขาย', '—', 'warning', `ขาย ${totalUnits} คัน > ลีดที่บันทึก ${totalLeads} — ข้อมูลลีดไม่ครบ`) : kpi('🧲 อัตราปิดการขาย', `${convRate}%`, convRate >= 12 ? 'success' : 'warning', `จาก ${totalLeads} ลีด`)}
           ${kpi('👥 ลูกค้าทั้งหมด', `${realData.customers}`, 'accent', 'ในระบบ')}
         </div>
 
@@ -388,7 +388,7 @@ export default async function AnalyticsDashboard(container) {
             <div style="display:flex;gap:6px">
               ${Object.keys(metrics).map(k => `
                 <button class="btn btn-sm ${reportMetric===k?'btn-primary':'btn-secondary'} rb-btn" data-k="${k}">
-                  ${{ sales:'💰 Revenue', units:'🚗 คัน', leads:'🧲 Leads', jobs:'🔧 Jobs' }[k]}
+                  ${{ sales:'💰 รายได้', units:'🚗 คัน', leads:'🧲 ลีด', jobs:'🔧 งานซ่อม' }[k]}
                 </button>
               `).join('')}
               <button class="btn btn-secondary btn-sm" id="rb-export">📥 ส่งออก</button>

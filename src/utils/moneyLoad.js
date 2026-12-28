@@ -1,0 +1,21 @@
+// โหลดข้อมูลสำหรับ moneyBook · ชุดไหนไม่มีสิทธิ์อ่าน บอกชื่อไว้ใน missing แทนที่จะเงียบ
+import { getSalesData, listLive, listDocs } from '../core/db.js'
+import { companyScopeFilters } from '../core/companyScope.js'
+
+const SETS = {
+  sales: ['ใบจอง', () => getSalesData()],
+  payments: ['จุดรับเงิน', f => listLive('cashier_payments', f, 'time', 'desc', 5000)],
+  jobs: ['งานซ่อม', f => listLive('job_cards', f, 'createdAt', 'desc', 3000)],
+  claims: ['ใบเบิก', f => listLive('expense_claims', f, 'date', 'desc', 2000)],
+  petty: ['เงินสดย่อย', f => listLive('petty_cash', f, 'time', 'desc', 2000)],
+  partners: ['ค่าแนะนำพาร์ทเนอร์', f => listLive('partner_commissions', f, 'date', 'desc', 1000)],
+  bills: ['ค่าน้ำค่าไฟ', f => listLive('energy_readings', f, 'createdAt', 'desc', 500)],
+  payroll: ['เงินเดือน', () => listDocs('payroll_records', [], 'month', 'desc', 3000)],
+  manual: ['รายการที่กรอกเอง', f => listLive('cash_flow', f, 'date', 'desc', 2000)],
+}
+
+export async function loadMoney(keys = Object.keys(SETS)) {
+  const out = { missing: [] }, f = companyScopeFilters()
+  await Promise.all(keys.map(async k => { try { out[k] = await SETS[k][1](f) } catch { out[k] = []; out.missing.push(SETS[k][0]) } }))
+  return out
+}

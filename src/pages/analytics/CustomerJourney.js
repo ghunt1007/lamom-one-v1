@@ -11,11 +11,11 @@ import { kpi } from '../../utils/kpiCard.js'
 
 const JOURNEY_STAGES = [
   { id: 'awareness',     label: 'ลูกค้า/Lead', icon: '👁', color: '#8b5cf6', count: 0, dropPct: 0 },
-  { id: 'interest',      label: 'สนใจ/จอง', icon: '💡', color: '#3b82f6', count: 0, dropPct: 0 },
+  { id: 'interest',      label: 'สนใจจริง', icon: '💡', color: '#3b82f6', count: 0, dropPct: 0 },
   { id: 'consideration', label: 'ลองขับ', icon: '🚗', color: '#06b6d4', count: 0, dropPct: 0 },
   { id: 'intent',        label: 'ใบเสนอราคา', icon: '📄', color: '#10b981', count: 0, dropPct: 0 },
-  { id: 'purchase',      label: 'ซื้อ', icon: '🚗', color: '#f59e0b', count: 0, dropPct: 0 },
-  { id: 'loyalty',       label: 'ซื้อซ้ำ', icon: '👑', color: '#ef4444', count: 0, dropPct: 0 },
+  { id: 'purchase',      label: 'จองรถ', icon: '🚗', color: '#f59e0b', count: 0, dropPct: 0 },
+  { id: 'loyalty',       label: 'จองซ้ำ', icon: '👑', color: '#ef4444', count: 0, dropPct: 0 },
 ]
 
 const TOUCHPOINTS = {
@@ -27,7 +27,6 @@ const TOUCHPOINTS = {
   'Quote Request':  { stage: 'intent', count: 0, icon: '📄' },
   'Finance Apply':  { stage: 'intent', count: 0, icon: '💳' },
   'Purchase':       { stage: 'purchase', count: 0, icon: '🤝' },
-  'Service Visit':  { stage: 'loyalty', count: 0, icon: '🔧' },
   'Referral':       { stage: 'loyalty', count: 0, icon: '👥' },
 }
 
@@ -53,7 +52,7 @@ export default async function CustomerJourneyPage(container) {
     // จุดสัมผัส: นับจากที่มาลูกค้าจริง + ขั้นที่บันทึกจริง
     const bySrc = re => live.filter(l => re.test(String(l.source || ''))).length
     const real = { 'Facebook Ad': bySrc(/facebook|fb|เฟส/i), 'Google Search': bySrc(/google|กูเกิล/i), 'Walk-in': bySrc(/walk|หน้าร้าน|โชว์รูม/i), 'LINE Chat': bySrc(/line|ไลน์/i),
-      'Test Drive': f.td, 'Quote Request': f.quote, 'Finance Apply': sales.filter(x => x.financeCo).length, 'Purchase': f.booked, 'Service Visit': 0, 'Referral': bySrc(/refer|แนะนำ/i) }
+      'Test Drive': f.td, 'Quote Request': f.quote, 'Finance Apply': sales.filter(x => x.financeCo).length, 'Purchase': f.booked, 'Referral': bySrc(/refer|แนะนำ/i) }
     Object.entries(real).forEach(([k, n]) => { if (TOUCHPOINTS[k]) TOUCHPOINTS[k].count = n })
     if (f.lead) dataSource = 'live'
   } catch {}
@@ -67,7 +66,7 @@ export default async function CustomerJourneyPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🗺️ เส้นทางลูกค้า</div>
-            <div class="page-subtitle">วิเคราะห์เส้นทางลูกค้าตั้งแต่รู้จักจนซื้อ</div>
+            <div class="page-subtitle">วิเคราะห์เส้นทางลูกค้าตั้งแต่เข้ามาจนจองรถ</div>
           </div>
         </div>
         </section>
@@ -75,9 +74,9 @@ export default async function CustomerJourneyPage(container) {
         ${dataSource === 'live' ? '<div style="margin-bottom:10px;padding:6px 12px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success)">● Funnel อิงข้อมูลจริงจากใบจอง/Leads</div>' : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🧲 ลูกค้า/Lead', stages[0].count.toLocaleString(), 'primary')}
-          ${kpi('🚗 ซื้อแล้ว', stages[4].count, 'success')}
-          ${kpi('📊 อัตราปิดการขาย', totalConv + '%', totalConv >= 10 ? 'success' : 'warning')}
-          ${kpi('👑 ซื้อซ้ำ', stages[5].count, 'secondary')}
+          ${kpi('🚗 จองรถแล้ว', stages[4].count, 'success')}
+          ${kpi('📊 ลูกค้าที่กลายเป็นใบจอง', totalConv + '%', totalConv >= 10 ? 'success' : 'warning')}
+          ${kpi('👑 จองซ้ำ', stages[5].count, 'secondary')}
         </div>
 
         <!-- Funnel visualization -->

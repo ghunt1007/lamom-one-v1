@@ -10,8 +10,8 @@ describe('payrollOpexEntries (v1.0.3060)', () => {
       { month: '2026-11', status: 'paid', name: 'old', base: 15000, commission: 2000, bonus: 1000, tax: 100, sso: 750 },
     ])
     expect(e).toEqual([
-      { month: '2026-12', cat: 'payroll', label: PAYROLL_LABEL, amt: 20000 + 1000 + 5000 - 500 + 875, who: '' },
-      { month: '2026-11', cat: 'payroll', label: PAYROLL_LABEL, amt: 15000 + 2000 + 1000 + 750, who: '' },
+      { month: '2026-12', date: '2026-12-31', cat: 'payroll', label: PAYROLL_LABEL, amt: 20000 + 1000 + 5000 - 500 + 875, who: '' },
+      { month: '2026-11', date: '2026-11-30', cat: 'payroll', label: PAYROLL_LABEL, amt: 15000 + 2000 + 1000 + 750, who: '' },
     ])
   })
   it('profit answer says payroll is included only when it is', () => {

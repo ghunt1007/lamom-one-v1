@@ -120,7 +120,7 @@ export default async function MarginPage(container) {
       <!-- Summary Cards -->
       <div class="grid-4 mb-6">
         <div class="card" style="padding:16px 18px;--tone:var(--primary)">
-          <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">รถที่ขาย</div>
+          <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">ใบจองที่แสดง (รวมที่ยังไม่ส่งมอบ)</div>
           <div class="kpi-num" style="font-size:1.6rem;font-weight:800;color:var(--primary)" id="sum-count">-</div>
         </div>
         <div class="card" style="padding:16px 18px;--tone:var(--accent)">
