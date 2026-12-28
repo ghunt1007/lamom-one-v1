@@ -300,7 +300,7 @@ export default async function FinanceTrackerPage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="af-name" placeholder="ชื่อ-นามสกุล"></div>
           <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="af-phone" placeholder="08x-xxx-xxxx"></div>
-          <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="af-model" placeholder="BYD Seal AWD"></div>
+          <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="af-model" placeholder="เช่น DEEPAL S07"></div>
           <div class="input-group"><label class="input-label">ราคารถ (บาท)</label><input type="number" class="input" id="af-price" placeholder="1449000"></div>
           <div class="input-group"><label class="input-label">เงินดาวน์ (บาท)</label><input type="number" class="input" id="af-down" placeholder="290000"></div>
           <div class="input-group"><label class="input-label">ธนาคาร *</label><select class="input" id="af-bank">${BANKS.map(b => `<option>${b}</option>`).join('')}</select></div>

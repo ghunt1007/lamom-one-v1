@@ -202,7 +202,7 @@ export default async function LandingPagesPage(container) {
     openModal({
       title:'🌐 สร้าง Landing Page ใหม่', size:'sm',
       body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:10px">
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อหน้า</label><input class="input" id="lp-title" style="width:100%;margin-top:3px" placeholder="เช่น BYD Atto 3 โปรพิเศษ..."></div>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อหน้า</label><input class="input" id="lp-title" style="width:100%;margin-top:3px" placeholder="เช่น DEEPAL S07 โปรพิเศษ"></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">Campaign</label><input class="input" id="lp-camp" style="width:100%;margin-top:3px" placeholder="ชื่อ Campaign..."></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">เลือก Template</label>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">${tmplOpts}</div>

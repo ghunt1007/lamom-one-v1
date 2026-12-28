@@ -180,7 +180,7 @@ export default async function EVDiagnosticPage(container) {
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="input-group"><label class="input-label">ทะเบียน *</label><input class="input" id="ef-plate" placeholder="กก 1234"></div>
-          <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="ef-model" placeholder="BYD Seal AWD"></div>
+          <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="ef-model" placeholder="เช่น DEEPAL S07"></div>
           <div class="input-group"><label class="input-label">ชื่อลูกค้า</label><input class="input" id="ef-customer" placeholder="ชื่อลูกค้า"></div>
           <div class="input-group"><label class="input-label">ช่างผู้สแกน</label><input class="input" id="ef-tech" placeholder="ชื่อช่าง"></div>
           <div class="input-group"><label class="input-label">SOC (%)</label><input type="number" class="input" id="ef-soc" min="0" max="100"></div>

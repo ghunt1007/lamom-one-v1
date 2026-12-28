@@ -237,7 +237,7 @@ export default async function InstallmentPage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="ip-customer" placeholder="ชื่อ-นามสกุล"></div>
           <div class="input-group"><label class="input-label">เบอร์โทร (สำหรับส่ง SMS ทวงถาม)</label><input class="input" id="ip-phone" placeholder="08xxxxxxxx"></div>
-          <div class="input-group" style="grid-column:1/-1"><label class="input-label">รุ่นรถ *</label><input class="input" id="ip-model" placeholder="เช่น BYD Atto 3"></div>
+          <div class="input-group" style="grid-column:1/-1"><label class="input-label">รุ่นรถ *</label><input class="input" id="ip-model" placeholder="เช่น DEEPAL S07"></div>
           <div class="input-group"><label class="input-label">ราคารวม (บาท) *</label><input type="number" class="input" id="ip-total" placeholder="0"></div>
           <div class="input-group"><label class="input-label">จำนวนงวดทั้งหมด *</label><input type="number" class="input" id="ip-totalinst" placeholder="36"></div>
           <div class="input-group"><label class="input-label">ผ่อนต่อเดือน (บาท) *</label><input type="number" class="input" id="ip-monthly" placeholder="0"></div>

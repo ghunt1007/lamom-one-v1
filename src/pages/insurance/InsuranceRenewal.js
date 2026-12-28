@@ -307,7 +307,7 @@ export default async function InsuranceRenewalPage(container) {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="inf-name" placeholder="ชื่อลูกค้า"></div>
           <div class="input-group"><label class="input-label">โทรศัพท์</label><input class="input" id="inf-phone" placeholder="08x-xxx-xxxx"></div>
-          <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="inf-model" placeholder="BYD Seal AWD"></div>
+          <div class="input-group"><label class="input-label">รุ่นรถ</label><input class="input" id="inf-model" placeholder="เช่น DEEPAL S07"></div>
           <div class="input-group"><label class="input-label">ทะเบียนรถ</label><input class="input" id="inf-plate" placeholder="กก 1234"></div>
           <div class="input-group"><label class="input-label">บริษัทประกัน</label>
             <select class="input" id="inf-insurer">${INSURERS.map(i => `<option>${i}</option>`).join('')}</select>

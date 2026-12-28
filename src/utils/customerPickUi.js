@@ -5,6 +5,7 @@ import { matchCustomers, customerFullName } from './customerPick.js'
 import { escHtml } from './escape.js'
 
 export function attachCustomerPicker({ nameEl, phoneEl, box, load, onPick } = {}) {
+  if (nameEl) nameEl.dataset.cp = '1' // ฟอร์มนี้มีตัวเลือกลูกค้าของตัวเอง smartFormUi ไม่ต้องขึ้นซ้ำ
   let id = null, cache = null, tm = null
   const get = () => cache ? Promise.resolve(cache) : Promise.resolve(load?.()).then(r => (cache = r || [])).catch(() => (cache = []))
   const hide = () => { box.style.display = 'none'; box.innerHTML = '' }

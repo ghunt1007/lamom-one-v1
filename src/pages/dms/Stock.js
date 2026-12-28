@@ -611,7 +611,7 @@ export default async function StockPage(container) {
               </select>
               <input class="input" id="vf-brand-other" value="${escHtml((existing && !BRANDS.includes(existing.brand)) ? existing.brand : '')}" placeholder="ระบุยี่ห้อ..." style="margin-top:6px;display:${(existing && !BRANDS.includes(existing.brand)) ? 'block' : 'none'}">
             </div>
-            <div class="input-group"><label class="input-label">รุ่น *</label><input class="input" id="vf-model" value="${escHtml(existing?.model||'')}" placeholder="เช่น Seal"><span class="input-error" id="vf-model-e"></span></div>
+            <div class="input-group"><label class="input-label">รุ่น *</label><input class="input" id="vf-model" value="${escHtml(existing?.model||'')}" placeholder="เช่น S07"><span class="input-error" id="vf-model-e"></span></div>
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">Variant</label><input class="input" id="vf-variant" value="${escHtml(existing?.variant||'')}" placeholder="เช่น AWD, Extended Range"></div>
