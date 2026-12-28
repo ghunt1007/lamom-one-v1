@@ -1151,8 +1151,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     const m = await import('./moreAsk.js'), apps = (await listDocs('finance_applications', f, 'submittedDate', 'desc', 1500).catch(() => [])).filter(a => !a.salesperson || mine(a.salesperson, a))
     res = spec.kind === 'findraft' ? m.finDraftAnswer(apps, today) : m.finSentAnswer(apps, { day: spec.day, today })
   } else if (spec.kind === 'canafford') {
-    const [m, { pickVehicle }, { carWanted }, { getVehicles }, { AFFORD_PCT, DEFAULT_RATE }] = await Promise.all([import('./moreAsk.js'), import('./quoteCopy.js'), import('./carWanted.js'), import('../data/vehicleDatabase.js'), import('./payQuestions.js')]), cat = getVehicles()
-    res = m.canAffordAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { no: spec.no, priceOf: c => pickVehicle(cat, carWanted(c))?.price, pct: AFFORD_PCT, rate: DEFAULT_RATE })
+    const [m, { pickVehicle }, { carWanted }, { getVehicles }, { AFFORD_PCT }, sr, srl] = await Promise.all([import('./moreAsk.js'), import('./quoteCopy.js'), import('./carWanted.js'), import('../data/vehicleDatabase.js'), import('./payQuestions.js'), import('./shopRate.js'), import('./shopRateLoad.js')]), cat = getVehicles()
+    res = m.canAffordAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { no: spec.no, priceOf: c => pickVehicle(cat, carWanted(c))?.price, pct: AFFORD_PCT, rate: sr.pickShopRate({ ...(await srl.loadShopRates()), programs: [] }, { months: 84 })?.rate ?? null })
   } else if (['usedcars', 'commrule', 'referpay', 'referrank'].includes(spec.kind)) { // (v1.0.2959)
     const m = await import('./moreAsk.js'), [col, by] = { usedcars: ['used_cars', 'date'], commrule: ['commission_rules', 'name'] }[spec.kind] || ['referrals', 'submitDate'], rows = await listDocs(col, f, by, 'desc', 1000).catch(() => [])
     res = spec.kind === 'usedcars' ? m.usedCarsAnswer(rows, { today, month: !!spec.month }) : spec.kind === 'commrule' ? m.commRuleAnswer(rows, { units: spec.units || 0, more: !!spec.more, sold: spec.more ? m.soldThisMonth((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), today) : null })
@@ -1605,15 +1605,15 @@ export async function loadModelAnswer(q) {
   if (spec.mode === 'compare' && res.ids?.length >= 2) {
     const cars = res.ids.map(id => vehicles.find(v => v.id === id)).filter(v => v && Number(v.price) > 0)
     if (cars.length >= 2) {
-      const [{ compareShowCard }, { carLabel }, { DEFAULT_RATE }] = await Promise.all([import('./showCustomer.js'), import('./carLabel.js'), import('./payQuestions.js')])
-      show = compareShowCard(cars.map(v => ({ title: carLabel(v.brand, v.model, v.variant), price: v.price })), { downPct: 20, term: 72, rate: await showRate72(DEFAULT_RATE, '-') })
+      const [{ compareShowCard }, { carLabel }] = await Promise.all([import('./showCustomer.js'), import('./carLabel.js')])
+      show = compareShowCard(cars.map(v => ({ title: carLabel(v.brand, v.model, v.variant), price: v.price })), { downPct: 20, term: 72, rate: await showRate72(null, '-') })
     }
   }
   if (!show && spec.mode === 'info' && res.vehicleId) {
     const v = vehicles.find(x => x.id === res.vehicleId)
     if (v && Number(v.price) > 0) {
-      const [{ modelShowCard }, { carLabel }, { DEFAULT_RATE }] = await Promise.all([import('./showCustomer.js'), import('./carLabel.js'), import('./payQuestions.js')])
-      show = modelShowCard({ title: carLabel(v.brand, v.model, v.variant), price: v.price, downPct: 20, term: 72, rate: await showRate72(DEFAULT_RATE, carLabel(v.brand, v.model, v.variant)) })
+      const [{ modelShowCard }, { carLabel }] = await Promise.all([import('./showCustomer.js'), import('./carLabel.js')])
+      show = modelShowCard({ title: carLabel(v.brand, v.model, v.variant), price: v.price, downPct: 20, term: 72, rate: await showRate72(null, carLabel(v.brand, v.model, v.variant)) })
     }
   }
   // (v1.0.2942) ถามราคา → เห็นแคมเปญที่ใช้ได้วันนี้ด้วย

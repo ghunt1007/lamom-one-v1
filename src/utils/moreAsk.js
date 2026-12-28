@@ -114,13 +114,14 @@ export function finSentAnswer(apps, { day = 'today', today = '' } = {}) {
   return { n: l.length, text: [`🏦 ${label}ส่งเคสไฟแนนซ์ ${l.length} ราย · ✅ ผ่าน ${ok} · ❌ ไม่ผ่าน ${no} · ⏳ รอผล ${l.length - ok - no}`, ...l.slice(0, MAX).map(a => `• ${a.custName || 'ลูกค้า'}${a.bank ? ` · ${a.bank}` : ''}`), ...tail].join('\n') }
 }
 /** รายได้ลูกค้า เทียบค่างวดรุ่นที่สนใจ (ดาวน์ 20% 84 งวด) · priceOf(ลูกค้า) = ราคารุ่นที่สนใจ · pct = ผ่อนได้กี่ % ของรายได้ */
-export function canAffordAnswer(customers, { no = false, priceOf = () => 0, pct = 40, rate = 2.79 } = {}) {
+export function canAffordAnswer(customers, { no = false, priceOf = () => 0, pct = 40, rate: real = null } = {}) {
+  const rate = real ?? 2.79
   const rows = alive(customers).filter(c => !c.isLost && !c.bookingId && Number(c.monthlyIncome) > 0).map(c => {
     const price = Number(priceOf(c)) || 0, cap = Math.max(0, Math.round(c.monthlyIncome * pct / 100) - (Number(c.monthlyDebt) || 0)), monthly = price ? flatMonthly(price, 20, 84, rate).monthly : 0
     return { c, price, cap, monthly, down: price ? Math.ceil((1 - cap * 84 / (price * (1 + rate * 7 / 100))) * 100) : 0 }
   }).filter(r => r.price)
   const l = rows.filter(r => no ? r.monthly > r.cap : r.monthly <= r.cap).sort((a, b) => no ? a.down - b.down : (a.monthly / a.cap) - (b.monthly / b.cap)), name = c => [c.firstName, c.lastName].filter(Boolean).join(' ') || c.nickname || 'ลูกค้า'
-  const basis = `ℹ️ คิดที่ดาวน์ 20% 84 งวด ดอก ${rate}% ผ่อนไม่เกิน ${pct}% ของรายได้ — เฉพาะคนที่มีรายได้และรุ่นที่สนใจในระบบ (${rows.length} คน)`
+  const basis = `ℹ️ คิดที่ดาวน์ 20% 84 งวด ${real == null ? 'สมมติ' : ''}ดอก ${rate}% ผ่อนไม่เกิน ${pct}% ของรายได้ — เฉพาะคนที่มีรายได้และรุ่นที่สนใจในระบบ (${rows.length} คน)`
   if (!l.length) return { n: 0, text: [rows.length ? (no ? '✅ ทุกคนที่มีข้อมูลรายได้ ผ่อนรุ่นที่สนใจไหว' : '⚠️ ยังไม่มีใครที่รายได้ถึงรุ่นที่สนใจ') : '💼 ยังไม่มีลูกค้าที่มีทั้งรายได้และรุ่นที่สนใจ — โยนสลิปเงินเดือนหรือใบคำขอสินเชื่อให้ AI ระบบเติมให้เอง', ...(rows.length ? [basis] : [])].join('\n') }
   return { n: l.length, text: [no ? `⚠️ รายได้ยังไม่ถึงรุ่นที่สนใจ ${l.length} คน (แก้ง่ายสุดก่อน)` : `✅ รายได้ผ่อนรุ่นที่สนใจไหว ${l.length} คน`, ...l.slice(0, MAX).map(r => `• ${name(r.c)} · ${r.c.interestedModel || ''} · ผ่อนไหว ${baht(r.cap)} / ค่างวด ${baht(r.monthly)}${no ? (r.cap > 0 && r.down <= 60 ? ` → ดาวน์ ${r.down}% ถึงจะไหว` : ' → เสนอรุ่นราคาต่ำลงหรือหาผู้กู้ร่วม') : ''}`), basis].join('\n') }
 }

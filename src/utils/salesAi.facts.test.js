@@ -53,9 +53,10 @@ describe('catalogContext', () => {
   })
 })
 
-describe('catalogContext installments', () => {
-  it('adds an example monthly payment with its assumptions', () => {
-    expect(catalogContext('S05 lite', V)).toContain('ตัวอย่างค่างวด ~10,364 บาท/เดือน (ดาวน์ 20% 72 งวด')
+describe('catalogContext installments (v1.0.3274)', () => {
+  it('gives the AI list prices only, never a payment built on an assumed rate', () => {
+    const t = catalogContext('S05 lite', V)
+    expect(t).toContain('799,000'); expect(t).not.toContain('ค่างวด')
   })
 })
 

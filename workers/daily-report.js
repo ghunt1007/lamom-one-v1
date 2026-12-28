@@ -148,7 +148,7 @@ import { parseAheadSpec, spanRange } from '../src/utils/aheadBrief.js'
 import { afterCallMessage } from '../src/utils/afterCallMsg.js'
 import { OCC_DOCS, parseFinDocsQuestion, finDocsStaffText, finDocsCustomerText, parseOccupationCmd, parseFinDocsGot, matchDocNames, pickFinApp, docsFor, docsProgress, finDocsMissingText, finDocsPending, finDocsReady, finResultFromText, finConditional, bankNamed, bankResults, appsOfBank, finStageFromText, parseFinApplyCmd, finAppLine, finSubmitFromText, quoteFinHint, finApprovedText, finRejectedText, finAppsSummaryLines, finApprovedNoBooking, finApprovedNoBookingLines, isFinOkQuestion, finRetryHint, finDayLine, finWeekLines, quoteNeedsFinApp, finNextTip, finAppPrefillFromDoc, aiDocsHaveLines, aiDocsReadyNoApp } from '../src/utils/finDocList.js'
 import { journeyText } from '../src/utils/salesBoost.js'
-import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, isGenericPayAsk, payOverview, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, DEFAULT_RATE, affordLine, specRate } from '../src/utils/payQuestions.js'
+import { isRateQuestion, ratesAnswer, maybePayQuestion, parsePaySpec, isGenericPayAsk, payOverview, parsePayCustomer, withRealRates, payAnswer, payCustomerText, realRates, affordLine, realSpecRate } from '../src/utils/payQuestions.js'
 import { VEHICLES as CATALOG, DEALER_BRANDS } from '../src/data/vehicleList.js'
 import { maybeModelQuestion, parseModelSpec, modelAnswer, findModels, worryLines } from '../src/utils/modelQuestions.js'
 import { isCallListQuestion, callList } from '../src/utils/callList.js'
@@ -5753,8 +5753,9 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   const today = todayBangkok()
   // (v1.0.2470) แคมเปญที่ใช้ได้วันนี้กับรุ่นนี้ (หน้า "แคมเปญ & เงื่อนไขขาย") → ใส่ส่วนลด/ดอกเบี้ยดีสุด/ของแถมให้เหมือนกด ✨ ในแอป
   const camp = (() => { try { const list = programsForCar((progRows || []).filter(r => r && !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id })), { brand: v?.brand, model: v?.model, date: today }).filter(p => CUSTOMER_TYPES.includes(p.type)); return list.length ? { list, s: carSummary(list), best: bestRates(list, { months: term })[0] || null } : null } catch { return null } })()
-  const bankRate = realRates(banks)?.[term]?.rate ?? DEFAULT_RATE
-  const rate = camp?.best && camp.best.rate < bankRate ? camp.best.rate : bankRate
+  // (v1.0.3274) ดอกเบี้ยที่พิมพ์มา > แคมเปญ/เรทที่ร้านตั้ง (ตัวต่ำกว่า) · ไม่มีเลย = ไม่คิดค่างวด ไม่ใส่ตัวเลขเดาลงใบเสนอ
+  const bankRate = realRates(banks)?.[term]?.rate ?? null
+  const rate = cmd.rate ?? (camp?.best && (bankRate == null || camp.best.rate < bankRate) ? camp.best.rate : bankRate)
   const validUntil = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10)
   const sales = myName || String(c?.assignedTo || '').trim()
   // (v1.0.1905) มีส่วนลดที่อนุมัติแล้วของลูกค้าคนนี้/รุ่นนี้ → ไม่พิมพ์ส่วนลด = ใช้ยอดที่อนุมัติ · พิมพ์เอง = ใช้ได้ถึงยอดที่อนุมัติ
@@ -5794,7 +5795,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   } catch { rivalTxt = '' }
   const head = [`✅ ออกใบเสนอราคาแล้ว (ร่าง): ${rec.customerName} · ${rec.vehicleLabel}`,
     `ราคา ${fmt(rec.basePrice)} + ค่าจด ${fmt(rec.regFee)}${rec.discount ? ` − ส่วนลด ${fmt(rec.discount)}${appr && cmd.discount == null ? ' (ที่อนุมัติแล้ว)' : ''}` : ''}${rec.tradeIn ? ` − รถเทิร์น${ti?.car ? ' ' + ti.car : ''} ${fmt(rec.tradeIn)}` : ''} = ${fmt(rec.finalPrice)}`,
-    rec.payType === 'cash' ? '💵 ชำระเงินสด (ไม่คิดค่างวด)' : `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${(cmd.downPct == null && !cmd.downAmount) || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
+    rec.payType === 'cash' ? '💵 ชำระเงินสด (ไม่คิดค่างวด)' : rec.rate == null ? `ดาวน์ ${fmt(rec.downPayment)} · ${rec.term} งวด\n⚠️ ยังไม่ได้คิดค่างวด เพราะร้านยังไม่ได้ตั้งดอกเบี้ย ${rec.term} งวด — พิมพ์คำสั่งเดิมต่อท้ายด้วย "ดอก 2.5" (ใส่ตามที่ไฟแนนซ์แจ้ง)` : `ดาวน์ ${fmt(rec.downPayment)} · ผ่อน ${fmt(rec.monthlyPayment)} × ${rec.term} งวด (${rec.rate}%)${(cmd.downPct == null && !cmd.downAmount) || !cmd.months ? ' · เปลี่ยนได้: ดาวน์ 20% 72 งวด' : ''}`,
     kept.length ? `📄 ใช้ตามใบเดิม ${formatThaiDate(String(old.createdDate || '').slice(0, 10))}: ${kept.join(' · ')}` : '',
     campLine,
     rivalTxt,
@@ -5868,24 +5869,24 @@ export async function lineFinApply(env, accessToken, c, cmd, staff) {
   // ระบุธนาคาร = เรทของธนาคารนั้น (แคมเปญ/ที่ตั้งเอง ใช้ตัวที่ต่ำกว่า) · ไม่ระบุ = ต่ำสุดที่ดาวน์นี้ใช้ได้
   const bankCamp = cmd.bank ? bestProgramRate(programRates(programs, { car: spec0.car, today: todayBangkok() }).filter(r => nk(r.name).includes(nk(cmd.bank)) || nk(cmd.bank).includes(nk(r.name))), months, downPct) : null
   const bankOwn = Number(bankRow?.rates?.[months]) > 0 ? Number(bankRow.rates[months]) : null
-  const rate = bankCamp || bankOwn != null ? Math.min(bankCamp?.rate ?? 99, bankOwn ?? 99) : specRate(withRealRates(spec0, banks, programs, todayBangkok()), months, downPct)
+  const rate = bankCamp || bankOwn != null ? Math.min(bankCamp?.rate ?? 99, bankOwn ?? 99) : realSpecRate(withRealRates(spec0, banks, programs, todayBangkok()), months, downPct)
   const price = spec0.price
-  const d = flatMonthly(price, downPct, months, rate)
+  const d = rate == null ? { ...flatMonthly(price, downPct, months, 0), monthly: 0 } : flatMonthly(price, downPct, months, rate) // ไม่มีเรทจริง = ยังไม่คิดค่างวด
   const occ = c.occupation || ''
   const had = finAppPrefillFromDoc(c, '', (aiDocs || []).filter(x => x && !x.deleted && x.category === 'customer_doc' && x.status === 'saved' && x.savedTo?.customerId === c.id && !x.savedTo?.other).map(x => `${x.title || ''} ${x.summary || ''}`), occ).documents
   const today = todayBangkok(), now = new Date().toISOString()
   const s = v => ({ stringValue: String(v ?? '') }), n = v => ({ integerValue: String(Math.round(Number(v) || 0)) })
   const fields = {
     custName: s(name), phone: s(c.phone || ''), vehicle: s(spec0.car ? spec0.car.replace(' (รุ่นเริ่มต้น)', '') : model), vehiclePrice: n(price), downPayment: n(d.down), loanAmount: n(d.loan), tenure: n(months),
-    bank: s(bankRow?.name || cmd.bank || ''), monthlyPayment: n(d.monthly), rate: { doubleValue: rate }, occupation: occ ? s(occ) : { nullValue: null },
+    bank: s(bankRow?.name || cmd.bank || ''), monthlyPayment: n(d.monthly), rate: rate == null ? { nullValue: null } : { doubleValue: rate }, occupation: occ ? s(occ) : { nullValue: null },
     status: s('submitted'), submittedDate: s(today), approvedDate: { nullValue: null }, note: s(`เปิดจาก LINE โดย ${staff}`), documents: { arrayValue: { values: had.map(s) } },
     bookingId: { nullValue: null }, customerId: s(c.id), companyId: c.companyId ? s(c.companyId) : { nullValue: null }, createdAt: { timestampValue: now }, via: s('line'),
   }
   const res = await fetch(`${base}/finance_applications`, { method: 'POST', headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) }).catch(() => null)
   if (!res?.ok) return '⚠️ เปิดใบยื่นไฟแนนซ์ไม่สำเร็จ ลองใหม่ หรือเปิดในแอปครับ'
   const fmt = x => Number(x).toLocaleString('en-US')
-  const lines = [`🏦 เปิดใบยื่นไฟแนนซ์ ${name} แล้วครับ`, `🚗 ${fields.vehicle.stringValue} ${fmt(price)} · ดาวน์ ${downPct}% (${fmt(d.down)}) · ยอดจัด ${fmt(d.loan)}`, `💳 ${months} งวด ดอก ${rate}% → ${fmt(d.monthly)}/เดือน${fields.bank.stringValue ? ` · ${fields.bank.stringValue}` : ' · ยังไม่ระบุไฟแนนซ์ (แก้ในแอป)'}`]
-  const aff = affordLine({ ...spec0, rate, downPct, months }, c.monthlyIncome, c.monthlyDebt)
+  const lines = [`🏦 เปิดใบยื่นไฟแนนซ์ ${name} แล้วครับ`, `🚗 ${fields.vehicle.stringValue} ${fmt(price)} · ดาวน์ ${downPct}% (${fmt(d.down)}) · ยอดจัด ${fmt(d.loan)}`, `💳 ${months} งวด ${rate == null ? '· ยังไม่ได้คิดค่างวด (ร้านยังไม่ได้ตั้งดอกเบี้ยงวดนี้ ใส่ในแอปได้)' : `ดอก ${rate}% → ${fmt(d.monthly)}/เดือน`}${fields.bank.stringValue ? ` · ${fields.bank.stringValue}` : ' · ยังไม่ระบุไฟแนนซ์ (แก้ในแอป)'}`]
+  const aff = rate == null ? '' : affordLine({ ...spec0, rate, downPct, months }, c.monthlyIncome, c.monthlyDebt)
   if (aff) lines.push(aff)
   const missing = docsFor(occ).filter(x => !had.includes(x))
   if (had.length) lines.push('', `✅ ติ๊กเอกสารที่ส่งให้ AI อ่านแล้ว: ${had.join(' · ')}`, missing.length ? `📌 ยังขาด: ${missing.join(' · ')}` : '🎉 เอกสารครบแล้ว ส่งไฟแนนซ์ได้เลย')

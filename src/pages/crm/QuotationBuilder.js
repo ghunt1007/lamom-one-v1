@@ -8,6 +8,8 @@
  *   มา — หน้านี้จะอ่านค่า, ลบ key ทิ้งทันที (กันไม่ให้เผลอเด้งฟอร์มซ้ำตอนเข้าหน้านี้ครั้งต่อไป),
  *   แล้วเปิดฟอร์ม "สร้างใบเสนอราคา" อัตโนมัติพร้อมข้อมูลลูกค้า/รุ่นรถที่สนใจ (ถ้าตรงกับ catalog)
  */
+import { pickShopRate, flatPay, rateVal, rateNoteText, NO_RATE } from '../../utils/shopRate.js'
+import { loadShopRates } from '../../utils/shopRateLoad.js'
 import { closeQuoteFollowupsFor, QUOTE_DELETED_RESULT } from '../../utils/leadFollowups.js'
 import { reviveIfLost } from '../../utils/bookingSync.js'
 import { REVIVED_LINE } from '../../utils/reviveCustomer.js'
@@ -285,7 +287,7 @@ export default async function QuotationBuilderPage(container) {
                   </td>
                   <td class="text-right" style="font-weight:700;color:var(--success)">${formatCurrency(q.finalPrice)}</td>
                   <td class="text-right" style="font-size:0.82rem">${isCashQuote(q) ? '💵 เงินสด' : formatCurrency(q.downPayment)}</td>
-                  <td class="text-right" style="font-size:0.82rem">${isCashQuote(q) ? '-' : formatCurrency(q.monthlyPayment)}</td>
+                  <td class="text-right" style="font-size:0.82rem">${isCashQuote(q) || !q.monthlyPayment ? '-' : formatCurrency(q.monthlyPayment)}</td>
                   <td style="font-size:0.82rem;color:${isExpired?'var(--danger)':'inherit'}">${formatDate(q.validUntil)}${quoteHint(q, isExpired)}</td>
                   <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></td>
                   <td>
@@ -431,7 +433,7 @@ export default async function QuotationBuilderPage(container) {
         </div>` : ''}
         <div class="qt-view-tot" style="background:var(--primary-dim);border-radius:var(--radius-sm);padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px">
           ${kpi('💰 ราคาสุทธิ', formatCurrency(q.finalPrice), 'success')}
-          ${isCashQuote(q) ? kpi('💵 การชำระ', 'เงินสด', 'primary') : kpi('💳 เงินดาวน์', formatCurrency(q.downPayment), 'primary') + kpi('📅 ผ่อน/เดือน', formatCurrency(q.monthlyPayment), 'warning')}
+          ${isCashQuote(q) ? kpi('💵 การชำระ', 'เงินสด', 'primary') : kpi('💳 เงินดาวน์', formatCurrency(q.downPayment), 'primary') + kpi('📅 ผ่อน/เดือน', q.monthlyPayment > 0 ? formatCurrency(q.monthlyPayment) : 'ยังไม่ระบุดอกเบี้ย', 'warning')}
         </div>
         <div style="margin-top:10px;font-size:0.78rem;display:flex;justify-content:space-between">
           <span style="color:var(--text-muted)">สร้างวันที่: ${formatDate(q.createdDate)}</span>
@@ -578,6 +580,18 @@ export default async function QuotationBuilderPage(container) {
     let programs = []
     let appliedIds = prefill?.programIds || []
     let appliedFinanceCo = prefill?.financeCo || ''
+    let shopRates = null, rateAuto = rateVal(prefill?.rate) === null
+    const showRateNote = t => { const e = document.getElementById('qf-rate-note'); if (e) e.textContent = t }
+    function fitRate() {
+      const el = document.getElementById('qf-rate'), v = getVehicles().find(m => m.id === currentVehicleId())
+      if (!el || !shopRates || !rateAuto) return
+      const net = (v?.price || 0) + numIn('qf-regfee') - numIn('qf-discount') - numIn('qf-tradein')
+      const r = pickShopRate(shopRates, { car: v ? `${v.brand} ${v.model} ${v.variant || ''}` : '', months: numIn('qf-term', 60), downPct: net > 0 ? numIn('qf-down') / net * 100 : 0 })
+      el.value = r ? r.rate : ''
+      if (r?.camp) appliedFinanceCo = r.name
+      showRateNote(r ? rateNoteText(r) : NO_RATE)
+      updateSummary()
+    }
     let appliedNew = false // กด "ใช้แคมเปญ" ใหม่ในฟอร์มนี้หรือยัง (ยัง = คงวันหมดแคมเปญของใบเดิม)
     listDocs('sales_programs', [], 'dateFrom', 'desc', 1000).then(rows => { programs = rows.filter(r => !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id })); renderPrograms() }).catch(() => {})
     function programState() {
@@ -612,7 +626,7 @@ export default async function QuotationBuilderPage(container) {
       {
         const cur = programState(); if (!cur) return
         if (cur.s.customerCash) document.getElementById('qf-discount').value = cur.s.customerCash
-        if (cur.best) { document.getElementById('qf-rate').value = cur.best.rate; appliedFinanceCo = cur.best.financeCo || '' }
+        if (cur.best) { document.getElementById('qf-rate').value = cur.best.rate; rateAuto = false; showRateNote(''); appliedFinanceCo = cur.best.financeCo || '' }
         const notes = document.getElementById('qf-notes')
         const giftTxt = cur.s.gifts.length ? 'แถม ' + cur.s.gifts.join(', ') : ''
         if (giftTxt && notes && !notes.value.includes(giftTxt)) notes.value = [notes.value.trim(), giftTxt].filter(Boolean).join(' · ')
@@ -690,8 +704,8 @@ export default async function QuotationBuilderPage(container) {
       const vat = Math.round(basePrice * 7 / 107)
       const cash = isCash()
       document.querySelectorAll('.modal [data-fin]').forEach(x => { x.style.display = cash ? 'none' : '' })
-      const mo = cash ? null : (() => { const down = numIn('qf-down'), term = numIn('qf-term', 60), rate = numIn('qf-rate', 2.99), loan = finalPrice - down; return loan > 0 && down > 0 ? { down, term, rate, loan, amt: Math.round(loan * (1 + rate / 100 * term / 12) / term) } : null })()
-      const moHtml = mo ? `<div class="qf-mo" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;padding-top:4px;font-size:0.82rem"><span>ยอดจัด ${formatCurrency(mo.loan)} · ${mo.term} งวด · ${mo.rate}%</span><b>งวดละ ~${formatCurrency(mo.amt)}</b></div>` : ''
+      const mo = cash ? null : (() => { const down = numIn('qf-down'), term = numIn('qf-term', 60), rate = rateVal(document.getElementById('qf-rate')?.value), loan = finalPrice - down; return loan > 0 && down > 0 ? { down, term, rate, loan, amt: flatPay(loan, rate, term) } : null })()
+      const moHtml = mo ? `<div class="qf-mo" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 8px;padding-top:4px;font-size:0.82rem"><span>ยอดจัด ${formatCurrency(mo.loan)} · ${mo.term} งวด${mo.rate == null ? '' : ` · ${mo.rate}%`}</span><b>${mo.rate == null ? 'ใส่ดอกเบี้ยเพื่อดูค่างวด' : `งวดละ ~${formatCurrency(mo.amt)}`}</b></div>` : ''
       summaryEl.innerHTML = `
         ${row('ราคารถ (รวม VAT แล้ว)', formatCurrency(basePrice))}
         ${row('VAT (7%, รวมในราคารถแล้ว)', `<span style="color:var(--text-muted)">${formatCurrency(vat)}</span>`)}
@@ -736,7 +750,7 @@ export default async function QuotationBuilderPage(container) {
           <label class="qf-cash" style="grid-column:1/-1;display:flex;align-items:center;gap:8px;min-height:40px;font-size:0.85rem;cursor:pointer"><input type="checkbox" id="qf-cash" ${prefill?.payType === 'cash' ? 'checked' : ''} style="accent-color:var(--accent);width:18px;height:18px;flex-shrink:0"> 💵 ลูกค้าซื้อเงินสด (ไม่คิดค่างวด)</label>
           <div class="input-group" data-fin><label class="input-label">เงินดาวน์ (บาท)</label><input type="number" class="input" id="qf-down" placeholder="200000"${Number(prefill?.downPayment) > 0 ? ` value="${Math.round(Number(prefill.downPayment))}"` : ''}></div>
           <div class="input-group" data-fin><label class="input-label">ระยะผ่อน (เดือน)</label><select class="input" id="qf-term">${[...new Set([12, 24, 36, 48, 60, 72, 84, Number(prefill?.term) || 60])].filter(n => n > 0).sort((a, b) => a - b).map(n => `<option${n === (Number(prefill?.term) || 60) ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
-          <div class="input-group" data-fin><label class="input-label">ดอกเบี้ย (%/ปี)</label><input type="number" class="input" id="qf-rate" value="${Number.isFinite(Number(prefill?.rate)) && prefill?.rate !== '' && prefill?.rate != null ? Number(prefill.rate) : 2.99}" step="0.01"></div>
+          <div class="input-group" data-fin><label class="input-label">ดอกเบี้ย (%/ปี)</label><input type="number" class="input" id="qf-rate" value="${Number.isFinite(Number(prefill?.rate)) && prefill?.rate !== '' && prefill?.rate != null ? Number(prefill.rate) : ''}" step="0.01" min="0" placeholder="ตามที่ไฟแนนซ์แจ้ง"><small id="qf-rate-note" style="color:var(--text-muted);font-size:0.7rem"></small></div>
           <div id="qf-programs" style="grid-column:1/-1"></div>
 
           <div class="input-group" style="grid-column:1/-1">
@@ -787,14 +801,14 @@ export default async function QuotationBuilderPage(container) {
         const cash = isCash()
         const downPayment = cash ? 0 : numIn('qf-down')
         const term = cash ? 0 : numIn('qf-term', 60) || 60
-        const rate = cash ? null : numIn('qf-rate', 2.99)
+        const rate = cash ? null : rateVal(document.getElementById('qf-rate')?.value)
         const { paid, free } = collectCatalogAcc(vehicleId)
         const customItems = customAccessories.map(c => ({ id: null, name: c.name, price: c.price, free: !!c.free, source: 'custom' }))
         const accessories = [...paid, ...free, ...customItems]
         const accTotal = paid.reduce((a, i) => a + i.price, 0) + customItems.reduce((a, i) => a + (i.free ? 0 : i.price), 0)
         const finalPrice = (vehicle?.price || 0) + regFee + accTotal - discount - tradeIn
         const loanAmount = cash ? 0 : finalPrice - downPayment
-        const monthly = loanAmount > 0 ? Math.round(loanAmount * (1 + rate / 100 * term / 12) / term) : 0
+        const monthly = flatPay(loanAmount, rate, term)
         // (v1.0.1989) ไม่ได้เลือกลูกค้า แต่เบอร์ตรงกับลูกค้าเดิมคนเดียว → ผูกให้อัตโนมัติ
         if (!customerId && custList) { const u = uniqueByPhone(custList, document.getElementById('qf-phone')?.value || ''); if (u) customerId = u.id }
         try {
@@ -980,6 +994,11 @@ export default async function QuotationBuilderPage(container) {
       renderCustomList()
       updateSummary()
     })
+
+    // (v1.0.3274) ดอกเบี้ยเติมจากแคมเปญ/เรทที่ร้านตั้ง ตามรุ่น ดาวน์ งวด · ไม่มี = เว้นว่าง · พิมพ์เอง = ไม่แตะ
+    document.getElementById('qf-rate')?.addEventListener('input', () => { rateAuto = false; showRateNote('') })
+    ;['qf-vehicle', 'qf-term', 'qf-down', 'qf-discount'].forEach(id => document.getElementById(id)?.addEventListener('change', fitRate))
+    loadShopRates().then(r => { shopRates = r; fitRate() }).catch(() => {})
 
     refreshAllAccRows()
     renderCustomList()

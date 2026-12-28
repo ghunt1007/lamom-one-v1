@@ -1,5 +1,6 @@
 // (v1.0.1898) LINE: "ออกใบเสนอ <ลูกค้า> <รุ่น> [ลด 20000] [ดาวน์ 20%] [72 งวด]" → ใบเสนอราคา (ร่าง) ในระบบ
 // ทุกใบที่เสนอลูกค้าถูกบันทึก → เตือนตามผล 09:00 / ตอบผลใน LINE ได้ · ฟังก์ชันล้วน ทดสอบได้
+import { flatPay, rateVal } from './shopRate.js'
 import { variantIn } from './variantPick.js'
 import { carLabel } from './carLabel.js'
 
@@ -23,6 +24,8 @@ export function parseQuoteCreate(t = '') {
   if (more) rest = rest.replace(/(\sลด)(?:เพิ่ม(?:อีก)?|อีก)/, '$1')
   const take = re => { const x = rest.match(re); if (x) rest = rest.replace(x[0], ' '); return x }
   const cash = !!take(/\s(?:(?:ซื้อ|จ่าย|ชำระ)\s?(?:เงิน)?สด|เงินสด|สด(?=\s*$))(?=\s)/)
+  const rt = take(/\s(?:ดอก(?:เบี้ย)?)\s*(\d{1,2}(?:\.\d+)?)\s*%?(?=\s)/) // (v1.0.3274) "ดอก 2.5"
+  const rate = rt && +rt[1] <= 15 ? +rt[1] : null
   const dc = take(/\s(?:ส่วนลด|ลด)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(หมื่น|แสน|k|บาท)?(?=\s)/i)
   const discount = dc ? Math.round(num(dc[1]) * ({ หมื่น: 1e4, แสน: 1e5, k: 1e3, K: 1e3 }[dc[2]] || 1)) : null
   const dp = take(/\sดาวน์\s*(\d{1,2}(?:\.\d+)?)\s*%(?=\s)/) || take(/\sดาวน์\s*([1-9]\d)(?=\s+(?!หมื่น|แสน|ล้าน|k\b|บาท|\d+\s*%)|\s*$)/i) // (v1.0.2964) \"ดาวน์ 20 72 งวด\" = 20%
@@ -37,7 +40,7 @@ export function parseQuoteCreate(t = '') {
   // (v1.0.2031) ชื่ออย่างเดียว → ใช้รุ่นที่ลูกค้าสนใจในแอป (ตรวจตอนออกใบ)
   const nameOnly = words.split(' ').length < 2
   if (downAmount != null && downAmount < 1000) return { bad: true } // "ดาวน์ 20" ไม่มี % = ไม่ชัด
-  return { words, discount, ...(more && discount ? { more: true } : {}), downPct: dp ? +dp[1] : null, months, ...(cash ? { cash: true } : {}), ...(downAmount ? { downAmount } : {}), ...(nameOnly ? { nameOnly: true } : {}) }
+  return { words, discount, ...(more && discount ? { more: true } : {}), downPct: dp ? +dp[1] : null, months, ...(cash ? { cash: true } : {}), ...(rate != null ? { rate } : {}), ...(downAmount ? { downAmount } : {}), ...(nameOnly ? { nameOnly: true } : {}) }
 }
 
 // แยก "ชื่อลูกค้า" กับ "รุ่นรถ": หาจุดแบ่งแรกที่ส่วนหลังเจอรุ่นในแคตตาล็อก (findModels ส่งเข้ามาเพื่อไม่ผูกกับโมดูลอื่น)
@@ -75,8 +78,8 @@ export function quoteRecordFromLine({ customer = {}, name = '', v, discount = 0,
   if (!cash && downAmount && (downAmount < 0 || downAmount >= finalPrice)) return null
   const downPayment = downAmount ? Math.round(downAmount) : Math.round(finalPrice * pct / 100 / 1000) * 1000
   const loan = finalPrice - downPayment
-  const monthlyPayment = loan > 0 ? Math.round(loan * (1 + rate / 100 * term / 12) / term) : 0
-  const pay = cash ? { payType: 'cash', downPayment: 0, term: 0, rate: null, monthlyPayment: 0 } : { downPayment, term, rate, monthlyPayment }
+  const monthlyPayment = flatPay(loan, rate, term) // ไม่รู้ดอกเบี้ย = 0 ยังไม่คิดค่างวด
+  const pay = cash ? { payType: 'cash', downPayment: 0, term: 0, rate: null, monthlyPayment: 0 } : { downPayment, term, rate: rateVal(rate), monthlyPayment }
   const custName = [customer.firstName, customer.lastName].filter(Boolean).join(' ').trim() || String(name).replace(/^คุณ\s*/, '').trim()
   return {
     customerId: customer.id || null, customerName: custName, phone: customer.phone || '',

@@ -111,12 +111,8 @@ export default async function VehicleComparisonPage(container) {
 
     document.getElementById('vc-show')?.addEventListener('click', async () => {
       const { compareShowCard, openShowCustomer } = await import('../../utils/showCustomer.js')
-      let rate = 2.79
-      try {
-        const { listLive } = await import('../../core/db.js')
-        const { realRates, DEFAULT_RATE } = await import('../../utils/payQuestions.js')
-        rate = realRates(await listLive('finance_banks', [], 'name', 'asc', 50))?.[72]?.rate ?? DEFAULT_RATE
-      } catch { /* ใช้อัตราตั้งต้น */ }
+      const [{ pickShopRate }, { loadShopRates }] = await Promise.all([import('../../utils/shopRate.js'), import('../../utils/shopRateLoad.js')])
+      const rate = pickShopRate({ ...(await loadShopRates()), programs: [] }, { months: 72, downPct: 20 })?.rate ?? null // เทียบหลายรุ่น ใช้เรทกลางเดียวกัน · ยังไม่ตั้ง = โชว์แค่ราคา
       openShowCustomer(compareShowCard(cars.map(c => ({ title: [carOf(c), c.variant].filter(Boolean).join(' '), price: c.price })), { downPct: 20, term: 72, rate }))
     })
     document.getElementById('clear-btn')?.addEventListener('click', () => { selected = []; renderPage() })

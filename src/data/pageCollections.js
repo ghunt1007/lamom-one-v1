@@ -41,6 +41,7 @@ export const PAGE_COLLECTIONS = {
   "customer_notes",
   "customers",
   "finance_applications",
+  "finance_banks",
   "followups",
   "insurance_policies",
   "insurance_renewals",
@@ -84,6 +85,7 @@ export const PAGE_COLLECTIONS = {
   "customer_notes",
   "customers",
   "finance_applications",
+  "finance_banks",
   "followups",
   "insurance_policies",
   "insurance_renewals",
@@ -103,8 +105,10 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "customers",
   "finance_applications",
+  "finance_banks",
   "org_companies",
   "quotations",
+  "sales_programs",
   "staff",
   "users",
   "vehicle_orders",
@@ -490,7 +494,8 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/dms/compare": [
-  "finance_banks"
+  "finance_banks",
+  "sales_programs"
  ],
  "/hr/recruitment": [
   "recruitment_applicants",
@@ -609,6 +614,7 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "customers",
   "finance_applications",
+  "finance_banks",
   "followups",
   "price_negotiations",
   "quotations",
@@ -1275,7 +1281,10 @@ export const PAGE_COLLECTIONS = {
   "users"
  ],
  "/settings/my-account": [],
- "/crm/quote-compare": [],
+ "/crm/quote-compare": [
+  "finance_banks",
+  "sales_programs"
+ ],
  "/service/warranty-claim": [
   "warranty_claims"
  ],

@@ -1,4 +1,5 @@
 import { quoteRate, isCashQuote, CASH_BOOKING } from './installment.js'
+import { flatPay, rateVal } from './shopRate.js'
 // (2026-11-02) ใบเสนอราคา → ใบจอง โดยไม่ต้องพิมพ์ซ้ำ
 // เดิมเซลส์ทำใบเสนอราคาแล้วต้องกรอกลูกค้า/รุ่น/ราคา/ส่วนลด/ของแถม/ไฟแนนซ์ใหม่หมดตอนจอง และกรอกอีกรอบในข้อมูลเอกสารขาย
 // ตอนนี้กด "📝 จองเลย" ในใบเสนอราคา → ฟอร์มจองเปิดพร้อมค่าครบ และของแถม/ส่วนลด/ค่าจดทะเบียนลง bookings.sale ให้เลย
@@ -62,11 +63,11 @@ export function openQuoteFor(quotes = [], { customerId = null, phone = '' } = {}
 /** (v1.0.2773) จองเร็วจากหน้าลูกค้า: ช่องที่ได้จากใบเสนอ (f = quoteToWizard) คิดยอดจัด/ค่างวดแบบเดียวกับฟอร์มจอง 4 ขั้น */
 export function quickBookingFields(f, price) {
   const p = num(price) || f.price, net = p - num(f.discount) + num(f.accessories) - num(f.tradeIn), fin = Math.max(net - num(f.down), 0)
-  const term = f.installments || 60, rate = f.interestRate ?? 2.99
+  const term = f.installments || 60, rate = rateVal(f.interestRate) // (v1.0.3274) ไม่รู้ดอกเบี้ย = ไม่คิดค่างวด
   return {
     brand: f.brand || '', model: f.model, variant: f.variant || '', ...(f.colorOut ? { colorOut: f.colorOut } : {}),
-    price: p, down: num(f.down), financeAmount: fin, installments: term, interestRate: rate,
-    monthly: fin ? Math.round(fin * (1 + (rate / 100) * (term / 12)) / term) : 0,
+    price: p, down: num(f.down), financeAmount: fin, installments: term, interestRate: rate ?? 0,
+    monthly: flatPay(fin, rate, term),
     ...(f.cash ? CASH_BOOKING : {}),
     quotationId: f.quotationId || null, sale: { ...f.sale, ...(f.cash ? {} : { loanShift: num(f.accessories) - num(f.discount) - num(f.tradeIn) }) },
   }
