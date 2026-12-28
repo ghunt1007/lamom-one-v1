@@ -74,7 +74,7 @@ export const LINKED_VIEWS = [
   [{ path: '/marketing/events', label: '🎪 อีเวนต์' }, { path: '/marketing/event-checkin', label: '✅ เช็กอิน' }],
   [{ path: '/quality/sop', label: '📘 SOP' }, { path: '/quality/compliance', label: '✅ การปฏิบัติตามกฎ' }, { path: '/quality/legal-reference', label: '⚖️ กฎหมาย' }, { path: '/quality/audit-schedule', label: '🗓 ตารางตรวจสอบ' }],
   [{ path: '/quality/incidents', label: '🚨 เหตุการณ์' }, { path: '/quality/5s', label: '🧹 5ส' }, { path: '/quality/maintenance', label: '🛠 ซ่อมบำรุงอุปกรณ์' }],
-  [{ path: '/training/courses', label: '📚 หลักสูตร' }, { path: '/training/progress', label: '📈 ความคืบหน้า' }, { path: '/training/quiz', label: '📝 แบบทดสอบ' }, { path: '/training/certification', label: '🎓 ใบรับรอง' }],
+  [{ path: '/training/courses', label: '📚 หลักสูตร' }, { path: '/training/quiz', label: '📝 แบบทดสอบ' }, { path: '/training/certification', label: '🎓 ใบรับรอง' }],
   [{ path: '/training/knowledge', label: '📖 คลังความรู้' }, { path: '/training/product-knowledge', label: '🚗 ความรู้สินค้า' }, { path: '/training/competitor', label: '🥊 คู่แข่ง' }, { path: '/training/bot', label: '🎓 ถามตอบ' }],
   [{ path: '/b2b/fleet', label: '🏢 บริษัท' }, { path: '/crm/fleet', label: '📈 ดีล' }, { path: '/b2b/fleet-quote', label: '🧾 ใบเสนอราคาฟลีต' }, { path: '/b2b/fleet-gps', label: '🚐 รถลูกค้า' }, { path: '/b2b/leasing', label: '📄 สัญญาเช่า' }],
   [{ path: '/b2b/partners', label: '🤝 พาร์ทเนอร์' }, { path: '/b2b/partner-commission', label: '💰 ค่าแนะนำ' }],

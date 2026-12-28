@@ -1,297 +1,77 @@
 /**
- * Training Course Management
- * Route: /training/courses
+ * หลักสูตรอบรม — ลงชื่อพนักงาน บันทึกผล และดูว่าใครเรียนอะไรไปแล้ว
+ * Route: /training/courses (รวมหน้า /training/progress เดิม)
  */
-import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
+import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { listLive, updateDocData } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { RESULTS, staffName, withScore, addPeople, courseState, byPerson } from '../../utils/courseBook.js'
 
-const COURSE_TYPES = {
-  product:   { label: 'ความรู้รถ EV', color: 'primary', icon: '🚗' },
-  sales:     { label: 'เทคนิคการขาย', color: 'success', icon: '🎯' },
-  service:   { label: 'ช่างเทคนิค', color: 'warning', icon: '🔧' },
-  soft:      { label: 'Soft Skills', color: 'secondary', icon: '🤝' },
-  compliance:{ label: 'กฎหมาย/PDPA', color: 'danger', icon: '📋' },
-  system:    { label: 'ระบบ IT', color: 'primary', icon: '💻' },
-}
+const TYPES = { product: ['ความรู้เรื่องรถ', '🚗'], sales: ['การขาย', '🎯'], service: ['ช่าง', '🔧'], soft: ['การทำงานร่วมกัน', '🤝'], compliance: ['กฎหมายและข้อมูลส่วนตัว', '📋'], system: ['การใช้ระบบ', '💻'] }
+const FORMATS = { Classroom: 'ในห้องเรียน', Online: 'ออนไลน์', Workshop: 'ลงมือทำ', 'Hands-on Lab': 'ฝึกกับรถจริง' }
+const GROUPS = [['result', '✏️ เรียนแล้ว รอลงผล'], ['now', '🟢 กำลังเรียน'], ['next', '📅 กำลังจะถึง'], ['nodate', 'ยังไม่กำหนดวัน'], ['past', 'จบแล้ว']]
 
-const ENROLL_STATUS = {
-  enrolled:  { label: 'ลงทะเบียน', color: 'primary' },
-  in_progress:{ label: 'กำลังเรียน', color: 'warning' },
-  completed: { label: 'ผ่านแล้ว', color: 'success' },
-  failed:    { label: 'ไม่ผ่าน', color: 'danger' },
+const FORM = {
+  icon: '🎓', addText: 'เพิ่มหลักสูตร', editText: 'แก้ไขหลักสูตร', col: 'training_courses', nameOf: c => c.title,
+  fields: [
+    { key: 'title', label: 'ชื่อหลักสูตร', required: true, wide: true }, { key: 'type', label: 'เรื่อง', type: 'select', required: true, options: Object.fromEntries(Object.entries(TYPES).map(([k, [l, i]]) => [k, `${i} ${l}`])) }, { key: 'format', label: 'รูปแบบ', type: 'select', required: true, options: FORMATS },
+    { key: 'startDate', label: 'วันเรียน', type: 'date' }, { key: 'endDate', label: 'ถึงวันที่ (ถ้าหลายวัน)', type: 'date' }, { key: 'duration', label: 'ใช้เวลา' }, { key: 'instructor', label: 'ผู้สอน' }, { key: 'maxEnroll', label: 'รับได้กี่คน (ไม่จำกัดให้เว้นว่าง)', type: 'number' }, { key: 'passScore', label: 'เกณฑ์ผ่าน % (ไม่มีสอบให้เว้นว่าง)', type: 'number' }, { key: 'description', label: 'รายละเอียด', type: 'textarea' },
+  ],
+  defaults: () => ({ type: 'product', format: 'Classroom' }), check: r => r.endDate && r.startDate && r.endDate < r.startDate ? 'วันสุดท้ายต้องไม่ก่อนวันเริ่ม' : '',
+  toSave: (r, old) => ({ ...r, endDate: r.endDate || r.startDate, ...(old ? {} : { enrolled: [] }) }),
 }
 
 export default async function TrainingCoursePage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
+  const myGen = container.__routerGen, today = todayBangkok()
+  let courses = [], staff = [], view = 'course'
+  async function load() {
+    try { [courses, staff] = await Promise.all([listLive('training_courses', [], 'startDate', 'desc', 1000), listLive('staff', companyScopeFilters(), 'firstName', 'asc', 1000).catch(() => [])]) } catch { showToast('โหลดหลักสูตรไม่สำเร็จ', 'error') }
+    if (container.__routerGen === myGen) render()
+  }
+  const active = () => staff.filter(s => !['resigned', 'inactive', 'ลาออก'].includes(s.status)).map(s => ({ staffId: s.id, name: staffName(s), dept: s.dept || s.department || '' })).filter(s => s.name)
 
-  let typeFilter = 'all'
-  let courses = []
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try { courses = (await listDocs('training_courses', [], 'startDate', 'asc', 200)).filter(c => !c.deleted) } catch (e) { courses = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
+  function openPeople(c) {
+    let people = (c.enrolled || []).map(p => ({ ...p }))
+    const { el, close } = openModal({ title: `👥 ${escHtml(c.title)}`, size: 'md', body: '<div id="tc-list"></div>', footer: '<button class="btn btn-secondary" id="tc-x">ปิด</button><button class="btn btn-primary" id="tc-ok">💾 บันทึก</button>' })
+    const draw = () => {
+      const left = active().filter(s => !people.some(p => p.staffId === s.staffId || p.name === s.name)), depts = [...new Set(left.map(s => s.dept).filter(Boolean))]
+      el.querySelector('#tc-list').innerHTML = `
+        <div style="display:flex;gap:8px"><select class="input" id="tc-add" style="flex:1;min-width:0" aria-label="เลือกคนเรียน"><option value="">+ เพิ่มคนเรียน</option>${depts.map(d => `<option value="d:${escHtml(d)}">ทั้งฝ่าย ${escHtml(d)}</option>`).join('')}${left.map(s => `<option value="s:${escHtml(s.staffId)}">${escHtml(s.name)}${s.dept ? ` (${escHtml(s.dept)})` : ''}</option>`).join('')}</select></div>
+        <div style="font-size:0.8rem;color:var(--text-muted);margin:8px 0">${c.passScore ? `ใส่คะแนน ระบบตัดสินให้ ผ่านที่ ${escHtml(c.passScore)}%` : 'แตะเลือกผลของแต่ละคน'}</div>
+        ${people.map((p, i) => `<div style="padding:11px 0;border-top:1px solid var(--border)"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1;min-width:0;overflow-wrap:anywhere">${escHtml(p.name)}</b><input class="input tc-s" data-i="${i}" type="number" inputmode="numeric" min="0" max="100" value="${p.score ?? ''}" placeholder="คะแนน" aria-label="คะแนน ${escHtml(p.name)}" style="width:92px"><button class="btn btn-sm btn-ghost tc-d" data-i="${i}" aria-label="เอาออก">✕</button></div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">${Object.entries(RESULTS).map(([k, [l, t]]) => `<button type="button" class="btn btn-xs ${p.status === k ? 'btn-' + t : 'btn-secondary'} tc-r" data-i="${i}" data-k="${k}">${l}</button>`).join('')}</div></div>`).join('') || '<div style="padding:14px 0;color:var(--text-muted);font-size:0.88rem">ยังไม่มีใครลงชื่อ</div>'}`
+      const on = (s, ev, fn) => el.querySelectorAll(s).forEach(b => b.addEventListener(ev, () => { fn(b); draw() }))
+      on('#tc-add', 'change', b => { const [k, v] = [b.value[0], b.value.slice(2)], pick = k === 'd' ? left.filter(s => s.dept === v) : left.filter(s => s.staffId === v), room = Number(c.maxEnroll) > 0 ? Number(c.maxEnroll) - people.length : Infinity; if (pick.length > room) return showToast(`หลักสูตรนี้รับได้อีก ${Math.max(0, room)} คน`, 'warning'); people = addPeople(people, pick) })
+      on('.tc-s', 'change', b => { people[b.dataset.i] = withScore(people[b.dataset.i], b.value, c.passScore) }); on('.tc-r', 'click', b => { people[b.dataset.i].status = b.dataset.k }); on('.tc-d', 'click', b => people.splice(b.dataset.i, 1))
+    }
+    draw()
+    el.querySelector('#tc-x').addEventListener('click', close)
+    el.querySelector('#tc-ok').addEventListener('click', async e => { const b = e.currentTarget; b.disabled = true; try { await updateDocData('training_courses', c.id, { enrolled: people }); showToast('✅ บันทึกแล้ว', 'success'); close(); await load() } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') } })
   }
 
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const list = courses.filter(c => typeFilter === 'all' || c.type === typeFilter)
-    const totalEnrolled = courses.reduce((a, c) => a + (c.enrolled||[]).length, 0)
-    const completed = courses.reduce((a, c) => a + (c.enrolled||[]).filter(e => e.status === 'completed').length, 0)
-    const upcoming = courses.filter(c => c.startDate >= addDays(0)).length
-
+  const card = ({ c, s }) => `<div class="card" style="padding:14px 16px;display:flex;flex-direction:column;--tone:var(--${s.needResult ? 'warning' : s.when === 'past' ? 'border' : 'primary'})"><div style="display:flex;gap:10px"><span style="font-size:1.5rem">${TYPES[c.type]?.[1] || '🎓'}</span><div style="min-width:0"><b style="overflow-wrap:anywhere">${escHtml(c.title)}</b><div style="font-size:0.82rem;color:var(--text-muted)">${[c.startDate ? formatDate(c.startDate) + (c.endDate && c.endDate !== c.startDate ? ` ถึง ${formatDate(c.endDate)}` : '') : '', FORMATS[c.format] || escHtml(c.format || ''), c.duration ? escHtml(c.duration) : '', c.instructor ? 'สอนโดย ' + escHtml(c.instructor) : ''].filter(Boolean).join(' · ')}</div></div></div>
+    ${c.description ? `<div style="font-size:0.84rem;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere">${escHtml(c.description)}</div>` : ''}
+    <div style="font-size:0.88rem;margin:10px 0">👥 <b>${s.n}</b>${c.maxEnroll ? `/${escHtml(c.maxEnroll)}` : ''} คน${s.passed ? ` · <span style="color:var(--success)">ผ่าน ${s.passed}</span>` : ''}${s.failed ? ` · <span style="color:var(--danger)">ไม่ผ่าน ${s.failed}</span>` : ''}${s.needResult ? ` · <span style="color:var(--warning)">รอลงผล ${s.pending}</span>` : ''}</div>
+    <div style="display:flex;gap:7px;margin-top:auto"><button class="btn btn-sm ${s.needResult ? 'btn-primary' : 'btn-secondary'} tc-p" data-id="${escHtml(c.id)}">${s.needResult ? '✏️ ลงผล' : '👥 คนเรียนและผล'}</button><button class="btn btn-sm btn-ghost tc-e" data-id="${escHtml(c.id)}">แก้ไข</button></div></div>`
+  function render() {
+    const rows = courses.map(c => ({ c, s: courseState(c, today) })), grp = { result: rows.filter(r => r.s.needResult) }, people = byPerson(courses, today), sum = k => rows.reduce((a, r) => a + r.s[k], 0)
+    for (const r of rows) if (!r.s.needResult) (grp[r.s.when] ||= []).push(r)
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🎓 หลักสูตรอบรม</div>
-            <div class="page-subtitle">จัดการหลักสูตรอบรม</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="add-course-btn">+ เพิ่มหลักสูตร</button>
-          </div>
-        </div>
-        </section>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('📚 หลักสูตรทั้งหมด', courses.length, 'primary')}
-          ${kpi('📅 กำลังจะมา', upcoming, 'warning')}
-          ${kpi('👥 ลงทะเบียนรวม', totalEnrolled, 'primary')}
-          ${kpi('✅ ผ่านแล้ว', completed, 'success')}
-        </div>
-
-        <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
-          <button class="btn btn-xs ${typeFilter==='all'?'btn-primary':'btn-secondary'} tf-btn" data-t="all">ทั้งหมด</button>
-          ${Object.entries(COURSE_TYPES).map(([k,v]) => `<button class="btn btn-xs ${typeFilter===k?'btn-'+v.color:'btn-secondary'} tf-btn" data-t="${k}">${v.icon} ${v.label}</button>`).join('')}
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px, 100%),1fr));gap:14px">
-          ${list.map(c => {
-            const ct = COURSE_TYPES[c.type]
-            const enrolled = c.enrolled || []
-            const passCount = enrolled.filter(e => e.status === 'completed').length
-            const isUpcoming = c.startDate >= addDays(0)
-            return `<div class="card" style="padding:14px;border-top:3px solid var(--${ct?.color ?? 'secondary'})">
-              <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px">
-                <div style="font-size:1.2rem">${ct?.icon ?? ''}</div>
-                <span class="badge badge-${ct?.color ?? 'secondary'}">${ct?.label ?? '-'}</span>
-              </div>
-              <div style="font-weight:700;font-size:0.88rem;margin-bottom:4px">${escHtml(c.title)}</div>
-              <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${escHtml(c.description||'')}</div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;font-size:0.75rem">
-                <span>👨‍🏫 ${escHtml(c.instructor)}</span>
-                <span>⏱ ${escHtml(c.duration)}</span>
-                <span>📅 ${formatDate(c.startDate)}</span>
-                <span>🏫 ${c.format}</span>
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:0.78rem">
-                <span>ผู้เรียน ${enrolled.length}/${c.maxEnroll}</span>
-                <span style="color:var(--success)">ผ่าน ${passCount} คน</span>
-              </div>
-              <div style="background:var(--surface-2);border-radius:3px;height:5px;margin-bottom:10px">
-                <div style="width:${Math.round(enrolled.length/c.maxEnroll*100)}%;background:var(--${ct?.color ?? 'secondary'});height:5px;border-radius:3px"></div>
-              </div>
-              <div style="display:flex;gap:6px;margin-bottom:6px">
-                <button class="btn btn-xs btn-secondary view-course-btn" data-id="${c.id}" style="flex:1">ดูรายละเอียด</button>
-                ${isUpcoming ? `<button class="btn btn-xs btn-primary enroll-btn" data-id="${c.id}" style="flex:1">+ ลงทะเบียน</button>` : ''}
-              </div>
-              <div style="display:flex;gap:6px">
-                <button class="btn btn-xs btn-secondary edit-course-btn" data-id="${escHtml(c.id)}" style="flex:1">✏️ แก้ไข</button>
-                <button class="btn btn-xs btn-danger del-course-btn" data-id="${escHtml(c.id)}" style="flex:1">🗑 ลบ</button>
-              </div>
-            </div>`
-          }).join('')}
-          ${!list.length ? `<div class="empty-state"><div class="empty-icon">🎓</div><div class="empty-title">ยังไม่มีหลักสูตร</div></div>` : ''}
-        </div>
-      </div>
-    `
-
-    container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
-    document.getElementById('add-course-btn')?.addEventListener('click', openAddCourse)
-    container.querySelectorAll('.view-course-btn').forEach(b => b.addEventListener('click', () => {
-      const c = courses.find(x => x.id === b.dataset.id); if (c) openCourseDetail(c)
-    }))
-    container.querySelectorAll('.enroll-btn').forEach(b => b.addEventListener('click', () => {
-      const c = courses.find(x => x.id === b.dataset.id); if (c) openEnroll(c)
-    }))
-    container.querySelectorAll('.edit-course-btn').forEach(b => b.addEventListener('click', () => {
-      const c = courses.find(x => x.id === b.dataset.id); if (c) openEditCourse(c)
-    }))
-    container.querySelectorAll('.del-course-btn').forEach(b => b.addEventListener('click', async () => {
-      const c = courses.find(x => x.id === b.dataset.id)
-      if (!c) return
-      const ok = await confirmDialog({ title: '🗑 ลบหลักสูตร', message: `ต้องการลบหลักสูตร "${c.title}" ใช่หรือไม่?`, confirmText: 'ลบ', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('training_courses', c.id)
-        showToast('🗑 ลบหลักสูตรแล้ว', 'success')
-        await loadData()
-      } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
-    }))
+        <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">🎓 อบรมพนักงาน</div><div class="page-subtitle">ลงชื่อ บันทึกผล ดูได้ว่าใครเรียนอะไรแล้ว</div></div><div class="page-actions"><button class="btn btn-primary" id="tc-new">+ เพิ่มหลักสูตร</button></div></div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">${kpi('📅 กำลังจะถึง', grp.next?.length || 0, 'primary')}${kpi('✏️ รอลงผล', sum('needResult') ? grp.result.reduce((a, r) => a + r.s.pending, 0) + ' คน' : 0, grp.result.length ? 'warning' : 'success')}${kpi('✅ ผ่านแล้ว', sum('passed') + ' ครั้ง', 'success')}${kpi('👥 เคยเรียน', people.length + ' คน', 'primary')}</div>
+        <div style="display:flex;gap:7px;margin-bottom:12px">${[['course', 'ดูตามหลักสูตร'], ['person', 'ดูตามคน']].map(([k, l]) => `<button class="btn btn-sm ${view === k ? 'btn-primary' : 'btn-secondary'} tc-v" data-v="${k}">${l}</button>`).join('')}</div>
+        ${view === 'person' ? people.map(p => `<div class="card" style="padding:13px 16px;margin-bottom:9px"><div style="display:flex;justify-content:space-between;gap:10px"><b style="overflow-wrap:anywhere">${escHtml(p.name)}${p.dept ? ` <span style="font-weight:400;font-size:0.84rem;color:var(--text-muted)">${escHtml(p.dept)}</span>` : ''}</b><span style="flex:none;font-size:0.86rem">ผ่าน ${p.passed}/${p.items.length}</span></div>${p.items.map(i => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:0.86rem;padding-top:7px"><span style="min-width:0;overflow-wrap:anywhere">${escHtml(i.title)}${i.date ? ` <span style="color:var(--text-muted)">${formatDate(i.date)}</span>` : ''}</span><span style="flex:none;color:var(--${i.late ? 'warning' : RESULTS[i.status]?.[1] || 'text-muted'})">${i.late ? 'รอลงผล' : RESULTS[i.status]?.[0] || ''}${i.score != null ? ` ${escHtml(i.score)}%` : ''}</span></div>`).join('')}</div>`).join('') || '<div class="card empty-state" style="padding:30px"><div class="empty-title">ยังไม่มีใครลงชื่อเรียน</div></div>'
+          : GROUPS.filter(([k]) => grp[k]?.length).map(([k, l]) => `<b style="display:block;margin:16px 0 9px">${l} <span style="font-weight:400;color:var(--text-muted)">${grp[k].length}</span></b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px">${grp[k].map(card).join('')}</div>`).join('') || '<div class="card empty-state" style="padding:30px"><div class="empty-icon">🎓</div><div class="empty-title">ยังไม่มีหลักสูตร</div></div>'}
+      </div>`
+    const on = (s, fn) => container.querySelectorAll(s).forEach(b => b.addEventListener('click', () => fn(b.dataset))), of = d => courses.find(c => c.id === d.id)
+    on('#tc-new', () => openRecord(FORM, null, { rows: courses, reload: load })); on('.tc-e', d => openRecord(FORM, of(d), { rows: courses, reload: load })); on('.tc-p', d => openPeople(of(d))); on('.tc-v', d => { view = d.v; render() })
   }
-
-  function openCourseDetail(c) {
-    const ct = COURSE_TYPES[c.type]
-    const enrolled = c.enrolled || []
-    openModal({
-      title: `🎓 ${c.title}`,
-      size: 'lg',
-      body: `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:12px">
-          <div>
-            ${row('ประเภท', `<span class="badge badge-${ct?.color ?? 'secondary'}">${ct?.icon ?? ''} ${ct?.label ?? '-'}</span>`)}
-            ${row('วิทยากร', escHtml(c.instructor))}${row('รูปแบบ', c.format)}
-            ${row('ระยะเวลา', escHtml(c.duration))}${row('วันที่', formatDate(c.startDate))}
-            ${row('คะแนนผ่าน', c.passScore + '%')}
-          </div>
-          <div>
-            <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">รายชื่อผู้เรียน</div>
-            ${enrolled.map(e => {
-              const es = ENROLL_STATUS[e.status]
-              return `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.8rem">
-                <span>${e.name} <span style="color:var(--text-muted);font-size:0.7rem">${e.dept}</span></span>
-                <div style="display:flex;gap:6px;align-items:center">
-                  ${e.score !== null ? `<span style="font-weight:700;color:var(--${e.score>=c.passScore?'success':'danger'})">${e.score}</span>` : ''}
-                  <span class="badge badge-${es?.color ?? 'secondary'}" style="font-size:0.62rem">${es?.label ?? '-'}</span>
-                </div>
-              </div>`
-            }).join('')}
-            ${!enrolled.length ? '<div style="font-size:0.78rem;color:var(--text-muted)">ยังไม่มีผู้ลงทะเบียน</div>' : ''}
-          </div>
-        </div>
-        <div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem">📖 ${escHtml(c.description||'')}</div>
-      `
-    })
-  }
-
-  function openEnroll(c) {
-    openModal({
-      title: `+ ลงทะเบียน — ${c.title}`,
-      size: 'sm',
-      body: `
-        <div class="input-group"><label class="input-label">ชื่อพนักงาน *</label><input class="input" id="enf-name" placeholder="ชื่อ-นามสกุล"></div>
-        <div class="input-group" style="margin-top:10px"><label class="input-label">แผนก</label><input class="input" id="enf-dept" placeholder="ฝ่ายขาย / ศูนย์บริการ..."></div>
-      `,
-      confirmText: 'ลงทะเบียน',
-      async onConfirm() {
-        const name = document.getElementById('enf-name')?.value?.trim()
-        if (!name) { showToast('❗ กรุณากรอกชื่อ', 'error'); return false }
-        const enrolled = c.enrolled || []
-        if (enrolled.length >= c.maxEnroll) { showToast('❗ เต็มจำนวนแล้ว', 'error'); return false }
-        const updated = [...enrolled, { name, dept: document.getElementById('enf-dept')?.value||'', score: null, status: 'enrolled' }]
-        try {
-          await updateDocData('training_courses', c.id, { enrolled: updated })
-          showToast(`✅ ลงทะเบียน ${name} เรียบร้อย!`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
-      }
-    })
-  }
-
-  function openAddCourse() {
-    openModal({
-      title: '+ เพิ่มหลักสูตร',
-      size: 'md',
-      body: `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อหลักสูตร *</label><input class="input" id="cof-title" placeholder="ชื่อหลักสูตร"></div>
-          <div class="input-group"><label class="input-label">ประเภท</label>
-            <select class="input" id="cof-type">${Object.entries(COURSE_TYPES).map(([k,v]) => `<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
-          </div>
-          <div class="input-group"><label class="input-label">วิทยากร</label><input class="input" id="cof-inst" placeholder="ชื่อวิทยากร"></div>
-          <div class="input-group"><label class="input-label">วันที่</label><input type="date" class="input" id="cof-date" value="${addDays(14)}"></div>
-          <div class="input-group"><label class="input-label">ระยะเวลา</label><input class="input" id="cof-dur" placeholder="8 ชั่วโมง"></div>
-          <div class="input-group"><label class="input-label">รูปแบบ</label>
-            <select class="input" id="cof-format"><option>Classroom</option><option>Online</option><option>Workshop</option><option>Hands-on Lab</option></select>
-          </div>
-          <div class="input-group"><label class="input-label">จำนวนสูงสุด</label><input type="number" class="input" id="cof-max" value="20"></div>
-          <div class="input-group"><label class="input-label">คะแนนผ่าน (%)</label><input type="number" class="input" id="cof-pass" value="80"></div>
-        </div>
-      `,
-      async onConfirm() {
-        const title = document.getElementById('cof-title')?.value?.trim()
-        if (!title) { showToast('❗ กรุณากรอกชื่อหลักสูตร', 'error'); return false }
-        const date = document.getElementById('cof-date')?.value||addDays(14)
-        try {
-          await createDoc('training_courses', {
-            title,
-            type: document.getElementById('cof-type')?.value||'product',
-            instructor: document.getElementById('cof-inst')?.value||'',
-            duration: document.getElementById('cof-dur')?.value||'',
-            format: document.getElementById('cof-format')?.value||'Classroom',
-            maxEnroll: +document.getElementById('cof-max')?.value||20,
-            startDate: date, endDate: date,
-            passScore: +document.getElementById('cof-pass')?.value||80,
-            enrolled: [], description: ''
-          })
-          showToast('✅ เพิ่มหลักสูตรแล้ว!', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
-      }
-    })
-  }
-
-  function openEditCourse(c) {
-    openModal({
-      title: '✏️ แก้ไขหลักสูตร',
-      size: 'md',
-      body: `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-          <div class="input-group" style="grid-column:1/-1"><label class="input-label">ชื่อหลักสูตร *</label><input class="input" id="cef-title" value="${escHtml(c.title)}"></div>
-          <div class="input-group"><label class="input-label">ประเภท</label>
-            <select class="input" id="cef-type">${keepOpt(c.type, Object.keys(COURSE_TYPES))}${Object.entries(COURSE_TYPES).map(([k,v]) => `<option value="${__escA(k)}" ${c.type===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}</select>
-          </div>
-          <div class="input-group"><label class="input-label">วิทยากร</label><input class="input" id="cef-inst" value="${escHtml(c.instructor)}"></div>
-          <div class="input-group"><label class="input-label">วันที่</label><input type="date" class="input" id="cef-date" value="${c.startDate||addDays(14)}"></div>
-          <div class="input-group"><label class="input-label">ระยะเวลา</label><input class="input" id="cef-dur" value="${escHtml(c.duration)}"></div>
-          <div class="input-group"><label class="input-label">รูปแบบ</label>
-            <select class="input" id="cef-format">
-              ${keepOpt(c.format, ['Classroom','Online','Workshop','Hands-on Lab'], c)}${['Classroom','Online','Workshop','Hands-on Lab'].map(f => `<option ${c.format===f?'selected':''}>${f}</option>`).join('')}
-            </select>
-          </div>
-          <div class="input-group"><label class="input-label">จำนวนสูงสุด</label><input type="number" class="input" id="cef-max" value="${__escA(c.maxEnroll)}"></div>
-          <div class="input-group"><label class="input-label">คะแนนผ่าน (%)</label><input type="number" class="input" id="cef-pass" value="${__escA(c.passScore)}"></div>
-          <div class="input-group" style="grid-column:1/-1"><label class="input-label">รายละเอียด</label><textarea class="input" id="cef-desc" rows="3">${escHtml(c.description||'')}</textarea></div>
-        </div>
-      `,
-      async onConfirm() {
-        const title = document.getElementById('cef-title')?.value?.trim()
-        if (!title) { showToast('❗ กรุณากรอกชื่อหลักสูตร', 'error'); return false }
-        const date = document.getElementById('cef-date')?.value || c.startDate
-        try {
-          await updateDocData('training_courses', c.id, {
-            title,
-            type: document.getElementById('cef-type')?.value||c.type,
-            instructor: document.getElementById('cef-inst')?.value||'',
-            duration: document.getElementById('cef-dur')?.value||'',
-            format: document.getElementById('cef-format')?.value||c.format,
-            maxEnroll: +document.getElementById('cef-max')?.value||c.maxEnroll,
-            startDate: date, endDate: date,
-            passScore: +document.getElementById('cef-pass')?.value||c.passScore,
-            description: document.getElementById('cef-desc')?.value||''
-          })
-          showToast('✅ บันทึกการแก้ไขแล้ว', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  await loadData()
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  await load()
 }
-
-function row(l, v) { return `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.82rem"><span style="color:var(--text-muted)">${l}</span><span>${v}</span></div>` }

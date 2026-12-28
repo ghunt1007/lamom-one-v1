@@ -1,3 +1,5 @@
+import { METRICS as TARGET_METRICS, fmtMetric, targetState } from '../utils/teamTarget.js'
+import { fillActuals } from '../utils/teamTargetLoad.js'
 import { isManagerRole, isFinanceRole } from '../utils/managerRole.js'
 import { carOf } from '../utils/carLabel.js'
 import { getState, on } from '../core/store.js'
@@ -615,7 +617,7 @@ export default async function DashboardPage(container) {
     }
     // (v1.0.2821) ตัวเลขรวมเป็นของทั้งร้าน แต่รายการที่มีชื่อลูกค้า เซลส์เห็นเฉพาะของตัวเอง
     const seeMine = await sellerView()
-    const [customers, sales, pdi, allCustomersForLeads, vehicles, teamTargets] = await Promise.all([
+    const [customers, sales, pdi, allCustomersForLeads, vehicles, rawTargets] = await Promise.all([
       listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 30).then(r => r.filter(c => !c.deleted && seeMine(c.assignedTo, c)).slice(0, 5)).catch(() => []),
       getSalesData().catch(() => []),
       listDocs('pdi', companyScopeFilters(), 'createdAt', 'desc', 50).catch(() => []),
@@ -630,6 +632,8 @@ export default async function DashboardPage(container) {
       watchOnce('bookings', 'createdAt', 'desc', 3000, rows => { bookings = rows.filter(r => !r.deleted) }),
       watchOnce('tasks', 'createdAt', 'desc', 100, rows => { tasks = rows.filter(r => !r.deleted) }),
     ])
+    // (v1.0.3309) ผลจริงของเป้านับจากข้อมูลร้าน เหมือนหน้า /hr/targets
+    const teamTargets = await fillActuals(rawTargets.filter(t => !t.deleted), { sales }).catch(() => [])
     const leads = allCustomersForLeads.filter(c => !c.deleted && (c.stage === 'lead' || c.stage === 'pp')).map(c => ({ ...c, status: c.stage === 'lead' ? 'new' : c.stage }))
     if (container.__routerGen !== myGen) return
 
@@ -1617,7 +1621,6 @@ export default async function DashboardPage(container) {
     }
 
     // ── เป้า vs ผลจริง (จากระบบเป้าหมายทีม /hr/targets) ──
-    const METRIC_LABEL = { units: 'ยอดขาย (คัน)', revenue: 'รายได้', service: 'งานบริการ', csat: 'ความพึงพอใจ (%)', leads: 'Leads', other: 'อื่นๆ' }
     function renderTargets() {
       const el = document.getElementById('targets-body')
       if (!el) return
@@ -1657,18 +1660,16 @@ export default async function DashboardPage(container) {
         return
       }
       el.innerHTML = entries.slice(0, 5).map(t => {
-        const pct = t.target ? Math.round((t.actual || 0) / t.target * 100) : 0
-        const color = pct >= 100 ? 'success' : pct >= 80 ? 'primary' : pct >= 50 ? 'warning' : 'danger'
-        const fmt = v => t.metric === 'revenue' ? formatCurrency(v) : v
+        const st = targetState(t, todayBangkok())
         return `<div style="margin-bottom:10px" data-nav="/hr/targets">
-          <div style="display:flex;justify-content:space-between;font-size:0.73rem;margin-bottom:3px">
-            <span style="color:var(--text-2)">${escHtml(t.department)}${t.team ? ' · ' + escHtml(t.team) : ''} — ${METRIC_LABEL[t.metric] || escHtml(t.metric)}</span>
-            <b style="color:var(--${color});font-variant-numeric:tabular-nums">${pct}%</b>
+          <div style="display:flex;justify-content:space-between;gap:8px;font-size:0.76rem;margin-bottom:3px">
+            <span style="color:var(--text-2)">${escHtml(t.department)}${t.team ? ' · ' + escHtml(t.team) : ''} ${TARGET_METRICS[t.metric]?.[0] || escHtml(t.metric)}</span>
+            <b style="color:var(--${st.tone});font-variant-numeric:tabular-nums">${st.pct == null ? '—' : st.pct + '%'}</b>
           </div>
           <div style="background:var(--surface-2);border-radius:3px;height:8px;overflow:hidden">
-            <div style="width:${Math.min(100, pct)}%;height:100%;background:var(--${color})"></div>
+            <div style="width:${Math.min(100, st.pct || 0)}%;height:100%;background:var(--${st.tone})"></div>
           </div>
-          <div style="font-size:0.64rem;color:var(--text-muted);margin-top:2px;font-variant-numeric:tabular-nums">${fmt(t.actual || 0)} / ${fmt(t.target)}</div>
+          <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px;font-variant-numeric:tabular-nums">${t.actual == null ? '—' : fmtMetric(t.metric, t.actual)} / ${fmtMetric(t.metric, t.target)} · ${st.word}</div>
         </div>`
       }).join('')
     }
