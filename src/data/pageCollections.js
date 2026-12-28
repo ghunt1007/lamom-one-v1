@@ -318,6 +318,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/pl": [
   "cash_flow",
+  "consignments",
   "energy_readings",
   "expense_approvals",
   "expense_claims",
@@ -397,6 +398,7 @@ export const PAGE_COLLECTIONS = {
  "/finance/cashflow": [
   "cash_flow",
   "cashier_payments",
+  "consignments",
   "energy_readings",
   "expense_approvals",
   "expense_claims",
@@ -887,6 +889,7 @@ export const PAGE_COLLECTIONS = {
   "cash_flow",
   "cashier_payments",
   "compliance_events",
+  "consignments",
   "energy_readings",
   "expense_approvals",
   "expense_claims",

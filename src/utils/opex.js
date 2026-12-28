@@ -1,5 +1,6 @@
 import { ymdBangkok } from './format.js'
 import { billMonth, billTotal } from './utilityBill.js'
+import { consignMoney } from './consign.js'
 // (v1.0.1098) ค่าใช้จ่ายดำเนินงานจริงที่เบิกผ่านระบบ: เบิกพนักงาน (อนุมัติ/จ่ายแล้ว) + เงินสดย่อยจ่ายออก (อนุมัติแล้ว)
 // ใช้ร่วมกันระหว่างหน้า P&L และ LAMI · ไม่รวมเงินเดือน (ยังไม่มีแหล่งข้อมูลรายเดือนที่รวมได้ตรงๆ)
 export const OPEX_LABELS = {
@@ -30,8 +31,17 @@ export function opexEntries(claims = [], petty = [], partners = [], bills = [], 
   return out
 }
 
-/** รายได้อื่นที่กรอกเองในหน้ากระแสเงินสด · [{ month, amt }] */
-export const otherIncome = (manual = []) => manual.filter(m => m && !m.deleted && m.type === 'income' && m.cat !== 'vehicle_sale' && /^\d{4}-\d{2}/.test(String(m.date || ''))).map(m => ({ month: String(m.date).slice(0, 7), amt: Number(m.amount) || 0, desc: m.desc || '' }))
+const manualIncome = manual => (manual || []).filter(m => m && !m.deleted && m.type === 'income' && m.cat !== 'vehicle_sale' && /^\d{4}-\d{2}/.test(String(m.date || ''))).map(m => ({ month: String(m.date).slice(0, 7), amt: Number(m.amount) || 0, desc: m.desc || '' }))
+
+/** (v1.0.3302) ค่าคอมที่ร้านได้จากรถฝากขายที่ขายแล้ว (ราคาเต็มเป็นเงินของเจ้าของรถ ไม่ใช่รายได้ร้าน) */
+export const consignIncome = (consign = []) => (consign || []).filter(r => r && !r.deleted && r.status === 'sold' && /^\d{4}-\d{2}-\d{2}/.test(String(r.soldDate || '')) && consignMoney(r).comm > 0)
+  .map(r => ({ id: r.id, date: r.soldDate.slice(0, 10), month: r.soldDate.slice(0, 7), amt: consignMoney(r).comm, desc: `ค่าคอมรถฝากขาย ${r.model || ''}`.trim() }))
+
+/** รายได้อื่น: ที่กรอกเองในหน้ากระแสเงินสด + ค่าคอมรถฝากขาย (กรอกเองซ้ำเดือนเดียวกันไม่นับ) · [{ month, amt }] */
+export function otherIncome(manual = [], consign = []) {
+  const auto = consignIncome(consign), has = new Set(auto.map(e => e.month))
+  return [...auto, ...manualIncome(manual).filter(e => !(/ฝากขาย/.test(e.desc) && has.has(e.month)))]
+}
 
 // (v1.0.3060) เงินเดือนที่กดจ่ายแล้ว (ค่าจ้าง + ประกันสังคมส่วนบริษัท) เป็นค่าใช้จ่ายรายเดือน — รูปแบบเดียวกับ opexEntries
 export const PAYROLL_LABEL = '👥 เงินเดือน + ประกันสังคมบริษัท'

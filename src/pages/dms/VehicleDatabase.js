@@ -15,6 +15,7 @@ import { askJsonPrompt, isAiEnabled } from '../../utils/ai.js'
 import { todayBangkok } from '../../utils/format.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
+import { splitAiChanges } from '../../utils/aiSpecMerge.js'
 
 // เฉพาะ Owner/Admin เท่านั้นที่ทำ action ทำลาย/เขียนทับข้อมูลทั้งฐานได้ (ลบรุ่นรถ / batch-overwrite ด้วย AI)
 // ใช้ pattern เดียวกับ src/pages/settings/DataRetention.js (canManage = ROLES.includes(myRole))
@@ -205,6 +206,7 @@ async function callClaudeJSON(prompt, maxTokens) {
 }
 
 // (v1.0.3301) ไม่แน่ใจ = เว้นว่าง ดีกว่าเดาสเปกหรือราคาให้ลูกค้า
+const AI_FIELD_TH = { price: 'ราคา', priceMin: 'ราคาเริ่มต้น', priceMax: 'ราคาสูงสุด', year: 'ปี', type: 'ประเภท', fuel: 'พลังงาน', bodyType: 'ตัวถัง', engine: 'เครื่องยนต์/มอเตอร์', power: 'กำลัง (แรงม้า)', torque: 'แรงบิด (Nm)', transmission: 'เกียร์', drivetrain: 'ระบบขับเคลื่อน', battery: 'แบตเตอรี่', range: 'ระยะวิ่ง (กม.)', length: 'ยาว', width: 'กว้าง', height: 'สูง', wheelbase: 'ฐานล้อ', weight: 'น้ำหนัก', seats: 'ที่นั่ง', bootSpace: 'ที่เก็บของท้าย', frunk: 'ที่เก็บของหน้า', fuelTank: 'ถังน้ำมัน', groundClearance: 'ระยะต่ำสุดถึงพื้น', airbags: 'ถุงลม', towCapacity: 'น้ำหนักลากจูง', chargeAC: 'ชาร์จ AC (kW)', chargeDC: 'ชาร์จ DC (kW)', chargeTime: 'เวลาชาร์จ', colors: 'สีภายนอก', interiorColors: 'สีภายใน', strengths: 'จุดแข็ง', weaknesses: 'จุดอ่อน', pros: 'ข้อดี', cons: 'ข้อเสีย', safety: 'ความปลอดภัย', tech: 'เทคโนโลยี', adas: 'ระบบช่วยขับ', ncap: 'NCAP', ecoSticker: 'ฉลากประหยัดพลังงาน', warranty: 'รับประกัน', fuelEconomy: 'อัตราสิ้นเปลือง', co2: 'CO₂ (กรัม/กม.)', importer: 'ผู้จำหน่าย', origin: 'ประเทศผลิต' }
 const AI_NO_GUESS = 'ห้ามเดา: ฟิลด์ไหนไม่แน่ใจ โดยเฉพาะราคา ให้ใส่ "" (หรือ 0 ถ้าเป็นตัวเลข) และห้ามเปลี่ยนค่าเดิมถ้าไม่มั่นใจว่าผิด. '
 
 async function aiLookup(queryText) {
@@ -453,7 +455,7 @@ export default async function VehicleDatabasePage(container) {
   }
 
   // ── เปิด modal รถ พร้อมปุ่ม ตรวจ/แก้ไข ────────────────────────────────────────
-  function fmtVal(x) { return Array.isArray(x) ? x.join(', ') : (x === undefined || x === null || x === '' ? '-' : String(x)) }
+  function fmtVal(x) { return typeof x === 'number' && x >= 10000 ? x.toLocaleString('th-TH') : Array.isArray(x) ? x.join(', ') : (x === undefined || x === null || x === '' ? '-' : String(x)) }
   function errMsg(err) {
     if (err.code === 'NOT_ENABLED') return '🔑 ต้องล็อกอินด้วยบัญชีจริงเพื่อใช้งาน AI'
     if (err.code === 'NOT_FOUND') return '🔍 ไม่พบข้อมูลรถรุ่นนี้'
@@ -508,33 +510,35 @@ export default async function VehicleDatabasePage(container) {
     try {
       const result = await aiVerifyVehicle(v)
       if (container.__routerGen !== myGen) return
-      const changes = result.changes || []
-      if (!changes.length) { if (status) status.innerHTML = '<span style="color:var(--success)">✅ AI ตรวจแล้ว ข้อมูลถูกต้อง ไม่มีจุดต้องแก้</span>'; return }
-      const rows = changes.map(c =>
-        '<tr style="border-bottom:1px solid var(--border-subtle)">' +
-          '<td style="padding:6px 8px;font-size:0.7rem;font-weight:700;vertical-align:top">' + __escA(c.field) + '</td>' +
-          '<td style="padding:6px 8px;font-size:0.68rem;color:var(--danger);vertical-align:top">' + __escA(fmtVal(c.old)) + '</td>' +
-          '<td style="padding:6px 8px;font-size:0.68rem;color:var(--success);font-weight:600;vertical-align:top">' + __escA(fmtVal(c.new)) + '</td>' +
-          '<td style="padding:6px 8px;font-size:0.62rem;color:var(--text-muted);vertical-align:top">' + __escA(c.reason || '') + '</td>' +
-        '</tr>').join('')
-      const dbody = '<div style="font-size:0.78rem"><div style="margin-bottom:8px;color:var(--warning)">🤖 AI พบ ' + changes.length + ' จุดที่ควรแก้/เพิ่มเติม:</div>' +
-        '<table style="width:100%;border-collapse:collapse"><thead><tr style="background:var(--surface-2)">' +
-        '<th style="padding:6px 8px;text-align:left;font-size:0.62rem">ฟิลด์</th><th style="padding:6px 8px;text-align:left;font-size:0.62rem">เดิม</th><th style="padding:6px 8px;text-align:left;font-size:0.62rem">AI แก้เป็น</th><th style="padding:6px 8px;text-align:left;font-size:0.62rem">เหตุผล</th>' +
-        '</tr></thead><tbody>' + rows + '</tbody></table>' +
-        '<div style="font-size:0.62rem;color:var(--text-muted);margin-top:8px">⚠️ AI อาจคลาดเคลื่อนได้ — ตรวจทานก่อนยืนยัน</div></div>'
-      openModal({
-        title: '🤖 ผลตรวจ ' + __escA(v.brand + ' ' + v.model), size: 'lg', body: dbody, confirmText: '✅ ใช้ข้อมูลที่ AI แก้',
-        onConfirm: async () => {
-          const fields = {}
-          changes.forEach(c => { if (result.vehicle && (c.field in result.vehicle)) fields[c.field] = result.vehicle[c.field] })
-          try {
-            await saveOverride(v.id, fields, 'AI'); refreshWV()
-            showToast('✅ อัปเดต ' + Object.keys(fields).length + ' ฟิลด์ด้วย AI แล้ว', 'success')
-            render()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        },
-      })
+      const { safe, review } = splitAiChanges(v, result)
+      const changes = [...Object.keys(safe).map(field => ({ field, old: v[field], now: safe[field], reason: 'ของเดิมว่าง' })), ...review]
+      if (!changes.length) { if (status) status.innerHTML = '<span style="color:var(--success)">✅ AI ตรวจแล้ว ไม่พบจุดที่ควรแก้</span>'; return }
+      if (status) status.innerHTML = ''
+      openAiReview([{ v, changes }])
     } catch (err) { if (status) status.innerHTML = '<span style="color:var(--danger)">' + errMsg(err) + '</span>' }
+  }
+
+  // (v1.0.3302) ราคา/สเปกที่ AI เห็นต่างจากของเดิม — ติ๊กเฉพาะจุดที่ตรวจกับโบรชัวร์แล้ว
+  function openAiReview(groups) {
+    const items = groups.flatMap(g => g.changes.map(c => ({ ...c, v: g.v })))
+    openModal({
+      title: '🤖 AI เห็นต่าง ' + items.length + ' จุด', size: 'lg', confirmText: '✅ ใช้เฉพาะที่ติ๊ก',
+      body: '<div style="font-size:0.78rem;color:var(--warning);margin-bottom:10px">⚠️ AI อาจผิดได้ เทียบกับโบรชัวร์หรือเว็บผู้ผลิตก่อนติ๊ก</div>' +
+        items.map((c, i) => (i && items[i - 1].v === c.v ? '' : '<div style="font-weight:700;font-size:0.8rem;margin:12px 0 4px">' + __escA([c.v.brand, c.v.model, c.v.variant].filter(Boolean).join(' ')) + '</div>') +
+          '<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border-subtle);cursor:pointer;min-height:44px"><input type="checkbox" class="ai-pick" data-i="' + i + '" style="margin-top:4px;width:18px;height:18px;flex:none">' +
+          '<span style="min-width:0;overflow-wrap:anywhere;font-size:0.76rem"><strong>' + __escA(AI_FIELD_TH[c.field] || c.field) + '</strong><br><span style="color:var(--text-muted)">' + __escA(fmtVal(c.old)) + '</span> → <span style="color:var(--success);font-weight:600">' + __escA(fmtVal(c.now)) + '</span>' +
+          (c.reason ? '<br><span style="font-size:0.68rem;color:var(--text-muted)">' + __escA(c.reason) + '</span>' : '') + '</span></label>').join(''),
+      onConfirm: async () => {
+        const picked = [...document.querySelectorAll('.ai-pick:checked')].map(x => items[Number(x.dataset.i)])
+        if (!picked.length) { showToast('ยังไม่ได้ติ๊กจุดไหน', 'warning'); return false }
+        const by = new Map()
+        for (const c of picked) { if (!by.has(c.v.id)) by.set(c.v.id, {}); by.get(c.v.id)[c.field] = c.now }
+        try {
+          for (const [id, fields] of by) await saveOverride(id, fields, 'AI')
+          refreshWV(); showToast('✅ อัปเดต ' + picked.length + ' จุดแล้ว', 'success'); render()
+        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+      },
+    })
   }
 
   function openAdminEdit(v, isNew) {
@@ -616,7 +620,7 @@ export default async function VehicleDatabasePage(container) {
     const scopeLabel = filter.brand || (filter.fuel ? (FUEL_LABELS[filter.fuel] || filter.fuel) : 'ทั้งหมด')
     const body = '<div style="font-size:0.82rem">' +
       '<div style="margin-bottom:10px">จะให้ AI ตรวจสอบและเติมข้อมูล (จุดแข็ง/อ่อน, ข้อดี/เสีย, NCAP, ADAS, สเปก) ' +
-      '<strong>' + list.length + ' คัน</strong> (ขอบเขต: ' + scopeLabel + ') แบบรายรุ่นย่อย — ผลลัพธ์จะถูกบันทึกทับอัตโนมัติ' +
+      '<strong>' + list.length + ' คัน</strong> (ขอบเขต: ' + scopeLabel + ') แบบรายรุ่นย่อย — ราคาและสเปกที่ AI เห็นต่างจะให้คุณเลือกก่อนบันทึก' +
       '<br><span style="font-size:0.7rem;color:var(--text-muted)">⚠️ ใช้เวลาพอสมควร (เรียก AI ทีละคัน) และใช้โควต้า API · กรองยี่ห้อก่อนเพื่อทำเป็นชุดย่อยได้</span></div>' +
       '<div id="batch-progress" style="font-size:0.8rem;font-weight:600"></div>' +
       '<div id="batch-log" style="margin-top:8px;max-height:200px;overflow:auto;font-size:0.68rem;color:var(--text-muted)"></div>' +
@@ -633,19 +637,17 @@ export default async function VehicleDatabasePage(container) {
     const prog = document.getElementById('batch-progress')
     const log = document.getElementById('batch-log')
     let ok = 0, changed = 0, fail = 0
+    const waiting = []
     for (let i = 0; i < list.length; i++) {
       const v = list[i]
       if (prog) prog.innerHTML = '⏳ กำลังตรวจ ' + (i + 1) + '/' + list.length + ' — ' + v.brand + ' ' + v.model + ' ' + v.variant
       try {
         const result = await aiVerifyVehicle(v)
-        const changes = result.changes || []
-        if (changes.length && result.vehicle) {
-          const fields = {}
-          changes.forEach(c => { if (c.field in result.vehicle) fields[c.field] = result.vehicle[c.field] })
-          if (Object.keys(fields).length) { await saveOverride(v.id, fields, 'AI'); changed++ }
-        }
+        const { safe, review } = splitAiChanges(v, result)
+        if (Object.keys(safe).length) { await saveOverride(v.id, safe, 'AI'); changed++ }
+        if (review.length) waiting.push({ v, changes: review })
         ok++
-        if (log) log.innerHTML = '✅ ' + v.brand + ' ' + v.model + ' ' + v.variant + ' (' + changes.length + ' แก้ไข)<br>' + log.innerHTML
+        if (log) log.innerHTML = '✅ ' + v.brand + ' ' + v.model + ' ' + v.variant + ' (' + (review.length ? 'รอคุณดู ' + review.length + ' จุด' : 'ไม่มีจุดต้องแก้') + ')<br>' + log.innerHTML
       } catch (err) {
         fail++
         if (err.code === 'NOT_ENABLED') { if (prog) prog.innerHTML = '🔑 ต้องล็อกอินด้วยบัญชีจริงเพื่อใช้งาน AI — หยุด'; break }
@@ -654,10 +656,11 @@ export default async function VehicleDatabasePage(container) {
     }
     refreshWV()
     if (container.__routerGen !== myGen) { batchRunning = false; return }
-    if (prog) prog.innerHTML = '🎉 เสร็จ! ตรวจ ' + ok + ' คัน · แก้ไข ' + changed + ' คัน · ผิดพลาด ' + fail
-    showToast('✨ AI ตรวจเสร็จ ' + ok + ' คัน (แก้ไข ' + changed + ')', 'success')
+    if (prog) prog.innerHTML = '🎉 เสร็จ! ตรวจ ' + ok + ' คัน · เติมข้อดีข้อเสียให้ ' + changed + ' คัน · รอคุณดู ' + waiting.length + ' คัน · ผิดพลาด ' + fail
+    showToast('✨ AI ตรวจเสร็จ ' + ok + ' คัน', 'success')
     batchRunning = false
     render()
+    if (waiting.length) openAiReview(waiting)
   }
 
   // ── จัดการข้อมูล: Export / Import / กู้คืน / ล้าง ───────────────────────────────

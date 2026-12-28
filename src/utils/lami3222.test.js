@@ -14,7 +14,7 @@ describe('v1.0.3222', () => {
   it('LINE ค่าคอม / ทะเบียน / เช็คระยะ', () => {
     for (const q of ['ใครได้ค่าคอมเยอะสุด', 'ค่าคอมรวมทั้งทีม', 'ค่าคอมวิภาเดือนนี้', 'ค่าคอมเดือนนี้ของวิภา']) expect(parseLineCommand(q), q).toMatchObject({ type: 'incomemonth' })
     expect(parseLineCommand('ค่าคอมฉันเดือนนี้')).toMatchObject({ type: 'mystats' })
-    expect(parseLineCommand('ค่าคอมค้างจ่าย')).toMatchObject({ kind: 'debt' })
+    expect(parseLineCommand('ค่าคอมค้างจ่าย')).toMatchObject({ kind: 'booklist' })
     expect(parseLineCommand('เล่มทะเบียนมาหรือยัง')).toMatchObject({ type: 'plate' })
     expect(parseLineCommand('เล่มมาลีมาหรือยัง')).toMatchObject({ type: 'find', q: 'มาลี' })
     expect(parseLineCommand('ลูกค้าที่ต้องเช็คระยะเดือนหน้า')).toMatchObject({ type: 'ops', kind: 'svcfc' })
