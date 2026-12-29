@@ -60,6 +60,7 @@ import { metaAds, handleSocial, recordLineInbound, handleExtraLineWebhook, lineT
 import { fetchLineQuota, lineQuotaLine, quotaReserved } from './lineQuota.js'
 import { bookingDataIssues } from '../src/utils/bookingDataCheck.js'
 import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
+import { handleAgentView } from './agentPortal.js'
 import { referralOwed, referralUrl, newReferralCode } from '../src/utils/publicLinks.js'
 import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { taxDueLine } from '../src/utils/taxDeadlines.js'
@@ -292,6 +293,8 @@ export default {
       // (v1.0.2544) ลิงก์ใบเสนอราคาออนไลน์ (public/quote.html) — ดู workers/quoteShare.js
       if (request.method === 'GET' && url.pathname === '/quote/view') { const r = await handleQuoteView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       // (v1.0.2551) ลิงก์ติดตามรถของลูกค้า (public/track.html)
+      // (v1.0.3409) หน้าดูผลงานของฟรีแลนซ์ (public/agent.html)
+      if (request.method === 'GET' && url.pathname === '/agent/view') { const r = await handleAgentView(url, agentDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'GET' && url.pathname === '/track/view') { const r = await handleTrackView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/track/reply') { const r = await handleTrackReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       // (v1.0.2616) ลิงก์ยืนยันนัดทดลองขับ (public/td.html)
@@ -440,6 +443,16 @@ async function shopRatingFor(env, tok) {
   shopRatingCache = { at: Date.now(), v: shopRating(rows, todayBangkok()) }
   return shopRatingCache.v
 }
+function agentDeps(env) {
+  const tok = () => getFirestoreAccessToken(env)
+  return {
+    today: todayBangkok(),
+    findAgent: async t => { const token = await tok(); const rows = await runQuery(env, token, 'referrers', null, null, 3, null, ['portalToken', t]); return (rows || []).find(r => r && r.portalToken === t) || null },
+    customersOf: async code => { const token = await tok(); return (await runQuery(env, token, 'customers', null, null, 500, ['firstName', 'lastName', 'stage', 'createdAt', 'deliveredAt', 'stageChangedAt', 'updatedAt', 'interestedModel', 'isLost', 'referralCode', 'deleted'], ['referralCode', String(code || '')]).catch(() => [])) || [] },
+    shop: async () => shopInfo(env, await tok(), fetch),
+  }
+}
+
 function quoteShareDeps(env) {
   const tok = () => getFirestoreAccessToken(env)
   const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`

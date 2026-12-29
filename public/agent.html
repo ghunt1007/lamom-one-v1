@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>ผลงานของฉัน</title>
+<link rel="icon" href="/favicon.svg">
+<meta property="og:title" content="🧑‍💼 ผลงานฟรีแลนซ์ของคุณ">
+<meta property="og:description" content="ดูลูกค้าที่คุณพามา ขั้นไหนแล้ว และค่าตอบแทนที่ได้">
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --text:#16202e; --muted:#5b6778; --line:#d6dce6; --pri:#2563eb; --pri-text:#fff; --ok:#15803d; --bad:#b91c1c; --warn:#b45309; --soft:#eef3ff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1420; --card:#172033; --text:#eef2f8; --muted:#a3afc2; --line:#2c3a52; --pri:#4f8cff; --pri-text:#07101f; --ok:#4ade80; --bad:#fca5a5; --warn:#fbbf24; --soft:#1d2a44; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai","Leelawadee UI",sans-serif; font-size:16px; line-height:1.5; display:flex; justify-content:center; padding:12px; }
+  main { width:100%; max-width:480px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 18px; margin-top:2vh; }
+  .shop { margin:0 0 4px; font-weight:700; color:var(--pri); font-size:0.9rem; overflow-wrap:anywhere; }
+  h1 { font-size:1.3rem; line-height:1.35; margin:0 0 2px; overflow-wrap:anywhere; }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:0.9rem; overflow-wrap:anywhere; }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:12px 0; }
+  .box { background:var(--soft); border-radius:12px; padding:10px 12px; }
+  .box b { display:block; font-size:1.35rem; line-height:1.2; }
+  .box span { color:var(--muted); font-size:0.85rem; }
+  .money { border:1.5px solid var(--pri); border-radius:12px; padding:12px 14px; margin:12px 0; }
+  .money .row { display:flex; justify-content:space-between; gap:8px; padding:3px 0; }
+  .money .owed { font-weight:800; color:var(--pri); }
+  h2 { font-size:1rem; margin:18px 0 8px; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:flex; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+  li small { display:block; color:var(--muted); font-size:0.82rem; }
+  .tag { flex-shrink:0; align-self:center; font-size:0.82rem; font-weight:700; border-radius:999px; padding:3px 10px; background:var(--soft); }
+  .tag.sold { color:var(--ok); } .tag.lost { color:var(--bad); } .tag.open { color:var(--warn); } .tag.booked { color:var(--pri); }
+  .acts { margin-top:14px; display:grid; gap:10px; }
+  .acts a, .acts button { display:block; width:100%; font:inherit; font-weight:700; font-size:1rem; border-radius:12px; padding:12px; text-align:center; text-decoration:none; min-height:48px; cursor:pointer; }
+  .pri { color:var(--pri-text); background:var(--pri); border:0; }
+  .sec { color:var(--pri); background:transparent; border:2px solid var(--pri); }
+  .fine { color:var(--muted); font-size:0.8rem; margin-top:16px; }
+  .err { text-align:center; padding:30px 0; }
+  .err .big { font-size:3rem; }
+  [hidden] { display:none !important; }
+  .msg { min-height:1.4em; color:var(--ok); font-weight:600; text-align:center; margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+  <div id="wrap" hidden>
+    <p id="shop" class="shop" hidden></p>
+    <h1 id="title">ผลงานของฉัน</h1>
+    <p id="sub" class="sub"></p>
+    <div class="grid" id="stats"></div>
+    <div class="money" id="money"></div>
+    <div class="acts">
+      <button type="button" class="pri" id="share">📤 ส่งลิงก์ให้ลูกค้าฝากชื่อ</button>
+      <a class="sec" id="open" target="_blank" rel="noopener">➕ กรอกชื่อลูกค้าให้เอง</a>
+    </div>
+    <div id="msg" class="msg" role="status"></div>
+    <h2>👥 ลูกค้าที่คุณพามา</h2>
+    <ul id="leads"></ul>
+    <div id="paysBox" hidden><h2>🧾 ร้านจ่ายแล้ว</h2><ul id="pays"></ul></div>
+    <div class="acts"><a id="call" class="sec" hidden>📞 โทรหาโชว์รูม</a></div>
+    <p class="fine">ค่าตอบแทนนับเมื่อลูกค้าที่คุณพามารับรถแล้ว · ชื่อลูกค้าแสดงแบบย่อเพื่อความเป็นส่วนตัว · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
+  </div>
+  <div id="err" class="err">
+    <div class="big">🧑‍💼</div>
+    <p id="err-text">กำลังเปิดผลงานของคุณ…</p>
+    <div class="acts"><a id="call-err" class="sec" hidden>📞 โทรหาโชว์รูม</a></div>
+  </div>
+</main>
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search)
+  var API = (location.hostname === 'localhost' && qs.get('api')) || 'https://lamom-daily-report.ghunt1007.workers.dev'
+  var t = qs.get('t') || ''
+  var $ = function (id) { return document.getElementById(id) }
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] }) }
+  var baht = function (n) { return '฿' + Math.round(Number(n) || 0).toLocaleString('th-TH') }
+  var dmy = function (s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + (Number(m[1]) + 543) : '' }
+  function fail(text, tel) {
+    $('err-text').textContent = text
+    if (tel) { var a = $('call-err'); a.href = 'tel:' + tel; a.hidden = false }
+  }
+  if (!/^[A-Za-z0-9]{16,40}$/.test(t)) return fail('ลิงก์ไม่ถูกต้อง — ขอลิงก์ใหม่จากร้าน')
+  fetch(API + '/agent/view?t=' + encodeURIComponent(t)).then(function (r) { return r.json() }).then(function (d) {
+    if (!d || !d.ok) return fail((d && d.error) || 'เปิดไม่สำเร็จ ลองใหม่อีกครั้ง', d && d.tel)
+    var a = d.a
+    if (a.shop && a.shop.name) { $('shop').textContent = a.shop.name; $('shop').hidden = false }
+    $('title').textContent = 'สวัสดีคุณ ' + a.name
+    $('sub').textContent = 'รหัสของคุณ ' + a.code + (a.paused ? ' · ตอนนี้ร้านพักการรับลูกค้าจากรหัสนี้ไว้ก่อน' : '')
+    var s = a.stats
+    $('stats').innerHTML = [['ลูกค้าทั้งหมด', s.leads], ['กำลังคุย', s.open], ['จองแล้ว', s.booked], ['รับรถแล้ว', s.sold]]
+      .map(function (x) { return '<div class="box"><b>' + x[1] + '</b><span>' + x[0] + '</span></div>' }).join('')
+    var m = a.money
+    $('money').innerHTML = (m.rate ? '<div class="row"><span>ค่าตอบแทน</span><b>' + baht(m.rate) + ' / คัน</b></div>' : '<div class="row"><span>ค่าตอบแทนต่อคัน</span><b>ร้านกำลังตั้ง</b></div>')
+      + '<div class="row"><span>ได้แล้วรวม</span><b>' + baht(m.earned) + '</b></div>'
+      + '<div class="row"><span>ร้านจ่ายแล้ว</span><b>' + baht(m.paid) + '</b></div>'
+      + '<div class="row owed"><span>รอรับ</span><span>' + baht(m.owed) + '</span></div>'
+      + '<div class="row"><span>เดือนนี้</span><span>ลูกค้าเข้า ' + s.leadsMonth + ' · รับรถ ' + s.soldMonth + ' คัน</span></div>'
+    $('leads').innerHTML = a.leads.length ? a.leads.map(function (l) {
+      return '<li><span>' + esc(l.name) + '<small>' + esc(l.model || 'ยังไม่ระบุรุ่น') + ' · ' + dmy(l.date) + '</small></span><span class="tag ' + esc(l.step) + '">' + esc(l.label) + '</span></li>'
+    }).join('') : '<li><span>ยังไม่มีลูกค้า — ส่งลิงก์ให้คนที่สนใจรถ กรอกชื่อเบอร์ไว้ ร้านจะโทรกลับเอง</span></li>'
+    if (a.pays && a.pays.length) { $('pays').innerHTML = a.pays.map(function (p) { return '<li><span>' + dmy(p.date) + '</span><b>' + baht(p.amount) + '</b></li>' }).join(''); $('paysBox').hidden = false }
+    $('open').href = a.link
+    $('share').onclick = function () {
+      var text = '🚗 สนใจรถ' + (a.shop && a.shop.name ? ' ' + a.shop.name : '') + ' ฝากชื่อ-เบอร์ไว้ได้เลย เซลส์จะโทรกลับพร้อมโปรล่าสุด\n' + a.link
+      if (navigator.share) { navigator.share({ text: text }).catch(function () {}); return }
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { $('msg').textContent = '📋 คัดลอกข้อความแล้ว วางในแชตได้เลย' }, function () { $('msg').textContent = a.link })
+    }
+    if (a.shop && a.shop.tel) { $('call').href = 'tel:' + a.shop.tel; $('call').hidden = false }
+    $('err').hidden = true; $('wrap').hidden = false
+  }).catch(function () { fail('เปิดไม่สำเร็จ ตรวจสัญญาณแล้วลองใหม่') })
+})()
+</script>
+</body>
+</html>
