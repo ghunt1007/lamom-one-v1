@@ -99,7 +99,7 @@
     $('leads').innerHTML = a.leads.length ? a.leads.map(function (l) {
       return '<li><span>' + esc(l.name) + '<small>' + esc(l.model || 'ยังไม่ระบุรุ่น') + ' · ' + dmy(l.date) + '</small></span><span class="tag ' + esc(l.step) + '">' + esc(l.label) + '</span></li>'
     }).join('') : '<li><span>ยังไม่มีลูกค้า — ส่งลิงก์ให้คนที่สนใจรถ กรอกชื่อเบอร์ไว้ ร้านจะโทรกลับเอง</span></li>'
-    if (a.pays && a.pays.length) { $('pays').innerHTML = a.pays.map(function (p) { return '<li><span>' + dmy(p.date) + '</span><b>' + baht(p.amount) + '</b></li>' }).join(''); $('paysBox').hidden = false }
+    if (a.pays && a.pays.length) { $('pays').innerHTML = a.pays.map(function (p) { return '<li><span>' + dmy(p.date) + (p.wht ? '<small>หักภาษี ณ ที่จ่าย ' + baht(p.wht) + ' · โอน ' + baht(p.amount - p.wht) + '</small>' : '') + '</span><b>' + baht(p.amount) + '</b></li>' }).join(''); $('paysBox').hidden = false }
     $('open').href = a.link
     $('share').onclick = function () {
       var text = '🚗 สนใจรถ' + (a.shop && a.shop.name ? ' ' + a.shop.name : '') + ' ฝากชื่อ-เบอร์ไว้ได้เลย เซลส์จะโทรกลับพร้อมโปรล่าสุด\n' + a.link

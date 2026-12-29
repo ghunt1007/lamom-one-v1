@@ -1852,7 +1852,8 @@ export const PAGE_COLLECTIONS = {
  "/crm/freelance": [
   "customers",
   "referrers",
-  "staff"
+  "staff",
+  "withholding_tax_certs"
  ],
  "/crm/online-team": [
   "customers",

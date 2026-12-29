@@ -19,6 +19,12 @@ export const joinInviteText = (shop, url) => `🧑‍💼 รับสมัค�
 export const joinWelcomeText = fl => `ยินดีต้อนรับคุณ ${String(fl?.name || '').trim()} สู่ทีมฟรีแลนซ์ 🙏\nรหัสของคุณ ${fl?.code || ''}${Number(fl?.rate) > 0 ? `\nค่าตอบแทน ${Math.round(Number(fl.rate)).toLocaleString('th-TH')} บาท ต่อคันที่ลูกค้ารับรถ` : ''}\n\n📤 ลิงก์ส่งให้ลูกค้าฝากชื่อ:\n${referralUrl(fl?.code || '')}\n\n📱 ลิงก์ดูลูกค้าและค่าตอบแทนของคุณ (เก็บไว้ อย่าส่งต่อ):\n${agentUrl(fl?.portalToken || '')}`
 /** (v1.0.3417) ลูกค้าเดิมที่ฟรีแลนซ์ส่งชื่อมาซ้ำ รอผู้จัดการตัดสินว่าจะนับให้หรือไม่ */
 export const openClaims = (customers = []) => (customers || []).filter(c => c && !c.deleted && c.referralClaimCode && String(c.referralCode || '').toUpperCase() !== String(c.referralClaimCode).toUpperCase())
+/** (v1.0.3419) หักภาษี ณ ที่จ่ายตอนจ่ายฟรีแลนซ์ — ยอดที่บันทึกเป็นค่าใช้จ่าย = ก่อนหัก, โอนจริง = หลังหัก */
+export function whtSplit(amount, rate = 0) {
+  const gross = Math.max(0, Math.round(Number(amount) || 0)), r = Math.max(0, Math.min(100, Number(rate) || 0))
+  const tax = Math.round(gross * r / 100)
+  return { gross, rate: r, tax, net: gross - tax }
+}
 export const isCustomerReferrer = r => !!r && !r.deleted && r.kind !== FREELANCE
 
 export function newFreelanceCode(rand = Math.random, taken = []) {

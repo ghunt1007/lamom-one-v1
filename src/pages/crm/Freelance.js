@@ -6,7 +6,7 @@
 import { formatCurrency, todayBangkok, monthBangkok, dmy } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listLive, createDoc, updateDocData } from '../../core/db.js'
+import { listLive, listDocs, createDoc, updateDocData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -16,7 +16,9 @@ import { callLink } from '../../utils/callLink.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { navigate } from '../../core/router.js'
 import { newShareToken } from '../../utils/quoteShare.js'
-import { FREELANCE, isFreelancer, agentInviteText, isPendingJoin, openClaims, joinUrl, joinInviteText, joinWelcomeText, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError } from '../../utils/freelance.js'
+import { FREELANCE, isFreelancer, agentInviteText, isPendingJoin, openClaims, joinUrl, joinInviteText, joinWelcomeText, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError, whtSplit } from '../../utils/freelance.js'
+import { nextDocNo } from '../../utils/nextDocNo.js'
+import { printWithholdingTaxCert } from '../../utils/taxDocs.js'
 
 const PAY_ROLES = ['finance', 'manager', 'owner', 'admin']
 const STATUS = { active: 'ทำงานอยู่', paused: 'พักไว้' }
@@ -32,6 +34,8 @@ const FL_FORM = {
     { key: 'status', label: 'สถานะ', type: 'select', options: STATUS, required: true },
     { key: 'bankName', label: 'ธนาคาร', suggest: ['กสิกรไทย', 'ไทยพาณิชย์', 'กรุงเทพ', 'กรุงไทย', 'กรุงศรี', 'ttb', 'ออมสิน', 'พร้อมเพย์'] },
     { key: 'bankAccount', label: 'เลขบัญชี / พร้อมเพย์' },
+    { key: 'taxId', label: 'เลขบัตรประชาชน (ไว้ออกใบหัก ณ ที่จ่าย)' },
+    { key: 'address', label: 'ที่อยู่ (ไว้ออกใบหัก ณ ที่จ่าย)', type: 'textarea' },
     { key: 'note', label: 'หมายเหตุ', type: 'textarea' },
   ],
   defaults: () => ({ status: 'active' }),
@@ -228,19 +232,51 @@ export default async function FreelancePage(container) {
         ${fl.bankAccount ? `<div>🏦 ${escHtml(fl.bankName || '')} ${escHtml(fl.bankAccount)}</div>` : '<div style="color:var(--warning)">ยังไม่มีเลขบัญชี ใส่ได้ที่ ✏️ แก้ไข</div>'}
         <label>ยอดที่จ่ายครั้งนี้ (บาท)<input class="input" id="fp-amt" type="number" inputmode="decimal" min="0" value="${st.owed}" style="width:100%;margin-top:4px"></label>
         <label>วิธีจ่าย<select class="input" id="fp-m" style="width:100%;margin-top:4px"><option>โอนธนาคาร</option><option>พร้อมเพย์</option><option>เงินสด</option></select></label>
-        <label>หมายเหตุ<input class="input" id="fp-n" placeholder="เช่น เลขที่สลิป" style="width:100%;margin-top:4px"></label></div>`,
+        <label>หมายเหตุ<input class="input" id="fp-n" placeholder="เช่น เลขที่สลิป" style="width:100%;margin-top:4px"></label>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fp-wht"> หักภาษี ณ ที่จ่าย และออกใบ 50 ทวิ</label>
+        <div id="fp-whtbox" style="display:none;flex-direction:column;gap:6px">
+          <label>อัตราหัก (%)<input class="input" id="fp-rate" type="number" inputmode="decimal" min="0" max="100" step="0.5" value="3" style="width:100%;margin-top:4px"></label>
+          ${fl.taxId ? '' : '<div style="color:var(--warning)">ยังไม่มีเลขบัตรประชาชน ใส่ได้ที่ ✏️ แก้ไข (ใบ 50 ทวิ ต้องมีเลขนี้ตอนยื่น ภ.ง.ด.3)</div>'}
+          <div id="fp-net" style="font-weight:700"></div></div></div>`,
       footer: '<button class="btn btn-secondary" id="fp-x">ยกเลิก</button><button class="btn btn-primary" id="fp-ok">💸 บันทึกว่าจ่ายแล้ว</button>',
     })
     el.querySelector('#fp-x').addEventListener('click', close)
+    const whtOn = () => el.querySelector('#fp-wht').checked
+    const showNet = () => {
+      el.querySelector('#fp-whtbox').style.display = whtOn() ? 'flex' : 'none'
+      const w = whtSplit(el.querySelector('#fp-amt').value, el.querySelector('#fp-rate').value)
+      el.querySelector('#fp-net').textContent = `หักภาษี ${fmt(w.tax)} · โอนจริง ${fmt(w.net)}`
+    }
+    ;['#fp-wht', '#fp-amt', '#fp-rate'].forEach(k => el.querySelector(k).addEventListener('input', showNet))
+    el.querySelector('#fp-wht').addEventListener('change', showNet)
     el.querySelector('#fp-ok').addEventListener('click', async e => {
       const amount = Number(el.querySelector('#fp-amt').value), bad = payError(amount, st.owed)
       if (bad) return showToast('❗ ' + bad, 'error')
-      e.currentTarget.disabled = true
-      const rec = { at: new Date().toISOString(), amount: Math.round(amount), method: el.querySelector('#fp-m').value, note: el.querySelector('#fp-n').value.trim().slice(0, 100), by: me.displayName || me.email || '' }
+      const w = whtSplit(amount, whtOn() ? el.querySelector('#fp-rate').value : 0)
+      if (whtOn() && !w.tax) return showToast('❗ ใส่อัตราหักภาษี หรือเอาติ๊กหักภาษีออก', 'error')
+      const btn = e.currentTarget
+      btn.disabled = true
+      const at = new Date().toISOString()
+      const rec = { at, amount: w.gross, method: el.querySelector('#fp-m').value, note: el.querySelector('#fp-n').value.trim().slice(0, 100), by: me.displayName || me.email || '' }
+      let cert = null
       try {
+        // (v1.0.3419) ออกใบ 50 ทวิ ก่อน — ถ้าออกไม่ได้ ยังไม่บันทึกจ่าย (กันยอดไม่ตรงกับ ภ.ง.ด.3)
+        if (w.tax) {
+          const nos = (await listDocs('withholding_tax_certs', companyScopeFilters()).catch(() => [])).map(c => c.certNo)
+          cert = { certNo: nextDocNo('WHT', nos, { pad: 4 }), payeeName: fl.name || '', payeeTaxId: fl.taxId || '', payeeAddress: fl.address || '',
+            incomeType: 'fee', incomeTypeLabel: 'ค่าธรรมเนียม ค่านายหน้า (มาตรา 40(2))', paymentDate: todayBangkok(), amountPaid: w.gross, taxRate: w.rate, taxWithheld: w.tax,
+            issuedBy: me.displayName || me.email || '', referrerId: fl.id, companyId: fl.companyId || myEffectiveCompanyId() }
+          await createDoc('withholding_tax_certs', cert)
+          Object.assign(rec, { wht: w.tax, net: w.net, certNo: cert.certNo })
+        }
         await updateDocData('referrers', fl.id, { paid: st.paid + rec.amount, commission: st.earned, sales: st.sold, payHistory: [...payHistoryOf(fl), rec] })
-        close(); showToast(`💸 บันทึกจ่าย ${fl.name} ${fmt(rec.amount)} แล้ว`, 'success'); await reload()
-      } catch { e.currentTarget.disabled = false; showToast('บันทึกไม่สำเร็จ (ต้องเป็นการเงินหรือผู้จัดการ)', 'error') }
+        close(); showToast(`💸 บันทึกจ่าย ${fl.name} ${fmt(rec.amount)}${w.tax ? ` (โอนจริง ${fmt(w.net)})` : ''} แล้ว`, 'success')
+        if (cert) {
+          const m = openModal({ title: '🧾 ออกใบ 50 ทวิ แล้ว', size: 'sm', body: `<div style="font-size:0.85rem">เลขที่ ${escHtml(cert.certNo)} · ${escHtml(cert.payeeName)} · จ่าย ${fmt(cert.amountPaid)} หักภาษี ${fmt(cert.taxWithheld)}<br><span style="color:var(--text-muted)">อยู่ในหน้าหนังสือรับรองหัก ณ ที่จ่าย และนับใน ภ.ง.ด.3 เดือนนี้แล้ว</span></div>`, footer: '<button class="btn btn-primary" id="wc-print">🖨️ พิมพ์ใบ 50 ทวิ</button>' })
+          m.el.querySelector('#wc-print').addEventListener('click', () => printWithholdingTaxCert(cert))
+        }
+        await reload()
+      } catch { btn.disabled = false; showToast(cert && !rec.certNo ? 'ออกใบหัก ณ ที่จ่ายไม่สำเร็จ (ต้องเป็นการเงินหรือผู้จัดการ) ยังไม่ได้บันทึกจ่าย' : 'บันทึกไม่สำเร็จ (ต้องเป็นการเงินหรือผู้จัดการ)', 'error') }
     })
   }
 
