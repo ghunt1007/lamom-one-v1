@@ -14,7 +14,7 @@ import { subjectRows } from '../src/utils/reportMaker.js'
 const VOICE = { csat: null, customer_reviews: null, marketing_reviews: null, customer_feedback: null, feedback_responses: null }
 const voices = d => voiceRows({ csat: d.csat, reviews: d.customer_reviews, mkReviews: d.marketing_reviews, feedback: d.customer_feedback, responses: d.feedback_responses })
 // ตัวเลขที่ต้องรวมข้อมูลเกือบทั้งร้าน คำนวณในแอปเท่านั้น จึงบอกหน้าแทนการเดา
-const APP = { budget: ['🧮 งบกับที่ใช้จริง', 'งบประมาณ'], kpi: ['🎯 ตัวชี้วัดเทียบเป้า', 'ตัวชี้วัดของร้าน'], cash: ['💸 เงินเข้าออกและยอดคงเหลือ', 'กระแสเงินสด'], owed: ['💰 เงินที่ยังไม่เข้าร้าน', 'ลูกหนี้'], close: ['📅 สถานะปิดงบ', 'ปิดงบรายเดือน'], ahead: ['🔭 เงินที่ต้องจ่ายข้างหน้า', 'กระแสเงินสด'], vatcheck: ['🔎 เรื่องที่ควรดูก่อนยื่น ภ.พ.30', 'ภาษีมูลค่าเพิ่ม'] }
+const APP = { budget: ['🧮 งบกับที่ใช้จริง', 'งบประมาณ'], kpi: ['🎯 ตัวชี้วัดเทียบเป้า', 'ตัวชี้วัดของร้าน'], cash: ['💸 เงินเข้าออกและยอดคงเหลือ', 'กระแสเงินสด'], owed: ['💰 เงินที่ยังไม่เข้าร้าน', 'ลูกหนี้'], position: ['🏦 ฐานะร้านวันนี้', 'กำไรขาดทุน แล้วกดฐานะร้านวันนี้'], close: ['📅 สถานะปิดงบ', 'ปิดงบรายเดือน'], ahead: ['🔭 เงินที่ต้องจ่ายข้างหน้า', 'กระแสเงินสด'], vatcheck: ['🔎 เรื่องที่ควรดูก่อนยื่น ภ.พ.30', 'ภาษีมูลค่าเพิ่ม'] }
 
 // (v1.0.3320) รายงานแยกตาม... ชุดเดียวกับหน้าสร้างรายงานเอง
 const rep = (d, o, today) => o.subject ? ({ text: reportText(subjectRows(o.subject, { sold: o.subject === 'sold' ? soldRows(salesRowsFromBookings(d.bookings)) : [], bookings: d.bookings, customers: d.customers, jobs: d.job_cards }), o, today) }) : null

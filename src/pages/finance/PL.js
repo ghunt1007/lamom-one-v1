@@ -1,9 +1,12 @@
+import { openRecord } from '../../utils/recordForm.js'
 import { listDocs, seedDemoData, getSalesData, listLive } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { saleCost, knowsCost, costEstimateNote } from '../../utils/saleCost.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { closedIn, serviceSplit } from '../../utils/serviceRev.js'
+import { escHtml } from '../../utils/escape.js'
+import { navigate } from '../../core/router.js'
 import { opexEntries, payrollOpexEntries, otherIncome } from '../../utils/opex.js'
 
 const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
@@ -14,6 +17,16 @@ function emptyYear(year) {
   return MONTHS.map((label, i) => ({ month: `${year}-${String(i + 1).padStart(2, '0')}`, label, revenue: 0, cogs: 0, opex: 0, other: 0, cars: 0, gap: 0 }))
 }
 
+
+// (v1.0.3362) หนี้หรือของที่ไม่มีหน้าไหนเก็บ เก็บรวมกับรายการปิดงบเพราะเห็นเฉพาะบัญชีและผู้จัดการ
+const POS_FORM = {
+  icon: '🏦', addText: 'เพิ่มเงินกู้หรือรายการอื่น', editText: 'แก้รายการ', col: 'monthly_close_items', scoped: true, nameOf: r => r.name, extra: { period: 'position' },
+  defaults: () => ({ side: 'owe', asOf: todayBangkok() }),
+  fields: [
+    { key: 'side', label: 'เป็นอะไร', type: 'select', options: { owe: 'หนี้ที่ร้านต้องจ่าย', have: 'ของหรือเงินที่ร้านมี' }, required: true }, { key: 'name', label: 'รายการ', required: true, suggest: ['เงินกู้ธนาคาร', 'เงินกู้กรรมการ', 'เงินประกันค่าเช่า'] },
+    { key: 'amount', label: 'ยอดคงเหลือ (บาท)', type: 'number', required: true }, { key: 'asOf', label: 'เป็นยอดของวันที่', type: 'date' },
+  ],
+}
 
 export default async function PLPage(container) {
   const myGen = container.__routerGen
@@ -26,6 +39,8 @@ export default async function PLPage(container) {
   let opexCats = []
   let costNote = '', svc = null
   let viewMode = 'month' // month | quarter | year
+  let tab = new URLSearchParams(location.search).get('view') === 'position' ? 'pos' : 'pl', pos = null
+
 
   function getQuarterData() {
     const y = selectedYear
@@ -82,7 +97,32 @@ export default async function PLPage(container) {
       <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">งานซ่อมยังไม่รวมในกำไรสุทธิด้านบน จนกว่าอะไหล่จะมีต้นทุนครบ</div></div>`
   }
 
+  // (v1.0.3362) ฐานะร้านวันนี้: มีอะไร เป็นหนี้อะไร
+  const tabs = () => `<div style="display:flex;gap:6px;margin-bottom:14px"><button class="btn btn-sm ${tab === 'pl' ? 'btn-primary' : 'btn-secondary'}" data-tab="pl">📉 กำไรขาดทุน</button><button class="btn btn-sm ${tab === 'pos' ? 'btn-primary' : 'btn-secondary'}" data-tab="pos">🏦 ฐานะร้านวันนี้</button></div>`
+  const bindTabs = () => container.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; renderPage() }))
+  const again = () => { pos = null; renderPosition() }
+  function renderPosition() {
+    const p = pos, list = (title, rows, total, tone) => `<div class="card" style="padding:18px 20px"><div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline;margin-bottom:8px"><b>${title}</b><b style="font-size:1.15rem;color:var(--${tone})">${formatCurrency(total)}</b></div>
+      ${rows.map(r => `<a href="${r.link || '#'}" ${r.extra ? `data-extra="${escHtml(r.extra)}"` : `data-go="${r.link}"`} style="display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--border);color:inherit;text-decoration:none;font-size:0.88rem"><span style="min-width:0">${r.icon} ${escHtml(r.label)}${r.note ? `<br><small style="color:var(--text-muted)">${r.note}</small>` : ''}</span><b style="white-space:nowrap">${formatCurrency(r.amt)}</b></a>`).join('') || '<div style="color:var(--text-muted);font-size:0.85rem">ไม่มีรายการ</div>'}</div>`
+    container.innerHTML = `<div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">🏦 ฐานะร้านวันนี้</div><div class="page-subtitle">ร้านมีอะไร เป็นหนี้อะไร เหลือเป็นของร้านเท่าไหร่</div></div>${p && p !== 'bad' ? '<div class="page-actions"><button class="btn btn-secondary" id="pos-add">+ เงินกู้หรือรายการอื่น</button></div>' : ''}</div></section>${tabs()}
+      ${!p ? '<div class="card" style="padding:24px;text-align:center;color:var(--text-muted)">กำลังรวมข้อมูลจากทุกแผนก...</div>' : p === 'bad' ? '<div class="card" style="padding:24px">รวมข้อมูลไม่สำเร็จ ลองเปิดหน้านี้ใหม่</div>' : `
+      <div class="kpi-grid" style="margin-bottom:16px">
+        ${kpiCard('🏆 เป็นของร้านโดยประมาณ', p.net == null ? 'ยังบอกไม่ได้' : formatCurrency(p.net), p.net == null ? 'text-muted' : p.net >= 0 ? 'success' : 'danger', 'ของที่มี ลบ หนี้ทั้งหมด')}
+        ${kpiCard('💵 เงินในบัญชีที่ใช้ได้จริง', p.own == null ? 'ยังบอกไม่ได้' : formatCurrency(p.own), p.own == null ? 'text-muted' : p.own >= 0 ? 'primary' : 'danger', p.theirs ? `กันเงินลูกค้า ${formatCurrency(p.theirs)} ออกแล้ว` : 'ไม่มีเงินลูกค้าค้างอยู่')}
+      </div>
+      ${p.gaps.length ? `<div class="card" style="padding:14px 16px;margin-bottom:16px;--tone:var(--warning);font-size:0.85rem"><b>ตัวเลขยังไม่ครบ</b>${p.gaps.map(g => `<div>• ${escHtml(g)}</div>`).join('')}</div>` : ''}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:16px">${list('ของที่ร้านมี', p.have, p.haveSum, 'success')}${list('ที่ร้านเป็นหนี้', p.owe, p.oweSum, 'danger')}</div>
+      <p style="font-size:0.78rem;color:var(--text-muted);margin-top:12px">ประมาณการจากข้อมูลในโปรแกรม ยังไม่รวมภาษีที่รอนำส่ง ถ้ามีเงินกู้ธนาคารหรือเงินประกันค่าเช่า กดเพิ่มเองได้ งบจริงให้ผู้ทำบัญชีเป็นคนออก</p>`}</div>`
+    bindTabs()
+    container.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); navigate(a.dataset.go) }))
+    container.querySelector('#pos-add')?.addEventListener('click', () => openRecord(POS_FORM, null, { rows: p.extra, reload: again }))
+    container.querySelectorAll('[data-extra]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); openRecord(POS_FORM, p.extra.find(x => x.id === a.dataset.extra), { rows: p.extra, reload: again }) }))
+    if (!p) import('../../utils/positionLoad.js').then(m => m.loadPosition()).catch(() => 'bad').then(r => { pos = r; if (container.__routerGen === myGen && tab === 'pos') renderPosition() })
+  }
+
   function renderPage() {
+    if (tab === 'pos') return renderPosition()
     const data = getDisplayData()
     const totals = data.reduce((a, r) => ({
       revenue: a.revenue + r.revenue,
@@ -121,6 +161,7 @@ export default async function PLPage(container) {
         </div>
         </section>
 
+        ${tabs()}
         <!-- Summary KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
           ${kpiCard('💰 รายได้ขายรถ', formatCurrency(totals.revenue), 'primary')}
@@ -222,6 +263,7 @@ export default async function PLPage(container) {
       </div>
     `
 
+    bindTabs()
     document.querySelectorAll('[data-ply]').forEach(btn => btn.addEventListener('click', () => { if (btn.dataset.ply !== selectedYear) { selectedYear = btn.dataset.ply; loadYear() } }))
     document.querySelectorAll('[data-vm]').forEach(btn => {
       btn.addEventListener('click', () => { viewMode = btn.dataset.vm; renderPage() })
