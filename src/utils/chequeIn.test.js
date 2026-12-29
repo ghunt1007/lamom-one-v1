@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { gotOn, chequesWaiting, chequeBad, bounceBill } from './chequeIn.js'
+import { gotOn, chequeMorningLine, chequesWaiting, chequeBad, bounceBill } from './chequeIn.js'
 import { moneyRows } from './moneyBook.js'
 import { cashAhead } from './cashAhead.js'
 import { journalOf } from './journalBook.js'
@@ -14,6 +14,7 @@ describe('เช็ครับ', () => {
   })
   it('ใบเก่าที่ไม่มีข้อมูลเช็คนับตามวันรับ', () => expect(gotOn({ ...p, cheque: undefined })).toBe(p.time))
   it('เงินที่จะเข้านับเช็คที่รออยู่', () => { expect(cashAhead({ payments: [p] }, { today: '2026-12-10' }).coming).toBe(5000); expect(cashAhead({ payments: [ok] }, { today: '2026-12-29' }).coming).toBe(0) })
+  it('บรรทัดเช้า', () => { expect(chequeMorningLine([p, ok], '2026-12-16')).toContain('1 ใบ ฿5,000 กด'); expect(chequeMorningLine([p], '2026-12-29')).toContain('เกิน 3 วัน 1 ใบ'); expect(chequeMorningLine([p], '2026-12-12')).toBe('') })
   it('รายการรอเข้าบัญชี', () => {
     expect(chequesWaiting([p, ok, { ...p, deleted: true }], '2026-12-29')).toMatchObject([{ ready: true, late: true }])
     expect(chequesWaiting([p], '2026-12-12')[0]).toMatchObject({ ready: false, late: false })

@@ -16,7 +16,7 @@ import { ssoRegList } from '../../utils/ssoReg.js'
 // (v1.0.3006) วันที่แบบ DD/MM/YYYY (พ.ศ.) — เดิมโชว์ YYYY-MM-DD ดิบ
 const dmyDate = d => /^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? dmyTh(String(d).slice(0, 10)) : escHtml(String(d || '-'))
 
-const CATEGORIES = ['ใบอนุญาต','ภาษี','แรงงาน','สัญญา']
+const CATEGORIES = ['ใบอนุญาต','ภาษี','แรงงาน','สัญญา','บริษัท']
 
 // (v1.0.3294) แตะรายการแล้วแก้ ลบ หรือย้อนกลับเป็นยังไม่เสร็จได้ (เดิมเพิ่มผิดแล้วแก้ไม่ได้)
 const FORM = {
@@ -71,7 +71,7 @@ export default async function ComplianceCalendarPage(container) {
   function eventRow(e) {
     const uc = urgencyColor(e.dueDate, e.status)
     const dl = daysLabel(e.dueDate, e.status)
-    const catColors = { 'ใบอนุญาต':'var(--primary)','ภาษี':'var(--danger)','แรงงาน':'var(--warning)','สัญญา':'var(--success)' }
+    const catColors = { 'ใบอนุญาต':'var(--primary)','ภาษี':'var(--danger)','แรงงาน':'var(--warning)','สัญญา':'var(--success)','บริษัท':'var(--accent)' }
     return '<tr class="event-row" data-id="'+escHtml(e.id)+'" style="border-bottom:1px solid var(--border-subtle);cursor:pointer">' +
       '<td style="padding:9px 10px">' +
         '<div style="font-weight:600;font-size:0.78rem;margin-bottom:2px">'+escHtml(e.title)+'</div>' +
