@@ -78,3 +78,23 @@ describe('v1.0.3420 นัดเข้าโชว์รูมต่อคน', 
     expect(memberStats(['วิภา'], cs, '2026-12', 0)[0].appt).toBe(0)
   })
 })
+
+describe('v1.0.3422 แชตรอตอบ', async () => {
+  const { chatWaiting } = await import('./onlineTeam.js')
+  it('นับแชตรอตอบ แยกผู้ดูแล', () => {
+    const now = Date.parse('2026-12-30T03:00:00Z')
+    const c = chatWaiting([
+      { id: 1, name: 'เอ', lastDirection: 'in', lastAt: '2026-12-30T02:00:00Z' },
+      { id: 2, name: 'บี', lastDirection: 'in', owner: 'คุณวิภา', lastAt: '2026-12-30T02:50:00Z' },
+      { id: 3, name: 'ซี', lastDirection: 'out', lastAt: '2026-12-30T02:50:00Z' },
+      { id: 4, name: 'ดี', lastDirection: 'out', needsHuman: true, owner: 'วิภา', lastAt: '2026-12-30T02:55:00Z' },
+    ], now)
+    expect([c.total, c.unowned, c.oldest, c.countOf('วิภา')]).toEqual([3, 1, 60, 2])
+  })
+})
+describe('v1.0.3422 แชตเก่าเกิน 3 วันไม่นับ', async () => {
+  const { chatWaiting } = await import('./onlineTeam.js')
+  it('ตัดแชตเก่า', () => {
+    expect(chatWaiting([{ id: 1, lastDirection: 'in', lastAt: '2026-12-20T00:00:00Z' }], Date.parse('2026-12-30T00:00:00Z')).total).toBe(0)
+  })
+})
