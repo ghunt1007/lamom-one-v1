@@ -3,6 +3,7 @@
 import { ymdBangkok, toDate } from './format.js'
 import { openJob } from './techBoard.js'
 import { refundStatusOf, refundDue } from './financeQueue.js'
+import { unclaimedJobs, claimWait, LATE_DAYS } from './warrantyMoney.js'
 import { hasPay } from './refundPay.js'
 
 const n = v => Number(v) || 0
@@ -12,7 +13,7 @@ const OK = ['approved', 'paid', 'ordered', 'received', 'transferred']
 export const OLD_JOB_DAYS = 14
 
 /** → [{ key, icon, text, sub, link }] */
-export function controlPoints({ claims = [], petty = [], approvals = [], jobs = [], bookings = [], refunds = [], pos = [] } = {}, ym, today) {
+export function controlPoints({ claims = [], petty = [], approvals = [], jobs = [], bookings = [], refunds = [], pos = [], warranty = null } = {}, ym, today) {
   const live = l => (l || []).filter(r => r && !r.deleted), inM = d => !!d && String(ymd(d) || '').startsWith(ym), sum = l => l.reduce((a, r) => a + n(r.amount), 0)
   const c = live(claims).filter(r => OK.includes(r.status) && inM(r.date)), p = live(petty).filter(r => r.type === 'out' && OK.includes(r.status) && inM(r.time))
   const a = live(approvals).filter(r => OK.includes(r.status) && inM(r.submitDate || r.createdAt)), o = live(pos).filter(r => inM(r.requestDate || r.date || r.createdAt) && !['rejected', 'cancelled'].includes(r.status))
@@ -33,5 +34,12 @@ export function controlPoints({ claims = [], petty = [], approvals = [], jobs = 
   const age = j => { const d = toDate(j.createdAt); return d ? Math.floor((Date.parse(today) - Date.parse(ymdBangkok(d))) / 864e5) : 0 }
   const old = ym >= String(today).slice(0, 7) || new Date(Date.parse(today)).getUTCDate() <= 10 ? live(jobs).filter(j => openJob(j) && j.status !== 'done' && age(j) > OLD_JOB_DAYS).sort((x, y) => age(y) - age(x)) : []
   add('jobs', '🔧', old, `งานซ่อมเปิดค้างเกิน ${OLD_JOB_DAYS} วัน ${old.length} งาน`, old.slice(0, 3).map(j => `${j.jobNo || j.plate || j.custName || 'งานซ่อม'} ${age(j)} วัน`).join(', '), '/service/jobs')
+  // warranty = null คืออ่านเคลมไม่ได้ ห้ามเดาว่ายังไม่เคลม
+  if (warranty) {
+    const miss = unclaimedJobs(live(jobs), live(warranty), today)
+    add('noclaim', '🛡️', miss, `ซ่อมในประกันเสร็จแล้วแต่ยังไม่เปิดเคลมค่าย ${miss.length} งาน`, miss.slice(0, 3).map(m => m.job.plate || m.job.jobNo).join(', '), '/service/warranty-claim')
+    const slow = live(warranty).filter(c => claimWait(c, today) >= LATE_DAYS)
+    add('claimlate', '⏳', slow, `เคลมค่ายค้างเกิน ${LATE_DAYS} วัน ${slow.length} เรื่อง`, slow.slice(0, 3).map(c => c.plate).filter(Boolean).join(', '), '/service/warranty-claim')
+  }
   return out
 }

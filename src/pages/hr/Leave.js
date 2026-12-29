@@ -11,6 +11,7 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
+import { loadLeaveWork, workOf, openLeaveWork } from '../../utils/leaveWorkUi.js'
 import { leaveNotice } from '../../utils/leaveNotice.js'
 import { LEAVE_TYPES, MAIN_TYPES, LAW_NOTE, LAW_MIN, DEFAULT_POLICY, leaveBalance, leaveDaysInYear, staffName, dmyTh, daysLabel, weeklyOffOf, weeklyOffLabel, WEEKDAYS_SHORT } from '../../utils/leavePolicy.js'
 import { openLeaveRequestForm, loadLeavePolicy, resetLeavePolicy, findMe } from '../../utils/leaveForm.js'
@@ -51,7 +52,7 @@ export default async function LeavePage(container) {
   let quotaYear = curYear
   let filterStatus = 'all'
   let loading = true
-  let holidays = []
+  let holidays = [], work = null // work = นัดของทุกคน โหลดหลังหน้าขึ้นแล้ว ไม่ให้หน้าช้า
   let policy = { ...DEFAULT_POLICY }
 
   async function loadData() {
@@ -68,6 +69,14 @@ export default async function LeavePage(container) {
     policy = await loadLeavePolicy()
     loading = false
     if (container.__routerGen === myGen) renderPage()
+    if (!work && mine.some(ahead)) loadLeaveWork().then(w => { work = w; if (container.__routerGen === myGen && activeTab === 'requests' && !document.querySelector('.modal-overlay')) renderPage() }).catch(() => {})
+  }
+  // ใบลาที่ยังมาไม่ถึงหรือกำลังลา
+  const ahead = l => ['pending', 'approved'].includes(l.status) && String(l.to || l.from || '') >= todayBangkok()
+  function workBtn(l) {
+    if (!work || !ahead(l) || !(canApprove(l.staff) || l.byUid === getState('user')?.uid)) return ''
+    const w = workOf(l, work, staffList), left = w.filter(x => !x.by).length
+    return w.length ? `<div style="margin-top:6px"><button class="btn btn-xs btn-secondary lv-work" data-id="${l.id}">${left ? `📌 มีนัดช่วงลา ${left}` : `🤝 ฝากแล้ว ${w.length}`}</button></div>` : ''
   }
 
   // (v1.0.2997) ยอดลาของฉันปีนี้ (ใช้แล้ว/คงเหลือ ตามสิทธิ์กฎหมายแรงงาน) — ไม่เจอชื่อในรายชื่อพนักงาน = ไม่โชว์
@@ -173,7 +182,7 @@ export default async function LeavePage(container) {
               const st = LEAVE_STATUS[l.status]
               return `<tr>
                 <td style="font-weight:600">${escHtml(l.staff)}${l.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}</td>
-                <td><span class="badge badge-${tp?.badge}">${tp?.label ?? '-'}</span>${l.status === 'pending' && canApprove(l.staff) ? pendingBal(l) + pendingOverlap(l) : ''}</td>
+                <td><span class="badge badge-${tp?.badge}">${tp?.label ?? '-'}</span>${l.status === 'pending' && canApprove(l.staff) ? pendingBal(l) + pendingOverlap(l) : ''}${workBtn(l)}</td>
                 <td style="font-size:0.82rem" data-l="📅">${l.from ? formatDate(l.from) : '-'}${l.to && l.from !== l.to ? ` → ${formatDate(l.to)}` : ''}</td>
                 <td class="text-center" style="font-weight:700">${Number(l.days) > 0 ? daysLabel(l) : (l.from && l.to ? calcDays(l.from, l.to) + ' วัน' : '-')}</td>
                 <td style="font-size:0.82rem;color:var(--text-muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.reason ? escHtml(l.reason) : '<span class="tbl-empty">-</span>'}</td>
@@ -353,6 +362,7 @@ export default async function LeavePage(container) {
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       })
     })
+    document.querySelectorAll('.lv-work').forEach(b => b.addEventListener('click', () => { const l = leaves.find(x => x.id === b.dataset.id); if (l) openLeaveWork(l, { data: work, staffList, leaves, onSaved: renderPage }) }))
     document.querySelectorAll('.reject-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         if (!await confirmDialog({ title:'ไม่อนุมัติ', message:'ยืนยันไม่อนุมัติการลา?', confirmText:'ไม่อนุมัติ', danger:true })) return

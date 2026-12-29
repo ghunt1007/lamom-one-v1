@@ -955,6 +955,7 @@ export const PAGE_COLLECTIONS = {
   "refund_requests",
   "used_cars",
   "vehicles",
+  "warranty_claims",
   "withholding_tax_certs"
  ],
  "/quality/audit-schedule": [
@@ -1421,6 +1422,7 @@ export const PAGE_COLLECTIONS = {
   "sales_programs"
  ],
  "/service/warranty-claim": [
+  "job_cards",
   "parts",
   "warranty_claims"
  ],

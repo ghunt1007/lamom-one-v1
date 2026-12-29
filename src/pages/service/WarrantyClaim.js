@@ -15,6 +15,11 @@ import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { loadLaborRate, askLaborRate } from '../../utils/laborRate.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { CLAIM_TYPES, findClaimCar, coverText } from '../../utils/claimCar.js'
+import { unclaimedJobs, claimWait, claimGot, LATE_DAYS } from '../../utils/warrantyMoney.js'
+import { jobParts } from '../../utils/partsFlow.js'
+import { repairText } from '../../utils/repairNotes.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
 import { loadWarranties } from './WarrantyManagement.js'
 
 const WC_STATUS = {
@@ -25,7 +30,7 @@ const WC_STATUS = {
   reimbursed: { label: 'รับเงินคืนแล้ว', color: 'success', icon: '💰' },
 }
 
-const NEXT = { draft: 'submitted', submitted: 'approved', approved: 'reimbursed' }
+const NEXT = { draft: 'submitted', submitted: 'approved', approved: 'reimbursed', rejected: 'submitted' }
 
 // (v1.0.460) หน้ารถในสต็อก (Stock.js) เขียน sessionStorage key นี้เป็น JSON {vin, vehicleId, brand, model}
 // แล้ว navigate('/service/warranty-claim') มา — หน้านี้จะอ่านค่า, ลบ key ทิ้งทันที, แล้วเปิดฟอร์ม "เปิดเคลม"
@@ -54,7 +59,7 @@ export default async function WarrantyClaimPage(container) {
     if (raw) { sessionStorage.removeItem(PREFILL_KEY); prefillData = JSON.parse(raw) }
   } catch { prefillData = null }
 
-  let claims = []
+  let claims = [], jobs = []
   let statusFilter = 'all'
   let cars = null // รายการรับประกันของร้าน โหลดเมื่อเปิดฟอร์มเคลม
   let loading = true
@@ -62,7 +67,7 @@ export default async function WarrantyClaimPage(container) {
 
   async function loadData() {
     loading = true
-    ;[claims, laborRate] = await Promise.all([listLive('warranty_claims', [], 'submitted', 'desc', 500).catch(() => []), loadLaborRate()])
+    ;[claims, laborRate, jobs] = await Promise.all([listLive('warranty_claims', [], 'submitted', 'desc', 500).catch(() => []), loadLaborRate(), listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 1500).catch(() => [])])
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -81,7 +86,8 @@ export default async function WarrantyClaimPage(container) {
     const pendingValue = pending.reduce((a, c) => a + claimValue(c), 0)
     // (v1.0.1344) "รับคืนแล้ว (เดือนนี้)" เดิมรวมทุกเดือน — ตอนนี้นับเฉพาะที่รับเงินคืนเดือนนี้ (ใบเก่าที่ไม่มีวันรับคืน ใช้วันส่งเคลมแทน)
     const thisMonth = monthBangkok()
-    const reimbursed = claims.filter(c => c.status === 'reimbursed' && String(c.reimbursedAt || c.submitted || '').slice(0, 7) === thisMonth).reduce((a, c) => a + claimValue(c), 0)
+    const reimbursed = claims.filter(c => c.status === 'reimbursed' && String(c.reimbursedAt || c.submitted || '').slice(0, 7) === thisMonth).reduce((a, c) => a + claimGot(c, claimValue(c)), 0)
+    const today = todayBangkok(), owe = claims.filter(c => c.status === 'approved'), oweSum = owe.reduce((a, c) => a + claimValue(c), 0), miss = unclaimedJobs(jobs, claims, today)
     const decided = claims.filter(c => ['approved', 'reimbursed', 'rejected'].includes(c.status)).length
     const approveRate = decided ? Math.round(claims.filter(c => ['approved', 'reimbursed'].includes(c.status)).length / decided * 100) : null // ยังไม่มีผล = ไม่โชว์ 0%
 
@@ -101,11 +107,15 @@ export default async function WarrantyClaimPage(container) {
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('📤 รอค่ายอนุมัติ', pending.length, pending.length > 0 ? 'warning' : 'success')}
-          ${kpi('💸 มูลค่ารออนุมัติ', formatCurrency(pendingValue), 'primary')}
+          ${kpi('📤 รอค่ายอนุมัติ', pending.length ? `${pending.length} · ${formatCurrency(pendingValue)}` : 0, pending.length > 0 ? 'warning' : 'success')}
+          ${kpi('💸 อนุมัติแล้ว รอเงินเข้า', formatCurrency(oweSum), oweSum ? 'warning' : 'primary')}
           ${kpi('💰 รับคืนแล้ว (เดือนนี้)', formatCurrency(reimbursed), 'success')}
           ${kpi('📊 อัตราอนุมัติ', approveRate == null ? '-' : approveRate + '%', approveRate == null || approveRate >= 70 ? 'success' : 'warning')}
         </div>
+
+        ${miss.length ? `<div class="card" style="padding:14px 16px;margin-bottom:16px;--tone:var(--warning)"><b>🔎 ซ่อมในประกันเสร็จแล้ว แต่ยังไม่เปิดเคลม ${miss.length} งาน</b>
+          <div style="font-size:0.8rem;color:var(--text-muted);margin:2px 0 6px">ถ้าไม่เคลม ร้านต้องออกค่าอะไหล่และค่าแรงเอง</div>
+          ${miss.slice(0, 10).map(m => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--border)"><div style="flex:1 1 180px;min-width:0;overflow-wrap:anywhere;font-size:0.86rem"><b>${escHtml(m.job.plate || m.job.jobNo || '-')}</b> ${escHtml(m.job.desc || '')}<div style="font-size:0.76rem;color:var(--${m.days >= LATE_DAYS ? 'danger' : 'text-muted'})">${escHtml(m.job.jobNo || '')} · เสร็จมา ${m.days} วัน</div></div><button class="btn btn-sm btn-primary" data-claimjob="${escHtml(m.job.id)}">เปิดเคลม</button><button class="btn btn-sm btn-ghost" data-noclaim="${escHtml(m.job.id)}">ไม่ต้องเคลม</button></div>`).join('')}${miss.length > 10 ? `<div style="font-size:0.78rem;color:var(--text-muted)">อีก ${miss.length - 10} งาน</div>` : ''}</div>` : ''}
 
         <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
           <button class="btn btn-xs ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
@@ -115,7 +125,7 @@ export default async function WarrantyClaimPage(container) {
         <div style="display:flex;flex-direction:column;gap:10px">
           ${list.map(c => {
             const cs = WC_STATUS[c.status]
-            const next = NEXT[c.status]
+            const next = NEXT[c.status], wait = claimWait(c, today)
             return `<div class="card" style="padding:13px 14px;--tone:var(--${cs?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
@@ -128,8 +138,9 @@ export default async function WarrantyClaimPage(container) {
                   <div style="font-size:0.88rem;font-weight:700;color:var(--success)">${formatCurrency(claimValue(c))}</div>
                 </div>
               </div>
+              ${wait != null && wait > 0 ? `<div style="font-size:0.78rem;margin-bottom:8px;color:var(--${wait >= LATE_DAYS ? 'danger' : 'text-muted'})">⏳ ${c.status === 'approved' ? 'รอเงินเข้า' : 'รอค่ายตอบ'} ${wait} วัน${wait >= LATE_DAYS ? ' ควรตามค่าย' : ''}</div>` : ''}${c.status === 'rejected' && c.rejectReason ? `<div style="font-size:0.78rem;margin-bottom:8px;overflow-wrap:anywhere">❌ ${escHtml(c.rejectReason)}</div>` : ''}${c.status === 'reimbursed' && claimGot(c, claimValue(c)) !== claimValue(c) ? `<div style="font-size:0.78rem;margin-bottom:8px;color:var(--warning)">ค่ายจ่ายจริง ${formatCurrency(c.reimbursedAmount)}</div>` : ''}
               <div style="display:flex;gap:6px;flex-wrap:wrap">
-                ${next ? `<button class="btn btn-xs btn-${WC_STATUS[next]?.color ?? 'secondary'} next-btn mgr-only" data-id="${c.id}">${WC_STATUS[next]?.icon ?? ''} → ${WC_STATUS[next]?.label ?? '-'}</button>` : ''}
+                ${next ? `<button class="btn btn-xs btn-${WC_STATUS[next]?.color ?? 'secondary'} next-btn mgr-only" data-id="${c.id}">${WC_STATUS[next]?.icon ?? ''} → ${c.status === 'rejected' ? 'แก้แล้วส่งใหม่' : WC_STATUS[next]?.label ?? '-'}</button>` : ''}
                 ${c.status === 'submitted' ? `<button class="btn btn-xs btn-danger reject-btn mgr-only" data-id="${c.id}">❌ ค่ายปฏิเสธ</button>` : ''}
                 <button class="btn btn-xs btn-secondary wc-print-btn" data-id="${c.id}" title="พิมพ์ใบสรุปเคลม">🖨 พิมพ์</button>
                 <span class="mgr-only">${editBtn(c.id)}</span>
@@ -146,8 +157,12 @@ export default async function WarrantyClaimPage(container) {
       const c = claims.find(x => x.id === b.dataset.id)
       if (!c) return
       const status = NEXT[c.status]
+      // (v1.0.3354) ค่ายจ่ายไม่ครบบ่อย จึงถามยอดที่เข้าจริงกับวันที่
+      if (status === 'reimbursed') return openRecord({ icon: '💰', editText: 'รับเงินคืนจากค่าย', col: 'warranty_claims', step: true, nameOf: FORM.nameOf,
+        fields: [{ key: 'reimbursedAmount', label: `เงินที่เข้าจริง (เบิกไป ${formatCurrency(claimValue(c))})`, type: 'number', required: true }, { key: 'reimbursedAt', label: 'วันที่เงินเข้า', type: 'date', required: true }],
+        formValue: () => ({ reimbursedAmount: claimValue(c) || null, reimbursedAt: todayBangkok() }), toSave: row => ({ ...row, status: 'reimbursed' }) }, c, { reload: loadData })
       try {
-        await updateDocData('warranty_claims', c.id, { status, ...(status === 'reimbursed' ? { reimbursedAt: todayBangkok() } : {}) })
+        await updateDocData('warranty_claims', c.id, { status, ...(status === 'approved' ? { approvedAt: todayBangkok() } : {}), ...(status === 'submitted' ? { submitted: todayBangkok() } : {}) })
         showToast(`${WC_STATUS[status]?.icon ?? ''} ${WC_STATUS[status]?.label ?? '-'}`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -160,8 +175,18 @@ export default async function WarrantyClaimPage(container) {
     }))
     container.querySelectorAll('.reject-btn').forEach(b => b.addEventListener('click', async () => {
       const c = claims.find(x => x.id === b.dataset.id)
-      if (!c || !await confirmDialog({ title: 'ค่ายปฏิเสธเคลมนี้?', message: `${escHtml(c.plate)} — ${escHtml(c.issue)}`, confirmText: '❌ ค่ายปฏิเสธ', danger: true })) return
-      try { await updateDocData('warranty_claims', c.id, { status: 'rejected' }); await loadData() } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+      if (!c) return
+      openRecord({ icon: '❌', editText: 'ค่ายปฏิเสธเคลมนี้', col: 'warranty_claims', step: true, nameOf: FORM.nameOf, fields: [{ key: 'rejectReason', label: 'ค่ายบอกเหตุผลว่าอะไร', type: 'textarea', required: true }], toSave: row => ({ ...row, status: 'rejected' }) }, c, { reload: loadData })
+    }))
+    container.querySelectorAll('[data-claimjob]').forEach(b => b.addEventListener('click', () => {
+      const j = jobs.find(x => x.id === b.dataset.claimjob); if (!j) return
+      const parts = jobParts(j)
+      openCreateForm({ jobNo: j.jobNo, plate: j.plate || '', brand: j.brand || '', model: j.model || '', vin: j.vin || '', vehicleId: j.vehicleId || null, issue: [j.desc, repairText(j)].filter(Boolean).join(' '), parts: parts.map(p => p.name + (p.qty > 1 ? ` × ${p.qty}` : '')).join(', '), partCost: parts.reduce((a, p) => a + p.price * p.qty, 0) || '' })
+    }))
+    container.querySelectorAll('[data-noclaim]').forEach(b => b.addEventListener('click', async () => {
+      const j = jobs.find(x => x.id === b.dataset.noclaim)
+      if (!j || !await confirmDialog({ title: 'ไม่ต้องเคลมงานนี้?', message: `${escHtml(j.plate || j.jobNo)}<br>ร้านรับค่าใช้จ่ายเอง และจะไม่ขึ้นเตือนอีก`, confirmText: 'ไม่ต้องเคลม' })) return
+      try { await updateDocData('job_cards', j.id, { noClaim: true }); showToast('บันทึกแล้ว', 'success'); await loadData() } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     document.getElementById('add-wc-btn')?.addEventListener('click', () => openCreateForm())
   }
