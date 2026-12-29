@@ -5,6 +5,7 @@ import { getState, showToast } from '../../core/store.js'
 import { getSoldData, listDocs } from '../../core/db.js'
 import { todayBangkok, formatCurrency } from '../../utils/format.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
+import { spokenAnswer } from '../../utils/spokenAnswer.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { promptDialog } from '../../utils/modal.js'
 
@@ -248,8 +249,8 @@ export default async function PersonalAIPage(container) {
   overlay.innerHTML = `
 <div class="aos-hdr">
   <div class="aos-brand">
-    <div class="aos-title">◈ LAMI AGENTIC OS</div>
-    <div class="aos-sub" id="aos-sub">PERSONAL AI · ${esc(displayName.toUpperCase())} · MEM:${memories.length}</div>
+    <div class="aos-title">◈ LAMI</div>
+    <div class="aos-sub" id="aos-sub">ผู้ช่วยส่วนตัว · ${esc(displayName)} · จำไว้ ${memories.length} เรื่อง</div>
   </div>
   <div class="aos-hdr-btns">
     <button class="aos-hbtn" id="aos-mb" title="ความจำ">🧠</button>
@@ -476,7 +477,7 @@ export default async function PersonalAIPage(container) {
     }
     replyEl.className = 'aos-reply ' + role
     const who = role === 'lami' ? 'LAMI' : displayName
-    replyEl.innerHTML = `<div class="aos-reply-who">${esc(who)}</div><div>${esc(text)}</div>`
+    replyEl.innerHTML = `<div class="aos-reply-who">${esc(who)}</div><div style="white-space:pre-line">${esc(text)}</div>`
     replyEl.scrollTop = 0
   }
 
@@ -494,7 +495,7 @@ export default async function PersonalAIPage(container) {
       await deleteMemory(b.dataset.id)
       memories = memories.filter(x => x.id !== b.dataset.id)
       renderMem()
-      overlay.querySelector('#aos-sub').textContent = `PERSONAL AI · ${displayName.toUpperCase()} · MEM:${memories.length}`
+      overlay.querySelector('#aos-sub').textContent = `ผู้ช่วยส่วนตัว · ${displayName} · จำไว้ ${memories.length} เรื่อง`
     }))
   }
   renderMem()
@@ -544,7 +545,10 @@ export default async function PersonalAIPage(container) {
       const memCtx = memoriesToContext(memories) + (businessSnapshot ? '\n\n' + businessSnapshot : '')
       // onChunk updates the bubble progressively — feels instant
       // null chunk = 429 retry waiting signal
-      const reply = await askPersonalAI(
+      // (v1.0.3324) ถามเรื่องร้าน → ตอบจากข้อมูลจริงชุดเดียวกับแผง 🤖 ก่อน (เดิมรู้แค่ยอดรวม 3 ตัว ที่เหลือ AI ตอบไม่ได้หรือเดา)
+      const prev = [...history].reverse().find(m => m.role === 'user')?.content || ''
+      const own = text && !imageB64 ? await import('../../utils/lamiAnswer.js').then(m => m.plainAnswer(text, prev)).catch(() => null) : null
+      const reply = own ? own.text : await askPersonalAI(
         text || 'อธิบายรูปภาพนี้', history, memCtx, imageB64,
         (_chunk, full) => {
           if (full === null) { stEl.textContent = 'โควต้าเกิน รอสักครู่...'; return }
@@ -558,7 +562,7 @@ export default async function PersonalAIPage(container) {
 
       if (autoSpeak) {
         setAIState('speaking'); isSpeaking = true
-        speak(reply, {
+        speak(own ? spokenAnswer(reply) : reply, {
           onNoVoice: warnNoVoice,
           onEnd: () => {
             isSpeaking = false
@@ -572,12 +576,12 @@ export default async function PersonalAIPage(container) {
       }
 
       sendCount++
-      if (text && sendCount % 3 === 0) extractMemories(text, reply).then(async facts => {
+      if (text && !own && sendCount % 3 === 0) extractMemories(text, reply).then(async facts => {
         for (const f of facts) await addMemory(f, 5)
         if (facts.length) {
           memories = await loadMemories()
           renderMem()
-          overlay.querySelector('#aos-sub').textContent = `PERSONAL AI · ${displayName.toUpperCase()} · MEM:${memories.length}`
+          overlay.querySelector('#aos-sub').textContent = `ผู้ช่วยส่วนตัว · ${displayName} · จำไว้ ${memories.length} เรื่อง`
         }
       })
     } catch (e) {
@@ -725,7 +729,7 @@ export default async function PersonalAIPage(container) {
     addMemory(t.trim(), 7).then(async () => {
       memories = await loadMemories()
       renderMem()
-      overlay.querySelector('#aos-sub').textContent = `PERSONAL AI · ${displayName.toUpperCase()} · MEM:${memories.length}`
+      overlay.querySelector('#aos-sub').textContent = `ผู้ช่วยส่วนตัว · ${displayName} · จำไว้ ${memories.length} เรื่อง`
     })
   })
 

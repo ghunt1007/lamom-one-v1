@@ -201,7 +201,7 @@ export default async function DailyReportPage(container) {
             ${row('ยอดขาย', dayUnits + ' คัน')}
             ${row('รายได้', formatCurrency(dayRevenue))}
             ${row('Avg Deal', dayUnits > 0 ? formatCurrency(Math.round(dayRevenue / dayUnits)) : '—')}
-            ${row('Test Drive', dayTestDrives.length + ' คัน')}
+            ${row('ทดลองขับ', dayTestDrives.length + ' คัน')}
             ${row('นัดหมาย', dayAppointments.length + ' รายการ')}
             ${row('Service', dayJobs.length + ' งาน')}
           </div>

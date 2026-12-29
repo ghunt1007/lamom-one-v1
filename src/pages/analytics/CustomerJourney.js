@@ -19,15 +19,15 @@ const JOURNEY_STAGES = [
 ]
 
 const TOUCHPOINTS = {
-  'Facebook Ad':    { stage: 'awareness', count: 0, icon: '📘' },
-  'Google Search':  { stage: 'awareness', count: 0, icon: '🔍' },
-  'Walk-in':        { stage: 'interest', count: 0, icon: '🚶' },
-  'LINE Chat':      { stage: 'interest', count: 0, icon: '💬' },
-  'Test Drive':     { stage: 'consideration', count: 0, icon: '🚗' },
-  'Quote Request':  { stage: 'intent', count: 0, icon: '📄' },
-  'Finance Apply':  { stage: 'intent', count: 0, icon: '💳' },
-  'Purchase':       { stage: 'purchase', count: 0, icon: '🤝' },
-  'Referral':       { stage: 'loyalty', count: 0, icon: '👥' },
+  'เฟซบุ๊ก':    { stage: 'awareness', count: 0, icon: '📘' },
+  'กูเกิล':  { stage: 'awareness', count: 0, icon: '🔍' },
+  'เข้าหน้าร้าน':        { stage: 'interest', count: 0, icon: '🚶' },
+  'แชตไลน์':      { stage: 'interest', count: 0, icon: '💬' },
+  'ทดลองขับ':     { stage: 'consideration', count: 0, icon: '🚗' },
+  'ขอใบเสนอราคา':  { stage: 'intent', count: 0, icon: '📄' },
+  'ยื่นไฟแนนซ์':  { stage: 'intent', count: 0, icon: '💳' },
+  'จองรถ':       { stage: 'purchase', count: 0, icon: '🤝' },
+  'เพื่อนแนะนำ':       { stage: 'loyalty', count: 0, icon: '👥' },
 }
 
 export default async function CustomerJourneyPage(container) {
@@ -51,8 +51,8 @@ export default async function CustomerJourneyPage(container) {
     counts.forEach((n, i) => { stages[i].count = n })
     // จุดสัมผัส: นับจากที่มาลูกค้าจริง + ขั้นที่บันทึกจริง
     const bySrc = re => live.filter(l => re.test(String(l.source || ''))).length
-    const real = { 'Facebook Ad': bySrc(/facebook|fb|เฟส/i), 'Google Search': bySrc(/google|กูเกิล/i), 'Walk-in': bySrc(/walk|หน้าร้าน|โชว์รูม/i), 'LINE Chat': bySrc(/line|ไลน์/i),
-      'Test Drive': f.td, 'Quote Request': f.quote, 'Finance Apply': sales.filter(x => x.financeCo).length, 'Purchase': f.booked, 'Referral': bySrc(/refer|แนะนำ/i) }
+    const real = { 'เฟซบุ๊ก': bySrc(/facebook|fb|เฟส/i), 'กูเกิล': bySrc(/google|กูเกิล/i), 'เข้าหน้าร้าน': bySrc(/walk|หน้าร้าน|โชว์รูม/i), 'แชตไลน์': bySrc(/line|ไลน์/i),
+      'ทดลองขับ': f.td, 'ขอใบเสนอราคา': f.quote, 'ยื่นไฟแนนซ์': sales.filter(x => x.financeCo).length, 'จองรถ': f.booked, 'เพื่อนแนะนำ': bySrc(/refer|แนะนำ/i) }
     Object.entries(real).forEach(([k, n]) => { if (TOUCHPOINTS[k]) TOUCHPOINTS[k].count = n })
     if (f.lead) dataSource = 'live'
   } catch {}
@@ -71,7 +71,7 @@ export default async function CustomerJourneyPage(container) {
         </div>
         </section>
 
-        ${dataSource === 'live' ? '<div style="margin-bottom:10px;padding:6px 12px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success)">● Funnel อิงข้อมูลจริงจากใบจอง/Leads</div>' : ''}
+        ${dataSource === 'live' ? '<div style="margin-bottom:10px;padding:6px 12px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success)">● นับจากข้อมูลจริงจากใบจอง/Leads</div>' : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🧲 ลูกค้า/Lead', stages[0].count.toLocaleString(), 'primary')}
           ${kpi('🚗 จองรถแล้ว', stages[4].count, 'success')}

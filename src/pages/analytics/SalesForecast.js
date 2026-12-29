@@ -261,7 +261,7 @@ export default async function SalesForecastPage(container) {
             ${(() => {
               const vsTarget = annualTarget > 0
                 ? ` — ${yearTotal >= annualTarget ? 'สูงกว่า' : 'ต่ำกว่า'}เป้าหมายปี (${formatCurrency(annualTarget)}) <strong>${Math.abs(Math.round((yearTotal/annualTarget-1)*100))}%</strong>`
-                : ' (ยังไม่ได้ตั้งเป้ายอดขายรายปีไว้ที่หน้า Sales Budget)'
+                : ' (ยังไม่ได้ตั้งเป้ายอดขายรายปีไว้ที่หน้าเป้าทั้งปี)'
               // (v1.0.1439) เดิมเป็นข้อความสำเร็จรูป (ตลาด EV/Motor Expo) ที่ไม่ได้มาจากข้อมูลร้าน — เหลือเฉพาะตัวเลขที่คำนวณจริง
               const g = SCENARIOS[scenario].growth
               return `ถ้ายอด${g >= 0 ? 'โต' : 'ลด'} ${Math.abs(g)}% จากเฉลี่ย 3 เดือนล่าสุด ทั้งปีจะได้ราว <strong>${formatCurrency(yearTotal)}</strong> (${yearUnits} คัน)${vsTarget} — ตัวเลขเดือนนี้ที่แม่นกว่า ดูการ์ดด้านบน`
