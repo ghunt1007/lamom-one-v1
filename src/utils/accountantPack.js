@@ -6,6 +6,7 @@ import { buildWhtFiling } from './whtFiling.js'
 import { spendItems, doublesIn, missingRegular } from './moneyReview.js'
 import { monFull } from './monthShort.js'
 import { depreciationOf } from './bookValue.js'
+import { stockSheets, stockTodo } from './stockAsOf.js'
 
 const n = v => Number(v) || 0
 const dmy = d => { const s = String(d || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s.slice(8)}/${s.slice(5, 7)}/${+s.slice(0, 4) + 543}` : '' }
@@ -13,7 +14,7 @@ const clean = s => String(s || '').replace(/^[^\u0E00-\u0E7Fa-zA-Z0-9]+/, '')
 const withTotal = (rows, nameKey, sums) => rows.length ? [...rows, { ...Object.fromEntries(Object.keys(rows[0]).map(k => [k, ''])), [nameKey]: 'รวม', ...Object.fromEntries(sums.map(k => [k, rows.reduce((a, r) => a + n(r[k]), 0)])) }] : []
 
 /** raw = ผลจาก loadMoney ทุกชุด · → { sheets: [{ name, data }], todo: ['...'] } */
-export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank = [], items = [], missing = [], labels = {}, assets = [] } = {}) {
+export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank = [], items = [], missing = [], labels = {}, assets = [], stock = null } = {}) {
   const inMonth = d => String(d || '').startsWith(ym), p = profitOf(raw, ym), mine = items.filter(i => i && !i.deleted && i.period === ym)
   const extra = mine.reduce((a, i) => a + n(i.amount), 0), net = p.net == null ? null : p.net + extra
   const dep = depreciationOf(assets, ym), depSum = dep.reduce((a, x) => a + x.amt, 0)
@@ -34,6 +35,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
     ...(wht.missingId.length ? [`หนังสือรับรองหัก ณ ที่จ่ายไม่มีเลขผู้เสียภาษี ${wht.missingId.length} ใบ`] : []),
     ...(!txns.length ? ['ยังไม่ได้นำเข้ารายการธนาคารของเดือนนี้'] : open.length ? [`รายการธนาคารที่ยังไม่จับคู่ ${open.length} รายการ`] : []),
     ...(d => d.length ? [`รายจ่ายที่อาจซ้ำ ${d.length} คู่`] : [])(doublesIn(spend, ym)),
+    ...(stock ? stockTodo(stock) : []),
     ...missingRegular(raw, ym, today).map(m => `ยังไม่มี${clean(m.label)}ทั้งที่ลงทุกเดือน`),
   ]
   const row = (a, b = '', c = '') => ({ 'รายการ': a, 'บาท': b, 'หมายเหตุ': c })
@@ -53,6 +55,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
     { name: 'ค่าเสื่อม', data: withTotal(dep.map(({ a, amt, left }) => ({ 'สินทรัพย์': a.name || '', 'วันที่ซื้อ': dmy(a.purchaseDate), 'อายุใช้งาน (ปี)': n(a.usefulLife), 'ราคาทุน': n(a.cost), 'ค่าเสื่อมเดือนนี้': amt, 'มูลค่าคงเหลือสิ้นเดือน': left, 'หมายเหตุ': a.cat === 'vehicle' && n(a.cost) > 1e6 ? 'รถยนต์นั่งหักทางภาษีได้จากทุนไม่เกิน 1 ล้านบาท ให้นักบัญชีตรวจ' : '' })), 'สินทรัพย์', ['ราคาทุน', 'ค่าเสื่อมเดือนนี้', 'มูลค่าคงเหลือสิ้นเดือน']) },
     { name: 'ไม่มีใบเสร็จ', data: noReceipt.map(c => ({ 'วันที่': dmy(c.date), 'จาก': c.from, 'ผู้เบิก': c.who || '', 'รายการ': c.desc || '', 'บาท': n(c.amount) })) },
     { name: 'ธนาคารยังไม่จับคู่', data: open.map(t => ({ 'วันที่': dmy(t.date), 'รายการ': t.desc || '', 'บาท': n(t.amount) })) },
+    ...(stock ? stockSheets(stock) : []),
   ]
   return { sheets: sheets.filter(s => s.data.length), todo }
 }

@@ -3,7 +3,7 @@ import { companyScopeFilters } from '../../core/companyScope.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { saleCost, knowsCost, costEstimateNote } from '../../utils/saleCost.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { closedIn, serviceRevenue } from '../../utils/serviceRev.js'
+import { closedIn, serviceSplit } from '../../utils/serviceRev.js'
 import { opexEntries, payrollOpexEntries, otherIncome } from '../../utils/opex.js'
 
 const MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
@@ -24,7 +24,7 @@ export default async function PLPage(container) {
   let selectedYear = thisYear
   let plData = emptyYear(selectedYear)
   let opexCats = []
-  let costNote = '', serviceIn = 0
+  let costNote = '', svc = null
   let viewMode = 'month' // month | quarter | year
 
   function getQuarterData() {
@@ -65,6 +65,21 @@ export default async function PLPage(container) {
     const netPct = r.revenue > 0 ? (net / r.revenue * 100).toFixed(1) : 0
     // (v1.0.3282) gap = คันที่ไม่รู้ต้นทุน · ไม่รู้สักคัน = ยังบอกกำไรไม่ได้ (เดิมขึ้นเป็นขาดทุนเท่าค่าใช้จ่าย)
     return { gross, grossPct, net, netPct, blind: r.gap > 0 && r.gap >= r.cars, gap: r.gap || 0 }
+  }
+
+  // (v1.0.3340) กำไรขั้นต้นแยกแผนก: แผนกไหนเลี้ยงร้านจริง
+  function deptCard(totals, tc) {
+    const rows = [['🚗 ขายรถ', `${totals.cars} คัน`, totals.revenue, tc.blind ? null : tc.gross, tc.gap && !tc.blind ? `ยังขาดต้นทุน ${tc.gap} คัน` : ''],
+      ['🔧 ค่าแรงศูนย์บริการ', `${svc.jobs} งาน`, svc.labor, svc.labor, 'ยังไม่หักค่าจ้างช่าง'],
+      ['🔩 อะไหล่ในงานซ่อม', '', svc.parts, svc.parts && svc.blind >= svc.parts ? null : svc.partsGross, svc.blind ? `อะไหล่ ${formatCurrency(svc.blind)} ยังไม่มีต้นทุน จึงไม่นับกำไร` : '']].filter(r => r[2] > 0)
+    const all = rows.some(r => r[3] == null) ? 0 : rows.reduce((a, r) => a + Math.max(0, r[3]), 0) // ยังไม่รู้กำไรบางแผนก = ไม่บอกสัดส่วน
+    return `<div class="card" id="pl-dept" style="padding:18px 20px;margin-bottom:16px">
+      <div class="dash-h" style="font-weight:700;margin-bottom:10px"><span class="fx-chip fx-chip-sm">🏢</span> กำไรขั้นต้นแยกแผนก</div>
+      ${rows.map(([name, count, rev, gross, note]) => { const pct = all > 0 && gross > 0 ? Math.round(gross / all * 100) : 0
+        return `<div style="padding:9px 0;border-top:1px solid var(--border)"><div style="display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;font-size:0.88rem"><span><b>${name}</b> <small style="color:var(--text-muted)">${count}</small></span><b style="color:var(--${gross == null ? 'text-muted' : gross >= 0 ? 'success' : 'danger'})">${gross == null ? 'รอต้นทุน' : formatCurrency(gross)}</b></div>
+          ${pct ? `<div style="background:var(--surface-3);border-radius:99px;height:6px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${pct}%;background:var(--success);border-radius:99px"></div></div>` : ''}
+          <div style="font-size:0.75rem;color:var(--text-muted)">รายได้ ${formatCurrency(rev)}${pct ? ` · ${pct}% ของกำไรขั้นต้นทุกแผนก` : ''}${note ? ` · ${note}` : ''}</div></div>` }).join('')}
+      <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">งานซ่อมยังไม่รวมในกำไรสุทธิด้านบน จนกว่าอะไหล่จะมีต้นทุนครบ</div></div>`
   }
 
   function renderPage() {
@@ -115,7 +130,7 @@ export default async function PLPage(container) {
         </div>
 
         ${totals.other > 0 ? `<div class="card" style="padding:12px 16px;margin-bottom:16px;font-size:0.85rem">💰 กำไรสุทธิรวมรายได้อื่น <b>${formatCurrency(totals.other)}</b> (ค่าคอมรถฝากขาย และที่กรอกในหน้า <a href="/finance/cashflow">กระแสเงินสด</a>) แล้ว</div>` : ''}
-        ${serviceIn > 0 ? `<div class="card" style="padding:12px 16px;margin-bottom:16px;font-size:0.85rem">🔧 รายได้ศูนย์บริการปีนี้ <b>${formatCurrency(serviceIn)}</b> <span style="color:var(--text-muted)">ยังไม่รวมในกำไรด้านบน เพราะใบงานซ่อมไม่มีต้นทุนอะไหล่</span></div>` : ''}
+        ${svc && svc.labor + svc.parts > 0 ? deptCard(totals, tc) : ''}
         <!-- Chart + OPEX breakdown -->
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px">
           <!-- Bar Chart -->
@@ -225,7 +240,7 @@ export default async function PLPage(container) {
 
   let salesP = null, opexP = null, jobsP = null
   async function loadYear() {
-  plData = emptyYear(selectedYear); opexCats = []; costNote = ''; serviceIn = 0
+  plData = emptyYear(selectedYear); opexCats = []; costNote = ''; svc = null
   renderPage()
   // overlay ยอดขายจริงจากใบจอง (แหล่งกลาง) ทับเดือนที่มีข้อมูลจริง
   try {
@@ -240,9 +255,9 @@ export default async function PLPage(container) {
       if (!byMonth[m]) byMonth[m] = { revenue: 0, cogs: 0, cars: 0, gap: 0 }
       byMonth[m].revenue += s.salePrice || 0; byMonth[m].cogs += saleCost(s); byMonth[m].cars++; if (!knowsCost(s)) byMonth[m].gap++
     })
-    serviceIn = serviceRevenue(closedIn(await (jobsP ||= listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => [])), selectedYear + '-'))
+    svc = serviceSplit(closedIn(await (jobsP ||= listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => [])), selectedYear + '-'))
     if (container.__routerGen !== myGen) return
-    let changed = serviceIn > 0
+    let changed = svc.jobs > 0
     plData = plData.map(r => {
       if (byMonth[r.month]) { changed = true; return { ...r, ...byMonth[r.month], actual: true } }
       return r

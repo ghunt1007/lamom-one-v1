@@ -203,6 +203,8 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
   })
 
   it('"บันทึกเอกสาร CODE" → sales_programs + kb_articles + rag_chunks, ai_documents saved, offers closing old round', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-28T05:00:00Z')) // โปรในเทสหมด 31/12/2569
+    try {
     const pend = { mapValue: { fields: { programs: { arrayValue: { values: [{ mapValue: { fields: { type: S('brand'), title: S('ลดเงินสด S07'), brand: S('DEEPAL'), models: S('S07'), amount: { integerValue: '30000' }, dateFrom: S('2026-12-15'), dateTo: S('2026-12-31') } } }] } }, customer: { nullValue: null } } } }
     mock({
       ai_documents: [['D1', { code: S('ab3cd'), status: S('read'), category: S('campaign'), title: S('โปร DEEPAL ธ.ค.'), summary: S('ลดเงินสด 30,000'), brand: S('DEEPAL'), models: S('S07'), validFrom: S('2026-12-15'), validTo: S('2026-12-31'), memory: S('S07 ลด 30,000'), lineUserId: S('OWNER'), fileName: S('โปร.pdf'), pending: pend }]],
@@ -225,6 +227,7 @@ describe('LINE webhook: staff sends a document (v1.0.2507)', () => {
     expect(r.text).toContain('🔁 มีแคมเปญเดิม 1 รายการ')
     expect(r.quick.find(q => q.label === '🔁 ปิดโปรเดิม').text).toBe('ปิดโปรเดิม ab3cd')
     expect(r.quick.find(q => q.label === '📢 ประกาศทีมขาย').text).toMatch(/^ประกาศ ทีมขาย 🎁/)
+    } finally { vi.useRealTimers() }
   })
 
   it('"ปิดโปรเดิม CODE" → old program dateTo set', async () => {

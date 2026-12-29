@@ -541,6 +541,8 @@ export const PAGE_COLLECTIONS = {
   "vendors"
  ],
  "/dms/stockvalue": [
+  "bookings",
+  "used_cars",
   "vehicles"
  ],
  "/dms/compare": [
@@ -950,6 +952,8 @@ export const PAGE_COLLECTIONS = {
   "payroll_records",
   "petty_cash",
   "purchase_orders",
+  "used_cars",
+  "vehicles",
   "withholding_tax_certs"
  ],
  "/quality/audit-schedule": [

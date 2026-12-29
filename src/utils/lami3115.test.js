@@ -1,6 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest'
 import { dutyAsk, dutyAnswer, futureMonth } from './dutyAsk.js'
 import { parseOpsSpec, withdrawReasonsAnswer, newCustomerAnswer } from './opsQuestions.js'
+
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-25T05:00:00Z')) }) // คำตอบขึ้นกับวันนี้ ล็อกไว้ไม่ให้เทสพังเมื่อขึ้นปีใหม่
+afterAll(() => vi.useRealTimers())
 
 describe('v1.0.3115 เป้าเดือนข้างหน้า / เป้าของฉัน', () => {
   it('ชื่อเดือนที่ผ่านไปแล้ว = ปีหน้า · เดือนนี้ = null', () => {

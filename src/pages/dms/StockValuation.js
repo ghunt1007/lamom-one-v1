@@ -1,9 +1,11 @@
 import { seesCost } from '../../utils/costView.js'
 import { hasCost } from '../../utils/saleCost.js'
-import { formatCurrency, formatDate } from '../../utils/format.js'
-import { exportToExcel } from '../../utils/importExport.js'
+import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+import { exportToExcel, exportMultiSheet } from '../../utils/importExport.js'
 import { showToast } from '../../core/store.js'
-import { listDocs } from '../../core/db.js'
+import { listDocs, listAllDocs, listLive } from '../../core/db.js'
+import { openModal } from '../../utils/modal.js'
+import { stockAsOf, stockSheets, stockTodo } from '../../utils/stockAsOf.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -117,6 +119,7 @@ export default async function StockValuationPage(container) {
               <button class="btn btn-sm ${viewMode==='table'?'btn-primary':'btn-secondary'}" id="view-table">📋 ตาราง</button>
               <button class="btn btn-sm ${viewMode==='summary'?'btn-primary':'btn-secondary'}" id="view-sum">📊 สรุป</button>
             </div>
+            <button class="btn btn-secondary" id="asof-btn">📅 ณ วันที่</button>
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
           </div>
         </div>
@@ -163,6 +166,7 @@ export default async function StockValuationPage(container) {
     document.getElementById('sort-by')?.addEventListener('change', e => { sortBy = e.target.value; renderPage() })
     document.getElementById('view-table')?.addEventListener('click', () => { viewMode = 'table'; renderPage() })
     document.getElementById('view-sum')?.addEventListener('click', () => { viewMode = 'summary'; renderPage() })
+    document.getElementById('asof-btn')?.addEventListener('click', openAsOf)
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(list.map(s => ({
         ID: s.id, แบรนด์: s.brand, รุ่น: s.model, Variant: s.variant, สี: s.color, VIN: s.vin,
@@ -170,6 +174,35 @@ export default async function StockValuationPage(container) {
         วันที่รับ: s.stockDate, วันในสต็อก: ageOf(s) ?? '', สาขา: s.branch, สถานะ: STATUS_MAP[s.status]?.label
       })), 'stock_valuation')
     })
+  }
+
+  // (v1.0.3340) บัญชีรถคงเหลือ ณ สิ้นเดือน/สิ้นปี ให้นับจริงและส่งสำนักงานบัญชี
+  async function openAsOf() {
+    const f = companyScopeFilters()
+    let src
+    try {
+      const [vehicles, bookings, used] = await Promise.all([listAllDocs('vehicles', f, 'arrivedAt', 'desc'), listAllDocs('bookings', f, 'createdAt', 'desc'), listLive('used_cars', [], 'date', 'desc', 2000)])
+      src = { vehicles, bookings, used }
+    } catch { showToast('อ่านข้อมูลไม่ครบ ลองใหม่อีกครั้ง', 'error'); return }
+    if (container.__routerGen !== myGen) return
+    const today = todayBangkok()
+    let s = null
+    const { el } = openModal({
+      title: '📅 รถคงเหลือ ณ วันที่', size: 'sm', confirmText: '📥 ดาวน์โหลด Excel',
+      body: `<div class="input-group"><label class="input-label" for="asof-date">นับถึงสิ้นวันที่</label><input class="input" type="date" id="asof-date" value="${today}" max="${today}"></div><div id="asof-out"></div>`,
+      async onConfirm() { if (!s?.rows.length) { showToast('ไม่มีรถคงเหลือในวันนั้น', 'error'); return false }
+        try { await exportMultiSheet(stockSheets(s), `รถคงเหลือ_${s.date}.xlsx`); showToast('📥 ดาวน์โหลดแล้ว', 'success') } catch { showToast('สร้างไฟล์ไม่สำเร็จ', 'error'); return false } },
+    })
+    const draw = () => {
+      const d = el.querySelector('#asof-date').value
+      s = d && d <= today ? stockAsOf(src, d) : null
+      const todo = s ? stockTodo(s) : []
+      el.querySelector('#asof-out').innerHTML = !s ? '<div style="color:var(--text-muted);font-size:0.85rem">เลือกวันที่ไม่เกินวันนี้</div>' : `
+        <div style="display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:space-between;align-items:baseline;margin:6px 0 10px"><b style="font-size:1.3rem">${s.rows.length} คัน</b><b style="font-size:1.1rem">${s.rows.length && s.noCost === s.rows.length ? "ยังไม่มีต้นทุน" : formatCurrency(s.total)}</b></div>
+        <div style="font-size:0.82rem;color:var(--text-muted);line-height:1.7">${[s.back ? `รวม ${s.back} คันที่ส่งมอบหลังวันนั้น` : '', s.transit.length ? `รถระหว่างขนส่ง ${s.transit.length} คัน แยกไว้ ไม่รวมในยอด` : '', 'ในไฟล์มีช่องให้ติ๊กตอนเดินนับจริง'].filter(Boolean).join('<br>')}</div>
+        ${todo.map(t => `<div style="font-size:0.82rem;color:var(--warning);padding-top:6px">⚠️ ${t}</div>`).join('')}`
+    }
+    el.querySelector('#asof-date').addEventListener('change', draw); draw()
   }
 
   function renderTable(list) {
