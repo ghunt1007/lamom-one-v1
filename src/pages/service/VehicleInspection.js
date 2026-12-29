@@ -10,6 +10,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { carOf } from '../../utils/carLabel.js'
 import { printInspection } from '../../utils/inspectionDoc.js'
+import { openDeclined, failedWork } from '../../utils/declinedWork.js'
 import { delBtn, bindDel } from '../../utils/recordForm.js'
 
 const INSPECTION_TYPES = {
@@ -109,7 +110,7 @@ export default async function VehicleInspectionPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🔍 Vehicle Inspection</div>
+            <div class="page-title">🔍 ตรวจสภาพรถ</div>
             <div class="page-subtitle">ตรวจสภาพรถทีละรายการ</div>
           </div>
           <div class="page-actions">
@@ -151,6 +152,7 @@ export default async function VehicleInspectionPage(container) {
       exportToExcel(inspections.map(i => ({ ID: i.id, ประเภท: INSPECTION_TYPES[i.type]?.label, รถ: `${i.brand} ${i.model}`, VIN: i.vin, ลูกค้า: i.customerName, ช่าง: i.techName, วันที่: i.date, เลขไมล์: i.mileage, สถานะ: INS_STATUS[i.status]?.label, ผล: i.overallResult === 'pass' ? 'ผ่าน' : i.overallResult === 'fail' ? 'ไม่ผ่าน' : '-' })), 'inspections')
     })
     bindDel(container, { col: 'vehicle_inspections', nameOf: r => `${r.vehiclePlate} ${r.model || ''}`.trim() }, inspections, loadData)
+    container.querySelectorAll('.later-btn').forEach(b => b.addEventListener('click', () => { const i = inspections.find(x => x.id === b.dataset.id); if (i) openDeclined({ customer: i.customerName, phone: i.phone || '', plate: i.vehiclePlate, model: i.model, work: failedWork(i.items), src: 'inspection:' + i.id }, async (rid, followDate) => { await updateDocData('vehicle_inspections', i.id, { followDate, followId: rid }).catch(() => {}); await loadData() }) }))
     document.querySelectorAll('.open-ins-btn').forEach(b => b.addEventListener('click', () => { const ins = inspections.find(x => x.id === b.dataset.id); if (ins) openChecklist(ins) }))
     document.querySelectorAll('.start-ins-btn').forEach(b => b.addEventListener('click', async () => {
       const ins = inspections.find(x => x.id === b.dataset.id)
@@ -194,6 +196,7 @@ export default async function VehicleInspectionPage(container) {
         <div style="display:flex;gap:6px;flex-shrink:0">
           ${ins.status === 'pending' ? `<button class="btn btn-sm btn-primary start-ins-btn" data-id="${ins.id}">▶ เริ่มตรวจ</button>` : ''}
           <button class="btn btn-sm btn-secondary open-ins-btn" data-id="${ins.id}">${ins.status === 'inprog' ? '📝 ตรวจต่อ' : '🔍 ดูรายการตรวจ'}</button>
+          ${failed && ins.customerName && ins.type !== 'pdi' ? (ins.followDate ? `<span class="badge badge-warning" style="align-self:center">ตาม ${formatDate(ins.followDate)}</span>` : `<button class="btn btn-sm btn-secondary later-btn" data-id="${escHtml(ins.id)}">⏰ ลูกค้ายังไม่ซ่อม</button>`) : ''}
           ${ins.status === 'pending' ? delBtn(ins.id) : ''}
         </div>
       </div>

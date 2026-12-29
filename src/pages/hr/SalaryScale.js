@@ -2,6 +2,7 @@
  * Salary Scale — โครงสร้างเงินเดือน
  * Route: /hr/salary-scale
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { numVal } from '../../utils/numInput.js'
 import { formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -215,7 +216,7 @@ export default async function SalaryScalePage(container) {
       if (!ok) return
       try {
         await softDelete('salary_scale_staff', s.id)
-        showToast('🗑 ลบแล้ว', 'success')
+        deletedToast('salary_scale_staff', s.id, loadData, '🗑 ลบแล้ว')
         await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
     }))

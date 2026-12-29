@@ -2,6 +2,7 @@
  * Knowledge Base — คลังความรู้ภายใน
  * Route: /training/knowledge
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { navigate } from '../../core/router.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { timeAgo } from '../../utils/format.js'
@@ -208,7 +209,7 @@ export default async function KnowledgeBasePage(container) {
       if (!ok) return
       try {
         await softDelete('kb_articles', a.id)
-        showToast('🗑 ลบบทความแล้ว', 'success')
+        deletedToast('kb_articles', a.id, loadData, '🗑 ลบบทความแล้ว')
         await loadData()
       } catch (e2) { showToast('ลบไม่สำเร็จ', 'error') }
     }))

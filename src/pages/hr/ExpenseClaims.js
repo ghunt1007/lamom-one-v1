@@ -1,3 +1,4 @@
+import { deletedToast } from '../../utils/undoDelete.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { ownOrTeam } from '../../utils/sellerView.js'
 import { navigate } from '../../core/router.js'
@@ -167,7 +168,7 @@ export default async function ExpenseClaimsPage(container) {
         if (!ok) return
         try {
           await softDelete('expense_claims', c.id)
-          showToast('🗑️ ลบแล้ว', 'success'); await loadData()
+          deletedToast('expense_claims', c.id, loadData, '🗑️ ลบแล้ว'); await loadData()
         } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
       })
     })

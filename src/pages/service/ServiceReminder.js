@@ -2,6 +2,7 @@
  * Service Reminder — แจ้งเตือนเช็คระยะ
  * Route: /service/reminders
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { formatDate, formatDateTime, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -21,6 +22,7 @@ const REMINDER_TYPES = {
   mileage:  { label: 'ครบระยะทาง', color: 'primary', icon: '🛣' },
   time:     { label: 'ครบกำหนดเวลา', color: 'warning', icon: '📅' },
   warranty: { label: 'ใกล้หมดประกัน', color: 'danger', icon: '🛡' },
+  declined: { label: 'งานที่ยังไม่ทำ', color: 'warning', icon: '⏰' },
   battery:  { label: 'ตรวจแบตประจำปี', color: 'success', icon: '🔋' },
 }
 
@@ -93,14 +95,14 @@ export default async function ServiceReminderPage(container) {
             const rt = REMINDER_TYPES[r.type]
             const isOverdue = r.dueDate < addDays(0) && !r.booked
             return `<div class="card" style="padding:12px 14px;--tone:var(--${rt?.color ?? 'secondary'})${isOverdue?';background:var(--danger)08':''}">
-              <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:start;gap:6px;margin-bottom:8px">
                 <div>
                   <div style="font-weight:700;font-size:0.85rem;overflow-wrap:anywhere">${escHtml(r.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(r.phone, r.customer)}</span></div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(r.plate)}${r.model ? ' · ' + escHtml(r.model) : ''}</div>
                   <div style="font-size:0.72rem;color:var(--${isOverdue?'danger':'text-muted'})">${rt?.icon || ''} ${escHtml(r.detail)} · กำหนด ${formatDate(r.dueDate)}${isOverdue?' ❗ เกินกำหนด':''}${r.booked && r.bookedDate ? ` · นัดเข้า ${formatDate(r.bookedDate)} ${escHtml(r.bookedTime || '')}` : ''}</div>
                   ${r.contacted && !r.booked && String(r.lastContactAt || '').includes('T') ? `<div style="font-size:0.68rem;color:var(--text-muted)">📞 ติดต่อล่าสุด ${formatDateTime(r.lastContactAt)}</div>` : ''}
                 </div>
-                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+                <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:14em">
                   <span class="badge badge-${rt?.color ?? 'secondary'}" style="font-size:0.6rem">${rt?.icon ?? ''} ${rt?.label ?? '-'}</span>
                   ${r.booked ? '<span class="badge badge-success" style="font-size:0.6rem">📅 จองคิวแล้ว</span>'
                     : r.contacted ? `<span class="badge badge-warning" style="font-size:0.6rem">📞 ติดต่อแล้ว${Number(r.contactCount) > 1 ? ` ${Number(r.contactCount)} ครั้ง` : ''}</span>`
@@ -258,7 +260,7 @@ export default async function ServiceReminderPage(container) {
       if (!ok) return
       try {
         await softDelete('service_reminders', r.id)
-        showToast('🗑️ ลบแล้ว', 'success')
+        deletedToast('service_reminders', r.id, loadData, '🗑️ ลบแล้ว')
         await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
     }))

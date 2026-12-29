@@ -2,6 +2,7 @@
  * Accessory Shop — ขายอุปกรณ์เสริม
  * Route: /dms/accessories
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { isFinanceRole } from '../../utils/managerRole.js'
 import { seesCost } from '../../utils/costView.js'
 import { keepOpt } from '../../utils/keepOpt.js'
@@ -129,7 +130,7 @@ export default async function AccessoryShopPage(container) {
     const ok = await confirmDialog({ title: '🗑️ ลบสินค้า', message: `ยืนยันลบ "${escHtml(a.name)}" ออกจากคลังสินค้าอุปกรณ์เสริม? การลบนี้ไม่สามารถย้อนกลับได้`, confirmText: 'ลบถาวร', danger: true })
     if (!ok) return
     await softDelete('accessories', a.id)
-    showToast('🗑️ ลบสินค้าแล้ว', 'success')
+    deletedToast('accessories', a.id, loadData, '🗑️ ลบสินค้าแล้ว')
     await loadData()
   }
 

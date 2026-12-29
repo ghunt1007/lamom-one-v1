@@ -33,7 +33,7 @@ export function pickServiceDue({ reminders = [], customers = [], today, days = S
   }
   const t = dayNum(today)
   const out = [], seen = new Set()
-  const rows = reminders.filter(r => r && !r.deleted && r.id && !r.booked && /^\d{4}-\d{2}-\d{2}$/.test(day(r.dueDate)))
+  const rows = reminders.filter(r => r && !r.deleted && r.id && !r.booked && r.type !== 'declined' /* งานที่ลูกค้าไม่ทำ คนโทรเอง */ && /^\d{4}-\d{2}-\d{2}$/.test(day(r.dueDate)))
     .sort((a, b) => day(a.dueDate).localeCompare(day(b.dueDate)))
   for (const r of rows) {
     const due = day(r.dueDate)

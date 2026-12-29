@@ -38,7 +38,7 @@ const digitsOf = p => String(p || '').replace(/\D/g, '').replace(/^66(?=\d{9}$)/
 const dayN = d => { const [y, m, x] = String(d).slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, x) / 864e5 }
 /** ข้อความตอบกำหนดเข้าศูนย์ (ฟังก์ชันล้วน) — reminders ของเบอร์ลูกค้าคนนี้ · ไม่มีรายการ = null (ให้ทีมตอบเอง) */
 export function dueAskReply({ reminders = [], name = '', today = '' } = {}) {
-  const rows = reminders.filter(r => r && !r.deleted && /^\d{4}-\d{2}-\d{2}/.test(String(r.dueDate || '')) && dayN(r.dueDate) >= dayN(today) - 60)
+  const rows = reminders.filter(r => r && !r.deleted && r.type !== 'declined' && /^\d{4}-\d{2}-\d{2}/.test(String(r.dueDate || '')) && dayN(r.dueDate) >= dayN(today) - 60)
     .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)))
   if (!rows.length) return null
   const n = greetFirst(name)
@@ -203,7 +203,7 @@ async function handleDueAsk(deps, q) {
   const custs = (await q('customers', ['firstName', 'phone', 'lineUserId', 'deleted'], ['lineUserId', deps.userId])).filter(c => !c.deleted)
   const phones = new Set(custs.map(c => digitsOf(c.phone)).filter(p => p.length >= 9))
   if (!phones.size) return false
-  const all = await q('service_reminders', ['customer', 'phone', 'plate', 'model', 'detail', 'dueDate', 'booked', 'deleted'])
+  const all = await q('service_reminders', ['customer', 'phone', 'plate', 'model', 'type', 'detail', 'dueDate', 'booked', 'deleted'])
   const text = dueAskReply({ reminders: all.filter(r => phones.has(digitsOf(r.phone))), name: custs[0].firstName, today: deps.today })
   if (!text) return false
   if (!(await deps.send(text))) return false

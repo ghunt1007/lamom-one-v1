@@ -546,6 +546,7 @@ export const PAGE_COLLECTIONS = {
   "vip_care_log"
  ],
  "/service/inspection": [
+  "pdi",
   "vehicle_inspections"
  ],
  "/finance/budget": [

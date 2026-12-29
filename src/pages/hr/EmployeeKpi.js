@@ -2,6 +2,7 @@
  * Employee KPI Evaluation — ประเมินผลงานพนักงานรายบุคคล (รายวัน/รายสัปดาห์/รายเดือน/รายปี)
  * Route: /hr/employee-kpi
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -156,7 +157,7 @@ export default async function EmployeeKpiPage(container) {
       if (!ok) return
       try {
         await softDelete('employee_evaluations', ev.id)
-        showToast('🗑 ลบผลประเมินแล้ว', 'warning')
+        deletedToast('employee_evaluations', ev.id, loadData, '🗑 ลบผลประเมินแล้ว')
         await loadData()
       } catch (err) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))

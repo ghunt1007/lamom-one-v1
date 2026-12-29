@@ -94,12 +94,12 @@ export function friendlyError(message) {
   const head = i > 0 && /[ก-๙]/.test(m.slice(0, i)) && !hit[0].test(m.slice(0, i)) ? m.slice(0, i) : ''
   return head ? `${head}: ${hit[1]}` : hit[1]
 }
-export function showToast(message, type = 'success', duration = 4000) {
+export function showToast(message, type = 'success', duration = 4000, action = null) {
   if (type === 'error') message = explainToast(message)
   if (type === 'error' && /[a-z]{3}/i.test(String(message || ''))) { const f = friendlyError(message); if (f !== message) { console.warn('[toast error]', message); message = f } }
   if (isValidationMessage(message, type)) validationToasts++
   const id = Date.now()
-  const toast = { id, message, type }
+  const toast = { id, message, type, duration, action }
   setState('toast', toast)
   setTimeout(() => {
     if (state.toast?.id === id) setState('toast', null)

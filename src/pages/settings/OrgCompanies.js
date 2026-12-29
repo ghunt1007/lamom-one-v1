@@ -4,6 +4,7 @@
  * คนละแนวคิดกับ "companies" (ลูกค้าองค์กร B2B) และ "company_profile" (โปรไฟล์บริษัทเดี่ยวเดิม)
  * — นี่คือรายชื่อนิติบุคคลจริงของเจ้าของระบบเอง ใช้ผูกกับ companyMemberships ของ user แต่ละคน
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
@@ -93,7 +94,7 @@ export default async function OrgCompaniesPage(container) {
         const c = companies.find(x => x.id === btn.dataset.id)
         const ok = await confirmDialog({ title: '🗑 ลบบริษัท', message: `ลบ "${c?.name}" ออกจากระบบ? พนักงานที่ผูกกับบริษัทนี้อยู่จะยังคงมี reference ค้างอยู่ ต้องไปแก้ไขที่ User Management เอง`, confirmText: 'ลบ', danger: true })
         if (!ok) return
-        try { await softDelete('org_companies', btn.dataset.id); showToast('🗑 ลบแล้ว', 'success'); await loadData() }
+        try { await softDelete('org_companies', btn.dataset.id); deletedToast('org_companies', btn.dataset.id, loadData, '🗑 ลบแล้ว'); await loadData() }
         catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
       })
     })

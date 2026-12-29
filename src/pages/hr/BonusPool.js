@@ -2,6 +2,7 @@
  * Staff Bonus Pool — คำนวณ Bonus รายปีตาม KPI
  * Route: /hr/bonus-pool
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { isFinanceRole } from '../../utils/managerRole.js'
 import { numVal } from '../../utils/numInput.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -219,7 +220,7 @@ export default async function BonusPoolPage(container) {
       if (!ok) return
       try {
         await softDelete('bonus_pool_staff', s.id)
-        showToast('🗑 ลบแล้ว', 'success')
+        deletedToast('bonus_pool_staff', s.id, loadData, '🗑 ลบแล้ว')
         await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
     }))

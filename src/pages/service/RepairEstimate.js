@@ -7,7 +7,7 @@ import { formatCurrency, formatDate } from '../../utils/format.js'
 import { confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { navigate } from '../../core/router.js'
-import { listDocs, createDoc, softDelete } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { sendToCustomer } from '../../utils/customerSend.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
@@ -16,6 +16,8 @@ import { escHtml } from '../../utils/escape.js'
 import { printRepairEstimate } from '../../utils/repairEstimateDoc.js'
 import { mountJobParts } from '../../utils/jobPartsEditor.js'
 import { estimateTotals, jobFromEstimate } from '../../utils/estimateMath.js'
+import { openDeclined } from '../../utils/declinedWork.js'
+import { deletedToast } from '../../utils/undoDelete.js'
 import { loadLaborRate, askLaborRate } from '../../utils/laborRate.js'
 
 export default async function RepairEstimatePage(container) {
@@ -86,13 +88,14 @@ export default async function RepairEstimatePage(container) {
   const mountParts = (stock, initial) => { editor = mountJobParts($('est-parts'), { stock, initial, label: 'อะไหล่ที่ต้องใช้', note: '(ยังไม่ตัดสต็อก จนกว่าจะเปิดใบงาน)', onChange: drawSum }) }
 
   function drawPast() {
-    $('est-past-h').textContent = `📋 ใบประเมินที่ออกแล้ว (${past.length})`
+    const wait = past.filter(e => !e.jobNo && !e.jobId && !e.followDate)
+    $('est-past-h').innerHTML = `📋 ใบประเมินที่ออกแล้ว (${past.length})${wait.length ? `<div style="font-size:0.8rem;font-weight:400;color:var(--warning);margin-top:2px">รอลูกค้าตอบ ${wait.length} ใบ รวม ${formatCurrency(wait.reduce((a, e) => a + (Number(e.grand) || 0), 0))}</div>` : ''}`
     $('est-past').innerHTML = past.map(e => `<div class="est-row">
         <div style="min-width:0;flex:1"><div style="font-weight:700">${escHtml(e.customer || '-')}${e.plate ? ' · ' + escHtml(e.plate) : ''}</div>
           <div style="font-size:0.75rem;color:var(--text-muted)">${formatDate(e.createdAt)} · ${escHtml(e.desc || (e.items || []).map(i => i.name).join(', ') || 'ค่าแรง')}</div></div>
         <strong style="color:var(--success)">${formatCurrency(e.grand)}</strong>
         <div style="display:flex;gap:6px;flex-wrap:nowrap">
-          ${e.jobNo ? `<span class="badge badge-success">${escHtml(e.jobNo)}</span>` : `<button class="btn btn-sm btn-primary" data-job="${escHtml(e.id)}">🔧 เปิดใบงาน</button>`}
+          ${e.jobNo ? `<span class="badge badge-success">${escHtml(e.jobNo)}</span>` : `<button class="btn btn-sm btn-primary" data-job="${escHtml(e.id)}">🔧 เปิดใบงาน</button>${e.followDate ? `<span class="badge badge-warning" style="align-self:center">ตาม ${formatDate(e.followDate)}</span>` : `<button class="btn btn-sm btn-secondary" data-later="${escHtml(e.id)}">⏰ ยังไม่ทำ</button>`}`}
           <button class="btn btn-sm btn-secondary" data-print="${escHtml(e.id)}" aria-label="พิมพ์ใบประเมิน">🖨</button>
           <button class="btn btn-sm btn-ghost" data-del="${escHtml(e.id)}" aria-label="ลบใบประเมิน">🗑</button>
         </div></div>`).join('') || '<div style="text-align:center;color:var(--text-muted);padding:16px;font-size:0.85rem">ยังไม่มีใบประเมิน</div>'
@@ -139,15 +142,16 @@ export default async function RepairEstimatePage(container) {
   $('est-save').addEventListener('click', () => save(false))
   $('est-send').addEventListener('click', () => save(true))
   $('est-past').addEventListener('click', async ev => {
-    const b = ev.target.closest('button'), id = b?.dataset.job || b?.dataset.print || b?.dataset.del, e = past.find(x => x.id === id)
+    const b = ev.target.closest('button'), id = b?.dataset.job || b?.dataset.later || b?.dataset.print || b?.dataset.del, e = past.find(x => x.id === id)
     if (!e) return
     if (b.dataset.print) return printRepairEstimate(e)
+    if (b.dataset.later) return openDeclined({ customer: e.customer, phone: e.phone, plate: e.plate, model: e.model, work: e.desc || (e.items || []).map(i => i.name).join(', '), amount: e.grand, src: 'estimate:' + e.id }, async (rid, followDate) => { await updateDocData('repair_estimates', e.id, { followDate, followId: rid }).catch(() => {}); e.followDate = followDate; drawPast() })
     if (b.dataset.job) {
       try { sessionStorage.setItem('lamom_jobcard_prefill', JSON.stringify(jobFromEstimate(e))) } catch { /* เปิดฟอร์มเปล่า */ }
       return navigate('/service/jobs')
     }
     if (!await confirmDialog({ title: 'ลบใบประเมิน', message: 'ยืนยันลบใบประเมินนี้?', confirmText: 'ลบ', danger: true })) return
-    try { await softDelete('repair_estimates', id); past = past.filter(x => x.id !== id); showToast('ลบแล้ว', 'success'); drawPast() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+    try { await softDelete('repair_estimates', id); past = past.filter(x => x.id !== id); deletedToast('repair_estimates', id, loadPast); drawPast() } catch { showToast('ลบไม่สำเร็จ', 'error') }
   })
 
   loadPast()

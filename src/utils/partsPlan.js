@@ -25,3 +25,20 @@ export function partsPlan(stock = [], jobs = [], orders = [], today = '') {
 }
 /** ประวัติปรับยอด เก็บล่าสุด 30 ครั้ง */
 export const stockLog = (p, e) => [e, ...(p.log || [])].slice(0, 30)
+
+// (v1.0.3331) นับสต็อกทีละน้อย (cycle count): ตัวที่เงินหมุนมากนับบ่อย แทนการปิดร้านนับทั้งคลัง
+// A = มูลค่าที่ใช้ 90 วันรวมกัน 80% แรก นับทุก 30 วัน · B = ถึง 95% ทุก 60 วัน · C = ที่เหลือที่ยังมีของ ทุก 180 วัน
+export const COUNT_WHY = 'นับสต็อกจริง'
+const EVERY = { A: 30, B: 60, C: 180 }
+const iso = v => typeof v?.toDate === 'function' ? v.toDate().toISOString() : String(v || '')
+export const lastCount = p => (p.log || []).filter(l => l?.why === COUNT_WHY).map(l => iso(l.at)).sort().pop() || ''
+/** rows จาก partsPlan → [{ ...p, abc, counted, over }] ที่ถึงรอบนับแล้ว ตัวสำคัญและค้างนานขึ้นก่อน */
+export function countDue(rows = [], today = '') {
+  const worth = p => num(p.used) * num(p.unitCost), total = rows.reduce((a, p) => a + worth(p), 0), abc = new Map()
+  let run = 0
+  for (const p of [...rows].sort((a, b) => worth(b) - worth(a))) { abc.set(p.id, worth(p) > 0 && run < total * 0.8 ? 'A' : worth(p) > 0 && run < total * 0.95 ? 'B' : 'C'); run += worth(p) }
+  return rows.map(p => {
+    const counted = lastCount(p), from = counted || iso(p.createdAt), days = from ? Math.floor((Date.parse(today + 'T00:00:00Z') - Date.parse(from.slice(0, 10) + 'T00:00:00Z')) / 864e5) : Infinity
+    return { ...p, abc: abc.get(p.id), counted, over: days - EVERY[abc.get(p.id)] }
+  }).filter(p => p.over >= 0 && (p.qty > 0 || p.abc !== 'C')).sort((a, b) => a.abc.localeCompare(b.abc) || (b.over > a.over ? 1 : b.over < a.over ? -1 : 0))
+}

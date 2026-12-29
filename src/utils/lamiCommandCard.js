@@ -1863,7 +1863,19 @@ export async function loadShopAsk(q, raw = q) {
     if (m.kind === 'washq') return { text: ma.washText(await listLive('wash_queue', [], 'startTime', 'desc', 500), (await import('./washPrices.js')).WASH_SERVICES, todayBangkok()), next: [], go: go('/service/wash', '🚿 เปิดคิวล้างรถ') }
     if (m.kind === 'paytype') return { text: ma.payTypeText(await listLive('bookings', f, 'createdAt', 'desc', 5000), todayBangkok().slice(0, 4)), next: ['ไฟแนนซ์เจ้าไหนอนุมัติเยอะสุด'], go: go('/crm/bookings', '📝 เปิดใบจอง') }
     if (m.kind === 'partner') return { text: ma.partnerText(await listLive('partner_commissions', f, 'date', 'desc', 1000)), next: [], go: go('/b2b/partner-commission', '🤝 เปิดค่าแนะนำพาร์ทเนอร์') }
+    if (m.kind === 'dup') return { text: ma.dupText(await (await import('./moneyLoad.js')).loadMoney(['claims', 'petty', 'approvals', 'manual']), ym), next: ['เงินที่ต้องจ่ายข้างหน้า'], go: go('/finance/monthly-close', '📅 เปิดหน้าปิดงบ') }
+    if (m.kind === 'vatcheck') {
+      const [{ getSalesData }, { vatChecks }] = await Promise.all([import('../core/db.js'), import('./taxFigures.js')])
+      const [sales, pos] = await Promise.all([getSalesData(), listLive('purchase_orders', f, 'requestDate', 'desc', 2000)])
+      return { text: ma.vatCheckText(vatChecks({ sales: sales.filter(x => x.delivered), pos }, ym), ym), next: ['ภาษีขายเดือนก่อน'], go: go('/finance/vat', '🧾 เปิดหน้าภาษีมูลค่าเพิ่ม') }
+    }
     const [{ loadMoney }, mb] = await Promise.all([import('./moneyLoad.js'), import('./moneyBook.js')]), d = await loadMoney()
+    if (m.kind === 'ahead') {
+      const [{ cashAhead }, { isOpenInvoice, invoiceLeft }, set, pr, inv] = await Promise.all([import('./cashAhead.js'), import('./cashierFlow.js'), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', f, 'date', 'desc', 1000).catch(() => [])])
+      const today = todayBangkok(), days = +(/(60|90)\s*วัน/.exec(q)?.[1] || (/เดือนหน้า/.test(q) ? 60 : 30))
+      const a = cashAhead(d, { today, days, payDay: pr?.payDay || 'last', balance: mb.balanceAt(mb.moneyRows(d), set, today), invoices: inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) })) })
+      return { text: ma.aheadText(a, days, d.missing), next: ['มีจ่ายซ้ำไหม', 'เงินเข้าเงินออกเดือนนี้เท่าไหร่'], go: go('/finance/cashflow', '💸 เปิดกระแสเงินสด') }
+    }
     if (m.kind === 'cash') {
       const [{ CASH_LABEL }, set] = await Promise.all([import('./cashForm.js'), readDoc('finance_settings', 'cash_flow').catch(() => null)]), rows = mb.moneyRows(d)
       return { text: ma.cashText({ rows, ym, balance: mb.balanceAt(rows, set, todayBangkok()), startDate: set?.startDate, missing: d.missing, label: CASH_LABEL }), next: ['กำไรเดือนนี้เท่าไหร่', 'วันนี้รับเงินเท่าไหร่'], go: go('/finance/cashflow', '💸 เปิดกระแสเงินสด') }

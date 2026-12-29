@@ -11,7 +11,7 @@ import { companyScopeFilters } from '../../core/companyScope.js'
 import { exportMultiSheet } from '../../utils/importExport.js'
 import { dueDates } from '../../utils/payrollFiling.js'
 import { escHtml } from '../../utils/escape.js'
-import { vatRows } from '../../utils/taxFigures.js'
+import { vatRows, vatChecks } from '../../utils/taxFigures.js'
 import { closedIn, serviceRevenue } from '../../utils/serviceRev.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
@@ -49,7 +49,7 @@ export default async function VatReportPage(container) {
   let allInvoicesOut = []
   let allInvoicesIn = []
   let dataSource = 'demo'
-  let missing = [], jobs = null
+  let missing = [], jobs = null, raw = { sales: [], pos: [] }
 
   async function loadData() {
     let sales = [], pos = []
@@ -59,6 +59,7 @@ export default async function VatReportPage(container) {
       listAllDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc').then(r => { pos = r }).catch(() => missing.push('ใบสั่งซื้อ')),
       listAllDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc').then(r => { jobs = r }).catch(() => { jobs = null }),
     ])
+    raw = { sales, pos }
     const vr = vatRows(sales, pos)
     const out = vr.out.map(r => ({ ...r, customer: r.who })), inp = vr.inp.map(r => ({ ...r, supplier: r.who }))
 
@@ -92,7 +93,7 @@ export default async function VatReportPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🧾 VAT Report</div>
+            <div class="page-title">🧾 ภาษีมูลค่าเพิ่ม</div>
             <div class="page-subtitle">รายงานภาษีมูลค่าเพิ่ม — ${monFull(viewMonth)}${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ' <span style="color:var(--text-muted);font-size:0.75rem">ยังไม่มีข้อมูล</span>'}</div>
           </div>
           <div class="page-actions">
@@ -111,6 +112,7 @@ export default async function VatReportPage(container) {
           ${kpi('📅 ยื่น ภ.พ.30 ภายใน', `${vatDue.paper}<div style="font-size:0.7rem;font-weight:400;color:var(--text-muted)">ออนไลน์ถึง ${vatDue.online}</div>`, 'secondary')}
         </div>
 
+        ${(c => c.length ? `<div class="card" style="padding:14px;margin-bottom:14px;--tone:var(--warning)"><b>🔎 ดูก่อนยื่น ภ.พ.30</b>${c.map(x => `<a href="${x.link}" style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.85rem;color:inherit;text-decoration:none"><span>${x.icon}</span><span style="min-width:0;overflow-wrap:anywhere">${escHtml(x.text)}<br><span style="font-size:0.75rem;color:var(--text-muted)">${escHtml(x.sub)}</span></span></a>`).join('')}</div>` : '')(vatChecks(raw, viewMonth))}
         <!-- VAT summary card -->
         <div class="card" style="padding:14px;margin-bottom:14px">
           <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">📊 สรุป VAT</div>

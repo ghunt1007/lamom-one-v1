@@ -2,6 +2,7 @@
  * Charging Station — สถานีชาร์จ EV
  * Route: /service/charging
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { timeAgo, formatDate, todayBangkok, formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -145,7 +146,7 @@ export default async function ChargingStationPage(container) {
       if (!ok) return
       try {
         await softDelete('charging_stations', c.id)
-        showToast('🗑 ลบหัวชาร์จแล้ว', 'success')
+        deletedToast('charging_stations', c.id, loadData, '🗑 ลบหัวชาร์จแล้ว')
         await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
     }))

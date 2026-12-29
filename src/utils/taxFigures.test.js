@@ -37,3 +37,18 @@ describe('v1.0.3326 ตัวเลขภาษีต่องวด', () => {
     expect(whtText([], { type: 'pnd3' }, '2026-12-29')).toContain('ยังไม่มีหนังสือรับรอง')
   })
 })
+
+describe('vatChecks ก่อนยื่น ภ.พ.30', async () => {
+  const { vatChecks } = await import('./taxFigures.js')
+  const po = (supplier, d, amount = 1070, x = {}) => ({ supplier, amount, status: 'received', cat: 'parts', requestDate: d + 'T03:00:00Z', ...x })
+  it('รถไม่มีต้นทุน ผู้ขายประจำหายไป และใบซ้ำ', () => {
+    const r = vatChecks({ sales: [{ date: '2026-12-04', salePrice: 900000, cost: 0, delivered: true }], pos: [po('ก', '2026-09-02'), po('ก', '2026-10-02'), po('ก', '2026-11-02'), po('ข', '2026-12-02'), po('ข', '2026-12-05')] }, '2026-12')
+    expect(r.map(x => x.icon)).toEqual(['🚗', '🔁', '⚠️'])
+    expect(r[1].text).toContain('ก')
+  })
+  it('ข้ามปีนับเดือนก่อนหน้าถูก และครบถ้วนไม่ขึ้นอะไร', () => {
+    const all = ['2026-10', '2026-11', '2026-12'].map(m => po('ก', m + '-02'))
+    expect(vatChecks({ pos: all }, '2027-01')).toHaveLength(1)
+    expect(vatChecks({ pos: [...all, po('ก', '2027-01-02')] }, '2027-01')).toEqual([])
+  })
+})
