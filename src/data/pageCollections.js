@@ -414,10 +414,12 @@ export const PAGE_COLLECTIONS = {
   "expense_approvals",
   "expense_claims",
   "finance_settings",
+  "invoices",
   "job_cards",
   "partner_commissions",
   "payroll_records",
   "petty_cash",
+  "settings",
   "staff"
  ],
  "/finance/invoice": [
@@ -1227,6 +1229,8 @@ export const PAGE_COLLECTIONS = {
  "/finance/bank-recon": [
   "bank_transactions",
   "bookings",
+  "cashier_payments",
+  "expense_claims",
   "invoices",
   "purchase_orders"
  ],

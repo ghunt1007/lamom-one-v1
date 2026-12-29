@@ -3,7 +3,7 @@
  * Route: /finance/petty-cash
  */
 import { toMoney } from '../../utils/money.js'
-import { formatCurrency, formatDate, timeAgo, todayBangkok, toDateStr } from '../../utils/format.js'
+import { formatCurrency, formatDate, timeAgo, todayBangkok, toDateStr, ymdBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, readDoc, setDocData, seedDemoData } from '../../core/db.js'
@@ -13,6 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
+import { okToSpend } from '../../utils/moneyGuard.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 const PC_CATS = {
@@ -192,6 +193,7 @@ export default async function PettyCashPage(container) {
           const amount = toMoney(document.getElementById('pt-amount')?.value)
           if (!desc || amount <= 0) { showToast('❗ กรอกรายการและจำนวนเงิน', 'error'); return false }
           if (amount > balance()) { showToast('❗ เงินสดย่อยไม่พอ', 'error'); return false }
+          if (!await okToSpend({ id: '', col: 'petty_cash', date: todayBangkok(), who: document.getElementById('pt-by')?.value || '', text: desc, amt: amount, cat: document.getElementById('pt-cat')?.value }, { action: 'ส่งขอเบิก' })) return false
           try {
             const newId = await createDoc('petty_cash', { type:'out', cat:document.getElementById('pt-cat')?.value||'other', amount, desc, by:document.getElementById('pt-by')?.value||'—', time:new Date().toISOString(), receipt:document.getElementById('pt-receipt')?.checked||false, status:'pending', companyId: myEffectiveCompanyId() })
             // (v1.0.1798) แจ้งการเงิน/ผู้จัดการทันที
@@ -238,6 +240,8 @@ export default async function PettyCashPage(container) {
       })
     })
     container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', async () => {
+      const ask = txns.find(x => x.id === b.dataset.id)
+      if (ask && !await okToSpend({ id: ask.id, col: 'petty_cash', date: ymdBangkok(ask.time), who: ask.by === '—' ? '' : ask.by, text: ask.desc, amt: Number(ask.amount) || 0, cat: ask.cat }, { action: 'อนุมัติ' })) return
       try {
         await updateDocData('petty_cash', b.dataset.id, { status: 'approved' })
         { const t = txns.find(x => x.id === b.dataset.id); if (t) notifyTeam(requestNotice({ what: `เบิกเงินสดย่อย ${formatCurrency(t.amount)}`, staff: t.by, status: 'approved', link: '' })).catch(() => {}) }

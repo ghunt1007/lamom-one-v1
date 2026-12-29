@@ -27,7 +27,7 @@ function input(f, v, rows) {
   return `<input class="input" ${id} type="${f.type || 'text'}" ${f.type === 'number' ? 'inputmode="decimal" min="0" step="any"' : ''} value="${val}" ${sug ? `list="rb-${f.key}-l" autocomplete="off"` : ''}>${sug ? `<datalist id="rb-${f.key}-l">${sug.map(x => `<option value="${escHtml(x)}"></option>`).join('')}</datalist>` : ''}`
 }
 
-/** cfg: { icon, addText, editText, col, fields, defaults(), formValue(r), check(row, r), toSave(row, r), extra, scoped, detail(r), more: { html, bind, read }, actions(r) → [{ label, run }],
+/** cfg: { icon, addText, editText, col, fields, defaults(), formValue(r), check(row, r), ask(row, r) → Promise<ให้บันทึกต่อไหม>, toSave(row, r), extra, scoped, detail(r), more: { html, bind, read }, actions(r) → [{ label, run }],
  *  step: true = หน้าต่างย่อยที่ไม่มีปุ่มลบ, after(r, data) หลังบันทึก, nameOf(r) หรือ card(r).title, keep(r) → เหตุผลที่ลบไม่ได้ ('' = ลบได้), afterDelete(r) } · r = null คือเพิ่มใหม่ */
 export function openRecord(cfg, r = null, { rows = [], reload } = {}) {
   const v = r ? cfg.formValue?.(r) || r : cfg.defaults?.() || {}, locked = r ? cfg.keep?.(r) || '' : '', acts = r ? cfg.actions?.(r, reload) || [] : []
@@ -49,6 +49,7 @@ export function openRecord(cfg, r = null, { rows = [], reload } = {}) {
     const btn = e.currentTarget, { row, bad } = readFields(cfg.fields, k => el.querySelector('#rb-' + k).value), more = bad || cfg.check?.(row, r) || ''
     if (more) return showToast('❗ ' + more, 'error')
     btn.disabled = true
+    if (cfg.ask && !await cfg.ask(row, r)) { btn.disabled = false; return }
     try {
       if (cfg.more?.read) Object.assign(row, await cfg.more.read(el, r, row))
       const data = cfg.toSave?.(row, r) || row
