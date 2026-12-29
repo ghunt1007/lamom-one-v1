@@ -1,6 +1,6 @@
 import { navigate } from '../../core/router.js'
 import { monthlyWithholding, withholdingWithBonus } from '../../utils/withholdingTax.js'
-import { payrollVariance, varianceWhy } from '../../utils/payrollVariance.js'
+import { payrollVariance, varianceWhy, bankFlags, bankTail } from '../../utils/payrollVariance.js'
 import { ssoEmployee, ssoMax } from '../../utils/socialSecurity.js'
 import { listDocs, listLive, createDoc, updateDocData, setDocData, seedDemoData, getCommissionData, incrementField, readDoc } from '../../core/db.js'
 import { isProgramOwner } from '../../core/hierarchy.js'
@@ -64,6 +64,7 @@ export default async function PayrollPage(container) {
   try { payDay = (await readDoc('settings', 'payroll'))?.payDay || 'last' } catch {}
   // staffId → Firestore doc id ของ payroll_records เดือนที่กำลังดูอยู่ (มีก็ต่อเมื่อเคยจ่าย/แก้ไขเดือนนี้มาก่อน)
   let payrollDocIds = {}
+  let piiMap = {} // (v1.0.3334) เลขบัญชีปัจจุบัน ไว้เทียบกับรอบที่จ่ายก่อน
   let prevRecords = [] // (v1.0.3046) payroll_records เดือนก่อน — ตรวจยอดต่างก่อนจ่าย
   // เดิมตอน staff collection ว่าง (ยังไม่มีพนักงานจริง) หน้านี้ fallback ไป DEMO_STAFF_PAY (ST001-ST005 ปลอม)
   // โดยไม่มีสัญญาณอะไรบอกผู้ใช้เลย และปุ่ม "จ่าย"/"จ่ายทั้งหมด" ยังกดได้ปกติ — จะเขียน payroll_records จริงให้
@@ -144,6 +145,8 @@ export default async function PayrollPage(container) {
     } catch {}
 
     payrollDocIds = {}
+    try { piiMap = Object.fromEntries((await listDocs('staff_pii', companyScopeFilters(), 'updatedAt', 'desc', 500)).map(d => [d.id, d])) } catch { piiMap = {} }
+    if (container.__routerGen !== myGen) return
     try {
       const [py, pm] = month.split('-').map(Number)
       const prevMonth = pm === 1 ? `${py - 1}-12` : `${py}-${String(pm - 1).padStart(2, '0')}`
@@ -178,7 +181,7 @@ export default async function PayrollPage(container) {
   // บันทึกค่าเงินเดือน/สถานะจ่ายของพนักงาน 1 คนสำหรับเดือนที่กำลังดูอยู่ลง Firestore จริง
   // คืน true/false ให้ผู้เรียกรู้ผลจริง — ไม่ swallow error แล้วแสร้งว่าสำเร็จเหมือนเดิม
   async function savePayrollRecord(s) {
-    const data = { staffId: s.id, staffName: s.name, month: selectedMonth, base: s.base, ot: s.ot, allowance: s.allowance, deduction: s.deduction, deductions: Number(s.deductions) || 0, otHours: s.otHours ?? null, leaveDays: Number(s.leaveDays) || 0, leaveNote: s.leaveNote || '', loan: Number(s.loan) || 0, loanNote: s.loanNote || '', loanItems: (s.loanItems || []).map(x => ({ id: x.id, amount: x.amount, no: x.no, of: x.of, already: !!x.already })), reimburse: Number(s.reimburse) || 0, reimburseItems: (s.reimburseItems || []).map(x => ({ id: x.id, amount: x.amount, already: !!x.already })), bonus: Number(s.bonus) || 0, bonusItems: (s.bonusItems || []).map(x => ({ id: x.id, amount: x.amount, already: !!x.already })), ssf: s.ssf, status: s.status, paidAt: s.status === 'paid' ? (s.paidAt || new Date().toISOString()) : null }
+    const data = { staffId: s.id, staffName: s.name, month: selectedMonth, base: s.base, ot: s.ot, allowance: s.allowance, deduction: s.deduction, deductions: Number(s.deductions) || 0, otHours: s.otHours ?? null, leaveDays: Number(s.leaveDays) || 0, leaveNote: s.leaveNote || '', loan: Number(s.loan) || 0, loanNote: s.loanNote || '', loanItems: (s.loanItems || []).map(x => ({ id: x.id, amount: x.amount, no: x.no, of: x.of, already: !!x.already })), reimburse: Number(s.reimburse) || 0, reimburseItems: (s.reimburseItems || []).map(x => ({ id: x.id, amount: x.amount, already: !!x.already })), bonus: Number(s.bonus) || 0, bonusItems: (s.bonusItems || []).map(x => ({ id: x.id, amount: x.amount, already: !!x.already })), ssf: s.ssf, ...(s.status === 'paid' && bankTail(piiMap[s.id]?.bankAccount) ? { bankTail: bankTail(piiMap[s.id].bankAccount) } : {}), status: s.status, paidAt: s.status === 'paid' ? (s.paidAt || new Date().toISOString()) : null }
     try {
       if (payrollDocIds[s.id]) await updateDocData('payroll_records', payrollDocIds[s.id], data)
       else payrollDocIds[s.id] = await createDoc('payroll_records', data)
@@ -201,6 +204,7 @@ export default async function PayrollPage(container) {
   }
 
   // (v1.0.3002) แถวที่บันทึกไว้แล้วแต่ยังไม่จ่าย และ OT/วันลาเปลี่ยนไปหลังบันทึก (อนุมัติ OT/ใบลาเพิ่มทีหลัง)
+  const bankBad = () => bankFlags(staffList, prevRecords, piiMap)
   function variance() { return payrollVariance(staffList, prevRecords, netPay) }
   function autoStale() {
     if (unread.length) return [] // (v1.0.3322) อ่าน OT/เงินกู้ไม่ได้ → ห้ามชวนดึงยอดใหม่ ไม่งั้น OT ที่ผู้จัดการบันทึกไว้จะถูกล้างเป็น 0
@@ -292,6 +296,7 @@ export default async function PayrollPage(container) {
         ${(z => !usingDemoStaff && z.length ? `<div class="card" id="pay-nosal-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--warning) 45%,transparent)">
           <span style="flex:1;min-width:200px;font-size:0.85rem">💼 ${z.length} คนยังไม่มีเงินเดือนในระบบ (${z.slice(0, 3).map(x => escHtml(x.name)).join(', ')}${z.length > 3 ? ' …' : ''}) — กด ✏️ ใส่รายคน หรือกรอกทีเดียวทุกคนที่หน้าพนักงาน › 📥 กรอกจาก Excel</span>
           <button class="btn btn-sm btn-secondary" id="pay-nosal-go">ไปหน้าพนักงาน</button></div>` : '')(staffList.filter(x => x.status !== 'paid' && !(Number(x.base) > 0)))}
+        ${(b => !usingDemoStaff && b.length ? `<div class="card" id="pay-bank-banner" style="padding:10px 14px;margin-bottom:12px;font-size:0.85rem;border:1px solid color-mix(in srgb,var(--danger) 45%,transparent)">🏦 <b>ถามเจ้าตัวก่อนโอน ${b.length} คน</b>${b.slice(0, 5).map(x => `<div style="margin-top:4px;overflow-wrap:anywhere">${escHtml(x.name)} ${escHtml(x.why)}</div>`).join('')}${b.length > 5 ? `<div style="margin-top:4px">อีก ${b.length - 5} คน</div>` : ''}</div>` : '')(bankBad())}
         ${!usingDemoStaff && variance().length ? `<div class="card" id="pay-var-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--info, var(--primary)) 45%,transparent)">
           <span style="flex:1;min-width:200px;font-size:0.85rem">🔍 ตรวจก่อนจ่าย: ${variance().length} คนยอดสุทธิต่างจากเดือนก่อนเกิน 20% (${variance().map(v => escHtml(v.name)).slice(0, 3).join(', ')}${variance().length > 3 ? ' …' : ''})</span>
           <button class="btn btn-sm btn-secondary" id="pay-var-open">ดูว่าต่างเพราะอะไร</button></div>` : ''}
@@ -388,7 +393,7 @@ export default async function PayrollPage(container) {
       if (neg.length) showToast(`⚠️ ข้าม ${neg.length} คนที่ยอดสุทธิติดลบ (${neg.map(s => s.name).join(', ')}) — กด ✏️ แก้ยอดก่อน`, 'warning')
       if (!pending.length) { if (!neg.length) showToast('จ่ายครบแล้ว', 'success'); return }
       if (!await okIncomplete(pending)) return
-      if (!await confirmDialog({ title: 'จ่ายเงินเดือน', message: `ยืนยันจ่ายเงินเดือน ${pending.length} คน รวม ${formatCurrency(pending.reduce((a,s)=>a+netPay(s),0))}?${(v => v.length ? `<br><br>🔍 ${v.length} คนยอดต่างจากเดือนก่อนเกิน 20%: ${v.slice(0, 3).map(x => `${escHtml(x.name)} (${x.diff > 0 ? '+' : '−'}${formatCurrency(Math.abs(x.diff))})`).join(', ')}${v.length > 3 ? ' …' : ''} — ตรวจแล้วใช่ไหม` : '')(variance())}${taxMissing().length ? `<br>🧾 ${taxMissing().length} คนถึงเกณฑ์ภาษีแต่ยังไม่หัก ณ ที่จ่าย` : ''}`, confirmText: 'ยืนยัน' })) return
+      if (!await confirmDialog({ title: 'จ่ายเงินเดือน', message: `ยืนยันจ่ายเงินเดือน ${pending.length} คน รวม ${formatCurrency(pending.reduce((a,s)=>a+netPay(s),0))}?${(v => v.length ? `<br><br>🔍 ${v.length} คนยอดต่างจากเดือนก่อนเกิน 20%: ${v.slice(0, 3).map(x => `${escHtml(x.name)} (${x.diff > 0 ? '+' : '−'}${formatCurrency(Math.abs(x.diff))})`).join(', ')}${v.length > 3 ? ' …' : ''} — ตรวจแล้วใช่ไหม` : '')(variance())}${(b => b.length ? `<br><br>🏦 ถามเจ้าตัวก่อนโอน: ${b.slice(0, 3).map(x => `${escHtml(x.name)} (${escHtml(x.why)})`).join(', ')}${b.length > 3 ? ' …' : ''}` : '')(bankBad())}${taxMissing().length ? `<br>🧾 ${taxMissing().length} คนถึงเกณฑ์ภาษีแต่ยังไม่หัก ณ ที่จ่าย` : ''}`, confirmText: 'ยืนยัน' })) return
       // เดิมไม่ disable ปุ่มระหว่างรอบันทึก กดซ้ำเร็วๆหลังยืนยันจะยิง Promise.all 2 ชุดซ้อนกัน สร้างรายการ
       // จ่ายเงินเดือนซ้ำให้พนักงานคนเดียวกันได้
       btn.disabled = true
@@ -408,6 +413,8 @@ export default async function PayrollPage(container) {
         const s = staffList.find(x => x.id === btn.dataset.id)
         if (!s || s.status === 'paid') return
         if (netPay(s) < 0) { showToast(`⚠️ ยอดสุทธิของ ${s.name} ติดลบ (หักมากกว่าเงินได้) — กด ✏️ ใส่เงินเดือนหรือลดยอดหักก่อนจ่าย`, 'warning'); return }
+        const odd = bankBad().find(x => x.id === s.id)
+        if (odd && !await confirmDialog({ title: '🏦 ถามเจ้าตัวก่อนโอน', message: `${escHtml(odd.name)} ${escHtml(odd.why)}<br>โทรถามเจ้าตัวให้แน่ใจก่อนจ่าย`, confirmText: 'ถามแล้ว จ่ายต่อ', cancelText: 'ยังไม่จ่าย' })) return
         if (!await okIncomplete([s])) return
         // เดิมไม่ disable ปุ่มระหว่างรอบันทึก กดซ้ำเร็วๆก่อนสถานะอัปเดตจะสร้างรายการจ่ายซ้ำ
         btn.disabled = true

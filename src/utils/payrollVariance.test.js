@@ -26,3 +26,12 @@ describe('payrollVariance', () => {
     expect(varianceWhy(v[0])).toBe('หักวันลา/อื่นๆ −3,000 · หักเงินกู้ −2,000 · OT −1,000')
   })
 })
+
+it('bankFlags: เปลี่ยนเลขบัญชี ใช้ซ้ำกัน และไม่เดาเมื่อไม่มีของเดิม', async () => {
+  const { bankFlags } = await import('./payrollVariance.js')
+  const rows = [{ id: '1', name: 'ก' }, { id: '2', name: 'ข' }, { id: '3', name: 'ค' }, { id: '4', name: 'ง' }, { id: '5', name: 'จ', status: 'paid' }]
+  const pii = { 1: { bankAccount: '123-4-56789-0' }, 2: { bankAccount: '555-5-55555-5' }, 3: { bankAccount: '5555555555' }, 4: { bankAccount: '999-9-99999-1' } }
+  const prev = [{ staffId: '1', status: 'paid', bankTail: '1111' }, { staffId: '4', status: 'paid' }]
+  expect(bankFlags(rows, prev, pii).map(x => x.why)).toEqual(['เลขบัญชีเปลี่ยนจากลงท้าย 1111 เป็น 7890', 'เลขบัญชีเดียวกับ ค', 'เลขบัญชีเดียวกับ ข'])
+  expect(bankFlags(rows, [{ staffId: '1', status: 'paid', bankTail: '7890' }], { 1: pii[1] })).toEqual([])
+})

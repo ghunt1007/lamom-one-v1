@@ -1871,9 +1871,9 @@ export async function loadShopAsk(q, raw = q) {
     }
     const [{ loadMoney }, mb] = await Promise.all([import('./moneyLoad.js'), import('./moneyBook.js')]), d = await loadMoney()
     if (m.kind === 'ahead') {
-      const [{ cashAhead }, { isOpenInvoice, invoiceLeft }, set, pr, inv] = await Promise.all([import('./cashAhead.js'), import('./cashierFlow.js'), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', f, 'date', 'desc', 1000).catch(() => [])])
+      const [{ payables }, po, { cashAhead }, { isOpenInvoice, invoiceLeft }, set, pr, inv] = await Promise.all([import('./payables.js'), listLive('purchase_orders', f, 'requestDate', 'desc', 1000).catch(() => []), import('./cashAhead.js'), import('./cashierFlow.js'), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', f, 'date', 'desc', 1000).catch(() => [])])
       const today = todayBangkok(), days = +(/(60|90)\s*วัน/.exec(q)?.[1] || (/เดือนหน้า/.test(q) ? 60 : 30))
-      const a = cashAhead(d, { today, days, payDay: pr?.payDay || 'last', balance: mb.balanceAt(mb.moneyRows(d), set, today), invoices: inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) })) })
+      const a = cashAhead(d, { today, days, payDay: pr?.payDay || 'last', balance: mb.balanceAt(mb.moneyRows(d), set, today), invoices: inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) })), bills: payables(po, today).rows })
       return { text: ma.aheadText(a, days, d.missing), next: ['มีจ่ายซ้ำไหม', 'เงินเข้าเงินออกเดือนนี้เท่าไหร่'], go: go('/finance/cashflow', '💸 เปิดกระแสเงินสด') }
     }
     if (m.kind === 'cash') {

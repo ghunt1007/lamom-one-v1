@@ -25,3 +25,21 @@ export function payrollVariance(rows = [], prev = [], netOf, { pct = 0.2, min = 
 }
 
 export const varianceWhy = v => v.why.map(x => `${x.label} ${x.d > 0 ? '+' : '−'}${Math.abs(Math.round(x.d)).toLocaleString('en-US')}`).join(' · ') || 'ไม่มีรายการไหนเปลี่ยนชัด'
+
+// (v1.0.3334) เลขบัญชีเปลี่ยนตั้งแต่จ่ายรอบก่อน หรือสองคนใช้บัญชีเดียวกัน = ต้องถามเจ้าตัวก่อนโอน (กลโกงเงินเดือนที่พบบ่อย)
+// รอบที่จ่ายเก็บแค่ 4 ตัวท้ายไว้เทียบ ไม่เก็บเลขเต็มซ้ำอีกที่
+const digits = v => String(v || '').replace(/\D/g, '')
+export const bankTail = v => digits(v).slice(-4)
+/** rows = แถวเดือนนี้ · prev = payroll_records เดือนก่อน · pii = { staffId: { bankAccount } } → [{ id, name, why }] */
+export function bankFlags(rows = [], prev = [], pii = {}) {
+  const last = {}, by = {}, out = []
+  for (const r of prev || []) if (r && !r.deleted && r.status === 'paid' && r.bankTail) last[r.staffId] = r.bankTail
+  for (const s of rows) { const k = digits(pii[s.id]?.bankAccount); if (k.length >= 8) (by[k] ||= []).push(s) }
+  for (const s of rows) {
+    if (s.status === 'paid') continue
+    const full = digits(pii[s.id]?.bankAccount), now = full.slice(-4), twin = (by[full] || []).find(x => x.id !== s.id)
+    if (twin) out.push({ id: s.id, name: s.name, why: `เลขบัญชีเดียวกับ ${twin.name}` })
+    else if (now && last[s.id] && last[s.id] !== now) out.push({ id: s.id, name: s.name, why: `เลขบัญชีเปลี่ยนจากลงท้าย ${last[s.id]} เป็น ${now}` })
+  }
+  return out
+}
