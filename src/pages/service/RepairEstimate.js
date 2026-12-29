@@ -21,6 +21,7 @@ import { estShareUrl, estBadge, estMessage, estCanReply } from '../../utils/esti
 import { copyText } from '../../utils/copyText.js'
 import { myName } from '../../utils/myName.js'
 import { openDeclined } from '../../utils/declinedWork.js'
+import { canOfferTrade, offerTrade } from '../../utils/repairTrade.js'
 import { deletedToast } from '../../utils/undoDelete.js'
 import { loadLaborRate, askLaborRate } from '../../utils/laborRate.js'
 
@@ -100,7 +101,7 @@ export default async function RepairEstimatePage(container) {
           <div style="font-size:0.75rem;color:var(--text-muted)">${formatDate(e.createdAt)} · ${escHtml(e.desc || (e.items || []).map(i => i.name).join(', ') || 'ค่าแรง')}</div></div>
         <strong style="color:var(--success)">${formatCurrency(e.grand)}</strong>
         <div style="display:flex;gap:6px;flex-wrap:nowrap">
-          ${e.jobNo ? `<span class="badge badge-success">${escHtml(e.jobNo)}</span>` : `${(b => b ? `<span class="badge badge-${b[1]}" style="align-self:center">${b[0]}</span>` : '')(estBadge(e))}<button class="btn btn-sm btn-primary" data-job="${escHtml(e.id)}">🔧 เปิดใบงาน</button>${e.followDate ? `<span class="badge badge-warning" style="align-self:center">ตาม ${formatDate(e.followDate)}</span>` : `<button class="btn btn-sm btn-secondary" data-later="${escHtml(e.id)}">⏰ ยังไม่ทำ</button>`}`}
+          ${e.jobNo ? `<span class="badge badge-success">${escHtml(e.jobNo)}</span>` : `${(b => b ? `<span class="badge badge-${b[1]}" style="align-self:center">${b[0]}</span>` : '')(estBadge(e))}<button class="btn btn-sm btn-primary" data-job="${escHtml(e.id)}">🔧 เปิดใบงาน</button>${e.followDate ? `<span class="badge badge-warning" style="align-self:center">ตาม ${formatDate(e.followDate)}</span>` : `<button class="btn btn-sm btn-secondary" data-later="${escHtml(e.id)}">⏰ ยังไม่ทำ</button>`}${canOfferTrade(e) ? `<button class="btn btn-sm btn-secondary" data-trade="${escHtml(e.id)}">🚗 ชวนเทิร์น</button>` : e.tradeId ? '<span class="badge badge-info" style="align-self:center">ส่งเซลส์แล้ว</span>' : ''}`}
           ${estCanReply(e) ? `<button class="btn btn-sm btn-secondary" data-link="${escHtml(e.id)}" title="คัดลอกลิงก์ให้ลูกค้ากดตอบ">🔗 ลิงก์</button>` : ''}
           ${e.jobNo || e.jobId ? '' : `<button class="btn btn-sm btn-secondary" data-edit="${escHtml(e.id)}" aria-label="แก้ไขใบประเมิน">✏️</button>`}
           <button class="btn btn-sm btn-secondary" data-print="${escHtml(e.id)}" aria-label="พิมพ์ใบประเมิน">🖨</button>
@@ -166,9 +167,14 @@ export default async function RepairEstimatePage(container) {
   $('est-save').addEventListener('click', () => save(false))
   $('est-send').addEventListener('click', () => save(true))
   $('est-past').addEventListener('click', async ev => {
-    const b = ev.target.closest('button'), id = b?.dataset.job || b?.dataset.link || b?.dataset.later || b?.dataset.edit || b?.dataset.print || b?.dataset.del, e = past.find(x => x.id === id)
+    const b = ev.target.closest('button'), id = b?.dataset.job || b?.dataset.link || b?.dataset.later || b?.dataset.trade || b?.dataset.edit || b?.dataset.print || b?.dataset.del, e = past.find(x => x.id === id)
     if (!e) return
     if (b.dataset.edit) return startEdit(e)
+    if (b.dataset.trade) {
+      b.disabled = true
+      try { const r = await offerTrade(e); e.tradeId = r.id; showToast(`🚗 ส่งให้${r.seller ? ` ${r.seller}` : 'ผู้จัดการ'}แล้ว อยู่ในหน้ารถเทิร์น`, 'success'); drawPast() } catch { b.disabled = false; showToast('ส่งไม่สำเร็จ', 'error') }
+      return
+    }
     if (b.dataset.print) return printRepairEstimate(e)
     if (b.dataset.link) {
       // (v1.0.3332) ลูกค้าดูรายการและกด "ซ่อมเลย" ในมือถือได้ พนักงานรู้ทันที

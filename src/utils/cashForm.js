@@ -4,7 +4,7 @@ import { okToSpend } from './moneyGuard.js'
 import { SPREAD_CATS } from './opex.js'
 
 export const CASH_INCOME = { vehicle_sale: '🚗 ขายรถ', service: '🔧 งานซ่อม', parts: '🔩 อะไหล่', insurance: '🛡 ประกัน', finance_comm: '💳 ค่าคอมไฟแนนซ์', other_income: '💰 รายรับอื่น' }
-export const CASH_EXPENSE = { cogs: '📦 ต้นทุนรถ', salary: '👤 เงินเดือน', rent: '🏢 ค่าเช่า', marketing: '📣 การตลาด', parts_purch: '🔩 ซื้ออะไหล่', utilities: '💡 ค่าน้ำค่าไฟ', staff_loan: '💸 ให้พนักงานเบิก', tax: '🏛 นำส่งภาษี', other_exp: '📋 รายจ่ายอื่น' }
+export const CASH_EXPENSE = { cogs: '📦 ต้นทุนรถ', salary: '👤 เงินเดือน', rent: '🏢 ค่าเช่า', marketing: '📣 การตลาด', parts_purch: '🔩 ซื้ออะไหล่', utilities: '💡 ค่าน้ำค่าไฟ', staff_loan: '💸 ให้พนักงานเบิก', asset: '🏢 ซื้อสินทรัพย์', tax: '🏛 นำส่งภาษี', other_exp: '📋 รายจ่ายอื่น' }
 export const CASH_LABEL = { ...CASH_INCOME, ...CASH_EXPENSE, staff_back: '💸 หักคืนเงินกู้พนักงาน', vendor_back: '↩ ผู้ขายโอนคืน' }
 
 export const CASH_FORM = {

@@ -9,6 +9,9 @@ import { listLive, updateDocData, incrementField } from '../../core/db.js'
 import { showToast } from '../../core/store.js'
 import { todayBangkok, daysFromToday, dmy, formatCurrency } from '../../utils/format.js'
 import { escHtml } from '../../utils/escape.js'
+import { partsBill } from '../../utils/payables.js'
+import { returnCredit } from '../../utils/vendorCredit.js'
+import { myName } from '../../utils/myName.js'
 
 const COL = 'parts_rma', REASONS = ['ชิ้นส่วนชำรุด', 'ผิดรุ่น', 'แตกระหว่างขนส่ง', 'ของไม่ครบ', 'สั่งเกิน']
 const ST = { pending: ['รออนุมัติ', 'warning'], approved: ['รอส่งคืน', 'primary'], shipped: ['รอผู้ขายคืนเงินหรือเปลี่ยน', 'warning'], settled: ['จบแล้ว', 'success'], rejected: ['ไม่อนุมัติ', 'danger'] }
@@ -16,8 +19,17 @@ let stock = []
 const partOf = r => matchPart({ partId: r.partId, partNo: r.partNo, name: r.partName }, stock)
 const SETTLE = {
   icon: '✅', editText: 'ผู้ขายจัดการให้แล้ว', col: COL, step: true, nameOf: r => r.partName,
-  fields: [{ key: 'settledAs', label: 'ได้อะไรกลับมา', type: 'select', required: true, options: { credit: 'คืนเงินหรือหักจากบิลหน้า', replace: 'เปลี่ยนของใหม่ให้' } }, { key: 'settledAmount', label: 'ยอดที่ได้คืน (บาท)', type: 'number' }, { key: 'settledDate', label: 'วันที่', type: 'date', required: true }],
-  formValue: r => ({ settledAs: r.settledAs || 'credit', settledAmount: r.settledAmount ?? r.cost, settledDate: r.settledDate || todayBangkok() }), toSave: row => ({ ...row, settledAmount: row.settledAs === 'credit' ? row.settledAmount || 0 : 0, status: 'settled' }),
+  fields: [{ key: 'settledAs', label: 'ได้อะไรกลับมา', type: 'select', required: true, options: { credit: 'คืนเงินหรือหักจากบิลหน้า', replace: 'เปลี่ยนของใหม่ให้' } }, { key: 'settledAmount', label: 'ยอดที่ได้คืน (บาท)', type: 'number' }, { key: 'settledDate', label: 'วันที่', type: 'date', required: true }, { key: 'settledNo', label: 'เลขที่ใบลดหนี้ ถ้ามี' }],
+  formValue: r => ({ settledAs: r.settledAs || 'credit', settledAmount: r.settledAmount ?? r.cost, settledDate: r.settledDate || todayBangkok(), settledNo: r.settledNo || '' }), toSave: row => ({ ...row, settledAmount: row.settledAs === 'credit' ? row.settledAmount || 0 : 0, status: 'settled' }),
+  // (v1.0.3394) เงินที่ได้คืนกลายเป็นใบลดหนี้ หักให้ตอนจ่ายบิลผู้ขายรายนี้ เดิมต้องจำไปหักเอง
+  after: async (r, d) => {
+    try {
+      const orders = (await listLive('parts_orders', [], 'createdDate', 'desc', 1000)).map(partsBill), { writes, note } = returnCredit({ ...r, ...d }, orders, myName())
+      for (const w of writes) await updateDocData('parts_orders', w.po.id, { credits: w.credits })
+      if (note) showToast(`ℹ️ ${note}`, 'info', 8000)
+      else if (d.settledAs === 'credit' && writes.length) showToast(`➖ จะหัก ${formatCurrency(d.settledAmount)} ตอนจ่ายบิล ${d.supplier || r.supplier}`, 'success', 6000)
+    } catch { showToast('⚠️ บันทึกผลแล้ว แต่ลงใบลดหนี้ไม่สำเร็จ ลงเองที่ใบสั่งอะไหล่', 'warning', 8000) }
+  },
 }
 // ส่งคืนแล้วหักออกจากคลังครั้งเดียว (stockCut กันกดซ้ำแล้วหักสองรอบ)
 const ship = (r, part, reload) => ({ label: part ? `📦 ส่งคืนแล้ว หักคลัง ${r.qty} ชิ้น` : '📦 ส่งคืนแล้ว', run: async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { creditPlan, creditProblem, creditRows, openCredits, paidNet } from './vendorCredit.js'
+import { creditPlan, creditProblem, creditRows, openCredits, paidNet, returnCredit } from './vendorCredit.js'
 import { payables } from './payables.js'
 import { checkStatement } from './vendorStatement.js'
 import { vatRows, pp30Figures } from './taxFigures.js'
@@ -44,5 +44,17 @@ describe('ใบลดหนี้จากผู้ขาย', () => {
     expect(openBalances({ orders: o }, '2026-12-31').sums['เจ้าหนี้ผู้ขาย'] || 0).toBe(0)
     const { docs } = journalOf({}, { ym: '2026-12', today: '2026-12-29', pos: o }), sum = acc => docs.flatMap(d => d.lines).filter(l => l.acc === acc).reduce((a, l) => a + l.dr - l.cr, 0)
     expect([sum('ap'), sum('bank'), sum('goods'), sum('vatin')].map(x => Math.round(x * 100) / 100)).toEqual([0, -963, 900, 63])
+  })
+  it('คืนอะไหล่ได้เงินคืน ลงใบลดหนี้ในบิลที่มีของชิ้นนั้น แก้ยอดได้ ไม่ซ้ำ', () => {
+    const o = [bill('N', 5000, { billDate: '2026-12-05', items: [{ name: 'ยาง' }] }), bill('A', 1070, { items: [{ name: 'ผ้าเบรก หน้า' }] })]
+    const r = { id: 'r1', partName: 'ผ้าเบรกหน้า', supplier: 'ก', settledAs: 'credit', settledAmount: 214, settledDate: '2026-12-20', settledNo: 'CN7' }
+    const [w] = returnCredit(r, o).writes
+    expect([w.po.id, w.credits[0].amt, w.credits[0].vat]).toEqual(['A', 214, true])
+    o[1] = { ...o[1], credits: w.credits }
+    expect(returnCredit({ ...r, settledAmount: 100 }, o).writes[0].credits.map(c => c.amt)).toEqual([100])
+    expect(returnCredit({ ...r, settledAs: 'replace', settledAmount: 0 }, o).writes[0].credits).toEqual([])
+    o[1] = { ...o[1], paidDate: '2026-12-21', paidCredits: ['rma-r1'] }
+    expect(returnCredit({ ...r, settledAmount: 100 }, o)).toMatchObject({ writes: [], note: expect.stringMatching('ใช้ไปแล้ว') })
+    expect(returnCredit(r, []).note).toMatch('ยังไม่มีบิล')
   })
 })
