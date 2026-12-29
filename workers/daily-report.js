@@ -76,6 +76,7 @@ import { saveReportStatus } from './reportStatus.js'
 import { lineUnknownReply } from './lineSuggest.js'
 import { clashWho } from '../src/utils/tradeInOwner.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
+import { planAsk } from '../src/utils/planAsk.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
 import { unlostPatch, REVIVED_LINE } from '../src/utils/reviveCustomer.js'
@@ -2756,6 +2757,8 @@ export function parseLineCommand(text) {
   // (v1.0.3208) "ของแต่งขายได้เท่าไหร่เดือนนี้" (เคยเป็นยอดของเซลส์ชื่อ "ของแต่ง") · "อัตราลูกค้ามาโชว์รูมแล้วจอง"
   if (typeof text === 'string' && text.length <= 60 && !/\n/.test(text.trim())) { const t = text.trim(); const o = /ของแต่ง|อุปกรณ์|ประกัน|^อัตรา|วัน\s*ไหน|ช่วง\s*(?:ไหน|เวลา)|กี่โมง|รุ่น.*(?:ถอน|ยกเลิก)|(?:ถอน|ยกเลิก).*รุ่น/.test(t) ? parseOpsSpec(normalizeQuery(t)) : null
     if (o && (['addonsales', 'closerate', 'peak'].includes(o.kind) || (o.kind === 'withdrawn' && o.byModel))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
+  // (v1.0.3315) เช็กระยะตามรุ่น แผนงาน รถที่ยังไม่มีรูป ฯลฯ — ถามแบบเดียวกับใน LAMI
+  if (typeof text === 'string' && !/\n/.test(text.trim())) { const p = planAsk(text.trim()); if (p) { const { kind, who, ...spec } = p; return { type: 'ops', kind: 'pa_' + kind, spec: { ...spec, ...(who ? { nm: who } : {}) }, q: text.trim() } } }
   let r = parseLineCommandRaw(thaiMonthDates(text).replace(/^(\s*ขอ\s*ลา[^\n]*?)วันที่\s*(?=\d)/, '$1')) // (v1.0.3190) "28 ธ.ค." → "28/12" · "ขอลากิจ วันที่ 5 ม.ค."
   // (v1.0.3214) "ลูกค้าที่บอกว่าแพง" เคยเป็นคำสั่งจดโน้ตให้ลูกค้าชื่อ "ลูกค้าที่…" · "ลูกค้าที่ปิดไม่ได้เพราะไฟแนนซ์" เคยหาลูกค้าชื่อนั้น → ถามรายการแทน
   if ((!r || ['note', 'find', 'none'].includes(r.type)) && typeof text === 'string' && /^\s*ลูกค้า\s*(?:ที่|คนที่|คนไหน)/.test(text) && !/\n/.test(text.trim())) { const o = parseOpsSpec(normalizeQuery(text.trim())); if (o && LINE_OPS[o.kind]) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: text.trim() } } }

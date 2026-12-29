@@ -26,6 +26,7 @@ globalThis.__FIX = {
   suppliers: [{ id: 'su1', name: 'บริษัท สยามอะไหล่ยนต์ จำกัด', category: 'parts', contact: 'คุณนก', phone: '0812345678', paymentTerms: 30, status: 'active' }],
   vendors: [{ id: 've1', name: 'สยามอะไหล่ยนต์', category: 'อะไหล่', contact: 'คุณนก 081-234-5678', payTerms: '30 วัน', status: 'active' }, { id: 've2', name: 'ร้านน้ำมันเครื่องทดสอบ', category: 'น้ำมัน/สารหล่อลื่น', contact: '-', status: 'active' }],
   petty_cash: [{ id: 'pc1', type: 'out', cat: 'supplies', amount: 350, desc: 'กระดาษ A4', by: 'กมล', time: ago(1), receipt: true, status: 'pending' }, { id: 'pc2', type: 'out', cat: 'refresh', amount: 480, desc: 'น้ำดื่มรับแขก', by: 'สมชาย', time: ago(2), receipt: false, status: 'approved' }],
+  vehicle_orders: [{ id: 'vo1', orderNo: 'ORD-2026-A1', brand: 'DEEPAL', model: 'S07', variant: 'Max', color: 'ขาว', qty: 3, unitCost: 900000, supplier: 'บริษัทแม่', status: 'shipped', expectedDate: d(2).slice(0, 10), createdAt: ago(20) }],
   purchase_orders: [{ id: 'po1', title: 'ฟิล์มกรองแสง 10 ม้วน', cat: 'supplies', supplier: 'ร้านฟิล์มดี', amount: 42000, status: 'pending', requestDate: ago(1), expectedDate: d(7) }],
   customer_notes: [{ id: 'cn1', customerId: 'cu5', customer: 'มาลี ใจงาม', type: 'call', text: 'ขอดูรถสีเทาวันเสาร์', staff: 'สมชาย', time: ago(1), pinned: true }],
   wash_queue: [{ id: 'wq1', plate: '1กข 1234', model: 'DEEPAL S05', customer: 'มาลี', service: 'basic', status: 'waiting', isFree: false, price: 200 }],

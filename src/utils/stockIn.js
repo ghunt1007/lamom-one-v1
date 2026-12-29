@@ -13,7 +13,8 @@ export async function receiveToStock({ createDoc, updateDocData }, v, { stock = 
   const id = await createDoc('vehicles', {
     brand: v.brand || '', model: v.model || '', variant: v.variant || '', color: v.color || '', vin: v.vin || '', year: v.year || '',
     price: 0, cost: v.cost || 0, status: 'available', mileage: 0, location: v.branch || '', arrivedAt: v.arrivedDate || today,
-    notes: `รับเข้าจากหน้ารับรถเข้าสต็อก${v.supplier ? ' (' + v.supplier + ')' : ''}`, companyId: v.companyId || companyId,
+    ...(v.orderId ? { orderId: v.orderId } : {}), ...(v.orderDate ? { orderDate: v.orderDate } : {}),
+    notes: v.notes || `รับเข้าจากหน้ารับรถเข้าสต็อก${v.supplier ? ' (' + v.supplier + ')' : ''}`, companyId: v.companyId || companyId,
   })
   return { id, merged: false }
 }
