@@ -18,12 +18,12 @@ export const PREP_STEPS = [
   { f: 'salesKit', label: 'ชุดขาย', yn: true, due: 1 },
   { f: 'checklistDone', label: 'เช็ครายการ', yn: true, due: 0 },
 ]
-// ขั้นหลังส่งมอบ (งานทะเบียน/ระบบ) · dueAfter = ควรเสร็จภายในกี่วันหลังส่งมอบ (v1.0.1570; ป้ายขาว 45 วัน = PLATE_LATE_DAYS)
+// ขั้นหลังส่งมอบ (งานทะเบียน/ระบบ) · dueAfter = ควรเสร็จภายในกี่วันหลังส่งมอบ (v1.0.1570; ป้ายขาว 30 วัน = PLATE_LATE_DAYS)
 export const AFTER_STEPS = [
   { f: 'chargerGiven', label: 'ให้สายชาร์จ', yn: true, dueAfter: 0 },
   { f: 'dmsDelivered', label: 'ส่งมอบใน DMS', yn: true, dueAfter: 2 },
   { f: 'registration', label: 'จดทะเบียน', dueAfter: 30 },
-  { f: 'whitePlate', label: 'ป้ายขาว', dueAfter: 45 },
+  { f: 'whitePlate', label: 'ป้ายขาว', dueAfter: 30 },
   { f: 'customerNotified', label: 'แจ้งลูกค้ารับป้าย', yn: true },
   { f: 'whitePlateReceived', label: 'ลูกค้ารับป้ายขาว', yn: true },
 ]

@@ -62,7 +62,7 @@ export function buildInsights({ bookings = [], customers = [], followups = [], v
     recommendation: 'เสนอคันที่ค้างนานให้ลูกค้าที่สนใจรุ่นนั้นก่อน หรือจัดโปรเร่งขาย — ลดดอกเบี้ย floor plan',
     link: { path: '/dms/stock', label: '🚙 เปิดหน้าสต็อก' } })
 
-  // 5) ป้ายแดงเกิน 45 วัน
+  // 5) ป้ายแดงเกิน 30 วัน
   const plateLate = plateRows(bks, { today }).filter(r => r.late)
   if (plateLate.length) add('platelate', { cat: 'ops', priority: 'medium', n: plateLate.length,
     title: `รับรถแล้วเกิน ${PLATE_LATE_DAYS} วันแต่ยังไม่มีป้ายขาว ${plateLate.length} คัน`,
