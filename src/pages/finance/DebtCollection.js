@@ -7,6 +7,9 @@ import { formatCurrency, formatDate, todayBangkok, addDaysBangkok } from '../../
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { createDoc, updateDocData } from '../../core/db.js'
+import { navigate } from '../../core/router.js'
+import { brokenPromises } from '../../utils/owedToUs.js'
+import { loadOwed } from '../../utils/owedLoad.js'
 import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -23,11 +26,24 @@ const grid = inner => `<div style="display:grid;grid-template-columns:repeat(aut
 export default async function DebtCollectionPage(container) {
   const myGen = container.__routerGen
   const today = todayBangkok()
-  let rows = [], filter = 'open', q = '', failed = false
+  let rows = [], filter = 'open', q = '', failed = false, other = { rows: [], total: 0, missing: [] }
 
   async function load() {
     try { rows = await loadDebts(); failed = false } catch { rows = []; failed = true }
     if (container.__routerGen === myGen) render()
+  }
+  // (v1.0.3355) เงินก้อนอื่นที่ยังไม่เข้าร้าน ดูรวมที่นี่ ไปจัดการที่หน้าของเรื่องนั้น
+  async function loadOther() {
+    if (!['owner', 'admin', 'manager', 'finance'].includes(getState('role') || getState('user')?.role)) return
+    other = await loadOwed()
+    if (container.__routerGen === myGen) paintOther()
+  }
+  function paintOther() {
+    const box = container.querySelector('#debt-other')
+    if (!box) return
+    box.innerHTML = !other.rows.length ? '' : `<div class="card" style="padding:14px 16px;margin-bottom:16px"><div style="font-weight:800">💰 เงินอื่นที่ยังไม่เข้าร้าน ${formatCurrency(other.total)}</div>
+      ${other.rows.map(r => `<button type="button" class="owe-row" data-go="${r.link}"><span>${r.icon}</span><span style="flex:1;min-width:0"><b>${r.label}</b><br><small style="color:var(--${r.late ? 'danger' : 'text-muted'})">${r.n} ${r.unit}${r.days ? ` · ${r.key === 'invoice' ? 'เลยกำหนด' : 'รอ'}นานสุด ${r.days} วัน` : ''}</small></span><b style="white-space:nowrap">${formatCurrency(r.sum)} ›</b></button>`).join('')}${other.missing.length ? `<div style="font-size:0.76rem;color:var(--warning)">⚠️ เปิดอ่าน${other.missing.join(' ')}ไม่ได้ ยอดนี้จึงอาจไม่ครบ</div>` : ''}</div>`
+    box.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => navigate(b.dataset.go)))
   }
   async function save(d, patch, ok) {
     try { await updateDocData(d.col, d.id, patch) } catch { showToast('บันทึกไม่ได้ ต้องใช้สิทธิ์บัญชีหรือผู้บริหาร', 'error'); return false }
@@ -56,6 +72,7 @@ export default async function DebtCollectionPage(container) {
           ${kpi('ค้างเกิน 60 วัน', formatCurrency(s.oldSum), s.oldSum ? 'danger' : 'success')}
           ${kpi('เก็บได้เดือนนี้', formatCurrency(s.collected), 'success')}
         </div>
+        <div id="debt-other"></div>
         <div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap">
           ${Object.entries(FILTERS).map(([k, [label]]) => { const n = pick(k).length; return n || k === filter || k === 'open' ? `<button class="btn btn-sm ${filter === k ? 'btn-primary' : 'btn-secondary'}" data-f="${k}" aria-pressed="${filter === k}">${label} ${n}</button>` : '' }).join('')}
         </div>
@@ -68,7 +85,7 @@ export default async function DebtCollectionPage(container) {
       if (filter !== 'chase') list.sort((a, b) => b.days - a.days || String(a.dueDate || '9').localeCompare(String(b.dueDate || '9')))
       container.querySelector('#debt-list').innerHTML = list.map(card).join('') || `<div class="empty-state" style="grid-column:1/-1;padding:32px"><div class="empty-icon">💳</div><div class="empty-title">${rows.length ? 'ไม่มีรายการในกลุ่มนี้' : 'ยังไม่ได้บันทึกลูกหนี้'}</div><div class="empty-desc">${rows.length ? '' : 'กด "+ บันทึกหนี้" เมื่อมีลูกค้าค้างชำระ ระบบจะนับวันค้างและเตือนให้ตามเอง'}</div></div>`
     }
-    paint()
+    paint(); paintOther()
     container.querySelector('#debt-q')?.addEventListener('input', e => { q = e.target.value; paint() })
     container.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { filter = b.dataset.f; render() }))
     container.querySelector('#debt-add').addEventListener('click', () => askDebt())
@@ -79,7 +96,7 @@ export default async function DebtCollectionPage(container) {
   }
 
   function card(d) {
-    const st = DEBT_STATUS[d.status], lastLog = (d.contactLog || []).at(-1), over = d.creditLimit && d.amount > d.creditLimit
+    const st = DEBT_STATUS[d.status], broke = d.status === 'paid' ? 0 : brokenPromises(d, today), lastLog = (d.contactLog || []).at(-1), over = d.creditLimit && d.amount > d.creditLimit
     const btn = (act, label, cls) => `<button class="btn btn-sm ${cls}" data-act="${act}" data-id="${escHtml(d.id)}" data-col="${d.col}">${label}</button>`
     const line = t => `<div style="font-size:0.76rem;color:var(--text-muted);margin-top:3px">${t}</div>`
     return `<div class="card" style="padding:14px;--tone:var(--${st.color})">
@@ -96,6 +113,7 @@ export default async function DebtCollectionPage(container) {
       </div>
       ${d.promise && d.status !== 'paid' ? `<div style="font-size:0.8rem;margin-top:8px;font-weight:600;color:var(--${d.promise <= today ? 'danger' : 'accent'})">🤝 นัดจ่าย ${formatDate(d.promise)}${d.promise < today ? ' เลยนัดแล้ว' : d.promise === today ? ' วันนี้' : ''}</div>` : ''}
       ${d.contacts > 0 || d.lastContact ? line(`ตามแล้ว ${d.contacts || 1} ครั้ง ล่าสุด ${formatDate(d.lastContact)}${lastLog?.result ? ` · ${escHtml(lastLog.result)}` : ''}`) : ''}
+      ${broke ? `<div style="font-size:0.76rem;margin-top:3px;color:var(--danger)">ผิดนัดจ่ายมาแล้ว ${broke} ครั้ง</div>` : ''}
       ${d.payments?.length ? line(`รับแล้ว ${formatCurrency(d.payments.reduce((a, p) => a + (Number(p.amount) || 0), 0))} ล่าสุด ${formatDate(d.payments.at(-1).date)}`) : ''}
       ${d.creditLimit ? line(`วงเงินเครดิต ${formatCurrency(d.creditLimit)}${over ? ' <b style="color:var(--danger)">เกินวงเงิน</b>' : ''}`) : ''}
       ${d.note ? line(`📌 ${escHtml(d.note)}`) : ''}
@@ -161,4 +179,5 @@ export default async function DebtCollectionPage(container) {
   }
 
   await load()
+  loadOther().catch(() => {})
 }
