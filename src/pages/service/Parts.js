@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
-import { partsPlan, stockLog, countDue, idleParts, COUNT_WHY } from '../../utils/partsPlan.js'
+import { partsPlan, stockLog, countDue, idleParts, partsHealth, COUNT_WHY } from '../../utils/partsPlan.js'
 import { jobParts } from '../../utils/partsFlow.js'
 import { myName } from '../../utils/myName.js'
 
@@ -100,6 +100,9 @@ export default async function PartsPage(container) {
     const n = k => rows.filter(p => k.includes(p.st)).length, need = rows.filter(p => p.st !== 'ok'), toBuy = rows.filter(p => p.order > 0), s = q.trim().toLowerCase(), noCost = rows.filter(p => !p.unitCost).length
     const due = countDue(rows, todayBangkok()), dueIds = new Map(due.map((p, i) => [p.id, i])), idle = idleParts(rows, todayBangkok()), idleBy = new Map(idle.map((p, i) => [p.id, { ...p, i }]))
     const list = rows.filter(p => (view === 'all' || (view === 'count' ? dueIds.has(p.id) : view === 'idle' ? idleBy.has(p.id) : p.st !== 'ok')) && (!cat || p.category === cat) && (!s || [p.sku, p.name, p.brand, p.location].join(' ').toLowerCase().includes(s))), cats = [...new Set(rows.map(p => p.category).filter(Boolean))]
+    const h = partsHealth(rows, todayBangkok()), health = h.turns == null ? '' : [
+      ['หมุนต่อปี', `${h.turns} รอบ`, h.turns >= 6 ? 'success' : h.turns >= 3 ? 'warning' : 'danger', 'เป้าสากล 8 รอบ'], ['ต้องใช้แล้วมีของ', `${h.fill}%`, h.fill >= 90 ? 'success' : h.fill >= 80 ? 'warning' : 'danger', h.lost ? `ถามแล้วไม่มี ${h.lost} ชิ้น เป้า 90%` : 'ยังไม่มีบันทึกว่าของขาด'], ['เงินในของนิ่ง', `${h.idlePct}%`, h.idlePct < 5 ? 'success' : h.idlePct <= 10 ? 'warning' : 'danger', 'ควรต่ำกว่า 5%'],
+    ].map(([t, v, c, w]) => `<div style="flex:1 1 90px;min-width:0"><div style="font-size:0.76rem;color:var(--text-muted)">${t}</div><b style="font-size:1.05rem;color:var(--${c})">${v}</b><div style="font-size:0.74rem;color:var(--text-muted)">${w}</div></div>`).join('')
     if (view === 'count') list.sort((a, b) => dueIds.get(a.id) - dueIds.get(b.id))
     if (view === 'idle') list.sort((a, b) => idleBy.get(a.id).i - idleBy.get(b.id).i)
     renderKeepFocus(container, `
@@ -107,6 +110,7 @@ export default async function PartsPage(container) {
         <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">🔩 คลังอะไหล่</div><div class="page-subtitle">เหลือเท่าไหร่ พออีกกี่วัน ต้องสั่งอะไร</div></div>
           <div class="page-actions">${rows.length ? '<button class="btn btn-secondary" id="pt-x">📥 ส่งออก</button>' : ''}<button class="btn btn-primary" id="pt-n">+ เพิ่มอะไหล่</button></div></div></section>
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">${kpi('🔩 อะไหล่', rows.length + ' รายการ', 'primary')}${kpi('⛔ หมด', n(['out']), n(['out']) ? 'danger' : 'success')}${kpi('⚠️ ใกล้หมด', n(['low', 'soon']), n(['low', 'soon']) ? 'warning' : 'success')}${kpi('💰 มูลค่าทุน', formatCurrency(rows.reduce((a, p) => a + Math.max(0, p.qty) * (Number(p.unitCost) || 0), 0)), 'primary')}</div>
+        ${health ? `<div class="card" style="padding:12px 14px;margin-bottom:14px"><div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px">สุขภาพคลัง จากการใช้จริง 90 วัน</div><div style="display:flex;flex-wrap:wrap;gap:12px">${health}</div></div>` : ''}
         ${toBuy.length ? `<div class="card" style="padding:14px;margin-bottom:14px;--tone:var(--warning)"><b>ควรสั่ง ${toBuy.length} รายการ</b><div style="font-size:0.84rem;color:var(--text-muted);margin:4px 0 10px">${toBuy.slice(0, 4).map(p => `${escHtml(p.name)} ${p.order} ${escHtml(p.unit || 'ชิ้น')}`).join(', ')}${toBuy.length > 4 ? ` และอีก ${toBuy.length - 4} รายการ` : ''}</div><button class="btn btn-primary btn-sm" id="pt-buy">🛒 เปิดใบสั่งซื้อให้เลย</button></div>` : ''}
         ${noCost ? `<div style="font-size:0.82rem;color:var(--warning);margin-bottom:10px">ยังไม่ใส่ราคาทุน ${noCost} รายการ มูลค่าคลังจึงยังไม่ครบ</div>` : ''}
         ${rows.length ? `<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px"><input class="input" id="pt-q" type="search" placeholder="ค้นหาชื่อ รหัส ยี่ห้อ ที่เก็บ" value="${escHtml(q)}" style="flex:1 1 200px;min-width:0">

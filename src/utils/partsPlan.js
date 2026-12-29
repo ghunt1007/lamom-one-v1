@@ -56,3 +56,15 @@ export function idleParts(rows = [], today = '') {
     return { ...p, idle: last ? Math.floor((Date.parse(today) - Date.parse(last)) / 864e5) : null, tied: num(p.qty) * num(p.unitCost) }
   }).filter(p => p.qty > 0 && p.idle >= IDLE_DAYS).sort((a, b) => b.tied - a.tied || b.idle - a.idle)
 }
+
+// (v1.0.3376) สุขภาพคลัง 3 ตัวที่ผู้ค้ารถใช้คุมอะไหล่: หมุนกี่รอบต่อปี · ถามแล้วมีของกี่เปอร์เซ็นต์ · เงินที่จมในของนิ่ง
+/** rows จาก partsPlan · ตัวที่ข้อมูลไม่พอคืน null ไม่เดา */
+export function partsHealth(rows = [], today = '') {
+  const value = rows.reduce((a, p) => a + Math.max(0, num(p.qty)) * num(p.unitCost), 0)
+  const cost = rows.reduce((a, p) => a + num(p.used) * num(p.unitCost), 0), used = rows.reduce((a, p) => a + num(p.used), 0), lost = rows.reduce((a, p) => a + num(p.lost?.qty), 0)
+  return {
+    turns: value > 0 && cost > 0 ? Math.round(cost * 365 / 90 / value * 10) / 10 : null,
+    fill: used + lost > 0 ? Math.round(used / (used + lost) * 100) : null, lost,
+    idlePct: value > 0 ? Math.round(idleParts(rows, today).reduce((a, p) => a + p.tied, 0) / value * 100) : null,
+  }
+}

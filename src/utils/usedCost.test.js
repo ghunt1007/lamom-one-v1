@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { usedCost, usedProfit, usedDays, usedSummary, usedIncome } from './usedCost.js'
+import { usedCost, usedProfit, usedDays, usedSummary, usedIncome, askChange, priceAge, usedAges } from './usedCost.js'
 import { otherIncome } from './opex.js'
 import { profitOf, moneyRows } from './moneyBook.js'
 import { stockAsOf } from './stockAsOf.js'
@@ -12,6 +12,15 @@ describe('ทุนและกำไรรถมือสอง', () => {
     expect(usedCost(c())).toBe(214000); expect(usedProfit(c())).toBe(46000); expect(usedProfit(sold)).toBe(36000)
     expect(usedProfit(c({ appraisal: 0 }))).toBe(null); expect(usedProfit(c({ asking: 0 }))).toBe(null)
     expect(usedSummary([sold, c({ status: 'sold', sold: 9, appraisal: 0 }), c({ readyDate: '2026-12-05' })])).toEqual({ profit: 36000, blind: 1, prep: 4 })
+  })
+  it('ทบทวนราคาทุก 14 วัน นับจากวันที่เปลี่ยนราคาล่าสุด', () => {
+    expect(priceAge(c({ readyDate: '2026-12-05' }), T)).toEqual({ days: 24, due: true, was: 0 })
+    const p = askChange(c(), 250000, '2026-12-20')
+    expect(p).toEqual({ askLog: [{ at: '2026-12-20', from: 260000, to: 250000 }] })
+    expect(priceAge(c({ asking: 250000, ...p }), T)).toEqual({ days: 9, due: false, was: 260000 })
+    expect(askChange(c(), 260000, T)).toEqual({}); expect(askChange(c({ asking: 0 }), 260000, T)).toEqual({})
+    expect(priceAge(sold, T)).toBe(null)
+    expect(usedAges([c(), c({ date: '2026-11-15' }), c({ date: '2026-10-01' }), sold], T)).toEqual([1, 1, 1])
   })
   it('จำนวนวัน', () => {
     expect(usedDays(c({ status: 'inspection' }), T)).toMatchObject({ days: 28, late: true })
