@@ -11,6 +11,8 @@ import { companyScopeFilters } from '../../core/companyScope.js'
 import { exportMultiSheet } from '../../utils/importExport.js'
 import { dueDates } from '../../utils/payrollFiling.js'
 import { escHtml } from '../../utils/escape.js'
+import { vatRows } from '../../utils/taxFigures.js'
+import { closedIn, serviceRevenue } from '../../utils/serviceRev.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
@@ -25,10 +27,7 @@ function addMonths(n) {
 // ที่แฝงอยู่ในราคาด้วยสูตร fullPrice × 7/107 (เทียบเท่า fullPrice ÷ 1.07 × 0.07) แทนการคูณ 7% ตรงๆ — ฟังก์ชัน
 // นี้คืนทั้ง base (ยอดก่อน VAT ที่แท้จริง) และ vat (ภาษีที่แฝงอยู่) ให้ base+vat = fullPrice เสมอ ตรงกับ column
 // header "ยอดก่อน VAT" ที่หน้านี้แสดงอยู่แล้ว
-function extractVat(fullPrice) {
-  const vat = Math.round((fullPrice || 0) * 7 / 107)
-  return { amount: (fullPrice || 0) - vat, vat }
-}
+// (v1.0.3326) สูตรอยู่ที่ utils/taxFigures.js ใช้ร่วมกับหน้า Tax Report
 
 // (v1.0.320) เดิมถ้ามีข้อมูลจริงจาก collection 'vat_invoices' (ที่จริงไม่มีหน้าไหนในระบบเคยเขียนเข้าไปเลย
 // แม้แต่รายการเดียว — เป็น collection ที่เตรียมชื่อไว้แต่ไม่ได้ใช้จริง) ก็จะเอาใบกำกับปลอมด้านล่างนี้
@@ -38,7 +37,6 @@ function extractVat(fullPrice) {
 // ต้นทุนรถจริงของแต่ละใบจอง (b.cost จริง ไม่ใช่ประมาณ 82% แบบที่ CashFlow.js เคยใช้) + ใบสั่งซื้อจริงที่
 // สถานะ "รับแล้ว" (purchase_orders) สำหรับรายการที่ไม่ใช่รถ ใช้ของปลอมเฉพาะตอนยังไม่มีข้อมูลจริงเลยเท่านั้น
 // และกรองตามเดือนที่เลือกจริงแล้ว (ไม่ใช่รวมทุกเดือนเข้าด้วยกันเหมือนเดิม)
-const PO_CAT_LABELS = { vehicle: 'รถยนต์', parts: 'อะไหล่', supplies: 'อุปกรณ์', service: 'บริการ' }
 
 const DEMO_INVOICES_OUT = [] // (2026-11-02) เอาข้อมูลสมมติออก — ไม่มีข้อมูลจริงให้โชว์ว่าง ไม่ใช่ตัวเลขปลอม
 
@@ -51,30 +49,18 @@ export default async function VatReportPage(container) {
   let allInvoicesOut = []
   let allInvoicesIn = []
   let dataSource = 'demo'
+  let missing = [], jobs = null
 
   async function loadData() {
-    const out = []
-    const inp = []
-    try {
-      const sales = (await getSalesData()).filter(s => s.delivered) // (v1.0.3257) ออกใบกำกับเมื่อส่งมอบ — ตรงกับหน้าภาษีและคำตอบ VAT ของ LAMI
-      sales.forEach(s => {
-        const d = (s.date || '').slice(0, 10)
-        if (!d) return
-        if (s.salePrice > 0) out.push({ id: 'INV-' + s.id, date: d, customer: s.custName || 'ลูกค้า',
-          ...extractVat(s.salePrice), category: 'รถยนต์' })
-        if (s.cost > 0) inp.push({ id: 'PO-' + s.id, date: d, supplier: s.brand || 'ผู้จัดจำหน่ายรถ',
-          ...extractVat(s.cost), category: 'ต้นทุนรถ' })
-      })
-    } catch {}
-    try {
-      const pos = await listAllDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc')
-      pos.filter(p => !p.deleted && p.status === 'received' && p.cat !== 'vehicle' && p.amount > 0).forEach(p => {
-        const d = (p.requestDate || '').slice(0, 10)
-        if (!d) return
-        inp.push({ id: 'PO-' + p.id, date: d, supplier: p.supplier || 'ผู้จัดหา',
-          ...extractVat(p.amount), category: PO_CAT_LABELS[p.cat] || 'อื่นๆ' })
-      })
-    } catch {}
+    let sales = [], pos = []
+    missing = []
+    await Promise.all([
+      getSalesData().then(r => { sales = r.filter(s => s.delivered) }).catch(() => missing.push('รายการขาย')), // (v1.0.3257) ออกใบกำกับเมื่อส่งมอบ
+      listAllDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc').then(r => { pos = r }).catch(() => missing.push('ใบสั่งซื้อ')),
+      listAllDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc').then(r => { jobs = r }).catch(() => { jobs = null }),
+    ])
+    const vr = vatRows(sales, pos)
+    const out = vr.out.map(r => ({ ...r, customer: r.who })), inp = vr.inp.map(r => ({ ...r, supplier: r.who }))
 
     if (container.__routerGen !== myGen) return
     if (out.length || inp.length) {
@@ -97,6 +83,9 @@ export default async function VatReportPage(container) {
     const purchaseTotal = invoicesIn.reduce((a, i) => a + i.amount, 0)
     // (v1.0.3028) ภ.พ.30 ยื่นภายในวันที่ 15 ของเดือนถัดไป (ออนไลน์ถึงวันที่ 23)
     const vatDue = (() => { const d = dueDates(viewMonth); return { paper: d.sso, online: d.sso.replace(/^15/, '23') } })()
+
+    const service = jobs ? serviceRevenue(closedIn(jobs, viewMonth)) : null
+    const notCounted = `${missing.length ? `⚠️ บัญชีนี้เปิดอ่าน${missing.join(' / ')}ไม่ได้ ยอดจึงยังไม่ครบ · ` : ''}ยังไม่รวมงานซ่อมที่ปิดเดือนนี้${service == null ? '' : ` ${formatCurrency(service)}`} และของแต่งที่ขายแยก เพราะใบงานไม่ได้ระบุว่าราคารวม VAT แล้วหรือยัง ให้บัญชีบวกเพิ่มก่อนยื่น`
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -142,6 +131,8 @@ export default async function VatReportPage(container) {
             <span style="font-size:1.2rem;font-weight:900;color:var(--${netVat>=0?'danger':'success'})">${netVat >= 0 ? '⚠️ ต้องชำระ' : '✅ ขอคืน'} ${formatCurrency(Math.abs(netVat))}</span>
           </div>
         </div>
+
+        <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px">ℹ️ ${notCounted}</div>
 
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:12px">
@@ -227,6 +218,7 @@ export default async function VatReportPage(container) {
         { 'รายการ': 'ยอดซื้อ (ก่อน VAT)', 'บาท': purchaseTotal }, { 'รายการ': 'ภาษีซื้อ', 'บาท': vatIn },
         { 'รายการ': netVat >= 0 ? 'ภาษีที่ต้องชำระ' : 'ภาษีที่ชำระเกิน (ขอคืน/ยกไป)', 'บาท': Math.abs(netVat) },
         { 'รายการ': `ยื่นภายใน ${vatDue.paper} (ออนไลน์ ${vatDue.online})`, 'บาท': '' },
+        { 'รายการ': notCounted, 'บาท': '' },
         { 'รายการ': 'ตัวเลขจากใบจอง/ใบสั่งซื้อในระบบ — เทียบกับใบกำกับภาษีจริงก่อนยื่น', 'บาท': '' },
       ]
       exportMultiSheet([{ name: 'สรุป ภ.พ.30', data: summary }, { name: 'รายงานภาษีขาย', data: tot(outRows, 'ชื่อผู้ซื้อ') }, { name: 'รายงานภาษีซื้อ', data: tot(inRows, 'ชื่อผู้ขาย') }], `VAT_${viewMonth}.xlsx`)

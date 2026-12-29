@@ -445,9 +445,9 @@ export async function loadMonthBrief(q) {
       const y = Number(today.slice(0, 4)) - (per.prev ? 1 : 0)
       const [{ listDocs }, ys] = await Promise.all([import('../core/db.js'), import('./yearSummary.js')])
       const docs = await listDocs('sales_budgets', [['year', '==', y], ...companyScopeFilters()], 'createdAt', 'asc', 5).catch(() => [])
-      const tp = ys.yearTargetProgress(docs.find(d => Number(d.year) === y), { span: ps.perMonth.length, delivered: ps.delivered })
+      const tp = ys.yearTargetProgress(docs.find(d => Number(d.year) === y), { span: ps.perMonth.length, delivered: ps.delivered, today: per.prev ? '' : today })
       if (!tp && /เป้า/.test(q)) goal = `\n🎯 ยังไม่ได้ตั้งเป้าปี ${y + 543} ตั้งได้ที่หน้าเป้าทั้งปี`
-      if (tp) goal = `\n🎯 เป้าปี ${y + 543}: ส่งมอบ ${tp.done}/${tp.total} คัน (${tp.pct}%)${tp.done >= tp.total ? ' — ถึงเป้าแล้ว 🎉' : per.prev ? ` — ขาด ${tp.left} คัน` : tp.ahead >= 0 ? ` — นำแผน ${tp.ahead} คัน` : ` — ตามหลังแผน ${-tp.ahead} คัน (แผนถึงเดือนนี้ ${tp.toDate})`}`
+      if (tp) goal = `\n🎯 เป้าปี ${y + 543}: ส่งมอบ ${tp.done}/${tp.total} คัน (${tp.pct}%)${tp.done >= tp.total ? ' — ถึงเป้าแล้ว 🎉' : per.prev ? ` — ขาด ${tp.left} คัน` : tp.ahead >= 0 ? ` — นำแผน ${tp.ahead} คัน` : ` — ตามหลังแผน ${-tp.ahead} คัน (แผนถึงวันนี้ ${tp.toDate})`}`
     }
     // ถามเรื่องไหน ตอบเรื่องนั้นก่อน แล้วค่อยรายละเอียด
     const lead = goal && /เป้า/.test(q) ? goal.trim() + '\n\n' : ''

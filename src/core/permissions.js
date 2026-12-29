@@ -44,6 +44,8 @@ export const GRANT_MODULE_MAP = { finance: 'finance', hr: 'hr', sales: 'sales', 
 
 let cache = null
 let cachePromise = null
+// (v1.0.3326) เจ้าของเลือก 29/12/2569: เซลส์ไม่เห็นต้นทุน/กำไรของรถ เว้นแต่เอาติ๊กออกเองที่ /settings/roles (hideCost: false)
+export const costHidden = r => typeof r?.hideCost === 'boolean' ? r.hideCost : r?.id === 'sales'
 let hideCost = {}
 
 export async function loadRolePermissions(force = false) {
@@ -54,7 +56,7 @@ export async function loadRolePermissions(force = false) {
       const docs = await listDocs('roles', [], 'id', 'asc', 100)
       cache = {}
       docs.forEach(d => { cache[d.id] = d.modules || [] })
-      hideCost = Object.fromEntries(docs.map(d => [d.id, d.hideCost === true]))
+      hideCost = Object.fromEntries(docs.map(d => [d.id, costHidden(d)]))
     } catch (e) { cache = {} }
     return cache
   })()
@@ -77,5 +79,5 @@ export function hasModuleAccess(role, moduleKey, extraGrants) {
   return false
 }
 
-/** (v1.0.3322) ตำแหน่งนี้เห็นต้นทุนรถไหม — เจ้าของติ๊กซ่อนรายตำแหน่งที่ /settings/roles · ยังไม่ติ๊ก = เห็นเหมือนเดิม · มีสิทธิ์เสริมการเงิน = เห็น */
-export const roleSeesCost = (role, extraGrants) => !hideCost[role] || !!extraGrants?.includes?.('finance')
+/** (v1.0.3322) ตำแหน่งนี้เห็นต้นทุนรถไหม — เจ้าของติ๊กซ่อนรายตำแหน่งที่ /settings/roles · ยังไม่เคยตั้ง = เซลส์ไม่เห็น ตำแหน่งอื่นเห็น · มีสิทธิ์เสริมการเงิน = เห็น */
+export const roleSeesCost = (role, extraGrants) => !(hideCost[role] ?? costHidden({ id: role })) || !!extraGrants?.includes?.('finance')

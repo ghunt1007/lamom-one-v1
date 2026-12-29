@@ -8,6 +8,7 @@ import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companySco
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { vatRows, pp30Figures, pnd1Figures, whtFigures } from '../../utils/taxFigures.js'
 
 const TAX_TYPES = {
   pp30:  { label: 'ภพ.30 (VAT)', color: 'primary', due: 15 },
@@ -42,10 +43,7 @@ function thisMonth() { return todayBangkok().slice(0, 7) }
 // QuotationBuilder.js) — เดิมแท็บ "ใบกำกับภาษี" ในไฟล์นี้เอาราคารวม VAT ไปคูณ 7% ซ้ำอีกชั้น ทำให้ VAT สูงเกิน
 // จริง ~6.5% (ขัดแย้งกันเองกับ KPI "VAT สะสม" ด้านบนที่ใช้สูตรถูกอยู่แล้วที่บรรทัด pp30 taxBase/vatAmount)
 // แก้ให้ใช้สูตรถอด VAT เดียวกัน (fullPrice × 7/107) ทั้งไฟล์ — ดู extractVat() เดียวกันใน VatReport.js
-function extractVat(fullPrice) {
-  const vat = Math.round((fullPrice || 0) * 7 / 107)
-  return { amount: (fullPrice || 0) - vat, vat }
-}
+// (v1.0.3326) สูตรอยู่ที่ utils/taxFigures.js ใช้ร่วมกับหน้า VAT Report
 
 // (v1.0.950) ตารางยื่นภาษีประจำเดือน: งวดเดือนก่อน (ต้องยื่นเดือนนี้) และงวดเดือนนี้ — ภพ.30 ครบ 15 ของเดือนถัดไป
 // ภงด.1/3/53 ครบ 7 ของเดือนถัดไป · เดิมรายการนี้เป็นตัวอย่าง (ยอดสมมติ/ชื่อพนักงานบัญชีสมมติ) แล้วถูกเอาออกจนหน้าว่าง
@@ -56,7 +54,7 @@ export function monthlyFilings(periods) {
     const [y, m] = period.split('-').map(Number)
     const next = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`
     for (const type of ['pp30', 'pnd1', 'pnd3', 'pnd53']) {
-      out.push({ id: `auto-${type}-${period}`, type, period, dueDate: `${next}-${type === 'pp30' ? '15' : '07'}`, filedDate: null, status: 'pending', taxBase: 0, vatAmount: 0, refundable: 0, notes: '' })
+      out.push({ id: `auto-${type}-${period}`, type, period, dueDate: `${next}-${type === 'pp30' ? '15' : '07'}`, filedDate: null, status: 'pending', taxBase: null, vatAmount: null, refundable: 0, notes: '' })
     }
   }
   return out
@@ -66,7 +64,7 @@ export function yearlyFilings(today) {
   const [y, m] = String(today || '').split('-').map(Number)
   if (!y || !(m >= 1 && m <= 2)) return []
   const feb = new Date(Date.UTC(y, 2, 0)).getUTCDate()
-  return [{ id: `auto-pnd1a-${y - 1}`, type: 'pnd1a', period: String(y - 1), dueDate: `${y}-02-${feb}`, filedDate: null, status: 'pending', taxBase: 0, vatAmount: 0, refundable: 0, notes: 'ใช้ไฟล์ Excel จากหน้าเงินเดือน → 📅 สรุปทั้งปี' }]
+  return [{ id: `auto-pnd1a-${y - 1}`, type: 'pnd1a', period: String(y - 1), dueDate: `${y}-02-${feb}`, filedDate: null, status: 'pending', taxBase: null, vatAmount: null, refundable: 0, notes: 'ใช้ไฟล์ Excel จากหน้าเงินเดือน → 📅 สรุปทั้งปี' }]
 }
 const DEMO_FILINGS = [...yearlyFilings(todayBangkok()), ...monthlyFilings([addMonths(-1), thisMonth()])]
 
@@ -83,19 +81,12 @@ export default async function TaxReportPage(container) {
   // ถือเป็นเอกสารของตัวเอง ไม่มี baseId
   let filings = DEMO_FILINGS.map(f => ({ ...f }))
   let sales = []
+  const missing = [] // แหล่งข้อมูลที่เปิดอ่านไม่ได้ — บอกบนหน้า ไม่ปล่อยให้ยอดดูครบ
 
   try {
     // (v1.0.3250) ภาษีขาย/ซื้อ นับเฉพาะคันที่ส่งมอบ/ตัดตัวเลขแล้ว — ใบจองที่ยังรอรถยังไม่ได้ออกใบกำกับภาษี
     sales = (await getSalesData().catch(() => [])).filter(s => s.delivered)
     if (container.__routerGen !== myGen) return
-    // ภพ.30 แต่ละงวด: ภาษีขายจากยอดขายจริงของเดือนนั้น (ราคารวม VAT ถอดออก 7/107)
-    for (const pp30 of filings.filter(f => f.type === 'pp30')) {
-      const rev = sales.filter(s => (s.date || '').startsWith(pp30.period)).reduce((a, s) => a + (s.salePrice || 0), 0)
-      if (!rev) continue
-      const { amount, vat } = extractVat(rev)
-      pp30.taxBase = amount; pp30.vatAmount = vat
-      if (pp30.period === thisMonth()) liveVatBase = { taxBase: amount, vatAmount: vat }
-    }
   } catch {}
 
   try {
@@ -121,30 +112,34 @@ export default async function TaxReportPage(container) {
   let liveInvoices = null
   let liveTotalWH = 0
   try {
-    const out = [], inp = []
-    sales.forEach(s => {
-      const d = (s.date || '').slice(0, 10)
-      if (!d) return
-      if (s.salePrice > 0) out.push({ id: 'INV-'+s.id, vendor: s.custName || 'ลูกค้า', date: d, ...extractVat(s.salePrice), withheld: 0, type: 'sale', taxInvNo: 'TSV-'+s.id })
-      if (s.cost > 0) inp.push({ id: 'PO-'+s.id, vendor: s.brand || 'ผู้จัดจำหน่ายรถ', date: d, ...extractVat(s.cost), withheld: 0, type: 'purchase', taxInvNo: 'TIV-'+s.id })
-    })
-    try {
-      const pos = await listAllDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc')
-      pos.filter(p => p.status === 'received' && p.cat !== 'vehicle' && p.amount > 0).forEach(p => {
-        const d = (p.requestDate || '').slice(0, 10)
-        if (!d) return
-        inp.push({ id: 'PO-'+p.id, vendor: p.supplier || 'ผู้จัดหา', date: d, ...extractVat(p.amount), withheld: 0, type: 'purchase', taxInvNo: 'TIV-'+p.id })
-      })
-    } catch {}
+    let pos = []
+    try { pos = await listAllDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc') } catch { missing.push('ใบสั่งซื้อ') }
+    const vr = vatRows(sales, pos)
+    const inv = (r, type, pre) => ({ id: r.id, vendor: r.who, date: r.date, amount: r.amount, vat: r.vat, withheld: 0, type, taxInvNo: r.id.replace(/^(INV|PO)-/, pre) })
+    const out = vr.out.map(r => inv(r, 'sale', 'TSV-')), inp = vr.inp.map(r => inv(r, 'purchase', 'TIV-'))
     const wht = []
+    let certs = null
     try {
-      const certs = (await listAllDocs('withholding_tax_certs', companyScopeFilters(), 'paymentDate', 'desc')).filter(c => !c.deleted)
+      certs = (await listAllDocs('withholding_tax_certs', companyScopeFilters(), 'paymentDate', 'desc')).filter(c => !c.deleted)
       certs.forEach(c => {
         const d = (c.paymentDate || '').slice(0, 10)
         if (!d) return
         wht.push({ id: c.id, vendor: c.payeeName || 'ผู้รับเงิน', date: d, amount: c.amountPaid || 0, vat: 0, withheld: c.taxWithheld || 0, type: 'purchase', taxInvNo: c.certNo || c.id })
       })
-    } catch {}
+    } catch { missing.push('หนังสือรับรองหัก ณ ที่จ่าย') }
+    // (v1.0.3326) ยอดของแต่ละงวดจากข้อมูลจริง — เดิม ภ.ง.ด.1/3/53/1ก ขึ้น ฿0 เสมอ และ ภ.พ.30 ไม่ได้หักภาษีซื้อ
+    const autos = filings.filter(f => !f._custom)
+    const payMonths = [...new Set(autos.flatMap(f => f.type === 'pnd1' ? [f.period] : f.type === 'pnd1a' ? Array.from({ length: 12 }, (_, i) => `${f.period}-${String(i + 1).padStart(2, '0')}`) : []))]
+    const pay = {}
+    await Promise.all(payMonths.map(async m => { try { pay[m] = await listDocs('payroll_records', [['month', '==', m]], 'createdAt', 'asc', 500) } catch { pay[m] = null } }))
+    if (Object.values(pay).some(v => !v)) missing.push('เงินเดือน')
+    for (const f of autos) {
+      const year = f.type === 'pnd1a' ? payMonths.filter(m => m.startsWith(f.period)).map(m => pay[m]) : []
+      const fig = f.type === 'pp30' ? pp30Figures(vr, f.period) : f.type === 'pnd1' ? pnd1Figures(pay[f.period], f.period)
+        : f.type === 'pnd1a' ? (year.some(v => !v) ? null : pnd1Figures(year.flat(), `${f.period}-12`)) : whtFigures(certs, f.period, f.type)
+      if (fig) Object.assign(f, fig, { notes: [fig.notes, f.notes].filter(Boolean).join(' · ') })
+      if (f.type === 'pp30' && f.period === thisMonth() && fig) liveVatBase = fig
+    }
     if (container.__routerGen !== myGen) return
     if (out.length || inp.length || wht.length) {
       liveInvoices = [...out, ...inp, ...wht]
@@ -152,9 +147,11 @@ export default async function TaxReportPage(container) {
     }
   } catch {}
 
+  const money = v => v == null ? '—' : v < 0 ? `ขอคืน ${formatCurrency(-v)}` : formatCurrency(v)
   function filteredFilings() {
     return filings.filter(f => filingFilter === 'all' || f.status === filingFilter)
-      .sort((a, b) => String(b.dueDate || '').localeCompare(String(a.dueDate || '')))
+      // (v1.0.3325) ที่ยังไม่ยื่นขึ้นก่อน ใกล้กำหนดสุดอยู่บนสุด · ยื่นแล้วเรียงใหม่ไปเก่า
+      .sort((a, b) => { const x = Number(a.status !== 'pending'), y = Number(b.status !== 'pending'); return x - y || (x ? -1 : 1) * String(a.dueDate || '').localeCompare(String(b.dueDate || '')) })
   }
 
   const today = todayBangkok()
@@ -170,7 +167,7 @@ export default async function TaxReportPage(container) {
     const overdue = filings.filter(f => isOverdue(f)).length
     // เดิมรวม vatAmount ของทุกประเภทการยื่นเข้าด้วยกันหมด รวม pnd1/pnd53/pnd51 (ภาษีหัก ณ ที่จ่าย ไม่ใช่ VAT)
     // เข้าไปใน KPI "VAT สะสม" ด้วย ทำให้ตัวเลขเพี้ยนสูงกว่า VAT จริงมาก — กรองเหลือแค่ pp30 (VAT ตัวจริง)
-    const totalVat = filings.filter(f => f.type === 'pp30').reduce((a, f) => a + f.vatAmount, 0)
+    const totalVat = filings.filter(f => f.type === 'pp30').reduce((a, f) => a + (f.vatAmount || 0), 0)
     const totalWH = liveInvoices ? liveTotalWH : DEMO_INVOICES.reduce((a, i) => a + i.withheld, 0)
 
     container.innerHTML = `
@@ -192,14 +189,17 @@ export default async function TaxReportPage(container) {
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('⏳ รอยื่น', pending, 'warning')}
           ${kpi('❗ เกินกำหนด', overdue, overdue > 0 ? 'danger' : 'secondary')}
-          ${kpi('💰 VAT สะสม', formatCurrency(totalVat), 'primary')}
-          ${kpi('🔒 WHT สะสม', formatCurrency(totalWH), 'success')}
+          ${kpi(totalVat < 0 ? '💰 VAT ขอคืน (งวดที่แสดง)' : '💰 VAT สุทธิ (งวดที่แสดง)', filings.some(f => f.type === 'pp30' && f.vatAmount != null) ? formatCurrency(Math.abs(totalVat)) : '—', 'primary')}
+          ${kpi('🔒 หัก ณ ที่จ่าย (ทุกใบที่ออก)', formatCurrency(totalWH), 'success')}
         </div>
 
         <!-- Tabs -->
         <div class="tab-nav" style="margin-bottom:14px">
           ${[['filings','📋 รายการยื่น'],['invoices','🧾 ใบกำกับภาษี'],['calendar','📅 ปฏิทินภาษี']].map(([t,l]) => `<button class="tab-btn ${tab===t?'active':''}" data-tab="${t}">${l}</button>`).join('')}
         </div>
+
+        ${missing.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;font-size:0.82rem;color:var(--warning)">⚠️ บัญชีนี้เปิดอ่าน${missing.join(' / ')}ไม่ได้ ยอดที่เกี่ยวข้องจึงยังไม่ครบ</div>` : ''}
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:10px">ภ.พ.30 นับจากรถที่ส่งมอบแล้วและใบสั่งซื้อที่รับของแล้ว · ยังไม่รวมงานซ่อมและของแต่งที่ขายแยก ให้บัญชีบวกเพิ่มก่อนยื่น · — คือยังไม่มีรายการในระบบ</div>
 
         ${tab === 'filings' ? renderFilings(filteredList) : tab === 'invoices' ? renderInvoices() : renderCalendar()}
       </div>
@@ -250,8 +250,8 @@ export default async function TaxReportPage(container) {
                   <div style="display:inline;font-size:0.83rem;color:${overdue ? 'var(--danger)' : days <= 3 && f.status==='pending' ? 'var(--warning)' : 'inherit'}">${formatDate(f.dueDate)}</div>
                   ${f.status === 'pending' ? `<div style="font-size:0.7rem;color:var(--text-muted)">${overdue ? '❗ เกิน '+Math.abs(days)+' วัน' : days <= 3 ? '⚠️ อีก '+days+' วัน' : 'อีก '+days+' วัน'}</div>` : ''}
                 </td>
-                <td class="text-right" style="font-size:0.83rem" data-l="ฐาน">${formatCurrency(f.taxBase)}</td>
-                <td class="text-right" style="font-size:0.83rem;font-weight:700;color:var(--${tt?.color ?? 'secondary'})" data-l="ภาษี">${formatCurrency(f.vatAmount)}</td>
+                <td class="text-right" style="font-size:0.83rem" data-l="ฐาน">${money(f.taxBase)}</td>
+                <td class="text-right" style="font-size:0.83rem;font-weight:700;color:var(--${tt?.color ?? 'secondary'})" data-l="ภาษี">${money(f.vatAmount)}</td>
                 <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></td>
                 <td>
                   <div style="display:flex;gap:4px">
@@ -342,7 +342,7 @@ export default async function TaxReportPage(container) {
             ${row('ผู้รับผิดชอบ', f.officer)}${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}
           </div>
           <div>
-            ${row('ฐานภาษี', formatCurrency(f.taxBase))}${row('ภาษี', `<strong style="color:var(--${tt?.color ?? 'secondary'})">${formatCurrency(f.vatAmount)}</strong>`)}
+            ${row('ฐานภาษี', money(f.taxBase))}${row('ภาษี', `<strong style="color:var(--${tt?.color ?? 'secondary'})">${money(f.vatAmount)}</strong>`)}
             ${row('ขอคืน', formatCurrency(f.refundable))}
           </div>
         </div>

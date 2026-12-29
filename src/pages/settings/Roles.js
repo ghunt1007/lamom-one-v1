@@ -5,7 +5,7 @@
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, updateDocData, setDocData, seedDemoData, seedDefaultRolePermissions } from '../../core/db.js'
-import { MODULES, invalidateRolePermissionsCache } from '../../core/permissions.js'
+import { costHidden, MODULES, invalidateRolePermissionsCache } from '../../core/permissions.js'
 import { isProgramOwner } from '../../core/hierarchy.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
@@ -71,7 +71,7 @@ export default async function RolesPage(container) {
               ${roles.map((r,i) => {
                 const isFull = (r.modules||[]).includes('*')
                 return `<tr style="${i%2===0?'background:var(--surface)':'background:var(--surface-2)'}">
-                  <td style="padding:9px 14px;border-bottom:1px solid var(--border-subtle)"><span class="badge badge-${ROLE_COLORS[r.id]||'secondary'}" style="font-size:0.72rem">${esc(r.roleName)}</span>${r.hideCost ? '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">🔒 ไม่เห็นต้นทุน</div>' : ''}</td>
+                  <td style="padding:9px 14px;border-bottom:1px solid var(--border-subtle)"><span class="badge badge-${ROLE_COLORS[r.id]||'secondary'}" style="font-size:0.72rem">${esc(r.roleName)}</span>${costHidden(r) ? '<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">🔒 ไม่เห็นต้นทุน</div>' : ''}</td>
                   ${MODULES.map(m => `<td style="padding:9px 6px;text-align:center;border-bottom:1px solid var(--border-subtle)">
                     <span style="font-size:0.95rem">${isFull || (r.modules||[]).includes(m.key) ? '✅' : '—'}</span>
                   </td>`).join('')}
@@ -167,7 +167,7 @@ export default async function RolesPage(container) {
           <input type="checkbox" id="re-full" ${isFull?'checked':''}> <strong>เข้าถึงได้ทุกโมดูล (Full Access)</strong>
         </label>
         <label style="display:flex;align-items:flex-start;gap:8px;padding:10px 12px;background:var(--surface-2);border-radius:var(--radius-sm);margin-bottom:12px;cursor:pointer">
-          <input type="checkbox" id="re-nocost" style="margin-top:3px" ${r.hideCost ? 'checked' : ''}> <span><strong>🔒 ไม่ให้เห็นต้นทุนและกำไรของรถ</strong><br><small style="color:var(--text-muted)">ซ่อนในหน้าสต็อก สั่งรถ รับรถ รถค้างสต็อก รถมือสอง ของแต่ง และต้นทุนรถในใบจอง ช่องกำไรในใบจองที่ใช้คิดรายได้เซลส์ยังอยู่</small></span>
+          <input type="checkbox" id="re-nocost" style="margin-top:3px" ${costHidden(r) ? 'checked' : ''}> <span><strong>🔒 ไม่ให้เห็นต้นทุนและกำไรของรถ</strong><br><small style="color:var(--text-muted)">ซ่อนในหน้าสต็อก สั่งรถ รับรถ รถค้างสต็อก รถมือสอง ของแต่ง และต้นทุนรถในใบจอง ช่องกำไรในใบจองที่ใช้คิดรายได้เซลส์ยังอยู่</small></span>
         </label>
         <div id="re-modules" style="display:${isFull?'none':'grid'};grid-template-columns:1fr 1fr;gap:8px">
           ${MODULES.map(m => `

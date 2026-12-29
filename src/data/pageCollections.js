@@ -613,6 +613,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/tax": [
   "invoices",
+  "payroll_records",
   "purchase_orders",
   "tax_filings",
   "withholding_tax_certs"
@@ -947,6 +948,7 @@ export const PAGE_COLLECTIONS = {
   "promotions"
  ],
  "/finance/vat": [
+  "job_cards",
   "purchase_orders",
   "vat_invoices"
  ],
