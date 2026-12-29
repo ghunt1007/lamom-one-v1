@@ -21,6 +21,8 @@ import { openRecord } from '../../utils/recordForm.js'
 import { spendItems, doublesIn, missingRegular, monthDrivers, closeLines, closeDiff } from '../../utils/moneyReview.js'
 import { REMOVED_SETS, removedMoney } from '../../utils/removedMoney.js'
 import { monthInterest, splitFloorPlanDocs } from '../../utils/floorPlan.js'
+import { yearEndChecks } from '../../utils/yearEnd.js'
+import { loadDebts } from '../../utils/debtLoad.js'
 import { controlPoints } from '../../utils/controlPoints.js'
 import { CASH_FORM, CASH_LABEL } from '../../utils/cashForm.js'
 
@@ -110,6 +112,23 @@ export default async function MonthlyClosePage(container) {
       ${j.open.length > 5 && !allCars ? `<button class="btn btn-sm btn-ghost" id="mc-cars" style="margin-top:8px">ดูอีก ${j.open.length - 5} คัน</button>` : ''}</div>`
   }
 
+  // (v1.0.3386) เดือน ธ.ค. มีงานปิดปีเพิ่ม โหลดเฉพาะเมื่อเปิดดูเดือนนั้น
+  let year = null
+  async function loadYear() {
+    year = {}
+    const f = companyScopeFilters(), get = (...a) => listLive(...a).catch(() => null)
+    const [audits, parts, debts, people, pii] = await Promise.all([get('stock_audits', f, 'date', 'desc', 100), get('parts', f, 'name', 'asc', 3000), loadDebts().catch(() => null), get('staff', f, 'startDate', 'asc', 500), get('staff_pii', f, 'updatedAt', 'desc', 500)])
+    year = { audits, parts, debts, staff: people && pii ? people.map(s => ({ ...s, nationalId: pii.find(p => p.id === s.id)?.nationalId })) : null }
+    if (container.__routerGen === myGen) render()
+  }
+  function yearHtml() {
+    if (!month.endsWith('-12')) return ''
+    if (!year) loadYear()
+    const l = yearEndChecks({ ...year, year: +month.slice(0, 4), today: todayBangkok(), sales: raw.missing.includes('ใบจอง') ? null : raw.sales, floor, bank }), ok = l.filter(c => c.ok).length
+    return l.length ? `<div class="card" style="padding:14px 16px"><b>🎆 ปิดปี ${+month.slice(0, 4) + 543} ทำแล้ว ${ok}/${l.length}</b>${l.map(checkRow).join('')}</div>` : ''
+  }
+  const checkRow = c => `<a href="${c.link}" style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.85rem;color:inherit;text-decoration:none"><span>${c.ok ? '✅' : '⬜'}</span><span style="min-width:0">${escHtml(c.label)}<br><span style="font-size:0.72rem;color:var(--text-muted)">${escHtml(c.detail)}</span></span></a>`
+
   function render() {
     if (!raw) { container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'; return }
     const p = profitOf(raw, month), mine = items.filter(i => (i.period || monthBangkok()) === month), closed = closings.find(c => c.period === month)
@@ -141,8 +160,8 @@ export default async function MonthlyClosePage(container) {
           ${kpi('📊 กำไรสุทธิ', money(net), net == null ? 'text-muted' : net >= 0 ? 'success' : 'danger')}
           ${kpi('📈 อัตรากำไรสุทธิ', margin == null ? '—' : margin + '%', margin == null ? 'text-muted' : margin >= 0 ? 'success' : 'danger')}
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px">
-          <div class="card" style="padding:14px 16px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;align-items:start">
+          <div style="display:grid;gap:14px"><div class="card" style="padding:14px 16px">
             <b>🧾 สรุปงบ</b>
             ${line(`ขายรถ ${p.cars} คัน`, formatCurrency(p.revenue))}
             ${line('ต้นทุนรถ', p.blind ? 'ยังไม่กรอก' : '−' + formatCurrency(p.cogs), { sub: p.gap ? `ยังขาดต้นทุน ${p.gap} จาก ${p.cars} คัน <button type="button" class="btn btn-xs btn-secondary" data-cost-fill>✏️ ใส่ต้นทุน</button>` : '' })}
@@ -154,10 +173,11 @@ export default async function MonthlyClosePage(container) {
             ${mine.map(i => `<div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0">${line(escHtml(i.name), (i.amount < 0 ? '−' : '+') + formatCurrency(Math.abs(i.amount)), { sub: `กรอกเอง${i.responsible ? ` · ${escHtml(i.responsible)}` : ''}` })}</div>${closed ? '' : `<button class="btn btn-xs btn-secondary" data-item="${escHtml(i.id)}" aria-label="แก้ไข">✏️</button>`}</div>`).join('')}
             ${line('กำไรสุทธิ', money(net), { big: true, color: net == null ? 'text-muted' : net >= 0 ? 'success' : 'danger' })}
           </div>
-          <div style="display:grid;gap:14px;align-content:start">${reviewHtml(!!closed)}${jacketHtml()}<div class="card" style="padding:14px 16px">
+          <div class="card" style="padding:14px 16px">
             <b>✅ ก่อนปิดงบ ทำแล้ว ${checks.length - left.length}/${checks.length}</b>
-            ${checks.map(c => `<a href="${c.link}" style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.85rem;color:inherit;text-decoration:none"><span>${c.ok ? '✅' : '⬜'}</span><span style="min-width:0">${escHtml(c.label)}<br><span style="font-size:0.72rem;color:var(--text-muted)">${escHtml(c.detail)}</span></span></a>`).join('')}
-          </div></div>
+            ${checks.map(checkRow).join('')}
+          </div>${yearHtml()}</div>
+          <div style="display:grid;gap:14px;align-content:start">${reviewHtml(!!closed)}${jacketHtml()}</div>
         </div>
       </div>`
 
