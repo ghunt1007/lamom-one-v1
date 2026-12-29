@@ -1,6 +1,6 @@
 // (v1.0.3282) รายได้ศูนย์บริการ นิยามเดียวทั้งโปรแกรม: นับเฉพาะงานที่ปิดแล้ว (เสร็จ/ส่งคืน) ในเดือนที่ซ่อมเสร็จ = ค่าแรง + อะไหล่
 import { toDate } from './format.js'
-import { jobTotal } from './partsFlow.js'
+import { jobTotal, jobParts, partsSum } from './partsFlow.js'
 
 const CLOSED = new Set(['done', 'delivered', 'completed', 'เสร็จ', 'ส่งมอบแล้ว'])
 const DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -18,3 +18,14 @@ export function closedDay(j) {
 /** งานที่ปิดในช่วง (prefix = '2026-12' หรือ '2026-12-28') */
 export const closedIn = (jobs, prefix) => (jobs || []).filter(j => isClosedJob(j) && closedDay(j).startsWith(prefix))
 export const serviceRevenue = jobs => (jobs || []).reduce((a, j) => a + jobTotal(j), 0)
+
+/** (v1.0.3340) แยกค่าแรงกับอะไหล่ · partsGross คิดเฉพาะอะไหล่ที่รู้ต้นทุน · blind = ยอดขายอะไหล่ที่ยังไม่มีต้นทุน */
+export function serviceSplit(jobs = []) {
+  const r = { jobs: jobs.length, labor: 0, parts: 0, partsGross: 0, blind: 0 }
+  for (const j of jobs) {
+    const sold = partsSum(j), rows = jobParts(j).filter(p => p.cost > 0 && p.price > 0), known = rows.reduce((a, p) => a + p.price * p.qty, 0)
+    r.labor += Number(j.labor) || 0; r.parts += sold; r.blind += Math.max(0, sold - known)
+    r.partsGross += known - rows.reduce((a, p) => a + p.cost * p.qty, 0)
+  }
+  return r
+}

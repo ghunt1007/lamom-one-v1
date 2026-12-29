@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { closedIn, closedDay, serviceRevenue } from './serviceRev.js'
+import { closedIn, closedDay, serviceRevenue, serviceSplit } from './serviceRev.js'
 import { serviceRevAnswer } from './opsQuestions.js'
 
 const jobs = [
@@ -16,4 +16,9 @@ describe('service revenue: closed jobs, in the month the repair finished', () =>
   })
   it('uses the Thai day', () => expect(closedDay({ doneAt: '2026-11-30T18:00:00Z' })).toBe('2026-12-01'))
   it('LAMI gives the same figure as the pages', () => expect(serviceRevAnswer(jobs, { today: '2026-12-28' }).text).toContain('2,200'))
+})
+
+it('แยกค่าแรง กำไรอะไหล่ และอะไหล่ที่ยังไม่รู้ต้นทุน', () => {
+  expect(serviceSplit([{ labor: 1000, parts: [{ name: 'กรอง', qty: 2, price: 300, cost: 200 }, { name: 'น้ำยา', qty: 1, price: 150 }] }, { labor: 500, partsCost: 400 }]))
+    .toEqual({ jobs: 2, labor: 1500, parts: 1150, partsGross: 200, blind: 550 })
 })

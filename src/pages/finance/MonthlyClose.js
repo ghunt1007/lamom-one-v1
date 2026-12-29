@@ -7,7 +7,7 @@ import { loadPurchases } from '../../utils/billLoad.js'
 import { formatCurrency, formatDate, monthBangkok, todayBangkok, toDateStr } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listLive, listDocs, createDoc, softDelete } from '../../core/db.js'
+import { listAllDocs, listLive, listDocs, createDoc, softDelete } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -66,8 +66,11 @@ export default async function MonthlyClosePage(container) {
   async function openPack() {
     const f = companyScopeFilters(), miss = [...raw.missing], get = (c, by, name) => listLive(c, f, by, 'desc', 2000).catch(() => { miss.push(name); return [] })
     const [{ accountantPack }, { exportMultiSheet }, pos, certs, bank, assets] = await Promise.all([import('../../utils/accountantPack.js'), import('../../utils/importExport.js'), loadPurchases().catch(() => { miss.push('ใบสั่งซื้อ'); return [] }), get('withholding_tax_certs', 'paymentDate', 'หัก ณ ที่จ่าย'), get('bank_transactions', 'date', 'รายการธนาคาร'), get('assets', 'purchaseDate', 'สินทรัพย์')])
+    // (v1.0.3340) รถคงเหลือ ณ สิ้นเดือนนั้น (เดือนที่ยังไม่จบ = ณ วันนี้) · อ่านไม่ครบ = ไม่ใส่แผ่นนี้
+    const stock = await Promise.all([listAllDocs('vehicles', f, 'arrivedAt', 'desc'), listAllDocs('bookings', f, 'createdAt', 'desc'), listLive('used_cars', [], 'date', 'desc', 2000), import('../../utils/stockAsOf.js')])
+      .then(([vehicles, bookings, used, m]) => m.stockAsOf({ vehicles, bookings, used }, [new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10), todayBangkok()].sort()[0])).catch(() => { miss.push('รถคงเหลือ'); return null })
     if (container.__routerGen !== myGen) return
-    const { sheets, todo } = accountantPack(raw, { ym: month, today: todayBangkok(), pos, certs, bank, items, missing: miss, labels: CASH_LABEL, assets })
+    const { sheets, todo } = accountantPack(raw, { ym: month, today: todayBangkok(), pos, certs, bank, items, missing: miss, labels: CASH_LABEL, assets, stock })
     openModal({
       title: `📦 ชุดส่งสำนักงานบัญชี ${monFull(month)}`, size: 'sm', confirmText: '📥 ดาวน์โหลด Excel',
       body: `<div style="font-size:0.85rem">ไฟล์เดียว ${sheets.length} แผ่น<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px">${sheets.map(s => `<span class="badge badge-secondary">${escHtml(s.name)}</span>`).join('')}</div>${todo.length ? `<b>⚠️ ยังขาดหรือควรตรวจ</b>${todo.map(t => `<div style="padding:7px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere">${escHtml(t)}</div>`).join('')}<div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">ดาวน์โหลดได้เลย รายการนี้อยู่ในแผ่นแรกให้ผู้ทำบัญชีเห็นด้วย</div>` : '✅ ไม่พบเรื่องที่ขาด'}</div>`,
