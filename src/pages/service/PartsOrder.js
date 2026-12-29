@@ -12,6 +12,9 @@ import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { partsPlan } from '../../utils/partsPlan.js'
 import { myName } from '../../utils/myName.js'
+import { payables, hasBill, dueText, partsBill } from '../../utils/payables.js'
+import { openBill, openPay, undoPay } from '../../utils/payForm.js'
+import { isManagerRole } from '../../utils/managerRole.js'
 import { delBtn, bindDel } from '../../utils/recordForm.js'
 
 // ป้องกัน XSS — หมายเหตุ (notes) เป็นข้อความที่ผู้ใช้พิมพ์เอง ต้อง escape ก่อนแสดงผลเสมอ
@@ -34,7 +37,7 @@ export default async function PartsOrderPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
-  let statusFilter = 'all'
+  let statusFilter = new URLSearchParams(location.search).get('show') === 'due' ? 'due' : 'all'
   let orders = [], stock = []
   // (v1.0.3265) ชื่อตรงกับอะไหล่ในคลัง → ผูกไว้เลย ตอนรับของจะเพิ่มสต็อกตัวนั้น
   const linkPart = name => { const p = matchPart({ name }, stock); return p ? { partId: p.id, partNo: p.sku || '', unit: p.unit || 'ชิ้น' } : { unit: 'ชิ้น' } }
@@ -48,6 +51,7 @@ export default async function PartsOrderPage(container) {
   }
 
   function filtered() {
+    if (statusFilter === 'due') { const p = payables(orders.map(partsBill), today), ids = [...p.rows.map(r => r.id), ...p.noBill.map(o => o.id)]; return ids.map(id => orders.find(o => o.id === id)) }
     return orders.filter(o => statusFilter === 'all' || o.status === statusFilter)
       .sort((a, b) => String(b.createdDate || '').localeCompare(String(a.createdDate || '')))
   }
@@ -59,7 +63,7 @@ export default async function PartsOrderPage(container) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return
     }
-    const list = filtered()
+    const list = filtered(), pay = payables(orders.map(partsBill), today), dueOf = new Map(pay.rows.map(r => [r.id, r])), boss = isManagerRole()
     const pending = orders.filter(o => o.status === 'pending').length
     const ordered = orders.filter(o => o.status === 'ordered' || o.status === 'partial').length
     const totalValue = orders.filter(o => o.status !== 'cancelled').reduce((a, o) => a + (Number(o.total) || 0), 0)
@@ -89,6 +93,7 @@ export default async function PartsOrderPage(container) {
 
         <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
           <button class="btn btn-sm ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
+          <button class="btn btn-sm ${statusFilter==='due'?'btn-primary':'btn-secondary'} sf-btn" data-s="due">💸 ต้องจ่าย ${pay.rows.length + pay.noBill.length || ''}</button>
           ${Object.entries(PO_STATUS).map(([k,v]) => `<button class="btn btn-sm ${statusFilter===k?'btn-'+v.color:'btn-secondary'} sf-btn" data-s="${k}">${v.label}</button>`).join('')}
         </div>
 
@@ -101,7 +106,7 @@ export default async function PartsOrderPage(container) {
                 const isOverdue = ['ordered','partial'].includes(o.status) && o.expectedDate < today
                 return `<tr>
                   <td style="font-family:monospace;font-weight:700;font-size:0.82rem">${esc(poNo(o))}</td>
-                  <td style="font-size:0.85rem">${esc(o.supplier)}</td>
+                  <td style="font-size:0.85rem">${esc(o.supplier)}${hasBill(o) ? `<div style="font-size:0.75rem;color:var(--text-muted);overflow-wrap:anywhere">🧾 บิล ${esc(o.billNo)} ${formatCurrency(o.billAmount)} · ${o.paidDate ? `<span style="color:var(--success)">จ่ายแล้ว ${formatDate(o.paidDate)}</span>` : dueOf.has(o.id) ? `<b style="color:var(--${dueOf.get(o.id).days < 0 ? 'danger' : 'warning'})">${dueText(dueOf.get(o.id).days)}</b>` : ''}</div>` : ''}</td>
                   <td style="font-size:0.82rem">${formatDate(o.createdDate)}</td>
                   <td>
                     <div style="font-size:0.82rem;color:${isOverdue?'var(--danger)':'inherit'}">${o.expectedDate ? formatDate(o.expectedDate) : '-'}</div>
@@ -111,12 +116,14 @@ export default async function PartsOrderPage(container) {
                   <td class="text-right" style="font-size:0.83rem;font-weight:700">${formatCurrency(o.total)}</td>
                   <td><span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span></td>
                   <td>
-                    <div style="display:flex;gap:4px">
+                    <div style="display:flex;gap:4px;flex-wrap:wrap">
                       <button class="btn btn-xs btn-secondary open-po-btn" data-id="${o.id}">ดู</button>
                       ${['pending', 'approved'].includes(o.status) ? delBtn(o.id) : ''}
                       ${o.status === 'pending' ? `<button class="btn btn-xs btn-primary approve-po-btn" data-id="${o.id}">✓ อนุมัติ</button>` : ''}
                       ${o.status === 'approved' ? `<button class="btn btn-xs btn-primary order-po-btn" data-id="${o.id}">📋 สั่งซื้อ</button>` : ''}
                       ${['ordered','partial'].includes(o.status) ? `<button class="btn btn-xs btn-success receive-po-btn" data-id="${o.id}">📦 รับสินค้า</button>` : ''}
+                      ${boss && ['ordered', 'partial', 'received'].includes(o.status) && !o.paidDate ? `<button class="btn btn-xs btn-secondary" data-bill="${o.id}">🧾 ${hasBill(o) ? 'แก้บิล' : 'ลงบิล'}</button>` : ''}
+                      ${boss && hasBill(o) ? (o.paidDate ? `<button class="btn btn-xs btn-ghost" data-unpay="${o.id}">↩ ยกเลิกจ่าย</button>` : `<button class="btn btn-xs btn-success" data-pay="${o.id}">💸 จ่าย</button>`) : ''}
                     </div>
                   </td>
                 </tr>`
@@ -133,6 +140,8 @@ export default async function PartsOrderPage(container) {
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(orders.map(o => ({ PO: poNo(o), ซัพพลายเออร์: o.supplier, สถานะ: PO_STATUS[o.status]?.label, มูลค่า: o.total, วันที่: o.createdDate })), 'parts_orders')
     })
+    const bills = orders.map(partsBill), at = (k, fn) => container.querySelectorAll(`[data-${k}]`).forEach(b => b.addEventListener('click', () => fn(bills.find(x => x.id === b.dataset[k]))))
+    at('bill', o => openBill(o, { orders: bills, reload: loadData })); at('pay', o => openPay(o, { orders: bills, reload: loadData })); at('unpay', o => undoPay(o, loadData))
     bindDel(container, { col: 'parts_orders', nameOf: r => `${r.poNo} ${r.supplier || ''}`.trim() }, orders, loadData)
     container.querySelectorAll('.open-po-btn').forEach(b => b.addEventListener('click', () => {
       const o = orders.find(x => x.id === b.dataset.id); if (o) openPODetail(o)

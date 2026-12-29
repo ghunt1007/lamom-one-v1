@@ -168,7 +168,7 @@ import { runScheduledPosts, schedulePost, unschedulePost, listScheduledPosts } f
 import { normalizeProgram, programEarnings, myBonusProgress, programsForCar, carSummary, bestRates, CUSTOMER_TYPES } from '../src/utils/salesPrograms.js'
 import { campaignLeads } from '../src/utils/campaignLeads.js'
 import { thaiMoney } from '../src/utils/thaiNumerals.js'
-import { billsMorningLine } from '../src/utils/payables.js'
+import { billsMorningLine, partsBills } from '../src/utils/payables.js'
 import { FIN_PAY_FIELDS, isFinPayQuestion, finPayAnswer, finPayMorningLine } from '../src/utils/finPayDoc.js'
 import { financeQueue, financeWaitAnswer, financeFailAnswer, failedAppsLines, bookingFinanceLine } from '../src/utils/financeQueue.js'
 import { finApproveDays, finSlowNote } from '../src/utils/finSpeed.js'
@@ -4182,7 +4182,11 @@ async function buildMorningData(env, accessToken) {
   try { debtLine = debtMorningLine([...(debtA || []), ...(debtB || [])], today) } catch {}
   // (v1.0.3334) บิลผู้ขายที่เลยกำหนดหรือครบใน 3 วัน
   let billLine = ''
-  try { billLine = billsMorningLine(await runQuery(env, accessToken, 'purchase_orders', null, null, 2000, ['supplier', 'status', 'billNo', 'billAmount', 'billDate', 'dueDate', 'paidDate', 'requestDate', 'cat', 'deleted']), today) } catch {}
+  try {
+    const cols = ['supplier', 'status', 'billNo', 'billAmount', 'billDate', 'dueDate', 'paidDate', 'requestDate', 'cat', 'deleted']
+    const [po, parts] = await Promise.all([runQuery(env, accessToken, 'purchase_orders', null, null, 2000, cols), runQuery(env, accessToken, 'parts_orders', null, null, 2000, [...cols, 'createdDate', 'total', 'poNo']).catch(() => [])])
+    billLine = billsMorningLine([...po, ...partsBills(parts)], today)
+  } catch {}
   const data = { debtLine, billLine, ssoReg, probation, payDue, staffDocLine, contractLine, teamDayLine, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {

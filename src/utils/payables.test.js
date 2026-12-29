@@ -1,5 +1,5 @@
-import { it, expect } from 'vitest'
-import { billIssues, payables, dueFrom } from './payables.js'
+import { describe, it, expect } from 'vitest'
+import { billIssues, payables, dueFrom, partsBills } from './payables.js'
 import { vatRows, vatChecks } from './taxFigures.js'
 import { cashAhead } from './cashAhead.js'
 const T = '2026-12-29', po = o => ({ id: 'a', supplier: 'บริษัท ฟิล์มดี จำกัด', title: 'ฟิล์ม', amount: 10700, status: 'received', cat: 'supplies', requestDate: '2026-11-20T03:00:00Z', ...o })
@@ -29,4 +29,12 @@ it('ภาษีซื้อใช้วันที่และยอดใน�
 it('บิลที่ต้องจ่ายขึ้นในเงินข้างหน้า ที่เลยกำหนดนับวันนี้', () => {
   const a = cashAhead({}, { today: T, days: 30, balance: 1000, bills: [{ who: 'ก', no: 'IV1', due: '2026-12-01', amt: 300 }, { who: 'ข', no: '', due: '2027-06-01', amt: 9 }] })
   expect(a.rows).toMatchObject([{ date: T, amt: 300, after: 700 }])
+})
+describe('บิลใบสั่งอะไหล่ (v1.0.3337)', () => {
+  it('รวมเฉพาะใบที่ลงบิล และบิลบวกภาษี 7% ไม่ถือว่าต่าง', () => {
+    const rows = partsBills([{ id: 'a', poNo: 'PO-1', supplier: 'ร้าน', status: 'received', createdDate: '2026-12-01', total: 1000, billNo: '1', billAmount: 1070, dueDate: '2026-12-20' }, { id: 'b', status: 'received', total: 5 }])
+    expect(rows).toHaveLength(1); expect(rows[0]).toMatchObject({ _col: 'parts_orders', amount: 1000, cat: 'parts', requestDate: '2026-12-01' })
+    expect(billIssues(rows[0], rows[0], rows)).toEqual([])
+    expect(payables(rows, '2026-12-29')).toMatchObject({ sum: 1070, lateSum: 1070 })
+  })
 })

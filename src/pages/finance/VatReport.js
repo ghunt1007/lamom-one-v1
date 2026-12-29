@@ -1,3 +1,4 @@
+import { loadPurchases } from '../../utils/billLoad.js'
 import { monFull } from '../../utils/monthShort.js'
 /**
  * VAT Report — รายงานภาษีมูลค่าเพิ่ม
@@ -56,7 +57,7 @@ export default async function VatReportPage(container) {
     missing = []
     await Promise.all([
       getSalesData().then(r => { sales = r.filter(s => s.delivered) }).catch(() => missing.push('รายการขาย')), // (v1.0.3257) ออกใบกำกับเมื่อส่งมอบ
-      listAllDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc').then(r => { pos = r }).catch(() => missing.push('ใบสั่งซื้อ')),
+      loadPurchases().then(r => { pos = r }).catch(() => missing.push('ใบสั่งซื้อ')),
       listAllDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc').then(r => { jobs = r }).catch(() => { jobs = null }),
     ])
     raw = { sales, pos }

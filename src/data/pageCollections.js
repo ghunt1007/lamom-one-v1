@@ -230,7 +230,8 @@ export const PAGE_COLLECTIONS = {
   "customers"
  ],
  "/finance": [
-  "bookings"
+  "bookings",
+  "sales_programs"
  ],
  "/finance/margin": [],
  "/finance/gp-foc": [],
@@ -433,6 +434,7 @@ export const PAGE_COLLECTIONS = {
   "invoices",
   "job_cards",
   "partner_commissions",
+  "parts_orders",
   "payroll_records",
   "petty_cash",
   "purchase_orders",
@@ -634,6 +636,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/tax": [
   "invoices",
+  "parts_orders",
   "payroll_records",
   "purchase_orders",
   "tax_filings",
@@ -941,6 +944,7 @@ export const PAGE_COLLECTIONS = {
   "job_cards",
   "monthly_close_items",
   "partner_commissions",
+  "parts_orders",
   "payroll_records",
   "petty_cash",
   "purchase_orders",
@@ -974,6 +978,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/vat": [
   "job_cards",
+  "parts_orders",
   "purchase_orders",
   "vat_invoices"
  ],
@@ -1254,6 +1259,7 @@ export const PAGE_COLLECTIONS = {
   "cashier_payments",
   "expense_claims",
   "invoices",
+  "parts_orders",
   "purchase_orders"
  ],
  "/dms/keys": [

@@ -1,3 +1,4 @@
+import { loadPurchases } from '../../utils/billLoad.js'
 /**
  * ปิดงบรายเดือน — ตัวเลขมาจากระบบ เติมเฉพาะรายการที่ระบบไม่มี
  * Route: /finance/monthly-close
@@ -63,7 +64,7 @@ export default async function MonthlyClosePage(container) {
   // (v1.0.3332) 📦 ไฟล์เดียวให้สำนักงานบัญชี บอกก่อนว่าอะไรยังขาด
   async function openPack() {
     const f = companyScopeFilters(), miss = [...raw.missing], get = (c, by, name) => listLive(c, f, by, 'desc', 2000).catch(() => { miss.push(name); return [] })
-    const [{ accountantPack }, { exportMultiSheet }, pos, certs, bank, assets] = await Promise.all([import('../../utils/accountantPack.js'), import('../../utils/importExport.js'), get('purchase_orders', 'requestDate', 'ใบสั่งซื้อ'), get('withholding_tax_certs', 'paymentDate', 'หัก ณ ที่จ่าย'), get('bank_transactions', 'date', 'รายการธนาคาร'), get('assets', 'purchaseDate', 'สินทรัพย์')])
+    const [{ accountantPack }, { exportMultiSheet }, pos, certs, bank, assets] = await Promise.all([import('../../utils/accountantPack.js'), import('../../utils/importExport.js'), loadPurchases().catch(() => { miss.push('ใบสั่งซื้อ'); return [] }), get('withholding_tax_certs', 'paymentDate', 'หัก ณ ที่จ่าย'), get('bank_transactions', 'date', 'รายการธนาคาร'), get('assets', 'purchaseDate', 'สินทรัพย์')])
     if (container.__routerGen !== myGen) return
     const { sheets, todo } = accountantPack(raw, { ym: month, today: todayBangkok(), pos, certs, bank, items, missing: miss, labels: CASH_LABEL, assets })
     openModal({

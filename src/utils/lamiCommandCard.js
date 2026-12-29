@@ -951,7 +951,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ตัวเลขภาษีของโชว์รูมดูได้เฉพาะผู้จัดการและเจ้าของ' }
     else {
       const { getSalesData } = await import('../core/db.js')
-      const [sales, pos] = await Promise.all([getSalesData().catch(() => []), listAllDocs('purchase_orders', f, 'requestDate', 'desc').catch(() => [])])
+      const [sales, pos] = await Promise.all([getSalesData().catch(() => []), import('./billLoad.js').then(m => m.loadPurchases()).catch(() => [])])
       res = oq.vatAnswer({ sales, pos, today, prev: spec.prev })
     }
   } else if (spec.kind === 'expense' || spec.kind === 'profit') {
@@ -1867,12 +1867,12 @@ export async function loadShopAsk(q, raw = q) {
     if (m.kind === 'dup') return { text: ma.dupText(await (await import('./moneyLoad.js')).loadMoney(['claims', 'petty', 'approvals', 'manual']), ym), next: ['เงินที่ต้องจ่ายข้างหน้า'], go: go('/finance/monthly-close', '📅 เปิดหน้าปิดงบ') }
     if (m.kind === 'vatcheck') {
       const [{ getSalesData }, { vatChecks }] = await Promise.all([import('../core/db.js'), import('./taxFigures.js')])
-      const [sales, pos] = await Promise.all([getSalesData(), listLive('purchase_orders', f, 'requestDate', 'desc', 2000)])
+      const [sales, pos] = await Promise.all([getSalesData(), import('./billLoad.js').then(m => m.loadPurchases())])
       return { text: ma.vatCheckText(vatChecks({ sales: sales.filter(x => x.delivered), pos }, ym), ym), next: ['ภาษีขายเดือนก่อน'], go: go('/finance/vat', '🧾 เปิดหน้าภาษีมูลค่าเพิ่ม') }
     }
     const [{ loadMoney }, mb] = await Promise.all([import('./moneyLoad.js'), import('./moneyBook.js')]), d = await loadMoney()
     if (m.kind === 'ahead') {
-      const [{ payables }, po, { cashAhead }, { isOpenInvoice, invoiceLeft }, set, pr, inv] = await Promise.all([import('./payables.js'), listLive('purchase_orders', f, 'requestDate', 'desc', 1000).catch(() => []), import('./cashAhead.js'), import('./cashierFlow.js'), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', f, 'date', 'desc', 1000).catch(() => [])])
+      const [{ payables }, po, { cashAhead }, { isOpenInvoice, invoiceLeft }, set, pr, inv] = await Promise.all([import('./payables.js'), import('./billLoad.js').then(m => m.loadPurchases()).catch(() => []), import('./cashAhead.js'), import('./cashierFlow.js'), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', f, 'date', 'desc', 1000).catch(() => [])])
       const today = todayBangkok(), days = +(/(60|90)\s*วัน/.exec(q)?.[1] || (/เดือนหน้า/.test(q) ? 60 : 30))
       const a = cashAhead(d, { today, days, payDay: pr?.payDay || 'last', balance: mb.balanceAt(mb.moneyRows(d), set, today), invoices: inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) })), bills: payables(po, today).rows })
       return { text: ma.aheadText(a, days, d.missing), next: ['มีจ่ายซ้ำไหม', 'เงินเข้าเงินออกเดือนนี้เท่าไหร่'], go: go('/finance/cashflow', '💸 เปิดกระแสเงินสด') }
