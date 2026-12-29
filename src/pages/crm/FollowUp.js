@@ -35,6 +35,7 @@ const FU_STATUS = {
 const PURPOSES = FOLLOWUP_PURPOSES
 export function defaultNextPurpose(f) { return PURPOSES.includes(f?.purpose) ? f.purpose : PURPOSES[0] }
 // เบอร์โทรกดโทรออกได้เลยบนมือถือ
+import { openRecord } from '../../utils/recordForm.js'
 import { callLink, dialNumber } from '../../utils/callLink.js'
 import { armAfterCall } from '../../utils/callLogger.js'
 import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
@@ -366,11 +367,24 @@ export default async function FollowUpPage(container) {
         ${f.draft ? `<div style="margin-top:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem"><strong>💬 ข้อความที่ AI ร่างไว้:</strong><div style="white-space:pre-wrap;margin-top:4px">${escHtml(f.draft)}</div><button class="btn btn-secondary btn-xs fu-draft-copy" style="margin-top:6px">📋 คัดลอกข้อความ</button></div>` : ''}
         ${f.result ? `<div style="margin-top:10px;padding:10px;background:rgba(34,197,94,.1);border-radius:var(--radius-sm);font-size:0.82rem;--tone:var(--success)"><strong>ผลลัพธ์:</strong> ${escHtml(f.result)}</div>` : ''}
       `,
-      footer: f.status === 'pending' ? `${String(f.dueDate || '').slice(0, 10) >= todayBangkok() ? calButton({ title: `${tp.label} ${f.customerName || ''}${f.vehicleModel ? ' · ' + f.vehicleModel : ''}`, date: String(f.dueDate).slice(0, 10), time: /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '', minutes: 15, details: [f.purpose, f.phone && 'โทร ' + f.phone].filter(Boolean).join('\n') }, '📅 ลงปฏิทิน') : ''}<button class="btn btn-success fu-modal-done">✓ บันทึกผล</button>` : ''
+      footer: f.status === 'pending' ? `${f._source === 'booking' ? '' : '<button class="btn btn-secondary fu-modal-edit">✏️ แก้ไข</button>'}${String(f.dueDate || '').slice(0, 10) >= todayBangkok() ? calButton({ title: `${tp.label} ${f.customerName || ''}${f.vehicleModel ? ' · ' + f.vehicleModel : ''}`, date: String(f.dueDate).slice(0, 10), time: /^\d{2}:\d{2}$/.test(f.time || '') ? f.time : '', minutes: 15, details: [f.purpose, f.phone && 'โทร ' + f.phone].filter(Boolean).join('\n') }, '📅 ลงปฏิทิน') : ''}<button class="btn btn-success fu-modal-done">✓ บันทึกผล</button>` : ''
     })
     // (v1.0.2672) นัดที่มาจากแชต/เสียงคุย → คัดลอกข้อความที่ AI ร่างไว้ส่งลูกค้า
     setTimeout(() => { document.querySelector('.modal .fu-draft-copy')?.addEventListener('click', () => import('../../utils/copyText.js').then(m => m.copyText(f.draft || ''))) }, 50)
+    setTimeout(() => { const b = document.querySelector('.modal .fu-modal-edit'); b?.addEventListener('click', () => { b.closest('.modal-overlay')?.remove(); openRecord(FU_FORM, f, { reload: loadData }) }) }, 50)
     setTimeout(() => { document.querySelector('.modal .fu-modal-done')?.addEventListener('click', () => { document.querySelector('.modal .fu-modal-done')?.closest('.modal-overlay')?.remove(); openResultForm(f) }) }, 50)
+  }
+
+  // (v1.0.3349) แก้นัดที่กรอกผิดได้ เดิมเปลี่ยนได้แค่วัน
+  const FU_FORM = {
+    icon: '📞', editText: 'แก้นัดติดตาม', col: 'followups', nameOf: r => r.customerName, formValue: r => ({ ...r, dueDate: String(r.dueDate || '').slice(0, 10) }),
+    fields: [
+      { key: 'customerName', label: 'ชื่อลูกค้า', required: true }, { key: 'phone', label: 'โทรศัพท์', type: 'tel' },
+      { key: 'vehicleModel', label: 'รุ่นรถ' }, { key: 'type', label: 'ประเภทการติดต่อ', type: 'select', options: Object.fromEntries(Object.entries(FOLLOWUP_TYPES).map(([k, v]) => [k, v.label])) },
+      { key: 'purpose', label: 'วัตถุประสงค์', type: 'select', options: Object.fromEntries(PURPOSES.map(p => [p, p])) },
+      { key: 'dueDate', label: 'กำหนดวันที่', type: 'date', required: true }, { key: 'time', label: 'เวลา (ถ้ามี)', type: 'time' },
+      { key: 'note', label: 'หมายเหตุ', type: 'textarea' },
+    ],
   }
 
   function openFUForm(existing) {

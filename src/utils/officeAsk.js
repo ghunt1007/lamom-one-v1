@@ -107,7 +107,7 @@ export const OFFICE_TOPICS = {
     answer({ recruitment_applicants }) {
       const open = alive(recruitment_applicants).filter(a => !['hired', 'rejected', 'withdrew'].includes(a.status)).sort((a, b) => day(b.appliedDate).localeCompare(day(a.appliedDate)))
       if (!open.length) return '🙋 ไม่มีใบสมัครงานที่รอพิจารณา'
-      return [`🙋 ผู้สมัครงานที่รอพิจารณา ${open.length} คน`, ...open.slice(0, 8).map(a => `• ${a.name || '-'}${a.phone ? ` ${a.phone}` : ''}${a.appliedDate ? ` · ${formatDate(day(a.appliedDate))}` : ''}${a.note ? ` · ${String(a.note).slice(0, 60)}` : ''}`), ...more(open, 8)].join('\n')
+      return [`🙋 ผู้สมัครงานที่รอพิจารณา ${open.length} คน`, ...open.slice(0, 8).map(a => `• ${a.name || '-'}${a.phone ? ` ${a.phone}` : ''}${a.appliedDate ? ` · ${formatDate(day(a.appliedDate))}` : ''}${a.interviewDate ? ` · 📅 สัมภาษณ์ ${formatDate(a.interviewDate)} ${a.interviewTime || ''}` : ''}${a.note ? ` · ${String(a.note).slice(0, 60)}` : ''}`), ...more(open, 8)].join('\n')
     },
   },
 }

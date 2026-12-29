@@ -520,7 +520,7 @@ export default async function StaffPage(container) {
   }
 
   function openForm(existing = null) {
-    const isEdit = !!existing, opened = { ...existing } // ค่าตอนเปิดฟอร์ม
+    const isEdit = !!existing?.id, opened = { ...existing } // ค่าตอนเปิดฟอร์ม
     const { el, close } = openModal({
       title: isEdit ? '✏️ แก้ไขข้อมูล ' + escHtml(existing.firstName) : '➕ เพิ่มพนักงาน', size: 'lg',
       body: `
@@ -911,6 +911,8 @@ export default async function StaffPage(container) {
   `
 
   document.getElementById('add-staff-btn').addEventListener('click', () => openForm())
+  // (v1.0.3349) รับผู้สมัครเข้าทำงานแล้วกดเพิ่มเป็นพนักงาน: เปิดฟอร์มพร้อมข้อมูลจากใบสมัคร
+  try { const pre = JSON.parse(sessionStorage.getItem('lamom_staff_prefill') || 'null'); sessionStorage.removeItem('lamom_staff_prefill'); if (pre?.firstName) openForm({ ...pre, startDate: '' }) } catch { /* ไม่มีข้อมูลส่งมา */ }
   document.getElementById('migrate-salary-btn')?.addEventListener('click', async () => {
     const ok = await confirmDialog({
       title: '🔧 ย้ายข้อมูลเงินเดือน',

@@ -7,6 +7,8 @@ import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
+import { myName } from '../../utils/myName.js'
 import { callLink } from '../../utils/callLink.js'
 import { kpi } from '../../utils/kpiCard.js'
 
@@ -35,6 +37,10 @@ const STATUS = {
   escalated:   { label: 'ส่งต่อผู้จัดการ', color: 'danger' },
 }
 
+const LIVE = ['open', 'investigating', 'escalated']
+// นับจากเวลาที่รับเรื่องจริง · เรื่องเก่ามีแต่วันที่
+const slaLate = (c, hours) => LIVE.includes(c.status) && new Date(c.openAt || c.openDate).getTime() + hours * 3600000 < Date.now()
+
 export default async function ComplaintsPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -56,15 +62,15 @@ export default async function ComplaintsPage(container) {
     if (statusFilter !== 'all') list = list.filter(c => c.status === statusFilter)
     if (priorityFilter !== 'all') list = list.filter(c => c.priority === priorityFilter)
     return list.sort((a, b) => {
-      const pOrder = { critical:0, high:1, medium:2, low:3 }
-      return (pOrder[a.priority]||9) - (pOrder[b.priority]||9)
+      const pOrder = { critical:0, high:1, medium:2, low:3 }, done = c => LIVE.includes(c.status) ? 0 : 1 // เรื่องที่ยังไม่จบมาก่อน วิกฤตขึ้นบนสุด
+      return done(a) - done(b) || (pOrder[a.priority] ?? 9) - (pOrder[b.priority] ?? 9) || String(a.openDate || '').localeCompare(String(b.openDate || ''))
     })
   }
 
   function getStats() {
     return {
-      open: complaints.filter(c => ['open','investigating','escalated'].includes(c.status)).length,
-      critical: complaints.filter(c => c.priority === 'critical' && c.status !== 'closed').length,
+      open: complaints.filter(c => LIVE.includes(c.status)).length,
+      critical: complaints.filter(c => c.priority === 'critical' && LIVE.includes(c.status)).length,
       resolved: complaints.filter(c => c.status === 'resolved' || c.status === 'closed').length,
       total: complaints.length,
     }
@@ -131,7 +137,7 @@ export default async function ComplaintsPage(container) {
 
   function renderComplaintCard(c) {
     const pr = PRIORITY[c.priority] || PRIORITY.medium; const st = STATUS[c.status] || STATUS.open
-    const isOverdue = ['open','investigating'].includes(c.status) && new Date(c.openDate).getTime() + pr.sla * 3600000 < Date.now()
+    const isOverdue = slaLate(c, pr.sla)
     return `
       <div class="cp-card" data-id="${c.id}" style="
         padding:14px 16px;background:var(--surface);
@@ -159,6 +165,9 @@ export default async function ComplaintsPage(container) {
       </div>
     `
   }
+
+  // (v1.0.3349) มอบหมายให้ใคร คนนั้นได้แจ้งเตือน
+  const tellOwner = c => { if (c.assignedTo) notifyTeam({ type: 'crm', title: '📢 มีเรื่องร้องเรียนมอบหมายให้คุณ', body: `${c.custName}: ${c.subject}`, link: '/crm/complaints', names: [c.assignedTo] }).catch(() => {}) }
 
   function openComplaintForm(comp = null) {
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
@@ -197,7 +206,8 @@ export default async function ComplaintsPage(container) {
       const data = { custName, phone:el.querySelector('#cp-phone').value, vehicle:el.querySelector('#cp-vehicle').value, category:el.querySelector('#cp-cat').value, priority:el.querySelector('#cp-pri').value, subject, detail:el.querySelector('#cp-detail').value, assignedTo:el.querySelector('#cp-assign').value }
       try {
         if (comp) await updateDocData('complaints', comp.id, data)
-        else await createDoc('complaints', { ...data, status:'open', openDate:today, closedDate:null, response:'', createdAt:today, companyId: myEffectiveCompanyId() })
+        else await createDoc('complaints', { ...data, status:'open', openDate:today, openAt: new Date().toISOString(), closedDate:null, response:'', createdAt:today, companyId: myEffectiveCompanyId() })
+        if (data.assignedTo && data.assignedTo.trim() !== (comp?.assignedTo || '').trim()) tellOwner(data)
         showToast('📢 บันทึกแล้ว', 'success'); close()
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -215,6 +225,7 @@ export default async function ComplaintsPage(container) {
           <div>🚗 ${escHtml(c.vehicle)}</div><div>📅 ${escHtml(formatDate(c.openDate))}</div>
           <div>🗂 ${escHtml(CATEGORIES[c.category]||c.category)}</div>
           <div>👤 ${escHtml(c.assignedTo||'ยังไม่มอบหมาย')}</div>
+          ${c.closedDate ? `<div>✅ ปิดเรื่อง ${formatDate(c.closedDate)}${c.handledBy ? ` โดย ${escHtml(c.handledBy)}` : ''}</div>` : ''}
         </div>
         <div style="background:var(--surface-2);padding:12px;border-radius:var(--radius-sm);font-size:0.85rem;line-height:1.6">${escHtml(c.detail)}</div>
         <div class="input-group"><label class="input-label">การดำเนินการ / ตอบกลับ</label><textarea class="input" id="cp-resp" rows="3">${escHtml(c.response||'')}</textarea></div>
@@ -222,9 +233,10 @@ export default async function ComplaintsPage(container) {
           ${Object.entries(STATUS).filter(([k])=>k!==c.status).map(([k,v])=>`<button class="btn btn-sm btn-secondary status-change" data-s="${k}">${v.label}</button>`).join('')}
         </div>
       </div>`,
-      footer: `<button class="btn btn-secondary" id="det-c">ปิด</button><button class="btn btn-primary" id="det-s">💾 บันทึกการตอบ</button>`
+      footer: `<button class="btn btn-secondary" id="det-c">ปิด</button><button class="btn btn-secondary" id="det-e">✏️ แก้ไข</button><button class="btn btn-primary" id="det-s">💾 บันทึกการตอบ</button>`
     })
     el.querySelector('#det-c').addEventListener('click', close)
+    el.querySelector('#det-e').addEventListener('click', () => { close(); openComplaintForm(c) })
     el.querySelector('#det-s').addEventListener('click', async () => {
       try {
         await updateDocData('complaints', c.id, { response: el.querySelector('#cp-resp').value })
@@ -235,7 +247,9 @@ export default async function ComplaintsPage(container) {
     el.querySelectorAll('.status-change').forEach(btn => {
       btn.addEventListener('click', async () => {
         const fields = { status: btn.dataset.s, response: el.querySelector('#cp-resp').value }
-        if (btn.dataset.s === 'closed' || btn.dataset.s === 'resolved') fields.closedDate = todayBangkok()
+        if (btn.dataset.s === 'closed' || btn.dataset.s === 'resolved') fields.closedDate = c.closedDate || todayBangkok()
+        else fields.closedDate = null // เปิดเรื่องใหม่ ไม่นับว่าปิดแล้ว
+        fields.handledBy = myName()
         try {
           await updateDocData('complaints', c.id, fields)
           showToast('✅ อัพเดตสถานะแล้ว','success'); close()

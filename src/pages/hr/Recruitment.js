@@ -11,6 +11,10 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { callLink } from '../../utils/callLink.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
+import { uploadFile, STORAGE_ENABLED } from '../../utils/storage.js'
+import { navigate } from '../../core/router.js'
+import { myName } from '../../utils/myName.js'
+import { DOING, stageDays, interviewText, hiredOf } from '../../utils/recruitFlow.js'
 
 const JOB_STATUS = {
   open:    { label: 'รับสมัคร', color: 'success' },
@@ -26,7 +30,7 @@ const APP_STATUS = {
   interview2: { label: 'สัมภาษณ์รอบ 2', color: 'warning' },
   offer:      { label: 'เสนอเงิน', color: 'success' },
   hired:      { label: 'รับเข้าทำงาน', color: 'success' },
-  rejected:   { label: 'ปฏิเสธ', color: 'danger' },
+  rejected:   { label: 'ไม่ผ่าน', color: 'danger' },
   withdrew:   { label: 'ถอนใบสมัคร', color: 'secondary' },
 }
 
@@ -101,7 +105,7 @@ export default async function RecruitmentPage(container) {
 
         <!-- Tabs -->
         <div style="display:flex;gap:4px;margin-bottom:16px">
-          ${[['jobs','📋 ตำแหน่งงาน'],['applicants','👥 ใบสมัครทั้งหมด'],['pipeline','🔄 Pipeline']].map(([t,l]) => `<button class="btn btn-sm ${tab===t?'btn-primary':'btn-secondary'} tab-btn" data-t="${t}">${l}</button>`).join('')}
+          ${[['jobs','📋 ตำแหน่งงาน'],['applicants','👥 ใบสมัครทั้งหมด'],['pipeline','🔄 ตามขั้นตอน']].map(([t,l]) => `<button class="btn btn-sm ${tab===t?'btn-primary':'btn-secondary'} tab-btn" data-t="${t}">${l}</button>`).join('')}
         </div>
 
         ${tab === 'jobs' ? renderJobs() : tab === 'applicants' ? renderApplicants() : renderPipeline()}
@@ -125,17 +129,52 @@ export default async function RecruitmentPage(container) {
 
   async function moveApplicant(a, newStatus) {
     try {
-      await updateDocData('recruitment_applicants', a.id, { status: newStatus })
-      if (newStatus === 'hired') {
-        const j = jobs.find(x => x.id === a.jobId)
-        if (j) {
-          const filled = (j.filled||0) + 1
-          await updateDocData('recruitment_jobs', j.id, { filled, status: filled >= 1 ? 'filled' : j.status })
-        }
-      }
+      await updateDocData('recruitment_applicants', a.id, { status: newStatus, stageAt: todayBangkok() })
+      a.status = newStatus
+      // (v1.0.3349) จำนวนที่รับแล้วนับจากใบสมัครจริง ย้ายกลับก็ลดเอง · ครบตามที่เปิดรับถึงขึ้นว่าได้คนแล้ว
+      const j = jobs.find(x => x.id === a.jobId)
+      if (j) { const got = hiredOf(applicants, j.id), full = got >= (Number(j.openings) || 1), status = full && j.status === 'open' ? 'filled' : !full && j.status === 'filled' ? 'open' : j.status
+        if (got !== (j.filled || 0) || status !== j.status) await updateDocData('recruitment_jobs', j.id, { filled: got, status }) }
       showToast(`✅ อัปเดตสถานะ ${a.name} แล้ว`, 'success')
       await loadData()
+      if (/^interview/.test(newStatus)) openInterview(a)
     } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+  }
+
+  // นัดสัมภาษณ์: ลงปฏิทินงานให้ด้วย ปฏิทินเปิดได้ทุกคน จึงไม่ใส่ชื่อผู้สมัคร
+  function openInterview(a) {
+    openModal({
+      title: `📅 นัดสัมภาษณ์ ${escHtml(a.name)}`, size: 'sm', confirmText: 'บันทึกนัด',
+      body: `<div style="display:flex;flex-direction:column;gap:12px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="input-group"><label class="input-label" for="iv-date">วันที่ *</label><input type="date" class="input" id="iv-date" min="${todayBangkok()}" value="${__escA(a.interviewDate >= todayBangkok() ? a.interviewDate : '')}"></div>
+          <div class="input-group"><label class="input-label" for="iv-time">เวลา *</label><input type="time" class="input" id="iv-time" value="${__escA(a.interviewTime || '10:00')}"></div>
+        </div>
+        <div class="input-group"><label class="input-label" for="iv-by">คนสัมภาษณ์</label><input class="input" id="iv-by" value="${escHtml(a.interviewer || myName(''))}"></div>
+        <div style="font-size:0.75rem;color:var(--text-muted)">ลงปฏิทินงานให้ด้วย โดยไม่ใส่ชื่อผู้สมัคร</div>
+      </div>`,
+      async onConfirm() {
+        const date = document.getElementById('iv-date').value, time = document.getElementById('iv-time').value, interviewer = document.getElementById('iv-by').value.trim()
+        if (!date || date < todayBangkok() || !time) { showToast('❗ ใส่วันและเวลานัด', 'error'); return false }
+        const ev = { title: `สัมภาษณ์งาน ${jobs.find(j => j.id === a.jobId)?.title || ''}`.trim(), description: '', date, time, type: 'meeting', assignee: interviewer }
+        try {
+          let interviewEventId = a.interviewEventId || ''
+          if (interviewEventId && a.interviewDate >= todayBangkok()) await updateDocData('calendar_events', interviewEventId, ev)
+          else interviewEventId = await createDoc('calendar_events', { ...ev, custName: '', phone: '', createdBy: myName() })
+          await updateDocData('recruitment_applicants', a.id, { interviewDate: date, interviewTime: time, interviewer, interviewEventId: interviewEventId || '' })
+          showToast('📅 นัดสัมภาษณ์แล้ว', 'success'); await loadData()
+        } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+      },
+    })
+  }
+
+  async function attachCv(a, file) {
+    try {
+      const up = await uploadFile(file, 'applicants')
+      if (!up?.ok || up.demo || !/^https:\/\//.test(up.url || '')) throw new Error('upload')
+      await updateDocData('recruitment_applicants', a.id, { resumeUrl: up.url, resumeKey: up.key || '' })
+      showToast('📎 แนบใบสมัครแล้ว', 'success'); await loadData()
+    } catch { showToast('แนบไฟล์ไม่สำเร็จ', 'error') }
   }
 
   function renderJobs() {
@@ -160,7 +199,7 @@ export default async function RecruitmentPage(container) {
                 </div>
                 <div style="font-size:0.8rem;color:var(--text-muted)">${[j.dept, j.location].filter(Boolean).map(escHtml).join(' · ')} · ${j.type === 'fulltime' ? 'เต็มเวลา' : 'พาร์ทไทม์'}</div>
                 <div style="font-size:0.82rem;margin-top:6px">💰 ${payRange(j)}</div>
-                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px">ปิดรับ: ${formatDate(j.deadline)} · ผู้สมัคร: <strong>${jApps.length}</strong> คน</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px">ปิดรับ: ${formatDate(j.deadline)} · ผู้สมัคร: <strong>${jApps.length}</strong> คน · รับแล้ว ${hiredOf(applicants, j.id)}/${Number(j.openings) || 1}</div>
               </div>
               <div style="display:flex;gap:6px;flex-shrink:0">
                 <button class="btn btn-sm btn-secondary open-job-btn" data-id="${j.id}">ดูรายละเอียด</button>
@@ -183,39 +222,29 @@ export default async function RecruitmentPage(container) {
   }
 
   function renderApplicants() {
+    const today = todayBangkok(), rows = [...applicants].sort((a, b) => DOING.includes(b.status) - DOING.includes(a.status))
     return `
-      <div class="card" style="padding:0;overflow:hidden">
-        <div class="table-wrap"><table class="table">
-          <thead><tr><th>ชื่อ</th><th>ตำแหน่งที่สมัคร</th><th>วันที่สมัคร</th><th>คะแนน</th><th>สถานะ</th><th>การจัดการ</th></tr></thead>
-          <tbody>
-            ${applicants.map(a => {
-              const job = jobs.find(j => j.id === a.jobId)
-              const st = APP_STATUS[a.status] || UNKNOWN_STATUS
-              return `<tr>
-                <td>
-                  <div style="font-weight:600;font-size:0.85rem">${escHtml(a.name)}</div>
-                  <div style="font-size:0.73rem;color:var(--text-muted)">${callLink(a.phone, '', { icon: '' })}</div>
-                </td>
-                <td style="font-size:0.82rem">${escHtml(job?.title || '-')}</td>
-                <td style="font-size:0.82rem">${formatDate(a.appliedDate)}</td>
-                <td style="text-align:center">
-                  ${a.score != null ? `<span style="font-weight:700;color:${a.score>=80?'var(--success)':a.score>=60?'var(--warning)':'var(--danger)'}">${a.score}</span>` : '<span style="color:var(--text-muted)">-</span>'}
-                </td>
-                <td><span class="badge badge-${st.color}">${st.label}</span></td>
-                <td>
-                  <div style="display:flex;gap:4px">
-                    <button class="btn btn-xs btn-secondary open-app-btn" data-id="${a.id}">ดู</button>
-                    ${editBtn(a.id)}
-                    ${nextStatus(a.status) ? `<button class="btn btn-xs btn-primary app-status-btn" data-id="${a.id}" data-status="${nextStatus(a.status)}">${nextLabel(a.status)}</button>` : ''}
-                    ${!['rejected','hired','withdrew'].includes(a.status) ? `<button class="btn btn-xs btn-danger app-status-btn" data-id="${a.id}" data-status="rejected">✗</button>` : ''}
-                  </div>
-                </td>
-              </tr>`
-            }).join('')}
-            ${!applicants.length ? `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted)">ไม่มีใบสมัคร</td></tr>` : ''}
-          </tbody>
-        </table></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px">
+        ${rows.map(a => {
+          const job = jobs.find(j => j.id === a.jobId), st = APP_STATUS[a.status] || UNKNOWN_STATUS, live = DOING.includes(a.status), wait = stageDays(a, today)
+          return `<div class="card" style="padding:14px;display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+              <div style="min-width:0"><div style="font-weight:700;overflow-wrap:anywhere">${escHtml(a.name)}</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml(job?.title || 'ไม่ระบุตำแหน่ง')} · สมัคร ${formatDate(a.appliedDate)}${a.score != null ? ` · คะแนน ${a.score}` : ''}</div></div>
+              <span class="badge badge-${st.color}" style="flex:none">${st.label}</span>
+            </div>
+            ${live && a.interviewDate >= today ? `<div style="font-size:0.8rem">📅 สัมภาษณ์ ${escHtml(interviewText(a))}</div>` : live && wait >= 7 ? `<div style="font-size:0.8rem;color:var(--warning)">รออยู่ขั้นนี้ ${wait} วันแล้ว</div>` : ''}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:auto">
+              ${a.phone ? callLink(a.phone, '', { icon: '📞 ' }) : ''}
+              <button class="btn btn-xs btn-secondary open-app-btn" data-id="${a.id}">ดู</button>
+              ${editBtn(a.id)}
+              ${nextStatus(a.status) ? `<button class="btn btn-xs btn-primary app-status-btn" data-id="${a.id}" data-status="${nextStatus(a.status)}">${nextLabel(a.status)}</button>` : ''}
+              ${live ? `<button class="btn btn-xs btn-ghost app-status-btn" data-id="${a.id}" data-status="rejected" style="color:var(--danger)">ไม่ผ่าน</button>` : ''}
+            </div>
+          </div>`
+        }).join('')}
       </div>
+      ${!applicants.length ? '<div class="empty-state"><div class="empty-icon">👥</div><div class="empty-title">ยังไม่มีใบสมัคร</div></div>' : ''}
     `
   }
 
@@ -246,7 +275,7 @@ export default async function RecruitmentPage(container) {
         }).join('')}
         <div style="min-width:200px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:12px;opacity:0.6">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
-            <span class="badge badge-danger">ปฏิเสธ</span>
+            <span class="badge badge-danger">ไม่ผ่าน</span>
             <span style="font-size:0.78rem;font-weight:700">${applicants.filter(a=>a.status==='rejected').length}</span>
           </div>
         </div>
@@ -278,9 +307,9 @@ export default async function RecruitmentPage(container) {
         <div style="font-size:0.83rem;line-height:1.6;margin-bottom:10px">${escHtml(j.description)}</div>
         <div style="font-size:0.8rem"><strong>คุณสมบัติ:</strong><ul style="margin:6px 0 0 16px;color:var(--text-muted)">${(j.requirements||[]).map(r=>`<li>${escHtml(r)}</li>`).join('')}</ul></div>
       `,
-      footer: `<button class="btn btn-primary add-app-job-btn">+ เพิ่มใบสมัคร</button>`
+      footer: `<button class="btn btn-secondary edit-job-btn">✏️ แก้ไขตำแหน่ง</button><button class="btn btn-primary add-app-job-btn">+ เพิ่มใบสมัคร</button>`
     })
-    setTimeout(() => { document.querySelector('.modal .add-app-job-btn')?.addEventListener('click', () => { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); openApplicantForm(j.id) }) }, 50)
+    setTimeout(() => { document.querySelector('.modal .edit-job-btn')?.addEventListener('click', () => { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); openJobForm(j) }); document.querySelector('.modal .add-app-job-btn')?.addEventListener('click', () => { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); openApplicantForm(j.id) }) }, 50)
   }
 
   function openApplicantDetail(a) {
@@ -296,6 +325,14 @@ export default async function RecruitmentPage(container) {
         ${row('วันที่สมัคร', formatDate(a.appliedDate))}
         ${row('คะแนน', a.score != null ? `<strong style="color:${a.score>=80?'var(--success)':a.score>=60?'var(--warning)':'var(--danger)'}">${a.score}/100</strong>` : 'ยังไม่ประเมิน')}
         ${row('สถานะ', `<span class="badge badge-${st.color}">${st.label}</span>`)}
+        ${DOING.includes(a.status) ? row('อยู่ขั้นนี้มา', `${stageDays(a, todayBangkok())} วัน`) : ''}
+        ${a.interviewDate ? row('นัดสัมภาษณ์', escHtml(interviewText(a))) : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+          ${DOING.includes(a.status) ? `<button class="btn btn-xs btn-secondary iv-btn">📅 ${a.interviewDate ? 'เปลี่ยนวันสัมภาษณ์' : 'นัดสัมภาษณ์'}</button>` : ''}
+          ${/^https:\/\//.test(a.resumeUrl || '') ? `<a class="btn btn-xs btn-secondary" href="${__escA(a.resumeUrl)}" target="_blank" rel="noopener">📄 เปิดใบสมัคร</a>` : ''}
+          ${STORAGE_ENABLED ? `<label class="btn btn-xs btn-secondary" style="cursor:pointer">📎 ${/^https/.test(a.resumeUrl || '') ? 'เปลี่ยนไฟล์' : 'แนบใบสมัคร'}<input type="file" class="cv-inp" accept="image/*,application/pdf" hidden></label>` : ''}
+          ${a.status === 'hired' ? '<button class="btn btn-xs btn-success to-staff-btn">👤 เพิ่มเป็นพนักงาน</button>' : ''}
+        </div>
         ${a.note ? `<div style="margin-top:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;color:var(--text-muted)">📌 ${escHtml(a.note)}</div>` : ''}
 
         <div style="margin-top:14px">
@@ -312,6 +349,14 @@ export default async function RecruitmentPage(container) {
         Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click()
         await moveApplicant(a, b.dataset.status)
       }))
+      const shut = () => Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click()
+      document.querySelector('.modal .iv-btn')?.addEventListener('click', () => { shut(); openInterview(a) })
+      document.querySelector('.modal .cv-inp')?.addEventListener('change', e => { const f = e.target.files?.[0]; if (f) { shut(); attachCv(a, f) } })
+      document.querySelector('.modal .to-staff-btn')?.addEventListener('click', () => {
+        const [firstName, ...rest] = String(a.name || '').trim().split(/\s+/)
+        sessionStorage.setItem('lamom_staff_prefill', JSON.stringify({ firstName, lastName: rest.join(' '), phone: a.phone || '', email: a.email || '', position: job?.title || '' }))
+        shut(); navigate('/hr/staff')
+      })
     }, 50)
   }
 
@@ -334,7 +379,7 @@ export default async function RecruitmentPage(container) {
           await createDoc('recruitment_applicants', {
             jobId: jid, name, phone: document.getElementById('af-phone')?.value||'', email: document.getElementById('af-email')?.value||'',
             appliedDate: todayBangkok(), status: 'new', score: null,
-            note: document.getElementById('af-note')?.value||'', resumeUrl: '#',
+            note: document.getElementById('af-note')?.value||'', resumeUrl: '', stageAt: todayBangkok(),
             companyId: myEffectiveCompanyId(),
           })
           showToast('✅ เพิ่มใบสมัครแล้ว', 'success')
@@ -354,6 +399,7 @@ export default async function RecruitmentPage(container) {
         <div class="input-group"><label class="input-label">ที่ตั้ง</label><input class="input" id="jf-loc" value="${escHtml(j?.location||'')}"></div>
         <div class="input-group"><label class="input-label">เงินเดือนต่ำสุด</label><input type="number" class="input" id="jf-min" value="${__escA(j?.salaryMin||'')}"></div>
         <div class="input-group"><label class="input-label">เงินเดือนสูงสุด</label><input type="number" class="input" id="jf-max" value="${__escA(j?.salaryMax||'')}"></div>
+        <div class="input-group"><label class="input-label" for="jf-open">รับกี่คน</label><input type="number" min="1" class="input" id="jf-open" value="${__escA(j?.openings || 1)}"></div>
         <div class="input-group"><label class="input-label">ปิดรับสมัคร</label><input type="date" class="input" id="jf-dead" value="${__escA(j?.deadline||'')}"></div>
         <div class="input-group"><label class="input-label">สถานะ</label><select class="input" id="jf-status">${keepOpt(j?.status, Object.keys(JOB_STATUS))}${Object.entries(JOB_STATUS).map(([k,v])=>`<option value="${__escA(k)}" ${j?.status===k?'selected':''}>${v.label}</option>`).join('')}</select></div>
         <div class="input-group" style="grid-column:1/-1"><label class="input-label">รายละเอียดงาน</label><textarea class="input" id="jf-desc" rows="3">${escHtml(j?.description||'')}</textarea></div>
@@ -361,7 +407,7 @@ export default async function RecruitmentPage(container) {
       async onConfirm() {
         const title = document.getElementById('jf-title')?.value?.trim()
         if (!title) { showToast('❗ กรุณากรอกชื่อตำแหน่ง', 'error'); return false }
-        const data = { title, dept: document.getElementById('jf-dept').value, location: document.getElementById('jf-loc').value, salaryMin: +document.getElementById('jf-min').value, salaryMax: +document.getElementById('jf-max').value, deadline: document.getElementById('jf-dead').value, status: document.getElementById('jf-status').value, description: document.getElementById('jf-desc').value }
+        const data = { title, openings: Math.max(1, Math.round(+document.getElementById('jf-open').value || 1)), dept: document.getElementById('jf-dept').value, location: document.getElementById('jf-loc').value, salaryMin: +document.getElementById('jf-min').value, salaryMax: +document.getElementById('jf-max').value, deadline: document.getElementById('jf-dead').value, status: document.getElementById('jf-status').value, description: document.getElementById('jf-desc').value }
         try {
           if (j) {
             await updateDocData('recruitment_jobs', j.id, data)
