@@ -63,6 +63,7 @@ import { promoRisk, promoRiskWhy } from '../../utils/promoRisk.js'
 import { risingQuotes } from '../../utils/priceNext.js'
 import { serviceVisitsForSales, serviceVisitTip } from '../../utils/serviceVisitSales.js'
 import { canReopenDoc } from '../../utils/docReader.js'
+import { syncHomeWidget } from '../../core/homeWidget.js'
 
 const NUDGE_MAX = 8
 const SECTION_PREVIEW = 5
@@ -505,6 +506,14 @@ export default async function MyDayPage(container) {
   function render() {
     const today = todayBangkok()
     const d = buildMyDay(data, { today, mine })
+    // Native Android home widget shows counts only; never expose customer names or phone numbers.
+    syncHomeWidget({
+      leads: (d.newLeads || []).length,
+      followups: (d.followups || []).length + (d.stale || []).length,
+      deliveries: (d.deliveries || []).length,
+      income: (d.income || []).length,
+      dateLabel: formatDate(today),
+    })
     lastDay = d
     cleared = []
     jumps = []
