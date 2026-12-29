@@ -122,7 +122,8 @@ export function formatCurrency(num) {
   const n = Number(num)
   if (Number.isNaN(n)) return '-' // ข้อมูลไม่ครบ → ขีด ดีกว่าโชว์ ฿NaN
   // ติดลบ: เครื่องหมายลบอยู่หน้า ฿ (−฿4,604,000) ไม่ใช่ ฿-4,604,000
-  return (n < 0 ? '-฿' : '฿') + Math.abs(n).toLocaleString('th-TH')
+  const v = Math.round(Math.abs(n) * 100) / 100 // มีเศษสตางค์ให้ครบ 2 ตำแหน่ง (฿1,036,448.60)
+  return (n < 0 ? '-฿' : '฿') + v.toLocaleString('th-TH', v % 1 ? { minimumFractionDigits: 2 } : {})
 }
 
 export function formatNumber(num, decimals) {

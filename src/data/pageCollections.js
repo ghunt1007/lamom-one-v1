@@ -675,11 +675,15 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/finance/tax": [
+  "accessory_sales",
+  "finance_settings",
   "invoices",
+  "job_cards",
   "parts_orders",
   "payroll_records",
   "purchase_orders",
   "tax_filings",
+  "used_cars",
   "withholding_tax_certs"
  ],
  "/finance/withholding-tax": [
@@ -1029,6 +1033,8 @@ export const PAGE_COLLECTIONS = {
   "sales_programs"
  ],
  "/finance/vat": [
+  "accessory_sales",
+  "finance_settings",
   "job_cards",
   "parts_orders",
   "purchase_orders",

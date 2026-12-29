@@ -4,7 +4,7 @@
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
 import { normSource, sourceName } from './sourcePerformance.js'
 import { floorRate, floorInterest, floorIssues, soldText } from './floorPlan.js'
-import { vatRows, vatYm } from './taxFigures.js'
+import { extractVat, vatRows, vatYm } from './taxFigures.js'
 import { finName } from './bookingQuestions.js'
 import { modelOf } from './carLabel.js'
 import { isClosedJob, closedDay } from './serviceRev.js'
@@ -2154,23 +2154,24 @@ const g0 = (real, low) => low && real[0].g < 0 ? `⚠️ ขาดทุน ${re
 // (v1.0.3250) รายได้/ภาษีขาย นับเฉพาะคันที่ขายแล้วจริง (ส่งมอบ/ตัดตัวเลข) — แถวจาก salesRows มีใบจองที่ยังไม่ส่งมอบปนอยู่
 // (delivered:false) เดิมถูกนับเป็นรายได้เต็มราคาตั้งแต่วันจอง ทำให้กำไร/VAT สูงเกินจริง · แถวที่ไม่มีช่อง delivered ถือว่าขายแล้ว
 const soldOnly = rows => (rows || []).filter(x => x && x.delivered !== false)
-export function vatAnswer({ sales = [], pos = [], today, prev = false }) {
+export function vatAnswer({ sales = [], pos = [], today, prev = false, more = null }) {
   sales = soldOnly(sales)
   const ym = prev ? prevYm(today.slice(0, 7)) : today.slice(0, 7)
   const label = `${prev ? 'เดือนก่อน' : 'เดือนนี้'} (${ym.slice(5, 7)}/${+ym.slice(0, 4) + 543})`
-  const vatOf = v => Math.round((Number(v) || 0) * 7 / 107)
+  const vatOf = v => extractVat(v).vat, extra = (more || []).filter(r => r.date.startsWith(ym)), extraVat = extra.reduce((a, r) => a + r.vat, 0)
   const inMonth = sales.filter(x => String(x.date || '').slice(0, 7) === ym)
   const priced = inMonth.filter(x => Number(x.salePrice) > 0)
-  if (!priced.length) return { n: 0, text: `🧾 ภาษีขาย${label}: ${inMonth.length ? `ขายไป ${inMonth.length} คัน แต่ยังไม่มีคันไหนกรอกราคาขาย` : 'ยังไม่มีรถที่ขายในเดือนนี้'} จึงยังคำนวณ VAT ไม่ได้\n💡 ใส่ราคาขายในใบจอง แล้วดูรายละเอียดได้ที่หน้ารายงาน VAT` }
-  const out = priced.reduce((a, x) => a + vatOf(x.salePrice), 0)
+  if (!priced.length && !extra.length) return { n: 0, text: `🧾 ภาษีขาย${label}: ${inMonth.length ? `ขายไป ${inMonth.length} คัน แต่ยังไม่มีคันไหนกรอกราคาขาย` : 'ยังไม่มีรถที่ขายในเดือนนี้'} จึงยังคำนวณ VAT ไม่ได้\n💡 ใส่ราคาขายในใบจอง แล้วดูรายละเอียดได้ที่หน้ารายงาน VAT` }
+  const out = priced.reduce((a, x) => a + vatOf(x.salePrice), 0) + extraVat
   const costed = inMonth.filter(x => Number(x.cost) > 0)
   const poIn = vatRows([], pos).inp.filter(r => vatYm(r) === ym) // (v1.0.3364) ชุดเดียวกับหน้าภาษี: ใช้ยอดในบิลจริงและงวดที่ใช้สิทธิ์
   const vin = costed.reduce((a, x) => a + vatOf(x.cost), 0) + poIn.reduce((a, r) => a + r.vat, 0)
   const net = out - vin
-  const lines = [`🧾 VAT ${label}`, `• ภาษีขาย ${thb(out)} (${priced.length} คัน${inMonth.length > priced.length ? ` จาก ${inMonth.length} · ${inMonth.length - priced.length} คันยังไม่มีราคาขาย` : ''})`]
+  const lines = [`🧾 VAT ${label}`, `• ภาษีขาย ${thb(out)} (${priced.length} คัน${inMonth.length > priced.length ? ` จาก ${inMonth.length} · ${inMonth.length - priced.length} คันยังไม่มีราคาขาย` : ''}${extra.length ? ` + รายได้อื่น ${extra.length} รายการ` : ''})`]
   lines.push(costed.length || poIn.length ? `• ภาษีซื้อ ${thb(vin)} (ต้นทุนรถ ${costed.length} คัน${poIn.length ? ` + ใบสั่งซื้อ ${poIn.length} ใบ` : ''})` : '• ภาษีซื้อ: ยังไม่มีคันไหนกรอกต้นทุนรถ / ใบสั่งซื้อที่รับของ')
   lines.push(net >= 0 ? `💰 ต้องชำระสุทธิประมาณ ${thb(net)}` : `💰 ขอคืนได้ประมาณ ${thb(-net)}`)
   if (!costed.length && !poIn.length) lines.push('⚠️ ยังไม่หักภาษีซื้อ ตัวเลขสุทธิจึงสูงกว่าจริง')
+  if (!more) lines.push('ℹ️ ยังไม่รวมงานซ่อม ของแต่ง รถมือสอง และค่าคอม ดูยอดครบที่หน้าภาษีมูลค่าเพิ่ม')
   lines.push('ℹ️ ถอด VAT 7/107 จากราคาที่รวม VAT แล้ว · ใช้ประกอบ ภ.พ.30 ให้บัญชีตรวจอีกครั้ง')
   return { n: priced.length, text: lines.join('\n') }
 }

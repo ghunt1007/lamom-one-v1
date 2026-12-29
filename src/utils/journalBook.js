@@ -30,7 +30,7 @@ const MAN = { cogs: 'cogs', salary: 'wage', rent: 'rent', marketing: 'marketing'
 const INC = { service: 'service', parts: 'service', insurance: 'comm', finance_comm: 'comm' }
 
 /** raw = loadMoney ทุกชุด · → { docs: [{ ref, date, desc, lines: [{ acc, dr, cr }] }], notes: ['...'], used: [acc] } */
-export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = [] } = {}) {
+export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = [], vat = {} } = {}) {
   const docs = [], notes = [], seq = {}
   // lines = [[บัญชี, บาท]] บวก = เดบิต ลบ = เครดิต · ไม่ลงตัวเกินเศษสตางค์ = ส่วนต่างไปบัญชีพักรอตรวจ ไม่ซ่อน
   const doc = (kind, date, desc, lines) => {
@@ -43,6 +43,9 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
     if (l.length > 1) docs.push({ kind, date, desc: String(desc).replace(/\s+/g, ' ').trim(), lines: l })
   }
   const plusVat = (acc, amt, vat = 'vatin') => { const v = extractVat(amt); return [[acc, v.amount], [vat, v.vat]] }
+
+  // รายได้ที่ร้านบอกว่าราคารวมภาษีแล้ว แยกภาษีขายให้ · ยังไม่บอก = ลงเต็มยอด แล้วเขียนไว้ในหมายเหตุ
+  const income = (acc, amt, kind) => vat?.[kind] === 'in' ? (v => [[acc, -v.amount], ['vatout', -v.vat]])(extractVat(amt)) : [[acc, -n(amt)]]
 
   let noCost = 0
   for (const s of raw.sales || []) {
@@ -62,11 +65,11 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
   }
 
   const desk = (raw.payments || []).filter(p => p && !p.deleted && !isCarMoney(p) && day(p.time).startsWith(ym))
-  for (const p of desk) doc('RV', day(p.time), `${p.desc && p.desc !== '—' ? p.desc : 'รับเงิน'} ${p.customer || ''}`, [[p.method === 'cash' ? 'cash' : 'bank', p.amount], [INC[deskCat(p)] || 'other', -n(p.amount)]])
+  for (const p of desk) doc('RV', day(p.time), `${p.desc && p.desc !== '—' ? p.desc : 'รับเงิน'} ${p.customer || ''}`, [[p.method === 'cash' ? 'cash' : 'bank', p.amount], ...income(INC[deskCat(p)] || 'other', p.amount, deskCat(p) === 'service' || deskCat(p) === 'parts' ? 'service' : '')])
   for (const e of consignIncome(raw.consign)) doc('RV', e.date, e.desc, [['bank', e.amt], ['comm', -e.amt]])
-  for (const e of usedCash(raw.used)) doc(e.type === 'income' ? 'SV' : 'JV', e.date, e.desc, e.type === 'income' ? [['bank', e.amt], ['usedcar', -e.amt]] : [['cogs', e.amt], ['stock', -e.amt]])
+  for (const e of usedCash(raw.used)) doc(e.type === 'income' ? 'SV' : 'JV', e.date, e.desc, e.type === 'income' ? [['bank', e.amt], ...income('usedcar', e.amt, 'used')] : [['cogs', e.amt], ['stock', -e.amt]])
   const comms = commIncome(raw.sales, raw.policies)
-  for (const c of comms) doc('RV', c.date, c.desc, [['bank', c.net], ['whtin', c.tax], ['comm', -c.amt]])
+  for (const c of comms) doc('RV', c.date, c.desc, [['bank', c.net], ['whtin', c.tax], ...income('comm', c.amt, 'comm')])
   for (const e of brandCash(raw.warranty, raw.programs)) doc('RV', e.date, e.desc, [['bank', e.amt], ['brand', -e.amt]])
 
   // ใบเบิก: ตั้งค้างจ่ายวันที่ของใบ แล้วล้างตอนจ่าย (จ่ายพร้อมเงินเดือน = ล้างในเอกสารเงินเดือน)
@@ -116,9 +119,9 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
   const has = acc => docs.some(d => d.lines.some(l => l.acc === acc))
   notes.push('การซื้อรถเข้าสต็อกไม่อยู่ในไฟล์นี้ ให้ลงจากใบกำกับของค่าย')
   if (noCost) notes.push(`รถที่ขาย ${noCost} คันยังไม่ใส่ต้นทุน จึงไม่มีรายการต้นทุนขายของคันนั้น`)
-  if (desk.length) notes.push('เงินที่จุดรับเงินยังไม่แยกภาษีขาย ให้แยกเองถ้าราคารวมภาษีแล้ว')
-  if (has('usedcar')) notes.push('รายได้รถมือสองยังไม่แยกภาษีขาย')
-  if (has('comm')) notes.push('ค่าคอมยังไม่แยกภาษีขาย')
+  if (desk.length && vat?.service !== 'no') notes.push(vat?.service === 'in' ? 'เงินที่จุดรับเงินแยกภาษีขายเฉพาะงานซ่อมและอะไหล่' : 'เงินที่จุดรับเงินยังไม่แยกภาษีขาย ให้แยกเองถ้าราคารวมภาษีแล้ว')
+  if (has('usedcar') && !['in', 'no'].includes(vat?.used)) notes.push('รายได้รถมือสองยังไม่แยกภาษีขาย')
+  if (has('comm') && !['in', 'no'].includes(vat?.comm)) notes.push('ค่าคอมยังไม่แยกภาษีขาย')
   if (skip.length) notes.push(`ไม่ได้ใส่รายการกรอกเอง ${skip.length} รายการที่น่าจะซ้ำกับที่ระบบดึงมา`)
   if (has('wait')) notes.push(`มีรายการลงบัญชี “${ACCOUNTS.wait}” ให้ตรวจแล้วย้ายไปบัญชีที่ถูก`)
   return { docs, notes, used: Object.keys(ACCOUNTS).filter(has) }

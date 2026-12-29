@@ -83,7 +83,8 @@ export default async function MonthlyClosePage(container) {
     if (container.__routerGen !== myGen) return
     // (v1.0.3374) รหัสบัญชีของสำนักงานบัญชี ใส่ครั้งเดียวใช้ทุกเดือน
     const { ACCOUNTS } = await import('../../utils/journalBook.js'), saved = (await readDoc('finance_settings', 'journal_codes').catch(() => null))?.codes || {}
-    const make = codes => accountantPack(raw, { ym: month, today: todayBangkok(), pos, certs, bank, items, missing: miss, labels: CASH_LABEL, assets, stock, open, debts, codes })
+    const more = await import('../../utils/vatLoad.js').then(m => m.loadVatMore(raw.sales)).catch(() => { miss.push('ภาษีขายของรายได้อื่น'); return null })
+    const make = codes => accountantPack(raw, { ym: month, today: todayBangkok(), pos, certs, bank, items, missing: miss, labels: CASH_LABEL, assets, stock, open, debts, codes, more })
     const { sheets, todo, accounts } = make(saved), coded = accounts.filter(a => saved[a]).length
     if (container.__routerGen !== myGen) return
     openModal({
