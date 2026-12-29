@@ -1,0 +1,235 @@
+/**
+ * (v1.0.3408) ฟรีแลนซ์ / ตัวแทนหาลูกค้า — คนนอกที่ช่วยหาลูกค้า ได้ค่าตอบแทนต่อคันที่ส่งมอบ
+ * Route: /crm/freelance
+ * เก็บใน referrers (kind: 'freelance') ลิงก์ ?ref=รหัส ของฟอร์มรับลีดใช้ได้ทันที · ลีดเข้าระบบพร้อมรหัส นับให้เอง
+ */
+import { formatCurrency, todayBangkok, monthBangkok, dmy } from '../../utils/format.js'
+import { openModal, confirmDialog } from '../../utils/modal.js'
+import { showToast, getState } from '../../core/store.js'
+import { listLive, createDoc, updateDocData } from '../../core/db.js'
+import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
+import { escHtml } from '../../utils/escape.js'
+import { kpi } from '../../utils/kpiCard.js'
+import { referralUrl } from '../../utils/publicLinks.js'
+import { qrSvg, qrDownloadLink } from '../../utils/qr.js'
+import { callLink } from '../../utils/callLink.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { navigate } from '../../core/router.js'
+import { FREELANCE, isFreelancer, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError } from '../../utils/freelance.js'
+
+const PAY_ROLES = ['finance', 'manager', 'owner', 'admin']
+const STATUS = { active: 'ทำงานอยู่', paused: 'พักไว้' }
+
+const FL_FORM = {
+  icon: '🧑‍💼', addText: 'เพิ่มฟรีแลนซ์', editText: 'แก้ข้อมูลฟรีแลนซ์', col: 'referrers', nameOf: r => r.name,
+  fields: [
+    { key: 'name', label: 'ชื่อ-นามสกุล', required: true },
+    { key: 'phone', label: 'เบอร์โทร', type: 'tel' },
+    { key: 'lineId', label: 'LINE ID' },
+    { key: 'area', label: 'พื้นที่/กลุ่มลูกค้า', suggest: ['บางบัวทอง', 'นนทบุรี', 'ปทุมธานี', 'กลุ่มโรงงาน', 'ออนไลน์'] },
+    { key: 'rate', label: 'ค่าตอบแทนต่อคันที่ส่งมอบ (บาท)', type: 'number' },
+    { key: 'status', label: 'สถานะ', type: 'select', options: STATUS, required: true },
+    { key: 'bankName', label: 'ธนาคาร', suggest: ['กสิกรไทย', 'ไทยพาณิชย์', 'กรุงเทพ', 'กรุงไทย', 'กรุงศรี', 'ttb', 'ออมสิน', 'พร้อมเพย์'] },
+    { key: 'bankAccount', label: 'เลขบัญชี / พร้อมเพย์' },
+    { key: 'note', label: 'หมายเหตุ', type: 'textarea' },
+  ],
+  defaults: () => ({ status: 'active' }),
+  keep: r => (Number(r.commission) || 0) > (Number(r.paid) || 0) ? 'ยังมีค่าตอบแทนค้างจ่าย จึงลบไม่ได้' : '',
+}
+
+export default async function FreelancePage(container) {
+  const myGen = container.__routerGen
+  const me = getState('user') || {}
+  const canPay = PAY_ROLES.includes(getState('role') || me.role || 'staff')
+  const month = monthBangkok()
+  let all = [], customers = [], custOk = true, loading = true, q = ''
+
+  async function loadData() {
+    loading = true
+    try { all = (await listLive('referrers', companyScopeFilters(), 'createdAt', 'desc', 500)).filter(isFreelancer) } catch { all = [] }
+    // ลูกค้าที่ติดรหัสของฟรีแลนซ์ (อ่านทีละ 30 รหัส ตามข้อจำกัดของฐานข้อมูล)
+    custOk = true; customers = []
+    const codes = [...new Set(all.map(f => String(f.code || '').toUpperCase()).filter(Boolean))]
+    try {
+      for (let i = 0; i < codes.length; i += 30) customers.push(...await listLive('customers', [...companyScopeFilters(), ['referralCode', 'in', codes.slice(i, i + 30)]], 'createdAt', 'desc', 2000))
+    } catch { custOk = false; customers = [] }
+    loading = false
+    if (container.__routerGen === myGen) render()
+  }
+
+  const reload = () => loadData()
+  const fmt = v => formatCurrency(Math.round(v || 0))
+
+  function render() {
+    if (loading) { container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'; return }
+    const board = freelanceBoard(all, customers, month)
+    const s = q.trim().toLowerCase()
+    const rows = board.rows.filter(({ fl }) => !s || `${fl.name || ''} ${fl.phone || ''} ${fl.code || ''} ${fl.area || ''}`.toLowerCase().includes(s))
+    container.innerHTML = `
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">🧑‍💼 ฟรีแลนซ์ / ตัวแทนหาลูกค้า</div>
+            <div class="page-subtitle">คนนอกช่วยหาลูกค้า ได้ลิงก์และ QR ของตัวเอง ลูกค้าที่ฝากชื่อผ่านลิงก์เข้าระบบพร้อมชื่อฟรีแลนซ์ นับยอดและค่าตอบแทนให้เอง</div></div>
+          <div class="page-actions">
+            <button class="btn btn-secondary" id="fl-link">🔗 ผูกลูกค้าที่พามาเอง</button>
+            <button class="btn btn-primary" id="fl-add">+ เพิ่มฟรีแลนซ์</button>
+          </div>
+        </div></section>
+        <div class="kpi-grid" style="margin-bottom:14px">
+          ${kpi('🧑‍💼 ทำงานอยู่', board.active + ' คน', 'primary')}
+          ${kpi('🧲 ลูกค้าเข้าเดือนนี้', board.leadsMonth + ' คน', 'info')}
+          ${kpi('🚗 ส่งมอบเดือนนี้', board.soldMonth + ' คัน', 'success')}
+          ${kpi('💸 ค้างจ่าย', fmt(board.owed), board.owed > 0 ? 'danger' : 'secondary')}
+        </div>
+        ${!custOk ? '<div class="alert alert-warning" style="margin-bottom:12px">อ่านข้อมูลลูกค้าไม่ได้ในสิทธิ์นี้ ตัวเลขลูกค้า/ยอดขายจึงยังไม่แสดง</div>' : ''}
+        ${board.noRate ? `<div class="alert alert-warning" style="margin-bottom:12px">⚠️ ${board.noRate} คนขายได้แล้วแต่ยังไม่ได้ตั้งค่าตอบแทนต่อคัน ระบบจึงยังไม่คิดเงินให้ กด ✏️ แก้ไข แล้วใส่ "ค่าตอบแทนต่อคัน"</div>` : ''}
+        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+          <input class="input" id="fl-q" placeholder="🔍 ค้นชื่อ เบอร์ รหัส พื้นที่" value="${escHtml(q)}" style="flex:1;min-width:200px">
+        </div>
+        ${rows.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px">${rows.map(card).join('')}</div>`
+          : `<div class="empty-state"><div class="empty-icon">🧑‍💼</div><div class="empty-title">${all.length ? 'ไม่พบตามที่ค้น' : 'ยังไม่มีฟรีแลนซ์'}</div><div class="empty-desc">กด "+ เพิ่มฟรีแลนซ์" ระบบจะสร้างรหัส ลิงก์ และ QR ให้ส่งต่อได้ทันที</div></div>`}
+      </div>`
+    container.querySelector('#fl-add')?.addEventListener('click', () => openRecord({
+      ...FL_FORM,
+      toSave: row => {
+        const code = newFreelanceCode(Math.random, all.map(f => f.code))
+        return { ...row, kind: FREELANCE, code, qrUrl: referralUrl(code), leads: 0, sales: 0, commission: 0, paid: 0, createdAt: todayBangkok(), companyId: myEffectiveCompanyId() }
+      },
+      after: (_r, d) => showToast(`✅ เพิ่ม ${d.name} แล้ว · รหัส ${d.code} ส่งลิงก์ให้ได้เลย`, 'success'),
+    }, null, { rows: all, reload }))
+    container.querySelector('#fl-link')?.addEventListener('click', () => linkCustomer())
+    const qi = container.querySelector('#fl-q')
+    qi?.addEventListener('input', () => { q = qi.value; const pos = qi.selectionStart; render(); const n = container.querySelector('#fl-q'); n?.focus(); try { n?.setSelectionRange(pos, pos) } catch {} })
+    container.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', e => {
+      e.stopPropagation()
+      const r = board.rows.find(x => x.fl.id === b.dataset.id)
+      if (!r) return
+      const act = b.dataset.act
+      if (act === 'copy') copy(referralUrl(r.fl.code), 'ลิงก์')
+      else if (act === 'msg') copy(freelanceShareText(r.fl, referralUrl(r.fl.code)), 'ข้อความชวน')
+      else if (act === 'qr') showQr(r.fl)
+      else if (act === 'leads') showLeads(r.fl)
+      else if (act === 'pay') pay(r)
+      else if (act === 'edit') openRecord(FL_FORM, r.fl, { rows: all, reload })
+      else if (act === 'hist') showHistory(r.fl)
+    }))
+  }
+
+  function card({ fl, st }) {
+    const paused = fl.status === 'paused'
+    return `<div class="card" style="padding:14px;${paused ? 'opacity:.7' : ''}">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">
+        <div style="min-width:0"><div style="font-weight:800;font-size:0.92rem;overflow-wrap:anywhere">${escHtml(fl.name || '-')}${paused ? ' <span class="badge badge-secondary">พักไว้</span>' : ''}</div>
+          <div style="font-size:0.72rem;color:var(--text-muted);overflow-wrap:anywhere">${fl.phone ? callLink(fl.phone, '', { icon: '' }) + ' · ' : ''}รหัส <code>${escHtml(fl.code || '-')}</code>${fl.area ? ' · ' + escHtml(fl.area) : ''}</div></div>
+        <div style="text-align:right;flex-shrink:0"><div style="font-weight:800;color:var(--primary)">${st.rate ? fmt(st.rate) + '/คัน' : '<span style="color:var(--warning)">ยังไม่ตั้งอัตรา</span>'}</div>
+          ${st.owed > 0 ? `<div style="font-size:0.7rem;color:var(--danger)">ค้าง ${fmt(st.owed)}</div>` : st.earned ? '<div style="font-size:0.7rem;color:var(--success)">✅ จ่ายครบ</div>' : ''}</div>
+      </div>
+      ${custOk ? `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;text-align:center;font-size:0.7rem">
+        ${[['🧲 ลูกค้า', st.leads], ['⏳ กำลังคุย', st.open], ['📝 จอง', st.booked], ['🚗 ส่งมอบ', st.sold]].map(([k, v]) => `<div style="background:var(--surface-2,rgba(127,127,127,.08));border-radius:8px;padding:6px 2px"><div style="font-weight:800;font-size:0.95rem">${v}</div><div style="color:var(--text-muted)">${k}</div></div>`).join('')}
+      </div>
+      <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:8px">เดือนนี้: ลูกค้าเข้า ${st.leadsMonth} · ส่งมอบ ${st.soldMonth} คัน${st.leads ? ` · ปิดได้ ${st.closeRate}%` : ''}${st.earned ? ` · ได้แล้วรวม ${fmt(st.earned)}` : ''}</div>` : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-xs btn-secondary" data-act="copy" data-id="${escHtml(fl.id)}">📋 ลิงก์</button>
+        <button class="btn btn-xs btn-secondary" data-act="msg" data-id="${escHtml(fl.id)}">💬 ข้อความชวน</button>
+        <button class="btn btn-xs btn-secondary" data-act="qr" data-id="${escHtml(fl.id)}">🔳 QR</button>
+        ${custOk ? `<button class="btn btn-xs btn-secondary" data-act="leads" data-id="${escHtml(fl.id)}">👥 ลูกค้า ${st.leads}</button>` : ''}
+        ${payHistoryOf(fl).length ? `<button class="btn btn-xs btn-secondary" data-act="hist" data-id="${escHtml(fl.id)}">🧾 ประวัติจ่าย</button>` : ''}
+        ${canPay && st.owed > 0 ? `<button class="btn btn-xs btn-primary" data-act="pay" data-id="${escHtml(fl.id)}">💸 จ่าย ${fmt(st.owed)}</button>` : ''}
+        ${canPay ? `<button class="btn btn-xs btn-ghost" data-act="edit" data-id="${escHtml(fl.id)}">✏️ แก้ไข</button>` : ''}
+      </div>
+    </div>`
+  }
+
+  function copy(text, what) {
+    navigator.clipboard?.writeText(text).then(() => showToast(`📋 คัดลอก${what}แล้ว`, 'success')).catch(() => showToast(text, 'info'))
+  }
+
+  function showQr(fl) {
+    const url = referralUrl(fl.code)
+    openModal({ title: `🔳 QR ของ ${escHtml(fl.name || '')}`, size: 'sm', body: `<div style="text-align:center">
+      <div style="font-size:1.5rem;font-weight:900;letter-spacing:.08em;color:var(--primary)">${escHtml(fl.code)}</div>
+      <div style="display:flex;justify-content:center;margin:8px 0"><div style="width:min(220px,100%);background:#fff;border-radius:8px;line-height:0">${qrSvg(url, { size: '100%' })}</div></div>
+      <div style="font-size:0.72rem;color:var(--primary);overflow-wrap:anywhere;margin-bottom:8px">${escHtml(url)}</div>
+      <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:10px">ลูกค้าสแกนแล้วฝากชื่อ-เบอร์ ลีดเข้าระบบพร้อมชื่อ ${escHtml(fl.name || '')} ทันที (ฟอร์มรับลีดต้องเปิดอยู่)</div>
+      ${qrDownloadLink(url, 'QR-ฟรีแลนซ์-' + fl.code)}</div>` })
+  }
+
+  function showLeads(fl) {
+    const rows = leadsOf(fl, customers)
+    const { el, close } = openModal({ title: `👥 ลูกค้าที่ ${escHtml(fl.name || '')} พามา`, size: 'md', body: rows.length ? `<div style="display:flex;flex-direction:column;gap:6px">${rows.map(c => {
+      const stp = LEAD_STEP(c)
+      return `<button class="card fl-cust" data-id="${escHtml(c.id)}" style="padding:10px;text-align:left;display:flex;justify-content:space-between;gap:8px;cursor:pointer;width:100%">
+        <span style="min-width:0"><b>${escHtml(`${c.firstName || ''} ${c.lastName || ''}`.trim() || '-')}</b><br><span style="font-size:0.72rem;color:var(--text-muted)">${escHtml(c.interestedModel || '')}${c.assignedTo ? ' · เซลส์ ' + escHtml(c.assignedTo) : ' · ยังไม่มีเซลส์ดูแล'} · เข้า ${dmy(c.createdAt) || '-'}</span></span>
+        <span class="badge badge-${stp.tone}" style="flex-shrink:0;align-self:center">${stp.label}</span></button>`
+    }).join('')}</div>` : '<div class="empty-state"><div class="empty-title">ยังไม่มีลูกค้าจากคนนี้</div><div class="empty-desc">ส่งลิงก์/QR ให้เขา หรือกด "🔗 ผูกลูกค้าที่พามาเอง" ถ้าเขาพาลูกค้ามาที่โชว์รูม</div></div>' })
+    el.querySelectorAll('.fl-cust').forEach(b => b.addEventListener('click', () => { close(); navigate('/crm/customers?id=' + encodeURIComponent(b.dataset.id)) }))
+  }
+
+  function showHistory(fl) {
+    const h = payHistoryOf(fl)
+    openModal({ title: `🧾 ประวัติจ่าย ${escHtml(fl.name || '')}`, size: 'sm', body: `<table class="table" style="width:100%;font-size:0.78rem"><thead><tr><th>วันที่</th><th style="text-align:right">ยอด</th><th>วิธี</th></tr></thead><tbody>
+      ${h.map(p => `<tr><td>${dmy(p.at)}</td><td style="text-align:right">${fmt(p.amount)}</td><td>${escHtml(p.method || '')}${p.note ? ' · ' + escHtml(p.note) : ''}</td></tr>`).join('')}</tbody></table>` })
+  }
+
+  function pay({ fl, st }) {
+    const { el, close } = openModal({
+      title: `💸 จ่ายค่าตอบแทน ${escHtml(fl.name || '')}`, size: 'sm',
+      body: `<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:10px">
+        <div>ส่งมอบแล้ว ${st.sold} คัน × ${fmt(st.rate)} = <b>${fmt(st.earned)}</b> · จ่ายแล้ว ${fmt(st.paid)} · <b style="color:var(--danger)">ค้าง ${fmt(st.owed)}</b></div>
+        ${fl.bankAccount ? `<div>🏦 ${escHtml(fl.bankName || '')} ${escHtml(fl.bankAccount)}</div>` : '<div style="color:var(--warning)">ยังไม่มีเลขบัญชี ใส่ได้ที่ ✏️ แก้ไข</div>'}
+        <label>ยอดที่จ่ายครั้งนี้ (บาท)<input class="input" id="fp-amt" type="number" inputmode="decimal" min="0" value="${st.owed}" style="width:100%;margin-top:4px"></label>
+        <label>วิธีจ่าย<select class="input" id="fp-m" style="width:100%;margin-top:4px"><option>โอนธนาคาร</option><option>พร้อมเพย์</option><option>เงินสด</option></select></label>
+        <label>หมายเหตุ<input class="input" id="fp-n" placeholder="เช่น เลขที่สลิป" style="width:100%;margin-top:4px"></label></div>`,
+      footer: '<button class="btn btn-secondary" id="fp-x">ยกเลิก</button><button class="btn btn-primary" id="fp-ok">💸 บันทึกว่าจ่ายแล้ว</button>',
+    })
+    el.querySelector('#fp-x').addEventListener('click', close)
+    el.querySelector('#fp-ok').addEventListener('click', async e => {
+      const amount = Number(el.querySelector('#fp-amt').value), bad = payError(amount, st.owed)
+      if (bad) return showToast('❗ ' + bad, 'error')
+      e.currentTarget.disabled = true
+      const rec = { at: new Date().toISOString(), amount: Math.round(amount), method: el.querySelector('#fp-m').value, note: el.querySelector('#fp-n').value.trim().slice(0, 100), by: me.displayName || me.email || '' }
+      try {
+        await updateDocData('referrers', fl.id, { paid: st.paid + rec.amount, commission: st.earned, sales: st.sold, payHistory: [...payHistoryOf(fl), rec] })
+        close(); showToast(`💸 บันทึกจ่าย ${fl.name} ${fmt(rec.amount)} แล้ว`, 'success'); await reload()
+      } catch { e.currentTarget.disabled = false; showToast('บันทึกไม่สำเร็จ (ต้องเป็นการเงินหรือผู้จัดการ)', 'error') }
+    })
+  }
+
+  function linkCustomer() {
+    const live = all.filter(f => f.status !== 'paused')
+    if (!live.length) return showToast('เพิ่มฟรีแลนซ์ก่อน แล้วค่อยผูกลูกค้า', 'warning')
+    let pool = null, pick = null
+    const { el, close } = openModal({
+      title: '🔗 ผูกลูกค้าที่ฟรีแลนซ์พามาเอง', size: 'sm',
+      body: `<div style="display:flex;flex-direction:column;gap:10px;font-size:0.8rem">
+        <div style="color:var(--text-muted)">ใช้เมื่อฟรีแลนซ์พาลูกค้ามาที่โชว์รูมหรือโทรบอกชื่อ โดยลูกค้าไม่ได้กรอกผ่านลิงก์</div>
+        <label>ฟรีแลนซ์<select class="input" id="lk-f" style="width:100%;margin-top:4px">${live.map(f => `<option value="${escHtml(f.id)}">${escHtml(f.name)} (${escHtml(f.code)})</option>`).join('')}</select></label>
+        <label>ค้นลูกค้า (ชื่อหรือเบอร์)<input class="input" id="lk-q" placeholder="พิมพ์อย่างน้อย 2 ตัว" style="width:100%;margin-top:4px"></label>
+        <div id="lk-r" style="display:flex;flex-direction:column;gap:6px"></div></div>`,
+      footer: '<button class="btn btn-secondary" id="lk-x">ยกเลิก</button><button class="btn btn-primary" id="lk-ok" disabled>🔗 ผูก</button>',
+    })
+    const out = el.querySelector('#lk-r'), ok = el.querySelector('#lk-ok')
+    el.querySelector('#lk-x').addEventListener('click', close)
+    el.querySelector('#lk-q').addEventListener('input', async e => {
+      const v = e.target.value
+      if (!pool) { out.innerHTML = '<div style="color:var(--text-muted)">กำลังโหลดรายชื่อ...</div>'; try { pool = await listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000) } catch { pool = []; out.innerHTML = '<div style="color:var(--danger)">อ่านรายชื่อลูกค้าไม่ได้</div>'; return } }
+      const hits = findCustomersFor(v, pool)
+      pick = null; ok.disabled = true
+      out.innerHTML = hits.map(c => `<label style="display:flex;gap:8px;align-items:center;padding:6px;border:1px solid var(--border);border-radius:8px"><input type="radio" name="lk-c" value="${escHtml(c.id)}"><span><b>${escHtml(`${c.firstName || ''} ${c.lastName || ''}`.trim())}</b> <span style="color:var(--text-muted)">${escHtml(c.phone || '')}${c.referralCode ? ' · มีรหัส ' + escHtml(c.referralCode) + ' อยู่แล้ว' : ''}</span></span></label>`).join('') || (v.trim().length >= 2 ? '<div style="color:var(--text-muted)">ไม่พบ ถ้ายังไม่มีในระบบ ให้ลูกค้ากรอกผ่านลิงก์ของฟรีแลนซ์</div>' : '')
+      out.querySelectorAll('input[name=lk-c]').forEach(r => r.addEventListener('change', () => { pick = pool.find(c => c.id === r.value); ok.disabled = !pick }))
+    })
+    ok.addEventListener('click', async () => {
+      const fl = live.find(f => f.id === el.querySelector('#lk-f').value)
+      if (!fl || !pick) return
+      if (pick.referralCode && pick.referralCode !== fl.code && !await confirmDialog({ title: 'เปลี่ยนผู้พามา?', message: `ลูกค้านี้ติดรหัส ${escHtml(pick.referralCode)} อยู่แล้ว เปลี่ยนเป็นของ ${escHtml(fl.name)}?` })) return
+      ok.disabled = true
+      try {
+        await updateDocData('customers', pick.id, { referralCode: fl.code, referredByName: fl.name })
+        close(); showToast(`🔗 ผูก ${pick.firstName || 'ลูกค้า'} กับ ${fl.name} แล้ว`, 'success'); await reload()
+      } catch { ok.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    })
+  }
+
+  render()
+  await loadData()
+}

@@ -532,6 +532,7 @@ const routes = {
   '/analytics/carbon':         () => import('../pages/analytics/CarbonFootprint.js'),
   '/dms/price-history':        () => import('../pages/dms/PriceHistory.js'),
   '/crm/referral-qr':          () => import('../pages/crm/ReferralQr.js'),
+  '/crm/freelance':            () => import('../pages/crm/Freelance.js'),
   '/hr/mood-survey':            () => import('../pages/hr/MoodSurvey.js'),
   '/finance/charging-revenue': () => import('../pages/finance/ChargingRevenue.js'),
   // Settings extras

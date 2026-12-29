@@ -15,6 +15,7 @@ import { referralUrl, newReferralCode, referralStats, referrerTotals, REFERRAL_R
 import { qrSvg, qrDownloadLink } from '../../utils/qr.js'
 import { callLink } from '../../utils/callLink.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
+import { isCustomerReferrer } from '../../utils/freelance.js'
 
 const COMMISSION_RATE = REFERRAL_RATE // บาทต่อคันที่ขายได้ (ค่าเดียวกับรายงาน 18:00)
 const PAY_ROLES = ['finance', 'manager', 'owner', 'admin']
@@ -41,7 +42,8 @@ export default async function ReferralQrPage(container) {
 
   async function loadData() {
     loading = true
-    try { REFERRERS = await listLive('referrers', companyScopeFilters(), 'sales', 'desc', 100) } catch (e) { REFERRERS = [] }
+    try { REFERRERS = await listLive('referrers', companyScopeFilters(), 'sales', 'desc', 300) } catch (e) { REFERRERS = [] }
+    REFERRERS = REFERRERS.filter(isCustomerReferrer) // (v1.0.3408) ฟรีแลนซ์อยู่หน้า /crm/freelance
     // (v1.0.1172) ลิงก์จริงไปฟอร์มรับลีด (?ref=รหัส) — นับลีดที่เข้ามาจากลิงก์ของแต่ละคนจากลูกค้าจริง
     // (สิทธิ์อ่านลูกค้าไม่พอ = ไม่แสดงตัวเลข ไม่เดา)
     leadCounts = null

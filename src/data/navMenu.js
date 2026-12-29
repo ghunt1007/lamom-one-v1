@@ -49,6 +49,7 @@ export const NAV = [
       { icon: '💎', label: 'มูลค่าลูกค้าตลอดอายุ', labelEn: 'Customer CLV', path: '/crm/clv' },
       { icon: '🤝', label: 'ลูกค้าเก่าที่ควรดูแล', labelEn: 'Customers to Win Back', path: '/crm/churn' },
       { icon: '🔗', label: 'QR แนะนำเพื่อน', labelEn: 'Referral QR', path: '/crm/referral-qr' },
+      { icon: '🧑‍💼', label: 'ฟรีแลนซ์ / ตัวแทนหาลูกค้า', labelEn: 'Freelance agents', labelZh: '自由销售代理', path: '/crm/freelance' },
       { icon: '⭐', label: 'ความพึงพอใจ CSAT', labelEn: 'CSAT / NPS', path: '/crm/csat' },
       { icon: '💬', label: 'ต่อรองราคา', labelEn: 'Price Negotiation', path: '/crm/price-negotiation' },
     ]

@@ -65,7 +65,9 @@ export function referralStats(customers = []) {
 export const REFERRAL_RATE = 5000
 export function referrerTotals(r = {}, st = null) {
   const sales = st ? Math.max(st.sold, Number(r.sales) || 0) : (Number(r.sales) || 0)
-  const commission = Math.max(Number(r.commission) || 0, sales * REFERRAL_RATE)
+  // (v1.0.3408) ฟรีแลนซ์ใช้อัตราที่ร้านตั้งให้แต่ละคน (rate) · ยังไม่ตั้ง = 0 ไม่เดา
+  const rate = r.kind === 'freelance' ? (Number(r.rate) > 0 ? Math.round(Number(r.rate)) : 0) : REFERRAL_RATE
+  const commission = Math.max(Number(r.commission) || 0, sales * rate)
   const paid = Number(r.paid) || 0
   return { sales, commission, paid, owed: Math.max(0, commission - paid) }
 }
