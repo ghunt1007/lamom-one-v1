@@ -1859,6 +1859,7 @@ export const PAGE_COLLECTIONS = {
   "appointments",
   "customers",
   "followups",
+  "social_threads",
   "staff",
   "system_integrations"
  ],

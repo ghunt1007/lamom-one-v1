@@ -132,3 +132,14 @@ export function onlineDayLines(customers = [], team = [], today = '', now = Date
   if (fl.length) out.push(`  • 🧑‍💼 ลูกค้าจากฟรีแลนซ์วันนี้ ${fl.length} ราย`)
   return out
 }
+
+/** (v1.0.3422) แชตลูกค้าที่รอคนตอบ (social_threads) — รวม ยังไม่มีคนดูแล และแยกตามผู้ดูแล */
+export function chatWaiting(threads = [], now = Date.now(), maxDays = 3) {
+  // แชตที่ค้างเกิน maxDays วัน ไม่นับ (ลูกค้าเลิกคุยไปแล้ว — ไปตามในรายชื่อลูกค้าแทน)
+  const list = (threads || []).filter(t => t && !t.deleted && (t.lastDirection === 'in' || t.needsHuman) && now - (toDate(t.lastAt)?.getTime() || 0) <= maxDays * 864e5)
+    .map(t => ({ id: t.id, name: t.name || 'ลูกค้า', owner: String(t.owner || '').trim(), human: !!t.needsHuman, mins: Math.max(0, Math.round((now - (toDate(t.lastAt)?.getTime() || now)) / 60000)) }))
+    .sort((a, b) => b.mins - a.mins)
+  const byOwner = new Map()
+  for (const t of list) if (t.owner) byOwner.set(normName(t.owner), (byOwner.get(normName(t.owner)) || 0) + 1)
+  return { list, total: list.length, unowned: list.filter(t => !t.owner).length, byOwner, countOf: n => byOwner.get(normName(n)) || 0, oldest: list[0]?.mins ?? null }
+}
