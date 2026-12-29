@@ -1,6 +1,6 @@
 // (v1.0.1073) ถามเรื่องใบเสนอราคา: "ใบเสนอราคาค้างอยู่กี่ใบ" / "ใบเสนอราคาไหนใกล้หมดอายุ" / "ใบเสนอราคาที่ยังไม่ได้ส่ง"
 // → LAMI สรุปทันทีว่าใบไหนต้องทำอะไรต่อ (ยังไม่ส่ง · ส่งแล้วรอคำตอบ · ใกล้หมดอายุ · ยอมรับแล้วแต่ยังไม่ทำใบจอง) · ฟังก์ชันล้วน ทดสอบได้
-import { dmy } from './format.js'
+import { dmy, ymdBangkok } from './format.js'
 import { custAsk } from './custAsk.js'
 
 const INTENT = /ใบเสนอ|ใบเสนอราคา|quotation|quote/i
@@ -340,7 +340,7 @@ export function hotNeedQuote(customers = [], quotes = [], today, { days = 60, bo
     .filter(c => c && c.id && !c.deleted && !c.isLost && c.temperature === 'hot' && !['booking', 'delivered'].includes(c.stage) && !skipSet.has(c.id))
     .filter(c => !qIds.has(c.id) && !(ph(c.phone).length === 9 && qPh.has(ph(c.phone))))
     .filter(c => !bookings || withoutBooked([{ customerId: c.id, phone: c.phone, createdDate: today }], { bookings }).length > 0)
-    .map(c => ({ c, since: String(c.lastContactAt || c.updatedAt || c.createdAt || '').slice(0, 10) }))
+    .map(c => ({ c, since: ymdBangkok(c.lastContactAt || c.updatedAt || c.createdAt) }))
     .sort((a, b) => b.since.localeCompare(a.since))
     .slice(0, limit)
 }
@@ -361,7 +361,7 @@ export function hasRecentQuote(who = {}, quotes = [], today, days = 30) {
 // docs = ai_documents · ไม่นับใบเสนอของเราที่ออกก่อนวันที่ได้ใบคู่แข่ง · 1 แถวต่อลูกค้า (ใบล่าสุด)
 export function rivalNeedQuote(docs = [], quotes = [], customers = [], today, { days = 14, limit = 8 } = {}) {
   if (!today) return []
-  const day = d => String(d?.createdAt?.toDate ? d.createdAt.toDate().toISOString() : d?.createdAt || '').slice(0, 10)
+  const day = d => ymdBangkok(d?.createdAt)
   const dn = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5
   const since = new Date((dn(today) - days) * 864e5).toISOString().slice(0, 10)
   const nm = x => String(x || '').replace(/^(?:คุณ|นาย|นางสาว|นาง)\s*/, '').replace(/\s+/g, '').toLowerCase()

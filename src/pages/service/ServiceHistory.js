@@ -195,7 +195,7 @@ export default async function ServiceHistoryPage(container) {
         </div>
         ${r._job ? '<button class="btn btn-sm btn-secondary to-job-btn" style="margin-bottom:12px">🗂️ เปิดหน้า Job Card เพื่อแก้ไข</button>' : '<button class="btn btn-xs btn-secondary edit-cost-btn" style="margin-bottom:12px">✏️ แก้ไขค่าใช้จ่าย</button>'}
         ${r.nextServiceDate ? `<div style="padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem">📅 นัดครั้งถัดไป: <strong>${formatDate(r.nextServiceDate)}</strong> หรือ <strong>${r.nextServiceMileage?.toLocaleString()} กม.</strong></div>` : ''}
-        ${r.notes ? `<div style="margin-top:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;color:var(--text-muted)">📌 ${escHtml(r.notes)}</div>` : ''}
+        ${r.notes ? `<div style="margin-top:10px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;color:var(--text-muted);white-space:pre-line">📌 ${escHtml(r.notes)}</div>` : ''}
       `
     })
     setTimeout(() => {

@@ -1,4 +1,4 @@
-import { dmy } from './format.js'
+import { dmy, ymdBangkok } from './format.js'
 // (v1.0.2076) เอกสารยื่นไฟแนนซ์รถยนต์ แยกตามอาชีพลูกค้า — ใช้ทั้งหน้า "ยื่นไฟแนนซ์" (ติ๊กว่าได้อะไรแล้ว),
 // LINE ("เอกสารไฟแนนซ์ เจ้าของกิจการ") และ LAMI · ไฟล์นี้ pure (ไม่แตะ db) worker import ได้
 // รายการคือชุดที่ไฟแนนซ์ส่วนใหญ่ขอ — แต่ละแห่งอาจขอเพิ่ม (ข้อความบอกลูกค้าตรงๆ)
@@ -199,7 +199,7 @@ export function finDocsPending(apps) {
 // (v1.0.2632) ใบยื่นไฟแนนซ์ฉบับร่างที่เอกสารครบแล้ว (ติ๊กครบ เช่น จากการโยนเอกสารให้ AI) แต่ยังไม่ได้ส่งธนาคาร
 // days = ร่างมาแล้วกี่วัน (นับจาก submittedDate/createdAt)
 export function finDocsReady(apps, today = '') {
-  const day = v => { const t = typeof v === 'string' ? v.slice(0, 10) : v?.toDate ? v.toDate().toISOString().slice(0, 10) : v?.seconds ? new Date(v.seconds * 1000).toISOString().slice(0, 10) : ''; return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : '' }
+  const day = v => ymdBangkok(v)
   return (apps || []).filter(a => a && !a.deleted && (a.status || 'draft') === 'draft' && Array.isArray(a.documents) && a.documents.length)
     .map(a => ({ a, pg: docsProgress(a.documents, a.occupation) }))
     .filter(x => x.pg.need.length && !x.pg.missing.length)
@@ -621,7 +621,7 @@ export function aiDocsReadyNoApp(customers = [], docs = [], apps = [], { today =
   for (const d of docs || []) {
     const id = d?.savedTo?.customerId
     if (!id || d.deleted || d.category !== 'customer_doc' || d.status !== 'saved' || d.savedTo.other) continue
-    const at = typeof d.createdAt === 'string' ? d.createdAt.slice(0, 10) : d.createdAt?.toDate ? d.createdAt.toDate().toISOString().slice(0, 10) : d.createdAt?.seconds ? new Date(d.createdAt.seconds * 1000).toISOString().slice(0, 10) : ''
+    const at = ymdBangkok(d.createdAt)
     if (since && at && at < since) continue
     by.set(id, [...(by.get(id) || []), `${d.title || ''} ${d.summary || ''}`])
   }

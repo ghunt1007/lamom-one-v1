@@ -2,11 +2,11 @@
 // บิลรอจ่าย · สัญญา/ใบอนุญาตใกล้หมด · ดีลองค์กร · รีวิวรอตอบ · ประชุมล่าสุด · Recall · ผลโฆษณา · ผู้สมัครงาน
 // ฟังก์ชันล้วน ทดสอบได้ · gate = เรื่องที่เฉพาะผู้จัดการ/ฝ่ายนั้นดูได้
 import { payables, dueText, hasBill, partsBills } from './payables.js'
-import { formatDate } from './format.js'
+import { formatDate, ymdBangkok } from './format.js'
 
 const thb = n => `${Math.round(Number(n) || 0).toLocaleString('en-US')} บาท`
 const alive = rows => (rows || []).filter(r => r && !r.deleted)
-const day = v => String(typeof v === 'string' ? v : v?.toDate ? v.toDate().toISOString() : v?.seconds ? new Date(v.seconds * 1000).toISOString() : '').slice(0, 10)
+const day = v => ymdBangkok(v)
 const plus = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10)
 const left = (d, today) => Math.round((Date.parse(d) - Date.parse(today)) / 86400000)
 const inDays = n => n < 0 ? `เลยมา ${-n} วัน` : n === 0 ? 'วันนี้' : `อีก ${n} วัน`

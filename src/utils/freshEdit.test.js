@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mergeFresh, readFresh, mergeText, mergeChecklist, undoPatch } from './freshEdit.js'
+import { mergeFresh, readFresh, mergeText, mergeChecklist, undoPatch, onlyChanged } from './freshEdit.js'
 
 const snap = { finStatus: 'รอผล', notes: 'เดิม', price: 100 }
 const opened = { finStatus: 'รอผล', notes: 'เดิม', price: 100, vin: '' }
@@ -48,4 +48,9 @@ describe('undoPatch (v1.0.2768)', () => {
     expect(undoPatch({ occupation: 'ค้าขาย', budget: 5 }, { occupation: '', budget: 3 }, { occupation: 'ข้าราชการ', budget: 5 })).toEqual({ budget: 3 })
     expect(undoPatch({ occupation: 'ค้าขาย' }, null, null)).toEqual({ occupation: '' })
   })
+})
+
+describe('onlyChanged เขียนเฉพาะช่องที่ต่างจากตอนเปิดฟอร์ม', () => {
+  it('สถานะที่ไม่ได้แตะไม่ถูกเขียนทับ', () => expect(onlyChanged({ status: 'inprogress', labor: 700, bay: '', parts: [{ name: 'a' }] }, { status: 'inprogress', labor: 500, parts: [{ name: 'a' }] })).toEqual({ labor: 700 }))
+  it('ล้างค่าได้ และค่าที่ฟอร์มเติมให้เองต้องเขียน', () => expect(onlyChanged({ note: '', status: 'refunded' }, { note: 'x', status: 'held' })).toEqual({ note: '', status: 'refunded' }))
 })

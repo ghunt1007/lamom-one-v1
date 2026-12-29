@@ -1,7 +1,8 @@
 // (v1.0.3265) เสียงลูกค้าชุดเดียว — เดิมคะแนนกระจายอยู่ 3 ที่ (แบบสำรวจ csat · รีวิว customer_reviews · customer_feedback)
 // แต่ละหน้าเห็นแค่ของตัวเอง และใบส่งมอบที่ยังไม่มีคะแนนถูกนับเป็น 0 ดาวจนค่าเฉลี่ยเพี้ยน · ฟังก์ชันล้วน ไม่แตะฐานข้อมูล
+import { ymdBangkok } from './format.js'
 
-const day = v => String(typeof v?.toDate === 'function' ? v.toDate().toISOString() : v || '').slice(0, 10)
+const day = v => ymdBangkok(v)
 const p9 = v => { const d = String(v || '').replace(/\D/g, '').slice(-9); return d.length === 9 ? d : '' }
 const star = v => { const n = Number(v); return n >= 1 && n <= 5 ? n : null }
 const npsOf = v => (typeof v === 'number' && v >= 0 && v <= 10 ? v : null)

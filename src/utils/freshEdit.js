@@ -41,3 +41,7 @@ export function mergeChecklist(before, mine, live) {
 export function undoPatch(patch, before, live) {
   return Object.fromEntries(Object.keys(patch).filter(k => !live || same(live[k], patch[k])).map(k => [k, before?.[k] ?? '']))
 }
+
+const blank = v => v === undefined || v === null || v === ''
+/** (v1.0.3342) เขียนเฉพาะช่องที่แก้จริง · ช่างเลื่อนสถานะไปแล้วระหว่างที่อีกคนเปิดฟอร์มค้าง กดบันทึกจะไม่ดึงสถานะกลับ */
+export const onlyChanged = (data, snap) => Object.fromEntries(Object.entries(data).filter(([k, v]) => !(blank(v) && blank(snap?.[k])) && !same(v, snap?.[k])))

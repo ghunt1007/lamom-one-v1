@@ -1,9 +1,10 @@
 // (v1.0.3340) 📅 รถคงเหลือ ณ วันที่ใดก็ได้ (ปิดงบสิ้นเดือน/สิ้นปี) ย้อนจากวันรับเข้าและวันส่งมอบจริง · ไฟล์ล้วน
+import { ymdBangkok } from './format.js'
 import { vinKey } from './orderReceive.js'
 import { isCancelled } from './bookingStatus.js'
 
 const n = v => Number(v) || 0
-const ymd = v => String(typeof v?.toDate === 'function' ? new Date(v.toDate().getTime() + 7 * 36e5).toISOString() : v || '').slice(0, 10)
+const ymd = v => ymdBangkok(v)
 const dmy = d => d ? `${d.slice(8)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}` : ''
 const nameOf = v => [v.brand, v.model, v.variant].filter(Boolean).join(' ') || 'รถ'
 

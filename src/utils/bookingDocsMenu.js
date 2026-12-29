@@ -1,4 +1,5 @@
 // (2026-11-02) ปุ่มเดียว "📄 เอกสาร" ในใบจอง — พิมพ์เอกสารทุกแบบจากข้อมูลใบจอง + แนบไฟล์เอกสารจริง (สแกน/รูป/PDF)
+import { ymdBangkok } from './format.js'
 import { openModal, confirmDialog } from './modal.js'
 import { showToast, getState } from '../core/store.js'
 import { updateDocData, readDoc } from '../core/db.js'
@@ -112,7 +113,7 @@ export function openBookingDocs(b, { onChange } = {}) {
         <div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--border)">
           <span>${/pdf/.test(f.type) ? '📄' : '🖼️'}</span>
           <a href="${esc(f.url)}" target="_blank" rel="noopener" style="flex:1;min-width:0;overflow-wrap:anywhere">${esc(f.name)}</a>
-          <span style="font-size:0.72rem;color:var(--text-muted);white-space:nowrap">${esc(String(f.at || '').slice(0, 10))}</span>
+          <span style="font-size:0.72rem;color:var(--text-muted);white-space:nowrap">${esc(ymdBangkok(f.at))}</span>
           <button class="btn btn-ghost btn-sm" data-del="${i}" title="เอาออก">✕</button>
         </div>`).join('') : '<div style="font-size:0.8rem;color:var(--text-muted);padding:8px 0">ยังไม่มีไฟล์แนบ</div>'}`
 

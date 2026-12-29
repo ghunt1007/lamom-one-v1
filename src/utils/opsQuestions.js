@@ -3295,7 +3295,7 @@ export function noteSearchAnswer({ customers = [], notes = [], logs = [], follow
   if (!rows.length) return { n: 0, text: `📝 ไม่พบโน้ตที่มีคำว่า "${String(term).split('|').join('/')}" ในลูกค้าที่คุณดูแล\n💡 จดโน้ตได้โดยพิมพ์ "จด ชื่อลูกค้า ข้อความ"` }
   const snip = t => { const x = t.replace(/\s+/g, ' ').trim(); return x.length > 60 ? x.slice(0, 60) + '…' : x }
   return { n: rows.length, text: [`📝 ลูกค้าที่โน้ตมีคำว่า "${String(term).split('|').join('/')}" — ${rows.length} คน`,
-    ...rows.slice(0, 10).map(r => `• ${nm(r.c)}${r.c.interestedModel ? ` · 🚗 ${r.c.interestedModel}` : ''}${r.c.assignedTo ? ` · 👤 ${r.c.assignedTo}` : ''} — "${snip(r.text)}"${r.time ? ` (${dmy(String(r.time).slice(0, 10))})` : ''}`),
+    ...rows.slice(0, 10).map(r => `• ${nm(r.c)}${r.c.interestedModel ? ` · 🚗 ${r.c.interestedModel}` : ''}${r.c.assignedTo ? ` · 👤 ${r.c.assignedTo}` : ''} — "${snip(r.text)}"${r.time ? ` (${dmy(ymdBangkok(r.time))})` : ''}`),
     rows.length > 10 ? `…และอีก ${rows.length - 10} คน` : '', '💡 ถามต่อด้วยชื่อลูกค้า เช่น "สรุป' + nm(rows[0].c).split(' ')[0] + '"'].filter(Boolean).join('\n') }
 }
 

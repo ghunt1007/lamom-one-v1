@@ -1,3 +1,4 @@
+import { onlyChanged } from '../../utils/freshEdit.js'
 import { seesCost, costRows } from '../../utils/costView.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData, listDocs, listAllDocs } from '../../core/db.js'
@@ -279,7 +280,7 @@ export default async function VehicleOrdersPage(container) {
   }
 
   function openForm(existing = null) {
-    const isEdit = !!existing
+    const isEdit = !!existing, opened = { ...existing } // ค่าตอนเปิดฟอร์ม
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
     // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
     const today = todayBangkok()
@@ -335,7 +336,7 @@ export default async function VehicleOrdersPage(container) {
       }
       if (existing?.receivedQty) data.orderedQty = existing.status === 'arrived' ? data.qty : data.qty + existing.receivedQty
       try {
-        if (isEdit) { await updateDocData('vehicle_orders', existing.id, data); Object.assign(existing, data) }
+        if (isEdit) { const patch = onlyChanged(data, opened); if (Object.keys(patch).length) await updateDocData('vehicle_orders', existing.id, patch); Object.assign(existing, patch) }
         else { const id = await createDoc('vehicle_orders', { ...data, companyId: myEffectiveCompanyId() }); orders.unshift({ ...data, id }) }
         showToast(isEdit ? 'แก้ไขแล้ว' : '✅ สั่งรถแล้ว', 'success')
         close(); updateStats(); applyFilter()

@@ -4,7 +4,7 @@ import { ratesFromPays, knownRate, quoteRate } from './installment.js'
 import { shortLoan, shortLoanLine } from './shortLoan.js'
 import { withdrawNoteLine } from './withdrawDoc.js'
 import { bookingColor, bookingDiscount } from './bookingFields.js'
-import { dmy } from './format.js'
+import { dmy, ymdBangkok } from './format.js'
 import { cellText } from './cellText.js'
 import { matchCustomers, customerFullName } from './customerPick.js'
 import { supersededBy, dayBefore, programsForCar, carSummary, CUSTOMER_TYPES, bestRates } from './salesPrograms.js'
@@ -1212,7 +1212,7 @@ export function rivalForCustomer(docs = [], { customerId = '', name = '', today 
   const nm = x => String(x || '').replace(/^(?:คุณ|นาย|นางสาว|นาง)\s*/, '').replace(/\s+/g, '').toLowerCase()
   const n = nm(name)
   const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
-  const day = d => String(d?.createdAt?.toDate ? d.createdAt.toDate().toISOString() : d?.createdAt || '').slice(0, 10)
+  const day = d => ymdBangkok(d?.createdAt)
   return (docs || []).filter(d => d && !d.deleted && d.category === 'rival_quote' && d.rival && d.status === 'saved'
     && ((customerId && d.savedTo?.customerId === customerId) || (n.length >= 3 && (nm(d.savedTo?.customerName) === n || nm(d.customerName) === n)))
     && (!since || !day(d) || day(d) >= since))
@@ -1370,7 +1370,7 @@ export function rivalGapAmount(rival = {}, { price = 0, discount = 0 } = {}) {
 
 // (v1.0.2526) 🥊 สรุปคู่แข่ง (ผู้จัดการ): ใบเสนอร้านอื่นที่ลูกค้าเอามา N วัน → ร้านไหนเจอบ่อย ลดเฉลี่ยเท่าไหร่ ลูกค้าจองกับเรากี่คน
 export function rivalSummary(docs = [], customers = [], { today = '', days = 90 } = {}) {
-  const day = d => String(d?.createdAt?.toDate ? d.createdAt.toDate().toISOString() : d?.createdAt || '').slice(0, 10)
+  const day = d => ymdBangkok(d?.createdAt)
   const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
   const nm = x => String(x || '').replace(/^(?:คุณ|นาย|นางสาว|นาง)\s*/, '').replace(/\s+/g, '').toLowerCase()
   const rows = (docs || []).filter(d => d && !d.deleted && d.category === 'rival_quote' && d.rival && (!since || day(d) >= since))
@@ -1509,7 +1509,7 @@ export function slipDupOf(key = '', docs = [], selfId = '') {
   return (docs || []).find(d => d && !d.deleted && d.id !== selfId && d.slipKey === key) || null
 }
 export function slipDupLine(d = {}) {
-  const at = String(d.createdAt || '').slice(0, 10)
+  const at = ymdBangkok(d.createdAt)
   return `⚠️ สลิปนี้เคยส่งให้ AI อ่านแล้ว${d.customerName ? ` (ของ ${d.customerName})` : ''}${at ? ` เมื่อ ${dmy(at)}` : ''}${d.byName ? ` โดย ${d.byName}` : ''} — ตรวจก่อนว่าไม่ใช่สลิปเดิมส่งซ้ำ ก่อนแจ้งการเงิน`
 }
 const PAY_HEAD = { card: '💳 สลิปรูดบัตร', cheque: '🧾 เช็ค', cashier: '🧾 แคชเชียร์เช็ค' }
@@ -1644,7 +1644,7 @@ export function customerDocsHad(docs = [], customerId = '', max = 8) {
     const k = d.category + '|' + what
     if (seen.has(k)) continue
     seen.add(k)
-    out.push({ icon: cat.icon, what: what.slice(0, 40), date: dmy(String(d.createdAt || '').slice(0, 10)) })
+    out.push({ icon: cat.icon, what: what.slice(0, 40), date: dmy(ymdBangkok(d.createdAt)) })
     if (out.length >= max) break
   }
   return out
@@ -2193,7 +2193,7 @@ export function undoRivalPromo(res = {}) {
 
 // (v1.0.2688) 📢 โปรคู่แข่งที่ยังไม่หมด (ล่าสุดก่อน) — การ์ดสรุปคู่แข่ง + LINE "โปรคู่แข่ง"
 export function rivalPromoList(docs = [], today = '', { days = 60, max = 8 } = {}) {
-  const day = d => String(d?.createdAt?.toDate ? d.createdAt.toDate().toISOString() : d?.createdAt || '').slice(0, 10)
+  const day = d => ymdBangkok(d?.createdAt)
   const since = today ? new Date(Date.parse(today + 'T00:00:00Z') - days * 864e5).toISOString().slice(0, 10) : ''
   return (docs || []).filter(d => d && !d.deleted && d.category === 'rival_promo' && d.status !== 'expired' && (!since || day(d) >= since) && !(d.validTo && today && String(d.validTo).slice(0, 10) < today))
     .sort((a, b) => day(b).localeCompare(day(a))).slice(0, max)

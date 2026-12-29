@@ -112,7 +112,7 @@ export function revisitText(visits, booked, { boss } = {}) {
   for (const v of visits) {
     const p = String(v.phone || '').replace(/\D/g, '').slice(-9); if (p.length < 9 || !v.at) continue
     const r = by.get(p) || by.set(p, { p, name: v.name, staff: v.staff, days: new Set() }).get(p)
-    r.days.add(String(v.at).slice(0, 10)); r.name ||= v.name; r.staff ||= v.staff
+    r.days.add(ymdBangkok(v.at)); r.name ||= v.name; r.staff ||= v.staff
   }
   const l = [...by.values()].filter(r => r.days.size > 1 && !booked.has(r.p)).map(r => ({ ...r, last: [...r.days].sort().pop() })).sort((a, b) => b.days.size - a.days.size || b.last.localeCompare(a.last))
   if (!l.length) return '🚶 ยังไม่มีลูกค้าที่มาโชว์รูมเกิน 1 ครั้งแล้วยังไม่จอง'

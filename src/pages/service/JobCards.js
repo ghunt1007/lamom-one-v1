@@ -1,3 +1,4 @@
+import { onlyChanged } from '../../utils/freshEdit.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData, listDocs, incrementField } from '../../core/db.js'
 import { showToast, getState, on } from '../../core/store.js'
@@ -55,6 +56,7 @@ let BAYS = DEFAULT_BAYS
 // (v1.0.459) หน้าลูกค้า (Customers.js) เขียน sessionStorage key นี้เป็น JSON {customerId, custName, phone}
 // แล้ว navigate('/service/jobs') มา — หน้านี้จะอ่านค่า, ลบ key ทิ้งทันที, แล้วเปิดฟอร์ม "เปิด Job Card ใหม่"
 // อัตโนมัติพร้อมข้อมูลลูกค้า (แพทเทิร์นเดียวกับ lamom_quote_prefill ใน QuotationBuilder.js)
+import { needsNote, repairText, similarFixes } from '../../utils/repairNotes.js'
 const PREFILL_KEY = 'lamom_jobcard_prefill'
 
 export default async function JobCardsPage(container) {
@@ -173,8 +175,11 @@ export default async function JobCardsPage(container) {
       if (!j) return
       const next = getNextStatus(j.status)
       if (!next) return
+      // (v1.0.3342) งานซ่อมเสร็จ ถามสาเหตุและวิธีแก้ครั้งเดียว ใช้ต่อในใบเคลมและเป็นคำใบ้ให้คันต่อไป เว้นว่างได้
+      const note = next === 'qc' && needsNote(j) ? await askRepairNote(j) : {}
+      if (!note) return
       try {
-        const stamp = statusStamp(j, next)
+        const stamp = { ...statusStamp(j, next), ...note }
         await updateDocData('job_cards', j.id, { status: next, ...stamp })
         Object.assign(j, stamp); j.status = next
         showToast(`→ ${JOB_STATUS[next]?.label ?? '-'}`, 'success'); updateStats(); applyFilter()
@@ -247,7 +252,8 @@ export default async function JobCardsPage(container) {
   }
 
   function getNextStatus(s) {
-    const flow = ['waiting','checkin','diagnosing','inprogress','waiting_parts','qc','done','delivered']
+    if (s === 'waiting_parts') return 'inprogress' // (v1.0.3342) รออะไหล่เป็นขั้นแทรก ไม่ใช่ทุกงานต้องผ่าน · อะไหล่มาแล้วซ่อมต่อ
+    const flow = ['waiting','checkin','diagnosing','inprogress','qc','done','delivered']
     const i = flow.indexOf(s); return i >= 0 && i < flow.length - 1 ? flow[i + 1] : null
   }
 
@@ -280,6 +286,8 @@ export default async function JobCardsPage(container) {
           <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:10px">
             <div style="font-weight:600">รายการซ่อม</div>
             <div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-md);font-size:0.85rem">${escHtml(j.desc||'-')}</div>
+            ${repairText(j) ? `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-md);font-size:0.85rem;white-space:pre-line">${escHtml(repairText(j))}</div>` : ''}
+            ${needsNote(j) && !['done', 'delivered'].includes(j.status) ? similarFixes(j, jobs).map(x => `<div style="font-size:0.82rem;padding:9px 10px;border:1px solid var(--border);border-radius:var(--radius-md)">💡 เคยซ่อม${escHtml(carOf(x))} อาการคล้ายกัน (${escHtml(x.jobNo || '')})<div style="white-space:pre-line;margin-top:4px;color:var(--text-muted)">${escHtml(repairText(x))}</div></div>`).join('') : ''}
             <div style="font-weight:600">อะไหล่ที่ใช้</div>
             ${parts.length ? parts.map(p => `<div style="font-size:0.83rem;padding:6px 8px;background:var(--surface-2);border-radius:4px;display:flex;gap:8px;justify-content:space-between"><span>🔩 ${escHtml(p.name)}${p.qty > 1 ? ` × ${p.qty}` : ''}</span>${p.price ? `<b>${formatCurrency(p.price * p.qty)}</b>` : ''}</div>`).join('') : '<div style="font-size:0.83rem;color:var(--text-muted)">ยังไม่มี — กด ✏️ แก้ไข เพื่อเลือกจากคลัง</div>'}
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
@@ -288,6 +296,7 @@ export default async function JobCardsPage(container) {
             </div>
             ${partsSum(j) > 0 ? `<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600">รวมทั้งใบ</span><span style="font-size:1.1rem;font-weight:800;color:var(--success)">${formatCurrency(jobTotal(j))}</span></div>` : ''}
             ${next ? `<button class="btn btn-primary" id="j-advance">→ ${JOB_STATUS[next]?.label ?? '-'}</button>` : ''}
+            ${j.status === 'inprogress' ? '<button class="btn btn-secondary" id="j-wait">⏳ รออะไหล่</button>' : ''}
           </div>
         </div>
       `,
@@ -300,7 +309,7 @@ export default async function JobCardsPage(container) {
     })
     // (v1.0.3276) เคลมกับค่ายจากใบงานนี้ ไม่ต้องกรอกรถและอะไหล่ซ้ำ
     document.getElementById('j-claim')?.addEventListener('click', () => {
-      sessionStorage.setItem('lamom_warranty_prefill', JSON.stringify({ jobNo: j.jobNo, plate: j.plate || '', brand: j.brand || '', model: j.model || '', vin: j.vin || '', vehicleId: j.vehicleId || null, issue: j.desc || '', parts: parts.map(p => p.name + (p.qty > 1 ? ` × ${p.qty}` : '')).join(', '), partCost: partsSum(j) || '' }))
+      sessionStorage.setItem('lamom_warranty_prefill', JSON.stringify({ jobNo: j.jobNo, plate: j.plate || '', brand: j.brand || '', model: j.model || '', vin: j.vin || '', vehicleId: j.vehicleId || null, issue: [j.desc, repairText(j)].filter(Boolean).join('\n'), parts: parts.map(p => p.name + (p.qty > 1 ? ` × ${p.qty}` : '')).join(', '), partCost: partsSum(j) || '' }))
       document.querySelector('.modal-overlay')?.remove(); navigate('/service/warranty-claim')
     })
     // (v1.0.3276) รถสำรองของใบงานนี้: ยืมอยู่ = บอกคันและกำหนดคืน · ยังไม่ยืม = กดให้ยืมได้เลย
@@ -314,10 +323,16 @@ export default async function JobCardsPage(container) {
         document.getElementById('j-lend').addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); navigate('/service/loaner?job=' + encodeURIComponent(j.jobNo)) })
       }
     }).catch(() => {})
+    document.getElementById('j-wait')?.addEventListener('click', async () => {
+      try { await updateDocData('job_cards', j.id, { status: 'waiting_parts' }); j.status = 'waiting_parts'; showToast('⏳ รออะไหล่', 'success'); document.querySelector('.modal-overlay')?.remove(); updateStats(); applyFilter() } catch { showToast('เกิดข้อผิดพลาด', 'error') }
+    })
     document.getElementById('j-advance')?.addEventListener('click', async () => {
       if (!next) return
+      // (v1.0.3342) งานซ่อมเสร็จ ถามสาเหตุและวิธีแก้ครั้งเดียว ใช้ต่อในใบเคลมและเป็นคำใบ้ให้คันต่อไป เว้นว่างได้
+      const note = next === 'qc' && needsNote(j) ? await askRepairNote(j) : {}
+      if (!note) return
       try {
-        const stamp = statusStamp(j, next)
+        const stamp = { ...statusStamp(j, next), ...note }
         await updateDocData('job_cards', j.id, { status: next, ...stamp })
         Object.assign(j, stamp); j.status = next; showToast(`→ ${JOB_STATUS[next]?.label ?? '-'}`, 'success')
         document.querySelector('.modal-overlay')?.remove(); updateStats(); applyFilter()
@@ -349,13 +364,27 @@ export default async function JobCardsPage(container) {
     document.getElementById('j-delete')?.addEventListener('click', () => deleteJob(j))
   }
 
+  function askRepairNote(j) {
+    return new Promise(resolve => {
+      const { el } = openModal({
+        title: '🔧 ซ่อมแล้ว พบอะไร แก้อย่างไร', size: 'sm', confirmText: 'ส่งตรวจคุณภาพ',
+        body: `<div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:10px">${escHtml(j.desc || '')}</div>
+          <div class="input-group"><label class="input-label" for="rn-cause">สาเหตุที่พบ</label><input class="input" id="rn-cause" placeholder="เช่น ขั้วต่อหลวม"></div>
+          <div class="input-group"><label class="input-label" for="rn-fix">วิธีแก้</label><input class="input" id="rn-fix" placeholder="เช่น เปลี่ยนขั้วต่อและทดสอบ"></div>
+          <div style="font-size:0.75rem;color:var(--text-muted)">ใช้ในใบเคลมค่ายและขึ้นเป็นคำใบ้เมื่อมีรถอาการเดียวกัน เว้นว่างแล้วกดต่อได้</div>`,
+        onConfirm() { const v = id => el.querySelector(id).value.trim(); resolve({ ...(v('#rn-cause') ? { cause: v('#rn-cause') } : {}), ...(v('#rn-fix') ? { fix: v('#rn-fix') } : {}) }) },
+        onClose: () => resolve(null),
+      })
+    })
+  }
+
   async function moveStock(moves) {
     const r = await Promise.allSettled(moves.map(m => incrementField('parts', m.partId, 'qty', m.delta)))
     return r.every(x => x.status === 'fulfilled')
   }
 
   function openForm(existing = null, prefill = null) {
-    const isEdit = !!existing
+    const isEdit = !!existing, opened = { ...existing } // ค่าตอนเปิดฟอร์ม
     const today = todayBangkok()
     const { el, close } = openModal({
       title: isEdit ? '✏️ แก้ไข Job Card' : '➕ เปิด Job Card ใหม่', size: 'lg',
@@ -393,6 +422,7 @@ export default async function JobCardsPage(container) {
             <div class="input-group"><label class="input-label">ค่าแรง (บาท)</label><input class="input" type="number" id="jf-labor" value="${__escA(existing?.labor||prefill?.labor||0)}"></div>
           </div>
           <div class="input-group"><label class="input-label">รายละเอียดงาน *</label><textarea class="input" id="jf-desc" rows="3">${escHtml(existing?.desc||prefill?.desc||'')}</textarea><span class="input-error" id="jf-desc-e"></span></div>
+          ${isEdit && (existing.type !== 'service' || repairText(existing)) ? `<div class="grid-2"><div class="input-group"><label class="input-label">สาเหตุที่พบ</label><input class="input" id="jf-cause" value="${escHtml(existing.cause || '')}"></div><div class="input-group"><label class="input-label">วิธีแก้</label><input class="input" id="jf-fix" value="${escHtml(existing.fix || '')}"></div></div>` : ''}
           <div id="jf-plan"></div>
           <div class="input-group" id="jf-parts"></div>
           <div class="input-group"><label class="input-label">สถานะ</label>
@@ -459,6 +489,7 @@ export default async function JobCardsPage(container) {
         type: el.querySelector('#jf-type').value, bay: el.querySelector('#jf-bay').value,
         techName: el.querySelector('#jf-tech').value.trim(), labor: Number(el.querySelector('#jf-labor').value)||0,
         desc, status: el.querySelector('#jf-status').value,
+        ...(el.querySelector('#jf-cause') ? { cause: val('#jf-cause'), fix: val('#jf-fix') } : {}),
         parts: newParts, partsCost: newParts.reduce((s, p) => s + p.price * p.qty, 0), createdAt: existing?.createdAt || new Date().toISOString(),
         customerId: existing?.customerId || prefill?.customerId || null,
         vehicleId: existing?.vehicleId || prefill?.vehicleId || null,
@@ -467,7 +498,7 @@ export default async function JobCardsPage(container) {
       // (v1.0.1433) เปลี่ยนเป็นเสร็จ/ส่งคืนจากฟอร์ม → บันทึกเวลาเสร็จด้วย (ใช้คำนวณ "ปกติเสร็จในกี่วัน")
       Object.assign(data, statusStamp(existing || {}, data.status))
       try {
-        if (isEdit) { await updateDocData('job_cards', existing.id, data); Object.assign(existing, data) }
+        if (isEdit) { const patch = onlyChanged(data, opened); if (Object.keys(patch).length) await updateDocData('job_cards', existing.id, patch); Object.assign(existing, patch) }
         else { const id = await createDoc('job_cards', data); jobs.unshift({ ...data, id }); if (prefill?.estimateId) await updateDocData('repair_estimates', prefill.estimateId, { status: 'job', jobId: id, jobNo }).catch(() => {}) }
         const stockOk = await moveStock(moves)
         if (stockOk) showToast((isEdit ? 'แก้ไขแล้ว' : '✅ เปิด Job Card แล้ว') + (moves.length ? ' และปรับสต็อกอะไหล่แล้ว' : ''), 'success')

@@ -1,3 +1,4 @@
+import { onlyChanged } from '../../utils/freshEdit.js'
 import { seesCost, costRows } from '../../utils/costView.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { carOf } from '../../utils/carLabel.js'
@@ -599,7 +600,7 @@ export default async function StockPage(container) {
   }
 
   function openForm(existing = null) {
-    const isEdit = !!existing
+    const isEdit = !!existing, opened = { ...existing } // ค่าตอนเปิดฟอร์ม
     const { el, close } = openModal({
       title: isEdit ? `✏️ แก้ไขรถ` : '➕ เพิ่มรถใหม่',
       size: 'lg',
@@ -706,7 +707,7 @@ export default async function StockPage(container) {
               return
             }
           }
-          await updateDocData('vehicles', existing.id, data); Object.assign(existing, data)
+          const patch = onlyChanged(data, opened); if (Object.keys(patch).length) await updateDocData('vehicles', existing.id, patch); Object.assign(existing, patch)
         }
         else {
           // Phase 2 หลายบริษัท — ติด companyId ของบริษัทหลักที่พนักงานคนรับรถเข้าสังกัดอยู่ (ถ้ามี) รถเดิม

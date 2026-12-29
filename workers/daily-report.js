@@ -233,7 +233,7 @@ import { bookingPace } from '../src/utils/bookingPace.js'
 import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
 import { modelMatches } from '../src/utils/salesAi.js'
 import { csatOfCustomer, csatCustomerLine } from '../src/utils/csatStats.js'
-import { dmy } from '../src/utils/format.js'
+import { dmy, ymdBangkok } from '../src/utils/format.js'
 import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs, depositLine, customerDocsHad, isRivalPromoQuestion, rivalPromoBrand, rivalPromoNewLine } from '../src/utils/docReader.js'
 import { parseLastDocCmd, lineLastDoc, lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList, parseDocAsk, lineDocAsk, lineRivalPromos, fsCreate, fsPatch, indexKb, lineFinBooking } from './lineDoc.js'
 
@@ -5572,7 +5572,7 @@ export function lastNotesText(notes = [], max = 2) {
   const rows = (notes || []).filter(x => x && !x.deleted && String(x.text || '').trim()).sort((a, b) => String(b.time || '').localeCompare(String(a.time || ''))).slice(0, max)
   if (!rows.length) return ''
   const one = x => { const t = String(x.text).replace(/\s+/g, ' ').trim(); return t.length > 70 ? t.slice(0, 70) + '…' : t }
-  return ['📝 โน้ตล่าสุด:', ...rows.map(x => `  • ${x.time ? formatThaiDate(String(x.time).slice(0, 10)) + ' ' : ''}${one(x)}${x.staff ? ` (${x.staff})` : ''}`)].join('\n')
+  return ['📝 โน้ตล่าสุด:', ...rows.map(x => `  • ${x.time ? formatThaiDate(ymdBangkok(x.time)) + ' ' : ''}${one(x)}${x.staff ? ` (${x.staff})` : ''}`)].join('\n')
 }
 // (v1.0.1858) "จด <ลูกค้า> <ข้อความ>" → { words } (ยังไม่รู้ว่าชื่อยาวกี่คำ — ไปตัดสินตอนเทียบกับรายชื่อลูกค้า)
 export function parseLineNote(t = '') {

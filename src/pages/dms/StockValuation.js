@@ -1,6 +1,6 @@
 import { seesCost } from '../../utils/costView.js'
 import { hasCost } from '../../utils/saleCost.js'
-import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { exportToExcel, exportMultiSheet } from '../../utils/importExport.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, listAllDocs, listLive } from '../../core/db.js'
@@ -51,7 +51,7 @@ export default async function StockValuationPage(container) {
       color: v.color || '', cost: Number(v.cost || v.purchasePrice) || 0,
       listPrice: Number(v.price || v.listPrice || v.salePrice) || 0, // (v1.0.2819) ฟอร์มสต็อกเก็บเป็น price — เดิมหาชื่ออื่นแล้วใช้ทุนแทน กำไรจึงเป็น 0 เสมอ
       status: v.status || 'available', branch: v.branch || v.location || 'สำนักงานใหญ่',
-      stockDate: (v.arrivedAt || v.stockDate || v.arrivedDate || v.createdAt?.toDate?.()?.toISOString() || new Date().toISOString()).slice(0, 10),
+      stockDate: ymdBangkok(v.arrivedAt || v.stockDate || v.arrivedDate || v.createdAt) || todayBangkok(),
       mileage: v.mileage || 0, notes: v.notes || '', _live: true,
     })).filter(v => v.brand || v.model)
     // แสดงเฉพาะข้อมูลจริงเมื่อมีจริง — ห้ามเอาข้อมูลตัวอย่าง (DEMO_STOCK) มาปนกับตัวเลขจริง
