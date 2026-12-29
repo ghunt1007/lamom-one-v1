@@ -56,6 +56,19 @@ export async function houseAnswer(m) {
     const [{ consentBook }, cs, reg] = await Promise.all([import('./pdpaBook.js'), listLive('customers', f, 'createdAt', 'desc', 10000), listLive('pdpa_consents', f, 'updatedAt', 'desc', 5000).catch(() => [])])
     return { text: pa.consentText(consentBook(cs, reg).rows), next: [], go: go('/quality/pdpa', '🛡 เปิดหน้า PDPA') }
   }
+  if (['clash', 'ottop', 'webreview', 'posts', 'jobsdone', 'docsn'].includes(m.kind)) {
+    const da = await import('./dayAsk.js')
+    if (m.kind === 'clash') {
+      const { mineRows } = await import('./sellerView.js'), [a, t] = await Promise.all([mineRows(listLive('appointments', f, 'date', 'desc', 2000), 'salesperson'), mineRows(listLive('test_drives', f, 'date', 'desc', 2000), 'staff')])
+      return { text: da.clashText(da.clashes(a, t, today)), next: ['พรุ่งนี้มีนัดใครบ้าง'], go: go('/calendar', '📅 เปิดปฏิทิน') }
+    }
+    if (m.kind === 'ottop') { const { monthBangkok } = await import('./format.js'), ym = monthBangkok(m.prev ? -1 : 0); return { text: da.otTopText(await listLive('overtime_records', [], 'date', 'desc', 3000), ym, m.prev ? 'เดือนก่อน' : 'เดือนนี้'), next: [], go: go('/hr/overtime', '🕘 เปิดหน้าโอที') } }
+    if (m.kind === 'webreview') return { text: da.webReviewText(await listLive('marketing_reviews', [], 'createdAt', 'desc', 2000)), next: ['ความพอใจได้กี่คะแนน'], go: go('/marketing/reviews', '⭐ เปิดหน้ารีวิว') }
+    if (m.kind === 'posts') return { text: da.postsText(await listLive('content_calendar', [], 'publishDate', 'desc', 1000), today), next: [], go: go('/marketing/content', '🗓 เปิดปฏิทินโพสต์') }
+    if (m.kind === 'docsn') { const { monthBangkok } = await import('./format.js'); return { text: da.docsNText(await listLive('invoices', f, 'date', 'desc', 3000), m.one ? today : monthBangkok(m.prev ? -1 : 0), m.one ? 'วันนี้' : m.prev ? 'เดือนก่อน' : 'เดือนนี้'), next: ['ลูกหนี้ค้างเท่าไหร่'], go: go('/finance/invoice', '🧾 เปิดเอกสารการเงิน') } }
+    const d = m.prev ? new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10) : today
+    return { text: da.jobsDoneText(await listLive('job_cards', f, 'createdAt', 'desc', 3000), d, m.prev ? 'เมื่อวาน' : 'วันนี้'), next: ['รถค้างในศูนย์'], go: go('/service/jobs', '🔧 เปิดงานซ่อม') }
+  }
   if (m.kind === 'pricey') return { text: pa.priceyText(await listLive('vehicles', f, 'arrivedAt', 'desc', 3000), m.low), next: [m.low ? 'รถคันไหนแพงสุดในสต็อก' : 'รถคันไหนถูกสุดในสต็อก'], go: go('/dms/stock', '📦 เปิดสต็อก') }
   if (m.kind === 'cpdue') return { text: pa.checksText(await listLive('compliance_checklist', f, 'nextCheck', 'asc', 500), today), next: [], go: go('/quality/compliance', '✅ เปิดรายการตรวจ') }
   if (m.kind === 'reportok') return { text: pa.reportOkText(await readDoc('system_integrations', 'report_status')), next: [], go: go('/settings/daily-report', '📨 เปิดหน้ารายงาน') }
