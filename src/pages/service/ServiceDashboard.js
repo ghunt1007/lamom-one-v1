@@ -1,4 +1,6 @@
 import { closedIn, serviceRevenue } from '../../utils/serviceRev.js'
+import { rightStats } from '../../utils/serviceRights.js'
+import { serviceKpi, trend } from '../../utils/serviceKpi.js'
 import { listDocs, seedDemoData } from '../../core/db.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -54,6 +56,8 @@ export default async function ServiceDashboard(container) {
         ${[...Array(4)].map(() => `<div class="skeleton" style="height:88px;border-radius:var(--radius-lg)"></div>`).join('')}
       </div>
 
+      <div id="svc-kpi2"></div>
+
       <!-- Alerts -->
       <div id="svc-alerts" style="display:flex;flex-direction:column;gap:7px;margin-bottom:20px">
         ${[...Array(2)].map(() => `<div class="skeleton" style="height:36px;border-radius:var(--radius-sm)"></div>`).join('')}
@@ -91,12 +95,14 @@ export default async function ServiceDashboard(container) {
 
   if (container.__routerGen !== myGen) return
 
-  let jobs = [], parts = [], appts = []
+  let jobs = [], parts = [], appts = [], est = null, rights = []
   try {
-    ;[jobs, parts, appts] = await Promise.all([
+    ;[jobs, parts, appts, est, rights] = await Promise.all([
       listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => []),
       listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).catch(() => []),
       listDocs('service_appointments', companyScopeFilters(), 'date', 'desc', 300).catch(() => []),
+      listDocs('repair_estimates', [], 'createdAt', 'desc', 1000).catch(() => null),
+      listDocs('service_rights', [], 'createdAt', 'desc', 2000).catch(() => []),
     ])
     // softDelete() ไม่ลบเอกสารจริง แค่ตั้ง deleted:true — กรองออกกันงานซ่อมที่ลบไปแล้วปนในสถิติ
     jobs = jobs.filter(x => !x.deleted)
@@ -119,6 +125,18 @@ export default async function ServiceDashboard(container) {
     ${kCard('⚠️', 'อะไหล่ใกล้หมด', lowParts, lowParts > 0 ? 'danger' : 'success', '/service/parts')}
   `
 
+  // (v1.0.3360) เทียบกับเดือนก่อนช่วงวันเดียวกัน
+  const box = document.getElementById('svc-kpi2'), { now, prev } = serviceKpi(jobs, est, todayBangkok())
+  if (box && (now.n || prev.n || now.est)) {
+    const row = (label, v, t, sub = '') => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--border);font-size:0.85rem"><span style="min-width:0">${label}${sub ? `<br><small style="color:var(--text-muted)">${sub}</small>` : ''}</span><span style="text-align:right;white-space:nowrap"><b>${v}</b>${t ? `<br><small style="color:var(--${t.good ? 'success' : 'danger'})">${t.text}</small>` : ''}</span></div>`
+    box.innerHTML = `<div class="card" style="padding:14px 16px;margin-bottom:20px"><b>📈 เดือนนี้เทียบเดือนก่อนช่วงวันเดียวกัน</b><div style="margin-top:8px">
+      ${row('งานที่ซ่อมเสร็จ', now.n + ' งาน', trend(now.n, prev.n), `เดือนก่อน ${prev.n} งาน`)}
+      ${row('รายได้เฉลี่ยต่องาน', now.bill == null ? '-' : formatCurrency(now.bill), trend(now.bill, prev.bill), `ค่าแรง ${formatCurrency(now.labor)} · อะไหล่ ${formatCurrency(now.parts)}`)}
+      ${row('รถอยู่ที่ศูนย์เฉลี่ย', now.days == null ? '-' : now.days < 1 ? 'ไม่ถึงวัน' : now.days + ' วัน', trend(now.days, prev.days, false), 'นับจากวันเปิดงานถึงวันซ่อมเสร็จ')}
+      ${now.est ? row('ใบประเมินที่ลูกค้าให้ซ่อม', now.win + '%', trend(now.win, prev.win), `ออก ${now.est} ใบ${now.open ? ` · ยังไม่ได้ซ่อม ${formatCurrency(now.open)}` : ''}`) : ''}
+    </div></div>`
+  }
+
   // (v1.0.338) เดิม DEMO_ALERTS 3 ข้อความปลอมตายตัว ไม่เคยตรวจข้อมูลจริงเลย (ต่างจาก CrmDashboard.js ที่มี
   // ระบบแจ้งเตือนจากข้อมูลจริงแล้ว) แก้ให้ตรวจจริงจากข้อมูลที่โหลดมาอยู่แล้ว/เพิ่มโหลด service_appointments จริง
   const alertsEl = document.getElementById('svc-alerts')
@@ -139,6 +157,8 @@ export default async function ServiceDashboard(container) {
       const told = waitPick.filter(j => j.lineReadySent).length
       alerts.push({ type: oldest >= 2 ? 'warning' : 'primary', icon: '🚗', nav: '/service/jobs', msg: `ซ่อมเสร็จรอลูกค้ามารับ ${waitPick.length} คัน${oldest >= 1 ? ` (นานสุด ${oldest} วัน)` : ''}${told ? ` · แจ้ง LINE แล้ว ${told}` : ''} — รับแล้วกด "ส่งคืนแล้ว"` })
     }
+    const ending = rightStats(rights, today).soon.length
+    if (ending) alerts.push({ type: 'primary', icon: '🎫', nav: '/service/packages?view=rights', msg: `ลูกค้า ${ending} รายมีสิทธิ์บริการที่จะหมดอายุใน 60 วัน โทรชวนเข้ามาใช้` })
     alertsEl.innerHTML = alerts.length
       ? alerts.map(a => `<div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">${a.icon} ${a.msg}</div>`).join('')
       : `<div style="padding:9px 13px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`

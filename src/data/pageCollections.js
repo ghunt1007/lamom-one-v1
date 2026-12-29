@@ -210,7 +210,9 @@ export const PAGE_COLLECTIONS = {
  "/service": [
   "job_cards",
   "parts",
-  "service_appointments"
+  "repair_estimates",
+  "service_appointments",
+  "service_rights"
  ],
  "/service/jobs": [
   "job_cards",
@@ -219,7 +221,8 @@ export const PAGE_COLLECTIONS = {
   "parts",
   "repair_estimates",
   "service_bays",
-  "service_reminders"
+  "service_reminders",
+  "service_rights"
  ],
  "/service/parts": [
   "job_cards",
@@ -830,7 +833,8 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/service/packages": [
-  "service_packages"
+  "service_packages",
+  "service_rights"
  ],
  "/service/maintenance-schedule": [
   "maintenance_schedules"

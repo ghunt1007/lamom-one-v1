@@ -8,6 +8,8 @@ import { formatDate, formatCurrency, timeAgo, todayBangkok, dmy } from '../../ut
 import { statusStamp, jobTurnaround, slowJobs, daysText } from '../../utils/jobTurnaround.js'
 import { openLoanOfJob } from '../../utils/loanerFlow.js'
 import { stepsFor, dueStep, nextStep, stepLabel, fillFrom } from '../../utils/servicePlan.js'
+import { rightsOf, rightLive, rightLeft, useRight, usedInJob, usedOf } from '../../utils/serviceRights.js'
+import { myName } from '../../utils/myName.js'
 import { nextServiceReminder } from '../../utils/nextService.js'
 import { normJobStatus } from '../../utils/jobStatus.js'
 import { DEFAULT_BAYS, bayNames } from '../../utils/bayBoard.js'
@@ -282,6 +284,7 @@ export default async function JobCardsPage(container) {
             ${dRow('🅿️','เบย์',j.bay||'-')}
             ${dRow('🗓','เปิดเมื่อ',formatDate(j.createdAt))}
             <div id="j-loaner"></div>
+            <div id="j-rights"></div>
           </div>
           <div style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:10px">
             <div style="font-weight:600">รายการซ่อม</div>
@@ -323,6 +326,7 @@ export default async function JobCardsPage(container) {
         document.getElementById('j-lend').addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); navigate('/service/loaner?job=' + encodeURIComponent(j.jobNo)) })
       }
     }).catch(() => {})
+    drawRights(j)
     document.getElementById('j-wait')?.addEventListener('click', async () => {
       try { await updateDocData('job_cards', j.id, { status: 'waiting_parts' }); j.status = 'waiting_parts'; showToast('⏳ รออะไหล่', 'success'); document.querySelector('.modal-overlay')?.remove(); updateStats(); applyFilter() } catch { showToast('เกิดข้อผิดพลาด', 'error') }
     })
@@ -383,6 +387,21 @@ export default async function JobCardsPage(container) {
     return r.every(x => x.status === 'fulfilled')
   }
 
+  // (v1.0.3360) รถคันนี้มีสิทธิ์ฟรีหรือแพ็กเกจที่ซื้อไว้เหลืออยู่ไหม กดใช้กับใบงานนี้ได้เลย
+  const loadRights = async car => rightsOf(car, await listDocs('service_rights', [], 'createdAt', 'desc', 2000).catch(() => []))
+  const rightLine = r => `🎫 ${escHtml(r.name)} เหลือ ${rightLeft(r)} จาก ${Number(r.total) || 0} ครั้ง${r.expires ? ` ใช้ได้ถึง ${formatDate(r.expires)}` : ''}`
+  async function drawRights(j) {
+    const today = todayBangkok(), rows = (await loadRights(j)).filter(r => usedInJob(r, j.id) || rightLive(r, today)), box = document.getElementById('j-rights')
+    if (!box || !rows.length) return
+    box.innerHTML = rows.map(r => `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-md);font-size:0.85rem;margin-bottom:8px">${rightLine(r)}<br>${usedInJob(r, j.id) ? `<b style="color:var(--success)">ใช้กับใบงานนี้แล้ว</b> <button class="btn btn-ghost btn-xs j-unuse" data-id="${escHtml(r.id)}">เอาออก</button>` : `<button class="btn btn-secondary btn-sm j-use" data-id="${escHtml(r.id)}" style="margin-top:6px">ใช้ 1 ครั้งกับใบงานนี้</button>`}</div>`).join('')
+    box.querySelectorAll('button').forEach(b => b.addEventListener('click', async () => {
+      const r = rows.find(x => x.id === b.dataset.id), un = b.classList.contains('j-unuse'), u = un ? { patch: { used: usedOf(r).filter(x => x.jobId !== j.id) } } : useRight(r, { today, jobId: j.id, jobNo: j.jobNo || '', by: myName() })
+      if (u.bad) return showToast(u.bad, 'warning')
+      b.disabled = true
+      try { await updateDocData('service_rights', r.id, u.patch); showToast(un ? 'คืนสิทธิ์แล้ว' : jobTotal(j) > 0 ? '✅ ใช้สิทธิ์แล้ว ถ้าส่วนไหนฟรี ปรับค่าแรงหรืออะไหล่ในใบงานด้วย' : '✅ ใช้สิทธิ์แล้ว', 'success'); drawRights(j) } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
+  }
+
   function openForm(existing = null, prefill = null) {
     const isEdit = !!existing, opened = { ...existing } // ค่าตอนเปิดฟอร์ม
     const today = todayBangkok()
@@ -423,6 +442,7 @@ export default async function JobCardsPage(container) {
           </div>
           <div class="input-group"><label class="input-label">รายละเอียดงาน *</label><textarea class="input" id="jf-desc" rows="3">${escHtml(existing?.desc||prefill?.desc||'')}</textarea><span class="input-error" id="jf-desc-e"></span></div>
           ${isEdit && (existing.type !== 'service' || repairText(existing)) ? `<div class="grid-2"><div class="input-group"><label class="input-label">สาเหตุที่พบ</label><input class="input" id="jf-cause" value="${escHtml(existing.cause || '')}"></div><div class="input-group"><label class="input-label">วิธีแก้</label><input class="input" id="jf-fix" value="${escHtml(existing.fix || '')}"></div></div>` : ''}
+          <div id="jf-rights"></div>
           <div id="jf-plan"></div>
           <div class="input-group" id="jf-parts"></div>
           <div class="input-group"><label class="input-label">สถานะ</label>
@@ -466,6 +486,14 @@ export default async function JobCardsPage(container) {
     }
     ;['#jf-type', '#jf-model', '#jf-brand', '#jf-mileage'].forEach(id => el.querySelector(id).addEventListener('change', drawPlan))
     drawPlan()
+    if (!isEdit) {
+      const tell = async () => {
+        const rows = val('#jf-plate') || val('#jf-phone') ? (await loadRights({ plate: val('#jf-plate'), phone: val('#jf-phone') })).filter(r => rightLive(r, today)) : []
+        if (el.isConnected) el.querySelector('#jf-rights').innerHTML = rows.length ? `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-md);font-size:0.85rem">${rows.map(rightLine).join('<br>')}<br><small style="color:var(--text-muted)">บันทึกแล้วเปิดใบงานนี้เพื่อกดใช้สิทธิ์</small></div>` : ''
+      }
+      ;['#jf-plate', '#jf-phone'].forEach(id => el.querySelector(id).addEventListener('change', tell))
+      tell()
+    }
     el.querySelector('#jfs').addEventListener('click', async () => {
       const cust = el.querySelector('#jf-cust').value.trim()
       const desc = el.querySelector('#jf-desc').value.trim()

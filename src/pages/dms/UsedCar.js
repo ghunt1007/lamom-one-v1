@@ -56,7 +56,7 @@ export default async function UsedCarPage(container) {
 
   async function loadData() {
     loading = true
-    try { usedCars = await listLive('used_cars', [], 'date', 'desc', 200) } catch (e) { usedCars = [] }
+    try { usedCars = await listLive('used_cars', [], 'date', 'desc', 2000) } catch (e) { usedCars = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }

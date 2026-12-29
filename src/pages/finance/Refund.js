@@ -69,7 +69,7 @@ export default async function RefundPage(container) {
     loading = true
     try {
       bookings = await mineRows(listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000), 'salesName')
-      refunds = await listLive('refund_requests', companyScopeFilters(), 'date', 'desc', 200)
+      refunds = await listLive('refund_requests', companyScopeFilters(), 'date', 'desc', 2000)
     } catch (e) { /* keep whatever loaded */ }
     loading = false
     if (container.__routerGen === myGen) render()

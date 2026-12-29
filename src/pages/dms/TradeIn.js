@@ -96,7 +96,7 @@ export default async function TradeInPage(container) {
       const f = companyScopeFilters()
       // เซลส์เห็นเฉพาะรถของลูกค้าตัวเอง · ตำแหน่งอื่นไม่ต้องโหลดรายชื่อลูกค้าเพิ่ม
       const isSales = (getState('role') || getState('user')?.role) === 'sales'
-      const [rows, custs, see] = await Promise.all([listLive('trade_ins', f, 'date', 'desc', 200), isSales ? listLive('customers', f, 'createdAt', 'desc', 5000) : [], sellerView()])
+      const [rows, custs, see] = await Promise.all([listLive('trade_ins', f, 'date', 'desc', 2000), isSales ? listLive('customers', f, 'createdAt', 'desc', 5000) : [], sellerView()])
       items = visibleTradeIns(rows, custs, c => see(c.assignedTo, c))
     } catch (e) { items = [] }
     loading = false
