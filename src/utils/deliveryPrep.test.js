@@ -179,7 +179,7 @@ describe('after-delivery deadlines (v1.0.1570)', () => {
     const rows = afterDeliveryRows(bk, { today }).rows
     expect(rows.find(r => r.b.id === 'a').late).toEqual(['จดทะเบียน', 'ป้ายขาว'])
     expect(rows.find(r => r.b.id === 'b').late).toEqual(['ส่งมอบใน DMS'])
-    expect(prepBriefLine(bk[0], bk, today)).toBe('📄 หลังส่งมอบ 1/3 ขั้น · ⛔ เกินกำหนด: จดทะเบียน · ยังค้าง: ป้ายขาว')
+    expect(prepBriefLine(bk[0], bk, today)).toBe('📄 หลังส่งมอบ 1/3 ขั้น · ⛔ เกินกำหนด: จดทะเบียน, ป้ายขาว')
     expect(deliveryPrepMorningLines(bk, today).join('\n')).toContain('⛔ เกินกำหนด 2 คัน')
   })
 })
