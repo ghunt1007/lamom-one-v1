@@ -7,7 +7,7 @@ import { loadPurchases } from '../../utils/billLoad.js'
 import { formatCurrency, formatDate, monthBangkok, todayBangkok, toDateStr } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listAllDocs, listLive, listDocs, createDoc, softDelete } from '../../core/db.js'
+import { listAllDocs, listLive, listDocs, createDoc, softDelete, readDoc, setDocData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -81,11 +81,19 @@ export default async function MonthlyClosePage(container) {
     const { stock, open } = await Promise.all([listAllDocs('vehicles', f, 'arrivedAt', 'desc'), listAllDocs('bookings', f, 'createdAt', 'desc'), listLive('used_cars', [], 'date', 'desc', 2000), import('../../utils/stockAsOf.js'), import('../../utils/openBalances.js')])
       .then(([vehicles, bookings, used, m, o]) => ({ stock: m.stockAsOf({ vehicles, bookings, used }, cut), open: o.openBalances({ bookings, orders: pos, claims: raw.claims, payroll: raw.payroll }, cut) })).catch(() => { miss.push('รถคงเหลือและยอดค้าง'); return {} })
     if (container.__routerGen !== myGen) return
-    const { sheets, todo } = accountantPack(raw, { ym: month, today: todayBangkok(), pos, certs, bank, items, missing: miss, labels: CASH_LABEL, assets, stock, open, debts })
+    // (v1.0.3374) รหัสบัญชีของสำนักงานบัญชี ใส่ครั้งเดียวใช้ทุกเดือน
+    const { ACCOUNTS } = await import('../../utils/journalBook.js'), saved = (await readDoc('finance_settings', 'journal_codes').catch(() => null))?.codes || {}
+    const make = codes => accountantPack(raw, { ym: month, today: todayBangkok(), pos, certs, bank, items, missing: miss, labels: CASH_LABEL, assets, stock, open, debts, codes })
+    const { sheets, todo, accounts } = make(saved), coded = accounts.filter(a => saved[a]).length
+    if (container.__routerGen !== myGen) return
     openModal({
       title: `📦 ชุดส่งสำนักงานบัญชี ${monFull(month)}`, size: 'sm', confirmText: '📥 ดาวน์โหลด Excel',
-      body: `<div style="font-size:0.85rem">ไฟล์เดียว ${sheets.length} แผ่น<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px">${sheets.map(s => `<span class="badge badge-secondary">${escHtml(s.name)}</span>`).join('')}</div>${open?.rows.length ? `<b>ยอดค้าง ณ ${formatDate(cut)}</b>${Object.entries(open.sums).map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--border)"><span>${k}</span><b>${formatCurrency(v)}</b></div>`).join('')}<div style="height:14px"></div>` : ''}${todo.length ? `<b>⚠️ ยังขาดหรือควรตรวจ</b>${todo.map(t => `<div style="padding:7px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere">${escHtml(t)}</div>`).join('')}<div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">ดาวน์โหลดได้เลย รายการนี้อยู่ในแผ่นแรกให้ผู้ทำบัญชีเห็นด้วย</div>` : '✅ ไม่พบเรื่องที่ขาด'}</div>`,
-      async onConfirm() { try { await exportMultiSheet(sheets, `บัญชี_${month}.xlsx`); showToast('📥 ดาวน์โหลดแล้ว', 'success') } catch { showToast('สร้างไฟล์ไม่สำเร็จ', 'error'); return false } },
+      body: `<div style="font-size:0.85rem">ไฟล์เดียว ${sheets.length} แผ่น<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px">${sheets.map(s => `<span class="badge badge-secondary">${escHtml(s.name)}</span>`).join('')}</div>${accounts.length ? `<details style="margin-bottom:14px"><summary style="cursor:pointer;padding:8px 0"><b>🔢 รหัสบัญชีสำหรับสมุดรายวัน</b> ใส่แล้ว ${coded}/${accounts.length}</summary><div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:6px">ถามรหัสจากสำนักงานบัญชี ใส่ครั้งเดียวใช้ได้ทุกเดือน เว้นว่างไว้ก่อนก็ได้</div>${accounts.map(a => `<label style="display:flex;gap:10px;align-items:center;padding:4px 0"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${escHtml(ACCOUNTS[a])}</span><input class="input" data-acc="${a}" value="${escHtml(saved[a] || '')}" style="width:104px;flex:none" autocomplete="off"></label>`).join('')}</details>` : ''}${open?.rows.length ? `<b>ยอดค้าง ณ ${formatDate(cut)}</b>${Object.entries(open.sums).map(([k, v]) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--border)"><span>${k}</span><b>${formatCurrency(v)}</b></div>`).join('')}<div style="height:14px"></div>` : ''}${todo.length ? `<b>⚠️ ยังขาดหรือควรตรวจ</b>${todo.map(t => `<div style="padding:7px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere">${escHtml(t)}</div>`).join('')}<div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">ดาวน์โหลดได้เลย รายการนี้อยู่ในแผ่นแรกให้ผู้ทำบัญชีเห็นด้วย</div>` : '✅ ไม่พบเรื่องที่ขาด'}</div>`,
+      async onConfirm() {
+        const codes = { ...saved }
+        document.querySelectorAll('[data-acc]').forEach(i => { const v = i.value.trim(); if (v || codes[i.dataset.acc]) codes[i.dataset.acc] = v })
+        if (JSON.stringify(codes) !== JSON.stringify(saved)) try { await setDocData('finance_settings', 'journal_codes', { codes }) } catch { showToast('เก็บรหัสบัญชีไม่สำเร็จ แต่ไฟล์นี้ใส่รหัสให้แล้ว', 'warning') }
+        try { await exportMultiSheet(make(codes).sheets, `บัญชี_${month}.xlsx`); showToast('📥 ดาวน์โหลดแล้ว', 'success') } catch { showToast('สร้างไฟล์ไม่สำเร็จ', 'error'); return false } },
     })
   }
 

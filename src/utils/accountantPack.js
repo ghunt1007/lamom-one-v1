@@ -1,5 +1,6 @@
 // (v1.0.3332) 📦 ชุดส่งสำนักงานบัญชี: Excel ไฟล์เดียว ครบทั้งเดือน พร้อมบอกว่าอะไรยังขาด
 // ใช้ตัวเลขชุดเดียวกับหน้าปิดงบ ภาษีมูลค่าเพิ่ม เงินเดือน และหัก ณ ที่จ่าย · ไฟล์ล้วน ห้าม import ฐานข้อมูล
+import { journalOf, journalSheets } from './journalBook.js'
 import { commIncome } from './partnerIncome.js'
 import { profitOf, moneyRows } from './moneyBook.js'
 import { vatRows, vatChecks, vatYm } from './taxFigures.js'
@@ -19,7 +20,7 @@ const clean = s => String(s || '').replace(/^[^\u0E00-\u0E7Fa-zA-Z0-9]+/, '')
 const withTotal = (rows, nameKey, sums) => rows.length ? [...rows, { ...Object.fromEntries(Object.keys(rows[0]).map(k => [k, ''])), [nameKey]: 'รวม', ...Object.fromEntries(sums.map(k => [k, rows.reduce((a, r) => a + n(r[k]), 0)])) }] : []
 
 /** raw = ผลจาก loadMoney ทุกชุด · → { sheets: [{ name, data }], todo: ['...'] } */
-export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank = [], items = [], missing = [], labels = {}, assets = [], stock = null, debts = [], open: left = null } = {}) {
+export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank = [], items = [], missing = [], labels = {}, assets = [], stock = null, debts = [], open: left = null, codes = {} } = {}) {
   const inMonth = d => String(d || '').startsWith(ym), p = profitOf(raw, ym), mine = items.filter(i => i && !i.deleted && i.period === ym)
   const extra = mine.reduce((a, i) => a + n(i.amount), 0), net = p.net == null ? null : p.net + extra
   const dep = depreciationOf(assets, ym), depSum = dep.reduce((a, x) => a + x.amt, 0)
@@ -48,6 +49,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
   const row = (a, b = '', c = '') => ({ 'รายการ': a, 'บาท': b, 'หมายเหตุ': c })
   const comms = commIncome(raw.sales, raw.policies).filter(c => c.month === ym) // (v1.0.3370) ภาษีที่ถูกหักไว้ใช้ลดภาษีสิ้นปี
   if (comms.length) todo.push(`รับค่าคอมจากไฟแนนซ์หรือประกัน ${comms.length} ก้อน ให้ผู้ทำบัญชีตรวจว่าออกใบกำกับภาษีขายครบแล้ว`)
+  const book = journalOf(raw, { ym, today, pos, assets, certs })
   const sheets = [
     { name: 'สรุปและที่ยังขาด', data: [
       row(`ข้อมูลเดือน${monFull(ym)}`), row(`ขายรถ ${p.cars} คัน`, p.revenue, 'ราคารวมภาษีมูลค่าเพิ่ม นับเมื่อส่งมอบ'),
@@ -69,6 +71,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
     { name: 'ตัดหนี้สูญ', data: withTotal(writtenSheet(debts, ym), 'ลูกหนี้', ['จำนวนเงิน']) },
     { name: 'ยอดค้างสิ้นงวด', data: left ? balanceSheet(left) : [] },
     ...(stock ? stockSheets(stock) : []),
+    ...journalSheets(book, codes),
   ]
-  return { sheets: sheets.filter(s => s.data.length), todo }
+  return { sheets: sheets.filter(s => s.data.length), todo, accounts: book.used }
 }
