@@ -11,7 +11,9 @@ import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
-import { allOrders, vendorRows } from '../../utils/vendorBook.js'
+import { allOrders, vendorRows, vendorKey } from '../../utils/vendorBook.js'
+import { payables, hasBill, dueText } from '../../utils/payables.js'
+import { openBill, openPay, undoPay } from '../../utils/payForm.js'
 import { myName } from '../../utils/myName.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
@@ -53,7 +55,9 @@ export default async function PurchaseOrderPage(container) {
   const myRole = getState('role') || getState('user')?.role || 'staff'
   const canApprove = PO_APPROVE_ROLES.includes(myRole)
   let orders = [], vendors = [], preset = new URLSearchParams(location.search).get('supplier') || ''
-  let statusFilter = 'all'
+  // แก้ใบสั่งซื้อได้เฉพาะผู้จัดการขึ้นไป (ตรงกับกฎฐานข้อมูล)
+  const canBill = ['owner', 'admin', 'manager'].includes(myRole)
+  let statusFilter = new URLSearchParams(location.search).get('show') === 'due' ? 'due' : 'all'
   let loading = true
 
   async function loadData() {
@@ -71,9 +75,9 @@ export default async function PurchaseOrderPage(container) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return
     }
-    const list = orders.filter(o => statusFilter === 'all' || o.status === statusFilter)
+    const pay = payables(orders, todayBangkok()), dueOf = new Map(pay.rows.map(r => [r.id, r]))
+    const list = statusFilter === 'due' ? [...pay.rows.map(r => r.po), ...pay.noBill] : orders.filter(o => statusFilter === 'all' || o.status === statusFilter)
     const pending = orders.filter(o => o.status === 'pending').length
-    const totalAmount = orders.filter(o => !['cancelled'].includes(o.status)).reduce((a, o) => a + o.amount, 0)
     const pendingAmount = orders.filter(o => o.status === 'pending').reduce((a, o) => a + o.amount, 0)
 
     container.innerHTML = `
@@ -82,7 +86,7 @@ export default async function PurchaseOrderPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🛒 ใบสั่งซื้อ</div>
-            <div class="page-subtitle">ขอซื้อ อนุมัติ และติดตามจนรับของ</div>
+            <div class="page-subtitle">ขอซื้อ อนุมัติ รับของ ลงบิล และจ่ายผู้ขาย</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="add-po-btn">+ ขอซื้อ</button>
@@ -93,12 +97,13 @@ export default async function PurchaseOrderPage(container) {
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📋 ใบสั่งซื้อทั้งหมด', orders.length, 'primary')}
           ${kpi('⏳ รออนุมัติ', pending + ' (' + formatCurrency(pendingAmount) + ')', pending > 0 ? 'warning' : 'secondary')}
-          ${kpi('💰 มูลค่ารวม', formatCurrency(totalAmount), 'success')}
           ${kpi('🚚 กำลังจัดส่ง', orders.filter(o=>o.status==='ordered').length, 'primary')}
+          ${kpi('💸 ค้างจ่ายผู้ขาย', formatCurrency(pay.sum), pay.late.length ? 'danger' : 'success', pay.late.length ? `เลยกำหนด ${pay.late.length} ใบ` : pay.soon.length ? `ครบใน 7 วัน ${pay.soon.length} ใบ` : '')}
         </div>
 
         <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
           <button class="btn btn-xs ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
+          <button class="btn btn-xs ${statusFilter==='due'?'btn-primary':'btn-secondary'} sf-btn" data-s="due">💸 ต้องจ่าย ${pay.rows.length + pay.noBill.length || ''}</button>
           ${Object.entries(PO_STATUS).map(([k,v]) => `<button class="btn btn-xs ${statusFilter===k?'btn-'+v.color:'btn-secondary'} sf-btn" data-s="${k}">${v.label}</button>`).join('')}
         </div>
 
@@ -125,6 +130,7 @@ export default async function PurchaseOrderPage(container) {
               <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px">
                 📅 กำหนดรับ ${formatDate(o.expectedDate)}
                 ${o.approvedBy ? ` · ✓ ${escHtml(o.approvedBy)}` : ''}
+                ${hasBill(o) ? `<div style="margin-top:3px;overflow-wrap:anywhere">🧾 บิล ${escHtml(o.billNo)} ${formatCurrency(o.billAmount)} · ${o.paidDate ? `<span style="color:var(--success)">จ่ายแล้ว ${formatDate(o.paidDate)}</span>` : dueOf.has(o.id) ? `<b style="color:var(--${dueOf.get(o.id).days < 0 ? 'danger' : dueOf.get(o.id).days <= 7 ? 'warning' : 'text-muted'})">${dueText(dueOf.get(o.id).days)}</b>` : ''}</div>` : ''}
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button class="btn btn-xs btn-secondary view-btn" data-id="${o.id}">รายละเอียด</button>
@@ -132,6 +138,9 @@ export default async function PurchaseOrderPage(container) {
                 ${o.status === 'pending' && canApprove ? `<button class="btn btn-xs btn-danger reject-btn" data-id="${o.id}">✗ ยกเลิก</button>` : ''}
                 ${o.status === 'approved' && canApprove ? `<button class="btn btn-xs btn-primary order-btn" data-id="${o.id}">📤 สั่งซื้อ</button>` : ''}
                 ${o.status === 'ordered' && canApprove ? `<button class="btn btn-xs btn-success receive-btn" data-id="${o.id}">📦 รับแล้ว</button>` : ''}
+                ${canBill && !o.paidDate && ['ordered', 'received'].includes(o.status) ? `<button class="btn btn-xs ${hasBill(o) ? 'btn-secondary' : 'btn-primary'} bill-btn" data-id="${o.id}">🧾 ${hasBill(o) ? 'แก้บิล' : 'ลงบิล'}</button>` : ''}
+                ${canBill && dueOf.has(o.id) ? `<button class="btn btn-xs btn-primary pay-btn" data-id="${o.id}">💸 จ่ายแล้ว</button>` : ''}
+                ${canBill && o.paidDate ? `<button class="btn btn-xs btn-secondary unpay-btn" data-id="${o.id}">↩️ ยกเลิกการจ่าย</button>` : ''}
                 ${canApprove && o._col !== 'supplier_pos' && o.status !== 'received' ? editBtn(o.id) : ''}
               </div>
             </div>`
@@ -143,6 +152,10 @@ export default async function PurchaseOrderPage(container) {
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     document.getElementById('add-po-btn')?.addEventListener('click', () => openAddForm())
     bindEdit(container, PO_FORM, orders, loadData)
+    const on = (cls, run) => container.querySelectorAll(cls).forEach(b => b.addEventListener('click', () => { const o = orders.find(x => x.id === b.dataset.id); if (o) run(o) }))
+    on('.bill-btn', o => openBill(o, { orders, reload: loadData, terms: vendors.find(v => v.key === vendorKey(o.supplier))?.terms || '' }))
+    on('.pay-btn', o => openPay(o, { orders, reload: loadData }))
+    on('.unpay-btn', o => undoPay(o, loadData))
     container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => {
       const o = orders.find(x => x.id === b.dataset.id); if (o) openDetail(o)
     }))

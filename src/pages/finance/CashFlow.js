@@ -3,6 +3,7 @@
  * Route: /finance/cashflow
  * (v1.0.3300) เดิมดึงมาแค่ค่ารถ ที่เหลือต้องกรอกเอง ตอนนี้ดึงจากจุดรับเงิน ใบเบิก เงินสดย่อย ค่าน้ำค่าไฟ พาร์ทเนอร์ และเงินเดือนให้เอง (utils/moneyBook.js)
  */
+import { payables } from '../../utils/payables.js'
 import { formatCurrency, formatDate, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { openModal } from '../../utils/modal.js'
@@ -27,13 +28,13 @@ export default async function CashFlowPage(container) {
   const myGen = container.__routerGen
   const canManage = ['owner', 'admin', 'manager', 'finance'].includes(getState('role') || getState('user')?.role || 'staff')
   let rows = [], raw = { missing: [] }, start = null, loading = true
-  let period = '', type = 'all', limit = PAGE, ahead = 30, payDay = 'last', invoices = []
+  let period = '', type = 'all', limit = PAGE, ahead = 30, payDay = 'last', invoices = [], owe = []
 
   async function load() {
-    const [d, s, pr, inv] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => [])])
+    const [d, s, pr, inv, po] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []), listLive('purchase_orders', companyScopeFilters(), 'requestDate', 'desc', 1000).catch(() => [])])
     if (container.__routerGen !== myGen) return
     payDay = pr?.payDay || 'last'; invoices = inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) }))
-    raw = d; rows = moneyRows(d); loading = false
+    owe = payables(po, todayBangkok()).rows; raw = d; rows = moneyRows(d); loading = false
     start = typeof s?.startBalance === 'number' ? { amount: s.startBalance, date: s.startDate || '' } : null
     const months = [...new Set(rows.map(r => r.date.slice(0, 7)))], now = monthBangkok()
     if (!period) period = months.includes(now) || !months.length ? now : months.filter(m => m <= now).pop() || months[0]
@@ -70,7 +71,7 @@ export default async function CashFlowPage(container) {
 
   // (v1.0.3330) มองไปข้างหน้า: ต้องจ่ายอะไรเมื่อไหร่ เงินที่มีพอไหม
   function aheadHtml(today) {
-    const a = cashAhead(raw, { today, days: ahead, payDay, balance: balNow(today), invoices })
+    const a = cashAhead(raw, { today, days: ahead, payDay, balance: balNow(today), invoices, bills: owe })
     if (!a.rows.length && !a.coming && !a.late) return ''
     const known = a.left != null
     return `<div class="card" style="padding:16px;margin-bottom:16px;--tone:var(--${a.low ? 'danger' : 'primary'})">
@@ -78,7 +79,7 @@ export default async function CashFlowPage(container) {
       <div style="font-size:0.9rem;margin:10px 0 4px">${a.low ? `🚨 เงินจะไม่พอวันที่ <b>${formatDate(a.low.date)}</b> ขาดอีก <b style="color:var(--danger)">${formatCurrency(-a.low.after)}</b>` : known ? `✅ จ่ายครบแล้วเหลือ <b style="color:var(--success)">${formatCurrency(a.left)}</b>` : `ต้องเตรียมเงิน <b>${formatCurrency(a.out)}</b>`}</div>
       ${a.rows.map(r => `<div style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.85rem"><span style="flex:none;white-space:nowrap;font-size:0.8rem;color:var(--text-muted)">${formatDate(r.date)}</span><span style="flex:1;min-width:0;overflow-wrap:anywhere">${escHtml(r.label)}<br><span style="font-size:0.75rem;color:var(--text-muted)">${r.guess}</span></span><span style="text-align:right;white-space:nowrap"><b>−${formatCurrency(r.amt)}</b>${known ? `<br><span style="font-size:0.75rem;color:var(--${r.after < 0 ? 'danger' : 'text-muted'})">เหลือ ${formatCurrency(r.after)}</span>` : ''}</span></div>`).join('') || '<div style="font-size:0.85rem;color:var(--text-muted);padding:8px 0">ยังไม่มีรายจ่ายที่รู้ล่วงหน้า</div>'}
       ${a.coming || a.late ? `<div style="font-size:0.82rem;margin-top:10px">💵 ถ้าเก็บใบแจ้งหนี้ได้จะมีเงินเข้าอีก ${a.coming ? `<b>${formatCurrency(a.coming)}</b>` : ''}${a.coming && a.late ? ' และ' : ''}${a.late ? `ที่เลยกำหนดแล้ว <b style="color:var(--warning)">${formatCurrency(a.late)}</b>` : ''} <a href="/finance/cashier">ไปเก็บเงิน</a></div>` : ''}
-      <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">คิดจากเงินเดือน ค่าใช้จ่ายที่ลงทุกเดือน และคำขอเบิก ยังไม่รวมค่ารถที่ต้องจ่ายบริษัทแม่และภาษี${known ? '' : ' ตั้งยอดยกมาแล้วระบบจะบอกว่าเงินพอถึงวันไหน'}</div></div>`
+      <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">คิดจากเงินเดือน ค่าใช้จ่ายที่ลงทุกเดือน บิลผู้ขาย และคำขอเบิก ยังไม่รวมค่ารถที่ต้องจ่ายบริษัทแม่และภาษี${known ? '' : ' ตั้งยอดยกมาแล้วระบบจะบอกว่าเงินพอถึงวันไหน'}</div></div>`
   }
 
   function render() {

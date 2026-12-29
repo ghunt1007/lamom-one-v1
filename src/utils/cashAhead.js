@@ -10,7 +10,7 @@ const sum = (l, f) => l.reduce((a, x) => a + f(x), 0)
 
 /** invoices = [{ due, left, name }] · balance = ยอดคงเหลือวันนี้ (null = ยังไม่ตั้งยอดยกมา)
  *  → { rows: [{ date, label, amt, guess, after }], out, low: { date, after } | null, coming, late } */
-export function cashAhead(raw = {}, { today, days = 30, payDay = 'last', balance = null, invoices = [] }) {
+export function cashAhead(raw = {}, { today, days = 30, payDay = 'last', balance = null, invoices = [], bills = [] }) {
   const end = plus(today, days), ym = today.slice(0, 7), months = [], rows = []
   for (let m = ym; m <= end.slice(0, 7); m = addMonth(m, 1)) months.push(m)
   const wages = payrollOpexEntries(raw.payroll), last = wages.map(e => e.month).sort().pop()
@@ -24,6 +24,8 @@ export function cashAhead(raw = {}, { today, days = 30, payDay = 'last', balance
     const lastDay = +payDateOf(m, 'last').slice(8), date = `${m}-${String(Math.min(c.day, lastDay)).padStart(2, '0')}`
     if (date <= end) rows.push({ date: date < today ? today : date, label: c.label.replace(/^\S+\s/, ''), amt: c.usual, guess: 'เฉลี่ย 3 เดือนก่อน' })
   }
+  // (v1.0.3334) บิลผู้ขายที่ยังไม่จ่าย · เลยกำหนดแล้ว = ต้องจ่ายวันนี้
+  for (const b of bills) if (b.due <= end) rows.push({ date: b.due < today ? today : b.due, label: `บิล ${b.who}${b.no ? ` ${b.no}` : ''}`, amt: b.amt, guess: b.due < today ? 'เลยกำหนดแล้ว' : 'ตามบิลที่ลงไว้' })
   // ที่อนุมัติแล้วหักจากยอดคงเหลือไปแล้ว จึงนับเฉพาะที่ยังรอ
   const wait = spendItems({ claims: (raw.claims || []).filter(r => r.status === 'pending'), petty: (raw.petty || []).filter(r => r.status === 'pending'), approvals: (raw.approvals || []).filter(r => r.status === 'pending') })
   if (wait.length) rows.push({ date: today, label: `คำขอเบิกที่รออนุมัติ ${wait.length} รายการ`, amt: sum(wait, w => w.amt), guess: 'ถ้าอนุมัติทั้งหมด' })

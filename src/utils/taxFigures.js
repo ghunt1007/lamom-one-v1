@@ -21,9 +21,10 @@ export function vatRows(sales = [], pos = []) {
     if (Number(s.cost) > 0) inp.push({ id: 'PO-' + s.id, date, who: s.brand || 'ผู้จัดจำหน่ายรถ', ...extractVat(s.cost), category: 'ต้นทุนรถ' })
   }
   for (const p of pos || []) {
-    const date = day(p?.requestDate)
-    if (!date || p.deleted || p.status !== 'received' || p.cat === 'vehicle' || !(Number(p.amount) > 0)) continue
-    inp.push({ id: 'PO-' + p.id, date, who: p.supplier || 'ผู้จัดหา', ...extractVat(p.amount), category: PO_CAT[p.cat] || 'อื่นๆ' })
+    // (v1.0.3334) ลงบิลแล้วใช้วันที่และยอดในใบกำกับ · ไม่มีใบกำกับ = ขอคืนไม่ได้ ไม่นับ
+    const billed = Number(p?.billAmount) > 0, date = day((billed && p.billDate) || p?.requestDate), amt = billed ? p.billAmount : p?.amount
+    if (!date || p.deleted || (billed ? p.status === 'cancelled' || p.billVat === 'no' : p.status !== 'received') || p.cat === 'vehicle' || !(Number(amt) > 0)) continue
+    inp.push({ id: billed && p.billNo ? p.billNo : 'PO-' + p.id, date, who: p.supplier || 'ผู้จัดหา', ...extractVat(amt), category: PO_CAT[p.cat] || 'อื่นๆ' })
   }
   return { out, inp }
 }
@@ -58,7 +59,7 @@ export function vatChecks({ sales = [], pos = [] }, ym) {
   const noCost = cars.filter(s => Number(s.salePrice) > 0 && !(Number(s.cost) > 0)), noPrice = cars.filter(s => !(Number(s.salePrice) > 0))
   if (noCost.length) out.push({ icon: '🚗', text: `ส่งมอบแล้วแต่ยังไม่ใส่ต้นทุนรถ ${noCost.length} คัน`, sub: 'ภาษีซื้อของรถเหล่านี้ยังไม่ถูกนับ ยอดที่ต้องจ่ายจึงสูงเกินจริง', link: '/finance/monthly-close' })
   if (noPrice.length) out.push({ icon: '❗', text: `ส่งมอบแล้วแต่ไม่มีราคาขาย ${noPrice.length} คัน`, sub: 'ภาษีขายจึงขาดไป', link: '/crm/bookings' })
-  const live = pos.filter(p => p && !p.deleted && p.status === 'received' && p.cat !== 'vehicle' && Number(p.amount) > 0 && day(p.requestDate)).map(p => ({ who: String(p.supplier || '').trim(), amt: Number(p.amount), date: day(p.requestDate) }))
+  const live = pos.filter(p => p && !p.deleted && p.status === 'received' && p.cat !== 'vehicle' && Number(p.amount) > 0 && day(p.requestDate)).map(p => ({ who: String(p.supplier || '').trim(), amt: Number(p.billAmount) || Number(p.amount), date: day((Number(p.billAmount) > 0 && p.billDate) || p.requestDate) }))
   const mine = live.filter(p => p.date.startsWith(ym)), t = +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1
   const prev = [1, 2, 3].map(k => `${Math.floor((t - k) / 12)}-${String((t - k) % 12 + 1).padStart(2, '0')}`), names = new Set(live.map(p => p.who).filter(Boolean))
   const gone = [...names].filter(w => prev.every(m => live.some(p => p.who === w && p.date.startsWith(m))) && !mine.some(p => p.who === w))
@@ -67,6 +68,8 @@ export function vatChecks({ sales = [], pos = [] }, ym) {
     const twin = mine.slice(i + 1).find(o => o.who && o.who === p.who && o.amt === p.amt && Math.abs(Date.parse(o.date) - Date.parse(p.date)) <= 7 * 864e5)
     if (twin) out.push({ icon: '⚠️', text: `${p.who} ${baht(p.amt)} บาท มี 2 ใบ`, sub: `${dm(p.date)} กับ ${dm(twin.date)} ถ้าเป็นใบเดียวกัน ภาษีซื้อจะนับซ้ำ`, link: '/finance/po' })
   }
+  const noBill = pos.filter(p => p && !p.deleted && p.status === 'received' && p.cat !== 'vehicle' && !(Number(p.billAmount) > 0) && day(p.requestDate).startsWith(ym)).length
+  if (noBill) out.push({ icon: '🧾', text: `รับของแล้วแต่ยังไม่ลงบิล ${noBill} ใบ`, sub: 'ตอนนี้นับภาษีซื้อจากยอดที่สั่งไว้ก่อน ลงบิลแล้วจะใช้วันที่และยอดในใบกำกับจริง', link: '/finance/po' })
   const blank = mine.filter(p => !p.who).length
   if (blank) out.push({ icon: '✏️', text: `ใบสั่งซื้อไม่มีชื่อผู้ขาย ${blank} ใบ`, sub: 'รายงานภาษีซื้อต้องมีชื่อผู้ขาย', link: '/finance/po' })
   return out

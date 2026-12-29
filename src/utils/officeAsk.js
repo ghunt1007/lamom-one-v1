@@ -1,6 +1,7 @@
 // (v1.0.2904) 🗂 ถามงานออฟฟิศที่มาจากเอกสาร (โยนให้ AI อ่านแล้วเก็บเข้าหน้า) — LAMI + LINE ใช้ร่วมกัน
 // บิลรอจ่าย · สัญญา/ใบอนุญาตใกล้หมด · ดีลองค์กร · รีวิวรอตอบ · ประชุมล่าสุด · Recall · ผลโฆษณา · ผู้สมัครงาน
 // ฟังก์ชันล้วน ทดสอบได้ · gate = เรื่องที่เฉพาะผู้จัดการ/ฝ่ายนั้นดูได้
+import { payables, dueText, hasBill } from './payables.js'
 import { formatDate } from './format.js'
 
 const thb = n => `${Math.round(Number(n) || 0).toLocaleString('en-US')} บาท`
@@ -16,10 +17,13 @@ export const OFFICE_TOPICS = {
     re: /(?:บิล|ใบแจ้งหนี้|ใบวางบิล|เจ้าหนี้|ซัพพลายเออร์).*(?:จ่าย|ค้าง|ครบกำหนด|อะไรบ้าง|กี่ใบ|เท่าไ)|(?:ต้อง|รอ|ค้าง)จ่าย(?:บิล|ค่าอะไร|ใคร|เจ้าไหน)|(?:po|พีโอ|ใบสั่งซื้อ)\s*(?:ที่)?(?:รอ|ค้าง)/i,
     not: /ลูกค้า|ลูกหนี้|ค่าคอม|ไฟแนนซ์|รอเก็บ|ใบแจ้งหนี้.*(?:ยังไม่|ค้าง|เกินกำหนด|เลยกำหนด)/, cols: ['purchase_orders'], gate: 'finance', page: '/finance/po', label: '🧮 เปิดหน้าใบสั่งซื้อ',
     answer({ purchase_orders }, { today, q }) {
-      const wait = alive(purchase_orders).filter(p => ['pending', 'approved', 'ordered'].includes(p.status) && !p.paidDate).map(p => ({ ...p, due: day(p.expectedDate) }))
+      const pay = payables(purchase_orders, today), wk = /อาทิตย์|สัปดาห์|7 ?วัน/.test(q), owe = pay.rows.filter(r => !wk || r.days <= 7), bl = owe.length ? [`💸 บิลผู้ขายที่ต้องจ่าย ${owe.length} ใบ รวม ${thb(owe.reduce((a, r) => a + r.amt, 0))}`, ...owe.slice(0, 10).map(r => `• ${r.who} ${thb(r.amt)} · ${formatDate(r.due)} (${dueText(r.days)})`), ...more(owe, 10)] : []
+      if (pay.noBill.length) bl.push(`🧾 รับของแล้วยังไม่ลงบิล ${pay.noBill.length} ใบ`)
+      const wait = alive(purchase_orders).filter(p => !hasBill(p) && ['pending', 'approved', 'ordered'].includes(p.status) && !p.paidDate).map(p => ({ ...p, due: day(p.expectedDate) }))
       const week = /อาทิตย์|สัปดาห์|7 ?วัน/.test(q), list = wait.filter(p => !week || (p.due && p.due <= plus(today, 7))).sort((a, b) => (a.due || '9').localeCompare(b.due || '9'))
+      if (!list.length && bl.length) return bl.join('\n')
       if (!list.length) return `🧮 ไม่มีบิล/ใบสั่งซื้อที่รออยู่${week ? 'ใน 7 วันนี้' : ''} 👍`
-      return [`🧮 บิล/ใบสั่งซื้อที่ยังไม่ปิด ${list.length} รายการ · รวม ${thb(list.reduce((s, p) => s + (Number(p.amount) || 0), 0))}`,
+      return [...(bl.length ? [...bl, ''] : []), `🧮 บิล/ใบสั่งซื้อที่ยังไม่ปิด ${list.length} รายการ · รวม ${thb(list.reduce((s, p) => s + (Number(p.amount) || 0), 0))}`,
         ...list.slice(0, 10).map(p => `• ${p.supplier || '-'} ${thb(p.amount)}${p.due ? ` · ${formatDate(p.due)} (${inDays(left(p.due, today))})` : ''}${p.status === 'pending' ? ' · รออนุมัติ' : ''}${p.isQuote ? ' · ใบเสนอราคา' : ''}`), ...more(list, 10)].join('\n')
     },
   },

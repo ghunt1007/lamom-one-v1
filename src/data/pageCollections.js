@@ -429,6 +429,7 @@ export const PAGE_COLLECTIONS = {
   "partner_commissions",
   "payroll_records",
   "petty_cash",
+  "purchase_orders",
   "settings",
   "staff"
  ],

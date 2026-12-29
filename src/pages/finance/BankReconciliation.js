@@ -33,7 +33,7 @@ async function loadBooks() {
     ...pays.filter(p => p.method === 'transfer').map(p => ({ id: p.id, kind: 'pay', amount: Number(p.amount) || 0, date: ymdBangkok(p.time), name: p.customer, no: p.ref === 'MISC' ? '' : p.ref, desc: [p.customer, p.desc !== '—' && p.desc].filter(Boolean).join(' · ') || 'รับโอน' })),
     ...invoices.filter(isOpenInvoice).map(i => ({ id: i.id, kind: 'invoice', amount: invoiceLeft(i), date: String(i.date || '').slice(0, 10), name: i.custName, no: i.no, desc: [i.no, i.custName].filter(Boolean).join(' · ') || 'ใบแจ้งหนี้' })),
     ...claims.filter(c => c.status === 'paid').map(c => ({ id: c.id, kind: 'claim', amount: -(Number(c.amount) || 0), date: String(c.paidDate || c.date || '').slice(0, 10), name: c.staffName, desc: [c.staffName, c.desc].filter(Boolean).join(' · ') || 'ใบเบิก' })),
-    ...pos.filter(p => p.status === 'received' && Number(p.amount) > 0).map(p => ({ id: p.id, kind: 'po', amount: -Number(p.amount), date: ymdBangkok(p.requestDate), name: p.supplier, desc: [p.supplier, p.title].filter(Boolean).join(' · ') || 'ใบสั่งซื้อ' })),
+    ...pos.filter(p => (p.status === 'received' || p.paidDate) && Number(p.billAmount || p.amount) > 0).map(p => ({ id: p.id, kind: 'po', amount: -Number(p.billAmount || p.amount), date: p.paidDate || p.dueDate || ymdBangkok(p.requestDate), name: p.supplier, no: p.billNo || '', desc: [p.supplier, p.billNo, p.title].filter(Boolean).join(' · ') || 'ใบสั่งซื้อ' })),
   ] }
 }
 
