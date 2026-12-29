@@ -63,3 +63,18 @@ describe('18:00 lines', () => {
     expect(onlineDayLines([], [], '2026-12-29', now, [])).toEqual([])
   })
 })
+
+describe('v1.0.3420 นัดเข้าโชว์รูมต่อคน', async () => {
+  const { memberStats } = await import('./onlineTeam.js')
+  it('นับนัดและมาจริง จับด้วยรหัสลูกค้าหรือเบอร์', () => {
+    const cs = [
+      { id: 'a', source: 'facebook', assignedTo: 'วิภา', phone: '0811111111', createdAt: '2026-12-05T03:00:00Z' },
+      { id: 'b', source: 'tiktok', assignedTo: 'วิภา', phone: '0822222222', createdAt: '2026-12-06T03:00:00Z' },
+      { id: 'c', source: 'line', assignedTo: 'วิภา', phone: '0833333333', createdAt: '2026-12-07T03:00:00Z' },
+    ]
+    const appts = [{ customerId: 'a', status: 'arrived' }, { phone: '+66 82-222-2222', status: 'scheduled' }, { phone: '0833333333', status: 'cancelled' }]
+    const [r] = memberStats(['วิภา'], cs, '2026-12', Date.parse('2026-12-30T00:00:00Z'), { appts })
+    expect([r.appt, r.came]).toEqual([2, 1])
+    expect(memberStats(['วิภา'], cs, '2026-12', 0)[0].appt).toBe(0)
+  })
+})
