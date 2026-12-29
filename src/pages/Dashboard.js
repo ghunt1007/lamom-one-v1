@@ -1,3 +1,4 @@
+import { whyMoved } from '../utils/whyMoved.js'
 import { METRICS as TARGET_METRICS, fmtMetric, targetState } from '../utils/teamTarget.js'
 import { fillActuals } from '../utils/teamTargetLoad.js'
 import { isManagerRole, isFinanceRole } from '../utils/managerRole.js'
@@ -1020,14 +1021,24 @@ export default async function DashboardPage(container) {
     // ── กดตัวเลข → รายการใบจองที่นับจริง (ตรวจได้ว่าตัวเลขมาจากใบไหน) + ค้นหา + ส่งออก Excel ──
     const DRILL_TITLE = { booked: '📝 จองใหม่', delivered: '✅ ส่งมอบ/ตัดตัวเลข', value: '💰 มูลค่าจอง (ไม่รวมถอนจอง)', margin: '📈 Margin (ไม่รวมถอนจอง)', open: '⏳ ค้างส่งมอบ (ทุกเดือน)' }
     const dateOf = b => String(b.cutDate || b.actualDeliveryDate || '')
+    // (v1.0.3335) กดการ์ดแล้วบอกด้วยว่าต่างจากช่วงก่อนเพราะใคร รุ่นไหน (ผลรวมตรงกับส่วนต่างบนการ์ด)
+    function whyHtml(key, rows) {
+      if (key === 'open') return ''
+      const th = todayBangkok(), upTo = period === 'month' && selectedMonth === th.slice(0, 7) && compareMonth < selectedMonth ? Number(th.slice(8, 10)) : undefined
+      const money = key === 'value' ? 'price' : key === 'margin' ? 'margin' : '', w = whyMoved(rows, statRows(bookings, cmpMonths(), key, upTo), money ? b => b[money] : undefined, { 'เซลส์': b => b.salesName, 'รุ่น': b => carOf(b) })
+      if (!w.by.length) return ''
+      const t = v => money ? moneyTxt(Math.abs(v)) : `${Math.abs(v)} คัน`, chip = x => `<span class="badge badge-${x.d > 0 ? 'success' : 'danger'}" style="white-space:normal;text-align:left">${x.d > 0 ? '▲' : '▼'} ${escHtml(x.name)} ${t(x.d)}</span>`
+      return `<div class="card" style="padding:12px 14px;margin-bottom:12px"><b style="font-size:0.88rem">${w.diff ? `${w.diff > 0 ? '📈 มากกว่า' : '📉 น้อยกว่า'} ${cmpLabel()}${upTo ? ` (1–${upTo})` : ''} ${t(w.diff)}` : `เท่ากับ ${cmpLabel()}${upTo ? ` (1–${upTo})` : ''} แต่ข้างในเปลี่ยน`}</b>
+        ${w.by.map(d => `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:0.8rem"><span style="color:var(--text-muted);min-width:42px">${d.dim}</span>${[...d.up, ...d.down].map(chip).join('')}</div>`).join('')}</div>`
+    }
     function openDrill(key) {
       const byDate = (a, b) => String(b.bookingDate || '').localeCompare(String(a.bookingDate || ''))
       const sorter = key === 'margin' ? (a, b) => (Number(b.margin) || 0) - (Number(a.margin) || 0)
         : key === 'delivered' ? (a, b) => dateOf(b).localeCompare(dateOf(a)) : byDate
       const when = key === 'open' ? 'ทุกเดือน' : periodLabel(selectedMonth, period)
-      showRows(`${DRILL_TITLE[key]} — ${when}`, statRows(bookings, curMonths(), key).slice().sort(sorter), key)
+      showRows(`${DRILL_TITLE[key]} — ${when}`, statRows(bookings, curMonths(), key).slice().sort(sorter), key, whyHtml(key, statRows(bookings, curMonths(), key)))
     }
-    function showRows(title, rows, fileKey = 'list') {
+    function showRows(title, rows, fileKey = 'list', top = '') {
       const see = seesCost()
       const sum = (list, f) => list.reduce((s, b) => s + (Number(b[f]) || 0), 0)
       const table = list => list.length ? `<div class="table-wrap"><table class="table tbl-cards dash-drill">
@@ -1045,7 +1056,7 @@ export default async function DashboardPage(container) {
       const summary = list => `<span>📄 <b>${list.length}</b> ใบ</span><span>💰 มูลค่า <b>${formatCurrency(sum(list, 'price'))}</b></span>${see ? `<span>📈 Margin <b>${formatCurrency(sum(list, 'margin'))}</b></span>` : ''}`
       const m = openModal({
         title, size: 'xl',
-        body: `<div class="dash-drill-sum" id="drill-sum">${summary(rows)}</div>
+        body: `${top}<div class="dash-drill-sum" id="drill-sum">${summary(rows)}</div>
           <input class="input" id="drill-q" placeholder="🔍 ค้นหาชื่อลูกค้า / รุ่น / เซลส์ / เลขที่" style="margin-bottom:10px">
           <div id="drill-list">${table(rows)}</div>`,
         footer: `<button class="btn btn-secondary" id="drill-xls" ${rows.length ? '' : 'disabled'}>📥 ส่งออก Excel</button><button class="btn btn-primary" id="drill-all">เปิดหน้าใบจอง →</button>`,

@@ -1,3 +1,4 @@
+import { mountViews } from '../../utils/savedViews.js'
 import { pickShopRate, rateVal } from '../../utils/shopRate.js'
 import { loadShopRates } from '../../utils/shopRateLoad.js'
 import { programRates, bestProgramRate } from '../../utils/liveRates.js'
@@ -293,7 +294,7 @@ export default async function CustomersPage(container) {
   let viewMode = (() => { try { return localStorage.getItem(VIEW_KEY) || '' } catch { return '' } })()
   const defaultView = () => (!isPhoneLayout() && window.innerWidth >= 768 &&
     (isProgramOwner() || ['owner', 'admin'].includes(getState('role') || getState('user')?.role)) ? 'sheet' : 'list')
-  let sheetDraft = null
+  let sheetDraft = null, drawViews = null
   let sheetSort = { f: '', dir: 1 }
   let sheetHideEmpty = false
   const gridInstance = Math.random().toString(36).slice(2)
@@ -407,6 +408,7 @@ export default async function CustomersPage(container) {
     })
     renderStats()
     renderTable()
+    drawViews?.()
   }
 
   function renderStats() {
@@ -443,7 +445,7 @@ export default async function CustomersPage(container) {
     const tbody = document.getElementById('cust-tbody')
     if (!tbody) return
     if (!filtered.length) {
-      tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">👥</div><div class="empty-title">ไม่พบลูกค้า</div><div class="empty-desc">${search ? 'ลองเปลี่ยนคำค้นหา' : 'เริ่มเพิ่มลูกค้าคนแรก'}</div></div></td></tr>`
+      tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">👥</div><div class="empty-title">${customers.length ? 'ไม่มีใครตรงกับที่กรองไว้' : 'ยังไม่มีลูกค้า'}</div><div class="empty-desc">${customers.length ? 'ลองเปลี่ยนคำค้นหาหรือเอาตัวกรองออก' : 'เริ่มเพิ่มลูกค้าคนแรก'}</div></div></td></tr>`
       return
     }
     const today = todayBangkok()
@@ -1923,6 +1925,7 @@ export default async function CustomersPage(container) {
         </div>
       </div>
 
+      <div id="cust-views" style="display:none"></div>
       <div class="cust-viewbar" style="display:flex;align-items:center;gap:8px;margin:-4px 0 10px;overflow-x:auto">
         <div class="cust-view-toggle" role="group" aria-label="มุมมอง" style="display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;flex-shrink:0">
           <button type="button" class="btn btn-xs" data-view="sheet" style="border-radius:0" title="ตารางเหมือน Google Sheet แตะช่องเพื่อแก้ได้เลย">📊 แบบ Sheet</button>
@@ -2060,6 +2063,18 @@ export default async function CustomersPage(container) {
   })
 
   if (container.__routerGen !== myGen) { unsubCustomers(); return }
+  // (v1.0.3335) ⭐ จำตัวกรองที่ใช้บ่อย
+  const FILTER_ID = { sales: 'cust-sales-filter', source: 'cust-source-filter', fu: 'cust-fu-filter', sort: 'cust-sort' }, pick = id => { const s = document.getElementById(id); return s?.selectedOptions?.[0]?.textContent.trim() || '' }
+  drawViews = mountViews(document.getElementById('cust-views'), 'customers', {
+    read: () => ({ stage: lostOnly ? '__lost' : stageFilter === 'all' ? '' : stageFilter, sales: salesFilter, source: sourceFilter, fu: fuFilter, sort: sortMode === 'urgent' ? '' : sortMode, search }),
+    label: f => [f.stage && (f.stage === '__lost' ? 'ไม่สำเร็จ' : document.getElementById('stat-' + f.stage)?.closest('.stat-pill')?.textContent.replace(/[\d,]+/g, '').replace(/\s+/g, ' ').trim()), ...['sales', 'source', 'fu', 'sort'].map(k => f[k] && pick(FILTER_ID[k])), f.search && `"${f.search}"`].filter(Boolean).join(' · '),
+    apply: f => {
+      const box = document.getElementById('cust-search'); if (box) box.value = search = f.search || ''
+      lostOnly = f.stage === '__lost'; stageFilter = !f.stage || lostOnly ? 'all' : f.stage
+      document.querySelectorAll('.stat-pill').forEach(c => c.classList.toggle('sf-on', c.dataset.s === (f.stage || 'all')))
+      for (const [k, id] of Object.entries(FILTER_ID)) { const el = document.getElementById(id); if (el) { el.value = f[k] || (k === 'sort' ? 'urgent' : ''); el.dispatchEvent(new Event('change')) } }
+    },
+  })
   await loadData()
 
   // Deep-link จากหน้าอื่น (เช่น QuotationBuilder "ดูข้อมูลลูกค้า") — /crm/customers?id=xxx เปิดรายละเอียดลูกค้าคนนั้นทันที

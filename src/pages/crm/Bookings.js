@@ -1,3 +1,4 @@
+import { mountViews } from '../../utils/savedViews.js'
 import { seesCost, costRows } from '../../utils/costView.js'
 import { moveMoney, movedInto } from '../../utils/moveMoney.js'
 import { openBookingsOf } from '../../utils/bookingMatch.js'
@@ -732,6 +733,7 @@ export default async function BookingsPage(container) {
           </div>
         </div>
 
+        <div id="bk-views" style="display:none"></div>
         ${stChips}
         ${statsBar}
         ${viewMode === 'sheet' ? '' : `<div class="bk-brand-row" style="display:flex;gap:8px;flex-wrap:wrap;overflow-x:auto;margin-bottom:12px;padding:0 2px">${brandKpi}</div>`}
@@ -741,6 +743,11 @@ export default async function BookingsPage(container) {
 
     renderTable(filtered)
 
+    mountViews(document.getElementById('bk-views'), 'bookings', {
+      read: () => ({ status: statusFilter, seller: sellerFilter, brand: brandFilter, search, from: dateFrom, to: dateTo, only: actionOnly ? 'action' : chanceOnly ? 'chance' : riskOnly ? 'risk' : '' }),
+      label: f => [f.only && { action: 'ต้องจัดการ', chance: 'ลุ้นเดือนนี้', risk: 'เสี่ยงถอน' }[f.only], f.status, f.seller, f.brand, f.search && `"${f.search}"`, (f.from || f.to) && `${f.from ? formatDate(f.from) : ''} ถึง ${f.to ? formatDate(f.to) : 'วันนี้'}`].filter(Boolean).join(' · '),
+      apply: f => { statusFilter = f.status || ''; sellerFilter = f.seller || ''; brandFilter = f.brand || ''; search = f.search || ''; dateFrom = f.from || ''; dateTo = f.to || ''; actionOnly = f.only === 'action'; chanceOnly = f.only === 'chance'; riskOnly = f.only === 'risk'; render() },
+    })
     container.querySelectorAll('.bk-view-toggle [data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)))
     document.getElementById('bk-wizard-btn').addEventListener('click', () => openWizard())
     document.getElementById('bk-fill-deepal-deposit-btn')?.addEventListener('click', () => fillDeepalDeposit())
