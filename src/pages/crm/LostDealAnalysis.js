@@ -1,12 +1,10 @@
-import { bookingPhone } from '../../utils/bookingFields.js'
-import { carOf } from '../../utils/carLabel.js'
 import { formatCurrency, formatDate, toDateStr } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { listDocs } from '../../core/db.js'
 import { openModal } from '../../utils/modal.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
-import { classifyLostReason } from '../../utils/lostReason.js'
+import { lostDealsOf, lostWithin } from '../../utils/lostDeals.js'
 import { navigate } from '../../core/router.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -33,7 +31,7 @@ export default async function LostDealAnalysisPage(container) {
   let dealsLive = false
   let reasonFilter = 'all'
   let salespersonFilter = 'all'
-  let dateRange = '30' // days
+  let dateRange = '90' // days
 
   // Load real lost deals: 'ถอนจอง' bookings + 'lost' leads
   try {
@@ -46,64 +44,7 @@ export default async function LostDealAnalysisPage(container) {
     ])
     if (container.__routerGen !== myGen) return
 
-    const fromBookings = bookings
-      .filter(b => !b.deleted && b.status === 'ถอนจอง' && scopeIncludesRecord(visScope, b.salesName, b))
-      .map(b => ({
-        id: b.bookingNo || b.id,
-        custName: b.custName || '',
-        phone: bookingPhone(b),
-        interestedIn: carOf(b),
-        budget: b.price || 0,
-        // เหตุผลเป็นข้อความที่พิมพ์เอง → จัดกลุ่ม ส่วนข้อความเต็มไปอยู่ในหมายเหตุ
-        lostReason: classifyLostReason(b.cancelReason),
-        lostTo: b.cancelLostTo || null,
-        lostDate: b.cancelDate || b.bookingDate || toDateStr(b.updatedAt || b.createdAt),
-        salesperson: b.salesName || '',
-        stage: 'booking',
-        note: b.cancelReason || b.cancelNote || b.notes || '',
-        _source: 'booking',
-      }))
-
-    const fromLeads = leads
-      .filter(l => !l.deleted && l.isLost === true && scopeIncludesRecord(visScope, l.assignedTo, l))
-      .map(l => ({
-        id: l.id,
-        custName: [l.firstName, l.lastName].filter(Boolean).join(' ') || l.custName || l.name || '',
-        phone: l.phone || '',
-        interestedIn: l.interestedModel || carOf(l) || l.interest || '',
-        budget: l.budget || 0,
-        lostReason: classifyLostReason(l.lostReason),
-        lostTo: l.lostTo || null,
-        lostDate: toDateStr(l.lostAt || l.updatedAt || l.createdAt),
-        salesperson: l.assignedTo || l.salesName || '',
-        stage: l.stage || 'lead',
-        note: l.lostReason || l.notes || '',
-        _source: 'lead',
-      }))
-
-    // (v1.0.1899) ใบเสนอราคาที่ลูกค้าไม่เอา (ปุ่ม ✗ / LINE "ใบเสนอ <ชื่อ> ไม่เอา") — ข้ามลูกค้าที่นับเป็นเสียดีลแล้ว
-    const lostIds = new Set(fromLeads.map(d => d.id))
-    // (v1.0.1984) ใบเสนอที่ผูกด้วยเบอร์ (ไม่มี customerId) ของลูกค้าที่เสียดีลแล้ว ก็ไม่นับซ้ำ (เสียดีลตอนนี้ปิดใบเสนอให้อัตโนมัติ)
-    const ph9 = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : '' }
-    const lostPhones = new Set(fromLeads.map(d => ph9(d.phone)).filter(Boolean))
-    const fromQuotes = (quotes || [])
-      .filter(q => q && !q.deleted && q.status === 'rejected' && !(q.customerId && lostIds.has(q.customerId)) && !(ph9(q.phone) && lostPhones.has(ph9(q.phone))) && scopeIncludesRecord(visScope, q.salesperson, q))
-      .map(q => ({
-        id: q.id,
-        custName: q.customerName || '',
-        phone: q.phone || '',
-        interestedIn: q.vehicleLabel || q.model || '',
-        budget: q.finalPrice || 0,
-        lostReason: classifyLostReason(q.rejectReason),
-        lostTo: null,
-        lostDate: String(q.rejectedAt || q.sentDate || q.createdDate || '').slice(0, 10),
-        salesperson: q.salesperson || '',
-        stage: 'quote',
-        note: ['ใบเสนอราคา: ' + (q.rejectReason || ''), q.rejectNote].filter(Boolean).join(' · '),
-        _source: 'quote',
-      }))
-
-    const live = [...fromBookings, ...fromLeads, ...fromQuotes]
+    const live = lostDealsOf({ bookings, leads, quotes, sees: (who, r) => scopeIncludesRecord(visScope, who, r) })
     // เดิมต่อข้อมูลตัวอย่างเข้ากับของจริงเสมอทุกครั้งที่มีข้อมูลจริงอย่างน้อย 1 รายการ (ไม่ใช่ fallback
     // เฉพาะตอนไม่มีข้อมูลจริงเลย) ทำให้ดีลปลอมปนกับดีลจริงถาวรตั้งแต่มีข้อมูลจริงรายการแรก
     if (live.length) { deals = live; dealsLive = true }
@@ -113,10 +54,7 @@ export default async function LostDealAnalysisPage(container) {
     let list = deals
     if (reasonFilter !== 'all') list = list.filter(d => d.lostReason === reasonFilter)
     if (salespersonFilter !== 'all') list = list.filter(d => d.salesperson === salespersonFilter)
-    if (dateRange !== 'all') {
-      const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - +dateRange)
-      list = list.filter(d => new Date(d.lostDate) >= cutoff)
-    }
+    if (dateRange !== 'all') list = lostWithin(list, +dateRange)
     return list
   }
 
@@ -136,7 +74,7 @@ export default async function LostDealAnalysisPage(container) {
   function renderPage() {
     const filtered = getFiltered()
     const analytics = getAnalytics(filtered)
-    const allSalespeople = [...new Set(deals.map(d => d.salesperson))]
+    const allSalespeople = [...new Set(deals.map(d => d.salesperson))], noPrice = filtered.filter(d => !(d.budget > 0)).length
     const topReason = Object.entries(analytics.byReason).sort(([,a],[,b])=>b-a)[0]
     const topCompetitor = Object.entries(analytics.byCompetitor).sort(([,a],[,b])=>b-a)[0]
 
@@ -159,7 +97,7 @@ export default async function LostDealAnalysisPage(container) {
 
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
-          ${kpi('💸 มูลค่าดีลที่เสีย', formatCurrency(analytics.totalLost), 'danger')}
+          ${kpi(`💸 มูลค่าดีลที่เสีย${noPrice ? `<div style="font-size:0.7rem;font-weight:400">ไม่รู้ราคา ${noPrice} ดีล</div>` : ''}`, analytics.totalLost ? formatCurrency(analytics.totalLost) : '—', 'danger')}
           ${kpi('📋 จำนวนดีล', analytics.count + ' ดีล', 'warning')}
           ${topReason ? kpi('❌ เหตุผลหลัก', LOST_REASONS[topReason[0]]?.label.replace(/^[^\s]+ /,'') || topReason[0], 'danger') : kpi('❌ เหตุผลหลัก', '-', 'secondary')}
           ${topCompetitor ? kpi('🏁 คู่แข่งหลัก', escHtml(topCompetitor[0]), 'warning') : kpi('🏁 คู่แข่งหลัก', '-', 'secondary')}
@@ -168,14 +106,11 @@ export default async function LostDealAnalysisPage(container) {
         <!-- Filters -->
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;align-items:center">
           <select class="input" id="date-range-sel" style="width:140px">
-            <option value="7">7 วันล่าสุด</option>
-            <option value="30" selected>30 วันล่าสุด</option>
-            <option value="90">90 วันล่าสุด</option>
-            <option value="all">ทั้งหมด</option>
+            ${[['7', '7 วันล่าสุด'], ['30', '30 วันล่าสุด'], ['90', '90 วันล่าสุด'], ['365', '1 ปีล่าสุด'], ['all', 'ทั้งหมด']].map(([v, l]) => `<option value="${v}" ${dateRange === v ? 'selected' : ''}>${l}</option>`).join('')}
           </select>
           <select class="input" id="sales-sel" style="width:160px">
             <option value="all">ทุกเซลส์</option>
-            ${allSalespeople.map(s => `<option value="${escHtml(s)}">${escHtml(s)}</option>`).join('')}
+            ${allSalespeople.map(s => `<option value="${escHtml(s)}" ${salespersonFilter === s ? 'selected' : ''}>${escHtml(s)}</option>`).join('')}
           </select>
           <div class="chip-scroll" style="display:flex;gap:4px;flex-wrap:wrap;overflow-x:auto">
             <button class="btn btn-sm ${reasonFilter==='all'?'btn-primary':'btn-secondary'} rf-btn" data-r="all">ทั้งหมด</button>
@@ -228,9 +163,9 @@ export default async function LostDealAnalysisPage(container) {
         </div>
 
         <!-- Deal List -->
-        <div class="card" style="padding:0;overflow:hidden">
-          <div class="table-wrap"><table class="table">
-            <thead><tr><th>ลูกค้า</th><th>สนใจรุ่น</th><th>งบ</th><th>เซลส์</th><th>สาเหตุ</th><th>ไปซื้อที่ไหน</th><th>วันที่เสีย</th></tr></thead>
+        <div class="card tbl-cards-wrap" style="padding:0;overflow:hidden">
+          <div class="table-wrap"><table class="table tbl-cards">
+            <thead><tr><th>ลูกค้า</th><th>สนใจรุ่น</th><th>ราคา</th><th>เซลส์</th><th>สาเหตุ</th><th>ไปซื้อที่ไหน</th><th>วันที่เสีย</th></tr></thead>
             <tbody>
               ${filtered.map(d => {
                 const r = LOST_REASONS[d.lostReason]
@@ -240,11 +175,11 @@ export default async function LostDealAnalysisPage(container) {
                     <div style="font-size:0.72rem;color:var(--text-muted)">${callLink(d.phone, '', { icon: '' })}</div>
                   </td>
                   <td style="font-size:0.83rem">${escHtml(d.interestedIn)}</td>
-                  <td style="font-weight:700;font-size:0.83rem">${formatCurrency(d.budget)}</td>
-                  <td style="font-size:0.8rem">${escHtml(d.salesperson)}</td>
+                  <td style="font-weight:700;font-size:0.83rem" data-l="ราคา">${d.budget > 0 ? formatCurrency(d.budget) : '—'}</td>
+                  <td style="font-size:0.8rem" data-l="เซลส์">${escHtml(d.salesperson)}</td>
                   <td><span class="badge badge-${r?.color||'secondary'}" style="font-size:0.67rem">${r?.label||escHtml(d.lostReason)}</span></td>
-                  <td style="font-size:0.8rem">${escHtml(d.lostTo || '—')}</td>
-                  <td style="font-size:0.78rem;color:var(--text-muted)">${formatDate(d.lostDate)}</td>
+                  <td style="font-size:0.8rem" data-l="ไปซื้อที่">${escHtml(d.lostTo || '—')}</td>
+                  <td style="font-size:0.78rem;color:var(--text-muted)" data-l="วันที่">${formatDate(d.lostDate)}</td>
                 </tr>`
               }).join('')}
               ${!filtered.length ? `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-muted)">ไม่มีข้อมูล</td></tr>` : ''}
@@ -256,11 +191,11 @@ export default async function LostDealAnalysisPage(container) {
         <div style="margin-top:16px;background:var(--primary-dim);border:1px solid var(--primary);border-radius:var(--radius-md);padding:14px 16px">
           <div class="dash-h" style="font-weight:700;color:var(--primary);margin-bottom:8px"><span class="fx-chip fx-chip-sm">💡</span> ข้อค้นพบและคำแนะนำ</div>
           <div style="display:flex;flex-direction:column;gap:6px;font-size:0.83rem">
-            ${topReason?.[0] === 'price' ? '<div>🎯 เสียดีลเพราะราคาเยอะ — พิจารณา Special Price Package หรือ Bundle Offer ให้มีความน่าสนใจมากขึ้น</div>' : ''}
-            ${topReason?.[0] === 'competitor' ? '<div>🏁 แพ้คู่แข่งบ่อย — ควรทำ Competitive Analysis และเตรียม Counter-offer ที่ชัดเจน</div>' : ''}
-            ${topReason?.[0] === 'service' ? '<div>⚠️ เสียดีลเพราะบริการ — ต้องปรับปรุงด้านการติดตาม Follow-up และ Response Time ของทีมขาย</div>' : ''}
-            ${topReason?.[0] === 'finance' ? '<div>💳 ไฟแนนซ์เป็นปัญหาหลัก — ควรมีตัวเลือกธนาคารหลายแห่งและ Balloon Payment ช่วย</div>' : ''}
-            ${analytics.count > 5 ? `<div>📊 มีดีลเสีย ${analytics.count} รายในช่วงนี้ มูลค่ารวม ${formatCurrency(analytics.totalLost)} — ควรประชุมทีมขายเพื่อวางแผนป้องกัน</div>` : ''}
+            ${topReason?.[0] === 'price' ? '<div>🎯 เสียเพราะราคาบ่อย ลองคุยยอดผ่อนต่อเดือนก่อนส่วนลด และดูแคมเปญที่ยังใช้ได้ในหน้าโปร</div>' : ''}
+            ${topReason?.[0] === 'competitor' ? '<div>🏁 แพ้คู่แข่งบ่อย เตรียมข้อเทียบรุ่นและข้อเสนอสำรองให้เซลส์ก่อนลูกค้าไปดูที่อื่น</div>' : ''}
+            ${topReason?.[0] === 'service' ? '<div>⚠️ เสียเพราะบริการ ตอบลูกค้าให้ไวขึ้น และนัดติดตามทุกครั้งที่คุยจบ</div>' : ''}
+            ${topReason?.[0] === 'finance' ? '<div>💳 ไฟแนนซ์ไม่ผ่านบ่อย เช็กเอกสารและภาระหนี้ก่อนจอง ยื่นมากกว่าหนึ่งธนาคาร และเสนอเพิ่มดาวน์หรือผู้ค้ำ</div>' : ''}
+            ${analytics.count > 5 ? `<div>📊 มีดีลเสีย ${analytics.count} รายในช่วงนี้ ${analytics.totalLost ? `มูลค่า ${formatCurrency(analytics.totalLost)} ` : ''}ควรคุยกับทีมขายว่ากันได้ตรงไหน</div>` : ''}
           </div>
         </div>
       </div>

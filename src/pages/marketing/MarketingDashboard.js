@@ -142,7 +142,7 @@ export default async function MarketingDashboard(container) {
       <div class="card">
         <div style="padding:12px 16px;border-bottom:1px solid var(--border);font-weight:600;font-size:0.88rem">📊 แคมเปญทั้งหมด</div>
         <div class="table-wrap">
-          <table>
+          <table data-cards>
             <thead><tr>
               <th>แคมเปญ</th><th>ประเภท</th><th>งบ</th><th>ลีด</th><th>ยอดขาย</th><th>ผลตอบแทน</th><th>สถานะ</th>
             </tr></thead>
