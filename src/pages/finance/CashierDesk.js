@@ -16,6 +16,9 @@ import { myName } from '../../utils/myName.js'
 import { printCashierReceipt, receiptNo } from '../../utils/cashierReceipt.js'
 import { loadDebts } from '../../utils/debtLoad.js'
 import { waitingRows, payWrites, dayMoney } from '../../utils/cashierFlow.js'
+import { cashOnHand, liveDrops, dropState } from '../../utils/cashDrop.js'
+import { isCarMoney } from '../../utils/moneyBook.js'
+import { billField, saveBill } from '../../utils/billPhoto.js'
 import { promptpayPayload } from '../../utils/promptpay.js'
 import { qrSvg } from '../../utils/qr.js'
 import { companyOf } from '../../utils/dealerForms.js'
@@ -29,14 +32,15 @@ const methodBadge = m => `${METHOD[m]?.[0] || ''} ${METHOD[m]?.[1] || 'อื่
 
 export default async function CashierDeskPage(container) {
   const myGen = container.__routerGen, today = todayBangkok()
-  const raw = { payments: [], txns: [], bills: [], invoices: [], debts: [], jobs: [], receipts: [], closes: [], runs: [], custom: [], plans: [], leases: [], rents: [], sales: [] }
+  const raw = { payments: [], txns: [], bills: [], invoices: [], debts: [], jobs: [], receipts: [], closes: [], runs: [], custom: [], plans: [], leases: [], rents: [], sales: [], drops: [], bank: null }
   let day = today, q = '', companies = [], wantKey = new URLSearchParams(location.search).get('pay') || ''
 
   async function load() {
     const f = companyScopeFilters(), g = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
-    ;[raw.payments, raw.txns, raw.bills, raw.invoices, raw.debts, raw.jobs, raw.receipts, raw.closes, raw.runs, raw.custom, raw.plans, raw.leases, raw.rents, raw.sales] = await Promise.all([
+    ;[raw.payments, raw.txns, raw.bills, raw.invoices, raw.debts, raw.jobs, raw.receipts, raw.closes, raw.runs, raw.custom, raw.plans, raw.leases, raw.rents, raw.sales, raw.drops, raw.bank] = await Promise.all([
       g('cashier_payments', 'time', 2000), g('payment_transactions', 'date', 500), g('cashier_pending_bills', 'createdAt', 500), g('invoices', 'date', 1000),
-      loadDebts().catch(() => []), g('job_cards', 'createdAt', 500), g('auto_receipts', 'date', 500), g('cashier_shift_closes', 'closedAt', 200), g('billing_runs', 'createdAt', 500), g('custom_orders', 'createdAt', 500), g('installment_plans', 'nextDate', 500), listLive('leasing_contracts', [], 'startDate', 'desc', 300).catch(() => []), listLive('lease_rents', [], 'month', 'desc', 3000).catch(() => []), g('accessory_sales', 'createdAt', 500)])
+      loadDebts().catch(() => []), g('job_cards', 'createdAt', 500), g('auto_receipts', 'date', 500), g('cashier_shift_closes', 'closedAt', 200), g('billing_runs', 'createdAt', 500), g('custom_orders', 'createdAt', 500), g('installment_plans', 'nextDate', 500), listLive('leasing_contracts', [], 'startDate', 'desc', 300).catch(() => []), listLive('lease_rents', [], 'month', 'desc', 3000).catch(() => []), g('accessory_sales', 'createdAt', 500),
+      g('cash_deposits', 'savedAt', 500), listLive('bank_transactions', f, 'date', 'desc', 2000).catch(() => null)])
     if (container.__routerGen === myGen) render()
   }
   // หลายบริษัทและไม่รู้ว่าของบริษัทไหน = ไม่ขึ้นบัญชี/QR ดีกว่าให้ลูกค้าโอนผิดบริษัท
@@ -51,7 +55,7 @@ export default async function CashierDeskPage(container) {
       <div class="page-content animate-slide fx-page">
         <section class="fx-hero fx-compact"><div class="page-header">
           <div><div class="page-title">💵 จุดรับเงิน</div>
-            <div class="page-subtitle">${due.length ? `รอเก็บ ${due.length} รายการ รวม ${formatCurrency(due.reduce((a, r) => a + r.amount, 0))}` : 'ไม่มีรายการรอเก็บ'}</div></div>
+            <div class="page-subtitle">${due.length ? `รอเก็บ ${due.length} รายการ รวม ${formatCurrency(due.reduce((a, r) => a + r.amount, 0))}` : 'ไม่มีรายการรอเก็บ'}${hand().late ? `<br><span style="color:var(--warning)">🏦 เงินสด ${formatCurrency(hand().total)} ยังไม่ได้นำฝาก</span>` : ''}</div></div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="cd-bill">+ บิลรอเก็บ</button>
             <button class="btn btn-primary" id="cd-new">💵 รับเงิน</button>
@@ -85,11 +89,19 @@ export default async function CashierDeskPage(container) {
             <button class="btn btn-sm btn-secondary" id="cd-close">🔒 นับเงินปิดกะ</button>
           </div>
         </div>
+        ${dropHtml()}
       </div>`
     const $ = s => container.querySelector(s)
     $('#cd-new').addEventListener('click', () => collect())
     $('#cd-bill').addEventListener('click', addBill)
     $('#cd-close').addEventListener('click', () => closeShift(m.cash))
+    $('#cd-undrop')?.addEventListener('click', async () => {
+      const d = liveDrops(raw.drops)[0]
+      if (!await confirmDialog({ title: 'ลบรายการนำฝาก', message: `ลบรายการฝาก ${formatCurrency(d.amount)} วันที่ ${formatDate(d.date)}? เงินก้อนนี้จะกลับไปอยู่ในยอดที่ยังไม่ได้นำฝาก`, confirmText: 'ลบ', danger: true })) return
+      try { await softDelete('cash_deposits', d.id) } catch { return showToast('ลบไม่สำเร็จ', 'error') }
+      showToast('ลบแล้ว', 'success'); await load()
+    })
+    $('#cd-drop')?.addEventListener('click', dropCash)
     $('#cd-day').addEventListener('change', e => { if (e.target.value) { day = e.target.value; render() } })
     $('#cd-q')?.addEventListener('input', e => { q = e.target.value; const s2 = q.trim().toLowerCase(); $('#cd-wait').innerHTML = waitHtml(all.filter(r => !s2 || [r.customer, r.desc, r.phone].join(' ').toLowerCase().includes(s2))) })
     $('#cd-wait').addEventListener('click', e => {
@@ -195,6 +207,50 @@ export default async function CashierDeskPage(container) {
         showToast('✅ เพิ่มบิลแล้ว', 'success'); await load()
       },
     })
+  }
+
+  // (v1.0.3381) เงินสดต้องไปถึงธนาคาร: ค้างอยู่เท่าไร กี่วัน ใครฝาก และเข้าบัญชีแล้วหรือยัง
+  const hand = () => cashOnHand({ payments: raw.payments, closes: raw.closes, drops: raw.drops, isCar: isCarMoney }, today)
+  function dropHtml() {
+    const h = hand(), done = liveDrops(raw.drops).slice(0, 5)
+    if (!h.days.length && !done.length) return ''
+    const span = h.days.length ? (h.days.length === 1 ? `รับวันที่ ${formatDate(h.days[0].day)}` : `รับตั้งแต่ ${formatDate(h.days[0].day)} ถึง ${formatDate(h.days[h.days.length - 1].day)}`) : ''
+    return `<h2 style="font-size:0.95rem;font-weight:700;margin:20px 0 10px">นำเงินสดฝากธนาคาร</h2>
+      <div class="card" style="padding:14px;--tone:var(--${h.late ? 'warning' : 'primary'})">
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><div style="flex:1 1 180px;min-width:0">
+          <div style="font-size:1.2rem;font-weight:800">${h.total ? formatCurrency(h.total) : 'ฝากครบแล้ว'}</div>
+          ${h.total ? `<div style="font-size:0.78rem;color:var(--${h.late ? 'warning' : 'text-muted'})">ยังไม่ได้นำฝาก ${span}${h.late ? ` ค้างมา ${h.age} วัน` : ''}</div>` : ''}
+          ${!h.last && h.total ? '<div style="font-size:0.75rem;color:var(--text-muted)">ยังไม่เคยบันทึกนำฝาก จึงนับให้เฉพาะ 7 วันล่าสุด</div>' : ''}</div>
+          ${h.total ? '<button class="btn btn-sm btn-primary" id="cd-drop">🏦 บันทึกนำฝาก</button>' : ''}</div>
+        ${done.map(d => { const st = dropState(d, raw.bank); return `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding-top:10px;margin-top:10px;border-top:1px solid var(--border);font-size:0.82rem">
+          <span style="flex:1 1 150px;min-width:0;overflow-wrap:anywhere">${formatDate(d.date)} · ${escHtml(d.by || '-')}${d.note ? `<br><span style="font-size:0.75rem;color:var(--text-muted)">${escHtml(d.note)}</span>` : ''}</span><b>${formatCurrency(d.amount)}</b>
+          ${st === 'in' ? '<span class="badge badge-success">เข้าบัญชีแล้ว</span>' : st ? '<span class="badge badge-secondary" title="ตรวจเองเมื่อนำเข้ารายการธนาคารแล้วจับคู่">รอเทียบธนาคาร</span>' : ''}
+          ${/^https:/.test(d.billUrl || '') ? `<a class="btn btn-xs btn-secondary" href="${escHtml(d.billUrl)}" target="_blank" rel="noopener">🧾 ใบนำฝาก</a>` : ''}${d === done[0] && st !== 'in' ? '<button class="btn btn-xs btn-ghost" id="cd-undrop">ลบ</button>' : ''}</div>` }).join('')}
+      </div>`
+  }
+  function dropCash() {
+    const h = hand(), countedBy = [...new Set(h.days.map(d => d.by).filter(Boolean))], me = myName()
+    openModal({
+      title: '🏦 นำเงินสดฝาก', size: 'sm', confirmText: '✅ ฝากแล้ว',
+      body: `<div style="display:grid;gap:12px">
+        <div style="font-size:0.85rem">${h.days.map(d => `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0"><span>${formatDate(d.day)}${d.by ? ` · นับโดย ${escHtml(d.by)}` : ' · ยังไม่ได้นับปิดกะ'}</span><b>${formatCurrency(d.amount)}</b></div>`).join('')}</div>
+        ${field('ยอดที่ฝาก (บาท) *', `<input class="input" type="number" inputmode="decimal" step="any" min="0" id="dp-amount" value="${h.total}">`)}
+        ${field('วันที่ฝาก', `<input class="input" type="date" id="dp-date" value="${today}" max="${today}">`)}
+        <div id="dp-why" style="display:none">${field('ไม่เท่ากับที่รับ เพราะอะไร *', '<input class="input" id="dp-note" placeholder="เช่น เก็บไว้เป็นเงินทอน 2,000">')}</div>
+        ${billField('dp-bill', '📷 ถ่ายรูปใบนำฝาก')}
+        ${countedBy.includes(me) ? '<div style="font-size:0.78rem;color:var(--warning)">⚠️ คุณเป็นคนนับเงินกองนี้ด้วย ถ้าทำได้ให้อีกคนเป็นคนนำฝาก</div>' : ''}</div>`,
+      async onConfirm() {
+        const v = id => document.getElementById(id)?.value.trim() || '', amount = toMoney(v('dp-amount')), off = Math.abs(amount - h.total) >= 0.005
+        const bad = amount <= 0 ? 'ใส่ยอดที่ฝาก' : off && !v('dp-note') ? 'บอกเหตุผลที่ยอดไม่เท่ากัน' : !v('dp-date') ? 'เลือกวันที่ฝาก' : ''
+        if (bad) { showToast('❗ ' + bad, 'error'); return false }
+        const f = document.getElementById('dp-bill')?.files?.[0]
+        let slip = {}
+        if (f) try { const { billUrl, billKey } = await saveBill(f, ''); slip = { billUrl, billKey } } catch { showToast('แนบรูปไม่สำเร็จ ลองอีกครั้ง หรือบันทึกโดยไม่แนบ', 'error'); return false }
+        try { await createDoc('cash_deposits', { date: v('dp-date'), amount, expected: h.total, car: Math.min(h.car, amount), days: h.days, countedBy, by: me, note: off ? v('dp-note') : '', ...slip, savedAt: new Date().toISOString(), companyId: myEffectiveCompanyId() }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        showToast(`🏦 บันทึกนำฝาก ${formatCurrency(amount)} แล้ว`, 'success'); await load()
+      },
+    })
+    document.getElementById('dp-amount').addEventListener('input', e => { document.getElementById('dp-why').style.display = Math.abs(toMoney(e.target.value) - h.total) >= 0.005 ? '' : 'none' })
   }
 
   function closeShift(cash) {

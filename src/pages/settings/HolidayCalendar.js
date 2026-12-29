@@ -120,7 +120,7 @@ export default async function HolidayCalendarPage(container) {
         </div>
 
         <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse">
+          <table data-cards style="width:100%;border-collapse:collapse">
             <thead>
               <tr style="border-bottom:1px solid var(--border);font-size:0.73rem;color:var(--text-muted)">
                 <th style="padding:8px 14px;text-align:left">วันที่</th>

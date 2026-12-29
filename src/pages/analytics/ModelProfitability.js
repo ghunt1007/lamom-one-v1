@@ -86,9 +86,9 @@ export default async function ModelProfitabilityPage(container) {
     const totalRev = rows.reduce((s,r)=>s+r.totalRevenue,0)
     const totalSold = rows.reduce((s,r)=>s+r.sold,0)
     const avgMargin = ((k) => k.length ? Math.round(k.reduce((s,r)=>s+r.grossPct,0)/k.length) : null)(rows.filter(r => r.grossPct != null))
-    const topModel = rows[0] || { model: '-' }
+    const topModel = rows.filter(r => r.totalProfit != null).sort((a, b) => b.totalProfit - a.totalProfit)[0] || { model: '—' }
 
-    const sortBtns = [['totalProfit','💰 กำไรรวม'],['grossPct','📊 Margin %'],['sold','🚗 ยอดขาย']].map(([k,l])=>'<button class="btn btn-sm '+(sortBy===k?'btn-primary':'btn-secondary')+' sort-btn" data-k="'+k+'">'+l+'</button>').join('')
+    const sortBtns = [['totalProfit','💰 กำไรรวม'],['grossPct','📊 กำไร %'],['sold','🚗 ยอดขาย']].map(([k,l])=>'<button class="btn btn-sm '+(sortBy===k?'btn-primary':'btn-secondary')+' sort-btn" data-k="'+k+'">'+l+'</button>').join('')
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -96,7 +96,7 @@ export default async function ModelProfitabilityPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📊 กำไรตามรุ่น</div>
-            <div class="page-subtitle">กำไรและ Margin แยกตามรุ่น · ${liveModels.length} รุ่น${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ยอดขาย/ต้นทุนจริง</span> <span style="color:var(--text-muted);font-size:0.68rem">(นับเฉพาะคันที่ขายแล้ว)</span>' : ''}</div>
+            <div class="page-subtitle">กำไรแยกตามรุ่น · ${liveModels.length} รุ่น${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ยอดขาย/ต้นทุนจริง</span> <span style="color:var(--text-muted);font-size:0.68rem">(นับเฉพาะคันที่ขายแล้ว)</span>' : ''}</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
@@ -114,7 +114,7 @@ export default async function ModelProfitabilityPage(container) {
         <div style="display:flex;gap:6px;margin-bottom:14px">${sortBtns}</div>
 
         <div class="card" style="padding:0;overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;font-size:0.78rem">
+          <table data-cards style="width:100%;border-collapse:collapse;font-size:0.78rem">
             <thead>
               <tr style="border-bottom:2px solid var(--border);background:var(--surface-2)">
                 <th style="text-align:left;padding:10px 10px;font-weight:600;color:var(--text-muted)">รุ่น</th>
@@ -133,7 +133,7 @@ export default async function ModelProfitabilityPage(container) {
                 <td style="padding:10px 10px;font-weight:700">รวมทั้งหมด</td>
                 <td style="padding:10px 10px;text-align:right;font-weight:700">${totalSold}</td>
                 <td colspan="3"></td>
-                <td style="padding:10px 10px;font-weight:700;color:var(--success)">฿${Math.round(totalProfit/1000000*10)/10}M</td>
+                <td style="padding:10px 10px;font-weight:700;color:var(--success)">${rows.some(r => r.totalProfit != null) ? formatCurrency(totalProfit) : '—'}</td>
               </tr>
             </tfoot>
           </table>

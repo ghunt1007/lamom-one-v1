@@ -6,6 +6,7 @@ import { refundStatusOf, refundDue } from './financeQueue.js'
 import { unclaimedJobs, claimWait, LATE_DAYS } from './warrantyMoney.js'
 import { unpaidPayoffs } from './tradeClear.js'
 import { hasPay } from './refundPay.js'
+import { dropRisks } from './cashDrop.js'
 
 const n = v => Number(v) || 0
 const same = (a, b) => !!String(a || '').trim() && String(a).trim() === String(b || '').trim()
@@ -14,7 +15,7 @@ const OK = ['approved', 'paid', 'ordered', 'received', 'transferred']
 export const OLD_JOB_DAYS = 14
 
 /** → [{ key, icon, text, sub, link }] */
-export function controlPoints({ claims = [], petty = [], approvals = [], jobs = [], bookings = [], refunds = [], pos = [], warranty = null, trades = [], removed = [] } = {}, ym, today) {
+export function controlPoints({ claims = [], petty = [], approvals = [], jobs = [], bookings = [], refunds = [], pos = [], warranty = null, trades = [], removed = [], drops = [] } = {}, ym, today) {
   const live = l => (l || []).filter(r => r && !r.deleted), inM = d => !!d && String(ymd(d) || '').startsWith(ym), sum = l => l.reduce((a, r) => a + n(r.amount), 0)
   const c = live(claims).filter(r => OK.includes(r.status) && inM(r.date)), p = live(petty).filter(r => r.type === 'out' && OK.includes(r.status) && inM(r.time))
   const a = live(approvals).filter(r => OK.includes(r.status) && inM(r.submitDate || r.createdAt)), o = live(pos).filter(r => inM(r.requestDate || r.date || r.createdAt) && !['rejected', 'cancelled'].includes(r.status))
@@ -33,6 +34,10 @@ export function controlPoints({ claims = [], petty = [], approvals = [], jobs = 
   add('po', '📦', zero, `ใบสั่งซื้อไม่มียอดเงินหรือชื่อผู้ขาย ${zero.length} ใบ`, names(zero, r => r.title || r.poNo || r.no), '/finance/po')
   const nobody = [...back.filter(b => !hasPay(b) && !b.refundSlipUrl), ...rf.filter(r => r.status === 'transferred' && !hasPay(r) && !r.refundSlipUrl)]
   add('refund', '💸', nobody, `คืนเงินแล้วแต่ไม่มีบัญชีผู้รับหรือสลิป ${nobody.length} ราย`, names(nobody, r => r.custName || r.customer), '/finance/refund')
+  // (v1.0.3381) เงินสดที่นำฝาก: คนนับกับคนฝากควรเป็นคนละคน และยอดต้องตรงกับที่รับ
+  const dr = dropRisks(drops, ym)
+  add('dropdiff', '🏦', dr.diff, `นำเงินสดฝากไม่ตรงยอดที่รับ ${dr.diff.length} ครั้ง`, dr.diff.slice(0, 3).map(d => `ควรฝาก ${n(d.expected).toLocaleString('en-US')} ฝาก ${n(d.amount).toLocaleString('en-US')}${d.note ? ` (${d.note})` : ''}`).join(', '), '/finance/cashier')
+  add('dropsame', '👤', dr.same, `คนนับเงินกับคนนำฝากเป็นคนเดียวกัน ${dr.same.length} ครั้ง`, names(dr.same, d => d.by), '/finance/cashier')
   const age = j => { const d = toDate(j.createdAt); return d ? Math.floor((Date.parse(today) - Date.parse(ymdBangkok(d))) / 864e5) : 0 }
   const old = ym >= String(today).slice(0, 7) || new Date(Date.parse(today)).getUTCDate() <= 10 ? live(jobs).filter(j => openJob(j) && j.status !== 'done' && age(j) > OLD_JOB_DAYS).sort((x, y) => age(y) - age(x)) : []
   add('jobs', '🔧', old, `งานซ่อมเปิดค้างเกิน ${OLD_JOB_DAYS} วัน ${old.length} งาน`, old.slice(0, 3).map(j => `${j.jobNo || j.plate || j.custName || 'งานซ่อม'} ${age(j)} วัน`).join(', '), '/service/jobs')

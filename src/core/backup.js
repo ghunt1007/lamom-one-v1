@@ -85,7 +85,7 @@ export const ALL_COLLECTIONS = [
   'warranty_claims', 'warranty_expiry_vehicles', 'warranty_service_claims', 'wash_queue', 'webhooks',
   'welfare_items', 'whitelabel_settings', 'winback_targets', 'withholding_tax_certs',
   // (v1.0.3273) เดิมไฟล์สำรองที่กดเองขาดกลุ่มนี้ ทั้งที่เป็นข้อมูลจริงของร้าน (ค่าที่ตั้ง เป้า กระแสเงินสด แต้มสมาชิก)
-  'accessory_sales', 'ai_insight_actions', 'cash_flow', 'cashier_shift_closes', 'comm_inbox_messages', 'custom_segments',
+  'accessory_sales', 'ai_insight_actions', 'cash_deposits', 'cash_flow', 'cashier_shift_closes', 'comm_inbox_messages', 'custom_segments',
   'data_retention_policies', 'delivery_forecast_log', 'delivery_notes', 'ev_battery_checks', 'finance_settings',
   'internal_memos', 'ip_whitelist', 'line_sales_targets', 'loyalty_ledger', 'loyalty_tier_ledger', 'monthly_campaign_goals',
   'sales_targets', 'security_alerts', 'service_settings', 'settings', 'staff_pii', 'stock_audits', 'system_backup_config',
