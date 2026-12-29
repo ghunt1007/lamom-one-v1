@@ -1236,7 +1236,10 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/demo-fleet": [
   "demo_fleet",
-  "staff"
+  "demo_trips",
+  "loaner_loans",
+  "staff",
+  "test_drives"
  ],
  "/quality/5s": [
   "five_s_areas"
