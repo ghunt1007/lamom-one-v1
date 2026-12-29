@@ -25,6 +25,10 @@ export function serviceCover(split, opex) {
   const got = split ? split.labor + split.partsGross : 0
   return got > 0 && opex > 0 ? { got, opex, pct: Math.round(got / opex * 100), atLeast: split.blind > 0 } : null
 }
+/** (v1.0.3377) กำไรงานซ่อมที่ปิดแล้ว = ค่าแรง + กำไรอะไหล่ที่รู้ต้นทุน เข้ากำไรขาดทุนของร้าน (ค่าจ้างช่างอยู่ในเงินเดือนแล้ว)
+ *  อะไหล่ที่ยังไม่ใส่ต้นทุนไม่นับเป็นกำไร · [{ id, date, month, amt, desc, kind }] */
+export const serviceIncome = (jobs = []) => (jobs || []).filter(j => isClosedJob(j) && closedDay(j)).map(j => { const s = serviceSplit([j]), date = closedDay(j)
+  return { id: j.id, date, month: date.slice(0, 7), amt: s.labor + s.partsGross, desc: `กำไรงานซ่อม ${j.jobNo || j.plate || ''}`.trim(), kind: 'service' } }).filter(e => e.amt)
 /** (v1.0.3340) แยกค่าแรงกับอะไหล่ · partsGross คิดเฉพาะอะไหล่ที่รู้ต้นทุน · blind = ยอดขายอะไหล่ที่ยังไม่มีต้นทุน */
 export function serviceSplit(jobs = []) {
   const r = { jobs: jobs.length, labor: 0, parts: 0, partsGross: 0, blind: 0 }

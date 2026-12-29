@@ -8,7 +8,7 @@ import { opexEntries, payrollOpexEntries, otherIncome, consignIncome } from './o
 import { carCash, cancelledCash } from './carCash.js'
 import { commIncome, brandCash } from './partnerIncome.js'
 import { usedCash } from './usedCost.js'
-import { closedIn, serviceRevenue } from './serviceRev.js'
+import { closedIn, serviceRevenue, serviceSplit } from './serviceRev.js'
 
 const n = v => Number(v) || 0
 const sum = (rows, f) => rows.reduce((a, r) => a + n(f(r)), 0)
@@ -62,13 +62,14 @@ export function likelyDoubles(rows) {
 }
 
 /** ผลของเดือน (หรือปี) แบบเดียวกับหน้ากำไรขาดทุน · gross/net = null เมื่อยังไม่รู้ต้นทุนรถสักคัน */
-export function profitOf({ sales = [], jobs = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [] } = {}, ym) {
+export function profitOf({ sales = [], jobs = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [], shop = [] } = {}, ym) {
   const cars = sales.filter(s => s.delivered && String(s.date || '').startsWith(ym))
   const revenue = sum(cars, s => s.salePrice), cogs = sum(cars, saleCost), gap = cars.filter(s => !knowsCost(s)).length
   const spent = opexEntries(claims, petty, partners, bills, approvals, manual).filter(e => e.month.startsWith(ym)), opex = sum(spent, e => e.amt), by = {}
   for (const e of spent) by[e.label] = (by[e.label] || 0) + e.amt
-  const other = sum(otherIncome(manual, consign, used, commIncome(sales, policies)).filter(e => e.month.startsWith(ym)), e => e.amt)
+  const inc = otherIncome(manual, consign, used, commIncome(sales, policies), jobs, shop).filter(e => e.month.startsWith(ym))
+  const svc = sum(inc.filter(e => e.kind === 'service'), e => e.amt), other = sum(inc.filter(e => e.kind !== 'service'), e => e.amt), done = closedIn(jobs, ym)
   const wages = sum(payrollOpexEntries(payroll).filter(e => e.month.startsWith(ym)), e => e.amt)
   const blind = cars.length > 0 && gap >= cars.length
-  return { cars: cars.length, revenue, cogs, gap, blind, opex, opexBy: Object.entries(by).sort((a, b) => b[1] - a[1]), other, wages, service: serviceRevenue(closedIn(jobs, ym)), gross: blind ? null : revenue - cogs, net: blind ? null : revenue - cogs + other - opex - wages }
+  return { cars: cars.length, revenue, cogs, gap, blind, opex, opexBy: Object.entries(by).sort((a, b) => b[1] - a[1]), other, wages, service: serviceRevenue(done), svc, svcBlind: serviceSplit(done).blind, gross: blind ? null : revenue - cogs, net: blind ? null : revenue - cogs + other + svc - opex - wages }
 }

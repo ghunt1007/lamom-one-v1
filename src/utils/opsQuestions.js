@@ -2236,13 +2236,13 @@ export function moneyMonthAnswer({ sales = [], opex = [], other = [], today, pre
   const rev = rows.reduce((a, x) => a + (Number(x.salePrice) || 0), 0)
   const cogs = rows.reduce((a, x) => a + saleCost(x), 0)
   const gap = costGapText(rows), blind = rows.length > 0 && !rows.some(knowsCost) // ไม่รู้ต้นทุนสักคัน = ยังบอกกำไรไม่ได้ เหมือนหน้ากำไรขาดทุน
-  const extra = other.filter(e => e.month === ym).reduce((a, e) => a + e.amt, 0)
+  const inc = other.filter(e => e.month === ym), extra = inc.reduce((a, e) => a + e.amt, 0), svc = inc.filter(e => e.kind === 'service').reduce((a, e) => a + e.amt, 0)
   const gross = rev - cogs, net = gross + extra - exTotal
   if (!rev && !exTotal && !extra) return { n: 0, text: `📈 กำไร${label}: ยังไม่มียอดขายหรือค่าใช้จ่ายในระบบ` }
   return { n: rows.length, text: [`📈 กำไร${label} (ประมาณการจากระบบ)`,
     `💰 รายได้ ${thb(rev)} (${rows.length} คัน · นับแบบเดียวกับหน้า P&L) · ต้นทุนรถ ${blind ? 'ยังไม่กรอก' : thb(cogs)}`,
     blind ? '📊 กำไร: ยังบอกไม่ได้ ต้องกรอกต้นทุนรถก่อน' : `📊 กำไรขั้นต้น ${thb(gross)}${rev ? ` (${Math.round(gross / rev * 100)}%)` : ''}`,
-    extra ? `💰 รายได้อื่น ${thb(extra)}` : '',
+    svc ? `🔧 กำไรงานซ่อม ${thb(svc)}` : '', extra - svc ? `💰 รายได้อื่น ${thb(extra - svc)}` : '',
     exTotal ? `💸 ค่าใช้จ่าย${hasPay ? ' (เบิก + เงินเดือน)' : 'ที่เบิก'} ${thb(exTotal)}${blind ? '' : ` → กำไรสุทธิ ${thb(net)}`}` : `💸 ยังไม่มีค่าใช้จ่ายที่เบิกผ่านระบบ${blind ? '' : ' — กำไรสุทธิจึงยังเท่ากับกำไรขั้นต้น'}`,
     gap ? `ℹ️ ${gap}${hasPay ? '' : ' · ยังไม่รวมเงินเดือน'}` : (hasPay ? '' : 'ℹ️ ยังไม่รวมเงินเดือน')].filter(Boolean).join('\n') }
 }

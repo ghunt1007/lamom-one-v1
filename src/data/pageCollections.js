@@ -123,6 +123,7 @@ export const PAGE_COLLECTIONS = {
   "org_companies"
  ],
  "/crm/command": [
+  "accessory_sales",
   "appointments",
   "bookings",
   "cash_flow",
@@ -342,6 +343,7 @@ export const PAGE_COLLECTIONS = {
   "notes"
  ],
  "/finance/pl": [
+  "accessory_sales",
   "assets",
   "bank_transactions",
   "bookings",
@@ -449,6 +451,7 @@ export const PAGE_COLLECTIONS = {
   "loaner_loans"
  ],
  "/finance/cashflow": [
+  "accessory_sales",
   "bookings",
   "cash_flow",
   "cashier_payments",
@@ -602,6 +605,7 @@ export const PAGE_COLLECTIONS = {
   "vehicle_inspections"
  ],
  "/finance/budget": [
+  "accessory_sales",
   "bookings",
   "budget_planning",
   "cash_flow",

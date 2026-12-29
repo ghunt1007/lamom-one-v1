@@ -28,7 +28,7 @@ export default async function BudgetPlanningPage(container) {
   container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
   let failed = false
   const [doc, last, sb, d] = await Promise.all([read(year).catch(() => { failed = true; return null }), read(year - 1).catch(() => null), loadSalesBudget(year),
-    loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used', 'policies'])])
+    loadMoney(['sales', 'jobs', 'shop', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used', 'policies'])])
   if (container.__routerGen !== myGen) return
   docId = doc?.id || null; prev = last; missing = failed ? ['งบที่ตั้งไว้', ...d.missing] : d.missing
   rows = budgetRows(doc, sb.targets); act = budgetActuals(d, year)
@@ -82,7 +82,6 @@ export default async function BudgetPlanningPage(container) {
         </div>
         <div style="font-size:0.78rem;color:var(--text-muted);margin-top:12px;line-height:1.7">
           ${v.gap ? `ℹ️ ${v.gap} จาก ${v.cars} คันยังไม่กรอกต้นทุนรถ จึงยังไม่นับกำไรของคันนั้น <a href="/finance/pl">ใส่ต้นทุน</a><br>` : ''}
-          ${v.service > 0 ? `ℹ️ กำไรหน้านี้รวมรายได้งานซ่อม ${formatCurrency(v.service)} หน้ากำไรขาดทุนยังไม่รวม<br>` : ''}
           ${v.budgetNet && v.set ? `🎯 กำไรตามงบ ${formatCurrency(v.budgetNet)}` : ''}
         </div>
       </div>`
