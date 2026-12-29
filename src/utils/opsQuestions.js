@@ -12,6 +12,7 @@ import { knowsCost, costGapText } from './saleCost.js'
 import { DEBT_STATUS, debtDays, debtRows, openDebts, toChase } from './debtRows.js'
 import { isChatTopicsAsk } from './chatTopics.js'
 import { waitingRows, dayMoney } from './cashierFlow.js'
+import { depositPayments } from './depositRows.js'
 import { downRankAsk, downRankAnswer } from './downRank.js'
 import { giftSpendAsk } from './giftSpend.js'
 import { partsSum } from './partsFlow.js'
@@ -1945,8 +1946,8 @@ export function debtAnswer(raw, today, { invoices = [], runs = [], bills = [], p
 
 /** (v1.0.3286) รับเงินวันนี้/เมื่อวานเท่าไหร่ จากจุดรับเงิน */
 const PAY_LABEL = { cash: 'เงินสด', transfer: 'โอน', card: 'บัตร', cheque: 'เช็ค' }
-export function cashDayAnswer({ payments = [], txns = [] }, { day, label = 'วันนี้' }) {
-  const m = dayMoney({ payments, txns, day })
+export function cashDayAnswer({ payments = [], txns = [], deposits = [] }, { day, label = 'วันนี้' }) {
+  const m = dayMoney({ payments: [...payments, ...depositPayments(deposits)], txns, day })
   if (!m.rows.length) return { n: 0, text: `💵 ${label}ยังไม่มีเงินเข้าที่จุดรับเงิน` }
   return { n: m.rows.length, text: [`💵 ${label}รับเงิน ${thb(m.total)} จาก ${m.rows.length} รายการ`, ...Object.entries(m.by).map(([k, v]) => `• ${PAY_LABEL[k] || 'อื่นๆ'} ${thb(v)}`),
     ...m.rows.slice(0, 5).map(p => `– ${p.customer || 'ไม่ระบุชื่อ'} ${thb(p.amount)}${p.desc && p.desc !== '—' ? ` · ${p.desc}` : ''}`), ...(m.rows.length > 5 ? [`…และอีก ${m.rows.length - 5} รายการ`] : [])].join('\n') }

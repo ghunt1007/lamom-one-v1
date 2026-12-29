@@ -993,8 +993,8 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'cashday') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ยอดรับเงินดูได้เฉพาะผู้บริหาร/บัญชี' }
     else {
-      const [payments, txns] = await Promise.all([listDocs('cashier_payments', f, 'time', 'desc', 1000).catch(() => []), listDocs('payment_transactions', f, 'date', 'desc', 500).catch(() => [])])
-      res = oq.cashDayAnswer({ payments, txns }, { day: spec.prev ? oq.addDaysIso(today, -1) : today, label: spec.prev ? 'เมื่อวาน' : 'วันนี้' })
+      const [payments, txns, deposits] = await Promise.all([listDocs('cashier_payments', f, 'time', 'desc', 1000).catch(() => []), listDocs('payment_transactions', f, 'date', 'desc', 500).catch(() => []), listDocs('deposits', f, 'date', 'desc', 500).catch(() => [])])
+      res = oq.cashDayAnswer({ payments, txns, deposits }, { day: spec.prev ? oq.addDaysIso(today, -1) : today, label: spec.prev ? 'เมื่อวาน' : 'วันนี้' })
       // (v1.0.3320) สลิปที่โยนให้ AI อ่านวันนั้น บอกแยกไว้ ไม่บวกรวม (อาจเป็นก้อนเดียวกัน)
       const { ymdBangkok } = await import('./format.js'), slips = (await listDocs('ai_documents', [...f, ['category', '==', 'payment_slip']], 'createdAt', 'desc', 200).catch(() => [])).filter(d => !d.deleted && ymdBangkok(d.createdAt) === (spec.prev ? oq.addDaysIso(today, -1) : today)).length
       if (slips) res.text += `\n🧾 มีสลิปที่ให้ AI อ่านไว้ ${slips} ใบ ถ้ายังไม่ได้ลงจุดรับเงิน ยอดนี้ยังไม่รวม`

@@ -16,6 +16,7 @@ import { myName } from '../../utils/myName.js'
 import { printCashierReceipt, receiptNo } from '../../utils/cashierReceipt.js'
 import { loadDebts } from '../../utils/debtLoad.js'
 import { waitingRows, payWrites, dayMoney } from '../../utils/cashierFlow.js'
+import { depositPayments } from '../../utils/depositRows.js'
 import { cashOnHand, liveDrops, dropState } from '../../utils/cashDrop.js'
 import { isCarMoney } from '../../utils/moneyBook.js'
 import { billField, saveBill } from '../../utils/billPhoto.js'
@@ -37,10 +38,11 @@ export default async function CashierDeskPage(container) {
 
   async function load() {
     const f = companyScopeFilters(), g = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
-    ;[raw.payments, raw.txns, raw.bills, raw.invoices, raw.debts, raw.jobs, raw.receipts, raw.closes, raw.runs, raw.custom, raw.plans, raw.leases, raw.rents, raw.sales, raw.drops, raw.bank] = await Promise.all([
+    ;[raw.payments, raw.txns, raw.bills, raw.invoices, raw.debts, raw.jobs, raw.receipts, raw.closes, raw.runs, raw.custom, raw.plans, raw.leases, raw.rents, raw.sales, raw.drops, raw.bank, raw.deps] = await Promise.all([
       g('cashier_payments', 'time', 2000), g('payment_transactions', 'date', 500), g('cashier_pending_bills', 'createdAt', 500), g('invoices', 'date', 1000),
       loadDebts().catch(() => []), g('job_cards', 'createdAt', 500), g('auto_receipts', 'date', 500), g('cashier_shift_closes', 'closedAt', 200), g('billing_runs', 'createdAt', 500), g('custom_orders', 'createdAt', 500), g('installment_plans', 'nextDate', 500), listLive('leasing_contracts', [], 'startDate', 'desc', 300).catch(() => []), listLive('lease_rents', [], 'month', 'desc', 3000).catch(() => []), g('accessory_sales', 'createdAt', 500),
-      g('cash_deposits', 'savedAt', 500), listLive('bank_transactions', f, 'date', 'desc', 2000).catch(() => null)])
+      g('cash_deposits', 'savedAt', 500), listLive('bank_transactions', f, 'date', 'desc', 2000).catch(() => null), g('deposits', 'date', 500)])
+    raw.payments = raw.payments.concat(depositPayments(raw.deps))
     if (container.__routerGen === myGen) render()
   }
   // หลายบริษัทและไม่รู้ว่าของบริษัทไหน = ไม่ขึ้นบัญชี/QR ดีกว่าให้ลูกค้าโอนผิดบริษัท
@@ -79,7 +81,7 @@ export default async function CashierDeskPage(container) {
         <div class="card" style="padding:4px 14px">
           ${m.rows.map(p => `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border)">
             <div style="flex:1 1 180px;min-width:0"><div style="font-weight:600;overflow-wrap:anywhere">${escHtml(p.customer || 'ไม่ระบุชื่อ')}</div>
-              <div style="font-size:0.75rem;color:var(--text-muted);overflow-wrap:anywhere">${[p.old ? formatDate(p.time) : formatDateTime(p.time), methodBadge(p.method), p.desc !== '—' && escHtml(p.desc || ''), p.old && 'จากหน้ารับชำระเดิม'].filter(Boolean).join(' · ')}</div></div>
+              <div style="font-size:0.75rem;color:var(--text-muted);overflow-wrap:anywhere">${[p.old ? formatDate(p.time) : formatDateTime(p.time), methodBadge(p.method), p.desc !== '—' && escHtml(p.desc || ''), p.old && (p.page || 'จากหน้ารับชำระเดิม')].filter(Boolean).join(' · ')}</div></div>
             <b style="color:var(--success);white-space:nowrap">${formatCurrency(p.amount)}</b>
             <button class="btn btn-sm btn-ghost" data-rc="${escHtml(p.id)}">🧾 ใบเสร็จ</button>
           </div>`).join('') || '<div style="padding:18px 0;text-align:center;color:var(--text-muted);font-size:0.85rem">ยังไม่มีเงินเข้าในวันนี้</div>'}
