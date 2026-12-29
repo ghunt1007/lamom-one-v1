@@ -15,7 +15,7 @@ import { partsPlan } from '../../utils/partsPlan.js'
 import { waitRows, waitText, toOrder } from '../../utils/partsWait.js'
 import { normJobStatus } from '../../utils/jobStatus.js'
 import { myName } from '../../utils/myName.js'
-import { payables, hasBill, dueText, partsBill } from '../../utils/payables.js'
+import { payables, paidText, hasBill, dueText, partsBill } from '../../utils/payables.js'
 import { openBill, openPay, undoPay } from '../../utils/payForm.js'
 import { openCredit } from '../../utils/creditForm.js'
 import { isManagerRole } from '../../utils/managerRole.js'
@@ -120,7 +120,7 @@ export default async function PartsOrderPage(container) {
                 const isOverdue = ['ordered','partial'].includes(o.status) && o.expectedDate < today
                 return `<tr>
                   <td style="font-family:monospace;font-weight:700;font-size:0.82rem">${esc(poNo(o))}</td>
-                  <td style="font-size:0.85rem">${esc(o.supplier)}${hasBill(o) ? `<div style="font-size:0.75rem;color:var(--text-muted);overflow-wrap:anywhere">🧾 บิล ${esc(o.billNo)} ${formatCurrency(o.billAmount)}${o.paidCut || dueOf.get(o.id)?.cut ? ` หักใบลดหนี้ ${formatCurrency(o.paidCut || dueOf.get(o.id).cut)}` : ''} · ${o.paidDate ? `<span style="color:var(--success)">จ่ายแล้ว ${formatDate(o.paidDate)}</span>` : dueOf.has(o.id) ? `<b style="color:var(--${dueOf.get(o.id).days < 0 ? 'danger' : 'warning'})">${dueText(dueOf.get(o.id).days)}</b>` : ''}</div>` : ''}</td>
+                  <td style="font-size:0.85rem">${esc(o.supplier)}${hasBill(o) ? `<div style="font-size:0.75rem;color:var(--text-muted);overflow-wrap:anywhere">🧾 บิล ${esc(o.billNo)} ${formatCurrency(o.billAmount)}${o.paidCut || dueOf.get(o.id)?.cut ? ` หักใบลดหนี้ ${formatCurrency(o.paidCut || dueOf.get(o.id).cut)}` : ''} · ${o.paidDate ? `<span style="color:var(--success)">${esc(paidText(o, todayBangkok(), formatDate))}</span>` : dueOf.has(o.id) ? `<b style="color:var(--${dueOf.get(o.id).days < 0 ? 'danger' : 'warning'})">${dueText(dueOf.get(o.id).days)}</b>` : ''}</div>` : ''}</td>
                   <td style="font-size:0.82rem">${formatDate(o.createdDate)}</td>
                   <td>
                     <div style="font-size:0.82rem;color:${isOverdue?'var(--danger)':'inherit'}">${o.expectedDate ? formatDate(o.expectedDate) : '-'}</div>

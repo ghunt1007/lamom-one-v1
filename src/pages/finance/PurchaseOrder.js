@@ -16,7 +16,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { allOrders, vendorRows, vendorKey } from '../../utils/vendorBook.js'
-import { payables, hasBill, dueText } from '../../utils/payables.js'
+import { payables, paidText, hasBill, dueText } from '../../utils/payables.js'
 import { openBill, openPay, undoPay } from '../../utils/payForm.js'
 import { openCredit } from '../../utils/creditForm.js'
 import { myName } from '../../utils/myName.js'
@@ -136,7 +136,7 @@ export default async function PurchaseOrderPage(container) {
               <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px">
                 📅 กำหนดรับ ${formatDate(o.expectedDate)}
                 ${o.approvedBy ? ` · ✓ ${escHtml(o.approvedBy)}` : ''}
-                ${hasBill(o) ? `<div style="margin-top:3px;overflow-wrap:anywhere">🧾 บิล ${escHtml(o.billNo)} ${formatCurrency(o.billAmount)}${o.paidCut || dueOf.get(o.id)?.cut ? ` หักใบลดหนี้ ${formatCurrency(o.paidCut || dueOf.get(o.id).cut)}` : ''} · ${o.paidDate ? `<span style="color:var(--success)">จ่ายแล้ว ${formatDate(o.paidDate)}</span>` : dueOf.has(o.id) ? `<b style="color:var(--${dueOf.get(o.id).days < 0 ? 'danger' : dueOf.get(o.id).days <= 7 ? 'warning' : 'text-muted'})">${dueText(dueOf.get(o.id).days)}</b>` : ''}</div>` : ''}
+                ${hasBill(o) ? `<div style="margin-top:3px;overflow-wrap:anywhere">🧾 บิล ${escHtml(o.billNo)} ${formatCurrency(o.billAmount)}${o.paidCut || dueOf.get(o.id)?.cut ? ` หักใบลดหนี้ ${formatCurrency(o.paidCut || dueOf.get(o.id).cut)}` : ''} · ${o.paidDate ? `<span style="color:var(--success)">${escHtml(paidText(o, todayBangkok(), formatDate))}</span>` : dueOf.has(o.id) ? `<b style="color:var(--${dueOf.get(o.id).days < 0 ? 'danger' : dueOf.get(o.id).days <= 7 ? 'warning' : 'text-muted'})">${dueText(dueOf.get(o.id).days)}</b>` : ''}</div>` : ''}
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button class="btn btn-xs btn-secondary view-btn" data-id="${o.id}">รายละเอียด</button>

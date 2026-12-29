@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { billIssues, payables, dueFrom, partsBills } from './payables.js'
+import { paidText, billIssues, payables, dueFrom, partsBills } from './payables.js'
 import { vatRows, vatChecks } from './taxFigures.js'
 import { cashAhead } from './cashAhead.js'
 const T = '2026-12-29', po = o => ({ id: 'a', supplier: 'บริษัท ฟิล์มดี จำกัด', title: 'ฟิล์ม', amount: 10700, status: 'received', cat: 'supplies', requestDate: '2026-11-20T03:00:00Z', ...o })
@@ -36,5 +36,12 @@ describe('บิลใบสั่งอะไหล่ (v1.0.3337)', () => {
     expect(rows).toHaveLength(1); expect(rows[0]).toMatchObject({ _col: 'parts_orders', amount: 1000, cat: 'parts', requestDate: '2026-12-01' })
     expect(billIssues(rows[0], rows[0], rows)).toEqual([])
     expect(payables(rows, '2026-12-29')).toMatchObject({ sum: 1070, lateSum: 1070 })
+  })
+})
+
+describe('เช็คที่ออกให้ผู้ขาย', () => {
+  it('ข้อความตามวันที่บนเช็ค', () => {
+    const o = { paidDate: '2027-01-15', paidCheque: { no: '55' } }
+    expect(paidText(o, '2026-12-29')).toBe('เช็ค 55 เงินจะออก 2027-01-15'); expect(paidText(o, '2027-01-15')).toContain('ลงวันที่'); expect(paidText({ paidDate: '2026-12-01' }, '2026-12-29')).toBe('จ่ายแล้ว 2026-12-01')
   })
 })

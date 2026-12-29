@@ -24,3 +24,8 @@ describe('cashAhead', () => {
     expect([r.late, r.coming, r.left]).toEqual([5, 7, 0])
   })
 })
+
+it('เช็คล่วงหน้าที่ออกแล้วนับเป็นเงินที่จะออก', () => {
+  const m = [{ type: 'expense', date: '2027-01-10', amount: 5000, desc: 'ร้าน ก' }, { type: 'expense', date: '2026-12-29', amount: 9 }, { type: 'income', date: '2027-01-05', amount: 7 }]
+  expect(cashAhead({ manual: m }, { today: '2026-12-29' }).rows).toMatchObject([{ date: '2027-01-10', amt: 5000, label: 'ร้าน ก' }])
+})

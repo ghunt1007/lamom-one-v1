@@ -62,25 +62,35 @@ export async function markPaid(po, { date, cash = po.cat !== 'vehicle', acc = ''
 export async function openPay(po, { orders = [], reload } = {}) {
   const less = creditPlan(orders).of.get(po.id), net = Math.round((Number(po.billAmount) - (less?.sum || 0)) * 100) / 100
   const bad = billIssues(po, po, orders), parts = po.cat === 'parts', to = await payTo(po, orders)
-  openModal({
+  const { el } = openModal({
     title: '💸 จ่ายบิลผู้ขาย', size: 'sm', confirmText: 'บันทึกว่าจ่ายแล้ว',
     body: `<div style="font-size:0.88rem;overflow-wrap:anywhere"><b>${escHtml(po.supplier)}</b><br>บิล ${escHtml(po.billNo)} · ${escHtml(po.title)}<div style="font-size:1.5rem;font-weight:800;margin:8px 0">${formatCurrency(net)}</div>${less ? `<div style="margin:-4px 0 8px;color:var(--text-muted);font-size:0.82rem">ยอดบิล ${formatCurrency(po.billAmount)} หักใบลดหนี้ ${less.list.map(c => `${escHtml(c.no)} ${formatCurrency(c.amt)}`).join(' และ ')}</div>` : ''}
       ${bad.length ? `<div style="color:var(--warning);margin-bottom:10px">⚠️ ตรวจก่อนจ่าย${list(bad)}</div>` : '<div style="color:var(--success);margin-bottom:10px">✓ บิลตรงกับใบสั่งซื้อ และรับของแล้ว</div>'}
       ${accLine(to.v) ? `<div style="margin-bottom:10px">🏦 โอนเข้า <b>${escHtml(accLine(to.v))}</b></div>` : ''}
       ${to.note.length ? `<div style="color:var(--text-muted);margin-bottom:10px">ℹ️ ${to.note.map(escHtml).join(' · ')}</div>` : ''}
       ${to.stop.length ? `<div style="color:var(--danger);margin-bottom:8px">🛑 ตรวจบัญชีก่อนโอน${list(to.stop)}</div><label style="display:flex;gap:8px;align-items:flex-start;margin-bottom:12px"><input type="checkbox" id="pf-called" style="margin-top:3px"><span>โทรยืนยันกับผู้ขายที่เบอร์เดิม${to.v.phone ? ` ${escHtml(to.v.phone)}` : ''} แล้ว</span></label>` : ''}</div>
-      <div class="input-group"><label class="input-label" for="pf-date">วันที่จ่าย</label><input class="input" type="date" id="pf-date" value="${todayBangkok()}" max="${todayBangkok()}"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:12px"><div class="input-group" style="margin:0"><label class="input-label" for="pf-how">จ่ายด้วย</label><select class="input" id="pf-how"><option value="">โอนหรือเงินสด</option><option value="cheque">เช็ค</option></select></div>
+      <div class="input-group" id="pf-nobox" style="margin:0;display:none"><label class="input-label" for="pf-no">เลขที่เช็ค</label><input class="input" id="pf-no" inputmode="numeric"></div>
+      <div class="input-group" style="margin:0"><label class="input-label" for="pf-date" id="pf-dl">วันที่จ่าย</label><input class="input" type="date" id="pf-date" value="${todayBangkok()}" max="${todayBangkok()}"></div></div>
       ${po.cat === 'vehicle' ? '' : `<label style="display:flex;gap:8px;align-items:flex-start;font-size:0.85rem;margin-top:12px"><input type="checkbox" id="pf-cash" checked style="margin-top:3px"><span>ลงในกระแสเงินสดให้ด้วย<br><span style="font-size:0.75rem;color:var(--text-muted)">${parts ? 'เป็นค่าซื้ออะไหล่ ต้นทุนคิดตอนเบิกใช้' : 'นับเป็นค่าใช้จ่ายของเดือนที่จ่าย'} ถ้าเคยลงไว้ที่อื่นแล้วให้เอาติ๊กออก</span></span></label>`}`,
     async onConfirm() {
-      const date = document.getElementById('pf-date')?.value, cash = !!document.getElementById('pf-cash')?.checked, desc = `${po.supplier} บิล ${po.billNo} ${po.title}`.trim(), amount = net
-      if (to.stop.length && !document.getElementById('pf-called')?.checked) { showToast('❗ โทรยืนยันเลขบัญชีกับผู้ขายก่อน แล้วติ๊กช่องยืนยัน', 'error'); return false }
-      if (!date || date > todayBangkok()) { showToast('❗ ใส่วันที่จ่าย', 'error'); return false }
+      const date = document.getElementById('pf-date')?.value, cash = !!document.getElementById('pf-cash')?.checked, desc = `${po.supplier} บิล ${po.billNo} ${po.title}`.trim(), amount = net, cheque = document.getElementById('pf-how')?.value === 'cheque', no = document.getElementById('pf-no')?.value.trim()
+      if (cheque && !no) { showToast('❗ ใส่เลขที่เช็ค', 'error'); return false }
+      if (!cheque && to.stop.length && !document.getElementById('pf-called')?.checked) { showToast('❗ โทรยืนยันเลขบัญชีกับผู้ขายก่อน แล้วติ๊กช่องยืนยัน', 'error'); return false }
+      if (!date || !cheque && date > todayBangkok()) { showToast('❗ ใส่วันที่จ่าย', 'error'); return false }
       if (cash && !await okToSpend({ id: '', col: 'cash_flow', date, who: '', text: desc, amt: amount, cat: '' })) return false
       try {
-        await markPaid(po, { date, cash, orders, acc: last4(to.v?.payAccNo), extra: to.stop.length ? { paidAccOk: `${myName()} ยืนยันเลขบัญชีกับผู้ขายแล้ว` } : {} })
-        showToast('💸 บันทึกว่าจ่ายแล้ว', 'success'); await reload?.()
+        await markPaid(po, { date, cash, orders, acc: cheque ? '' : last4(to.v?.payAccNo), extra: cheque ? { paidCheque: { no, givenAt: todayBangkok() } } : to.stop.length ? { paidAccOk: `${myName()} ยืนยันเลขบัญชีกับผู้ขายแล้ว` } : {} })
+        showToast(cheque && date > todayBangkok() ? `💸 จดเช็คแล้ว เงินจะออก ${formatDate(date)}` : '💸 บันทึกว่าจ่ายแล้ว', 'success'); await reload?.()
       } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
     },
+  })
+  // (v1.0.3406) จ่ายด้วยเช็คล่วงหน้าได้ เงินออกตามวันที่บนเช็ค
+  const how = el.querySelector('#pf-how'), date = el.querySelector('#pf-date')
+  how.addEventListener('change', () => {
+    const c = how.value === 'cheque'
+    el.querySelector('#pf-nobox').style.display = c ? '' : 'none'; el.querySelector('#pf-dl').textContent = c ? 'วันที่บนเช็ค' : 'วันที่จ่าย'
+    if (c) date.removeAttribute('max'); else { date.max = todayBangkok(); if (date.value > date.max) date.value = date.max }
   })
 }
 
@@ -88,7 +98,7 @@ export async function openPay(po, { orders = [], reload } = {}) {
 export async function undoPay(po, reload) {
   if (!await confirmDialog({ title: 'ยกเลิกการจ่าย', message: `บิล ${escHtml(po.billNo)} จ่ายวันที่ ${formatDate(po.paidDate)} จะกลับเป็นค้างจ่าย${po.paidCashId ? ' และเอารายการในกระแสเงินสดออก' : ''}`, confirmText: 'กลับเป็นค้างจ่าย' })) return
   try {
-    await updateDocData(po._col || 'purchase_orders', po.id, { paidDate: '', paidBy: '', paidCashId: '', paidAcc: '', paidAccOk: '', paidCut: 0, paidCredits: [] })
+    await updateDocData(po._col || 'purchase_orders', po.id, { paidDate: '', paidBy: '', paidCashId: '', paidAcc: '', paidAccOk: '', paidCheque: null, paidCut: 0, paidCredits: [] })
     if (po.paidCashId) await softDelete('cash_flow', po.paidCashId)
     showToast('กลับเป็นค้างจ่ายแล้ว', 'success'); await reload?.()
   } catch { showToast('บันทึกไม่สำเร็จ', 'error'); await reload?.() }
