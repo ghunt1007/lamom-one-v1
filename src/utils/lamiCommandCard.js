@@ -1041,7 +1041,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = oq.wdCompAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today })
   } else if (spec.kind === 'floorplan') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🏦 ข้อมูล floor plan ดูได้เฉพาะผู้บริหาร/บัญชี' }
-    else res = oq.floorPlanAnswer(await listDocs('floor_plan', f, 'drawDate', 'desc', 300).catch(() => []), { today })
+    else res = oq.floorPlanAnswer(await listDocs('floor_plan', f, 'drawDate', 'desc', 2000).catch(() => []), { today, bookings: await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []) })
   } else if (spec.kind === 'latemonth') {
     const whole = !!(vis.unrestricted || vis.companyOnly)
     if (!whole && !vis.hasSubordinates) res = { n: 0, locked: true, text: '🕘 ข้อมูลลงเวลาของพนักงานดูได้เฉพาะหัวหน้าทีมและผู้จัดการ — ดูของตัวเองได้ที่หน้า "ลงเวลา"' }

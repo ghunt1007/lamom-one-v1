@@ -4,7 +4,7 @@
  */
 import { isFinanceRole } from '../../utils/managerRole.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
-import { openModal } from '../../utils/modal.js'
+import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, setDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -13,20 +13,15 @@ import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { carOf } from '../../utils/carLabel.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
+import { listAllDocs, softDelete } from '../../core/db.js'
+import { toMoney } from '../../utils/money.js'
+import { myName } from '../../utils/myName.js'
+import { okToSpend } from '../../utils/moneyGuard.js'
+import { splitFloorPlanDocs, floorRate, floorDays, floorInterest, floorIssues, bankDiff, totalAt, soldText } from '../../utils/floorPlan.js'
 
-// (v1.0.951) เดิมวงเงิน ฿50 ล้าน @ 6.5% เป็นตัวเลขตายตัวในโค้ด (ไม่ใช่วงเงินจริงของบริษัท) ตอนนี้ตั้งเองได้
-// เก็บใน floor_plan/settings-<companyId> (kind:'settings', drawDate '9999-12-31' ให้ติดอันดับแรกของ query เสมอ)
-// ยังไม่ตั้ง = วงเงิน 0 (ไม่จำกัดตอนเบิก) ดอกเบี้ยเริ่มต้น 6.5%
-let FP_RATE = null // % ต่อปี · ยังไม่ตั้ง = ไม่คิดดอกเบี้ย (v1.0.3270 เดิมใส่ 6.5 ให้เอง)
+// วงเงิน ดอกเบี้ย และเงื่อนไขเก็บใน floor_plan/settings-<companyId> (kind:'settings', drawDate '9999-12-31' ให้อยู่แถวแรกของ query เสมอ)
+// ยังไม่ตั้งวงเงิน = ไม่จำกัดตอนเบิก · ยังไม่ตั้งดอกเบี้ย = ไม่คิดให้ (v1.0.3270)
 let CREDIT_LINE = 0
-export const floorRate = cfg => cfg && cfg.rate !== '' && cfg.rate != null && Number(cfg.rate) >= 0 ? Number(cfg.rate) : null
-export function splitFloorPlanDocs(docs) {
-  const cfg = docs.find(d => d.kind === 'settings') || null
-  return { cfg, units: docs.filter(d => d.kind !== 'settings') }
-}
-
-function daysHeld(u) { return Math.round((new Date() - new Date(u.drawDate)) / 86400000) }
-function interestAccrued(u) { return Math.round(u.principal * (FP_RATE / 100) * daysHeld(u) / 365) }
 
 const DRAW_FORM = {
   icon: '🏦', editText: 'แก้รายการเบิกวงเงิน', col: 'floor_plan', nameOf: r => r.model,
@@ -45,21 +40,56 @@ export default async function FloorPlanFinancePage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
-  let units = []
+  let units = [], bookings = [], noBookings = false
   let cfg = null
   let loading = true
 
   async function loadData() {
     loading = true
     let docs = []
-    try { docs = await listDocs('floor_plan', companyScopeFilters(), 'drawDate', 'desc', 200) } catch (e) { docs = [] }
+    await Promise.all([
+      listDocs('floor_plan', companyScopeFilters(), 'drawDate', 'desc', 2000).then(r => { docs = r }).catch(() => {}),
+      listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc').then(r => { bookings = r; noBookings = false }).catch(() => { noBookings = true }),
+    ])
     const split = splitFloorPlanDocs(docs)
     units = split.units
     cfg = split.cfg
     CREDIT_LINE = Number(cfg?.creditLine) || 0
-    FP_RATE = floorRate(cfg)
     loading = false
     if (container.__routerGen === myGen) renderPage()
+  }
+
+  async function saveCfg(patch, ok) {
+    const companyId = myEffectiveCompanyId(), keep = Object.fromEntries(['creditLine', 'rate', 'freeDays', 'payDays', 'bankBal', 'bankDate'].filter(k => cfg?.[k] != null).map(k => [k, cfg[k]]))
+    try { await setDocData('floor_plan', cfg?.id || `settings-${companyId || 'none'}`, { ...keep, kind: 'settings', status: 'settings', drawDate: '9999-12-31', ...patch, companyId: cfg?.companyId ?? companyId }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+    showToast(ok, 'success'); await loadData()
+  }
+
+  // (v1.0.3367) เก็บวันที่ปิดและดอกเบี้ยที่จ่ายจริง ดอกเบี้ยลงเป็นรายจ่ายของร้านให้ด้วย
+  function askPayoff(u, sold) {
+    const today = todayBangkok(), guess = d => { const v = floorInterest(u, cfg, d); return v == null ? '' : Math.round(v * 100) / 100 }
+    openModal({
+      title: '💵 ปิดยอด: ' + escHtml(u.model), size: 'sm', confirmText: '💵 ปิดยอด',
+      body: `<div style="font-size:0.88rem;margin-bottom:10px">เงินต้น <b>${formatCurrency(u.principal)}</b> · เบิก ${formatDate(u.drawDate)}</div>
+        <div style="display:grid;gap:10px"><div class="input-group"><label class="input-label" for="po-date">วันที่ปิดยอด</label><input class="input" type="date" id="po-date" min="${u.drawDate}" max="${today}" value="${today}"></div>
+        <div class="input-group"><label class="input-label" for="po-int">ดอกเบี้ยที่จ่ายจริง (บาท)</label><input class="input" type="number" inputmode="decimal" step="any" min="0" id="po-int" value="${guess(today)}"><div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">${floorRate(cfg) == null ? 'ยังไม่ได้ตั้งดอกเบี้ย ใส่ตามใบแจ้งของแบงก์' : 'ระบบคิดให้ แก้ให้ตรงกับใบแจ้งของแบงก์ได้'}</div></div>
+        <label style="display:flex;gap:8px;align-items:flex-start;font-size:0.85rem"><input type="checkbox" id="po-cash" checked style="margin-top:3px"><span>ลงดอกเบี้ยเป็นรายจ่ายของร้านให้ด้วย</span></label></div>`,
+      async onConfirm() {
+        const date = document.getElementById('po-date').value, raw = document.getElementById('po-int').value.trim(), interest = raw === '' ? 0 : toMoney(raw), desc = `ดอกเบี้ยสินเชื่อสต็อก ${u.model} ${String(u.vin || '').slice(-6)}`.trim()
+        if (!date || date > today || date < String(u.drawDate).slice(0, 10)) { showToast('❗ ตรวจวันที่ปิดยอด', 'error'); return false }
+        if (!(interest >= 0)) { showToast('❗ ใส่ดอกเบี้ยให้ถูกต้อง', 'error'); return false }
+        const cash = interest > 0 && document.getElementById('po-cash').checked
+        if (cash && !await okToSpend({ id: '', col: 'cash_flow', date, who: '', text: desc, amt: interest, cat: '' })) return false
+        try {
+          const cashId = cash ? await createDoc('cash_flow', { type: 'expense', cat: 'other_exp', date, desc, amount: interest, floorPlanId: u.id, companyId: myEffectiveCompanyId() }) : ''
+          try { await updateDocData('floor_plan', u.id, { status: 'paid', sold: !!sold, paidDate: date, interestPaid: interest, paidBy: myName(), paidCashId: cashId || '' }) } catch (e) { if (cashId) await softDelete('cash_flow', cashId).catch(() => {}); throw e }
+          showToast('✅ ปิดยอดแล้ว วงเงินคืนกลับ', 'success'); await loadData()
+        } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+      },
+    })
+    let mine = false
+    document.getElementById('po-int').addEventListener('input', () => { mine = true })
+    document.getElementById('po-date').addEventListener('change', e => { if (!mine && e.target.value) document.getElementById('po-int').value = guess(e.target.value) })
   }
 
   function renderPage() {
@@ -72,13 +102,26 @@ export default async function FloorPlanFinancePage(container) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return
     }
-    const active = units.filter(u => u.status === 'active')
-    const outstanding = active.reduce((a, u) => a + u.principal, 0)
-    const totalInterest = active.reduce((a, u) => a + interestAccrued(u), 0)
+    const today = todayBangkok(), rate = floorRate(cfg), free = Number(cfg?.freeDays) || 0
+    const { active, soldOpen, twice, total: outstanding } = floorIssues(units, cfg, bookings, today), due = u => floorInterest(u, cfg, today)
+    const totalInterest = active.reduce((a, u) => a + due(u), 0), dailyInterest = active.reduce((a, u) => a + (floorDays(u, today) >= free ? u.principal * rate / 100 / 365 : 0), 0)
     const available = CREDIT_LINE ? CREDIT_LINE - outstanding : Infinity
     const utilization = CREDIT_LINE ? Math.round(outstanding / CREDIT_LINE * 100) : 0
-    const aging = active.filter(u => daysHeld(u) > 120)
-    const dailyInterest = Math.round(active.reduce((a, u) => a + u.principal * (FP_RATE/100) / 365, 0))
+    const aging = active.filter(u => floorDays(u, today) > 120), diff = bankDiff(cfg, totalAt(units, cfg?.bankDate || today)), soldBy = new Map(soldOpen.map(x => [x.u.id, x]))
+    const paid = units.filter(u => u.status !== 'active').sort((a, b) => String(b.paidDate || b.drawDate).localeCompare(String(a.paidDate || a.drawDate)))
+    const note = (tone, html) => `<div class="card" style="padding:12px 14px;margin-bottom:12px;font-size:0.85rem;line-height:1.7;overflow-wrap:anywhere;--tone:var(--${tone})">${html}</div>`
+    const money = v => formatCurrency(Math.round(v))
+    const card = u => {
+      const on = u.status === 'active', days = floorDays(u, on ? today : u.paidDate || today), x = soldBy.get(u.id), left = free - days
+      return `<div class="card" style="padding:13px 14px;--tone:var(--${x ? (x.late ? 'danger' : 'warning') : on && days > 120 ? 'danger' : 'border'})">
+        <div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start"><div style="min-width:0;overflow-wrap:anywhere"><b>${escHtml(u.model)}</b><div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px">${u.vin ? `${escHtml(u.vin)}<br>` : ''}เบิก ${formatDate(u.drawDate)}${on || u.paidDate ? ` · ${days} วัน` : ''}</div></div>
+          <div style="text-align:right;flex:none"><b>${formatCurrency(u.principal)}</b>${on && rate != null ? `<div style="font-size:0.75rem;color:var(--${left > 0 ? 'success' : 'danger'})">${left > 0 ? `ปลอดดอกเบี้ยอีก ${left} วัน` : `ดอกเบี้ย ${money(due(u))}`}</div>` : ''}${!on && u.interestPaid != null ? `<div style="font-size:0.75rem;color:var(--text-muted)">ดอกเบี้ย ${formatCurrency(u.interestPaid)}</div>` : ''}</div></div>
+        ${x ? `<div style="font-size:0.8rem;font-weight:600;margin-top:8px;color:var(--${x.late ? 'danger' : 'warning'})">🚗 ${soldText(x)}${x.who ? ` (${escHtml(x.who)})` : ''}</div>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${on ? `<button class="btn btn-sm ${x ? 'btn-primary' : 'btn-secondary'} payoff-btn" data-id="${escHtml(u.id)}">💵 ปิดยอด</button>${editBtn(u.id)}`
+          : `<span class="badge badge-success">✅ ปิดแล้ว${u.paidDate ? ` ${formatDate(u.paidDate)}` : ''}</span><button class="btn btn-xs btn-ghost unpay-btn" data-id="${escHtml(u.id)}">ยกเลิกการปิด</button>`}</div>
+      </div>`
+    }
+    const cards = l => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:10px">${l.map(card).join('')}</div>`
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -86,20 +129,21 @@ export default async function FloorPlanFinancePage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🏦 สินเชื่อสต็อก</div>
-            <div class="page-subtitle">สินเชื่อสต็อกรถ — ${CREDIT_LINE ? `วงเงิน ${formatCurrency(CREDIT_LINE)}` : 'ยังไม่ได้ตั้งวงเงิน'} · ${FP_RATE == null ? 'ยังไม่ได้ตั้งดอกเบี้ย' : `ดอกเบี้ย ${FP_RATE}% ต่อปี`}</div>
+            <div class="page-subtitle">${CREDIT_LINE ? `วงเงิน ${formatCurrency(CREDIT_LINE)}` : 'ยังไม่ได้ตั้งวงเงิน'} · ${rate == null ? 'ยังไม่ได้ตั้งดอกเบี้ย' : `ดอกเบี้ย ${rate}% ต่อปี${free ? ` ปลอด ${free} วันแรก` : ''}`}</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="fp-cfg-btn">⚙️ ตั้งวงเงิน/ดอกเบี้ย</button>
+            <button class="btn btn-secondary" id="fp-bank-btn">🏦 เทียบยอดกับแบงก์</button>
             <button class="btn btn-primary" id="draw-btn">+ เบิกวงเงิน (รถเข้าใหม่)</button>
           </div>
         </div>
         </section>
 
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+        <div class="kpi-grid" style="margin-bottom:16px">
           ${kpi('💰 ยอดเบิกคงค้าง', formatCurrency(outstanding), 'warning')}
           ${kpi('📊 ใช้วงเงิน', CREDIT_LINE ? utilization + '%' : '—', utilization >= 80 ? 'danger' : utilization >= 60 ? 'warning' : 'success')}
-          ${kpi('💸 ดอกเบี้ยสะสม', FP_RATE == null ? '-' : formatCurrency(totalInterest), 'danger')}
-          ${kpi('🔥 ดอกเบี้ย/วัน', FP_RATE == null ? '-' : formatCurrency(dailyInterest), 'secondary')}
+          ${kpi('💸 ดอกเบี้ยสะสม', rate == null ? '-' : money(totalInterest), 'danger')}
+          ${kpi('🔥 ดอกเบี้ย/วัน', rate == null ? '-' : money(dailyInterest), 'secondary')}
         </div>
 
         <!-- Credit line bar -->
@@ -113,74 +157,39 @@ export default async function FloorPlanFinancePage(container) {
           </div>
         </div>` : ''}
 
-        ${aging.length > 0 ? `
-          <div style="padding:10px 14px;background:var(--danger)11;border:1px solid var(--danger)33;border-radius:var(--radius);margin-bottom:12px;font-size:0.78rem">
-            🔥 <strong>รถค้างเกิน 120 วัน (ดอกเบี้ยกินกำไร):</strong> ${aging.map(u => `${escHtml(u.model)} (${daysHeld(u)} วัน${FP_RATE == null ? '' : ` ดอกเบี้ยแล้ว ${formatCurrency(interestAccrued(u))}`})`).join(' · ')} — เร่งขาย/ลดราคา!
-          </div>
-        ` : ''}
+        ${noBookings ? note('warning', '⚠️ อ่านใบจองไม่ได้ จึงยังบอกไม่ได้ว่าคันไหนขายแล้ว') : ''}
+        ${soldOpen.length ? note(soldOpen[0].late ? 'danger' : 'warning', `<b>🚗 ขายแล้วแต่ยังไม่ปิดยอด ${soldOpen.length} คัน ${formatCurrency(soldOpen.reduce((a, x) => a + x.u.principal, 0))}</b><br>ดอกเบี้ยยังเดินทุกวันจนกว่าจะปิดยอดกับแบงก์`) : ''}
+        ${twice.length ? note('warning', `⚠️ เลขตัวถังเดียวกันเบิกไว้ซ้ำ: ${twice.map(l => escHtml(l[0].vin)).join(', ')}`) : ''}
+        ${diff == null ? '' : note(diff ? 'warning' : 'success', diff ? `⚠️ ณ ${formatDate(cfg.bankDate)} ยอดในระบบ${diff > 0 ? 'มากกว่า' : 'น้อยกว่า'}แบงก์ ${formatCurrency(Math.abs(diff))} <span style="color:var(--text-muted)">(แบงก์ ${formatCurrency(cfg.bankBal)})</span><br>${diff > 0 ? 'อาจมีคันที่ปิดยอดแล้วแต่ยังไม่ได้กดในระบบ' : 'อาจมีคันที่เบิกแล้วแต่ยังไม่ได้ลงในระบบ'}` : `✅ ยอดตรงกับแบงก์ ณ ${formatDate(cfg.bankDate)}`)}
+        ${aging.length ? note('danger', `🔥 <b>ค้างเกิน 120 วัน ${aging.length} คัน</b><br>${aging.map(u => `${escHtml(u.model)} ${floorDays(u, today)} วัน${rate == null ? '' : ` ดอกเบี้ย ${money(due(u))}`}`).join('<br>')}`) : ''}
 
-        <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse">
-            <thead>
-              <tr style="border-bottom:1px solid var(--border);font-size:0.72rem;color:var(--text-muted)">
-                <th style="padding:8px 14px;text-align:left">รถ</th>
-                <th style="padding:8px 10px;text-align:right">เงินต้น</th>
-                <th style="padding:8px 10px;text-align:right">ถือมา (วัน)</th>
-                <th style="padding:8px 10px;text-align:right">ดอกเบี้ยสะสม</th>
-                <th style="padding:8px 10px;text-align:right">ดอก/วัน</th>
-                <th style="padding:8px 14px"></th>
-              </tr>
-            </thead>
-            <tbody>
-              ${units.map(u => {
-                const days = daysHeld(u)
-                const interest = interestAccrued(u)
-                const perDay = Math.round(u.principal * (FP_RATE/100) / 365)
-                const isAging = days > 120 && u.status === 'active'
-                return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem${u.status==='paid'?';opacity:0.5':''}${isAging?';background:var(--danger)08':''}">
-                  <td style="padding:8px 14px">
-                    <div style="font-weight:600">${escHtml(u.model)}</div>
-                    <div style="font-size:0.65rem;color:var(--text-muted)">${u.vin ? `VIN ${escHtml(u.vin)} · ` : ''}เบิก ${formatDate(u.drawDate)}</div>
-                  </td>
-                  <td style="padding:8px 10px;text-align:right">${formatCurrency(u.principal)}</td>
-                  <td style="padding:8px 10px;text-align:right;font-weight:700;color:var(--${days>120?'danger':days>90?'warning':'text-muted'})">${days}${isAging?' 🔥':''}</td>
-                  <td style="padding:8px 10px;text-align:right;color:var(--danger)">${u.status==='active' && FP_RATE != null ? formatCurrency(interest) : '—'}</td>
-                  <td style="padding:8px 10px;text-align:right;font-size:0.72rem;color:var(--text-muted)">${u.status==='active' && FP_RATE != null ? formatCurrency(perDay) : '—'}</td>
-                  <td style="padding:8px 14px;text-align:right">
-                    ${u.status === 'active' ? `<button class="btn btn-xs btn-success payoff-btn" data-id="${u.id}">💵 ขายแล้ว — ปิดยอด</button>` : '<span class="badge badge-success" style="font-size:0.6rem">✅ ปิดแล้ว</span>'}
-                    ${u.status === 'active' ? editBtn(u.id) : ''}
-                  </td>
-                </tr>`
-              }).join('')}
-              ${!units.length ? `<tr><td colspan="6" class="tbl-empty" style="text-align:center;padding:28px;color:var(--text-muted)">ยังไม่มีรถที่เบิกวงเงิน — กด "+ เบิกวงเงิน" ตอนรถเข้าสต็อก</td></tr>` : ''}
-            </tbody>
-          </table>
-        </div>
-        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 ขายรถแล้วรีบปิดยอดตามกำหนดของไฟแนนซ์ — ดอกเบี้ยคิดรายวันจนกว่าจะปิด</p>
+        ${active.length ? cards([...soldOpen.map(x => x.u), ...active.filter(u => !soldBy.has(u.id)).sort((a, b) => String(a.drawDate).localeCompare(String(b.drawDate)))]) : '<div class="empty-state" style="padding:28px"><div class="empty-icon">🏦</div><div class="empty-title">ไม่มีรถที่ติดยอดอยู่</div><div class="empty-desc">รถเข้าสต็อกแล้วกด “+ เบิกวงเงิน”</div></div>'}
+        ${paid.length ? `<details style="margin-top:16px"><summary style="cursor:pointer;font-weight:700;margin-bottom:10px">✅ ปิดยอดแล้ว (${paid.length})</summary>${cards(paid.slice(0, 100))}</details>` : ''}
       </div>
     `
 
     bindEdit(container, DRAW_FORM, units, loadData)
-    container.querySelectorAll('.payoff-btn').forEach(b => b.addEventListener('click', () => {
+    container.querySelectorAll('.payoff-btn').forEach(b => b.addEventListener('click', () => { const u = units.find(x => x.id === b.dataset.id); if (u) askPayoff(u, soldBy.get(u.id)) }))
+    container.querySelectorAll('.unpay-btn').forEach(b => b.addEventListener('click', async () => {
       const u = units.find(x => x.id === b.dataset.id)
-      if (u) openModal({
-        title: '💵 ปิดยอด Floor Plan',
-        size: 'sm',
-        body: `<div style="font-size:0.82rem;line-height:1.8">
-          <div style="display:flex;justify-content:space-between"><span>${escHtml(u.model)}</span></div>
-          <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">เงินต้น</span><strong>${formatCurrency(u.principal)}</strong></div>
-          <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">ดอกเบี้ย ${daysHeld(u)} วัน</span><strong style="color:var(--danger)">${formatCurrency(interestAccrued(u))}</strong></div>
-          <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border);padding-top:6px;margin-top:6px"><span>ยอดปิดรวม</span><strong style="color:var(--primary)">${formatCurrency(u.principal + interestAccrued(u))}</strong></div>
-        </div>`,
-        confirmText: '💵 โอนปิดยอด',
-        async onConfirm() {
-          try {
-            await updateDocData('floor_plan', u.id, { status: 'paid', sold: true })
-            showToast(`✅ ปิดยอด ${formatCurrency(u.principal + interestAccrued(u))} แล้ว — วงเงินคืนกลับ`, 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
-      })
+      if (!u || !await confirmDialog({ title: 'ยกเลิกการปิดยอด', message: `${escHtml(u.model)} จะกลับไปติดยอด${u.paidCashId ? ' และเอารายการดอกเบี้ยในกระแสเงินสดออก' : ''}`, confirmText: 'ยกเลิกการปิด' })) return
+      try {
+        await updateDocData('floor_plan', u.id, { status: 'active', sold: false, paidDate: '', interestPaid: null, paidBy: '', paidCashId: '' })
+        if (u.paidCashId) await softDelete('cash_flow', u.paidCashId)
+        showToast('กลับไปติดยอดแล้ว', 'success')
+      } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+      await loadData()
+    }))
+    document.getElementById('fp-bank-btn')?.addEventListener('click', () => openModal({
+      title: '🏦 เทียบยอดกับแบงก์', size: 'sm', confirmText: '💾 เทียบยอด',
+      body: `<div style="font-size:0.85rem;margin-bottom:10px">เงินต้นในระบบตอนนี้ <b>${formatCurrency(outstanding)}</b> จาก ${active.length} คัน</div>
+        <div class="input-group"><label class="input-label" for="fp-bank-bal">เงินต้นคงเหลือตามใบแจ้งยอดของแบงก์ (บาท)</label><input class="input" type="number" inputmode="decimal" step="any" min="0" id="fp-bank-bal" value=""></div>
+        <div class="input-group" style="margin-top:10px"><label class="input-label" for="fp-bank-date">ยอด ณ วันที่</label><input class="input" type="date" id="fp-bank-date" max="${today}" value="${today}"></div>`,
+      async onConfirm() {
+        const raw = document.getElementById('fp-bank-bal').value.trim(), bal = toMoney(raw), at = document.getElementById('fp-bank-date').value
+        if (raw === '' || !(bal >= 0) || !at || at > today) { showToast('❗ ใส่ยอดและวันที่จากใบแจ้งยอด', 'error'); return false }
+        return saveCfg({ bankBal: bal, bankDate: at }, bankDiff({ bankBal: bal }, totalAt(units, at)) ? 'ยอดยังไม่ตรง ดูรายละเอียดบนหน้านี้' : '✅ ยอดตรงกัน')
+      },
     }))
     document.getElementById('fp-cfg-btn')?.addEventListener('click', () => {
       openModal({
@@ -188,19 +197,17 @@ export default async function FloorPlanFinancePage(container) {
         size: 'sm',
         body: `<div style="display:grid;gap:10px">
           <div class="input-group"><label class="input-label">วงเงินรวม (บาท)</label><input class="input" type="number" inputmode="numeric" id="fp-cfg-line" value="${CREDIT_LINE || ''}" placeholder="เช่น 50000000"></div>
-          <div class="input-group"><label class="input-label">ดอกเบี้ย (% ต่อปี)</label><input class="input" type="number" inputmode="decimal" step="0.01" id="fp-cfg-rate" value="${FP_RATE ?? ''}" placeholder="ดูจากสัญญากับแบงก์"></div>
+          <div class="input-group"><label class="input-label" for="fp-cfg-rate">ดอกเบี้ย (% ต่อปี)</label><input class="input" type="number" inputmode="decimal" step="0.01" id="fp-cfg-rate" value="${rate ?? ''}" placeholder="ดูจากสัญญากับแบงก์"></div>
+          <div class="input-group"><label class="input-label" for="fp-cfg-free">ปลอดดอกเบี้ยกี่วันแรก (ถ้ามี)</label><input class="input" type="number" inputmode="numeric" min="0" id="fp-cfg-free" value="${cfg?.freeDays || ''}"></div>
+          <div class="input-group"><label class="input-label" for="fp-cfg-pay">ขายแล้วต้องปิดยอดภายในกี่วัน</label><input class="input" type="number" inputmode="numeric" min="0" id="fp-cfg-pay" value="${cfg?.payDays ?? ''}" placeholder="ดูจากสัญญา"></div>
         </div>`,
         confirmText: '💾 บันทึก',
         async onConfirm() {
           const creditLine = parseInt(document.getElementById('fp-cfg-line')?.value) || 0
           const rate = parseFloat(document.getElementById('fp-cfg-rate')?.value)
           if (!(rate >= 0 && rate < 50)) { showToast('❗ ดอกเบี้ยไม่ถูกต้อง', 'error'); return false }
-          const companyId = myEffectiveCompanyId()
-          try {
-            await setDocData('floor_plan', cfg?.id || `settings-${companyId || 'none'}`, { kind: 'settings', status: 'settings', drawDate: '9999-12-31', creditLine, rate, companyId: cfg?.companyId ?? companyId })
-            showToast('✅ บันทึกวงเงินแล้ว', 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+          const free = document.getElementById('fp-cfg-free').value, pay = document.getElementById('fp-cfg-pay').value
+          return saveCfg({ creditLine, rate, freeDays: Math.max(0, parseInt(free) || 0), payDays: pay === '' ? null : Math.max(0, parseInt(pay) || 0) }, '✅ บันทึกแล้ว')
         }
       })
     })
@@ -230,6 +237,7 @@ export default async function FloorPlanFinancePage(container) {
           const vehicle = stockVehicles.find(v => v.id === vehicleId)
           const amount = parseInt(document.getElementById('fp-amount')?.value) || 0
           if (!vehicle) { document.getElementById('fp-vehicle-e').textContent = 'กรุณาเลือกรถจากสต็อก'; return false }
+          if (active.some(u => u.vehicleId === vehicle.id || (vehicle.vin && u.vin === vehicle.vin))) { showToast('❗ รถคันนี้เบิกวงเงินไว้แล้ว', 'error'); return false }
           if (amount <= 0) { showToast('❗ กรอกข้อมูลให้ครบ', 'error'); return false }
           if (amount > available) { showToast('❗ เกินวงเงินคงเหลือ', 'error'); return false }
           try {

@@ -7,7 +7,7 @@ import { shopRegFee } from './regFee.js'
 import { normTiers } from './referralTiers.js'
 import { hoursReady, normHours } from './workHours.js'
 import { normClub } from './club.js'
-import { floorRate, splitFloorPlanDocs } from '../pages/dms/FloorPlanFinance.js'
+import { floorRate, splitFloorPlanDocs } from './floorPlan.js'
 
 /** @returns {Promise<Record<string, boolean|null>>} true ตั้งแล้ว · false ยัง · null อ่านไม่ได้ */
 export async function loadShopSetup() {

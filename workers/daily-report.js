@@ -68,6 +68,7 @@ import { probationList, probationLine } from '../src/utils/probation.js'
 import { contractsDue, contractDueText } from '../src/utils/contractDue.js'
 import { isFormerSeller } from '../src/utils/formerStaff.js'
 import { payrollDue, payDueText } from '../src/utils/payDue.js'
+import { floorMorningLine } from '../src/utils/floorPlan.js'
 import { debtMorningLine } from '../src/utils/debtRows.js'
 import { staffDocsLine } from '../src/utils/staffDocsDue.js'
 import { isTaxDueAsk, taxDueText, isAnnualLeftAsk, annualLeftText, isHrDueAsk, hrDueText } from '../src/utils/hrAsk.js'
@@ -4197,7 +4198,10 @@ async function buildMorningData(env, accessToken) {
     const [po, parts] = await Promise.all([runQuery(env, accessToken, 'purchase_orders', null, null, 2000, cols), runQuery(env, accessToken, 'parts_orders', null, null, 2000, [...cols, 'createdDate', 'total', 'poNo']).catch(() => [])])
     billLine = billsMorningLine([...po, ...partsBills(parts)], today)
   } catch {}
-  const data = { debtLine, billLine, ssoReg, probation, payDue, staffDocLine, contractLine, teamDayLine, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
+  // (v1.0.3367) รถที่ขายแล้วแต่ยังไม่ปิดยอดกับแบงก์
+  let floorLine = ''
+  try { floorLine = floorMorningLine(await runQuery(env, accessToken, 'floor_plan', null, null, 2000, ['kind', 'status', 'model', 'vin', 'principal', 'payDays', 'deleted']), bookings, today) } catch {}
+  const data = { debtLine, billLine, floorLine, ssoReg, probation, payDue, staffDocLine, contractLine, teamDayLine, complianceDone, holidays, insPolicies, bookings, customers, followups, testDrives, programs, events, appointments, serviceAppts, lineThreads, pdis, complaints, leaves, vehicles, transit, orders, doneJobs, dueReminders, ccLogs, quotes, discNegs, finApps, tradeIns, rivalDocs }
   // (v1.0.1787) 📥 รออนุมัติ (ส่วนลด/ลา/OT/เบิกเงิน …) — บรรทัดเดียวในข้อความเจ้าของ
   try {
     const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, ['status', 'deleted', 'createdAt', 'date', 'submitDate', 'time']).catch(() => [])))
@@ -4644,7 +4648,7 @@ export function financeQueueLine(bookings = [], today) {
 export function buildMorningReminder(data, opts) {
   const { today } = opts
   const sections = buildMorningSections(data, opts).map(s => s.text)
-  const finLine = [financeQueueLine(data.bookings, today), finPayMorningLine(data.bookings, today), data.billLine].filter(Boolean).join('\n')
+  const finLine = [financeQueueLine(data.bookings, today), finPayMorningLine(data.bookings, today), data.billLine, data.floorLine].filter(Boolean).join('\n')
   const finDocs = finDocsMorningLines(data.finApps, today)
   const finWait = finWaitMorningLines(data.finApps, today)
   const finOk = finApprovedNoBookingLines(finApprovedNoBooking(data.finApps, { bookings: data.bookings, customers: data.customers, today }))

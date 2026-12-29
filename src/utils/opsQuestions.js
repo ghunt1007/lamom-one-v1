@@ -3,6 +3,7 @@
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
 import { normSource, sourceName } from './sourcePerformance.js'
+import { floorRate, floorInterest, floorIssues, soldText } from './floorPlan.js'
 import { vatRows, vatYm } from './taxFigures.js'
 import { finName } from './bookingQuestions.js'
 import { modelOf } from './carLabel.js'
@@ -1992,27 +1993,26 @@ export function refundAnswer(bookings, { docs = false } = {}) {
 }
 
 // (v1.0.1113) ภาระ floor plan: ยอดเงินกู้รถที่ยังไม่ปิด · ดอกเบี้ยสะสม · ต่อวัน · เดือนนี้ · คันที่ค้างนาน (สูตรเดียวกับหน้า Floor Plan)
-export function floorPlanAnswer(docs, { today }) {
+export function floorPlanAnswer(docs, { today, bookings = [] }) {
   const cfg = alive(docs).find(d => d.kind === 'settings')
-  const rate = cfg && cfg.rate !== '' && cfg.rate != null && Number(cfg.rate) >= 0 ? Number(cfg.rate) : null // (v1.0.3270) ยังไม่ตั้ง = ไม่คิดดอกเบี้ยให้เอง
+  const rate = floorRate(cfg), fi = floorIssues(alive(docs), cfg, bookings, today) // (v1.0.3270) ยังไม่ตั้ง = ไม่คิดดอกเบี้ยให้เอง
   const active = alive(docs).filter(d => d.kind !== 'settings' && d.status === 'active')
   if (!active.length) return { n: 0, text: '🏦 ไม่มีรถที่ติด floor plan อยู่ตอนนี้ 👍' }
   const t = Date.parse(today)
   const days = u => Math.max(0, Math.round((t - Date.parse(ymd(u.drawDate) || today)) / 86400000))
   const p = u => Number(u.principal) || 0
-  const monthStart = Date.parse(today.slice(0, 8) + '01')
-  const daysThisMonth = u => Math.max(0, Math.round((t - Math.max(monthStart, Date.parse(ymd(u.drawDate) || today))) / 86400000))
   const total = active.reduce((a, u) => a + p(u), 0)
-  const accrued = active.reduce((a, u) => a + p(u) * rate / 100 * days(u) / 365, 0)
-  const month = active.reduce((a, u) => a + p(u) * rate / 100 * daysThisMonth(u) / 365, 0)
-  const daily = active.reduce((a, u) => a + p(u) * rate / 100 / 365, 0)
+  const accrued = active.reduce((a, u) => a + floorInterest(u, cfg, today), 0)
+  const month = active.reduce((a, u) => a + floorInterest(u, cfg, today, today.slice(0, 8) + '01'), 0)
+  const daily = active.reduce((a, u) => a + (days(u) >= (Number(cfg?.freeDays) || 0) ? p(u) * rate / 100 / 365 : 0), 0)
   const baht = n => '฿' + Math.round(n).toLocaleString('en-US')
   const aged = active.map(u => ({ u, d: days(u) })).filter(x => x.d > 120).sort((a, b) => b.d - a.d)
   return { n: active.length, text: [
     `🏦 Floor plan ตอนนี้ — ${active.length} คัน · ยอดเงินกู้ ${baht(total)}${rate == null ? '' : ` (ดอกเบี้ย ${rate}% ต่อปี)`}`,
     ...(rate == null ? ['⚙️ ยังไม่ได้ตั้งดอกเบี้ย จึงยังคิดดอกเบี้ยไม่ได้ — ตั้งที่หน้าสินเชื่อสต็อก'] : [`💸 ดอกเบี้ยเดือนนี้ถึงวันนี้ ${baht(month)} · วันละ ${baht(daily)}`,
     `📈 ดอกเบี้ยสะสมทั้งหมดที่ยังไม่ปิด ${baht(accrued)}`]),
-    ...(aged.length ? ['', `🔥 ติดเกิน 120 วัน ${aged.length} คัน`, ...aged.slice(0, 5).map(({ u, d }) => `• ${[u.model, u.color].filter(Boolean).join(' ') || 'รถ'} — ${d} วัน${rate == null ? '' : ` · ดอกเบี้ย ${baht(p(u) * rate / 100 * d / 365)}`}`)] : []),
+    ...(fi.soldOpen.length ? ['', `🚗 ขายแล้วยังไม่ปิดยอด ${fi.soldOpen.length} คัน`, ...fi.soldOpen.slice(0, 5).map(x => `• ${x.u.model || 'รถ'} — ${soldText(x)}`)] : []),
+    ...(aged.length ? ['', `🔥 ติดเกิน 120 วัน ${aged.length} คัน`, ...aged.slice(0, 5).map(({ u, d }) => `• ${[u.model, u.color].filter(Boolean).join(' ') || 'รถ'} — ${d} วัน${rate == null ? '' : ` · ดอกเบี้ย ${baht(floorInterest(u, cfg, today))}`}`)] : []),
     '💡 ขายคันที่ติดนานก่อน จะลดดอกเบี้ยได้มากสุด',
   ].join('\n') }
 }

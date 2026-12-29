@@ -13,7 +13,7 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
-import { floorRate, splitFloorPlanDocs } from './FloorPlanFinance.js'
+import { floorRate, splitFloorPlanDocs } from '../../utils/floorPlan.js'
 import { escHtml } from '../../utils/escape.js'
 
 function bucket(days) {
