@@ -16,6 +16,7 @@ import { monthCloseChecks } from '../../utils/monthCloseChecks.js'
 import { profitOf } from '../../utils/moneyBook.js'
 import { loadMoney } from '../../utils/moneyLoad.js'
 import { openRecord } from '../../utils/recordForm.js'
+import { spendItems, doublesIn, missingRegular, monthDrivers } from '../../utils/moneyReview.js'
 import { CASH_FORM } from '../../utils/cashForm.js'
 
 export default async function MonthlyClosePage(container) {
@@ -25,7 +26,7 @@ export default async function MonthlyClosePage(container) {
   let month = monthBangkok(Number(todayBangkok().slice(8)) <= 10 ? -1 : 0)
 
   // รายการใหม่ลงสมุดเงินเล่มเดียวกับกระแสเงินสด จึงขึ้นในกำไรขาดทุนด้วย
-  const addForm = () => ({ ...CASH_FORM, defaults: () => ({ cat: 'rent', date: month === monthBangkok() ? todayBangkok() : new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10) }) })
+  const addForm = (pre = {}) => ({ ...CASH_FORM, defaults: () => ({ cat: 'rent', ...pre, date: month === monthBangkok() ? todayBangkok() : new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).toISOString().slice(0, 10) }) })
   const oldForm = {
     icon: '📅', editText: 'แก้รายการ', col: 'monthly_close_items', nameOf: r => r.name,
     fields: [{ key: 'name', label: 'รายการ', required: true }, { key: 'amount', label: 'จำนวนเงิน (บาท)', type: 'number', required: true }],
@@ -42,6 +43,22 @@ export default async function MonthlyClosePage(container) {
   }
 
   const line = (label, v, x = {}) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:${x.big ? '0.95' : '0.85'}rem;${x.big ? 'font-weight:700' : ''}"><span style="min-width:0">${label}${x.sub ? `<br><span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">${x.sub}</span>` : ''}</span><span style="white-space:nowrap;${x.color ? `color:var(--${x.color});` : ''}">${v}</span></div>`
+
+  // (v1.0.3330) ระบบตรวจให้ก่อนปิดงบ: อาจจ่ายซ้ำ · ค่าใช้จ่ายประจำที่ยังไม่ลง · อะไรทำให้ยอดต่างจากเดิม
+  const CASH_CAT = { rent: 'rent', marketing: 'marketing', utility: 'utilities' }
+  let regular = []
+  function reviewHtml(locked) {
+    const today = todayBangkok(), dbl = doublesIn(spendItems(raw), month), why = monthDrivers(raw, month, today)
+    regular = missingRegular(raw, month, today)
+    const r = (icon, text, btn = '') => `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.85rem"><span>${icon}</span><span style="flex:1;min-width:0;overflow-wrap:anywhere">${text}</span>${btn}</div>`
+    const sub = t => `<br><span style="font-size:0.75rem;color:var(--text-muted)">${t}</span>`, one = x => `${escHtml(x.from)}${x.who ? ` ${escHtml(x.who)}` : ''} ${formatDate(x.date)}`
+    const rows = [
+      ...dbl.slice(0, 8).map(({ a, b }) => r('⚠️', `อาจจ่ายซ้ำ <b>${formatCurrency(a.amt)}</b> ${escHtml(a.text || b.text)}${sub(`${one(a)} กับ ${one(b)}`)}`)),
+      ...regular.map((m, i) => r('🔁', `ยังไม่มี<b>${escHtml(m.label.replace(/^\S+\s/, ''))}</b> ทั้งที่ลงทุกเดือน${sub(`ปกติราว ${formatCurrency(m.usual)}`)}`, locked || !CASH_CAT[m.cat] ? '' : `<button class="btn btn-sm btn-secondary" data-regular="${i}" style="flex:none">ลงรายการ</button>`)),
+      ...why.map(d => r(d.diff > 0 ? '📈' : '📉', `${escHtml(d.label.replace(/^\S+\s/, ''))} ${d.diff > 0 ? 'สูงกว่า' : 'ต่ำกว่า'}ปกติ <b>${formatCurrency(Math.abs(d.diff))}</b>${sub(`${formatCurrency(d.now)} จากปกติ ${formatCurrency(d.avg)}${d.top ? ` ก้อนใหญ่สุดคือ ${escHtml(d.top)}` : ''}`)}`)),
+    ]
+    return rows.length ? `<div class="card" style="padding:14px 16px"><b>🔎 ระบบตรวจให้</b>${rows.join('')}${dbl.length > 8 ? `<div style="font-size:0.78rem;color:var(--text-muted);padding-top:8px">อาจจ่ายซ้ำอีก ${dbl.length - 8} คู่</div>` : ''}</div>` : ''
+  }
 
   function render() {
     if (!raw) { container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'; return }
@@ -85,10 +102,10 @@ export default async function MonthlyClosePage(container) {
             ${line('กำไรสุทธิ', money(net), { big: true, color: net == null ? 'text-muted' : net >= 0 ? 'success' : 'danger' })}
             ${p.service > 0 ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:10px">🔧 งานซ่อมที่ปิดเดือนนี้ ${formatCurrency(p.service)} ยังไม่รวมในกำไร เพราะใบงานซ่อมไม่มีต้นทุนอะไหล่</div>` : ''}
           </div>
-          <div class="card" style="padding:14px 16px">
+          <div style="display:grid;gap:14px;align-content:start">${reviewHtml(!!closed)}<div class="card" style="padding:14px 16px">
             <b>✅ ก่อนปิดงบ ทำแล้ว ${checks.length - left.length}/${checks.length}</b>
             ${checks.map(c => `<a href="${c.link}" style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.85rem;color:inherit;text-decoration:none"><span>${c.ok ? '✅' : '⬜'}</span><span style="min-width:0">${escHtml(c.label)}<br><span style="font-size:0.72rem;color:var(--text-muted)">${escHtml(c.detail)}</span></span></a>`).join('')}
-          </div>
+          </div></div>
         </div>
       </div>`
 
@@ -97,6 +114,7 @@ export default async function MonthlyClosePage(container) {
     on('#mc-prev', () => go(-1)); on('#mc-next', () => go(1))
     on('#mc-add', () => openRecord(addForm(), null, { reload: load }))
     container.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => openRecord(oldForm, items.find(x => x.id === b.dataset.item), { reload: load })))
+    container.querySelectorAll('[data-regular]').forEach(b => b.addEventListener('click', () => { const m = regular[+b.dataset.regular]; openRecord(addForm({ cat: CASH_CAT[m.cat], desc: m.label.replace(/^\S+\s/, ''), amount: m.usual }), null, { reload: load }) }))
     on('#mc-open', async () => {
       if (!await confirmDialog({ title: 'เปิดแก้ไขใหม่', message: `เปิดงบ ${monFull(month)} ให้แก้ได้อีกครั้ง? ตัวเลขที่บันทึกตอนปิดงบจะถูกลบ แล้วกดปิดใหม่ได้`, confirmText: 'เปิดแก้ไข' })) return
       try { await softDelete('financial_closings', closed.id); showToast('เปิดงบให้แก้แล้ว', 'success'); await load() } catch { showToast('ทำไม่สำเร็จ', 'error') }

@@ -13,6 +13,7 @@ import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { oldReceipts } from '../../utils/oldReceipts.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
+import { loadSpend, okToSpend, doubleBadge } from '../../utils/moneyGuard.js'
 
 
 const CLAIM_CATS = {
@@ -47,10 +48,13 @@ export default async function ExpenseClaimsPage(container) {
   let tab = 'claims' // claims | summary
   let loading = true
   let scanned = []
+  let spend = [] // (v1.0.3330) รายจ่ายทุกหน้า ไว้เตือนจ่ายซ้ำ
+  const item = c => spend.find(x => x.col === 'expense_claims' && x.id === c.id) || { id: c.id, col: 'expense_claims', date: String(c.date || '').slice(0, 10), who: c.staffName, text: c.desc, amt: Number(c.amount) || 0, cat: c.cat }
 
   async function loadData() {
     loading = true
     try { claims = (await listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 500)).filter(c => !c.deleted); claims = await ownOrTeam(claims, 'staffName', ['finance']) } catch (e) { claims = [] }
+    spend = await loadSpend().catch(() => [])
     // (v1.0.3287) ใบเสร็จจากหน้าสแกนเดิมเก็บแยก ไม่เคยเข้ารายจ่ายของร้าน
     scanned = !APPROVER_ROLES.concat('finance').includes(getState('role') || getState('user')?.role || '') ? [] : oldReceipts(await listLive('expense_receipts', companyScopeFilters(), 'date', 'desc', 300).catch(() => []))
     loading = false
@@ -86,8 +90,8 @@ export default async function ExpenseClaimsPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💳 Expense Claims</div>
-            <div class="page-subtitle">การเบิกค่าใช้จ่าย</div>
+            <div class="page-title">💳 เบิกค่าใช้จ่าย</div>
+            <div class="page-subtitle">ยื่นเบิก อนุมัติ จ่ายคืน ระบบเตือนถ้าอาจซ้ำ</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="ex-scan">📷 สแกนใบเสร็จ</button>
@@ -132,8 +136,8 @@ export default async function ExpenseClaimsPage(container) {
     document.querySelectorAll('.approve-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         const c = claims.find(x => x.id === btn.dataset.id)
-        if (!c) return
-        await updateDocData('expense_claims', c.id, { status: 'approved', approvedBy: myName() })
+        if (!c || !await okToSpend(item(c), { all: spend, action: 'อนุมัติ' })) return
+        try { await updateDocData('expense_claims', c.id, { status: 'approved', approvedBy: myName() }) } catch { return showToast('บันทึกไม่สำเร็จ', 'error') }
         await notify(c, 'อนุมัติคำขอเบิกค่าใช้จ่ายแล้ว')
         showToast('✅ อนุมัติแล้ว', 'success'); await loadData()
       })
@@ -142,7 +146,7 @@ export default async function ExpenseClaimsPage(container) {
       btn.addEventListener('click', async () => {
         const c = claims.find(x => x.id === btn.dataset.id)
         if (!c) return
-        await updateDocData('expense_claims', c.id, { status: 'rejected', rejectReason: 'ไม่อนุมัติ' })
+        try { await updateDocData('expense_claims', c.id, { status: 'rejected', rejectReason: 'ไม่อนุมัติ' }) } catch { return showToast('บันทึกไม่สำเร็จ', 'error') }
         await notify(c, 'ไม่อนุมัติคำขอเบิกค่าใช้จ่าย')
         showToast('❌ ไม่อนุมัติ', 'danger'); await loadData()
       })
@@ -151,7 +155,7 @@ export default async function ExpenseClaimsPage(container) {
       btn.addEventListener('click', async () => {
         const c = claims.find(x => x.id === btn.dataset.id)
         if (!c) return
-        await updateDocData('expense_claims', c.id, { status: 'paid', paidDate: todayBangkok() })
+        try { await updateDocData('expense_claims', c.id, { status: 'paid', paidDate: todayBangkok() }) } catch { return showToast('บันทึกไม่สำเร็จ', 'error') }
         showToast('💳 จ่ายแล้ว', 'success'); await loadData()
       })
     })
@@ -197,7 +201,7 @@ export default async function ExpenseClaimsPage(container) {
                 <td style="font-size:0.8rem;white-space:nowrap;color:var(--text-muted)">${formatDate(c.date)}</td>
                 <td style="font-size:0.85rem;font-weight:600">${escHtml(c.staffName)}${c.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}</td>
                 <td><span class="badge badge-${cat.color}" style="font-size:0.67rem">${cat.label}</span></td>
-                <td style="font-size:0.82rem">${escHtml(c.desc)}${c.rejectReason?`<br><span style="color:var(--danger);font-size:0.72rem">${escHtml(c.rejectReason)}</span>`:''}</td>
+                <td style="font-size:0.82rem">${escHtml(c.desc)}${c.rejectReason?`<br><span style="color:var(--danger);font-size:0.72rem">${escHtml(c.rejectReason)}</span>`:''}${['pending', 'approved'].includes(c.status) ? doubleBadge(item(c), spend) : ''}</td>
                 <td class="text-right" style="font-weight:700" data-l="จำนวน">${formatCurrency(c.amount)}</td>
                 <td style="text-align:center"${c.receipt ? ' data-l="ใบเสร็จ"' : ''}>${c.receipt?'✅':'<span class="tbl-empty"></span>'}</td>
                 <td><span class="badge badge-${st.color}">${st.label}</span>${c.status === 'paid' && c.payrollMonth ? `<div style="font-size:0.66rem;color:var(--text-muted)">คืนพร้อมเงินเดือน ${escHtml(c.payrollMonth.slice(5, 7) + '/' + (+c.payrollMonth.slice(0, 4) + 543))}</div>` : c.status === 'approved' ? '<div style="font-size:0.66rem;color:var(--text-muted)">ยังไม่จ่าย = คืนพร้อมเงินเดือนรอบถัดไป</div>' : ''}</td>
@@ -275,6 +279,8 @@ export default async function ExpenseClaimsPage(container) {
       // เดิมปุ่มนี้ไม่ disable ระหว่างรอบันทึก กดซ้ำเร็วๆจะยื่นเบิกซ้ำ 2 รายการ เสี่ยงเบิกจ่ายซ้ำซ้อน
       const btn = e.currentTarget
       btn.disabled = true
+      const date = el.querySelector('#ex-date').value, cat = el.querySelector('#ex-cat').value
+      if (!await okToSpend({ id: '', col: 'expense_claims', date, who: staffName, text: desc, amt: amount, cat }, { all: spend, action: 'ยื่น' })) { btn.disabled = false; return }
       try {
         const newId = await createDoc('expense_claims', {
           staffName, dept: 'other',

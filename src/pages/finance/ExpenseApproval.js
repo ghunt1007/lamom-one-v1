@@ -2,7 +2,7 @@
  * Expense Approval — อนุมัติค่าใช้จ่าย
  * Route: /finance/expenses
  */
-import { formatCurrency, formatDate, timeAgo, isMonthBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, timeAgo, isMonthBangkok, ymdBangkok, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { watchDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
@@ -13,6 +13,7 @@ import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
+import { loadSpend, okToSpend, doubleBadge } from '../../utils/moneyGuard.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 
@@ -61,6 +62,9 @@ export default async function ExpenseApprovalPage(container) {
   let statusFilter = 'all'
   let catFilter = 'all'
   let loading = true
+  let spend = [] // (v1.0.3330) รายจ่ายทุกหน้า ไว้เตือนจ่ายซ้ำ
+  const item = e => spend.find(x => x.col === 'expense_approvals' && x.id === e.id) || { id: e.id, col: 'expense_approvals', date: ymdBangkok(e.submitDate || e.createdAt), who: e.submittedBy, text: e.title, amt: Number(e.amount) || 0, cat: e.cat }
+  const readSpend = () => loadSpend().then(s => { spend = s; if (!loading && container.__routerGen === myGen) renderPage() }).catch(() => {})
 
   // (v1.0.477) เปลี่ยนจาก listDocs เป็น watchDocs (real-time) — คิวอนุมัติที่ผู้อนุมัติหลายคนดูพร้อมกัน เดิม
   // ถ้าคนหนึ่งอนุมัติไปแล้ว อีกคนอาจกดอนุมัติซ้ำหรือปฏิเสธรายการที่จ่ายไปแล้วเพราะเห็นสถานะเก่าค้างอยู่
@@ -134,6 +138,7 @@ export default async function ExpenseApprovalPage(container) {
                       ${e.receipt ? ' · <span style="color:var(--success)">🧾 มีใบเสร็จ</span>' : ' · <span style="color:var(--warning)">⚠️ ไม่มีใบเสร็จ</span>'}
                     </div>
                     ${e.notes ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">📌 ${escHtml(e.notes)}</div>` : ''}
+                    ${e.status === 'pending' ? doubleBadge(item(e), spend) : ''}
                   </div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
@@ -169,6 +174,7 @@ export default async function ExpenseApprovalPage(container) {
       const e = expenses.find(x => x.id === b.dataset.id)
       if (!e) return
       if (!canApprove || e.submittedBy === currentUserName) { showToast('⛔ ไม่มีสิทธิ์อนุมัติรายการนี้', 'error'); return }
+      if (!await okToSpend(item(e), { all: spend, action: 'อนุมัติ' })) return
       const ok = await confirmDialog({ title: '✓ อนุมัติค่าใช้จ่าย', message: `ยืนยันอนุมัติ "${escHtml(e.title)}" จำนวน ${formatCurrency(e.amount)}?`, confirmText: 'อนุมัติ' })
       if (!ok) return
       try {
@@ -234,6 +240,7 @@ export default async function ExpenseApprovalPage(container) {
         const amount = +document.getElementById('ef-amount')?.value || 0
         if (!title) { showToast('❗ กรุณากรอกรายละเอียด', 'error'); return false }
         if (amount <= 0) { showToast('❗ กรุณากรอกจำนวนเงิน', 'error'); return false }
+        if (!await okToSpend({ id: '', col: 'expense_approvals', date: todayBangkok(), who: myName(), text: title, amt: amount, cat: document.getElementById('ef-cat')?.value }, { all: spend, action: 'ยื่น' })) return false
         try {
           const newId = await createDoc('expense_approvals', {
             title,
@@ -245,13 +252,13 @@ export default async function ExpenseApprovalPage(container) {
           })
           notifyTeam({ ...requestNotice({ type: 'finance', roles: ['finance', 'manager'], what: `อนุมัติค่าใช้จ่าย ${formatCurrency(amount)}`, staff: myName(), link: '/finance/expenses', detail: title }), apprRef: newId ? 'expense_approvals/' + newId : '' }).catch(() => {})
           showToast('✅ ยื่นค่าใช้จ่ายแล้ว!', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+          readSpend()
+        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }
     })
   }
 
-  startWatch()
+  startWatch(); readSpend()
   const offCompanyFilter = on('activeCompanyFilter', startWatch)
   return function cleanupExpenseApproval() { unsubExpenses(); offCompanyFilter() }
 }

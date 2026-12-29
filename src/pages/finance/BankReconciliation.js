@@ -1,238 +1,209 @@
 /**
- * Bank Reconciliation — กระทบยอดธนาคาร
+ * กระทบยอดธนาคาร
  * Route: /finance/bank-recon
+ * (v1.0.3330) เสนอคู่พร้อมเหตุผล บันทึกเมื่อกดยืนยันเท่านั้น · นำเข้าไฟล์เดิมซ้ำไม่เพิ่มรายการ · บอกเงินโอนที่รับแล้วแต่ไม่เห็นในธนาคาร
  */
 import { isOpenInvoice, invoiceLeft } from '../../utils/cashierFlow.js'
-import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
-import { parseCSV } from '../../utils/importExport.js'
+import { parseCSV, excelTables } from '../../utils/importExport.js'
 import { decodeText } from '../../utils/textDecode.js'
 import { bankRows } from '../../utils/bankCsv.js'
+import { newBankRows, suggestMatches } from '../../utils/bankMatch.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { bankSlipMatch, bankSlipLines } from '../../utils/bankSlipMatch.js'
 import { confirmBankSlips } from '../../utils/bankSlipConfirm.js'
 
+const OTHER = 'MISC'
+const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', po: '📦 ใบสั่งซื้อ' }
 
-// เดิม "บัญชีในระบบ" ผูกกับ DEMO_BOOK_ENTRIES ตายตัว 6 รายการ ไม่เคยเชื่อมกับ invoices/purchase_orders จริง
-// เลยสักครั้ง — เปลี่ยนมาดึงจริงจาก 2 collection นี้แทน: invoices (type:'invoice', status ยังไม่ 'paid'/'cancelled'
-// → เงินเข้า/บวก) และ purchase_orders (status:'received', ยังไม่จ่าย → เงินออก/ลบ) ใช้เฉพาะตอนมีข้อมูลจริง
-// เท่านั้น ถ้าไม่มีทั้งสอง collection เลยค่อย fallback ไปใช้ตัวอย่างเดิมเพื่อไม่ให้หน้าว่างเปล่าตอนยังไม่มีข้อมูล
-const DEMO_BOOK_ENTRIES = [] // (2026-11-02) เอาข้อมูลสมมติออก — ไม่มีข้อมูลจริงให้โชว์ว่าง ไม่ใช่ตัวเลขปลอม
-
-// แปลง invoices/purchase_orders จริงให้อยู่ในรูปแบบเดียวกับ DEMO_BOOK_ENTRIES (id, desc, amount)
-async function loadRealBookEntries() {
-  const entries = []
-  try {
-    const invoices = await listDocs('invoices', companyScopeFilters(), 'date', 'desc', 300)
-    invoices
-      .filter(isOpenInvoice)
-      .forEach(i => {
-        entries.push({ id: i.id, desc: `Invoice ${i.no || ''} — ${i.custName || 'ลูกค้า'}`, amount: Math.round(invoiceLeft(i)) })
-      })
-  } catch (e) {}
-  try {
-    const pos = await listAllDocsSafe()
-    pos
-      .filter(p => p.status === 'received' && p.amount > 0)
-      .forEach(p => entries.push({ id: p.id, desc: `PO — ${p.supplier || 'ผู้จัดหา'} (${p.title || ''})`, amount: -Math.round(p.amount) }))
-  } catch (e) {}
-  return entries
-}
-
-async function listAllDocsSafe() {
-  try { return await listLive('purchase_orders', companyScopeFilters(), 'requestDate', 'desc', 300) } catch (e) { return [] }
+// สิ่งที่ควรเห็นในบัญชีธนาคาร: เงินโอนที่จุดรับเงิน ใบแจ้งหนี้ค้าง ใบเบิกที่จ่ายแล้ว ใบสั่งซื้อที่รับของแล้ว
+async function loadBooks() {
+  const f = companyScopeFilters(), missing = []
+  const get = (name, ...a) => listLive(...a).catch(() => { missing.push(name); return [] })
+  const [pays, invoices, claims, pos] = await Promise.all([
+    get('จุดรับเงิน', 'cashier_payments', f, 'time', 'desc', 2000), get('ใบแจ้งหนี้', 'invoices', f, 'date', 'desc', 1000),
+    get('ใบเบิก', 'expense_claims', f, 'date', 'desc', 1000), get('ใบสั่งซื้อ', 'purchase_orders', f, 'requestDate', 'desc', 500),
+  ])
+  return { missing, books: [
+    ...pays.filter(p => p.method === 'transfer').map(p => ({ id: p.id, kind: 'pay', amount: Number(p.amount) || 0, date: ymdBangkok(p.time), name: p.customer, no: p.ref === 'MISC' ? '' : p.ref, desc: [p.customer, p.desc !== '—' && p.desc].filter(Boolean).join(' · ') || 'รับโอน' })),
+    ...invoices.filter(isOpenInvoice).map(i => ({ id: i.id, kind: 'invoice', amount: invoiceLeft(i), date: String(i.date || '').slice(0, 10), name: i.custName, no: i.no, desc: [i.no, i.custName].filter(Boolean).join(' · ') || 'ใบแจ้งหนี้' })),
+    ...claims.filter(c => c.status === 'paid').map(c => ({ id: c.id, kind: 'claim', amount: -(Number(c.amount) || 0), date: String(c.paidDate || c.date || '').slice(0, 10), name: c.staffName, desc: [c.staffName, c.desc].filter(Boolean).join(' · ') || 'ใบเบิก' })),
+    ...pos.filter(p => p.status === 'received' && Number(p.amount) > 0).map(p => ({ id: p.id, kind: 'po', amount: -Number(p.amount), date: ymdBangkok(p.requestDate), name: p.supplier, desc: [p.supplier, p.title].filter(Boolean).join(' · ') || 'ใบสั่งซื้อ' })),
+  ] }
 }
 
 export default async function BankReconciliationPage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
-  let txns = []
-  let bookEntries = DEMO_BOOK_ENTRIES
-  let bookSource = 'demo'
-  let loading = true
+  let txns = [], books = [], missing = [], show = 'open', failed = false
+  let plan = { sure: [], unsure: [] }
   let slips = null // (v1.0.2907) เงินเข้าที่ตรงกับสลิปในใบจองที่รอตรวจ
+  const gone = () => container.__routerGen !== myGen
 
   async function loadData() {
-    loading = true
-    try { txns = await listLive('bank_transactions', companyScopeFilters(), 'date', 'desc', 200) } catch (e) { txns = [] }
-    try {
-      const real = await loadRealBookEntries()
-      if (container.__routerGen !== myGen) return
-      if (real.length) { bookEntries = real; bookSource = 'live' }
-      else { bookEntries = DEMO_BOOK_ENTRIES; bookSource = 'demo' }
-    } catch (e) { bookEntries = DEMO_BOOK_ENTRIES; bookSource = 'demo' }
-    try { slips = bankSlipMatch(txns, await listLive('bookings', [...companyScopeFilters(), ['paymentVerifyStatus', '==', 'รอการเงินยืนยัน']], 'createdAt', 'desc', 500)) } catch { slips = null }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
+    failed = false
+    const [t, b, bk] = await Promise.all([
+      listLive('bank_transactions', companyScopeFilters(), 'date', 'desc', 1000).catch(() => { failed = true; return [] }),
+      loadBooks(),
+      listLive('bookings', [...companyScopeFilters(), ['paymentVerifyStatus', '==', 'รอการเงินยืนยัน']], 'createdAt', 'desc', 500).catch(() => null),
+    ])
+    if (gone()) return
+    txns = t; books = b.books; missing = b.missing
+    slips = bk ? bankSlipMatch(txns, bk) : null
+    // เงินก้อนที่เป็นของสลิปใบจองอยู่แล้ว ไม่เสนอคู่อื่นซ้ำ
+    const held = new Set((slips?.ok || []).flatMap(x => x.txns))
+    plan = suggestMatches(txns.filter(x => !held.has(x)), books)
+    renderPage()
+  }
+
+  const amt = v => `<b style="white-space:nowrap;color:var(--${v >= 0 ? 'success' : 'danger'})">${v >= 0 ? '+' : ''}${formatCurrency(v)}</b>`
+  const row = (left, right, tone, foot = '') => `<div class="card" style="padding:11px 13px;--tone:var(--${tone})"><div style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start"><div style="flex:1;min-width:0;overflow-wrap:anywhere">${left}</div>${right}</div>${foot}</div>`
+  const small = t => `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px">${t}</div>`
+  const head = (t, sub = '') => `<div style="font-weight:700;margin:4px 0 8px">${t}${sub ? `<div style="font-size:0.75rem;font-weight:400;color:var(--text-muted)">${sub}</div>` : ''}</div>`
+  const labelOf = t => t.matched === OTHER ? 'รายการอื่น' : t.matchedLabel || (b => b ? `${KIND[b.kind]} ${b.desc}` : t.matched)(books.find(b => b.id === t.matched))
+  const save = (t, b) => updateDocData('bank_transactions', t.id, { matched: b ? b.id : OTHER, matchedLabel: b ? `${KIND[b.kind]} ${b.desc}` : 'รายการอื่น' })
+
+  function planHtml() {
+    const { sure, unsure } = plan
+    if (!sure.length && !unsure.length) return ''
+    return `<section class="card" style="padding:14px;margin-bottom:16px">
+      ${head(`🤖 เจอคู่ที่น่าจะใช่ ${sure.length + unsure.length} รายการ`, 'ยังไม่บันทึกจนกว่าจะกดยืนยัน')}
+      <div style="display:grid;gap:8px">
+      ${sure.map((s, i) => `<label style="display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;background:var(--surface-2);cursor:pointer">
+        <input type="checkbox" data-sure="${i}" checked style="margin-top:3px;flex:none;width:18px;height:18px">
+        <span style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:0.85rem">${escHtml(s.t.desc || 'ไม่มีรายละเอียด')} <span style="color:var(--text-muted)">${formatDate(s.t.date)}</span><br>${KIND[s.b.kind]} ${escHtml(s.b.desc)}<br><span style="font-size:0.75rem;color:var(--success)">✓ ${s.why.join(' · ')}</span></span>${amt(s.t.amount)}</label>`).join('')}
+      ${unsure.slice(0, 20).map((u, i) => `<div style="padding:10px;border-radius:10px;background:var(--surface-2);font-size:0.85rem"><div style="display:flex;gap:10px;justify-content:space-between"><span style="min-width:0;overflow-wrap:anywhere">${escHtml(u.t.desc || 'ไม่มีรายละเอียด')} <span style="color:var(--text-muted)">${formatDate(u.t.date)}</span></span>${amt(u.t.amount)}</div>
+        <select class="input" data-unsure="${i}" aria-label="เลือกคู่" style="margin-top:8px;width:100%"><option value="">🤔 ไม่แน่ใจ เลือกเองถ้ารู้</option>${u.options.map((o, k) => `<option value="${k}">${KIND[o.b.kind]} ${escHtml(o.b.desc)} (${formatDate(o.b.date)})</option>`).join('')}</select></div>`).join('')}
+      </div>
+      <button class="btn btn-primary" id="plan-ok" style="margin-top:12px"></button></section>`
   }
 
   function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
+    if (failed) {
+      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">📡</div><div class="empty-title">โหลดรายการธนาคารไม่สำเร็จ</div><button class="btn btn-primary" id="bk-retry">ลองใหม่</button></div></div>`
+      container.querySelector('#bk-retry').addEventListener('click', loadData)
       return
     }
-    const unmatched = txns.filter(t => !t.matched)
-    const matchedAmt = txns.filter(t => t.matched).reduce((a, t) => a + Math.abs(t.amount), 0)
-    const unmatchedBooks = bookEntries.filter(b => !txns.some(t => t.matched === b.id))
-    const reconPct = Math.round(txns.filter(t => t.matched).length / txns.length * 100) || 0
+    const open = txns.filter(t => !t.matched), used = new Set(txns.map(t => t.matched)), days = txns.map(t => String(t.date).slice(0, 10)).sort()
+    // บอกว่าเงินหายได้เฉพาะช่วงวันที่มี Statement แล้วเท่านั้น
+    const maybe = new Set([...plan.sure.map(s => s.b), ...plan.unsure.flatMap(u => u.options.map(o => o.b))])
+    const lost = books.filter(b => b.kind === 'pay' && !used.has(b.id) && days.length && b.date >= days[0] && b.date < days.at(-1) && !maybe.has(b))
+    const invoices = books.filter(b => b.kind === 'invoice' && !used.has(b.id))
+    const list = show === 'open' ? open : show === 'done' ? txns.filter(t => t.matched) : txns
+    const chip = (k, t) => `<button class="btn btn-sm ${show === k ? 'btn-primary' : 'btn-secondary'}" data-show="${k}" aria-pressed="${show === k}">${t}</button>`
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🏦 Bank Reconciliation</div>
-            <div class="page-subtitle">กระทบยอดธนาคาร vs บัญชีในระบบ
-              ${bookSource === 'live' ? '<span style="font-size:0.72rem;color:var(--success);margin-left:8px">● บัญชีในระบบจาก invoices/purchase_orders จริง</span>' : '<span style="font-size:0.72rem;color:var(--text-muted);margin-left:8px">ยังไม่มี invoice/PO ค้าง</span>'}
-            </div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-secondary" id="import-btn">📥 นำเข้า Statement</button>
-            <button class="btn btn-primary" id="auto-match-btn">🤖 จับคู่อัตโนมัติ</button>
-          </div>
-        </div>
-        </section>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('📊 จับคู่แล้ว', reconPct + '%', reconPct === 100 ? 'success' : 'warning')}
-          ${kpi('💰 ยอดกระทบแล้ว', formatCurrency(matchedAmt), 'primary')}
-          ${kpi('❓ รายการธนาคารค้าง', unmatched.length, unmatched.length > 0 ? 'danger' : 'success')}
-          ${kpi('📋 Invoice ยังไม่เจอเงิน', unmatchedBooks.length, unmatchedBooks.length > 0 ? 'warning' : 'success')}
-        </div>
-
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">🏦 กระทบยอดธนาคาร</div>
+            <div class="page-subtitle">${days.length ? `มีรายการธนาคาร ${formatDate(days[0])} ถึง ${formatDate(days.at(-1))}` : 'นำเข้ารายการเดินบัญชี แล้วระบบหาคู่ให้'}</div></div>
+          <div class="page-actions"><button class="btn btn-primary" id="import-btn">📥 นำเข้ารายการเดินบัญชี</button></div>
+        </div></section>
+        ${missing.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--warning)">⚠️ เปิดข้อมูลไม่ได้: ${missing.join(', ')} จึงยังไม่ได้หาคู่จากส่วนนี้</div>` : ''}
+        ${txns.length ? `<div class="kpi-grid" style="margin-bottom:16px">
+          ${kpi('จับคู่แล้ว', `${txns.length - open.length}/${txns.length}`, open.length ? 'primary' : 'success')}
+          ${kpi('เงินเข้าที่ยังไม่รู้ว่าของใคร', formatCurrency(open.filter(t => t.amount > 0).reduce((a, t) => a + t.amount, 0)), open.some(t => t.amount > 0) ? 'warning' : 'success')}
+          ${kpi('เงินออกที่ยังไม่รู้ว่าค่าอะไร', formatCurrency(open.filter(t => t.amount < 0).reduce((a, t) => a - t.amount, 0)), open.some(t => t.amount < 0) ? 'warning' : 'success')}
+          ${kpi('รับโอนแล้วแต่ไม่เห็นในธนาคาร', `${lost.length} รายการ`, lost.length ? 'danger' : 'success')}
+        </div>` : ''}
         ${bankSlipLines(slips).length ? `<div class="card" id="slip-match" style="padding:12px 14px;margin-bottom:14px;background:var(--success-dim, var(--surface-2))">
           <div style="font-size:0.84rem;line-height:1.7;overflow-wrap:anywhere">${bankSlipLines(slips).map(escHtml).join('<br>')}</div>
           ${slips.ok.length ? `<button class="btn btn-primary btn-sm" id="slip-ok-btn" style="margin-top:8px">✅ ยืนยันรับเงิน ${slips.ok.length} ใบ + แจ้งเซลส์</button>` : ''}
         </div>` : ''}
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px">
-          <!-- Bank transactions -->
-          <div>
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">🏦 รายการธนาคาร (Statement)</div>
-            <div style="display:flex;flex-direction:column;gap:6px">
-              ${txns.map(t => `
-                <div class="card" style="padding:10px 12px;--tone:var(--${t.matched?'success':'danger'})">
-                  <div style="display:flex;justify-content:space-between;align-items:center">
-                    <div>
-                      <div style="font-size:0.78rem;font-weight:600">${escHtml(t.desc)}</div>
-                      <div style="font-size:0.65rem;color:var(--text-muted)">${formatDate(t.date)} ${t.matched ? '· ✅ จับคู่: ' + escHtml(t.matched) : ''}</div>
-                    </div>
-                    <div style="text-align:right">
-                      <div style="font-weight:700;font-size:0.82rem;color:var(--${t.amount>=0?'success':'danger'})">${t.amount>=0?'+':''}${formatCurrency(t.amount)}</div>
-                      ${!t.matched ? `<button class="btn btn-xs btn-warning match-btn" data-id="${escHtml(t.id)}" style="margin-top:3px">🔗 จับคู่</button>` : ''}
-                    </div>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
+        ${planHtml()}
+        ${!txns.length ? `<div class="empty-state"><div class="empty-icon">🏦</div><div class="empty-title">ยังไม่มีรายการธนาคาร</div><div class="empty-desc">โหลดไฟล์ CSV หรือ Excel จากแอปธนาคารมานำเข้า หรือโยนรูปให้ AI อ่านที่ <a href="/ai/doc-reader">อ่านเอกสาร</a></div></div>` : `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;align-items:start">
+          <div>${head('🏦 รายการธนาคาร')}
+            <div class="chip-scroll" style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px">${chip('open', `ยังไม่รู้ (${open.length})`)}${chip('done', `จับคู่แล้ว (${txns.length - open.length})`)}${chip('all', 'ทั้งหมด')}</div>
+            <div style="display:grid;gap:8px">${list.slice(0, 200).map(t => {
+              const b = t.matched && books.find(x => x.id === t.matched)
+              return row(`<div style="font-weight:600;font-size:0.88rem">${escHtml(t.desc || 'ไม่มีรายละเอียด')}</div>${small(formatDate(t.date) + (t.matched ? ` · ✅ ${escHtml(labelOf(t))}` : ''))}`, amt(t.amount), t.matched ? 'success' : 'warning',
+                `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${!t.matched ? `<button class="btn btn-sm btn-secondary" data-match="${escHtml(t.id)}">🔗 เลือกคู่</button>` : `${b?.kind === 'invoice' ? `<a class="btn btn-sm btn-primary" href="/finance/cashier?pay=invoice:${encodeURIComponent(b.id)}">💵 บันทึกรับเงินใบนี้</a>` : ''}${String(t.matched).startsWith('ใบจอง') ? '' : `<button class="btn btn-sm btn-ghost" data-unmatch="${escHtml(t.id)}">ยกเลิกคู่</button>`}`}</div>`)
+            }).join('') || `<div class="empty-state" style="padding:24px"><div class="empty-icon">✅</div><div class="empty-title">${show === 'open' ? 'รู้ที่มาครบทุกรายการแล้ว' : 'ไม่มีรายการ'}</div></div>`}${list.length > 200 ? small(`แสดง 200 จาก ${list.length} รายการ`) : ''}</div></div>
+          ${lost.length || invoices.length ? `<div>
+            ${lost.length ? head('🚨 รับโอนแล้วแต่ไม่เห็นในธนาคาร', 'บันทึกว่ารับโอนที่จุดรับเงิน แต่ไม่มีเงินเข้ายอดนี้ในช่วงใกล้กัน ตรวจสลิปอีกครั้ง') + `<div style="display:grid;gap:8px;margin-bottom:16px">${lost.slice(0, 50).map(b => row(`<div style="font-weight:600;font-size:0.88rem">${escHtml(b.desc)}</div>${small(formatDate(b.date))}`, amt(b.amount), 'danger')).join('')}</div>` : ''}
+            ${invoices.length ? `<details ${lost.length ? '' : 'open'}><summary style="cursor:pointer;font-weight:700;margin-bottom:8px">📄 ใบแจ้งหนี้ที่ยังรอเงิน (${invoices.length})</summary><div style="display:grid;gap:8px">${invoices.slice(0, 50).map(b => row(`<div style="font-weight:600;font-size:0.88rem">${escHtml(b.desc)}</div>${small(formatDate(b.date))}`, amt(b.amount), 'primary')).join('')}</div></details>` : ''}
+          </div>` : ''}
+        </div>`}
+      </div>`
 
-          <!-- Book entries -->
-          <div>
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">📒 บัญชีในระบบ (รอจับคู่)</div>
-            <div style="display:flex;flex-direction:column;gap:6px">
-              ${unmatchedBooks.map(b => `
-                <div class="card" style="padding:10px 12px;--tone:var(--warning)">
-                  <div style="display:flex;justify-content:space-between;align-items:center">
-                    <div>
-                      <div style="font-size:0.78rem;font-weight:600">${escHtml(b.desc)}</div>
-                      <div style="font-size:0.65rem;color:var(--text-muted)">${escHtml(b.id)}</div>
-                    </div>
-                    <div style="font-weight:700;font-size:0.82rem;color:var(--${b.amount>=0?'success':'danger'})">${b.amount>=0?'+':''}${formatCurrency(b.amount)}</div>
-                  </div>
-                </div>
-              `).join('') || '<div style="padding:14px;text-align:center;color:var(--success);font-size:0.8rem">✅ จับคู่ครบทุกรายการ</div>'}
-            </div>
-          </div>
-        </div>
-      </div>
-    `
-
-    document.getElementById('slip-ok-btn')?.addEventListener('click', async e => {
+    const $ = s => container.querySelector(s), all = (s, f) => container.querySelectorAll(s).forEach(f)
+    all('[data-show]', b => b.addEventListener('click', () => { show = b.dataset.show; renderPage() }))
+    const chosen = () => [...[...container.querySelectorAll('[data-sure]:checked')].map(c => plan.sure[+c.dataset.sure]),
+      ...[...container.querySelectorAll('[data-unsure]')].filter(s => s.value !== '').map(s => ({ t: plan.unsure[+s.dataset.unsure].t, b: plan.unsure[+s.dataset.unsure].options[+s.value].b }))]
+    const okBtn = $('#plan-ok'), count = () => { if (okBtn) { const n = chosen().length; okBtn.textContent = `✅ ยืนยัน ${n} คู่`; okBtn.disabled = !n } }
+    count(); all('[data-sure],[data-unsure]', e => e.addEventListener('change', count))
+    okBtn?.addEventListener('click', async () => {
+      const list = chosen()
+      if (new Set(list.map(x => x.b.id)).size < list.length) return showToast('❗ เลือกรายการเดียวกันให้เงินสองก้อน แก้ก่อนนะ', 'error')
+      okBtn.disabled = true; okBtn.textContent = '⏳ กำลังบันทึก'
+      let bad = 0
+      for (const x of list) await save(x.t, x.b).catch(() => { bad++ })
+      showToast(bad ? `จับคู่แล้ว ${list.length - bad} คู่ อีก ${bad} คู่บันทึกไม่สำเร็จ` : `✅ จับคู่แล้ว ${list.length} คู่`, bad ? 'warning' : 'success')
+      await loadData()
+    })
+    $('#slip-ok-btn')?.addEventListener('click', async e => {
       e.currentTarget.disabled = true
       const r = await confirmBankSlips(slips.ok, todayBangkok())
       for (const d of r.done) for (const t of d.txns) if (t.id) await updateDocData('bank_transactions', t.id, { matched: `ใบจอง ${d.b.bookingNo || d.b.custName || ''}`.trim() }).catch(() => {})
       showToast(`✅ ยืนยันรับเงิน ${r.done.length} ใบ${r.failed ? ` · ${r.failed} ใบไม่สำเร็จหรือมีสลิปใหม่ ตรวจเอง` : ' — แจ้งเซลส์แล้ว'}`, r.failed ? 'warning' : 'success')
       await loadData()
     })
-    document.getElementById('auto-match-btn')?.addEventListener('click', async () => {
-      const toMatch = []
-      txns.filter(t => !t.matched).forEach(t => {
-        const candidate = bookEntries.find(b => b.amount === t.amount && !txns.some(x => x.matched === b.id) && !toMatch.some(x => x.matchId === b.id))
-        if (candidate) toMatch.push({ txnId: t.id, matchId: candidate.id })
-      })
-      if (!toMatch.length) { showToast('🤖 ไม่พบรายการที่จับคู่ได้เพิ่ม', 'secondary'); return }
-      try {
-        for (const m of toMatch) await updateDocData('bank_transactions', m.txnId, { matched: m.matchId })
-        showToast(`🤖 Auto-Match จับคู่ได้ ${toMatch.length} รายการ!`, 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
-    container.querySelectorAll('.match-btn').forEach(b => b.addEventListener('click', () => {
-      const t = txns.find(x => x.id === b.dataset.id)
-      if (t) openModal({
-        title: '🔗 จับคู่: ' + escHtml(t.desc),
-        size: 'sm',
-        body: `<div class="input-group"><label class="input-label">เลือกรายการบัญชี</label>
-          <select class="input" id="mt-book">
-            <option value="">— ไม่จับคู่ (บันทึกเป็นรายการอื่น) —</option>
-            ${bookEntries.filter(bk => !txns.some(x => x.matched === bk.id)).map(bk => `<option value="${escHtml(bk.id)}" ${bk.amount===t.amount?'selected':''}>${escHtml(bk.id)} — ${escHtml(bk.desc)} (${formatCurrency(bk.amount)})</option>`).join('')}
-          </select></div>`,
-        async onConfirm() {
-          const id = document.getElementById('mt-book')?.value
-          try {
-            await updateDocData('bank_transactions', t.id, { matched: id || 'MISC' })
-            showToast(id ? '🔗 จับคู่แล้ว' : '📝 บันทึกเป็นรายการอื่น (ค่าธรรมเนียม/ปรับปรุง)', id ? 'success' : 'primary')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
-      })
+    all('[data-unmatch]', b => b.addEventListener('click', async () => {
+      b.disabled = true
+      try { await updateDocData('bank_transactions', b.dataset.unmatch, { matched: null, matchedLabel: null }); showToast('ยกเลิกคู่แล้ว', 'success'); await loadData() } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
-    document.getElementById('import-btn')?.addEventListener('click', () => {
-      openModal({
-        title: '📥 Import Bank Statement',
-        size: 'sm',
-        body: `
-          <div style="font-size:0.82rem;display:flex;flex-direction:column;gap:12px">
-            <div style="background:var(--surface-2);border-radius:8px;padding:10px;font-size:0.74rem;color:var(--text-muted)">
-              รองรับ CSV จาก K-Bank, SCB, BBL, KTB<br>
-              <span style="color:var(--primary)">Format: Date, Description, Amount, Balance</span>
-            </div>
-            <div><label class="input-label">เลือกไฟล์ Statement</label>
-              <input type="file" id="stmt-file" class="input" accept=".csv,.txt" style="padding:6px"></div>
-            <div><label class="input-label">ธนาคาร</label>
-              <select id="stmt-bank" class="input">
-                <option>K-Bank (กสิกร)</option><option>SCB (ไทยพาณิชย์)</option>
-                <option>BBL (กรุงเทพ)</option><option>KTB (กรุงไทย)</option>
-              </select>
-            </div>
-          </div>
-        `,
-        confirmText: '📥 Import',
-        // เดิมไม่อ่านไฟล์ที่อัปโหลดเลย สร้างแค่ 1 แถวปลอม amount:0 ป้ายกำกับ "(Demo)" แล้ว toast ว่าสำเร็จ
-        // ผู้ใช้เข้าใจผิดว่า Import จริง แก้ให้อ่านไฟล์ CSV จริง (comma-split ธรรมดา ตามคอลัมน์ Date, Description,
-        // Amount, Balance ที่บอกไว้ในฟอร์ม) แล้วสร้างเอกสาร bank_transactions จริงทีละแถว — ไม่รองรับ .xls/.xlsx
-        // ไฟล์ไบนารีจริง (ต้อง parser เฉพาะทาง เกินขอบเขตที่นี่) ถ้าอัปโหลดไฟล์ที่ parse เป็นแถวไม่ได้เลยจะแจ้ง error
-        async onConfirm() {
-          const file = document.getElementById('stmt-file')?.files[0]
-          if (!file) { showToast('กรุณาเลือกไฟล์ก่อน', 'error'); return false }
-          let table
-          try { table = parseCSV(decodeText(await file.arrayBuffer()).replace(/\r\n?/g, '\n')) } catch { showToast('อ่านไฟล์ไม่สำเร็จ', 'error'); return false }
-          const rows = bankRows(table).map(r => ({ ...r, desc: r.desc || `[Import] ${file.name}`, matched: null, type: r.amount >= 0 ? 'in' : 'out', companyId: myEffectiveCompanyId() }))
-          if (!rows.length) { showToast('❗ ไม่พบแถวข้อมูลที่ถูกต้องในไฟล์ (ต้องเป็น CSV คอลัมน์ Date, Description, Amount)', 'error'); return false }
-          try {
-            for (const r of rows) await createDoc('bank_transactions', r)
-            showToast(`📥 นำเข้าแล้ว เพิ่ม ${rows.length} รายการ`, 'success')
-            await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-        }
-      })
+    all('[data-match]', b => b.addEventListener('click', () => pick(txns.find(t => t.id === b.dataset.match))))
+    $('#import-btn').addEventListener('click', importFile)
+  }
+
+  // เลือกคู่เอง: ยอดใกล้ที่สุดขึ้นก่อน
+  function pick(t) {
+    if (!t) return
+    const used = new Set(txns.map(x => x.matched)), opts = books.filter(b => !used.has(b.id) && b.amount * t.amount > 0).sort((a, z) => Math.abs(a.amount - t.amount) - Math.abs(z.amount - t.amount)).slice(0, 60)
+    openModal({
+      title: '🔗 เงินก้อนนี้คือรายการไหน', size: 'sm',
+      body: `<div style="margin-bottom:12px;overflow-wrap:anywhere">${escHtml(t.desc)}<br>${formatDate(t.date)} ${amt(t.amount)}</div>
+        <div class="input-group"><label class="input-label" for="mt-book">เลือกรายการ</label><select class="input" id="mt-book"><option value="">รายการอื่น เช่น ค่าธรรมเนียม ดอกเบี้ย โอนระหว่างบัญชี</option>${opts.map(b => `<option value="${escHtml(b.id)}">${b.amount === t.amount ? '✓ ' : ''}${formatCurrency(b.amount)} ${KIND[b.kind]} ${escHtml(b.desc)}</option>`).join('')}</select></div>
+        <div id="mt-note" aria-live="polite" style="font-size:0.8rem;color:var(--warning)"></div>`,
+      async onConfirm() {
+        const b = books.find(x => x.id === document.getElementById('mt-book').value)
+        try { await save(t, b) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        showToast(b ? '🔗 จับคู่แล้ว' : 'บันทึกเป็นรายการอื่นแล้ว', 'success'); await loadData()
+      },
+    })
+    document.getElementById('mt-book').addEventListener('change', e => { const b = books.find(x => x.id === e.target.value), d = b ? Math.round((t.amount - b.amount) * 100) / 100 : 0; document.getElementById('mt-note').textContent = d ? `ยอดต่างกัน ${formatCurrency(Math.abs(d))}` : '' })
+  }
+
+  function importFile() {
+    openModal({
+      title: '📥 นำเข้ารายการเดินบัญชี', size: 'sm', confirmText: '📥 นำเข้า',
+      body: `<div class="input-group"><label class="input-label" for="stmt-file">ไฟล์ CSV หรือ Excel จากธนาคาร</label><input type="file" id="stmt-file" class="input" accept=".csv,.txt,.xls,.xlsx" style="padding:6px"></div>
+        <div style="font-size:0.78rem;color:var(--text-muted)">ระบบหาช่องวันที่ รายการ เงินเข้า เงินออกให้เอง ไฟล์ที่เคยนำเข้าแล้วใส่ซ้ำได้ ระบบเพิ่มเฉพาะรายการใหม่</div>`,
+      async onConfirm() {
+        const file = document.getElementById('stmt-file')?.files[0]
+        if (!file) { showToast('❗ เลือกไฟล์ก่อน', 'error'); return false }
+        let rows
+        try { const buf = await file.arrayBuffer(); rows = (/\.xlsx?$/i.test(file.name) ? await excelTables(buf) : [parseCSV(decodeText(buf).replace(/\r\n?/g, '\n'))]).map(bankRows).sort((a, z) => z.length - a.length)[0].map(r => ({ ...r, desc: r.desc || 'ไม่มีรายละเอียด' })) } catch { showToast('อ่านไฟล์ไม่สำเร็จ', 'error'); return false }
+        if (!rows.length) { showToast('❗ ไม่พบรายการในไฟล์ ต้องมีช่องวันที่ รายการ และจำนวนเงิน', 'error'); return false }
+        const from = rows.map(r => r.date).sort()[0]
+        let had
+        // อ่านของเดิมไม่ได้ = ไม่รู้ว่าซ้ำไหม จึงไม่นำเข้า
+        try { had = await listLive('bank_transactions', [...companyScopeFilters(), ['date', '>=', from]], 'date', 'desc', 5000) } catch { showToast('ตรวจรายการซ้ำไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return false }
+        const { fresh, dup } = newBankRows(rows, had)
+        if (!fresh.length) { showToast(`ไฟล์นี้นำเข้าแล้วทั้งหมด ${dup} รายการ ไม่ได้เพิ่มซ้ำ`, 'success'); return }
+        let ok = 0
+        try { for (const r of fresh) { await createDoc('bank_transactions', { ...r, matched: null, type: r.amount >= 0 ? 'in' : 'out', companyId: myEffectiveCompanyId() }); ok++ } } catch { showToast(`เพิ่มได้ ${ok} จาก ${fresh.length} รายการ นำเข้าไฟล์เดิมอีกครั้งได้ ระบบเพิ่มเฉพาะที่ขาด`, 'warning', 8000); await loadData(); return }
+        showToast(`📥 เพิ่ม ${ok} รายการ${dup ? ` ข้ามที่มีอยู่แล้ว ${dup}` : ''}`, 'success')
+        await loadData()
+      },
     })
   }
 
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
   await loadData()
 }
-

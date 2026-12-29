@@ -135,21 +135,25 @@ export function xlsRowsToImport(sheet) {
   return tableToImport(sheet.rows, sheet.name)
 }
 
-export async function importFromExcel(file) {
-  const ExcelJS = await getXlsx()
-  const wb      = new ExcelJS.Workbook()
-  const buf     = await file.arrayBuffer()
+// ทุกชีตเป็นตารางดิบ (ใช้กับไฟล์ที่มีหลายบรรทัดเหนือหัวคอลัมน์ เช่น รายการเดินบัญชี)
+async function excelSheets(buf) {
   // (v1.0.2626) .xls แบบเก่า (Excel 97–2003) — exceljs อ่านไม่ได้ ใช้ตัวอ่านของเราเอง (ชีตแรก, แถวแรก = หัวคอลัมน์)
   const { isCfb, xlsSheets } = await import('./oldOffice.js')
-  if (isCfb(buf)) return firstWithRows(xlsSheets(buf).map(xlsRowsToImport))
+  if (isCfb(buf)) return xlsSheets(buf)
+  const ExcelJS = await getXlsx()
+  const wb = new ExcelJS.Workbook()
   try { await wb.xlsx.load(buf) } catch { throw new Error('อ่านไฟล์ Excel ไม่ได้ กรุณาตรวจสอบรูปแบบ') }
-
   if (!wb.worksheets.length) throw new Error('ไม่พบ Sheet ในไฟล์')
-  return firstWithRows(wb.worksheets.map(ws => {
+  return wb.worksheets.map(ws => {
     const table = []
     ws.eachRow({ includeEmpty: false }, (row, n) => { table[n - 1] = row.values.slice(1) })
-    return tableToImport(Array.from(table), ws.name)
-  }))
+    return { name: ws.name, rows: Array.from(table) }
+  })
+}
+export const excelTables = async buf => (await excelSheets(buf)).map(s => Array.from(s?.rows || [], r => Array.from(r || [], v => cellText(v))))
+
+export async function importFromExcel(file) {
+  return firstWithRows((await excelSheets(await file.arrayBuffer())).map(xlsRowsToImport))
 }
 
 // ชีตแรกที่มีข้อมูลจริง (บางไฟล์ชีตแรกเป็นหน้าปก)

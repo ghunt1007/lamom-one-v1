@@ -1,0 +1,35 @@
+// (v1.0.3330) เงินที่ต้องจ่ายข้างหน้า: ใช้เฉพาะที่รู้จริงจากข้อมูลร้าน (เงินเดือน ค่าใช้จ่ายประจำ คำขอเบิกที่รออนุมัติ)
+// เงินที่ยังไม่ได้รับ (ใบแจ้งหนี้) บอกแยก ไม่เอามาบวกให้ดูพอ · ไฟล์ล้วน ห้าม import ฐานข้อมูล
+import { payrollOpexEntries } from './opex.js'
+import { regularCosts, spendItems, addMonth } from './moneyReview.js'
+import { payDateOf } from './payDue.js'
+
+const DAY = 864e5
+const plus = (d, k) => new Date(Date.parse(d + 'T00:00:00Z') + k * DAY).toISOString().slice(0, 10)
+const sum = (l, f) => l.reduce((a, x) => a + f(x), 0)
+
+/** invoices = [{ due, left, name }] · balance = ยอดคงเหลือวันนี้ (null = ยังไม่ตั้งยอดยกมา)
+ *  → { rows: [{ date, label, amt, guess, after }], out, low: { date, after } | null, coming, late } */
+export function cashAhead(raw = {}, { today, days = 30, payDay = 'last', balance = null, invoices = [] }) {
+  const end = plus(today, days), ym = today.slice(0, 7), months = [], rows = []
+  for (let m = ym; m <= end.slice(0, 7); m = addMonth(m, 1)) months.push(m)
+  const wages = payrollOpexEntries(raw.payroll), last = wages.map(e => e.month).sort().pop()
+  const lastSum = last ? sum(wages.filter(e => e.month === last), e => e.amt) : 0
+  // เดือนก่อนที่ยังไม่กดจ่ายก็ยังต้องจ่าย
+  if (lastSum) for (const m of [addMonth(ym, -1), ...months]) {
+    const date = payDateOf(m, payDay)
+    if (m > last && date <= end) rows.push({ date: date < today ? today : date, label: `เงินเดือน ${m.slice(5)}/${+m.slice(0, 4) + 543}`, amt: Math.round(lastSum), guess: 'เท่ารอบที่จ่ายล่าสุด' })
+  }
+  for (const m of months) for (const c of regularCosts(raw, m, ym)) {
+    const lastDay = +payDateOf(m, 'last').slice(8), date = `${m}-${String(Math.min(c.day, lastDay)).padStart(2, '0')}`
+    if (date <= end) rows.push({ date: date < today ? today : date, label: c.label.replace(/^\S+\s/, ''), amt: c.usual, guess: 'เฉลี่ย 3 เดือนก่อน' })
+  }
+  // ที่อนุมัติแล้วหักจากยอดคงเหลือไปแล้ว จึงนับเฉพาะที่ยังรอ
+  const wait = spendItems({ claims: (raw.claims || []).filter(r => r.status === 'pending'), petty: (raw.petty || []).filter(r => r.status === 'pending'), approvals: (raw.approvals || []).filter(r => r.status === 'pending') })
+  if (wait.length) rows.push({ date: today, label: `คำขอเบิกที่รออนุมัติ ${wait.length} รายการ`, amt: sum(wait, w => w.amt), guess: 'ถ้าอนุมัติทั้งหมด' })
+  rows.sort((a, b) => a.date.localeCompare(b.date) || b.amt - a.amt)
+  let left = balance, low = null
+  for (const r of rows) if (left != null) { left -= r.amt; r.after = left; if (!low && left < 0) low = { date: r.date, after: left } }
+  const due = invoices.filter(i => i.left > 0 && i.due && i.due <= end)
+  return { rows, out: sum(rows, r => r.amt), end, left, low, coming: sum(due.filter(i => i.due >= today), i => i.left), late: sum(due.filter(i => i.due < today), i => i.left) }
+}

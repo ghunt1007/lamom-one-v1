@@ -1,0 +1,22 @@
+import { describe, it, expect } from 'vitest'
+import { cashAhead } from './cashAhead.js'
+
+const rent = ym => ({ id: ym, type: 'expense', cat: 'rent', date: ym + '-05', amount: 30000, desc: 'ค่าเช่า' })
+const pay = (month, base = 50000) => ({ month, status: 'paid', base, paidAt: month + '-28T03:00:00Z' })
+const raw = { manual: ['2026-09', '2026-10', '2026-11', '2026-12'].map(rent), payroll: [pay('2026-11')], claims: [{ id: 'c', status: 'pending', date: '2026-12-10', amount: 900, staffName: 'ก', desc: 'x' }, { id: 'd', status: 'approved', date: '2026-12-10', amount: 700 }] }
+
+describe('cashAhead', () => {
+  it('เงินเดือนเดือนนี้ ค่าเช่าเดือนหน้า และคำขอที่รอ เรียงตามวัน', () => {
+    const r = cashAhead(raw, { today: '2026-12-20', days: 30, balance: 60000 })
+    expect(r.rows.map(x => [x.date, x.amt])).toEqual([['2026-12-20', 900], ['2026-12-31', 50000], ['2027-01-05', 30000]])
+    expect(r.out).toBe(80900); expect(r.low).toEqual({ date: '2027-01-05', after: -20900 })
+  })
+  it('จ่ายเงินเดือนเดือนนี้แล้วไม่นับซ้ำ', () => expect(cashAhead({ payroll: [pay('2026-11'), pay('2026-12')] }, { today: '2026-12-29', days: 30 }).rows).toEqual([]))
+  it('เดือนก่อนยังไม่จ่าย ขึ้นวันนี้ และรอบเดือนนี้ตามมา', () => expect(cashAhead({ payroll: [pay('2026-10')] }, { today: '2026-12-05', days: 30, payDay: 25 }).rows.map(x => x.date)).toEqual(['2026-12-05', '2026-12-25']))
+  it('ไม่ตั้งยอดยกมา บอกแค่ยอดที่ต้องจ่าย', () => { const r = cashAhead(raw, { today: '2026-12-20' }); expect(r.left).toBe(null); expect(r.low).toBe(null) })
+  it('60 วันมีค่าเช่าสองรอบ', () => expect(cashAhead({ manual: raw.manual }, { today: '2026-12-20', days: 60 }).rows).toHaveLength(2))
+  it('ใบแจ้งหนี้แยกเลยกำหนดกับยังไม่ถึง และไม่เอามาบวกยอด', () => {
+    const r = cashAhead({}, { today: '2026-12-20', balance: 0, invoices: [{ due: '2026-12-01', left: 5 }, { due: '2026-12-25', left: 7 }, { due: '2027-05-01', left: 9 }] })
+    expect([r.late, r.coming, r.left]).toEqual([5, 7, 0])
+  })
+})
