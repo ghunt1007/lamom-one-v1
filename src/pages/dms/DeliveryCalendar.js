@@ -47,7 +47,7 @@ export default async function DeliveryCalendarPage(container) {
     loading = true
     try {
       const docs = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000)
-      const pending = docs.filter(d => d.deliveryDate && ['จองแล้ว','รอส่งมอบ','ตัดตัวเลขรอส่งมอบ','ส่งมอบแล้ว'].includes(d.status))
+      const pending = docs.map(d => d.deliveryDate || d.status !== 'ส่งมอบแล้ว' ? d : { ...d, deliveryDate: d.actualDeliveryDate || '' }).filter(d => d.deliveryDate && ['จองแล้ว','รอส่งมอบ','ตัดตัวเลขรอส่งมอบ','ส่งมอบแล้ว'].includes(d.status))
       deliveries = pending.sort((a, b) => String(a.deliveryDate).localeCompare(String(b.deliveryDate))).map(d => ({
         id: d.id,
         customer: d.customerName || d.custName || 'ลูกค้า',

@@ -90,13 +90,13 @@ export default async function VehicleAgingPage(container) {
           <div class="card" style="padding:12px 14px;--tone:${b.color}">
             <div style="font-size:0.72rem;color:var(--text-muted)">${b.label}</div>
             <div style="font-size:1.5rem;font-weight:900;color:${b.color}">${b.items.length}</div>
-            <div class="cost-only" style="font-size:0.66rem;color:var(--text-muted)">${formatCurrency(b.items.reduce((s,i)=>s+i.cost,0))}</div>
+            <div class="cost-only" style="font-size:0.66rem;color:var(--text-muted)">${!b.items.length ? '' : b.items.some(i => i.cost > 0) ? formatCurrency(b.items.reduce((s, i) => s + (i.cost || 0), 0)) : 'ยังไม่ใส่ต้นทุน'}</div>
           </div>`).join('')}
       </div>
 
       <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <div class="cost-only"><span style="font-size:0.78rem;color:var(--text-muted)">💸 ${rate == null ? 'ต้นทุนเงินจม: ตั้งดอกเบี้ยที่หน้า <a href="/dms/floorplan" data-link>สินเชื่อสต็อก</a> ก่อน' : `ต้นทุนเงินจมสะสม (ดอกเบี้ย ${rate}% ต่อปี)`}</span>
-          <span style="font-size:1.2rem;font-weight:900;color:var(--danger);margin-left:8px">${rate == null ? '' : formatCurrency(totalCarry)}</span></div>
+          <span style="font-size:1.2rem;font-weight:900;color:var(--danger);margin-left:8px">${rate == null ? '' : rows.some(r => r.cost > 0) ? formatCurrency(totalCarry) : 'รอต้นทุน'}</span>${rows.some(r => r.cost > 0) && rows.some(r => !r.cost) ? `<div style="font-size:0.74rem;color:var(--text-muted)">ยังไม่ใส่ต้นทุน ${rows.filter(r => !r.cost).length} คัน จึงยังไม่นับ</div>` : ''}</div>
         ${aged.length ? `<span style="font-size:0.76rem;color:var(--danger);font-weight:700">⚠️ ${aged.length} คันค้างเกิน 90 วัน</span>` : ''}
         ${noPlan || due ? `<span style="font-size:0.8rem;font-weight:700">📝 ${[noPlan && `ยังไม่มีแผน ${noPlan} คัน`, due && `ถึงวันกลับมาดู ${due} คัน`].filter(Boolean).join(' · ')}</span>` : ''}
       </div>

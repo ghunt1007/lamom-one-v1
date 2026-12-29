@@ -1,176 +1,43 @@
 /**
- * Branch Comparison — เปรียบเทียบสาขา
+ * เทียบสาขา — ขาย จอง งานซ่อม และคน ของแต่ละสาขาในช่วงเดียวกัน
  * Route: /analytics/branches
  */
-import { formatCurrency } from '../../utils/format.js'
-import { showToast } from '../../core/store.js'
-import { getSoldData } from '../../core/db.js'
+import { formatCurrency, monthBangkok } from '../../utils/format.js'
+import { getState, showToast } from '../../core/store.js'
+import { getSalesData, listLive } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { escHtml } from '../../utils/escape.js'
+import { branchRows, NO_BRANCH } from '../../utils/branchBook.js'
 
-const BRANCHES = [] // (2026-11-02) เอาสาขาสมมติ (บางนา/รามอินทรา/รังสิต) ออก — โชว์เฉพาะสาขาจากยอดขายจริง
-
-const METRICS = [
-  { key: 'sales', label: '🚗 ยอดขาย (คัน)', fmt: v => v + ' คัน' },
-  { key: 'revenue', label: '💰 รายได้', fmt: v => formatCurrency(v) },
-  { key: 'service', label: '🔧 รายได้บริการ', fmt: v => formatCurrency(v) },
-  { key: 'leads', label: '🧲 Leads', fmt: v => v + ' ราย' },
-  { key: 'csat', label: '⭐ CSAT', fmt: v => v + '/5' },
-]
+const PERIODS = [['เดือนนี้', () => monthBangkok()], ['เดือนก่อน', () => monthBangkok(-1)], ['ปีนี้', () => monthBangkok().slice(0, 4)]]
+const COLS = [['sold', '🚗 ขายได้', v => v + ' คัน'], ['booked', '📝 จองใหม่', v => v + ' ใบ'], ['revenue', '💰 ยอดขายรถ', formatCurrency], ['service', '🔧 งานซ่อม', formatCurrency]]
 
 export default async function BranchComparisonPage(container) {
   const myGen = container.__routerGen
-  let liveBranches = [...BRANCHES].map(b => ({ ...b }))
-  let dataSource = 'demo'
-  let metric = 'revenue'
-
-  try {
-    const sales = await getSoldData().catch(() => [])
-    if (container.__routerGen !== myGen) return
-    if (sales.length >= 1) {
-      const byBranch = {}
-      for (const s of sales) {
-        const br = s.branch || s.branchName || 'สาขาหลัก'
-        if (!byBranch[br]) byBranch[br] = { sales: 0, revenue: 0 }
-        byBranch[br].sales++
-        byBranch[br].revenue += s.salePrice || 0
-      }
-      // (v1.0.xxx) เดิมสาขาจริงที่ไม่ตรงกับ BRANCHES demo ตัวไหนเลย fallback ไป BRANCHES[i % BRANCHES.length]
-      // ซึ่งยืม manager/staff/csat/service/leads ของสาขาอื่นที่ไม่เกี่ยวข้องมาแปะ — เปลี่ยนเป็นค่ากลาง/เฉลี่ย
-      // แทนการยืมข้อมูลสาขาอื่นแบบสุ่ม
-      const avgStaff = 0
-      const avgCsat = 0
-      liveBranches = Object.entries(byBranch).map(([name, d], i) => {
-        const demo = BRANCHES.find(b => b.name.includes(name) || name.includes(b.name.replace('สาขา', '')))
-        return {
-          id: demo?.id || `B${i}`,
-          name,
-          manager: demo?.manager || 'ไม่ระบุ',
-          sales: d.sales,
-          revenue: d.revenue,
-          service: demo?.service || 0,
-          staff: demo?.staff || avgStaff,
-          csat: demo?.csat ?? avgCsat,
-          leads: demo?.leads || 0,
-          color: demo?.color || '#94a3b8',
-        }
-      })
-      if (liveBranches.length === 0) liveBranches = [...BRANCHES].map(b => ({ ...b }))
-      dataSource = 'live'
-    }
-  } catch {}
-
-  function renderPage() {
-    const m = METRICS.find(x => x.key === metric)
-    const maxV = Math.max(...liveBranches.map(b => b[metric]))
-    const totalRevenue = liveBranches.reduce((a, b) => a + b.revenue, 0)
-    const totalSales = liveBranches.reduce((a, b) => a + b.sales, 0)
-    const best = [...liveBranches].sort((a, b) => b[metric] - a[metric])[0]
-
-    container.innerHTML = `
-      <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🏢 เทียบสาขา</div>
-            <div class="page-subtitle">เปรียบเทียบผลงานสาขา — เดือนนี้${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="export-btn">📤 ส่งออก</button>
-          </div>
-        </div>
-        </section>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('🏢 สาขา', liveBranches.length, 'primary')}
-          ${kpi('🚗 ขายรวม', totalSales + ' คัน', 'success')}
-          ${kpi('💰 รายได้รวม', formatCurrency(totalRevenue), 'warning')}
-          ${kpi('👑 สาขาดีสุด', escHtml(best?.name?.replace('สาขา','') || '-'), 'secondary')}
-        </div>
-
-        <!-- Metric picker -->
-        <div style="display:flex;gap:4px;margin-bottom:14px;flex-wrap:wrap">
-          ${METRICS.map(mx => `<button class="btn btn-xs ${metric===mx.key?'btn-primary':'btn-secondary'} mx-btn" data-m="${mx.key}">${mx.label}</button>`).join('')}
-        </div>
-
-        <!-- Comparison bars -->
-        <div class="card" style="padding:16px;margin-bottom:14px">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:14px">${m?.label ?? '-'} — แยกตามสาขา</div>
-          ${[...liveBranches].sort((a,b) => b[metric] - a[metric]).map((b, i) => {
-            const pct = Math.round(b[metric] / maxV * 100)
-            return `<div style="margin-bottom:12px">
-              <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:4px">
-                <span>${i===0?'👑 ':''}${escHtml(b.name)}</span>
-                <strong>${m?.fmt(b[metric])}</strong>
-              </div>
-              <div style="background:var(--surface-2);border-radius:4px;height:16px">
-                <div style="width:${pct}%;background:${b.color};height:16px;border-radius:4px;transition:width .3s"></div>
-              </div>
-            </div>`
-          }).join('')}
-        </div>
-
-        <!-- Full table -->
-        <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse">
-            <thead>
-              <tr style="border-bottom:1px solid var(--border);font-size:0.73rem;color:var(--text-muted)">
-                <th style="padding:8px 14px;text-align:left">สาขา</th>
-                <th style="padding:8px 10px;text-align:right">ขาย</th>
-                <th style="padding:8px 10px;text-align:right">รายได้</th>
-                <th style="padding:8px 10px;text-align:right">บริการ</th>
-                <th style="padding:8px 10px;text-align:right">฿/พนักงาน</th>
-                <th style="padding:8px 10px;text-align:right">ลีด</th>
-                <th style="padding:8px 14px;text-align:right">CSAT</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${liveBranches.map(b => {
-                const perStaff = b.staff ? Math.round((b.revenue || 0) / b.staff) : 0
-                return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
-                  <td style="padding:8px 14px">
-                    <div style="display:flex;align-items:center;gap:6px">
-                      <div style="width:8px;height:8px;border-radius:50%;background:${b.color}"></div>
-                      <div>
-                        <div style="font-weight:600">${escHtml(b.name)}</div>
-                        <div style="font-size:0.65rem;color:var(--text-muted)">👤 ${b.manager} · ${b.staff} คน</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td style="padding:8px 10px;text-align:right;font-weight:700">${b.sales}</td>
-                  <td style="padding:8px 10px;text-align:right">${formatCurrency(b.revenue)}</td>
-                  <td style="padding:8px 10px;text-align:right;color:var(--text-muted)">${formatCurrency(b.service)}</td>
-                  <td style="padding:8px 10px;text-align:right;color:var(--text-muted)">${formatCurrency(perStaff)}</td>
-                  <td style="padding:8px 10px;text-align:right">${b.leads}</td>
-                  <td style="padding:8px 14px;text-align:right;color:var(--${b.csat>=4.5?'success':'warning'});font-weight:700">${b.csat}</td>
-                </tr>`
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `
-
-    container.querySelectorAll('.mx-btn').forEach(b => b.addEventListener('click', () => { metric = b.dataset.m; renderPage() }))
-    document.getElementById('export-btn')?.addEventListener('click', () => {
-      exportToExcel(
-        liveBranches.map(b => ({
-          'สาขา': b.name,
-          'ผู้จัดการ': b.manager,
-          'ยอดขาย (คัน)': b.sales,
-          'รายได้ (บาท)': b.revenue,
-          'รายได้บริการ (บาท)': b.service,
-          'Leads': b.leads,
-          'CSAT': b.csat,
-          'พนักงาน (คน)': b.staff,
-        })),
-        'Branch_Comparison.xlsx',
-        'Branches'
-      )
-    })
+  let raw = null, period = 0
+  const render = () => {
+    const rows = raw ? branchRows(raw, PERIODS[period][1]()) : [], sum = k => rows.reduce((a, r) => a + r[k], 0), loose = rows.find(r => r.name === NO_BRANCH)
+    container.innerHTML = `<div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">🏢 เทียบสาขา</div><div class="page-subtitle">ขาย จอง งานซ่อม และคน ของแต่ละสาขา ในช่วงเดียวกัน</div></div>
+        <div class="page-actions">${rows.length ? '<button class="btn btn-secondary" id="br-x">📤 ส่งออก</button>' : ''}</div></div></section>
+      <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">${PERIODS.map(([l], i) => `<button class="btn btn-sm ${i === period ? 'btn-primary' : 'btn-secondary'} br-p" data-p="${i}" aria-pressed="${i === period}">${l}</button>`).join('')}</div>
+      ${!raw ? '<div class="skeleton" style="height:160px;border-radius:12px"></div>' : `
+      <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">${COLS.map(([k, l, f], i) => kpi(l, f(sum(k)), ['success', 'primary', 'warning', 'secondary'][i])).join('')}</div>
+      ${rows.length < 2 ? '<div class="card" style="padding:14px 16px;margin-bottom:14px;font-size:0.85rem">ตอนนี้มีสาขาเดียว ถ้าเพิ่มบริษัทหรือโชว์รูมอื่นในหน้าตั้งค่าบริษัท ระบบจะเทียบให้เอง</div>' : ''}
+      ${loose && rows.length > 1 ? `<div class="card" style="padding:12px 16px;margin-bottom:14px;--tone:var(--warning);font-size:0.84rem">⚠️ ขายได้ ${loose.sold} คัน จอง ${loose.booked} ใบ ยังไม่ระบุว่าเป็นของสาขาไหน</div>` : ''}
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px">${rows.map((r, i) => `<div class="card" style="padding:16px 18px"><div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:10px"><b style="min-width:0;overflow-wrap:anywhere">${i === 0 && r.sold && rows.length > 1 ? '👑 ' : ''}${escHtml(r.name)}</b><span style="font-size:0.8rem;color:var(--text-muted);white-space:nowrap">${r.staff ? `${r.staff} คน` : ''}</span></div>
+        ${COLS.map(([k, l, f]) => { const top = Math.max(...rows.map(x => x[k])), pct = top > 0 ? Math.round(r[k] / top * 100) : 0
+          return `<div style="margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:0.84rem;margin-bottom:4px"><span>${l}</span><b>${f(r[k])}</b></div>${rows.length > 1 ? `<div style="background:var(--surface-3);border-radius:99px;height:6px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--primary);border-radius:99px"></div></div>` : ''}</div>` }).join('')}
+        ${r.perStaff != null ? `<div style="font-size:0.78rem;color:var(--text-muted)">ขายได้ ${r.perStaff} คันต่อพนักงานหนึ่งคน</div>` : ''}</div>`).join('')}</div>`}
+    </div>`
+    container.querySelectorAll('.br-p').forEach(b => b.addEventListener('click', () => { period = +b.dataset.p; render() }))
+    container.querySelector('#br-x')?.addEventListener('click', () => { exportToExcel(rows.map(r => ({ 'สาขา': r.name, 'ขายได้ (คัน)': r.sold, 'จองใหม่ (ใบ)': r.booked, 'ยอดขายรถ (บาท)': r.revenue, 'งานซ่อม (บาท)': r.service, 'พนักงาน (คน)': r.staff })), `เทียบสาขา_${PERIODS[period][1]()}.xlsx`, 'สาขา'); showToast('📤 ส่งออกแล้ว', 'success') })
   }
-
-  renderPage()
+  render()
+  const f = companyScopeFilters(), [sales, jobs, staff] = await Promise.all([getSalesData().catch(() => []), listLive('job_cards', f, 'createdAt', 'desc', 3000).catch(() => []), listLive('staff', f, 'createdAt', 'desc', 1000).catch(() => [])])
+  if (container.__routerGen !== myGen) return
+  raw = { sales, jobs, staff, companies: getState('companies') || [] }
+  render()
 }
-
