@@ -699,7 +699,7 @@ export default async function CustomersPage(container) {
                 ${c.occupation ? detail('💼 อาชีพ', escHtml(c.occupation)) : ''}
                 ${c.monthlyIncome ? detail('💵 รายได้ต่อเดือน', formatCurrency(c.monthlyIncome)) : ''}
                 ${c.monthlyDebt ? detail('➖ ผ่อนอยู่เดิมต่อเดือน', formatCurrency(c.monthlyDebt)) : ''}
-                ${detail('📌 ที่มา', (c.source && SOURCE[normSource(c.source)] || escHtml(c.source) || '-') + (c.sourceAccountName ? ` · ${escHtml(c.sourceAccountName)}` : '') + (c.eventName ? ` · ${escHtml(c.eventName)}` : '') + (c.referralCode ? ` · รหัสผู้แนะนำ ${escHtml(c.referralCode)}` : '') + (c.utmCampaign && !c.eventName ? ` · ${c.utmMedium === 'qr' ? 'QR' : 'แคมเปญ'} ${escHtml(c.utmCampaign)}` : ''))}
+                ${detail('📌 ที่มา', (c.source && SOURCE[normSource(c.source)] || escHtml(c.source) || '-') + (c.sourceAccountName ? ` · ${escHtml(c.sourceAccountName)}` : '') + (c.eventName ? ` · ${escHtml(c.eventName)}` : '') + (c.referralCode ? (c.referredByName ? ` · ${c.referredByFreelance ? '🧑‍💼 ฟรีแลนซ์' : 'แนะนำโดย'} ${escHtml(c.referredByName)} (${escHtml(c.referralCode)})` : ` · รหัสผู้แนะนำ ${escHtml(c.referralCode)}`) : '') + (c.utmCampaign && !c.eventName ? ` · ${c.utmMedium === 'qr' ? 'QR' : 'แคมเปญ'} ${escHtml(c.utmCampaign)}` : ''))}
                 ${detail('👤 ผู้ดูแล', escHtml(c.assignedTo || '-'))}
                 ${detail('📅 เพิ่มเมื่อ', formatDate(c.createdAt))}
                 ${detail('📞 ติดต่อล่าสุด', `<span id="wk-last-contact">${c.lastContactAt ? timeAgo(c.lastContactAt) : 'ยังไม่มีบันทึก'}</span> <button class="btn btn-ghost btn-xs" id="wk-touch-btn" title="โทร/ทักลูกค้าแล้ว กดบันทึกไว้">✅ ติดต่อแล้ว</button>`)}
