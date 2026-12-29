@@ -109,7 +109,7 @@ export default async function StockValuationPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📦 Stock Valuation</div>
+            <div class="page-title">📦 มูลค่าสต็อก</div>
             <div class="page-subtitle">มูลค่าสินค้าคงคลัง — รถยนต์ในสต็อก${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ' <span style="color:var(--warning);font-size:0.75rem">● ยังไม่มีรถในสต็อกจริง</span>'}</div>
           </div>
           <div class="page-actions">

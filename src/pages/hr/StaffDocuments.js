@@ -63,7 +63,7 @@ export default async function StaffDocumentsPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📁 Staff Documents</div>
+            <div class="page-title">📁 เอกสารพนักงาน</div>
             <div class="page-subtitle">เอกสารพนักงาน — สัญญา ใบรับรอง วันหมดอายุ</div>
           </div>
           <div class="page-actions">

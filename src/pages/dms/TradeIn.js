@@ -116,7 +116,7 @@ export default async function TradeInPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🔄 Trade-In</div>
+            <div class="page-title">🔄 รถเทิร์น</div>
             <div class="page-subtitle">รับเทิร์นรถเก่า — ประเมิน เสนอราคา รับรถ</div>
           </div>
           <div class="page-actions">

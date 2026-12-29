@@ -43,3 +43,11 @@ describe('อะไรทำให้ยอดต่างไป', () => {
   it('เดือนที่ยังไม่จบไม่บอกว่าลดลง', () => expect(monthDrivers({ manual: raw.manual.slice(0, 3) }, '2026-12', '2026-12-08')).toEqual([]))
   it('ข้อมูลเก่าไม่ครบ ไม่เทียบ', () => expect(monthDrivers({ manual: raw.manual.slice(2) }, '2026-12', '2027-01-02')).toEqual([]))
 })
+
+it('pendingDoubles เตือนเฉพาะใบที่รออนุมัติ และขึ้นในข้อความไลน์', async () => {
+  const { pendingDoubles } = await import('./moneyReview.js'), { pendingItemsText } = await import('./approvals.js')
+  const claims = [{ id: 'aaaaa1', amount: 500, date: '2026-12-02', staffName: 'วิภา', desc: 'ค่าน้ำมันรถ', status: 'pending' }], petty = [{ id: 'p1', type: 'out', amount: 500, time: '2026-12-01T03:00:00Z', by: 'วิภา', desc: 'ค่าน้ำมันรถ', status: 'approved' }]
+  const w = pendingDoubles({ claims, petty })
+  expect(w).toEqual({ 'expense_claims/aaaaa1': 'อาจซ้ำกับเงินสดย่อย วิภา 01/12/2569' })
+  expect(pendingItemsText('expense', claims, { warn: w })).toContain('⚠️ อาจซ้ำกับเงินสดย่อย')
+})

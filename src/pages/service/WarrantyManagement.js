@@ -155,7 +155,7 @@ export default async function WarrantyManagementPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🛡 Warranty Management</div>
+            <div class="page-title">🛡 การรับประกัน</div>
             <div class="page-subtitle">จัดการรับประกันและการเคลมสินค้า</div>
           </div>
           <div class="page-actions">

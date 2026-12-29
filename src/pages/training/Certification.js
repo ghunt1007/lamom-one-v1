@@ -94,7 +94,7 @@ export default async function CertificationPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🏆 Certification</div>
+            <div class="page-title">🏆 ใบรับรอง</div>
             <div class="page-subtitle">ใบรับรองและการสอบ — ติดตามความสำเร็จ</div>
           </div>
           <div class="page-actions">

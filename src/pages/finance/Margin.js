@@ -105,7 +105,7 @@ export default async function MarginPage(container) {
       <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
-          <div class="page-title">📊 Margin per Car</div>
+          <div class="page-title">📊 กำไรรายคัน</div>
           <div style="display:flex;gap:10px;align-items:center">
             <span class="page-subtitle">กำไรต่อคัน วิเคราะห์ยอดขาย</span>
           </div>

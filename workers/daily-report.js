@@ -84,6 +84,7 @@ import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode,
 import { unlostPatch, REVIVED_LINE } from '../src/utils/reviveCustomer.js'
 import { CONTACT_COLS, contactDocPatch, contactNote } from '../src/utils/contactSync.js'
 import { performHandoff } from '../src/utils/docHandoff.js'
+import { pendingDoubles } from '../src/utils/moneyReview.js'
 import { APPROVAL_SOURCES, approvalCounts, approvalsText, approvalLineForRole, APPROVAL_DETAIL, pendingItemsText, findApprovalByCode, approvalResultNotice, isMyRequestsQuestion, myRequestsText, parseReqCancel, findMyPendingByCode, myRequestLabel, otSummarySpec, otSummaryText } from '../src/utils/approvals.js'
 import { isAgedStockQuestion, isOldYearStockQuestion, stockAnswer as stockQAnswer } from '../src/utils/stockQuestions.js'
 import { sellerDeliveriesText, sellerDlvSpec, dlvMonthSpec, dlvMonthText, monthMention } from '../src/utils/sellerDeliveries.js'
@@ -91,6 +92,7 @@ import { isIncomeQuestion, incomeStats, incomeBriefText, wantsPrevMonth, yearInc
 import { readInboxAuto, aiAutoReply, lineReplySender, recordBotReply } from './inboxAuto.js'
 import { handleStatusAsk } from './statusAsk.js'
 import { handleLeadWebhook, handleMetaWebhook, metaVerifyChallenge, fillPhoneFromChat, handleLeadForm, handleLeadInfo, buildLeadFields, shopInfo, closedDays, lineBasicId } from './leadIntake.js'
+import { handleEstView, handleEstReply } from './estimateShare.js'
 import { handleQuoteView, handleQuoteReply, handleTrackView, handleTrackReply, handleTdView, handleTdReply, mapLink } from './quoteShare.js'
 import { parseTdLinkCmd, pickTdForLink, tdShareUrl, tdLinkLine, apptAsTd, pendingWish, tdReplyBadge, quoteAskNeed } from '../src/utils/tdShare.js'
 import { runRateAsk, RATE_ASK_HOUR } from './rateAsk.js'
@@ -287,6 +289,9 @@ export default {
       // (v1.0.2616) ลิงก์ยืนยันนัดทดลองขับ (public/td.html)
       if (request.method === 'GET' && url.pathname === '/td/view') { const r = await handleTdView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/td/reply') { const r = await handleTdReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      // (v1.0.3332) ลิงก์ใบประเมินราคาซ่อม (public/estimate.html)
+      if (request.method === 'GET' && url.pathname === '/est/view') { const r = await handleEstView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
+      if (request.method === 'POST' && url.pathname === '/est/reply') { const r = await handleEstReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/quote/reply') { const r = await handleQuoteReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/lead/form') { const r = await handleLeadForm(request, env, () => getFirestoreAccessToken(env), leadDeps(env)); return json(r.body, r.status, cors) }
       // (v1.0.3310) ฟอร์มที่ร้านสร้างเอง (public/form.html)
@@ -456,6 +461,12 @@ function quoteShareDeps(env) {
       if (td) return { ...td, _col: 'test_drives' }
       const a = ((await runQuery(env, token, 'appointments', null, null, 3, null, ['shareToken', t]).catch(() => [])) || []).find(r => r && r.shareToken === t)
       return a ? { ...apptAsTd(a), _col: 'appointments' } : null
+    },
+    findEst: async t => ((await runQuery(env, await tok(), 'repair_estimates', null, null, 3, null, ['shareToken', t])) || []).find(r => r && r.shareToken === t) || null,
+    patchEst: async (id, data) => {
+      const q = [...Object.keys(data).map(k => `updateMask.fieldPaths=${k}`), 'currentDocument.exists=true'].join('&')
+      const res = await fetch(`${base}/repair_estimates/${encodeURIComponent(id)}?${q}`, { method: 'PATCH', headers: { Authorization: `Bearer ${await tok()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, toFsValue(v)])) }) })
+      return !!res?.ok
     },
     patchTd: async (id, data, col = 'test_drives') => {
       const token = await tok()
@@ -2545,13 +2556,14 @@ async function handleLineWebhook(request, env, cors) {
       if (owner && owner === userId) {
         try {
           const url = env.ALLOWED_ORIGIN || ''
-          const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, src.key === 'discount' ? ['customer', 'model', 'discount', 'discPct', 'status', 'sales', 'date', 'deleted', 'reason'] : src.key === 'leave' ? ['staff', 'type', 'from', 'to', 'days', 'status', 'deleted'] : [...(APPROVAL_DETAIL[src.key]?.fields || []), 'status', 'deleted']).catch(() => [])))
+          const got = await Promise.all(APPROVAL_SOURCES.map(src => runQuery(env, accessToken, src.col, null, null, 500, src.key === 'discount' ? ['customer', 'model', 'discount', 'discPct', 'status', 'sales', 'date', 'deleted', 'reason'] : src.key === 'leave' ? ['staff', 'type', 'from', 'to', 'days', 'status', 'deleted'] : [...(APPROVAL_DETAIL[src.key]?.fields || []), 'cat', 'status', 'deleted']).catch(() => [])))
+          const at = k => got[APPROVAL_SOURCES.findIndex(x => x.key === k)] || [], warn = pendingDoubles({ claims: at('expense'), petty: at('petty'), approvals: at('expappr') })
           const counts = approvalCounts(Object.fromEntries(APPROVAL_SOURCES.map((src, i) => [src.key, got[i]])))
           const disc = pendingDiscountText(got[0])
           // (v1.0.1786) ถาม "รออนุมัติ" = ทุกเรื่อง · ถามส่วนลด = รายการส่วนลด + เรื่องอื่นที่ค้างบรรทัดเดียว
           const others = counts.filter(c => c.key !== 'discount')
           reply = clipLine(cmd.all
-            ? (approvalsText(counts, url) ? [approvalsText(counts, url), disc, pendingLeaveText(got[APPROVAL_SOURCES.findIndex(x => x.key === 'leave')]), ...APPROVAL_SOURCES.map((src, i) => APPROVAL_DETAIL[src.key] ? pendingItemsText(src.key, got[i], { max: 4 }) : '')].filter(Boolean).join('\n\n') : '✅ ไม่มีเรื่องรออนุมัติ')
+            ? (approvalsText(counts, url) ? [approvalsText(counts, url), disc, pendingLeaveText(got[APPROVAL_SOURCES.findIndex(x => x.key === 'leave')]), ...APPROVAL_SOURCES.map((src, i) => APPROVAL_DETAIL[src.key] ? pendingItemsText(src.key, got[i], { max: 4, warn }) : '')].filter(Boolean).join('\n\n') : '✅ ไม่มีเรื่องรออนุมัติ')
             : (disc ? disc + (url ? `\n👉 อนุมัติในแอป: ${url}/crm/price-negotiation` : '') : '✅ ไม่มีส่วนลดที่รออนุมัติ') + (others.length ? `\n📥 รออนุมัติอื่นๆ: ${others.map(c => `${c.icon} ${c.label} ${c.n}`).join(' · ')}` : ''))
         } catch { reply = '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
       } else if ((await readSalesTarget(env, accessToken, userId))?.name) {

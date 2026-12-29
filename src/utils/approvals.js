@@ -46,7 +46,7 @@ export const APPROVAL_DETAIL = {
 }
 const isPending = d => d && !d.deleted && d.status === 'pending'
 
-export function pendingItemsText(key, rows = [], { max = 5 } = {}) {
+export function pendingItemsText(key, rows = [], { max = 5, warn = {} } = {}) {
   const def = APPROVAL_DETAIL[key], src = APPROVAL_SOURCES.find(s => s.key === key)
   if (!def || !src) return ''
   // (v1.0.1855) ค้างนานสุดขึ้นก่อน (เหมือนหน้าศูนย์บัญชาการ)
@@ -55,7 +55,7 @@ export function pendingItemsText(key, rows = [], { max = 5 } = {}) {
   return [`${src.icon} ${src.label} รออนุมัติ ${p.length} รายการ`, ...p.slice(0, max).map(d => {
     const c = apprCode(d.id), det = String(def.detail(d) || '').slice(0, 60)
     const w = waitLabel(requestedAt(d))
-    return `• ${String(def.who(d) || '').trim() || 'ไม่ระบุชื่อ'} · ${def.what(d)}${det ? ` · ${det}` : ''}${w ? ` (${w})` : ''}${c ? `\n   ↳ ตอบ: อนุมัติ ${c} / ไม่อนุมัติ ${c}` : ''}`
+    return `• ${String(def.who(d) || '').trim() || 'ไม่ระบุชื่อ'} · ${def.what(d)}${det ? ` · ${det}` : ''}${w ? ` (${w})` : ''}${warn[`${src.col}/${d.id}`] ? `\n   ⚠️ ${warn[`${src.col}/${d.id}`]}` : ''}${c ? `\n   ↳ ตอบ: อนุมัติ ${c} / ไม่อนุมัติ ${c}` : ''}`
   }), ...(p.length > max ? [`… อีก ${p.length - max} รายการ (ดูในแอป)`] : [])].join('\n')
 }
 

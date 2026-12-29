@@ -69,7 +69,7 @@ export default async function EVDiagnosticPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">⚡ EV Diagnostic</div>
+            <div class="page-title">⚡ ตรวจระบบ EV</div>
             <div class="page-subtitle">วินิจฉัยและตรวจสอบระบบ EV — Battery / Motor / Charging</div>
           </div>
           <div class="page-actions">

@@ -61,7 +61,7 @@ export default async function TdCertPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📋 Test Drive Certificate</div>
+            <div class="page-title">📋 ใบรับรองทดลองขับ</div>
             <div class="page-subtitle">ใบรับรองการทดลองขับ · บันทึกก่อน-หลัง · ${certs.length} ใบ</div>
           </div>
           <div class="page-actions">

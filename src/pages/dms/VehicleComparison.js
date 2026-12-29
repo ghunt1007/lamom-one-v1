@@ -82,7 +82,7 @@ export default async function VehicleComparisonPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🚗 Vehicle Comparison</div>
+            <div class="page-title">🚗 เปรียบเทียบรถ</div>
             <div class="page-subtitle">เปรียบเทียบรถยนต์ทุกรุ่นในฐานข้อมูล (${catalog.length} รุ่น) — สูงสุด ${MAX_SELECT} คัน</div>
           </div>
           <div class="page-actions">

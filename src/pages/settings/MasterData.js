@@ -95,7 +95,7 @@ export default async function MasterDataPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🗂 Master Data</div>
+            <div class="page-title">🗂 ข้อมูลหลัก</div>
             <div class="page-subtitle">ข้อมูลอ้างอิงกลาง — แก้ที่นี่ที่เดียว มีผลทั้งระบบ</div>
           </div>
           <div class="page-actions" style="gap:6px">

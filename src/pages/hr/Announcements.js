@@ -102,7 +102,7 @@ export default async function AnnouncementsPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📢 Announcements</div>
+            <div class="page-title">📢 ประกาศ</div>
             <div class="page-subtitle">ประกาศภายใน — ทุกคนต้องอ่าน</div>
           </div>
           <div class="page-actions">

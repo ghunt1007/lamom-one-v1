@@ -81,7 +81,7 @@ export default async function RecruitmentPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">👔 Recruitment</div>
+            <div class="page-title">👔 รับสมัครพนักงาน</div>
             <div class="page-subtitle">จัดการตำแหน่งงานว่างและใบสมัคร</div>
           </div>
           <div class="page-actions">

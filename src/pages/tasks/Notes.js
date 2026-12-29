@@ -175,7 +175,7 @@ export default async function NotesPage(container) {
       <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
-          <div class="page-title">🗒️ Notes</div>
+          <div class="page-title">🗒️ โน้ต</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px" id="notes-stat"></div>
         </div>
         <div class="page-actions">

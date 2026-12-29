@@ -85,7 +85,7 @@ export default async function FloorPlanFinancePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🏦 Floor Plan Finance</div>
+            <div class="page-title">🏦 สินเชื่อสต็อก</div>
             <div class="page-subtitle">สินเชื่อสต็อกรถ — ${CREDIT_LINE ? `วงเงิน ${formatCurrency(CREDIT_LINE)}` : 'ยังไม่ได้ตั้งวงเงิน'} · ${FP_RATE == null ? 'ยังไม่ได้ตั้งดอกเบี้ย' : `ดอกเบี้ย ${FP_RATE}% ต่อปี`}</div>
           </div>
           <div class="page-actions">

@@ -48,7 +48,7 @@ export default async function ErrorLogPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🐞 Error Log</div>
+            <div class="page-title">🐞 บันทึกข้อผิดพลาด</div>
             <div class="page-subtitle">Error ที่เกิดขึ้นจริงฝั่งผู้ใช้ — จับอัตโนมัติ ไม่ต้องรอลูกค้าแจ้ง</div>
           </div>
           <div class="page-actions">

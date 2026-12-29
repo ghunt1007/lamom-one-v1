@@ -293,7 +293,7 @@ export default async function PipelinePage(container) {
       <section class="fx-hero fx-compact">
       <div class="page-header" style="flex-shrink:0">
         <div>
-          <div class="page-title">📋 Pipeline ดีล</div>
+          <div class="page-title">📋 ดีลที่กำลังขาย</div>
           <div class="page-subtitle" id="pipeline-total">กำลังโหลด...</div>
         </div>
         <div class="page-actions">

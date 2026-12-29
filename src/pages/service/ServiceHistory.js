@@ -71,7 +71,7 @@ export default async function ServiceHistoryPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🔧 ประวัติการซ่อม</div>
-            <div class="page-subtitle">Service History — บันทึกการซ่อมและบริการทั้งหมด</div>
+            <div class="page-subtitle">บันทึกการซ่อมและบริการทั้งหมด</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>

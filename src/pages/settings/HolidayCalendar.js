@@ -87,7 +87,7 @@ export default async function HolidayCalendarPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📅 Holiday Calendar</div>
+            <div class="page-title">📅 ปฏิทินวันหยุด</div>
             <div class="page-subtitle">ปฏิทินวันหยุด ${year + 543} — โชว์รูม + บริษัท</div>
           </div>
           <div class="page-actions">

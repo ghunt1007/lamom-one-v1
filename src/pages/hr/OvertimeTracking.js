@@ -120,7 +120,7 @@ export default async function OvertimeTrackingPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">⏱ Overtime Tracking</div>
+            <div class="page-title">⏱ โอที</div>
             <div class="page-subtitle">ติดตาม OT — อนุมัติ คำนวณ (วันทำงาน ×${OT_RATE} · วันหยุด ×1 · OT วันหยุด ×3)</div>
           </div>
           <div class="page-actions">

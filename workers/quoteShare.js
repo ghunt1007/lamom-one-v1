@@ -11,7 +11,7 @@ const BOX = '\n\u2063\n'
 const followBox = (q, today) => { const t = viewedFollowText(q, today); return t ? `${BOX}💬 ข้อความทักลูกค้า (กดค้างที่กล่องถัดไป → คัดลอก)${BOX}${t}` : '' }
 
 const hits = new Map() // ต่อ IP กันยิงถี่ (ต่อ isolate)
-function rateOk(ip, nowMs, max = 30) {
+export function rateOk(ip, nowMs, max = 30) {
   if (!ip) return true
   const h = (hits.get(ip) || []).filter(t => nowMs - t < 600e3)
   if (h.length >= max) { hits.set(ip, h); return false }

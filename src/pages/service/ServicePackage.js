@@ -62,7 +62,7 @@ export default async function ServicePackagePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📦 Service Packages</div>
+            <div class="page-title">📦 แพ็กเกจบริการ</div>
             <div class="page-subtitle">จัดการแพ็กเกจบริการ — กำหนดราคาและรายการ</div>
           </div>
           <div class="page-actions">

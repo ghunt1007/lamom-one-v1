@@ -42,7 +42,7 @@ export default async function TrainingDashboard(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🎓 Training & Knowledge Hub</div>
+            <div class="page-title">🎓 ภาพรวมการอบรม</div>
             <div class="page-subtitle">ภาพรวมการอบรม-พัฒนาศักยภาพพนักงานจากข้อมูลจริง — เลือกไปยังเนื้อหาที่ต้องการด้านล่าง</div>
           </div>
         </div>

@@ -91,7 +91,7 @@ export default async function PettyCashPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💵 Petty Cash</div>
+            <div class="page-title">💵 เงินสดย่อย</div>
             <div class="page-subtitle">เงินสดย่อย — ${floatAmount == null ? 'ยังไม่ได้ตั้งวงเงิน' : 'วงเงิน ' + formatCurrency(floatAmount)}</div>
           </div>
           <div class="page-actions">

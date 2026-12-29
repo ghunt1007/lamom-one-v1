@@ -61,7 +61,7 @@ export default async function BroadcastPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📢 Broadcast</div>
+            <div class="page-title">📢 ส่งข้อความหาลูกค้า</div>
             <div class="page-subtitle">ส่งข้อความหาลูกค้าจำนวนมาก — LINE, SMS, Email, Push</div>
           </div>
           <div class="page-actions">

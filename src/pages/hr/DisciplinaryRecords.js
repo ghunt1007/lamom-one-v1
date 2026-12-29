@@ -82,7 +82,7 @@ export default async function DisciplinaryRecordsPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">⚠️ Disciplinary Records</div>
+            <div class="page-title">⚠️ วินัยพนักงาน</div>
             <div class="page-subtitle">บันทึกตักเตือน / ใบเตือน · เก็บเป็นหลักฐานตามกฎหมายแรงงาน</div>
           </div>
           <div class="page-actions"><button class="btn btn-primary" id="add-btn">+ ออกใบเตือน</button></div>

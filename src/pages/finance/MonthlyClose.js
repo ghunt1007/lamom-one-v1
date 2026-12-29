@@ -17,7 +17,7 @@ import { profitOf } from '../../utils/moneyBook.js'
 import { loadMoney } from '../../utils/moneyLoad.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { spendItems, doublesIn, missingRegular, monthDrivers } from '../../utils/moneyReview.js'
-import { CASH_FORM } from '../../utils/cashForm.js'
+import { CASH_FORM, CASH_LABEL } from '../../utils/cashForm.js'
 
 export default async function MonthlyClosePage(container) {
   const myGen = container.__routerGen
@@ -60,6 +60,19 @@ export default async function MonthlyClosePage(container) {
     return rows.length ? `<div class="card" style="padding:14px 16px"><b>🔎 ระบบตรวจให้</b>${rows.join('')}${dbl.length > 8 ? `<div style="font-size:0.78rem;color:var(--text-muted);padding-top:8px">อาจจ่ายซ้ำอีก ${dbl.length - 8} คู่</div>` : ''}</div>` : ''
   }
 
+  // (v1.0.3332) 📦 ไฟล์เดียวให้สำนักงานบัญชี บอกก่อนว่าอะไรยังขาด
+  async function openPack() {
+    const f = companyScopeFilters(), miss = [...raw.missing], get = (c, by, name) => listLive(c, f, by, 'desc', 2000).catch(() => { miss.push(name); return [] })
+    const [{ accountantPack }, { exportMultiSheet }, pos, certs, bank] = await Promise.all([import('../../utils/accountantPack.js'), import('../../utils/importExport.js'), get('purchase_orders', 'requestDate', 'ใบสั่งซื้อ'), get('withholding_tax_certs', 'paymentDate', 'หัก ณ ที่จ่าย'), get('bank_transactions', 'date', 'รายการธนาคาร')])
+    if (container.__routerGen !== myGen) return
+    const { sheets, todo } = accountantPack(raw, { ym: month, today: todayBangkok(), pos, certs, bank, items, missing: miss, labels: CASH_LABEL })
+    openModal({
+      title: `📦 ชุดส่งสำนักงานบัญชี ${monFull(month)}`, size: 'sm', confirmText: '📥 ดาวน์โหลด Excel',
+      body: `<div style="font-size:0.85rem">ไฟล์เดียว ${sheets.length} แผ่น<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px">${sheets.map(s => `<span class="badge badge-secondary">${escHtml(s.name)}</span>`).join('')}</div>${todo.length ? `<b>⚠️ ยังขาดหรือควรตรวจ</b>${todo.map(t => `<div style="padding:7px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere">${escHtml(t)}</div>`).join('')}<div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">ดาวน์โหลดได้เลย รายการนี้อยู่ในแผ่นแรกให้ผู้ทำบัญชีเห็นด้วย</div>` : '✅ ไม่พบเรื่องที่ขาด'}</div>`,
+      async onConfirm() { try { await exportMultiSheet(sheets, `บัญชี_${month}.xlsx`); showToast('📥 ดาวน์โหลดแล้ว', 'success') } catch { showToast('สร้างไฟล์ไม่สำเร็จ', 'error'); return false } },
+    })
+  }
+
   function render() {
     if (!raw) { container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'; return }
     const p = profitOf(raw, month), mine = items.filter(i => (i.period || monthBangkok()) === month), closed = closings.find(c => c.period === month)
@@ -76,7 +89,7 @@ export default async function MonthlyClosePage(container) {
       <div class="page-content animate-slide fx-page">
         <section class="fx-hero fx-compact"><div class="page-header">
           <div><div class="page-title">📅 ปิดงบรายเดือน</div><div class="page-subtitle">ตัวเลขดึงจากระบบให้ เติมเฉพาะรายการที่ระบบไม่มี เช่น ค่าเช่า</div></div>
-          <div class="page-actions">${closed ? '<span class="badge badge-success" style="padding:8px 14px">🔒 ปิดงบแล้ว</span><button class="btn btn-secondary" id="mc-open">เปิดแก้ไขใหม่</button>' : `<button class="btn btn-secondary" id="mc-add">+ เพิ่มรายการ</button>${any ? '<button class="btn btn-primary" id="mc-close">🔒 ปิดงบเดือนนี้</button>' : ''}`}</div>
+          <div class="page-actions">${any ? '<button class="btn btn-secondary" id="mc-pack">📦 ส่งบัญชี</button>' : ''}${closed ? '<span class="badge badge-success" style="padding:8px 14px">🔒 ปิดงบแล้ว</span><button class="btn btn-secondary" id="mc-open">เปิดแก้ไขใหม่</button>' : `<button class="btn btn-secondary" id="mc-add">+ เพิ่มรายการ</button>${any ? '<button class="btn btn-primary" id="mc-close">🔒 ปิดงบเดือนนี้</button>' : ''}`}</div>
         </div></section>
         <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px">
           <button class="btn btn-sm btn-secondary" id="mc-prev" aria-label="เดือนก่อน">◀</button><b style="min-width:140px;text-align:center">${monFull(month)}</b><button class="btn btn-sm btn-secondary" id="mc-next" aria-label="เดือนถัดไป" ${month >= now ? 'disabled' : ''}>▶</button></div>
@@ -112,6 +125,7 @@ export default async function MonthlyClosePage(container) {
     const go = n => { const [y, m] = month.split('-').map(Number), t = y * 12 + m - 1 + n; month = `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; render() }
     const on = (id, fn) => container.querySelector(id)?.addEventListener('click', fn)
     on('#mc-prev', () => go(-1)); on('#mc-next', () => go(1))
+    on('#mc-pack', openPack)
     on('#mc-add', () => openRecord(addForm(), null, { reload: load }))
     container.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => openRecord(oldForm, items.find(x => x.id === b.dataset.item), { reload: load })))
     container.querySelectorAll('[data-regular]').forEach(b => b.addEventListener('click', () => { const m = regular[+b.dataset.regular]; openRecord(addForm({ cat: CASH_CAT[m.cat], desc: m.label.replace(/^\S+\s/, ''), amount: m.usual }), null, { reload: load }) }))

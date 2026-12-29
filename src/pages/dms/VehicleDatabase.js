@@ -329,7 +329,7 @@ export default async function VehicleDatabasePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🚘 Vehicle Database</div>
+            <div class="page-title">🚘 ฐานข้อมูลรุ่นรถ</div>
             <div class="page-subtitle">ข้อมูลรถทุกยี่ห้อที่ขายในประเทศไทย · ราคา สเปค ครบถ้วน</div>
           </div>
           <div class="page-actions" style="flex-wrap:wrap;justify-content:flex-end">

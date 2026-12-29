@@ -137,7 +137,7 @@ export default async function DocumentStudioPage(container) {
       <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
-          <div class="page-title">📄 Document Studio</div>
+          <div class="page-title">📄 ภาพรวมเอกสาร</div>
           <div class="page-subtitle" id="doc-count">กำลังโหลด...</div>
         </div>
         <div class="page-actions">

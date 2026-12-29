@@ -65,7 +65,7 @@ export default async function DemoFleetPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🚗 Demo Fleet</div>
+            <div class="page-title">🚗 รถทดลองขับและรถโชว์</div>
             <div class="page-subtitle">จัดการรถทดลองขับ — ${cars.length} คัน</div>
           </div>
           <div class="page-actions">

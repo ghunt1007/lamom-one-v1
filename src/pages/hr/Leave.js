@@ -104,7 +104,7 @@ export default async function LeavePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🏖 Leave Management</div>
+            <div class="page-title">🏖 ลาพนักงาน</div>
             <div class="page-subtitle">บริหารการลาพนักงาน</div>
           </div>
           <div class="page-actions">

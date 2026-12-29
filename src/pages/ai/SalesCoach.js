@@ -53,8 +53,8 @@ export default async function SalesCoachPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🤖 AI Sales Coach</div>
-            <div class="page-subtitle">โค้ชขายอัจฉริยะ — ฝึกทักษะ, Roleplay, Quiz</div>
+            <div class="page-title">🤖 โค้ชการขาย</div>
+            <div class="page-subtitle">โค้ชขายอัจฉริยะ — ฝึกทักษะ ซ้อมบทสนทนา ทำแบบทดสอบ</div>
           </div>
         </div>
         </section>

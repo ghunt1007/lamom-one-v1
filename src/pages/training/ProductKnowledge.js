@@ -115,7 +115,7 @@ export default async function ProductKnowledgePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📚 Product Knowledge DB</div>
+            <div class="page-title">📚 ความรู้สินค้า</div>
             <div class="page-subtitle">ฐานข้อมูลความรู้รถ · ${PRODUCTS.length} รุ่น</div>
           </div>
           <div class="page-actions">

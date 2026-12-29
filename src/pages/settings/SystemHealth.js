@@ -86,7 +86,7 @@ export default async function SystemHealthPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💟 System Health</div>
+            <div class="page-title">💟 สถานะระบบ</div>
             <div class="page-subtitle">ฐานข้อมูล การเชื่อมต่อ ข้อผิดพลาด และการใช้งานวันนี้</div>
           </div>
           <div class="page-actions">

@@ -96,7 +96,7 @@ export default async function QuickLanePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">⚡ Quick Lane</div>
+            <div class="page-title">⚡ ช่องบริการด่วน</div>
             <div class="page-subtitle">งานเร็วไม่ต้องนัด · วันนี้ ${JOBS.length} คิว</div>
           </div>
           <div class="page-actions">

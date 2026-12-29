@@ -92,7 +92,7 @@ export default async function BonusPoolPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🎁 Staff Bonus Pool</div>
+            <div class="page-title">🎁 กองโบนัส</div>
             <div class="page-subtitle">คำนวณโบนัสตาม KPI · ${POOL_BUDGET ? 'งบประมาณ ' + formatCurrency(POOL_BUDGET) : 'ยังไม่ได้ตั้งงบ'} · ${staff.length} คน</div>
           </div>
           <div class="page-actions">

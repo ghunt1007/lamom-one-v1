@@ -6,7 +6,7 @@ import { openHandover } from '../../utils/handoverModal.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listLive, listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, listDocs, listAllDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { exitPay, EXIT_TYPES } from '../../utils/severance.js'
 import { loadLeavePolicy } from '../../utils/leaveForm.js'
 import { formatCurrency } from '../../utils/format.js'
@@ -15,6 +15,8 @@ import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { isManagerRole } from '../../utils/managerRole.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { matchSeller, sellersWithCustomers } from '../../utils/handover.js'
+import { exitClear } from '../../utils/exitClear.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 // ป้องกัน XSS — เหตุผลลาออก (reason) เป็นข้อความที่ผู้ใช้พิมพ์เอง ต้อง escape ก่อนแสดงผลเสมอ
@@ -53,7 +55,19 @@ export default async function OffboardingPage(container) {
   let pay = { staff: [], salaries: null, leaves: [], policy: {} }
   let loading = true
 
+  // (v1.0.3332) ของที่ยังค้างกับคนนี้ ดึงจากหน้าจริง (ลูกค้า กุญแจ เงินกู้ ใบเบิก)
+  let held = null
+  async function clearHtml(o) {
+    const f = companyScopeFilters(), blind = [], get = (c, by, name) => listLive(c, f, by, 'desc', 2000).catch(() => { blind.push(name); return [] })
+    held ||= Promise.all([get('keys', 'slot', 'กุญแจ'), get('staff_loans', 'date', 'เงินกู้'), get('expense_claims', 'date', 'ใบเบิก'), get('petty_cash', 'time', 'เงินสดย่อย'), listAllDocs('customers', f, 'createdAt', 'desc', 500).catch(() => { blind.push('ลูกค้า'); return [] })]).then(d => ({ d, blind }))
+    const { d: [keys, loans, claims, petty, people], blind: cant } = await held
+    const others = pay.staff.map(s => ({ name: `${s.firstName || ''} ${s.lastName || ''}`.trim(), nickname: s.nickname })), me = others.find(s => s.name === String(o.name || '').trim())
+    const cust = matchSeller(sellersWithCustomers(people), o.name, me?.nickname || ''), list = exitClear({ name: o.name, nickname: me?.nickname, others }, { keys, loans, claims, petty, customers: cust?.n || 0 })
+    return `<b style="font-size:0.85rem">${list.length ? `📌 ยังค้างกับคนนี้ ${list.length} เรื่อง` : '✅ ไม่พบของค้างในระบบ'}</b>${list.map(x => `<${x.path ? `a href="${x.path}"` : 'div'} style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:0.82rem;color:inherit;text-decoration:none;overflow-wrap:anywhere"><span>${x.icon}</span><span style="min-width:0">${esc(x.text)}</span></${x.path ? 'a' : 'div'}>`).join('')}${cant.length ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px">บัญชีนี้เปิดดูไม่ได้: ${esc(cant.join(', '))}</div>` : ''}`
+  }
+
   async function loadData() {
+    held = null
     loading = true
     try { list = await listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200) } catch (e) { list = [] }
     // (v1.0.3008) ข้อมูลคิดเงินตอนออก (อ่านไม่ได้ตามสิทธิ์ = ไม่โชว์ยอดเงิน)
@@ -105,14 +119,14 @@ export default async function OffboardingPage(container) {
     const total = OFFBOARD_TASKS.length
     const pct = total ? Math.round(done / total * 100) : 0
     const cats = [...new Set(OFFBOARD_TASKS.map(t => t.cat))]
-    const active = list.filter(x => Object.values(x.tasks||{}).some(v => !v)).length
+    const active = list.filter(x => OFFBOARD_TASKS.some(t => !x.tasks?.[t.id])).length
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">👋 Offboarding</div>
+            <div class="page-title">👋 พนักงานลาออก</div>
             <div class="page-subtitle">พนักงานลาออก — เคลียร์ครบ จบสวย</div>
           </div>
           <div class="page-actions">
@@ -155,6 +169,7 @@ export default async function OffboardingPage(container) {
               </div>
               <div style="font-size:1.5rem;font-weight:900;color:var(--${pct===100?'success':'warning'})">${pct}%</div>
             </div>
+            <div class="card" id="ob-clear" style="padding:10px 12px;margin-bottom:12px;background:var(--surface-2);font-size:0.8rem">⏳ กำลังดูของที่ค้าง...</div>
             ${payCard(o)}
             ${cats.map(cat => `
               <div style="margin-bottom:10px">
@@ -174,6 +189,7 @@ export default async function OffboardingPage(container) {
       </div>
     `
 
+    if (o) clearHtml(o).then(h => { const n = container.querySelector('#ob-clear'); if (n && selected === o.id) n.innerHTML = h }).catch(() => container.querySelector('#ob-clear')?.remove())
     bindEdit(container, LEAVER_FORM, list, loadData)
     container.querySelectorAll('.ob-exit').forEach(sl => sl.addEventListener('change', async () => {
       const x = list.find(z => z.id === sl.dataset.oid); if (!x) return

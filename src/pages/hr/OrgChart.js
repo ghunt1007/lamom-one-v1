@@ -144,7 +144,7 @@ export default async function OrgChartPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🏛 Org Chart</div>
+            <div class="page-title">🏛 ผังองค์กร</div>
             <div class="page-subtitle">แผนผังองค์กร — จากข้อมูลพนักงานจริง ${staff.length} คน</div>
           </div>
           <div class="page-actions">

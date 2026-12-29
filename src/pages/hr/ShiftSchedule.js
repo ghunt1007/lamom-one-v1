@@ -103,7 +103,7 @@ export default async function ShiftSchedulePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📆 Shift & Schedule</div>
+            <div class="page-title">📆 กะและตารางงาน</div>
             <div class="page-subtitle">ตารางกะและจัดการเวลาทำงาน</div>
           </div>
           <div class="page-actions">

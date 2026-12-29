@@ -72,7 +72,7 @@ export default async function ReferralQrPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🔗 ลิงก์แนะนำเพื่อน</div>
-            <div class="page-subtitle">ลิงก์ให้ลูกค้าเก่าส่งต่อเพื่อน · Commission ${formatCurrency(COMMISSION_RATE)}/คัน · ${REFERRERS.length} ผู้แนะนำ</div>
+            <div class="page-subtitle">ลิงก์ให้ลูกค้าเก่าส่งต่อเพื่อน · ค่าแนะนำ ${formatCurrency(COMMISSION_RATE)}/คัน · ${REFERRERS.length} ผู้แนะนำ</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="new-ref-btn">+ สร้างลิงก์ใหม่</button>
