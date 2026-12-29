@@ -130,24 +130,27 @@ export default async function RepairEstimatePage(container) {
   async function save(send) {
     const customer = val('est-customer'), phone = val('est-phone'), items = editor.value(), t = calc(), hours = Number(val('est-hours')) || 0
     const bad = !customer ? 'กรอกชื่อลูกค้าก่อน'
-      : hours > 0 && !rate ? 'ตั้งค่าแรงต่อชั่วโมงก่อน (ปุ่ม ⚙ ด้านบน)'
-        : items.find(i => !(i.price > 0)) ? `ใส่ราคา "${items.find(i => !(i.price > 0)).name}" ก่อน`
-          : !(t.subtotal > 0) ? 'ใส่อะไหล่หรือค่าแรงก่อน'
+      : items.find(i => !(i.price > 0)) ? `ใส่ราคา "${items.find(i => !(i.price > 0)).name}" ก่อน`
+          : !(t.subtotal > 0) && !(hours > 0) ? 'ใส่อะไหล่หรือค่าแรงก่อน'
             : send && !phone ? 'ใส่เบอร์โทรลูกค้าก่อนส่ง' : ''
     if (bad) { showToast('❗ ' + bad, 'error'); return }
+    // (v1.0.3397) ยังไม่เคยตั้งค่าแรง: เปิดช่องให้ใส่ตรงนี้ แล้วบันทึกต่อให้เลย
+    if (hours > 0 && !rate) return askLaborRate(rate, x => { rate = x; if (alive()) { drawRate(); drawSum(); save(send) } })
     const btns = [$('est-save'), $('est-send')]
     btns.forEach(b => { b.disabled = true })
     // แก้ใบเดิม: ลิงก์ที่ลูกค้าถืออยู่ใช้ต่อได้และเห็นราคาใหม่ แต่คำตอบเดิมเป็นของราคาเก่า ต้องให้ตอบใหม่
     const old = editing, link = send ? { shareToken: old?.shareToken || newShareToken(), shareAt: new Date().toISOString() } : {}
     const write = d => old ? updateDocData('repair_estimates', old.id, { ...d, by: old.by || myName(), custReply: null, status: send || old.status === 'sent' ? 'sent' : 'draft', editedBy: myName(), editedAt: new Date().toISOString() }) : createDoc('repair_estimates', { companyId: myEffectiveCompanyId(), ...d })
     try {
-      await write({
+      const made = await write({
         by: myName(), ...link,
         customer, phone, customerId: picker.id || null, plate: val('est-plate'), model: val('est-model'), desc: val('est-desc'),
         items, laborHours: hours, laborRate: hours ? rate : 0, discount: Number(val('est-disc')) || 0, ...t, status: send ? 'sent' : 'draft',
       })
       let sent = false
       if (send) { try { await sendToCustomer(phone, estMessage({ plate: val('est-plate'), ...t }, estShareUrl(link.shareToken)), await loadContactPrefs()); sent = true } catch { /* แจ้งด้านล่าง */ } }
+      // ส่งไม่ออก = ยังเป็นร่าง จะได้ไม่เข้าใจว่าลูกค้าเห็นราคาแล้ว
+      if (send && !sent && old?.status !== 'sent') await updateDocData('repair_estimates', old?.id || made, { status: 'draft' }).catch(() => {})
       if (send && !sent) showToast('⚠️ บันทึกแล้ว แต่ส่งข้อความไม่สำเร็จ กรุณาโทรแจ้งลูกค้าเอง', 'error', 6000)
       else showToast(send ? `📤 บันทึกและส่งราคาให้ ${customer} แล้ว` : old ? '✅ แก้ใบประเมินแล้ว' : '✅ บันทึกใบประเมินแล้ว', 'success')
       if (alive()) RepairEstimatePage(container)

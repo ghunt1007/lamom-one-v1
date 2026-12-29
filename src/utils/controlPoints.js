@@ -7,6 +7,7 @@ import { unclaimedJobs, claimWait, LATE_DAYS } from './warrantyMoney.js'
 import { unpaidPayoffs } from './tradeClear.js'
 import { hasPay } from './refundPay.js'
 import { dropRisks } from './cashDrop.js'
+import { isDelivered } from './bookingStatus.js'
 
 const n = v => Number(v) || 0
 const same = (a, b) => !!String(a || '').trim() && String(a).trim() === String(b || '').trim()
@@ -38,6 +39,12 @@ export function controlPoints({ claims = [], petty = [], approvals = [], jobs = 
   const dr = dropRisks(drops, ym)
   add('dropdiff', '🏦', dr.diff, `นำเงินสดฝากไม่ตรงยอดที่รับ ${dr.diff.length} ครั้ง`, dr.diff.slice(0, 3).map(d => `ควรฝาก ${n(d.expected).toLocaleString('en-US')} ฝาก ${n(d.amount).toLocaleString('en-US')}${d.note ? ` (${d.note})` : ''}`).join(', '), '/finance/cashier')
   add('dropsame', '👤', dr.same, `คนนับเงินกับคนนำฝากเป็นคนเดียวกัน ${dr.same.length} ครั้ง`, names(dr.same, d => d.by), '/finance/cashier')
+  // (v1.0.3397) ทบทวนรถที่ขายทีละคันก่อนปิดเดือน ตามแนวของผู้ควบคุมบัญชีดีลเลอร์: ขายต่ำกว่าทุน และยังไม่ลงค่าคอมคนขาย
+  const cars = live(bookings).filter(b => isDelivered(b) && String(b.cutDate || b.actualDeliveryDate || '').startsWith(ym)), who = b => b.custName || b.bookingNo
+  const loss = cars.filter(b => n(b.cost) > 0 && n(b.price) > 0 && n(b.cost) > n(b.price)).sort((x, y) => (n(y.cost) - n(y.price)) - (n(x.cost) - n(x.price)))
+  add('loss', '📉', loss, `ขายต่ำกว่าต้นทุน ${loss.length} คัน`, `${loss.slice(0, 3).map(b => `${who(b)} ${(n(b.cost) - n(b.price)).toLocaleString('en-US')} บาท`).join(', ')} · ตรวจว่าพิมพ์ทุนถูกไหม หรือมีเงินคืนแคมเปญชดเชย`, `/crm/bookings?id=${loss[0]?.id}`)
+  const nocom = cars.filter(b => b.salesName && !(n(b.com70) + n(b.comFinance)))
+  add('nocom', '🏅', nocom, `ส่งมอบแล้วแต่ยังไม่ลงค่าคอมคนขาย ${nocom.length} คัน`, `${names(nocom, who)} · ลงก่อนทำเงินเดือน`, `/crm/bookings?id=${nocom[0]?.id}`)
   const age = j => { const d = toDate(j.createdAt); return d ? Math.floor((Date.parse(today) - Date.parse(ymdBangkok(d))) / 864e5) : 0 }
   const old = ym >= String(today).slice(0, 7) || new Date(Date.parse(today)).getUTCDate() <= 10 ? live(jobs).filter(j => openJob(j) && j.status !== 'done' && age(j) > OLD_JOB_DAYS).sort((x, y) => age(y) - age(x)) : []
   add('jobs', '🔧', old, `งานซ่อมเปิดค้างเกิน ${OLD_JOB_DAYS} วัน ${old.length} งาน`, old.slice(0, 3).map(j => `${j.jobNo || j.plate || j.custName || 'งานซ่อม'} ${age(j)} วัน`).join(', '), '/service/jobs')
