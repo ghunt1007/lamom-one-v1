@@ -2,6 +2,7 @@
  * Petty Cash — เงินสดย่อย
  * Route: /finance/petty-cash
  */
+import { billField, bindBillField, takeBill, billTag, bindBills } from '../../utils/billPhoto.js'
 import { myName } from '../../utils/myName.js'
 import { okToDecide } from '../../utils/ownRequest.js'
 import { toMoney } from '../../utils/money.js'
@@ -15,7 +16,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
-import { okToSpend } from '../../utils/moneyGuard.js'
+import { loadSpend, okToSpend } from '../../utils/moneyGuard.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
 const PC_CATS = {
@@ -127,6 +128,7 @@ export default async function PettyCashPage(container) {
               <div>
                 <div style="font-size:0.8rem;font-weight:600">${pc?.icon ?? ''} ${escHtml(t.desc)}</div>
                 <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(t.by)} · ${timeAgo(t.time)} · ${formatCurrency(t.amount)}</div>
+                <div style="display:flex;margin:6px 0">${billTag(t, isApprover)}</div>
               </div>
               <div style="display:flex;gap:4px">
                 <button class="btn btn-xs btn-success approve-btn" data-id="${t.id}">✓ อนุมัติ</button>
@@ -146,7 +148,7 @@ export default async function PettyCashPage(container) {
               return `<div class="card" style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;--tone:var(--${isIn?'success':'border'})">
                 <div>
                   <div style="font-size:0.82rem;font-weight:600">${pc?.icon ?? ''} ${escHtml(t.desc)}</div>
-                  <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(t.by)}${t.approvedBy ? ` · อนุมัติโดย ${escHtml(t.approvedBy)}` : ''} · ${timeAgo(t.time)} ${t.receipt ? '· 🧾 มีใบเสร็จ' : '· <span style="color:var(--danger)">❗ ไม่มีใบเสร็จ</span>'}</div>
+                  <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(t.by)}${t.approvedBy ? ` · อนุมัติโดย ${escHtml(t.approvedBy)}` : ''} · ${timeAgo(t.time)} ${t.receipt ? '· 🧾 มีใบเสร็จ' : '· <span style="color:var(--danger)">❗ ไม่มีใบเสร็จ</span>'}</div>${isIn ? '' : `<div style="display:flex;margin:6px 0">${billTag(t, isApprover)}</div>`}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0"><div style="font-weight:700;font-size:0.88rem;color:var(--${isIn?'success':'danger'})">${isIn?'+':'−'}${formatCurrency(t.amount)}</div>${isApprover ? editBtn(t.id) : ''}</div>
               </div>`
@@ -174,6 +176,7 @@ export default async function PettyCashPage(container) {
     `
 
     bindEdit(container, TXN_FORM, txns, loadData)
+    bindBills(container, 'petty_cash', () => loadSpend().catch(() => []), loadData)
     document.getElementById('add-txn-btn')?.addEventListener('click', () => {
       openModal({
         title: '+ ขอเบิกเงินสดย่อย',
@@ -184,10 +187,11 @@ export default async function PettyCashPage(container) {
             <select class="input" id="pt-cat">${Object.entries(PC_CATS).map(([k,v])=>`<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">จำนวนเงิน (บาท) *</label><input class="input" type="number" id="pt-amount"></div>
-          <div class="input-group"><label class="input-label">ผู้เบิก</label><input class="input" id="pt-by"></div>
+          <div class="input-group"><label class="input-label">ผู้เบิก</label><input class="input" id="pt-by" value="${escHtml(myName() || '')}"></div>
           <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;cursor:pointer">
             <input type="checkbox" id="pt-receipt" checked style="accent-color:var(--primary)"> มีใบเสร็จ
           </label>
+          ${billField('pt-bill')}
         </div>`,
         confirmText: '📝 ส่งขออนุมัติ',
         async onConfirm() {
@@ -196,8 +200,10 @@ export default async function PettyCashPage(container) {
           if (!desc || amount <= 0) { showToast('❗ กรอกรายการและจำนวนเงิน', 'error'); return false }
           if (amount > balance()) { showToast('❗ เงินสดย่อยไม่พอ', 'error'); return false }
           if (!await okToSpend({ id: '', col: 'petty_cash', date: todayBangkok(), who: document.getElementById('pt-by')?.value || '', text: desc, amt: amount, cat: document.getElementById('pt-cat')?.value }, { action: 'ส่งขอเบิก' })) return false
+          const bill = await takeBill(document, 'pt-bill', await loadSpend().catch(() => []))
+          if (!bill) return false
           try {
-            const newId = await createDoc('petty_cash', { type:'out', cat:document.getElementById('pt-cat')?.value||'other', amount, desc, by:document.getElementById('pt-by')?.value||'—', time:new Date().toISOString(), receipt:document.getElementById('pt-receipt')?.checked||false, status:'pending', companyId: myEffectiveCompanyId() })
+            const newId = await createDoc('petty_cash', { type:'out', cat:document.getElementById('pt-cat')?.value||'other', amount, desc, by:document.getElementById('pt-by')?.value||'—', time:new Date().toISOString(), receipt:document.getElementById('pt-receipt')?.checked||false, ...bill, status:'pending', companyId: myEffectiveCompanyId() })
             // (v1.0.1798) แจ้งการเงิน/ผู้จัดการทันที
             notifyTeam({ ...requestNotice({ what: `เบิกเงินสดย่อย ${formatCurrency(amount)}`, staff: document.getElementById('pt-by')?.value || '', link: '/finance/petty-cash', detail: desc }), roles: ['finance', 'manager'], apprRef: newId ? 'petty_cash/' + newId : '' }).catch(() => {})
             showToast(`📝 ส่งคำขอเบิก ${formatCurrency(amount)} รออนุมัติแล้ว`, 'success')

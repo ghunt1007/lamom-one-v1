@@ -8,6 +8,7 @@ import { chainsByAcct } from './bankChain.js'
 import { writtenSheet } from './debtPaper.js'
 import { vatStamp } from './vatMonth.js'
 import { buildWhtFiling } from './whtFiling.js'
+import { billRows } from './billBook.js'
 import { spendItems, doublesIn, missingRegular } from './moneyReview.js'
 import { monFull } from './monthShort.js'
 import { depreciationOf, overCap, taxNote, isGone, disposeGain, bookValue } from './bookValue.js'
@@ -66,6 +67,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
     { name: 'ภ.ง.ด.3', data: wht.pnd3 }, { name: 'ภ.ง.ด.53', data: wht.pnd53 },
     { name: 'ค่าเสื่อม', data: withTotal(dep.map(({ a, amt, left }) => ({ 'สินทรัพย์': a.name || '', 'วันที่ซื้อ': dmy(a.purchaseDate), 'อายุใช้งาน (ปี)': n(a.usefulLife), 'ราคาทุน': n(a.cost), 'ค่าเสื่อมเดือนนี้': amt, 'มูลค่าคงเหลือสิ้นเดือน': left, 'ส่วนที่หักภาษีไม่ได้': overCap(a, amt) || '', 'หมายเหตุ': taxNote(a) })), 'สินทรัพย์', ['ราคาทุน', 'ค่าเสื่อมเดือนนี้', 'มูลค่าคงเหลือสิ้นเดือน', 'ส่วนที่หักภาษีไม่ได้']) },
     { name: 'ขายหรือเลิกใช้สินทรัพย์', data: withTotal(gone.map(a => ({ 'สินทรัพย์': a.name || '', 'วันที่': dmy(a.disposeDate), 'ทำอะไร': { sold: 'ขาย', scrap: 'ทิ้งหรือทำลาย', lost: 'สูญหาย' }[a.disposeHow] || '', 'ราคาทุน': n(a.cost), 'มูลค่าคงเหลือวันนั้น': bookValue(a, a.disposeDate), 'ขายได้': n(a.disposePrice), 'กำไรขาดทุน': disposeGain(a), 'หมายเหตุ': a.disposeNote || '' })), 'สินทรัพย์', ['ราคาทุน', 'มูลค่าคงเหลือวันนั้น', 'ขายได้', 'กำไรขาดทุน']) },
+    { name: 'ใบเสร็จแนบ', data: billRows(raw, ym).filter(r => r.url).map(r => ({ 'วันที่': dmy(r.date), 'จาก': r.from, 'ผู้เบิก': r.who, 'รายการ': r.text, 'บาท': r.amt, 'เปิดดูใบเสร็จ': r.url })) },
     { name: 'ไม่มีใบเสร็จ', data: noReceipt.map(c => ({ 'วันที่': dmy(c.date), 'จาก': c.from, 'ผู้เบิก': c.who || '', 'รายการ': c.desc || '', 'บาท': n(c.amount) })) },
     { name: 'ธนาคารยังไม่จับคู่', data: open.map(t => ({ 'วันที่': dmy(t.date), 'รายการ': t.desc || '', 'บาท': n(t.amount) })) },
     { name: 'ค่าคอมที่รับแล้ว', data: withTotal(comms.map(c => ({ 'วันที่': dmy(c.date), 'รายการ': c.desc, 'ก่อนหักภาษี': c.amt, 'ถูกหักภาษีไว้': c.tax, 'เข้าบัญชีจริง': c.net })), 'รายการ', ['ก่อนหักภาษี', 'ถูกหักภาษีไว้', 'เข้าบัญชีจริง']) },

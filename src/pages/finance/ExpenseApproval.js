@@ -2,6 +2,7 @@
  * Expense Approval — อนุมัติค่าใช้จ่าย
  * Route: /finance/expenses
  */
+import { billField, bindBillField, takeBill, billTag, bindBills } from '../../utils/billPhoto.js'
 import { okToDecide, TOP_ROLES } from '../../utils/ownRequest.js'
 import { formatCurrency, formatDate, timeAgo, isMonthBangkok, ymdBangkok, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -139,7 +140,7 @@ export default async function ExpenseApprovalPage(container) {
                       ${e.receipt ? ' · <span style="color:var(--success)">🧾 มีใบเสร็จ</span>' : ' · <span style="color:var(--warning)">⚠️ ไม่มีใบเสร็จ</span>'}
                     </div>
                     ${e.notes ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">📌 ${escHtml(e.notes)}</div>` : ''}
-                    ${e.status === 'pending' ? doubleBadge(item(e), spend) : ''}
+                    ${e.status === 'pending' ? doubleBadge(item(e), spend) : ''}<div style="display:flex;margin-top:6px">${billTag(e, canApprove)}</div>
                   </div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
@@ -165,6 +166,7 @@ export default async function ExpenseApprovalPage(container) {
     `
 
     bindEdit(container, EXP_FORM, expenses, loadData)
+    bindBills(container, 'expense_approvals', () => loadSpend().catch(() => []), loadData)
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     container.querySelector('#cf-cat').addEventListener('change', e => { catFilter = e.target.value; renderPage() })
     document.getElementById('add-exp-btn')?.addEventListener('click', openAddForm)
@@ -234,6 +236,7 @@ export default async function ExpenseApprovalPage(container) {
           </div>
           <div class="input-group"><label class="input-label">จำนวนเงิน (บาท) *</label><input type="number" class="input" id="ef-amount" placeholder="0"></div>
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">หมายเหตุ</label><input class="input" id="ef-notes" placeholder="รายละเอียดเพิ่มเติม"></div>
+          ${billField('ef-bill')}
         </div>
       `,
       async onConfirm() {
@@ -242,12 +245,14 @@ export default async function ExpenseApprovalPage(container) {
         if (!title) { showToast('❗ กรุณากรอกรายละเอียด', 'error'); return false }
         if (amount <= 0) { showToast('❗ กรุณากรอกจำนวนเงิน', 'error'); return false }
         if (!await okToSpend({ id: '', col: 'expense_approvals', date: todayBangkok(), who: myName(), text: title, amt: amount, cat: document.getElementById('ef-cat')?.value }, { all: spend, action: 'ยื่น' })) return false
+        const bill = await takeBill(document, 'ef-bill', spend)
+        if (!bill) return false
         try {
           const newId = await createDoc('expense_approvals', {
             title,
             cat: document.getElementById('ef-cat')?.value||'other', amount,
             status: 'pending', submittedBy: myName(), dept: 'ทั่วไป',
-            submitDate: new Date().toISOString(), approvedBy: null, receipt: false,
+            submitDate: new Date().toISOString(), approvedBy: null, receipt: false, ...bill,
             notes: document.getElementById('ef-notes')?.value||'',
             companyId: myEffectiveCompanyId(), byUid: getState('user')?.uid || '',
           })
