@@ -6,6 +6,7 @@
  */
 import { CASH_NOTE, cashReportEvent, mustReport } from '../../utils/bigCash.js'
 import { toMoney } from '../../utils/money.js'
+import { chequesWaiting, chequeBad, bounceBill } from '../../utils/chequeIn.js'
 import { formatCurrency, formatDate, formatDateTime, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -92,7 +93,7 @@ export default async function CashierDeskPage(container) {
             <button class="btn btn-sm btn-secondary" id="cd-close">🔒 นับเงินปิดกะ</button>
           </div>
         </div>
-        ${dropHtml()}
+        ${chequeHtml()}${dropHtml()}
       </div>`
     const $ = s => container.querySelector(s)
     $('#cd-new').addEventListener('click', () => collect())
@@ -105,6 +106,7 @@ export default async function CashierDeskPage(container) {
       showToast('ลบแล้ว', 'success'); await load()
     })
     $('#cd-drop')?.addEventListener('click', dropCash)
+    container.querySelectorAll('[data-chq]').forEach(b => b.addEventListener('click', () => chequeDone(raw.payments.find(p => p.id === b.dataset.chq), b.dataset.ok === '1')))
     $('#cd-day').addEventListener('change', e => { if (e.target.value) { day = e.target.value; render() } })
     $('#cd-q')?.addEventListener('input', e => { q = e.target.value; const s2 = q.trim().toLowerCase(); $('#cd-wait').innerHTML = waitHtml(all.filter(r => !s2 || [r.customer, r.desc, r.phone].join(' ').toLowerCase().includes(s2))) })
     $('#cd-wait').addEventListener('click', e => {
@@ -147,14 +149,15 @@ export default async function CashierDeskPage(container) {
         ${field('ยอดที่รับ (บาท) *', `<input class="input" type="number" inputmode="decimal" step="any" min="0" id="py-amount" value="${r ? r.amount : ''}">`)}
         <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px" role="radiogroup" aria-label="ช่องทาง">${Object.entries(METHOD).map(([k, v]) => `<button type="button" class="btn btn-sm btn-secondary" role="radio" data-m="${k}">${v[0]} ${v[1]}</button>`).join('')}</div>
         <div id="py-cash">${field('ลูกค้าให้มา (คิดเงินทอนให้)', '<input class="input" type="number" inputmode="decimal" step="any" min="0" id="py-got">')}</div>
+        <div id="py-chq" style="display:none"><div style="display:grid;gap:10px">${field('เลขที่เช็ค *', '<input class="input" id="py-cno" inputmode="numeric">')}${field('ธนาคาร', '<input class="input" id="py-cbank">')}${field('วันที่บนเช็ค *', `<input class="input" type="date" id="py-cdate" value="${today}">`)}<div style="font-size:0.78rem;color:var(--text-muted)">เงินจะนับเมื่อกดว่าเช็คเข้าบัญชีแล้ว</div></div></div>
         <div id="py-qr" style="text-align:center;display:none"></div>
         <div id="py-note" aria-live="polite" style="font-weight:700"></div></div>`,
       async onConfirm() {
         const v = id => document.getElementById(id)?.value.trim() || '', amount = toMoney(v('py-amount'))
         const customer = r ? r.customer || 'ลูกค้า' : v('py-customer'), desc = r ? r.desc : v('py-desc')
-        const bad = !customer ? 'ใส่ชื่อลูกค้า' : !desc && !r ? 'ใส่ว่ารับค่าอะไร' : amount <= 0 ? 'ใส่ยอดที่รับ' : r && amount > r.amount ? `ยอดนี้ค้างอยู่ ${formatCurrency(r.amount)}` : method === 'cash' && v('py-got') && toMoney(v('py-got')) < amount ? 'เงินที่ลูกค้าให้มายังไม่พอ' : ''
+        const bad = !customer ? 'ใส่ชื่อลูกค้า' : !desc && !r ? 'ใส่ว่ารับค่าอะไร' : amount <= 0 ? 'ใส่ยอดที่รับ' : r && amount > r.amount ? `ยอดนี้ค้างอยู่ ${formatCurrency(r.amount)}` : method === 'cash' && v('py-got') && toMoney(v('py-got')) < amount ? 'เงินที่ลูกค้าให้มายังไม่พอ' : method === 'cheque' ? chequeBad({ no: v('py-cno'), date: v('py-cdate') }) : ''
         if (bad) { showToast('❗ ' + bad, 'error'); return false }
-        const pay = { customer, phone: r ? r.phone : v('py-phone'), ref: r?.doc.no || r?.doc.jobNo || r?.doc.ref || 'MISC', desc: desc || '—', amount, method, time: new Date().toISOString(), cashier: myName(), src: r?.key || '', invoiceId: r?.src === 'invoice' ? r.id : r?.doc.invoiceId || null, companyId: r?.doc.companyId || myEffectiveCompanyId() }
+        const pay = { customer, phone: r ? r.phone : v('py-phone'), ref: r?.doc.no || r?.doc.jobNo || r?.doc.ref || 'MISC', desc: desc || '—', amount, method, ...(method === 'cheque' ? { cheque: { no: v('py-cno'), bank: v('py-cbank'), date: v('py-cdate') } } : {}), time: new Date().toISOString(), cashier: myName(), src: r?.key || '', invoiceId: r?.src === 'invoice' ? r.id : r?.doc.invoiceId || null, companyId: r?.doc.companyId || myEffectiveCompanyId() }
         let id
         try { id = await createDoc('cashier_payments', pay) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         // เงินบันทึกแล้ว — ถ้าอัปเดตต้นทางไม่ได้ต้องบอกตรง ๆ ไม่ให้เก็บซ้ำ
@@ -173,6 +176,7 @@ export default async function CashierDeskPage(container) {
       const amt = toMoney(el('py-amount').value), got = toMoney(el('py-got').value)
       btns.forEach(b => { const on = b.dataset.m === method; b.classList.toggle('btn-primary', on); b.classList.toggle('btn-secondary', !on); b.setAttribute('aria-checked', on) })
       el('py-cash').style.display = method === 'cash' ? '' : 'none'
+      el('py-chq').style.display = method === 'cheque' ? '' : 'none'
       const code = method === 'transfer' && amt > 0 ? promptpayPayload(ppId, amt) : ''
       el('py-qr').style.display = method === 'transfer' ? '' : 'none'
       el('py-qr').innerHTML = method !== 'transfer' ? '' : (code ? `<div style="background:#fff;padding:10px;border-radius:12px;display:inline-block;line-height:0">${qrSvg(code, { size: 200 })}</div><div style="font-size:0.8rem;margin-top:6px">พร้อมเพย์ ${escHtml(ppId)} · ${formatCurrency(amt)}</div>` : '')
@@ -195,7 +199,7 @@ export default async function CashierDeskPage(container) {
     })
     document.getElementById('rc-send')?.addEventListener('click', async e => {
       const b = e.currentTarget; b.disabled = true
-      const own = companyFor(p.companyId), text = `${own || !companies.length ? companyOf(own || {}).name : 'ร้านของเรา'}\nได้รับเงิน ${formatCurrency(p.amount)} จากคุณ${p.customer}${p.desc && p.desc !== '—' ? `\nค่า: ${p.desc}` : ''}\nใบเสร็จเลขที่ ${receiptNo(p)} วันที่ ${formatDate(ymdBangkok(p.time))}\nขอบคุณมาก`
+      const own = companyFor(p.companyId), text = `${own || !companies.length ? companyOf(own || {}).name : 'ร้านของเรา'}\nได้รับเงิน ${formatCurrency(p.amount)} จากคุณ${p.customer}${p.desc && p.desc !== '—' ? `\nค่า: ${p.desc}` : ''}\nใบเสร็จเลขที่ ${receiptNo(p)} วันที่ ${formatDate(ymdBangkok(p.time))}${p.cheque ? `\nจ่ายด้วยเช็คเลขที่ ${p.cheque.no} สมบูรณ์เมื่อเช็คเข้าบัญชีแล้ว` : ''}\nขอบคุณมาก`
       try { const via = await sendToCustomer(p.phone, text, prefs); b.textContent = `✅ ส่งทาง ${via} แล้ว` } catch (err) { b.disabled = false; showToast('ส่งไม่สำเร็จ ' + (err?.message || ''), 'error', 6000) }
     })
   }
@@ -212,6 +216,22 @@ export default async function CashierDeskPage(container) {
         showToast('✅ เพิ่มบิลแล้ว', 'success'); await load()
       },
     })
+  }
+
+  // (v1.0.3401) เช็คที่รับมาแล้วรอเงินเข้า
+  function chequeHtml() {
+    const l = chequesWaiting(raw.payments, today)
+    return !l.length ? '' : `<h2 style="font-size:0.95rem;font-weight:700;margin:20px 0 10px">เช็ครอเข้าบัญชี ${l.length} ใบ ${formatCurrency(l.reduce((a, x) => a + (Number(x.p.amount) || 0), 0))}</h2>
+      <div class="card" style="padding:4px 14px">${l.map(({ p, date, ready, late }) => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.85rem">
+        <div style="flex:1 1 170px;min-width:0;overflow-wrap:anywhere"><b>${escHtml(p.customer || '')}</b> ${formatCurrency(p.amount)}<br><small style="color:var(--${late ? 'danger' : 'text-muted'})">เช็ค ${escHtml(p.cheque.no)}${p.cheque.bank ? ` ${escHtml(p.cheque.bank)}` : ''} · ${ready ? `นำเข้าได้ตั้งแต่ ${formatDate(date)}${late ? ' ยังไม่เข้า ให้ถามธนาคาร' : ''}` : `ลงวันที่ ${formatDate(date)} ยังนำเข้าไม่ได้`}</small></div>
+        ${ready ? `<button class="btn btn-sm btn-primary" data-chq="${escHtml(p.id)}" data-ok="1">เงินเข้าแล้ว</button>` : ''}<button class="btn btn-sm btn-ghost" data-chq="${escHtml(p.id)}" data-ok="0">เช็คคืน</button></div>`).join('')}</div>`
+  }
+  async function chequeDone(p, ok) {
+    if (ok) { try { await updateDocData('cashier_payments', p.id, { cheque: { ...p.cheque, clearedAt: today } }) } catch { return showToast('บันทึกไม่สำเร็จ', 'error') } showToast(`✅ เช็คเข้าบัญชี ${formatCurrency(p.amount)} แล้ว`, 'success'); return load() }
+    if (!await confirmDialog({ title: 'ธนาคารคืนเช็คใบนี้', message: `${escHtml(p.customer || '')} ${formatCurrency(p.amount)}<br>ยอดที่รับจะถูกยกเลิก แล้วขึ้นเป็นรายการรอเก็บให้ใหม่`, confirmText: 'เช็คคืน', danger: true })) return
+    // ตั้งบิลรอเก็บก่อน พลาดตรงกลางยังไม่เสียหนี้
+    try { await createDoc('cashier_pending_bills', bounceBill(p, myName(), new Date().toISOString())); await updateDocData('cashier_payments', p.id, { cheque: { ...p.cheque, bounced: today } }); await softDelete('cashier_payments', p.id) } catch { showToast('ทำไม่ครบ ตรวจรายการรอเก็บและเงินที่รับอีกครั้ง', 'error', 8000); return load() }
+    showToast('↩️ ขึ้นเป็นรายการรอเก็บแล้ว โทรแจ้งลูกค้าได้เลย', 'warning'); await load()
   }
 
   // (v1.0.3381) เงินสดต้องไปถึงธนาคาร: ค้างอยู่เท่าไร กี่วัน ใครฝาก และเข้าบัญชีแล้วหรือยัง

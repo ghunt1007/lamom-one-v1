@@ -4,6 +4,7 @@ import { ymdBangkok } from './format.js'
 import { carOf } from './carLabel.js'
 import { taxCash } from './taxPaid.js'
 import { plateCash, refundCash } from './customerBack.js'
+import { gotOn } from './chequeIn.js'
 import { carCash, cancelledCash } from './carCash.js'
 import { isCarMoney, deskCat, likelyDoubles, moneyRows } from './moneyBook.js'
 import { opexEntries, consignIncome, spreadOf } from './opex.js'
@@ -67,8 +68,8 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
     else doc('PV', c.date, `คืนเงินจอง ${who}`, [['adv', c.amt], ['bank', -c.amt]])
   }
 
-  const desk = (raw.payments || []).filter(p => p && !p.deleted && !isCarMoney(p) && day(p.time).startsWith(ym))
-  for (const p of desk) doc('RV', day(p.time), `${p.desc && p.desc !== '—' ? p.desc : 'รับเงิน'} ${p.customer || ''}`, [[p.method === 'cash' ? 'cash' : 'bank', p.amount], ...income(INC[deskCat(p)] || 'other', p.amount, deskCat(p) === 'service' || deskCat(p) === 'parts' ? 'service' : '')])
+  const desk = (raw.payments || []).filter(p => p && !p.deleted && !isCarMoney(p) && gotOn(p) && day(gotOn(p)).startsWith(ym))
+  for (const p of desk) doc('RV', day(gotOn(p)), `${p.desc && p.desc !== '—' ? p.desc : 'รับเงิน'} ${p.customer || ''}`, [[p.method === 'cash' ? 'cash' : 'bank', p.amount], ...income(INC[deskCat(p)] || 'other', p.amount, deskCat(p) === 'service' || deskCat(p) === 'parts' ? 'service' : '')])
   // (v1.0.3381) เงินสดย้ายเข้าธนาคาร · ส่วนที่เป็นค่ารถลงบัญชีธนาคารตั้งแต่ตอนรับแล้ว ไม่ลงซ้ำ
   for (const d of raw.drops || []) if (d && !d.deleted && n(d.amount) - n(d.car) > 0) doc('JV', day(d.date), `นำเงินสดฝากธนาคาร ${d.by || ''}`, [['bank', r2(n(d.amount) - n(d.car))], ['cash', -r2(n(d.amount) - n(d.car))]])
   // (v1.0.3385) มัดจำนอกใบจอง = เงินรับล่วงหน้า ยังไม่ใช่รายได้
