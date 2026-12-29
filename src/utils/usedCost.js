@@ -54,3 +54,23 @@ export function usedAges(rows, today) {
   for (const c of rows || []) if (c && !c.deleted && c.status !== 'sold' && ymd(c.date)) { const d = gap(ymd(c.date), today); a[d <= 30 ? 0 : d <= 60 ? 1 : 2]++ }
   return a
 }
+
+// (v1.0.3382) ขั้นเตรียมรถก่อนขาย แบบโปรแกรมปรับสภาพรถต่างประเทศ: รู้ว่าคันไหนค้างขั้นไหน กี่วัน · prep: { check: { at, by } }
+export const PREP = [['check', 'ตรวจสภาพ'], ['repair', 'ซ่อมและทำสี'], ['clean', 'ล้างและถ่ายรูป'], ['paper', 'เอกสารครบ']]
+/** → { steps: [{ key, label, at, by }], now, stuck, done } · stuck = วันที่ค้างอยู่ขั้นปัจจุบัน · ไม่ใช่รถที่กำลังเตรียม = null */
+export function prepState(c, today) {
+  if (c?.status !== 'inspection') return null
+  const steps = PREP.map(([key, label]) => ({ key, label, at: ymd(c.prep?.[key]?.at), by: c.prep?.[key]?.by || '' })), now = steps.find(s => !s.at) || null
+  const from = steps.map(s => s.at).filter(Boolean).sort().at(-1) || ymd(c.date)
+  return { steps, now, stuck: from ? gap(from, today) : null, done: !now }
+}
+/** กด 1 ครั้ง = เสร็จ กดซ้ำ = ยกเลิก */
+export const prepTap = (c, key, today, by = '') => ({ prep: { ...(c.prep || {}), [key]: ymd(c.prep?.[key]?.at) ? { at: '', by: '' } : { at: today, by } } })
+/** ขั้นที่กินเวลาที่สุด จากรถที่ทำครบทุกขั้นแล้วอย่างน้อย 3 คัน → { label, days } */
+export function slowStep(rows) {
+  const by = {}, full = (rows || []).filter(c => c && !c.deleted && ymd(c.date) && PREP.every(([k]) => ymd(c.prep?.[k]?.at)))
+  if (full.length < 3) return null
+  for (const c of full) { let from = ymd(c.date); for (const s of PREP.map(([k, l]) => ({ l, at: ymd(c.prep[k].at) })).sort((a, b) => a.at.localeCompare(b.at))) { (by[s.l] ||= []).push(gap(from, s.at)); from = s.at } }
+  const [label, days] = Object.entries(by).map(([l, a]) => [l, Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10]).sort((a, b) => b[1] - a[1])[0]
+  return days > 0 ? { label, days } : null
+}

@@ -6,7 +6,7 @@ import { isCancelled, isDelivered } from './bookingStatus.js'
 import { isCashBooking } from './finance.js'
 import { looseNum, looseDate } from './looseRead.js'
 
-export const FIN_PAY_FIELDS = ['bookingNo', 'dealerPortalNo', 'custName', 'customerName', 'vin', 'model', 'status', 'salesName', 'financeCo', 'finStatus', 'financeAmount', 'cutDate', 'actualDeliveryDate', 'finPaidAmount', 'finPaidDate', 'finPaidRef', 'rightsOnly', 'deleted']
+export const FIN_PAY_FIELDS = ['bookingNo', 'dealerPortalNo', 'custName', 'customerName', 'vin', 'model', 'status', 'salesName', 'financeCo', 'finStatus', 'financeAmount', 'cutDate', 'actualDeliveryDate', 'finPaidAmount', 'finPaidDate', 'finPaidRef', 'finWaitWhy', 'finWaitNext', 'rightsOnly', 'deleted']
 // เริ่มตามเงินตั้งแต่วันที่มีฟังก์ชันนี้ (รถที่ส่งมอบก่อนหน้านั้นไม่มีข้อมูลในแอป จะไม่ขึ้นว่าค้าง)
 export const FIN_PAY_SINCE = '2026-12-24'
 
@@ -61,6 +61,22 @@ export function finPayLines(fp, { max = 12 } = {}) {
     ...(show.length > max ? [`…อีก ${show.length - max} คัน`] : [])]
 }
 
+// (v1.0.3382) ตามเงินค่ารถจากไฟแนนซ์: ติดเพราะอะไร ตามอีกทีวันไหน และธนาคารนี้ปกติโอนกี่วัน
+export const WAIT_WHY = ['ขาดเอกสารลูกค้า', 'รอเล่มทะเบียนหรือใบรับรถ', 'สัญญาต้องแก้', 'รอธนาคารตรวจ', 'ยังไม่ได้ส่งเอกสารเบิก']
+const deliveredOn = b => String(b.actualDeliveryDate || b.cutDate || '').slice(0, 10)
+/** วันกลาง ๆ ตั้งแต่ส่งมอบถึงเงินเข้า แยกธนาคาร · น้อยกว่า 3 คันยังไม่บอก → { 'ทีทีบี': 3 } */
+export function payoutSpeed(bookings = []) {
+  const by = {}
+  for (const b of bookings || []) {
+    const d = b && !b.deleted && Number(b.finPaidAmount) > 0 ? (Date.parse(b.finPaidDate) - Date.parse(deliveredOn(b))) / 864e5 : NaN
+    if (d >= 0 && d < 120 && b.financeCo) (by[b.financeCo] ||= []).push(d)
+  }
+  return Object.fromEntries(Object.entries(by).filter(([, l]) => l.length >= 3).map(([k, l]) => [k, l.sort((a, b) => a - b)[Math.floor(l.length / 2)]]))
+}
+/** ช้ากว่าปกติของธนาคารนั้นเกิน 2 วัน · ยังไม่รู้จังหวะของธนาคาร = 7 วัน */
+export const payoutLate = (x, speed = {}) => x.days >= (speed[x.b.financeCo] == null ? 7 : Math.max(3, speed[x.b.financeCo] + 3))
+export const waitText = (b, today = '') => b.finWaitWhy ? `${b.finWaitWhy}${b.finWaitNext ? ` · ตามอีกที ${dmy(b.finWaitNext)}${b.finWaitNext < today ? ' เลยแล้ว' : b.finWaitNext === today ? ' วันนี้' : ''}` : ''}` : ''
+
 /** รถที่ส่งมอบแล้ว จัดไฟแนนซ์ แต่ยังไม่ได้ลงว่าไฟแนนซ์โอนเงินค่ารถเข้าร้าน → เรียงค้างนานสุดก่อน */
 export function finPayWaiting(bookings = [], today = '', { since = FIN_PAY_SINCE } = {}) {
   const t0 = Date.parse(today + 'T00:00:00Z')
@@ -82,13 +98,13 @@ export function finPayAnswer(bookings = [], today = '', { max = 10, showSeller =
   const w = finPayWaiting(bookings, today)
   if (!w.length) return { n: 0, text: `✅ ไม่มีรถที่ส่งมอบแล้วรอไฟแนนซ์โอนค่ารถ (นับรถที่ส่งมอบตั้งแต่ ${dmy(FIN_PAY_SINCE)})` }
   return { n: w.length, text: [`💸 ส่งมอบแล้ว รอไฟแนนซ์โอนค่ารถ ${w.length} คัน รวม ${baht(w.reduce((t, x) => t + Number(x.b.financeAmount), 0))} บาท`,
-    ...w.slice(0, max).map(({ b, at, days }) => [`• ${b.custName || b.bookingNo || '-'}`, b.model, b.financeCo, `${baht(b.financeAmount)} บาท`, `ส่งมอบ ${dmy(at)} (${days} วัน)`, showSeller && b.salesName ? `👤 ${b.salesName}` : ''].filter(Boolean).join(' · ')),
+    ...w.slice(0, max).map(({ b, at, days }) => [`• ${b.custName || b.bookingNo || '-'}`, b.model, b.financeCo, `${baht(b.financeAmount)} บาท`, `ส่งมอบ ${dmy(at)} (${days} วัน)`, waitText(b, today), showSeller && b.salesName ? `👤 ${b.salesName}` : ''].filter(Boolean).join(' · ')),
     ...(w.length > max ? [`…อีก ${w.length - max} คัน`] : []), '💡 เงินเข้าแล้ว: โยนใบแจ้งโอนของไฟแนนซ์เข้ามา หรือกด "เงินเข้าแล้ว" ในหน้าภาพรวมการเงิน'].join('\n') }
 }
-/** บรรทัดรายงาน 09:00 — เฉพาะที่ค้างเกินกำหนด */
+/** บรรทัดรายงาน 09:00 — เฉพาะที่ค้างเกินกำหนด หรือถึงวันที่นัดตาม */
 export function finPayMorningLine(bookings = [], today = '', { min = 7 } = {}) {
-  const w = finPayWaiting(bookings, today).filter(x => x.days >= min)
-  return w.length ? `💸 ไฟแนนซ์ยังไม่โอนค่ารถเกิน ${min} วัน ${w.length} คัน: ${w.slice(0, 3).map(x => `${x.b.custName || x.b.bookingNo || '-'} (${x.days} วัน)`).join(', ')}${w.length > 3 ? ` …อีก ${w.length - 3}` : ''}` : ''
+  const w = finPayWaiting(bookings, today).filter(x => x.days >= min || (x.b.finWaitNext && x.b.finWaitNext <= today))
+  return w.length ? `💸 ไฟแนนซ์ยังไม่โอนค่ารถ ต้องตามวันนี้ ${w.length} คัน: ${w.slice(0, 3).map(x => `${x.b.custName || x.b.bookingNo || '-'} (${x.days} วัน${x.b.finWaitWhy ? ` ${x.b.finWaitWhy}` : ''})`).join(', ')}${w.length > 3 ? ` …อีก ${w.length - 3}` : ''}` : ''
 }
 /** เงินเข้าใน Statement ร้านที่ยอดเท่ากับยอดจัดของรถที่รอเงินอยู่ (ยอดไม่ซ้ำกันทั้งสองฝั่ง) → แถวแบบเดียวกับใบแจ้งโอน */
 export function bankFinRows(txns = [], bookings = [], today = '') {

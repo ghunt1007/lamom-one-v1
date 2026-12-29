@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { usedCost, usedProfit, usedDays, usedSummary, usedIncome, askChange, priceAge, usedAges } from './usedCost.js'
+import { usedCost, usedProfit, usedDays, usedSummary, usedIncome, askChange, priceAge, usedAges, prepState, prepTap, slowStep } from './usedCost.js'
 import { otherIncome } from './opex.js'
 import { profitOf, moneyRows } from './moneyBook.js'
 import { stockAsOf } from './stockAsOf.js'
@@ -38,5 +38,19 @@ describe('ทุนและกำไรรถมือสอง', () => {
   it('สต็อกวันตัดยอดนับรถเทิร์นที่รับแล้วแม้ยังไม่ตั้งขาย และรวมค่าปรับสภาพถึงวันนั้น', () => {
     const s = stockAsOf({ used: [c({ status: 'inspection', tradeInId: 't' }), c({ status: 'inspection' })] }, '2026-12-04')
     expect(s.rows.map(r => r.cost)).toEqual([208000])
+  })
+})
+describe('ขั้นเตรียมรถก่อนขาย', () => {
+  const car = { status: 'inspection', date: '2026-12-20' }
+  it('บอกขั้นปัจจุบันและค้างกี่วัน กดซ้ำคือยกเลิก', () => {
+    expect(prepState(car, '2026-12-29')).toMatchObject({ now: { key: 'check' }, stuck: 9, done: false })
+    const c = { ...car, ...prepTap(car, 'check', '2026-12-25', 'กมล') }
+    expect(prepState(c, '2026-12-29')).toMatchObject({ now: { key: 'repair' }, stuck: 4 })
+    expect(prepState({ ...c, ...prepTap(c, 'check', '2026-12-26') }, '2026-12-29').now.key).toBe('check')
+    expect(prepState({ status: 'sold' }, '2026-12-29')).toBeNull()
+  })
+  it('ขั้นที่ช้าที่สุด ต้องมีครบ 3 คัน', () => {
+    const f = { ...car, prep: { check: { at: '2026-12-21' }, repair: { at: '2026-12-26' }, clean: { at: '2026-12-27' }, paper: { at: '2026-12-27' } } }
+    expect(slowStep([f, f])).toBeNull(); expect(slowStep([f, f, f])).toEqual({ label: 'ซ่อมและทำสี', days: 5 })
   })
 })
