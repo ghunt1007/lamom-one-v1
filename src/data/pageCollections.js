@@ -512,6 +512,7 @@ export const PAGE_COLLECTIONS = {
  "/dms/suppliers": [
   "notes",
   "parts",
+  "parts_orders",
   "purchase_orders",
   "supplier_pos",
   "suppliers",

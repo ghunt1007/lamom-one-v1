@@ -1,18 +1,37 @@
 // (v1.0.3318) คำถามเรื่องในร้านที่ LAMI ตอบได้ ให้ไลน์ตอบด้วยข้อความเดียวกัน (houseAsk + moneyAsk)
 import * as ha from '../src/utils/houseAsk.js'
+import * as ca from '../src/utils/carAsk.js'
+import * as bk from '../src/utils/buyAsk.js'
 import * as ma from '../src/utils/moneyAsk.js'
 import { mergePartners, partnerStats } from '../src/utils/partnerBook.js'
 import { voiceRows, voiceStats } from '../src/utils/voiceRows.js'
 import { challengeView } from '../src/utils/challenge.js'
 import { provinceRows, buyerCount } from '../src/utils/provinceBook.js'
-import { salesRowsFromBookings } from '../src/utils/salesRows.js'
+import { salesRowsFromBookings, soldRows } from '../src/utils/salesRows.js'
+import { reportAsk, reportText, needsBoss } from '../src/utils/reportAsk.js'
+import { subjectRows } from '../src/utils/reportMaker.js'
 
 const VOICE = { csat: null, customer_reviews: null, marketing_reviews: null, customer_feedback: null, feedback_responses: null }
 const voices = d => voiceRows({ csat: d.csat, reviews: d.customer_reviews, mkReviews: d.marketing_reviews, feedback: d.customer_feedback, responses: d.feedback_responses })
 // ตัวเลขที่ต้องรวมข้อมูลเกือบทั้งร้าน คำนวณในแอปเท่านั้น จึงบอกหน้าแทนการเดา
 const APP = { budget: ['🧮 งบกับที่ใช้จริง', 'งบประมาณ'], kpi: ['🎯 ตัวชี้วัดเทียบเป้า', 'ตัวชี้วัดของร้าน'], cash: ['💸 เงินเข้าออกและยอดคงเหลือ', 'กระแสเงินสด'], close: ['📅 สถานะปิดงบ', 'ปิดงบรายเดือน'] }
 
+// (v1.0.3320) รายงานแยกตาม... ชุดเดียวกับหน้าสร้างรายงานเอง
+const rep = (d, o, today) => o.subject ? ({ text: reportText(subjectRows(o.subject, { sold: o.subject === 'sold' ? soldRows(salesRowsFromBookings(d.bookings)) : [], bookings: d.bookings, customers: d.customers, jobs: d.job_cards }), o, today) }) : null
+
 export const HOUSE_OPS = {
+  hs_rep_sold: { cols: { bookings: 'salesName' }, run: rep }, hs_rep_booking: { cols: { bookings: 'salesName' }, run: rep }, hs_rep_boss: { cols: { bookings: null }, ownerOnly: true, run: rep },
+  hs_rep_lead: { cols: { customers: 'assignedTo', bookings: 'salesName' }, run: rep }, hs_rep_service: { cols: { job_cards: null }, ownerOnly: true, run: rep },
+  hs_carvin: { cols: { vehicles: null }, run: (d, o) => ({ text: ca.carVinText(d.vehicles, o.vin) }) },
+  hs_waitcar: { cols: { vehicle_reservations: null, vehicles: null }, run: (d, o, today) => ({ text: ca.waitCarText(d.vehicle_reservations, d.vehicles, today) }) },
+  hs_pushcar: { cols: { vehicles: null, bookings: null }, run: (d, o, today) => ({ text: ca.pushCarText(d.vehicles, d.bookings, today) }) },
+  hs_battery: { cols: { ev_battery_checks: null, ev_battery_vehicles: null }, run: (d, o, today) => ({ text: ca.batteryText(d.ev_battery_checks, d.ev_battery_vehicles, today) }) },
+  hs_buyincome: { cols: { customers: 'assignedTo', bookings: 'salesName' }, run: (d, o) => ({ text: bk.buyIncomeText(d.customers, d.bookings, o.car) }) },
+  hs_closedays: { cols: { customers: 'assignedTo', bookings: 'salesName' }, run: (d, o, today) => ({ text: bk.closeDaysText(d.customers, d.bookings, today) }) },
+  hs_longown: { cols: { bookings: 'salesName' }, run: (d, o, today) => ({ text: bk.longOwnText(d.bookings, o.years, today) }) },
+  hs_repairdays: { cols: { job_cards: null }, run: (d, o, today) => ({ text: bk.repairDaysText(d.job_cards, today) }) },
+  hs_openwork: { cols: { tasks: null }, ownerOnly: true, run: (d, o, today) => ({ text: bk.openWorkText(d.tasks, today) }) },
+  hs_partsbuy: { cols: { parts_orders: null, purchase_orders: null }, ownerOnly: true, run: (d, o, today) => { const ym = o.prev ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7) : today.slice(0, 7); return { text: bk.partsBuyText(d.parts_orders, d.purchase_orders, ym, o.prev ? 'เดือนก่อน' : 'เดือนนี้') } } },
   hs_partsvalue: { cols: { parts: null }, ownerOnly: true, run: d => ({ text: ha.partsValueText(d.parts) }) },
   hs_partnertop: { cols: { b2b_partners: null, b2b_corporate_partners: null, partner_commissions: null }, ownerOnly: true, run: d => ({ text: ha.partnerTopText(mergePartners(d.b2b_partners, d.b2b_corporate_partners).map(p => ({ name: p.name, ...partnerStats(p, d.partner_commissions) }))) }) },
   hs_loaner: { cols: { loaner_cars: null, loaner_loans: null }, run: (d, o, today) => ({ text: ha.loanerText(d.loaner_cars, d.loaner_loans, today) }) },
@@ -28,9 +47,11 @@ export const HOUSE_OPS = {
   hs_rewards: { cols: { reward_redemptions: null }, run: d => ({ text: ma.rewardText(d.reward_redemptions) }) },
   ...Object.fromEntries(Object.entries(APP).map(([k, [what, page]]) => ['hs_' + k, { cols: {}, ownerOnly: true, run: () => ({ text: `${what} ดูได้ในแอป หน้า "${page}"\nหรือถาม LAMI ในแอปด้วยประโยคเดิมได้เลย` }) }])),
 }
-export const HOUSE_FIRST = new Set(['hs_partsvalue', 'hs_budget'])
+export const HOUSE_FIRST = new Set(['hs_buyincome', 'hs_repairdays', 'hs_rep_sold', 'hs_rep_booking', 'hs_rep_boss', 'hs_rep_lead', 'hs_rep_service', 'hs_partsvalue', 'hs_budget'])
 /** ข้อความ → คำสั่ง ops ของไลน์ หรือ null */
 export function houseLine(q) {
+  const r = reportAsk(q)
+  if (r) { const { kind, ...spec } = r; return { type: 'ops', kind: 'hs_rep_' + (needsBoss(r) ? 'boss' : r.subject), spec, q } }
   const m = ma.moneyAsk(q) || ha.houseAsk(q)
   if (!m || !HOUSE_OPS['hs_' + m.kind]) return null
   const { kind, ...spec } = m

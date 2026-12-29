@@ -79,3 +79,10 @@ export const READY = [
 ]
 /** รายงานที่บันทึกไว้ก่อนรุ่นนี้เก็บเป็นชื่อช่อง ไม่มี subject = เปิดด้วยรายงานใหม่ไม่ได้ */
 export const isUsable = r => !!r && !r.deleted && !!SUBJECTS[r.subject]?.by[r.by] && (r.nums || []).length > 0 && r.nums.every(n => SUBJECTS[r.subject].num[n])
+
+export const SPANS = { month: 'เดือนนี้', last: 'เดือนก่อน', q: '3 เดือน', year: 'ปีนี้', all: 'ทั้งหมด' }
+export function spanRange(span, today) {
+  const [y, m] = today.split('-').map(Number), first = n => new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 10)
+  if (span === 'last') return { from: first(-1), to: new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10) }
+  return span === 'all' ? {} : { from: span === 'q' ? first(-2) : span === 'year' ? `${y}-01-01` : first(0), to: today }
+}

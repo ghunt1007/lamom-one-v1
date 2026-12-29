@@ -3,7 +3,7 @@
 // จอง (stage booking/delivered หรือมีใบจอง), ส่งมอบ (stage delivered หรือใบจองของเขาส่งมอบแล้ว), เสียดีล (isLost)
 // รายได้ = totalIncome ในใบจองของลูกค้ากลุ่มนี้ (ผูกด้วย customerId) — ใช้งบจากแคมเปญ (lead_gen_campaigns) ถ้ามี
 import { bangkokDate } from './myDay.js'
-import { DELIVERED_STATUSES } from './deliveryIncome.js'
+import { isDelivered } from './bookingStatus.js'
 import { spentIn } from './spentIn.js'
 
 export const SOURCE_INFO = {
@@ -29,7 +29,7 @@ export function inPeriod(date, { from = '', to = '' } = {}) {
 
 /** ลูกค้าคนนี้ไปถึงไหนแล้ว · bks = ใบจองของเขาที่ยังไม่ถอน */
 export function reachedOf(c, bks = []) {
-  const delivered = c.stage === 'delivered' || bks.some(b => DELIVERED_STATUSES.includes(b.status))
+  const delivered = c.stage === 'delivered' || bks.some(b => isDelivered(b))
   return { delivered, booked: delivered || c.stage === 'booking' || !!c.bookingId || bks.length > 0 }
 }
 const isLiveBooking = b => b && !b.deleted && !['ถอนจอง', 'ยกเลิก'].includes(b.status)

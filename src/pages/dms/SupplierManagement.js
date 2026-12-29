@@ -14,7 +14,7 @@ import { exportToExcel } from '../../utils/importExport.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { callLink } from '../../utils/callLink.js'
-import { VENDOR_CATS, vendorRows, allOrders, vendorKey } from '../../utils/vendorBook.js'
+import { VENDOR_CATS, vendorRows, allOrders, partsAsOrders, vendorKey } from '../../utils/vendorBook.js'
 
 const ST = { active: ['ใช้งาน', 'success'], inactive: ['หยุดใช้', 'secondary'], blacklist: ['ไม่ซื้ออีก', 'danger'] }
 const PO_ST = { draft: 'ร่าง', pending: 'รออนุมัติ', approved: 'อนุมัติแล้ว', ordered: 'สั่งแล้ว', received: 'รับแล้ว', cancelled: 'ยกเลิก' }
@@ -27,9 +27,9 @@ export default async function SupplierPage(container) {
 
   async function load() {
     const f = companyScopeFilters()
-    const [suppliers, vendors, pos, old] = await Promise.all([listLive('suppliers', [], 'name', 'asc', 500).catch(() => []), listLive('vendors', f, 'name', 'asc', 500).catch(() => []),
-      listLive('purchase_orders', f, 'requestDate', 'desc', 1000).catch(() => []), listLive('supplier_pos', [], 'date', 'desc', 500).catch(() => [])])
-    rows = vendorRows({ suppliers, vendors, orders: allOrders(pos, old), year })
+    const [suppliers, vendors, pos, old, parts] = await Promise.all([listLive('suppliers', [], 'name', 'asc', 500).catch(() => []), listLive('vendors', f, 'name', 'asc', 500).catch(() => []),
+      listLive('purchase_orders', f, 'requestDate', 'desc', 1000).catch(() => []), listLive('supplier_pos', [], 'date', 'desc', 500).catch(() => []), listLive('parts_orders', [], 'createdDate', 'desc', 2000).catch(() => [])])
+    rows = vendorRows({ suppliers, vendors, orders: [...allOrders(pos, old), ...partsAsOrders(parts)].sort((a, b) => String(b.requestDate || '').localeCompare(String(a.requestDate || ''))), year })
     if (container.__routerGen === myGen) render()
   }
 

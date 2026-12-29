@@ -3,16 +3,15 @@
  * (v1.0.3319) เลือกแล้วเห็นกราฟกับตารางทันที ไม่ต้องกดรัน (utils/reportMaker.js)
  */
 import { showToast, getState } from '../../core/store.js'
-import { getSoldData, listLive, createDoc, updateDocData, softDelete } from '../../core/db.js'
-import { companyScopeFilters } from '../../core/companyScope.js'
-import { mineRows } from '../../utils/sellerView.js'
+import { listLive, createDoc, updateDocData, softDelete } from '../../core/db.js'
+import { loadSubject } from '../../utils/reportLoad.js'
 import { todayBangkok, formatDate } from '../../utils/format.js'
 import { escHtml } from '../../utils/escape.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
-import { SUBJECTS, READY, subjectRows, makeReport, showNum, isUsable } from '../../utils/reportMaker.js'
+import { SUBJECTS, READY, makeReport, showNum, isUsable, spanRange, SPANS } from '../../utils/reportMaker.js'
 
-const SPANS = { month: 'เดือนนี้', last: 'เดือนก่อน', q: '3 เดือน', year: 'ปีนี้', all: 'ทั้งหมด', custom: 'กำหนดเอง' }
+const ALL_SPANS = { ...SPANS, custom: 'กำหนดเอง' }
 const MONEY_ROLES = ['owner', 'admin', 'manager', 'finance', 'accounting']
 
 export default async function ReportBuilderPage(container) {
@@ -21,19 +20,12 @@ export default async function ReportBuilderPage(container) {
   const numsOf = s => Object.entries(SUBJECTS[s].num).filter(([k]) => money || !['profit', 'com'].includes(k))
   let cur = { ...READY[0], span: 'month' }, saved = [], openId = '', first1 = true
 
-  const range = r => {
-    if (r.span === 'custom') return { from: r.from || '', to: r.to || '' }
-    const [y, m] = today.split('-').map(Number), ym = (a, b) => { const d = new Date(Date.UTC(a, b - 1, 1)); return d.toISOString().slice(0, 7) }
-    return r.span === 'last' ? { from: ym(y, m - 1) + '-01', to: new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10) } : r.span === 'q' ? { from: ym(y, m - 2) + '-01', to: today } : r.span === 'year' ? { from: `${y}-01-01`, to: today } : r.span === 'all' ? {} : { from: today.slice(0, 7) + '-01', to: today }
-  }
+  const range = r => r.span === 'custom' ? { from: r.from || '', to: r.to || '' } : spanRange(r.span, today)
+  // เปิดจากคำตอบของ LAMI: /analytics/report-builder?s=&b=&n=&t=
+  const u = new URLSearchParams(location.search), ask = { subject: u.get('s'), by: u.get('b'), nums: (u.get('n') || '').split(',').filter(Boolean), span: SPANS[u.get('t')] ? u.get('t') : 'month' }
+  if (isUsable(ask)) { cur = { name: '', ...ask }; first1 = false }
   // โหลดเฉพาะเรื่องที่เปิดดู (เซลส์เห็นเฉพาะของตัวเอง)
-  function data(subject) {
-    const f = companyScopeFilters(), books = () => cache.books ||= mineRows(listLive('bookings', f, 'createdAt', 'desc', 10000), 'salesName')
-    return cache[subject] ||= (async () => subjectRows(subject, {
-      sold: subject === 'sold' ? await mineRows(getSoldData(), 'salesName') : [], bookings: ['booking', 'lead'].includes(subject) ? await books() : [],
-      customers: subject === 'lead' ? await mineRows(listLive('customers', f, 'createdAt', 'desc', 10000), 'assignedTo') : [], jobs: subject === 'service' ? await listLive('job_cards', f, 'createdAt', 'desc', 10000) : [],
-    }))().catch(e => { delete cache[subject]; delete cache.books; throw e })
-  }
+  const data = subject => cache[subject] ||= loadSubject(subject).catch(e => { delete cache[subject]; throw e })
 
   async function show() {
     let rows
@@ -57,7 +49,7 @@ export default async function ReportBuilderPage(container) {
           ${line('เรื่อง', Object.entries(SUBJECTS).map(([k, s]) => chip('rp-sub', k, k === cur.subject, s.label)).join(''))}
           ${line('แยกตาม', Object.entries(S.by).map(([k, b]) => chip('rp-by', k, k === cur.by, b[0])).join(''))}
           ${line('ดูอะไร', numsOf(cur.subject).map(([k, n]) => chip('rp-num', k, cur.nums.includes(k), n[0])).join(''))}
-          ${line('ช่วงเวลา', Object.entries(SPANS).map(([k, t]) => chip('rp-span', k, k === cur.span, t)).join('') + (cur.span === 'custom' ? `<input class="input" type="date" id="rp-from" aria-label="ตั้งแต่วันที่" value="${escHtml(cur.from || '')}" style="width:auto"><input class="input" type="date" id="rp-to" aria-label="ถึงวันที่" value="${escHtml(cur.to || '')}" style="width:auto">` : ''))}
+          ${line('ช่วงเวลา', Object.entries(ALL_SPANS).map(([k, t]) => chip('rp-span', k, k === cur.span, t)).join('') + (cur.span === 'custom' ? `<input class="input" type="date" id="rp-from" aria-label="ตั้งแต่วันที่" value="${escHtml(cur.from || '')}" style="width:auto"><input class="input" type="date" id="rp-to" aria-label="ถึงวันที่" value="${escHtml(cur.to || '')}" style="width:auto">` : ''))}
         </div>
         ${!rep ? '<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">อ่านข้อมูลไม่ได้ ลองอีกครั้ง</div></div>' : !rep.n ? `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">ช่วงนี้ยังไม่มีข้อมูล</div><div class="empty-desc">ลองเลือกช่วงเวลาที่กว้างขึ้น</div></div>` : `
         <div class="card" style="padding:16px;margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px"><b>${escHtml(first[0])} แยกตาม${escHtml(S.by[cur.by][0])}</b><b>${showNum(rep.total[cur.nums[0]], first[1])}</b></div>${cur.by === 'month' ? columns(rep, first) : bars(rep, first)}</div>
