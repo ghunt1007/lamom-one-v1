@@ -10,9 +10,9 @@ import { hasBill, sameBill, fileHash } from './billBook.js'
 
 const ACCEPT = 'image/*,application/pdf'
 // ทุกฟอร์มบอกชื่อไฟล์ที่เลือกไว้บนปุ่ม
-if (typeof document !== 'undefined') document.addEventListener('change', e => { const i = e.target; if (i?.matches?.('input[data-bill]')) document.getElementById(i.id + '-t').textContent = i.files?.[0] ? `✅ ${i.files[0].name}` : '📷 ถ่ายหรือแนบใบเสร็จ' })
+if (typeof document !== 'undefined') document.addEventListener('change', e => { const i = e.target; if (i?.matches?.('input[data-bill]')) document.getElementById(i.id + '-t').textContent = i.files?.[0] ? `✅ ${i.files[0].name}` : i.dataset.bill })
 /** ช่องแนบในฟอร์ม · ยังไม่เปิดที่เก็บไฟล์ = ไม่โชว์ */
-export const billField = id => STORAGE_ENABLED ? `<div class="input-group" style="grid-column:1/-1"><label class="btn btn-secondary" style="cursor:pointer;justify-content:center"><span id="${id}-t">📷 ถ่ายหรือแนบใบเสร็จ</span><input type="file" data-bill id="${id}" accept="${ACCEPT}" hidden></label></div>` : ''
+export const billField = (id, label = '📷 ถ่ายหรือแนบใบเสร็จ') => STORAGE_ENABLED ? `<div class="input-group" style="grid-column:1/-1"><label class="btn btn-secondary" style="cursor:pointer;justify-content:center"><span id="${id}-t">${label}</span><input type="file" data-bill="${label}" id="${id}" accept="${ACCEPT}" hidden></label></div>` : ''
 export function bindBillField(root, id, onPick) {
   root.querySelector('#' + id)?.addEventListener('change', e => { const f = e.target.files?.[0]; if (f) onPick?.(f) })
 }

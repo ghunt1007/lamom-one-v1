@@ -91,7 +91,7 @@ export default async function ProfitAnalysisPage(container) {
         <!-- Product profitability -->
         <div class="card" style="overflow-x:auto">
           <div style="padding:12px 14px;border-bottom:1px solid var(--border);font-size:0.8rem;font-weight:700;color:var(--text-muted)">🏆 กำไรแยกตามรุ่น</div>
-          <table style="width:100%;border-collapse:collapse">
+          <table data-cards style="width:100%;border-collapse:collapse">
             <thead>
               <tr style="border-bottom:1px solid var(--border);font-size:0.75rem;color:var(--text-muted)">
                 <th style="padding:10px 14px;text-align:left">รุ่น</th>

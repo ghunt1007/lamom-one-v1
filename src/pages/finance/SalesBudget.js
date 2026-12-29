@@ -125,7 +125,7 @@ export default async function SalesBudgetPage(container) {
         <td class="text-right">${ar ? formatCurrency(ar) : future ? '' : '฿0'}</td>
         <td class="text-right">${badge}</td></tr>`
     }).join('')
-    return `<div class="card" style="padding:0;overflow-x:auto"><table>
+    return `<div class="card" style="padding:0;overflow-x:auto"><table data-cards>
       <thead><tr><th>เดือน</th><th class="text-right">เป้า (คัน)</th><th class="text-right">ส่งมอบจริง</th><th class="text-right">เป้ายอดเงิน</th><th class="text-right">ยอดจริง</th><th class="text-right">ทำได้</th></tr></thead>
       <tbody>${body}</tbody>
       <tfoot><tr style="background:var(--surface-2);font-weight:800"><td>รวม</td><td class="text-right">${sum12(plan.units) || '—'}</td><td class="text-right">${sum12(a.units)}</td><td class="text-right">${sum12(plan.targets) ? formatCurrency(sum12(plan.targets)) : '—'}</td><td class="text-right">${formatCurrency(sum12(a.revenue))}</td><td></td></tr></tfoot>
@@ -144,7 +144,7 @@ export default async function SalesBudgetPage(container) {
         <td class="text-right">${pct == null ? '—' : `<span class="badge badge-${pct > 100 ? 'danger' : pct >= 80 ? 'warning' : 'success'}">${pct}%</span>`}</td>
         <td class="text-right">${b ? formatCurrency(b - used) : '—'}</td></tr>`
     }).join('')
-    return `<div class="card" style="padding:0;overflow-x:auto"><table>
+    return `<div class="card" style="padding:0;overflow-x:auto"><table data-cards>
       <thead><tr><th>เดือน</th><th class="text-right">งบแถม</th><th class="text-right">ใช้จริง</th><th class="text-right">%</th><th class="text-right">คงเหลือ</th></tr></thead>
       <tbody>${body}</tbody>
       <tfoot><tr style="background:var(--surface-2);font-weight:800"><td>รวม</td><td class="text-right">${formatCurrency(sum12(plan.focBudget))}</td><td class="text-right">${formatCurrency(sum12(a.foc))}</td><td></td><td class="text-right">${formatCurrency(sum12(plan.focBudget) - sum12(a.foc))}</td></tr></tfoot>
@@ -181,7 +181,7 @@ export default async function SalesBudgetPage(container) {
     const list = Object.entries(per).sort((a, b) => b[1].units - a[1].units || b[1].revenue - a[1].revenue)
     if (!list.length) return `<div class="card"><div class="empty-state"><div class="empty-icon">👤</div><div class="empty-title">ปี ${be(year)} ยังไม่มีรถส่งมอบ</div></div></div>`
     const tot = list.reduce((s, [, v]) => s + v.units, 0)
-    return `<div class="card" style="padding:0;overflow-x:auto"><table>
+    return `<div class="card" style="padding:0;overflow-x:auto"><table data-cards>
       <thead><tr><th>เซลส์</th><th class="text-right">ส่งมอบ</th><th class="text-right">ยอดเงิน</th><th class="text-right">สัดส่วน</th></tr></thead>
       <tbody>${list.map(([n, v]) => `<tr><td><strong>${esc(n)}</strong></td><td class="text-right">${v.units} คัน</td><td class="text-right">${formatCurrency(v.revenue)}</td><td class="text-right">${Math.round(v.units / tot * 100)}%</td></tr>`).join('')}</tbody>
     </table></div>

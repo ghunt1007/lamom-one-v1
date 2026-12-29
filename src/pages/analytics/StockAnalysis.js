@@ -105,7 +105,7 @@ export default async function StockAnalysisPage(container) {
         </div>
 
         <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;min-width:640px">
+          <table data-cards style="width:100%;border-collapse:collapse;min-width:640px">
             <thead>
               <tr style="border-bottom:1px solid var(--border);font-size:0.73rem;color:var(--text-muted)">
                 ${thSort('name', 'รุ่น', sortBy, sortDir)}

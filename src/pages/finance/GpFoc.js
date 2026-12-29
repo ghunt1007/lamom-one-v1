@@ -70,7 +70,7 @@ export default async function GpFocPage(container) {
       return
     }
     wrap.innerHTML =
-      '<div class="table-wrap"><table><thead><tr>' +
+      '<div class="table-wrap"><table data-cards><thead><tr>' +
         '<th>วันที่</th><th>ลูกค้า</th><th>รถ</th><th>ราคาขาย</th><th>ต้นทุน</th>' +
         '<th>GP</th><th>GP %</th><th>FOC (ของแถม)</th><th>FOC % ของ GP</th><th>GP สุทธิ</th><th>เซลส์</th>' +
       '</tr></thead><tbody>' +

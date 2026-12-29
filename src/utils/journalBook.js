@@ -66,6 +66,8 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
 
   const desk = (raw.payments || []).filter(p => p && !p.deleted && !isCarMoney(p) && day(p.time).startsWith(ym))
   for (const p of desk) doc('RV', day(p.time), `${p.desc && p.desc !== '—' ? p.desc : 'รับเงิน'} ${p.customer || ''}`, [[p.method === 'cash' ? 'cash' : 'bank', p.amount], ...income(INC[deskCat(p)] || 'other', p.amount, deskCat(p) === 'service' || deskCat(p) === 'parts' ? 'service' : '')])
+  // (v1.0.3381) เงินสดย้ายเข้าธนาคาร · ส่วนที่เป็นค่ารถลงบัญชีธนาคารตั้งแต่ตอนรับแล้ว ไม่ลงซ้ำ
+  for (const d of raw.drops || []) if (d && !d.deleted && n(d.amount) - n(d.car) > 0) doc('JV', day(d.date), `นำเงินสดฝากธนาคาร ${d.by || ''}`, [['bank', r2(n(d.amount) - n(d.car))], ['cash', -r2(n(d.amount) - n(d.car))]])
   for (const e of consignIncome(raw.consign)) doc('RV', e.date, e.desc, [['bank', e.amt], ['comm', -e.amt]])
   for (const e of usedCash(raw.used)) doc(e.type === 'income' ? 'SV' : 'JV', e.date, e.desc, e.type === 'income' ? [['bank', e.amt], ...income('usedcar', e.amt, 'used')] : [['cogs', e.amt], ['stock', -e.amt]])
   const comms = commIncome(raw.sales, raw.policies)

@@ -65,7 +65,7 @@ export default async function MarginPage(container) {
     }
 
     wrap.innerHTML = `<div class="table-wrap">
-      <table>
+      <table data-cards>
         <thead><tr>
           <th>วันที่</th><th>ลูกค้า</th><th>รถ</th><th>ราคาขาย</th><th>ต้นทุนรถ</th>
           <th>กำไรหยาบ</th><th>ไฟแนนซ์</th><th>ประกัน</th><th>อุปกรณ์</th><th>ส่วนลด</th>
@@ -84,7 +84,7 @@ export default async function MarginPage(container) {
               <td style="color:var(--accent)">${formatCurrency(s.finance)}</td>
               <td style="color:var(--accent)">${formatCurrency(s.insurance)}</td>
               <td style="color:var(--accent)">${formatCurrency(s.accessory)}</td>
-              <td style="color:var(--danger)">-${formatCurrency(s.discount)}</td>
+              <td style="color:var(--danger)">${s.discount ? `-${formatCurrency(s.discount)}` : "—"}</td>
               <td style="font-weight:700;font-size:1rem;color:${!ok ? 'var(--text-muted)' : m.net >= 0 ? 'var(--success)' : 'var(--danger)'}">${ok ? formatCurrency(m.net) : '-'}</td>
               <td style="font-weight:700;color:${!ok ? 'var(--text-muted)' : Number(m.pct) >= 10 ? 'var(--success)' : 'var(--warning)'}">${ok ? m.pct + '%' : '-'}</td>
               <td style="font-size:0.8rem;color:var(--text-muted)">${s.salesName ? escHtml(s.salesName) : '-'}</td>

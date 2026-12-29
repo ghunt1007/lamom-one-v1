@@ -149,7 +149,7 @@ export default async function ComplianceCalendarPage(container) {
         <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">${catBtns}</div>
 
         <div class="card" style="padding:0;overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;font-size:0.78rem">
+          <table data-cards style="width:100%;border-collapse:collapse;font-size:0.78rem">
             <thead>
               <tr style="border-bottom:2px solid var(--border);background:var(--surface-2)">
                 <th style="text-align:left;padding:10px 10px;font-weight:600;color:var(--text-muted)">รายการ</th>

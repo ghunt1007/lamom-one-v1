@@ -116,7 +116,7 @@ export default async function CertificationPage(container) {
         </div>
 
         <div class="card" style="overflow-x:auto;margin-bottom:14px">
-          <table style="width:100%;border-collapse:collapse">
+          <table data-cards style="width:100%;border-collapse:collapse">
             <thead>
               <tr style="border-bottom:1px solid var(--border);font-size:0.75rem;color:var(--text-muted)">
                 <th style="padding:10px 14px;text-align:left">พนักงาน</th>

@@ -22,18 +22,19 @@ import { confirmBankSlips } from '../../utils/bankSlipConfirm.js'
 
 const OTHER = 'MISC'
 const gapText = g => `${g.from === g.to ? `วันที่ ${formatDate(g.from)}` : `ระหว่าง ${formatDate(g.from)} ถึง ${formatDate(g.to)}`} ขาดไปสุทธิ ${g.diff > 0 ? '+' : '-'}${formatCurrency(Math.abs(g.diff))}`
-const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', po: '📦 ใบสั่งซื้อ' }
+const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', po: '📦 ใบสั่งซื้อ', drop: '🏦 นำเงินสดฝาก' }
 
 // สิ่งที่ควรเห็นในบัญชีธนาคาร: เงินโอนที่จุดรับเงิน ใบแจ้งหนี้ค้าง ใบเบิกที่จ่ายแล้ว ใบสั่งซื้อที่รับของแล้ว
 async function loadBooks() {
   const f = companyScopeFilters(), missing = []
   const get = (name, ...a) => listLive(...a).catch(() => { missing.push(name); return [] })
-  const [pays, invoices, claims, pos] = await Promise.all([
+  const [pays, invoices, claims, pos, drops] = await Promise.all([
     get('จุดรับเงิน', 'cashier_payments', f, 'time', 'desc', 2000), get('ใบแจ้งหนี้', 'invoices', f, 'date', 'desc', 1000),
-    get('ใบเบิก', 'expense_claims', f, 'date', 'desc', 1000), loadPurchases().catch(() => { missing.push('ใบสั่งซื้อ'); return [] }),
+    get('ใบเบิก', 'expense_claims', f, 'date', 'desc', 1000), loadPurchases().catch(() => { missing.push('ใบสั่งซื้อ'); return [] }), get('นำเงินสดฝาก', 'cash_deposits', f, 'savedAt', 'desc', 1000),
   ])
   return { missing, books: [
     ...pays.filter(p => p.method === 'transfer').map(p => ({ id: p.id, kind: 'pay', amount: Number(p.amount) || 0, date: ymdBangkok(p.time), name: p.customer, no: p.ref === 'MISC' ? '' : p.ref, desc: [p.customer, p.desc !== '—' && p.desc].filter(Boolean).join(' · ') || 'รับโอน' })),
+    ...drops.map(d => ({ id: d.id, kind: 'drop', amount: Number(d.amount) || 0, date: d.date, name: '', desc: `นำเงินสดฝาก โดย ${d.by || '-'}` })),
     ...invoices.filter(isOpenInvoice).map(i => ({ id: i.id, kind: 'invoice', amount: invoiceLeft(i), date: String(i.date || '').slice(0, 10), name: i.custName, no: i.no, desc: [i.no, i.custName].filter(Boolean).join(' · ') || 'ใบแจ้งหนี้' })),
     ...claims.filter(c => c.status === 'paid').map(c => ({ id: c.id, kind: 'claim', amount: -(Number(c.amount) || 0), date: String(c.paidDate || c.date || '').slice(0, 10), name: c.staffName, desc: [c.staffName, c.desc].filter(Boolean).join(' · ') || 'ใบเบิก' })),
     ...pos.filter(p => (p.status === 'received' || p.paidDate) && Number(p.billAmount || p.amount) > 0).map(p => ({ id: p.id, kind: 'po', amount: -Number(p.billAmount || p.amount), date: p.paidDate || p.dueDate || ymdBangkok(p.requestDate), name: p.supplier, no: p.billNo || '', desc: [p.supplier, p.billNo, p.title].filter(Boolean).join(' · ') || 'ใบสั่งซื้อ' })),
