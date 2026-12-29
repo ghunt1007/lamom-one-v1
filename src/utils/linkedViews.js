@@ -31,7 +31,7 @@ export const LINKED_VIEWS = [
   [{ path: '/finance/deposit', label: '💵 มัดจำ' }, { path: '/finance/refund', label: '↩️ คืนเงิน' }, { path: '/finance/cashier', label: '🏧 จุดรับเงิน' }],
   [{ path: '/finance/expenses', label: '✅ อนุมัติค่าใช้จ่าย' }, { path: '/finance/po', label: '🛒 ใบสั่งซื้อ' }, { path: '/dms/suppliers', label: '🏪 ผู้ขาย' },
     { path: '/finance/petty-cash', label: '👛 เงินสดย่อย' }, { path: '/finance/energy', label: '⚡ ค่าไฟ' }, { path: '/finance/assets', label: '🏢 ทรัพย์สิน' }],
-  [{ path: '/finance/bank-partners', label: '🏦 ธนาคารคู่ค้า' }, { path: '/crm/programs', label: '🎯 แคมเปญ & ดอกเบี้ย' }, { path: '/finance/rate-sheets', label: '📈 ดอกเบี้ย (เดิม)' }, { path: '/finance/loan-calc', label: '🧮 คำนวณค่างวด' },
+  [{ path: '/finance/bank-partners', label: '🏦 ธนาคารคู่ค้า' }, { path: '/crm/programs', label: '🎯 แคมเปญ & ดอกเบี้ย' }, { path: '/finance/loan-calc', label: '🧮 คำนวณค่างวด' },
     { path: '/finance/bank-recon', label: '🔁 กระทบยอด' }, { path: '/finance/multi-currency', label: '💱 หลายสกุลเงิน' }],
   // (2026-11-02) หมวดโชว์รูม 39 → 13 เมนู · หมวดการขาย 38 → 15 เมนู
   [{ path: '/dms/stock', label: '🚙 สต็อก' }, { path: '/dms/aging', label: '⏳ ค้างสต็อก' }, { path: '/dms/stockvalue', label: '💰 มูลค่า' }, { path: '/dms/receiving', label: '📥 รับรถเข้า' }, { path: '/dms/transfer', label: '🔁 โอนรถ' }, { path: '/dms/reservation', label: '📌 จองคิวรถ' }, { path: '/dms/reserve-lock', label: '🔐 กันรถ' }, { path: '/dms/stock-audit', label: '📋 ตรวจนับ' }, { path: '/dms/floorplan', label: '🏦 สินเชื่อสต็อก' }, { path: '/dms/consignment', label: '🤝 ฝากขาย' }],
@@ -68,7 +68,7 @@ export const LINKED_VIEWS = [
   [{ path: '/settings/health', label: '🩺 สถานะระบบ' }, { path: '/settings/errors', label: '⚠️ ข้อผิดพลาด' }, { path: '/settings/audit', label: '📜 ประวัติการใช้งาน' }],
   [{ path: '/migration', label: '📥 ย้ายข้อมูล' }, { path: '/migration/mapping', label: '🔀 จับคู่ข้อมูล' }, { path: '/migration/export', label: '📤 ส่งออก' }],
   // (2026-11-02) การตลาด 18→6 · คุณภาพ 10→5 · อบรม 9→3 · B2B 9→4 · สื่อสาร 8→4 · ประกัน 6→2 · เกม 6→2 · เอกสาร 6→3
-  [{ path: '/marketing/campaigns', label: '📣 แคมเปญ' }, { path: '/marketing/monthly-goals', label: '🎯 เป้ารายเดือน' }, { path: '/marketing/promotions', label: '🏷 โปรโมชั่น' }, { path: '/marketing/lead-sources', label: '💹 ที่มาและความคุ้มค่า' }, { path: '/marketing/landing-pages', label: '🌐 หน้าเว็บแคมเปญ' }, { path: '/marketing/utm-tracker', label: '🔗 ติดตามลิงก์' }],
+  [{ path: '/marketing/campaigns', label: '📣 แคมเปญ' }, { path: '/marketing/monthly-goals', label: '🎯 เป้ารายเดือน' }, { path: '/marketing/lead-sources', label: '💹 ที่มาและความคุ้มค่า' }, { path: '/marketing/landing-pages', label: '🌐 หน้าเว็บแคมเปญ' }, { path: '/marketing/utm-tracker', label: '🔗 ติดตามลิงก์' }],
   [{ path: '/marketing/channels', label: '📱 ช่องทาง' }, { path: '/marketing/content', label: '🗓 ปฏิทินโพสต์' }, { path: '/marketing/ai-content', label: '✨ เขียนโพสต์' }, { path: '/marketing/line-oa', label: '💬 LINE OA' }, { path: '/marketing/reviews', label: '⭐ รีวิว' }, { path: '/marketing/sentiment', label: '😊 อารมณ์ลูกค้า' }],
   [{ path: '/marketing/events', label: '🎪 อีเวนต์' }, { path: '/marketing/event-checkin', label: '✅ เช็กอิน' }],
   [{ path: '/quality/sop', label: '📘 SOP' }, { path: '/quality/compliance', label: '✅ การปฏิบัติตามกฎ' }, { path: '/quality/legal-reference', label: '⚖️ กฎหมาย' }, { path: '/quality/audit-schedule', label: '🗓 ตารางตรวจสอบ' }],

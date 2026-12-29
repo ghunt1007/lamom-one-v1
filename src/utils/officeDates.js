@@ -18,6 +18,7 @@ export const OFFICE_SOURCES = [
   { col: 'compliance_events', scoped: true, date: 'dueDate', live: open('done'), title: r => r.title || 'ครบกำหนด', sub: r => [r.category], owner: r => r.responsible, nav: '/finance/compliance-calendar' },
   { col: 'gov_bids', date: 'deadline', live: r => ['watching', 'preparing'].includes(r.status), title: r => `ปิดรับประมูล ${r.project || ''}`, nav: '/b2b/gov-bidding' },
   { col: 'demo_fleet', sort: 'model', date: 'insuranceExp', live: () => true, title: r => `ประกันรถทดลองขับหมด ${r.model || ''}`, sub: r => [r.plate], nav: '/dms/demo-fleet' },
+  { col: 'assets', scoped: true, sort: 'purchaseDate', date: 'warrantyUntil', live: r => !r.disposeDate, title: r => `ประกันหมด ${r.name || 'สินทรัพย์'}`, sub: r => [r.location], nav: '/finance/assets' },
   { col: 'licenses', date: 'expiry', live: open('stopped'), title: r => `ใบอนุญาตหมดอายุ ${r.name || ''}`, sub: r => [r.issuer], nav: '/dms/licenses' },
   { col: 'contracts', date: 'endDate', live: r => ['active', 'signed'].includes(r.status), title: r => `สัญญาหมด ${r.title || ''}`, sub: r => [r.party], nav: '/documents/contracts' },
   { col: 'insurance_claims', sort: 'reported', date: 'nextDate', live: open('completed', 'rejected'), title: r => `ตามเคลมประกัน ${r.customer || ''}`, sub: r => [r.insurer, r.plate], nav: '/insurance/claims' },

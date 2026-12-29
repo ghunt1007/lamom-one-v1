@@ -82,7 +82,6 @@ const PAGES = [
   ['สลิปเงินเดือน', '/finance/payroll-detail', '🧾', 'Payslip', '工资单明细'],
   ['เป้า vs จริง', '/finance/target-actual', '🎯', 'Target vs Actual', '目标 vs 实际'],
   ['กำไรขาดทุน P&L', '/finance/pl', '📑', 'P&L', '损益表'],
-  ['โปรโมชั่นส่งเสริมการขาย', '/marketing/promotions', '🎁', 'Promotions', '促销活动'],
   ['อีเว้นท์', '/marketing/events', '🎪', 'Events', '活动'],
   ['Action Plan ขาย', '/crm/action-plan', '🗂️', 'Sales Action Plan', '销售行动计划'],
   ['ศูนย์คาดการณ์ (พยากรณ์ยอดขาย)', '/analytics/forecast', '🔮', 'Forecast Hub', '销售预测'],

@@ -11,3 +11,7 @@ it('ชื่อหน้าซ้ำกับคนอื่น ไม่เด
   expect(sameStaff('กมล', { ...who, others: [...who.others, { name: 'กมล ใจกล้า' }] })).toBe(false)
   expect(sameStaff('โอ', who)).toBe(true)
 })
+it('ทรัพย์สินร้านที่คนลาออกยังถืออยู่ ไม่นับชิ้นที่ขายไปแล้ว', () => {
+  const r = exitClear(who, { assets: [{ name: 'โน้ตบุ๊ก', holder: 'กมล ดีใจ' }, { name: 'มือถือเก่า', holder: 'กมล ดีใจ', disposeDate: '2026-01-01' }] })
+  expect(r).toHaveLength(1); expect(r[0].text).toContain('1 ชิ้น: โน้ตบุ๊ก')
+})
