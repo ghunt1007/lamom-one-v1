@@ -45,3 +45,21 @@ export function creditProblem(po, c, orders = []) {
   if (creditRows(orders).some(x => x.id !== c.id && same(x.no) === same(c.no) && book(x.po) === book(po))) return 'เลขที่ใบลดหนี้นี้เคยลงแล้ว'
   return ''
 }
+
+/** (v1.0.3394) คืนอะไหล่แล้วผู้ขายลดหนี้ให้ → ลงใบลดหนี้ในใบสั่งอะไหล่ที่มีของชิ้นนั้น (ไม่เจอชิ้น ใช้บิลล่าสุดของรายเดียวกัน)
+ *  บันทึกซ้ำหรือแก้ยอดได้ เพราะผูกด้วยเลขรายการคืน · คืน { writes: [{ po, credits }], note } */
+export function returnCredit(r, orders = [], by = '') {
+  const id = `rma-${r.id}`, name = v => String(v || '').replace(/\s+/g, '').toLowerCase()
+  const has = creditRows(orders).find(c => c.id === id), want = r.settledAs === 'credit' && n(r.settledAmount) > 0
+  if (has?.used || has?.backDate) return { writes: [], note: n(r.settledAmount) === has.amt && want ? '' : 'ใบลดหนี้นี้ใช้ไปแล้ว ยอดในบิลไม่เปลี่ยน' }
+  const drop = has ? [{ po: has.po, credits: has.po.credits.filter(c => c.id !== id) }] : []
+  if (!want) return { writes: drop, note: '' }
+  const row = p => ({ id, no: r.settledNo || `คืน ${r.partName}`.trim(), date: r.settledDate, amt: n(r.settledAmount), vat: p.billVat !== 'no' && !!r.settledNo, why: 'back', by })
+  const fits = p => !creditProblem({ ...p, credits: (p.credits || []).filter(c => c.id !== id) }, row(p), orders)
+  const mine = live(orders).filter(p => n(p.billAmount) > 0 && vendorKey(p.supplier) === vendorKey(r.supplier)).sort((a, b) => String(b.billDate || '').localeCompare(String(a.billDate || '')))
+  const holds = p => (p.items || []).some(i => (r.partId && i.partId === r.partId) || (r.partNo && name(i.partNo) === name(r.partNo)) || name(i.name) === name(r.partName))
+  const po = has && fits(has.po) ? has.po : [...mine.filter(holds), ...mine.filter(p => !holds(p))].find(fits)
+  if (!po) return { writes: [], note: 'ยังไม่มีบิลของผู้ขายรายนี้ให้หัก ลงบิลแล้วกด ➖ ใบลดหนี้ ที่ใบสั่งอะไหล่' }
+  const keep = (po.credits || []).filter(c => c.id !== id)
+  return { writes: [...drop.filter(d => d.po.id !== po.id), { po, credits: [...keep, row(po)] }], note: '' }
+}

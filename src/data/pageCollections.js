@@ -854,7 +854,8 @@ export const PAGE_COLLECTIONS = {
   "sales_budgets"
  ],
  "/finance/assets": [
-  "assets"
+  "assets",
+  "cash_flow"
  ],
  "/analytics/journey": [
   "customers",
@@ -1820,6 +1821,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/service/parts-rma": [
   "parts",
+  "parts_orders",
   "parts_rma"
  ],
  "/crm/csat": [

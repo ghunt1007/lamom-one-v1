@@ -5,10 +5,12 @@
 import { recordBook } from '../../utils/recordBook.js'
 import { bookValue, depreciationOf, disposeGain, isGone, taxNote } from '../../utils/bookValue.js'
 import { openRecord } from '../../utils/recordForm.js'
-import { updateDocData } from '../../core/db.js'
+import { createDoc, updateDocData } from '../../core/db.js'
+import { myEffectiveCompanyId } from '../../core/companyScope.js'
+import { okToSpend } from '../../utils/moneyGuard.js'
 import { confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+import { addDaysBangkok, formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { escHtml } from '../../utils/escape.js'
 
 const CATS = { car: 'รถยนต์นั่งไม่เกิน 10 ที่นั่ง', vehicle: 'ยานพาหนะอื่น', equipment: 'เครื่องมือ', it: 'คอมพิวเตอร์และไอที', furniture: 'เฟอร์นิเจอร์', building: 'อาคารและสถานที่', charger: 'ที่ชาร์จรถ' }
@@ -42,6 +44,13 @@ export default container => {
       { key: 'holder', label: 'คนที่ถืออยู่ (ชื่อพนักงาน)' }, { key: 'location', label: 'อยู่ที่ไหน' }, { key: 'serial', label: 'เลขเครื่องหรือทะเบียน' },
       { key: 'warrantyUntil', label: 'รับประกันถึง', type: 'date' }, { key: 'condition', label: 'สภาพ', type: 'select', options: COND, required: true }, { key: 'lastMaint', label: 'ซ่อมบำรุงล่าสุด', type: 'date' },
     ],
+    // (v1.0.3394) ซื้อของชิ้นใหญ่: เงินออกทันที แต่กำไรลดทีละเดือนตามค่าเสื่อม จึงลงคนละหมวดกับรายจ่ายทั่วไป
+    after: async (r, d) => {
+      if (r || !(d.cost > 0) || d.purchaseDate > today || d.purchaseDate < addDaysBangkok(-60)) return
+      if (!await confirmDialog({ title: '💸 ลงเงินที่จ่ายซื้อด้วยไหม', message: `${escHtml(d.name)} <b>${formatCurrency(d.cost)}</b><br>ถ้าเคยลงบิลหรือใบเบิกของชิ้นนี้ไว้แล้ว ให้กดไม่ต้อง จะได้ไม่นับซ้ำ`, confirmText: 'ลงให้เลย', cancelText: 'ไม่ต้อง' })) return
+      if (!await okToSpend({ id: '', col: 'cash_flow', date: d.purchaseDate, who: '', text: d.name, amt: d.cost, cat: '' })) return
+      try { await createDoc('cash_flow', { type: 'expense', cat: 'asset', date: d.purchaseDate, desc: `ซื้อ ${d.name}`, amount: d.cost, companyId: myEffectiveCompanyId() }) } catch { showToast('⚠️ เพิ่มสินทรัพย์แล้ว แต่ลงเงินออกไม่สำเร็จ', 'warning') }
+    },
     defaults: () => ({ cat: 'equipment', depMethod: 'sl', condition: 'good', purchaseDate: today, usefulLife: 5 }), extra: { status: 'active' }, groups: { key: 'cat', labels: CATS },
     detail: r => { const t = taxNote(r); return (isGone(r) ? `<div style="font-size:0.85rem;margin-bottom:12px">${HOW[r.disposeHow] || 'เลิกใช้'}เมื่อ ${formatDate(r.disposeDate)}${r.disposePrice ? ` ได้ ${formatCurrency(r.disposePrice)}` : ''} <b>${gainText(r)}</b>${r.disposeNote ? `<br>${escHtml(r.disposeNote)}` : ''}</div>` : '') + (t ? `<div style="font-size:0.8rem;color:var(--warning);margin-bottom:12px">⚠️ ${t}</div>` : '') },
     actions: (r, reload) => isGone(r) ? [{ label: '↩️ ยกเลิกการขายหรือเลิกใช้', run: async () => { try { await updateDocData('assets', r.id, { disposeDate: '', disposeHow: '', disposePrice: null, status: 'active' }); showToast('กลับมาอยู่ในทะเบียนแล้ว', 'success'); await reload() } catch { showToast('บันทึกไม่สำเร็จ', 'error') } } }] : [{ label: '📤 ขายหรือเลิกใช้', run: () => openRecord(OUT, r, { reload }) }],

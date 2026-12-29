@@ -21,7 +21,7 @@ const day = v => ymdBangkok(v) || ''
 const lastDay = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).toISOString().slice(0, 10)
 
 export const ACCOUNTS = {
-  cash: 'เงินสด', bank: 'เงินฝากธนาคาร', ar: 'ลูกหนี้ไฟแนนซ์', loan: 'เงินให้กู้ยืมพนักงาน', prepay: 'ค่าใช้จ่ายจ่ายล่วงหน้า', stock: 'สินค้าคงเหลือ รถยนต์', vatin: 'ภาษีซื้อ', vatwait: 'ภาษีซื้อรอใช้สิทธิ์', whtin: 'ภาษีเงินได้ถูกหัก ณ ที่จ่าย', accdep: 'ค่าเสื่อมราคาสะสม',
+  cash: 'เงินสด', bank: 'เงินฝากธนาคาร', ar: 'ลูกหนี้ไฟแนนซ์', loan: 'เงินให้กู้ยืมพนักงาน', prepay: 'ค่าใช้จ่ายจ่ายล่วงหน้า', stock: 'สินค้าคงเหลือ รถยนต์', vatin: 'ภาษีซื้อ', vatwait: 'ภาษีซื้อรอใช้สิทธิ์', whtin: 'ภาษีเงินได้ถูกหัก ณ ที่จ่าย', fixed: 'อุปกรณ์และสินทรัพย์ถาวร', accdep: 'ค่าเสื่อมราคาสะสม',
   ap: 'เจ้าหนี้การค้า', apemp: 'ค่าใช้จ่ายค้างจ่ายพนักงาน', adv: 'เงินมัดจำและเงินรับล่วงหน้า', vatout: 'ภาษีขาย', whtout: 'ภาษีหัก ณ ที่จ่ายค้างนำส่ง', ssopay: 'ประกันสังคมและกองทุนค้างนำส่ง', paywage: 'เงินเดือนค้างจ่าย', brand: 'เงินรับจากค่ายรอจัดประเภท',
   car: 'รายได้ขายรถยนต์', usedcar: 'รายได้ขายรถมือสอง', service: 'รายได้บริการและอะไหล่', comm: 'รายได้ค่าคอมมิชชัน', other: 'รายได้อื่น',
   cogs: 'ต้นทุนขายรถยนต์', parts: 'ซื้ออะไหล่', goods: 'ค่าของใช้และบริการ', wage: 'เงินเดือนและค่าจ้าง', sso: 'ประกันสังคมและกองทุนส่วนนายจ้าง', interest: 'ดอกเบี้ยจ่าย', cit: 'ภาษีเงินได้นิติบุคคล', dep: 'ค่าเสื่อมราคา',
@@ -29,7 +29,7 @@ export const ACCOUNTS = {
   wait: 'พักรอตรวจ',
 }
 const EXP = { fuel: 'fuel', transport: 'travel', accom: 'travel', phone: 'phone', marketing: 'marketing', office: 'office', supplies: 'office', postage: 'office', meals: 'guest', refresh: 'guest', repair: 'repair', utility: 'utility', partner: 'refer', rent: 'rent' }
-const MAN = { cogs: 'cogs', salary: 'wage', rent: 'rent', marketing: 'marketing', parts_purch: 'parts', utilities: 'utility', staff_loan: 'loan', tax: 'wait' }
+const MAN = { cogs: 'cogs', salary: 'wage', rent: 'rent', marketing: 'marketing', parts_purch: 'parts', utilities: 'utility', staff_loan: 'loan', tax: 'wait', asset: 'fixed' }
 const INC = { service: 'service', parts: 'service', insurance: 'comm', finance_comm: 'comm' }
 
 /** raw = loadMoney ทุกชุด · → { docs: [{ ref, date, desc, lines: [{ acc, dr, cr }] }], notes: ['...'], used: [acc] } */
