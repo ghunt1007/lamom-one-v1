@@ -32,6 +32,9 @@ export function yearEndChecks({ year, today, audits = null, parts = null, sales 
   if (debts) {
     const old = openDebts(debtRows(debts, today)).filter(d => d.days > OLD_DEBT), sum = old.reduce((a, d) => a + n(d.amount), 0)
     add('debts', 'หนี้เก่าเกิน 6 เดือน', '/finance/debt', !old.length, old.length ? `${old.length} ราย ${baht(sum)} ตัดสินใจก่อนสิ้นปีว่าจะตามต่อหรือตัดหนี้สูญ` : 'ไม่มี')
+    // (v1.0.3404) ผู้สอบบัญชีขอหนังสือยืนยันยอด
+    const open = openDebts(debtRows(debts, today)), sent = open.filter(d => day(d.confirmPrinted) >= `${year}-12-25`).length
+    if (open.length) add('confirm', 'พิมพ์หนังสือยืนยันยอดลูกหนี้', '/finance/debt', sent === open.length, sent === open.length ? 'พิมพ์แล้ว' : 'ผู้สอบบัญชีใช้ยืนยันยอด ณ 31 ธ.ค. ให้ลูกค้าเซ็นตอบกลับ')
   }
   if (floor) {
     const { cfg, units } = splitFloorPlanDocs(floor)

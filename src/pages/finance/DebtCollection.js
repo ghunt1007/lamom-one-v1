@@ -15,6 +15,8 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { callLink } from '../../utils/callLink.js'
 import { copyText } from '../../utils/copyText.js'
+import { debtorLetters } from '../../utils/balanceLetters.js'
+import { printLetters } from '../../utils/balancePrint.js'
 import { printDocument, docHeader, docFooter, esc } from '../../utils/print.js'
 import { statementOf, statementHtml, writeOffCheck, writeOffPatch, undoWriteOff } from '../../utils/debtPaper.js'
 import { loadDebts } from '../../utils/debtLoad.js'
@@ -67,7 +69,7 @@ export default async function DebtCollectionPage(container) {
               <div class="page-title">💳 ลูกหนี้</div>
               <div class="page-subtitle">${failed ? 'โหลดข้อมูลไม่ได้ ลองเปิดใหม่อีกครั้ง' : s.n ? `ค้าง ${s.n} ราย${chase.length ? ` · ควรตามวันนี้ ${chase.length} ราย` : ' · วันนี้ไม่มีรายที่ต้องตาม'}` : 'ไม่มียอดค้างชำระ'}</div>
             </div>
-            <div class="page-actions"><button class="btn btn-primary" id="debt-add">+ บันทึกหนี้</button></div>
+            <div class="page-actions">${s.n ? '<button class="btn btn-secondary" id="debt-letters">🖨 หนังสือยืนยันยอด</button>' : ''}<button class="btn btn-primary" id="debt-add">+ บันทึกหนี้</button></div>
           </div>
         </section>
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
@@ -92,6 +94,10 @@ export default async function DebtCollectionPage(container) {
     paint(); paintOther()
     container.querySelector('#debt-q')?.addEventListener('input', e => { q = e.target.value; paint() })
     container.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { filter = b.dataset.f; render() }))
+    container.querySelector('#debt-letters')?.addEventListener('click', async () => {
+      printLetters(debtorLetters(rows), 'owesUs')
+      for (const d of rows.filter(x => !shut(x) && x.amount > 0)) await updateDocData(d.col, d.id, { confirmPrinted: today }).catch(() => {}) // เช็กลิสต์ปิดปีรู้ว่าพิมพ์แล้ว
+    })
     container.querySelector('#debt-add').addEventListener('click', () => askDebt())
     container.querySelector('#debt-list').addEventListener('click', e => {
       const b = e.target.closest('[data-act]'), d = b && rows.find(x => x.id === b.dataset.id && x.col === b.dataset.col)
