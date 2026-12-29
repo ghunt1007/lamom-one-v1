@@ -585,7 +585,7 @@ export default async function PayrollPage(container) {
     const issuer = await new Promise(res => {
       const { el, close } = openModal({ title: `🖨 ใบ 50 ทวิ ปี ${year + 543} · ${rows.length === 1 ? escHtml(rows[0].name) : rows.length + ' คน'}`, size: 'sm',
         body: `<div class="input-group"><label class="input-label">ผู้ออกหนังสือ (ชื่อจริง) *</label><input class="input" id="yc-issuer" value="${__escA(me.displayName || '')}"></div>
-          <div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px">ยอดจากเงินเดือนที่กด "💳 จ่าย" แล้วทั้งปี · เลขบัตร/ที่อยู่จากข้อมูลพนักงาน · ให้นักบัญชีตรวจก่อนแจก (ต้องแจกภายในสิ้น ก.พ.)</div>
+          <div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px">ยอดจากเงินเดือนที่กด "💳 จ่าย" แล้วทั้งปี · เลขบัตร/ที่อยู่จากข้อมูลพนักงาน · ให้นักบัญชีตรวจก่อนแจก (ต้องแจกภายใน 15 ก.พ. คนที่ลาออกภายใน 1 เดือน)</div>
           <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px"><button class="btn btn-secondary" id="yc-no">ยกเลิก</button><button class="btn btn-primary" id="yc-ok">🖨 ออกใบและพิมพ์</button></div>`,
         onClose: () => res(null) })
       el.querySelector('#yc-no').addEventListener('click', () => { res(null); close() })
@@ -660,7 +660,7 @@ export default async function PayrollPage(container) {
         <div class="table-wrapper tbl-cards-wrap" style="overflow-x:auto"><table class="table tbl-cards"><thead><tr><th>พนักงาน</th><th class="text-right">เดือน</th><th class="text-right">เงินได้</th><th class="text-right">ภาษีหัก</th><th class="text-right">ปกส.</th><th class="text-right">สุทธิ</th><th></th></tr></thead><tbody>
           ${sum.rows.map((r, i) => `<tr><td>${escHtml(r.name)}</td><td class="text-right" data-l="เดือน">${r.months.length}</td><td class="text-right" data-l="เงินได้">${formatCurrency(r.income)}</td><td class="text-right"${r.tax ? ' data-l="ภาษี"' : ''}>${r.tax ? formatCurrency(r.tax) : '<span class="tbl-empty">-</span>'}</td><td class="text-right"${r.ssf ? ' data-l="ปกส."' : ''}>${r.ssf ? formatCurrency(r.ssf) : '<span class="tbl-empty">-</span>'}</td><td class="text-right" style="font-weight:700" data-l="สุทธิ">${formatCurrency(r.net)}</td><td><button class="btn btn-ghost btn-xs py-cert" data-i="${i}" title="พิมพ์ใบ 50 ทวิ ประจำปีของ ${escHtml(r.name)}">🖨 50 ทวิ</button></td></tr>`).join('')}
         </tbody></table></div>
-        <div style="font-size:0.74rem;color:var(--text-muted);margin:8px 0">รวมจากรอบที่กด "💳 จ่าย" แล้วเท่านั้น${sum.unpaid ? ` · ยังไม่กดจ่าย ${sum.unpaid} รายการ (ไม่นับ)` : ''} · ไฟล์ Excel มีใบแนบ ภ.ง.ด.1ก และยอดค่าจ้าง กท.20ก ให้แล้ว (ยื่นภายใน ${buildPnd1Kor([], {}, year).due}) ให้นักบัญชีตรวจก่อนยื่น · แจกใบ 50 ทวิ ประจำปีให้พนักงานภายในสิ้น ก.พ.</div>
+        <div style="font-size:0.74rem;color:var(--text-muted);margin:8px 0">รวมจากรอบที่กด "💳 จ่าย" แล้วเท่านั้น${sum.unpaid ? ` · ยังไม่กดจ่าย ${sum.unpaid} รายการ (ไม่นับ)` : ''} · ไฟล์ Excel มีใบแนบ ภ.ง.ด.1ก และยอดค่าจ้าง กท.20ก ให้แล้ว (ยื่นภายใน ${buildPnd1Kor([], {}, year).due}) ให้นักบัญชีตรวจก่อนยื่น · แจกใบ 50 ทวิ ประจำปีให้พนักงานภายใน 15 ก.พ. (คนที่ลาออกภายใน 1 เดือน)</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" id="py-export">📥 ส่งออก Excel ปี ${year + 543}</button><button class="btn btn-secondary" id="py-certs">🖨 ใบ 50 ทวิ ทุกคน (${sum.rows.length})</button></div>`
       bind()
       el.querySelector('#py-certs')?.addEventListener('click', () => issueYearCerts(sum.rows, year))

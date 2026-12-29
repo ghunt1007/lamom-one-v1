@@ -77,6 +77,9 @@ import { lineUnknownReply } from './lineSuggest.js'
 import { clashWho } from '../src/utils/tradeInOwner.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { planAsk } from '../src/utils/planAsk.js'
+import { promoRisk, promoRiskWhy } from '../src/utils/promoRisk.js'
+import { overrideMap } from '../src/utils/vehicleOverrides.js'
+import { priceToday, quoteUntil } from '../src/utils/priceNext.js'
 import { serviceVisitsForSales, serviceVisitLine, serviceVisitTip } from '../src/utils/serviceVisitSales.js'
 import { houseLine, HOUSE_FIRST } from './houseLine.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
@@ -4253,7 +4256,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   const alive = rows => (rows || []).filter(r => r && !r.deleted)
   const dayNum = d => { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd) / 86400000 }
   const people = {}
-  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fready: [], fdocs: [], tiw: [], tip: [], rivq: [], docq: [], qview: [], dwish: [], tqask: [], tdqa: [], bday: [], fnew: [], dbook: [], svc: [] })
+  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], risk: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fready: [], fdocs: [], tiw: [], tip: [], rivq: [], docq: [], qview: [], dwish: [], tqask: [], tdqa: [], bday: [], fnew: [], dbook: [], svc: [] })
 
   alive(data.customers)
     .filter(c => (c.stage === 'lead' || c.stage === 'pp') && !c.isLost)
@@ -4383,6 +4386,8 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   } catch (e) { console.error('bday', e) }
   // 🔧 (v1.0.3329) ลูกค้าที่ซื้อกับเราเอารถเข้าศูนย์วันนี้/พรุ่งนี้ → เซลส์ที่ขายคันนั้นแวะไปทัก (Service to Sales)
   try { serviceVisitsForSales({ appts: alive(data.serviceAppts), bookings: alive(data.bookings), today }).forEach(v => person(v.seller).svc.push(v)) } catch (e) { console.error('svc visits', e) }
+  // (v1.0.3339) จองแล้วแต่อาจรับรถไม่ทันแคมเปญที่ต้องรับรถภายในวันสิ้นสุด
+  try { promoRisk(alive(data.programs).map(normalizeProgram), alive(data.bookings), today).forEach(r => person(r.b.salesName).risk.push({ name: r.b.custName || 'ลูกค้า', why: promoRiskWhy(r, today), left: r.left })) } catch (e) { console.error('promo risk', e) }
   // (v1.0.2632) ใบยื่นฉบับร่างที่เอกสารครบแล้ว → ส่งธนาคารวันนี้
   try {
     const custs = alive(data.customers)
@@ -4493,6 +4498,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       }
       if (p.tip?.length) out.push(`  🏦 ยอดปิดบัญชีรถเก่าใกล้หมดอายุ: ${p.tip.length} ราย · ขอยอดใหม่จากไฟแนนซ์เดิม`, ...list(p.tip.map(x => `${x.name} · ${payoffLeftText(x.left)}`)))
       if (p.tiw.length) out.push(`  🚘 รถเทิร์นยังไม่ได้ให้ราคา: ${p.tiw.length} ราย · ได้ราคาแล้วพิมพ์: รถเทิร์น<ชื่อ> 3 แสน`, ...list(p.tiw.map(x => `${x.name}${x.car ? ` (${x.car})` : ''} · รอ ${x.days} วัน`)))
+      if (p.risk.length) out.push(`  🏁 อาจรับรถไม่ทันแคมเปญ: ${p.risk.length} คัน · นัดวันรับหรือคุยกับลูกค้าก่อน`, ...list(p.risk.map(x => `${x.name} · ${x.why}`)))
       if ((p.svc || []).length) out.push(`  🔧 ลูกค้าของคุณเข้าศูนย์: ${p.svc.length} ราย · แวะไปทักที่ศูนย์`, ...list(p.svc.map(serviceVisitLine)))
       if ((p.bday || []).length) out.push(`  🎂 วันเกิดลูกค้าวันนี้: ${p.bday.length} ราย · ส่งคำอวยพรสั้นๆ ทางไลน์/โทรหา`, ...list(p.bday.map(x => `${x.name}${x.age ? ` (${x.age} ปี)` : ''}`)))
       if ((p.dbook || []).length) out.push(`  📝 ส่งสลิปหรือไฟแนนซ์ผ่านแล้ว ยังไม่มีใบจอง: ${p.dbook.length} ราย · พิมพ์: ทำใบจองให้ <ชื่อ>`, ...list(p.dbook.map(r => `${r.name} · ${r.slip ? `สลิป ฿${Math.round(r.slip.amount || 0).toLocaleString('en-US')}` : 'ไฟแนนซ์ผ่าน'}`)))
@@ -4571,6 +4577,7 @@ export function focusLines(p, limit = 3) {
   ;(p.tip || []).forEach(x => push(57, `ขอยอดปิดบัญชีรถเก่าใหม่ ${x.name} (${payoffLeftText(x.left)})`, x.name))
   ;(p.tiw || []).forEach(x => push(58, `ให้ราคารถเทิร์น ${x.name} (รอ ${x.days} วัน)`, x.name))
   ;(p.bday || []).forEach(x => push(40, `อวยพรวันเกิด ${x.name}`, x.name))
+  ;(p.risk || []).filter(x => x.left >= 0 && x.left <= 3).forEach(x => push(90, `นัดรับรถให้ทันแคมเปญ ${x.name} (${x.why})`, x.name))
   ;(p.svc || []).filter(v => v.when === 'today').forEach(v => push(v.upgrade ? 72 : 55, `แวะทัก ${v.name} ที่ศูนย์${v.time ? ` ${v.time}` : ''} (${serviceVisitTip(v)})`, v.name))
   ;(p.dbook || []).forEach(r => push(92, `ทำใบจอง ${r.name} — ${r.slip ? 'ส่งสลิปแล้ว' : 'ไฟแนนซ์ผ่านแล้ว'}`, r.name))
   ;(p.fnew || []).forEach(x => push(84, `เปิดใบยื่นไฟแนนซ์ ${x.name} — เอกสารครบแล้ว`, x.name))
@@ -5803,7 +5810,7 @@ export async function lineCreateQuote(env, accessToken, cmd, myName) {
   // (v1.0.3274) ดอกเบี้ยที่พิมพ์มา > แคมเปญ/เรทที่ร้านตั้ง (ตัวต่ำกว่า) · ไม่มีเลย = ไม่คิดค่างวด ไม่ใส่ตัวเลขเดาลงใบเสนอ
   const bankRate = realRates(banks)?.[term]?.rate ?? null
   const rate = cmd.rate ?? (camp?.best && (bankRate == null || camp.best.rate < bankRate) ? camp.best.rate : bankRate)
-  const validUntil = new Date(Date.parse(today + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10)
+  const validUntil = quoteUntil(v, today, new Date(Date.parse(today + 'T00:00:00Z') + 30 * 864e5).toISOString().slice(0, 10))
   const sales = myName || String(c?.assignedTo || '').trim()
   // (v1.0.1905) มีส่วนลดที่อนุมัติแล้วของลูกค้าคนนี้/รุ่นนี้ → ไม่พิมพ์ส่วนลด = ใช้ยอดที่อนุมัติ · พิมพ์เอง = ใช้ได้ถึงยอดที่อนุมัติ
   const appr = approvedDiscountFor(negs, { name: c ? c.firstName : sp.name, customerId: c?.id || '', phone: c?.phone || '', model: sp.model, sales, today, norm: normSalesName })
@@ -7671,9 +7678,9 @@ export async function lineCatalog(env, token) {
   if (catalogCache.list && Date.now() - catalogCache.at < 300000) return catalogCache.list
   const [ov, add, del] = await Promise.all(['vehicle_catalog_overrides', 'vehicle_catalog_additions', 'vehicle_catalog_deletions'].map(c => runQuery(env, token, c, null, null, 1000, null).catch(() => [])))
   const gone = new Set(del.filter(d => d && !d.deleted).map(d => d.vehicleId))
-  const over = Object.fromEntries(ov.filter(o => o && !o.deleted && o.vehicleId).map(o => [o.vehicleId, o]))
-  const pick = o => Object.fromEntries(['brand', 'model', 'variant', 'price', 'year'].filter(k => o[k] != null && o[k] !== '').map(k => [k, o[k]]))
-  const list = [...CATALOG, ...add.filter(a => a && !a.deleted)].filter(v => !gone.has(v.id)).map(v => over[v.id] ? { ...v, ...pick(over[v.id]) } : v)
+  const over = overrideMap(ov)
+  const pick = o => Object.fromEntries(['brand', 'model', 'variant', 'price', 'year', 'nextPrice', 'nextFrom'].filter(k => o[k] != null && o[k] !== '').map(k => [k, o[k]]))
+  const list = [...CATALOG, ...add.filter(a => a && !a.deleted)].filter(v => !gone.has(v.id)).map(v => over[v.id] ? priceToday({ ...v, ...pick(over[v.id]) }, todayBangkok()) : v)
   catalogCache = { at: Date.now(), list }
   return list
 }

@@ -9,6 +9,9 @@ import { escHtml } from '../../utils/escape.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { getVehicles } from '../../data/vehicleDatabase.js'
+import { priceChange } from '../../utils/priceLog.js'
+import { carLabel } from '../../utils/carLabel.js'
 
 export default async function PriceHistoryPage(container) {
   const myGen = container.__routerGen
@@ -38,5 +41,8 @@ export default async function PriceHistoryPage(container) {
   }
 
   rows = await listLive('price_history', [], 'date', 'desc', 500).catch(() => [])
+  // (v1.0.3339) ราคาที่ตั้งล่วงหน้าซึ่งเริ่มใช้แล้ว ยังไม่มีคนมาแก้ต่อ = ยังไม่ถูกจด
+  const auto = getVehicles().filter(v => v.wasPrice && v.wasPrice !== v.price).map(v => priceChange({ basePrice: v.wasPrice }, { id: v.id, brand: v.brand, model: carLabel(v.brand, v.model, v.variant), basePrice: v.price }, { by: v._verifiedBy || '', today: v.changedOn, reason: 'ตั้งราคาไว้ล่วงหน้า' })).filter(Boolean)
+  rows = [...auto, ...rows].sort((a, b) => String(b.date).localeCompare(String(a.date)))
   if (container.__routerGen === myGen) render()
 }

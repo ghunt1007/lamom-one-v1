@@ -142,7 +142,7 @@ export function quoteBriefText(st, spec = { focus: 'all' }) {
 // (v1.0.2965) "ราคาใหม่กระทบใครบ้าง" → ใบที่ยังเปิดอยู่ ราคาตั้งในใบไม่ตรงกับราคารถในแอปตอนนี้
 export function oldPriceQuotes(st, cars = []) {
   const nm = v => String(v || '').toLowerCase().replace(/[^a-z0-9ก-๙]/g, ''), key = x => [x.brand, x.model, x.variant].map(nm).join('|')
-  const byId = new Map((cars || []).map(v => [v.id, v])), byKey = new Map((cars || []).map(v => [key(v), v]))
+  const byId = new Map((cars || []).flatMap(v => [v.id, ...(v._aka || [])].map(k => [k, v]))), byKey = new Map((cars || []).map(v => [key(v), v]))
   return [...(st.unsent || []), ...(st.waiting || [])].map(q => {
     const v = (q.vehicleId && byId.get(q.vehicleId)) || byKey.get(key(q)), was = Number(q.basePrice) || 0, now = Number(v?.price) || 0
     return was && now && was !== now ? { q, was, now, diff: now - was } : null

@@ -24,7 +24,11 @@ function monthItems(y, m) {
 function yearItems(y) {
   const py = y - 1, be = py + 543
   return [
-    { key: `pnd1a-${py}`, date: ymd(y, 2, lastDay(y, 2)), online: ymd(y, 3, 10), title: `ภ.ง.ด.1ก + 50 ทวิ พนักงาน ปี ${be}`, category: 'ภาษี', link: '/finance/payroll' },
+    // (v1.0.3339) กท.26ก จ่ายกองทุนเงินทดแทนล่วงหน้า และ คร.11 สภาพการจ้าง (10 คนขึ้นไป) ภายใน ม.ค. · 50 ทวิ เงินเดือนต้องให้พนักงานภายใน 15 ก.พ. (ม.50 ทวิ) ไม่ใช่สิ้น ก.พ.
+    { key: `kt26-${y}`, date: ymd(y, 1, 31), online: '', title: `กท.26ก จ่ายเงินสมทบกองทุนเงินทดแทน ปี ${y + 543}`, category: 'แรงงาน', link: '/finance/payroll' },
+    { key: `kr11-${y}`, date: ymd(y, 1, 31), online: '', title: `คร.11 สภาพการจ้างและการทำงาน ปี ${y + 543} (ถ้าร้านมี 10 คนขึ้นไป)`, category: 'แรงงาน', link: '/hr/staff' },
+    { key: `cert50-${py}`, date: ymd(y, 2, 15), online: '', title: `แจกใบ 50 ทวิ เงินเดือนให้พนักงาน ปี ${be}`, category: 'ภาษี', link: '/finance/payroll' },
+    { key: `pnd1a-${py}`, date: ymd(y, 2, lastDay(y, 2)), online: ymd(y, 3, 10), title: `ภ.ง.ด.1ก สรุปเงินเดือนพนักงาน ปี ${be}`, category: 'ภาษี', link: '/finance/payroll' },
     { key: `kt20-${py}`, date: ymd(y, 2, lastDay(y, 2)), online: '', title: `กท.20ก ค่าจ้างทั้งปี (กองทุนเงินทดแทน) ปี ${be}`, category: 'แรงงาน', link: '/finance/payroll' },
     { key: `pnd50-${py}`, date: ymd(y, 5, 30), online: ymd(y, 6, 7), title: `ภ.ง.ด.50 ภาษีนิติบุคคล ปี ${be} + งบการเงิน`, category: 'ภาษี', link: '/finance/tax' },
     { key: `pnd51-${y}`, date: ymd(y, 8, 31), online: ymd(y, 9, 8), title: `ภ.ง.ด.51 ภาษีครึ่งปี ${y + 543}`, category: 'ภาษี', link: '/finance/tax' },

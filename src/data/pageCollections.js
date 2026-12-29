@@ -852,6 +852,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/pricelist": [
   "bookings",
+  "quotations",
   "sales_programs",
   "stock",
   "vehicle_models",

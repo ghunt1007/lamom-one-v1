@@ -59,6 +59,8 @@ import { stripTitle } from '../../../workers/greetName.js'
 import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 import { callStats, callStatsLine, isMyLog, getCallGoal, setCallGoal, callGoalProgress, CALL_GOAL_OPTIONS } from '../../utils/callStats.js'
 import { myName } from '../../utils/myName.js'
+import { promoRisk, promoRiskWhy } from '../../utils/promoRisk.js'
+import { risingQuotes } from '../../utils/priceNext.js'
 import { serviceVisitsForSales, serviceVisitTip } from '../../utils/serviceVisitSales.js'
 import { canReopenDoc } from '../../utils/docReader.js'
 
@@ -653,6 +655,17 @@ export default async function MyDayPage(container) {
           `${escHtml(d.title || d.fileName || 'เอกสาร')}`,
           `${escHtml([d.customerName ? `ลูกค้า ${d.customerName}` : '', d.lineUserId ? 'ส่งทาง LINE' : '', formatDateTime(d.createdAt)].filter(Boolean).join(' · '))}`,
           `<button class="btn btn-primary btn-xs md-docopen" data-id="${escHtml(d.id)}">✅ เปิดมาบันทึก</button>`), 'info') : ''}
+        ${(() => {
+          // (v1.0.3339) จองแล้วแต่อาจรับรถไม่ทันแคมเปญ · ใบเสนอที่ราคากำลังจะขึ้น
+          const pr = promoRisk(programs, data.bookings, today).filter(r => mine(r.b.salesName, r.b)), up = risingQuotes(quotes, getVehicles(), today).filter(x => mine(x.q.salesperson, x.q))
+          return (pr.length ? section('🏁', 'อาจรับรถไม่ทันแคมเปญ', 'แคมเปญนี้ต้องรับรถภายในวันสิ้นสุด นัดวันรับให้ทัน หรือคุยเรื่องส่วนลดกับลูกค้าก่อน', pr.slice(0, 12), r => line(
+            `${escHtml(r.b.custName || 'ลูกค้า')} <span class="badge badge-${r.left <= 3 ? 'danger' : 'warning'}" style="font-size:0.62rem">${r.left < 0 ? 'หมดแล้ว' : r.left === 0 ? 'วันสุดท้าย' : `เหลือ ${r.left} วัน`}</span>`,
+            `${escHtml(r.b.model || '')} · ${escHtml(promoRiskWhy(r, today))} · ${escHtml(r.titles.join(', '))}${ownerTag(r.b.salesName)}`,
+            `${callBtn(r.b.phone, r.b.customerId || '')}<button class="btn btn-primary btn-xs md-bk" data-id="${escHtml(r.b.id)}">📝 เปิดใบจอง</button>`), 'warning') : '')
+          + (up.length ? section('⏫', 'ราคารถกำลังจะขึ้น', 'ลูกค้ากลุ่มนี้ถือใบเสนอราคาเดิมอยู่ โทรบอกก่อนราคาเปลี่ยน', up.slice(0, 12), x => line(
+            `${escHtml(x.q.customerName || 'ลูกค้า')} <span class="badge badge-warning" style="font-size:0.62rem">ขึ้นอีก ${formatCurrency(x.next.diff)}</span>`,
+            `${escHtml(x.q.vehicleLabel || '')} · ราคาใหม่เริ่ม ${formatDate(x.next.from)} (อีก ${x.left} วัน)${ownerTag(x.q.salesperson)}`,
+            `${callBtn(x.q.phone, x.q.customerId || '')}`), 'warning') : '') })()}
         ${(() => {
           // (v1.0.3329) ลูกค้าที่เราขายเอารถเข้าศูนย์วันนี้/พรุ่งนี้ → แวะไปทัก (แบบ Service to Sales ของโปรแกรมดีลเลอร์ต่างประเทศ)
           let sv = []

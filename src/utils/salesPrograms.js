@@ -86,6 +86,7 @@ export function normalizeProgram(raw = {}) {
     p.sponsor = str(raw.sponsor)
   }
   if (['brand', 'finance', 'margin'].includes(type)) p.claimPer = num(raw.claimPer) // (v1.0.3337) ค่าย/ไฟแนนซ์คืนร้านคันละ
+  if (CUSTOMER_TYPES.includes(type)) p.receiveBy = typeof raw.receiveBy === 'boolean' ? raw.receiveBy : null // (v1.0.3339) ต้องรับรถภายในวันสิ้นสุด (null = ดูจากเงื่อนไข)
   if (['bonus', 'margin', 'mgmtfee'].includes(type)) p.countBy = raw.countBy === 'booked' ? 'booked' : 'delivered'
   return p
 }

@@ -50,6 +50,7 @@ import { followLogPlan, followLogNote, followLogTask } from '../src/utils/docFol
 import { complaintRecord, complaintFollowup, complaintLine } from '../src/utils/docComplaint.js'
 import { datesTasks, datesText } from '../src/utils/docDates.js'
 import { eventsForLeadTag, onBoothToday } from '../src/utils/marketingEvents.js'
+import { overrideMap } from '../src/utils/vehicleOverrides.js'
 
 export const DOC_MODEL = 'gemini-2.5-flash'
 export const DOC_FALLBACK_MODEL = 'gemini-flash-latest'
@@ -1056,11 +1057,12 @@ export async function lineDocCommand(env, token, cmd, deps) {
     if (!who.isOwner) return { text: '🔒 อัปเดตราคารถได้เฉพาะเจ้าของ/ผู้จัดการ — ทำในแอปได้ที่ 📥 โยนเอกสารให้ AI หรือ ฐานข้อมูลรถ', quick: [] }
     const ch = Array.isArray(d.priceChanges) ? d.priceChanges : []
     if (!ch.length) return { text: Array.isArray(d.priceUpdates) && d.priceUpdates.length ? `ℹ️ อัปเดตราคาจากเอกสารนี้ไปแล้ว ${d.priceUpdates.length} รุ่นครับ` : 'ℹ️ ไม่มีราคาที่ต้องอัปเดตครับ', quick: [] }
-    const ov = (await runQuery(env, token, 'vehicle_catalog_overrides', null, null, 1000, null).catch(() => [])).filter(o => o && !o.deleted && o.vehicleId)
+    const ov = (await runQuery(env, token, 'vehicle_catalog_overrides', null, null, 1000, null).catch(() => []))
+    const byCar = overrideMap(ov)
     const done = []
     for (const c of ch) {
-      const ex = ov.find(o => o.vehicleId === c.id)
-      const data = { price: Math.round(Number(c.newPrice) || 0), _verifiedBy: who.name || 'LINE', _verifiedAt: today }
+      const ex = byCar[c.id] || ov.find(o => o && !o.deleted && o.vehicleId === c.id)
+      const data = { nextPrice: null, nextFrom: '', price: Math.round(Number(c.newPrice) || 0), _verifiedBy: who.name || 'LINE', _verifiedAt: today }
       if (!(data.price > 0)) continue
       const ok = ex ? await fsPatch(env, token, 'vehicle_catalog_overrides', ex.id, data, now) : await fsCreate(env, token, 'vehicle_catalog_overrides', { vehicleId: c.id, ...data }, now)
       if (ok) done.push({ id: c.id, oldPrice: c.oldPrice, had: !!ex, name: c.name, newPrice: data.price })
