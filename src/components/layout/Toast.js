@@ -1,5 +1,6 @@
 import { on } from '../../core/store.js'
 import { escHtml } from '../../utils/escape.js'
+import { hintFields } from '../../utils/fieldHint.js'
 
 const ICONS = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' }
 // (v1.0.986) ข้อความที่ขึ้นต้นด้วยอีโมจิอยู่แล้ว (เช่น "✅ บันทึกแล้ว", "📋 คัดลอกแล้ว") ใช้อีโมจินั้นเป็นไอคอนแทน
@@ -33,6 +34,7 @@ export function ToastContainer(container) {
     el.querySelector('.toast-close').addEventListener('click', () => el.remove())
     el.querySelector('.toast-act')?.addEventListener('click', () => { el.remove(); toast.action.run() })
     wrap.appendChild(el)
+    if (toast.type === 'error' || toast.type === 'warning') try { hintFields(toast.message) } catch { /* ชี้ช่องไม่ได้ ข้อความยังขึ้นตามปกติ */ }
     setTimeout(() => el.remove(), Math.max(4500, toast.duration || 0))
   })
 

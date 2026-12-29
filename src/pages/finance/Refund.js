@@ -356,14 +356,14 @@ export default async function RefundPage(container) {
     openModal({
       title:'💸 ขอคืนเงิน', size:'sm',
       body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อลูกค้า</label><input class="input" id="rf-cust" style="width:100%;margin-top:3px" placeholder="ชื่อลูกค้า..."></div>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อลูกค้า *</label><input class="input" id="rf-cust" style="width:100%;margin-top:3px" placeholder="ชื่อลูกค้า..."></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">ประเภทการคืน</label>
           <select class="input" id="rf-type" style="width:100%;margin-top:3px">
             ${TYPES.map(t => `<option>${t}</option>`).join('')}
           </select></div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ยอดเงิน (บาท)</label><input class="input" id="rf-amount" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">ยอดเงิน (บาท) *</label><input class="input" id="rf-amount" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
         ${PAY_FIELDS.map(f => `<div><label style="font-size:0.72rem;color:var(--text-muted)">${f.label} (ใส่ทีหลังได้)</label><input class="input" id="rf-${f.key}" ${f.suggest ? 'list="rf-banks" autocomplete="off"' : ''} style="width:100%;margin-top:3px"></div>`).join('')}<datalist id="rf-banks">${BANKS.map(b => `<option value="${escHtml(b)}">`).join('')}</datalist>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">เหตุผล</label><textarea class="input" id="rf-reason" style="width:100%;margin-top:3px;height:60px" placeholder="เหตุผลการคืนเงิน..."></textarea></div>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">เหตุผล *</label><textarea class="input" id="rf-reason" style="width:100%;margin-top:3px;height:60px" placeholder="เหตุผลการคืนเงิน..."></textarea></div>
       </div>`,
       confirmText:'📤 ส่งขออนุมัติ',
       async onConfirm() {

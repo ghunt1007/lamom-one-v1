@@ -71,7 +71,7 @@ body {
 
 /* ── ช่องกรอก: มุมมนขึ้น โฟกัสชัด ── */
 .input { border-radius: 11px; }
-.input:focus { box-shadow: 0 0 0 4px var(--primary-dim); }
+.input:focus:not([aria-invalid="true"]) { box-shadow: 0 0 0 4px var(--primary-dim); }
 
 /* ── ตาราง: หัวตารางนุ่มขึ้น แถวสูงสบายตา ── */
 .table-wrap { box-shadow: var(--shadow-soft); }
