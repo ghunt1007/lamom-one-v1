@@ -18,7 +18,7 @@ import { monthCloseChecks } from '../../utils/monthCloseChecks.js'
 import { profitOf } from '../../utils/moneyBook.js'
 import { loadMoney } from '../../utils/moneyLoad.js'
 import { openRecord } from '../../utils/recordForm.js'
-import { spendItems, doublesIn, missingRegular, monthDrivers } from '../../utils/moneyReview.js'
+import { spendItems, doublesIn, missingRegular, monthDrivers, closeLines, closeDiff } from '../../utils/moneyReview.js'
 import { CASH_FORM, CASH_LABEL } from '../../utils/cashForm.js'
 
 export default async function MonthlyClosePage(container) {
@@ -100,6 +100,7 @@ export default async function MonthlyClosePage(container) {
     const twice = p.revenue > 0 ? mine.filter(i => i.amount > 0 && /ขายรถ|ยอดขาย|รถใหม่/.test(`${i.name} ${i.category}`)) : []
     const checks = monthCloseChecks({ month, payroll: raw.payroll, claims: raw.claims, done: events.filter(e => !e.deleted && e.status === 'done' && e.key).map(e => e.key) }).items
     const left = checks.filter(c => !c.ok), drift = closed && net != null && Math.abs(net - (Number(closed.netProfit) || 0)) >= 1 ? net - (Number(closed.netProfit) || 0) : 0
+    const lines = closeLines(p, plus - minus), moved = closed ? closeDiff(closed.lines, lines) : [] // ดูทีละบรรทัด เพราะบวกกับลบอาจหักกันจนกำไรเท่าเดิม
     const any = p.cars || p.opex || p.wages || mine.length, now = monthBangkok(), money = v => v == null ? 'รอต้นทุน' : formatCurrency(v)
 
     container.innerHTML = `
@@ -111,7 +112,7 @@ export default async function MonthlyClosePage(container) {
         <div style="display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:14px">
           <button class="btn btn-sm btn-secondary" id="mc-prev" aria-label="เดือนก่อน">◀</button><b style="min-width:140px;text-align:center">${monFull(month)}</b><button class="btn btn-sm btn-secondary" id="mc-next" aria-label="เดือนถัดไป" ${month >= now ? 'disabled' : ''}>▶</button></div>
         ${raw.missing.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--warning);font-size:0.82rem">⚠️ อ่านไม่ได้: ${escHtml(raw.missing.join(', '))} ตัวเลขจึงยังไม่ครบ</div>` : ''}
-        ${closed ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--${drift ? 'warning' : 'success'});font-size:0.82rem">ปิดงบ${closed.closedAt ? `เมื่อ ${formatDate(toDateStr(closed.closedAt))}` : ''} โดย ${escHtml(closed.closedBy || '—')} กำไรที่บันทึกไว้ <b>${formatCurrency(closed.netProfit)}</b>${drift ? `<br>⚠️ ตัวเลขเปลี่ยนหลังปิดงบ ตอนนี้${drift > 0 ? 'มากกว่า' : 'น้อยกว่า'}เดิม ${formatCurrency(Math.abs(drift))} มีคนแก้ใบจองหรือค่าใช้จ่ายของเดือนนี้` : ''}</div>` : ''}
+        ${closed ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--${drift || moved.length ? 'warning' : 'success'});font-size:0.82rem">ปิดงบ${closed.closedAt ? `เมื่อ ${formatDate(toDateStr(closed.closedAt))}` : ''} โดย ${escHtml(closed.closedBy || '—')} กำไรที่บันทึกไว้ <b>${formatCurrency(closed.netProfit)}</b>${drift ? `<br>⚠️ ตัวเลขเปลี่ยนหลังปิดงบ ตอนนี้${drift > 0 ? 'มากกว่า' : 'น้อยกว่า'}เดิม ${formatCurrency(Math.abs(drift))}${moved.length ? '' : ' มีคนแก้ใบจองหรือค่าใช้จ่ายของเดือนนี้'}` : ''}${moved.length ? `${drift ? '' : '<br>⚠️ กำไรเท่าเดิม แต่มีรายการเปลี่ยนหลังปิดงบ'}${moved.slice(0, 5).map(x => `<br>• ${escHtml(x.label)} จาก ${formatCurrency(Math.abs(x.was))} เป็น ${formatCurrency(Math.abs(x.now))}`).join('')}${moved.length > 5 ? `<br>และอีก ${moved.length - 5} รายการ` : ''}` : ''}</div>` : ''}
         ${twice.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--warning);font-size:0.82rem">⚠️ "${escHtml(twice[0].name)}" ที่กรอกไว้น่าจะซ้ำกับยอดขายรถที่ระบบดึงมาแล้ว ถ้าซ้ำให้ลบออก</div>` : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('💰 รายได้', formatCurrency(revenue), 'primary')}
@@ -156,7 +157,7 @@ export default async function MonthlyClosePage(container) {
       body: `<div style="font-size:0.88rem">กำไรสุทธิ <b>${money(net)}</b>${p.gap && !p.blind ? `<br><span style="color:var(--warning)">ยังขาดต้นทุนรถ ${p.gap} คัน กำไรจริงอาจสูงกว่านี้</span>` : ''}${left.length ? `<br><span style="color:var(--warning)">ยังไม่เสร็จ: ${escHtml(left.map(c => c.label).join(', '))}</span>` : ''}${month >= now ? '<br><span style="color:var(--warning)">เดือนนี้ยังไม่จบ</span>' : ''}<br><br>ระบบจะเก็บตัวเลขชุดนี้ไว้ และเตือนถ้ามีใครแก้ข้อมูลของเดือนนี้ทีหลัง</div>`,
       async onConfirm() {
         if (net == null) { showToast('❗ ใส่ต้นทุนรถก่อน จึงจะรู้กำไร', 'error'); return false }
-        try { await createDoc('financial_closings', { period: month, closedAt: new Date().toISOString(), closedBy: myName(), revenue, costs: -costs, netProfit: net, margin: margin ?? 0, companyId: myEffectiveCompanyId() }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+        try { await createDoc('financial_closings', { period: month, closedAt: new Date().toISOString(), closedBy: myName(), revenue, costs: -costs, netProfit: net, margin: margin ?? 0, lines, companyId: myEffectiveCompanyId() }) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         showToast(`✅ ปิดงบ ${monFull(month)} แล้ว`, 'success'); await load()
       },
     }))

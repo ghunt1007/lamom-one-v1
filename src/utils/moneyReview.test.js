@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { spendItems, sameText, doublesOf, doublesIn, missingRegular, monthDrivers } from './moneyReview.js'
+import { spendItems, sameText, doublesOf, doublesIn, missingRegular, monthDrivers, closeLines, closeDiff } from './moneyReview.js'
 
 const claim = (id, date, amount, x = {}) => ({ id, date, amount, cat: 'other', staffName: 'วิภา', desc: 'ค่าป้ายหน้าร้าน', status: 'approved', ...x })
 const rent = (ym, amount = 30000) => ({ id: 'r' + ym, type: 'expense', cat: 'rent', date: ym + '-05', amount, desc: 'ค่าเช่าโชว์รูม' })
@@ -50,4 +50,13 @@ it('pendingDoubles เตือนเฉพาะใบที่รออนุ�
   const w = pendingDoubles({ claims, petty })
   expect(w).toEqual({ 'expense_claims/aaaaa1': 'อาจซ้ำกับเงินสดย่อย วิภา 01/12/2569' })
   expect(pendingItemsText('expense', claims, { warn: w })).toContain('⚠️ อาจซ้ำกับเงินสดย่อย')
+})
+
+describe('ปิดงบแล้วอะไรเปลี่ยน', () => {
+  const p = { revenue: 900, cogs: 700, other: 0, wages: 50, opexBy: [['ค่าเช่า', 30]] }
+  it('บอกบรรทัดที่เปลี่ยนแม้กำไรเท่าเดิม', () => {
+    const was = closeLines(p), now = closeLines({ ...p, revenue: 910, opexBy: [['ค่าเช่า', 30], ['น้ำมัน', 10]] })
+    expect(closeDiff(was, now).map(x => [x.label, x.diff])).toEqual([['ขายรถ', 10], ['น้ำมัน', -10]])
+  })
+  it('งบที่ปิดก่อนมีการเก็บบรรทัด ไม่บอกมั่ว', () => expect(closeDiff(undefined, closeLines(p))).toEqual([]))
 })

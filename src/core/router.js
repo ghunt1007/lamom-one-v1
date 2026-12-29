@@ -4,6 +4,7 @@ import { consumeModalBack, modalBackPending, afterModalBack } from '../utils/mod
 import { trackPageListeners, dropPageListeners } from './pageListeners.js'
 import { getModuleForPath, hasModuleAccess, loadRolePermissions, roleSeesCost } from './permissions.js'
 import { stopPageWatchers } from './pageWatchers.js'
+import { resetReadFails } from './readGuard.js'
 
 const routes = {
   '/':              () => import('../pages/Dashboard.js'),
@@ -644,6 +645,7 @@ async function render(appEl) {
 
   if (currentCleanup) { currentCleanup(); currentCleanup = null }
   stopPageWatchers()
+  resetReadFails()
   trackPageListeners(appEl)
   dropPageListeners(appEl)
 
