@@ -72,7 +72,7 @@ export default async function UserManagementPage(container) {
   let users = []
   let companiesList = []
   let staffList = []
-  let loading = true
+  let loading = true, q = '', qt = 0
 
   async function loadData() {
     loading = true
@@ -91,129 +91,44 @@ export default async function UserManagementPage(container) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return
     }
-    const creatableRoles = Object.entries(ROLES).filter(([k]) => canCreate(myRole, k))
-
-    container.innerHTML = `
-      <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">👥 User Management</div>
-            <div class="page-subtitle">จัดการบัญชีพนักงาน — เชื่อม Firebase Auth จริง · สิทธิ์ของคุณ: ${ROLES[myRole]?.icon || ''} ${ROLES[myRole]?.label || myRole}</div>
-          </div>
-          <div class="page-actions">
-            ${(myRole === 'owner' || myRole === 'admin') ? `<button class="btn btn-secondary btn-sm" id="backfill-companyids-btn" title="เติม companyIds ให้บัญชีเก่าที่สร้างก่อน v1.0.453 (จำเป็นสำหรับการแยกข้อมูลตามบริษัท)">🔧 เติม companyIds บัญชีเก่า</button>` : ''}
-            ${canCreateUsers ? `<button class="btn btn-primary" id="add-user-btn">+ สร้างบัญชีใหม่</button>` : ''}
-          </div>
-        </div>
-        </section>
-        ${(() => { const L = leftButActive(staffList, users); return L.length ? `<div class="card" style="padding:10px 14px;margin:0 0 12px;border:1px solid color-mix(in srgb,var(--danger) 50%,transparent);font-size:0.8rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <span>⛔ <b>พนักงานพ้นสภาพแล้ว แต่ยังเข้าระบบได้ ${L.length} คน</b> — ${esc(L.slice(0, 4).map(x => x.name).join(', '))}${L.length > 4 ? ` และอีก ${L.length - 4} คน` : ''} · ควรระงับกันข้อมูลลูกค้า/เงินเดือนรั่ว</span>
-          <button class="btn btn-danger btn-sm" id="left-active-off">⛔ ระงับทั้งหมด</button>
-        </div>` : '' })()}
-
-        <div class="card" style="padding:10px 14px;margin-bottom:12px;--tone:var(--primary);font-size:0.78rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <span>💡 <b>ทำที่เดียวจบ:</b> จัดการชื่อ/ตำแหน่ง/บริษัท/สิทธิ์ login พร้อมกันได้ในหน้าเดียวที่ <b>Settings &gt; พนักงาน</b> แล้ว (แผง "🔐 สิทธิ์การเข้าใช้งาน" ในฟอร์มแก้ไขพนักงาน) — หน้านี้ยังใช้ดูรายชื่อบัญชีทั้งหมด/เติม companyIds บัญชีเก่าได้ตามปกติ</span>
-          <button class="btn btn-secondary btn-sm" id="goto-staff-btn">👥 ไปหน้าพนักงาน</button>
-        </div>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('👥 ผู้ใช้ทั้งหมด', users.length, 'primary')}
-          ${kpi('✅ ใช้งานอยู่', users.filter(u=>u.active !== false && u.role !== 'pending').length, 'success')}
-          ${kpi('⏳ รออนุมัติสิทธิ์', users.filter(u=>u.role === 'pending').length, users.filter(u=>u.role==='pending').length ? 'warning' : 'secondary')}
-          ${kpi('⛔ ถูกระงับ', users.filter(u=>u.active === false).length, 'secondary')}
-        </div>
-        ${users.some(u=>u.role==='pending') ? `
-          <div style="padding:10px 14px;background:var(--warning)11;border:1px solid var(--warning)33;border-radius:var(--radius);margin-bottom:12px;font-size:0.78rem">
-            ⏳ มีผู้สมัครใหม่ ${users.filter(u=>u.role==='pending').length} คนรอกำหนดสิทธิ์ — กด "✏️ กำหนดสิทธิ์" ที่แถวนั้นเพื่ออนุมัติ
-          </div>
-        ` : ''}
-
-        ${!canCreateUsers ? `
-          <div style="padding:10px 14px;background:var(--warning)11;border:1px solid var(--warning)33;border-radius:var(--radius);margin-bottom:12px;font-size:0.78rem">
-            🔒 ระดับสิทธิ์ของคุณสร้างบัญชีไม่ได้ — เฉพาะ <strong>ผู้จัดการขึ้นไป</strong> เท่านั้น
-          </div>
-        ` : `
-          <div style="padding:10px 14px;background:var(--surface-2);--tone:var(--primary);border-radius:var(--radius-sm);margin-bottom:12px;font-size:0.78rem">
-            💡 คุณสร้างได้เฉพาะ: ${creatableRoles.map(([k,v]) => v.icon + ' ' + v.label).join(' · ') || '— ไม่มี —'}
-          </div>
-        `}
-
-        <div class="card" style="overflow-x:auto">
-          <div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:0.8rem;font-weight:700;color:var(--text-muted)">👥 ผู้ใช้ในระบบ</div>
-          ${users.length === 0 ? `
-            <div style="padding:30px;text-align:center;color:var(--text-muted);font-size:0.82rem">
-              ยังไม่มีผู้ใช้ — ${canCreateUsers ? 'กด "+ สร้างบัญชีใหม่" เพื่อเริ่มต้น' : 'รอผู้มีสิทธิ์สร้างให้'}
-            </div>
-          ` : `
-            <table style="width:100%;border-collapse:collapse">
-              <thead>
-                <tr style="border-bottom:1px solid var(--border);font-size:0.72rem;color:var(--text-muted)">
-                  <th style="padding:8px 14px;text-align:left">ผู้ใช้</th>
-                  <th style="padding:8px 10px">ระดับ</th>
-                  <th style="padding:8px 10px">สถานะ</th>
-                  <th style="padding:8px 14px"></th>
-                </tr>
-              </thead>
-              <tbody>
-                ${users.map(u => {
-                  const isPending = u.role === 'pending'
-                  const r = ROLES[u.role] || {}
-                  const exp = expiryInfo(u)
-                  const active = u.active !== false && !isPending && !(exp && exp.expired)
-                  const iManage = canCreate(myRole, u.role)
-                  // (v1.0.451) สถานะการเชื่อมกับข้อมูลพนักงาน (HR) — เชื่อมผ่าน staff.uid ตั้งแต่ v1.0.430
-                  // (บัญชีที่สร้างใหม่ผ่านหน้านี้เชื่อมให้อัตโนมัติ ส่วนบัญชีเก่า/สมัครเองต้องเชื่อมย้อนหลังที่
-                  // หน้า Staff เอง) โชว์ให้เห็นชัดตรงนี้เลยว่าเชื่อมแล้วหรือยัง ไม่ต้องเดา/สลับหน้าไปเช็คเอง
-                  const linkedStaff = staffList.find(s => s.uid === u.id)
-                  return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem${active?'':';opacity:0.5'}">
-                    <td style="padding:8px 14px">
-                      <div style="font-weight:600">${esc(u.displayName || u.email)}</div>
-                      <div style="font-size:0.65rem;color:var(--text-muted)">${esc(u.email)} · สร้างเมื่อ ${u.createdAt ? formatDate(u.createdAt) : '-'}</div>
-                      ${(u.companyMemberships || []).length ? `<div style="font-size:0.62rem;color:var(--text-muted);margin-top:2px">🏢 ${u.companyMemberships.map(m => esc(companiesList.find(c=>c.id===m.companyId)?.name || m.companyId)).join(', ')}${u.companyMemberships[0]?.position ? ' · ' + esc(u.companyMemberships[0].position) : ''}</div>` : ''}
-                      ${linkedStaff
-                        ? `<div class="staff-link-btn" data-nav-staff="1" style="font-size:0.62rem;color:var(--success);margin-top:2px;cursor:pointer">🔗 เชื่อมกับพนักงาน: ${esc(linkedStaff.firstName||'')} ${esc(linkedStaff.lastName||'')}${linkedStaff.position ? ' · '+esc(linkedStaff.position) : ''}</div>`
-                        : !isPending ? `<div class="staff-link-btn" data-nav-staff="1" style="font-size:0.62rem;color:var(--warning);margin-top:2px;cursor:pointer">⚠️ ยังไม่เชื่อมกับข้อมูลพนักงาน — กดเพื่อไปเชื่อม</div>` : ''}
-                    </td>
-                    <td style="padding:8px 10px;text-align:center">
-                      ${isPending ? '<span class="badge badge-warning" style="font-size:0.62rem">⏳ รอกำหนดสิทธิ์</span>' : `<span class="badge badge-secondary" style="font-size:0.62rem">${r.icon||''} ${r.label||u.role}</span>`}
-                      ${exp ? `<div style="margin-top:3px"><span class="badge ${exp.expired?'badge-danger':'badge-warning'}" style="font-size:0.58rem">${exp.expired?'❗ หมดอายุแล้ว':'⏳ เหลือ '+exp.daysLeft+' วัน'}</span></div>` : ''}
-                    </td>
-                    <td style="padding:8px 10px;text-align:center">
-                      ${isPending ? '<span class="badge badge-warning" style="font-size:0.6rem">⏳ สมัครใหม่</span>' : active ? '<span class="badge badge-success" style="font-size:0.6rem">✅ ใช้งาน</span>' : '<span class="badge badge-danger" style="font-size:0.6rem">⛔ ระงับ</span>'}
-                    </td>
-                    <td style="padding:8px 14px;text-align:right;white-space:nowrap">
-                      ${iManage ? `
-                        <button class="btn btn-xs btn-primary setrole-btn" data-uid="${u.id}" data-name="${esc(u.displayName || u.email)}">✏️ ${isPending ? 'กำหนดสิทธิ์' : 'แก้ไขบัญชี'}</button>
-                        ${!isPending ? `<button class="btn btn-xs btn-secondary renew-btn" data-uid="${u.id}" data-name="${esc(u.displayName || u.email)}">🔄 ${exp?'ต่ออายุ':'ตั้งวันหมดอายุ'}</button>` : ''}
-                        <button class="btn btn-xs btn-warning resetpw-btn" data-uid="${u.id}" data-email="${esc(u.email)}">🔑 รีเซ็ตรหัส</button>
-                        ${!isPending ? `<button class="btn btn-xs ${active?'btn-danger':'btn-success'} toggle-btn" data-uid="${u.id}" data-active="${active}">${active?'⛔ ระงับ':'✅ เปิด'}</button>` : ''}
-                        ${isProgramOwner() && u.id !== me.uid ? `<button class="btn btn-xs btn-danger delete-user-btn" data-uid="${u.id}" data-name="${esc(u.displayName || u.email)}">🗑️ ลบบัญชี</button>` : ''}
-                      ` : '<span style="font-size:0.62rem;color:var(--text-muted)">🔒 ระดับสูงกว่า/เท่าคุณ</span>'}
-                    </td>
-                  </tr>`
-                }).join('')}
-              </tbody>
-            </table>
-          `}
-        </div>
-
-        <div class="card" style="padding:12px 14px;margin-top:14px">
-          <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">📜 ลำดับสิทธิ์การสร้างบัญชี</div>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:0.72rem">
-            ${Object.entries(ROLES).sort((a,b)=>b[1].level-a[1].level).map(([k,r], i, arr) =>
-              `<span style="background:var(--surface-2);padding:4px 10px;border-radius:10px;${r.level>=MIN_CREATE_LEVEL?'border:1px solid var(--primary)':''}">${r.icon} ${r.label}</span>${i<arr.length-1?'<span style="color:var(--text-muted)">›</span>':''}`
-            ).join('')}
-          </div>
-          <p style="font-size:0.68rem;color:var(--text-muted);margin-top:8px">
-            · กรอบสีน้ำเงิน = มีสิทธิ์สร้างบัญชี (ผู้จัดการขึ้นไป) — สร้างได้เฉพาะระดับ<strong>ต่ำกว่า</strong>ตัวเองเท่านั้น<br>
-            · การระงับบัญชีจะบล็อกการ login จริงในครั้งถัดไปทันที (ตรวจสอบตอน login)<br>
-            · "รีเซ็ตรหัส" จะส่งอีเมลลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลผู้ใช้จริง (Firebase Auth)<br>
-            · สิทธิ์แบบจำกัดเวลา: หมดอายุแล้วจะเข้าใช้งานไม่ได้ตั้งแต่ระดับฐานข้อมูลจริง (Firestore Rules) ไม่ใช่แค่ซ่อนปุ่มบนหน้าจอ — บังคับตอน login ครั้งถัดไป กด "🔄 ต่ออายุ" เพื่อขยายเวลาได้ทุกเมื่อ
-          </p>
-        </div>
-      </div>
-    `
+    // (v1.0.3317) แบ่งเป็นรอกำหนดสิทธิ์ · ใช้งาน · เข้าไม่ได้ ค้นหาได้ และการ์ดอ่านง่ายบนมือถือ
+    const nameOf = u => u.displayName || u.email || 'ไม่มีชื่อ', left = leftButActive(staffList, users)
+    const state = u => u.role === 'pending' ? 'new' : u.active === false ? 'off' : expiryInfo(u)?.expired ? 'exp' : 'on'
+    const hit = users.filter(u => !q || [nameOf(u), u.email, ROLES[u.role]?.label].join(' ').toLowerCase().includes(q))
+    const lists = [['⏳ รอกำหนดสิทธิ์', hit.filter(u => state(u) === 'new')], ['✅ ใช้งานได้', hit.filter(u => state(u) === 'on').sort((x, y) => (ROLES[y.role]?.level || 0) - (ROLES[x.role]?.level || 0) || nameOf(x).localeCompare(nameOf(y), 'th'))], ['⛔ เข้าระบบไม่ได้', hit.filter(u => ['off', 'exp'].includes(state(u)))]]
+    const card = u => {
+      const st = state(u), r = ROLES[u.role] || {}, exp = expiryInfo(u), mine = canCreate(myRole, u.role), n = esc(nameOf(u)), staff = staffList.find(x => x.uid === u.id)
+      const firms = (u.companyMemberships || []).map(m => companiesList.find(c => c.id === m.companyId)?.name).filter(Boolean)
+      return `<div class="card" style="padding:14px 16px;--tone:var(--${{ new: 'warning', on: 'success', off: 'danger', exp: 'danger' }[st]})">
+        <div style="display:flex;justify-content:space-between;gap:10px"><b style="min-width:0;overflow-wrap:anywhere">${n}${u.id === me.uid ? ' <span style="font-weight:400;color:var(--text-muted)">(คุณ)</span>' : ''}</b><span style="flex:none;font-size:0.84rem">${st === 'new' ? 'สมัครใหม่' : `${r.icon || ''} ${esc(r.label || u.role || '')}`}</span></div>
+        <div style="font-size:0.82rem;color:var(--text-muted);overflow-wrap:anywhere;margin-top:2px">${esc(u.email || '')}${firms.length ? ` · ${esc(firms.join(', '))}` : ''}</div>
+        <div style="font-size:0.82rem;margin-top:5px">${st === 'off' ? '<span style="color:var(--danger)">ระงับอยู่</span>' : st === 'exp' ? '<span style="color:var(--danger)">สิทธิ์หมดอายุแล้ว</span>' : exp ? `<span style="color:var(--warning)">สิทธิ์เหลือ ${exp.daysLeft} วัน</span>` : ''}${st !== 'new' && !staff ? `${exp || st === 'off' ? ' · ' : ''}<button type="button" class="btn btn-ghost btn-xs staff-link-btn" style="color:var(--warning);padding-left:0">ยังไม่ผูกกับทะเบียนพนักงาน</button>` : ''}</div>
+        ${mine ? `<div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-sm btn-primary setrole-btn" data-uid="${u.id}" data-name="${n}">✏️ ${st === 'new' ? 'กำหนดสิทธิ์' : 'แก้ไข'}</button>
+          ${st === 'off' ? `<button class="btn btn-sm btn-success toggle-btn" data-uid="${u.id}" data-active="false">✅ เปิดใช้</button>` : ''}${st === 'exp' ? `<button class="btn btn-sm btn-secondary renew-btn" data-uid="${u.id}" data-name="${n}">🔄 ต่ออายุ</button>` : ''}
+          <button class="btn btn-sm btn-secondary um-more" data-uid="${u.id}">เพิ่มเติม</button></div>` : u.id === me.uid ? '' : '<div style="font-size:0.8rem;color:var(--text-muted);margin-top:8px">🔒 ตำแหน่งเท่ากับหรือสูงกว่าคุณ</div>'}
+      </div>`
+    }
+    container.innerHTML = `<div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">👥 ผู้ใช้ระบบ</div><div class="page-subtitle">ใครเข้าระบบได้ ทำอะไรได้บ้าง</div></div><div class="page-actions"><button class="btn btn-secondary" id="goto-staff-btn">🪪 ทะเบียนพนักงาน</button>${canCreateUsers ? '<button class="btn btn-primary" id="add-user-btn">+ สร้างบัญชี</button>' : ''}</div></div></section>
+      ${left.length ? `<div class="card" style="padding:12px 16px;margin-bottom:12px;--tone:var(--danger);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span style="flex:1 1 240px"><b>ลาออกแล้วแต่ยังเข้าระบบได้ ${left.length} คน</b> ${esc(left.slice(0, 4).map(x => x.name).join(', '))}${left.length > 4 ? ` และอีก ${left.length - 4} คน` : ''}</span><button class="btn btn-danger btn-sm" id="left-active-off">⛔ ระงับทั้งหมด</button></div>` : ''}
+      <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">${kpi('✅ ใช้งานได้', users.filter(u => state(u) === 'on').length, 'success')}${kpi('⏳ รอกำหนดสิทธิ์', users.filter(u => state(u) === 'new').length, users.some(u => state(u) === 'new') ? 'warning' : 'secondary')}${kpi('⛔ เข้าไม่ได้', users.filter(u => ['off', 'exp'].includes(state(u))).length, 'secondary')}</div>
+      ${users.length > 6 || q ? `<input class="input" type="search" id="um-q" value="${__escA(q)}" placeholder="🔍 ชื่อ อีเมล หรือตำแหน่ง" aria-label="ค้นหาผู้ใช้">` : ''}
+      ${lists.map(([t, l]) => l.length ? `<div style="font-weight:700;margin:16px 0 8px">${t} <span style="font-weight:400;color:var(--text-muted)">${l.length}</span></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px">${l.map(card).join('')}</div>` : '').join('')}
+      ${!hit.length ? `<div class="card empty-state" style="padding:30px;margin-top:14px"><div class="empty-title">${q ? 'ไม่เจอผู้ใช้ที่ค้นหา' : 'ยังโหลดรายชื่อไม่ได้ หรือยังไม่มีผู้ใช้'}</div></div>` : ''}
+      <div style="font-size:0.82rem;color:var(--text-muted);margin-top:16px">${canCreateUsers ? 'สร้างและแก้ได้เฉพาะบัญชีที่ตำแหน่งต่ำกว่าคุณ บัญชีที่ถูกระงับจะหลุดจากระบบทันที' : 'ผู้จัดการขึ้นไปเป็นคนสร้างและแก้บัญชี'}</div>
+      ${['owner', 'admin'].includes(myRole) ? '<button class="btn btn-ghost btn-sm" id="backfill-companyids-btn" style="margin-top:6px">🔧 เติมบริษัทให้บัญชีเก่า</button>' : ''}
+    </div>`
+    const sq = document.getElementById('um-q')
+    sq?.addEventListener('input', () => { q = sq.value.trim().toLowerCase(); clearTimeout(qt); qt = setTimeout(() => { render(); const i = document.getElementById('um-q'); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length) }, 250) })
+    container.querySelectorAll('.um-more').forEach(b => b.addEventListener('click', () => {
+      const u = users.find(x => x.id === b.dataset.uid), st = state(u), n = esc(nameOf(u))
+      const { el, close } = openModal({ title: n, size: 'sm', footer: '', body: `<div style="display:flex;flex-direction:column;gap:8px">
+        <button class="btn btn-secondary resetpw-btn" data-uid="${u.id}" data-email="${esc(u.email)}">🔑 ส่งอีเมลตั้งรหัสใหม่</button>
+        ${st !== 'new' ? `<button class="btn btn-secondary renew-btn" data-uid="${u.id}" data-name="${n}">🔄 ${u.accessExpiresAt ? 'ต่ออายุสิทธิ์' : 'ตั้งวันหมดอายุสิทธิ์'}</button>` : ''}
+        ${st === 'on' ? `<button class="btn btn-danger toggle-btn" data-uid="${u.id}" data-active="true">⛔ ระงับบัญชี</button>` : ''}
+        ${isProgramOwner() && u.id !== me.uid ? `<button class="btn btn-ghost delete-user-btn" data-uid="${u.id}" data-name="${n}" style="color:var(--danger)">🗑 ลบบัญชีถาวร</button>` : ''}</div>` })
+      bindRow(el, close)
+    }))
 
     document.getElementById('add-user-btn')?.addEventListener('click', openCreateForm)
     document.getElementById('goto-staff-btn')?.addEventListener('click', () => navigate('/hr/staff'))
@@ -230,10 +145,8 @@ export default async function UserManagementPage(container) {
         btn.disabled = false; btn.innerHTML = '🔧 เติม companyIds บัญชีเก่า'
       }
     })
+    bindRow(container)
     container.querySelectorAll('.staff-link-btn').forEach(b => b.addEventListener('click', () => navigate('/hr/staff')))
-    container.querySelectorAll('.setrole-btn').forEach(b => b.addEventListener('click', () => openAssignRoleForm(b.dataset.uid, b.dataset.name)))
-    container.querySelectorAll('.renew-btn').forEach(b => b.addEventListener('click', () => openRenewForm(b.dataset.uid, b.dataset.name)))
-    container.querySelectorAll('.resetpw-btn').forEach(b => b.addEventListener('click', () => confirmResetPw(b.dataset.email)))
     // (v1.0.3079) ระงับบัญชีพนักงานที่พ้นสภาพแล้วทีเดียว
     document.getElementById('left-active-off')?.addEventListener('click', async e => {
       const L = leftButActive(staffList, users)
@@ -241,18 +154,26 @@ export default async function UserManagementPage(container) {
       e.currentTarget.disabled = true
       let ok = 0
       for (const x of L) { try { await updateDocData('users', x.uid, { active: false }); ok++ } catch {} }
-      showToast(ok === L.length ? `⛔ ระงับแล้ว ${ok} บัญชี — จะบล็อกการ login ครั้งถัดไป` : `ระงับได้ ${ok}/${L.length} บัญชี (บางบัญชีไม่มีสิทธิ์แก้)`, ok === L.length ? 'success' : 'warning')
+      showToast(ok === L.length ? `⛔ ระงับแล้ว ${ok} บัญชี หลุดจากระบบทันที` : `ระงับได้ ${ok}/${L.length} บัญชี (บางบัญชีไม่มีสิทธิ์แก้)`, ok === L.length ? 'success' : 'warning')
       await loadData()
     })
-    container.querySelectorAll('.toggle-btn').forEach(b => b.addEventListener('click', async () => {
+  }
+
+  function bindRow(scope, close = () => {}) {
+    scope.querySelectorAll('.setrole-btn').forEach(b => b.addEventListener('click', () => openAssignRoleForm(b.dataset.uid, b.dataset.name)))
+    scope.querySelectorAll('.renew-btn').forEach(b => b.addEventListener('click', () => { close(); openRenewForm(b.dataset.uid, b.dataset.name) }))
+    scope.querySelectorAll('.resetpw-btn').forEach(b => b.addEventListener('click', () => { close(); confirmResetPw(b.dataset.email) }))
+    scope.querySelectorAll('.toggle-btn').forEach(b => b.addEventListener('click', async () => {
+      close()
       const nowActive = b.dataset.active !== 'true'
       try {
         await updateDocData('users', b.dataset.uid, { active: nowActive })
-        showToast(nowActive ? '✅ เปิดใช้งานบัญชีแล้ว' : '⛔ ระงับบัญชีแล้ว — จะบล็อกการ login ครั้งถัดไป', nowActive ? 'success' : 'warning')
+        showToast(nowActive ? '✅ เปิดใช้งานบัญชีแล้ว' : '⛔ ระงับแล้ว บัญชีนี้หลุดจากระบบทันที', nowActive ? 'success' : 'warning')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ: ' + (e?.message || 'เกิดข้อผิดพลาดไม่ทราบสาเหตุ'), 'error', 8000) }
     }))
-    container.querySelectorAll('.delete-user-btn').forEach(b => b.addEventListener('click', async () => {
+    scope.querySelectorAll('.delete-user-btn').forEach(b => b.addEventListener('click', async () => {
+      close()
       const uid = b.dataset.uid, name = b.dataset.name
       const ok = await confirmDialog({
         title: '🗑️ ลบบัญชีผู้ใช้',

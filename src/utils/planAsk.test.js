@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest'
-import { planAsk, kmOf, svcPlanText, plansText, nextServiceText, branchText, consentText, revisitText, tasksOfText } from './planAsk.js'
+import { planAsk, kmOf, svcPlanText, plansText, nextServiceText, branchText, consentText, revisitText, tasksOfText, reportOkText } from './planAsk.js'
 import { parseOpsSpec } from './opsQuestions.js'
 const rows = [{ brand: 'DEEPAL', model: 'S07', intervalKm: 10000, items: [{ name: 'กรองแอร์', partPrice: 200, laborPrice: 50 }, 'ตรวจเบรก'] }, { brand: 'DEEPAL', model: 'S07', intervalKm: 20000, items: ['ตรวจเบรก'] }, { brand: 'DEEPAL', model: 'E07', intervalKm: 10000, items: ['ตรวจลมยาง'] }]
 it('จับคำถาม', () => {
@@ -28,4 +28,10 @@ it('มาซ้ำและงานที่มอบหมาย', () => {
   expect(revisitText([v('2026-12-01'), v('2026-12-05'), v('2026-12-05', '0822222222')], new Set())).toContain('1 คน')
   expect(revisitText([v('2026-12-01'), v('2026-12-05')], new Set(['811111111']))).toContain('ยังไม่มี')
   expect(tasksOfText([{ title: 'x', assignedTo: 'สมชาย ใจดี', dueDate: '2026-12-01' }, { title: 'y', assignedTo: 'สมชาย ใจดี', status: 'done' }], 'สมชาย', '2026-12-29')).toMatch(/ค้าง 1 งาน[\s\S]*เลยกำหนด/)
+})
+it('คำถามที่เคยตอบผิดเรื่อง', () => {
+  expect(parseOpsSpec('ยอดจองเทียบเดือนที่แล้ว')).toMatchObject({ kind: 'monthvs' }); expect(parseOpsSpec('มีงานค้างของฉันไหม')?.kind).not.toBe('owed')
+  for (const q of ['รุ่นไหนผ่อนถูกสุด', 'ดอกเบี้ยที่ไหนถูกสุด', 'ประกันเจ้าไหนถูกสุด']) expect(planAsk(q)).toBeNull()
+  expect(planAsk('รายงานไลน์ส่งไหมเมื่อเช้า').kind).toBe('reportok')
+  expect(reportOkText({ morningAt: '2026-12-29T02:00:05.000Z', morningOk: true })).toContain('29/12/2569 09:00 ✅')
 })

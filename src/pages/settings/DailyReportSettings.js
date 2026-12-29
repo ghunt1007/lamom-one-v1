@@ -10,6 +10,8 @@ import { previewDailyReport, sendDailyReportNow, getDailyReportWebhookUrl } from
 import { openModal } from '../../utils/modal.js'
 import { copyText } from '../../utils/copyText.js'
 import { escHtml } from '../../utils/escape.js'
+import { readDoc } from '../../core/db.js'
+import { formatDateTime } from '../../utils/format.js'
 
 export default async function DailyReportSettingsPage(container) {
   const webhookUrl = getDailyReportWebhookUrl()
@@ -20,20 +22,19 @@ export default async function DailyReportSettingsPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📨 รายงานประจำวัน (Telegram/LINE)</div>
-            <div class="page-subtitle">ส่งสรุปยอดจอง/ส่งมอบ/Job Card/ใบจองค้าง อัตโนมัติทุกวัน 18:00 น.</div>
+            <div class="page-title">📨 รายงานส่งไลน์</div>
+            <div class="page-subtitle">ระบบส่งสรุปให้เองทุกวัน เช้า 09:00 และเย็น 18:00</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-secondary" id="preview-btn">👁 ดูตัวอย่างข้อความ</button>
-            <button class="btn btn-primary" id="test-send-btn">📤 ส่งทดสอบตอนนี้</button>
+            <button class="btn btn-secondary" id="preview-btn">👁 ดูตัวอย่าง</button>
+            <button class="btn btn-primary" id="test-send-btn">📤 ส่งตอนนี้</button>
           </div>
         </div>
         </section>
 
-        <div style="padding:10px 14px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.75rem;color:var(--text-muted);margin-bottom:16px">
-          ℹ️ หน้านี้ไว้ทดสอบ/ดูสถานะเท่านั้น — Bot Token/Channel Token/Service Account ต้องตั้งเป็น secret ฝั่ง Cloudflare Worker โดยตรง (ไม่มีช่องกรอกในแอปนี้ เพื่อไม่ให้ credential หลุดมาถึง browser เลย)
-        </div>
-
+        <div id="dr-st" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px;margin-bottom:14px"></div>
+        <div id="result-box" style="margin-bottom:14px"></div>
+        <details class="card" style="padding:14px 16px"><summary style="cursor:pointer;font-weight:700">🔧 วิธีเชื่อมครั้งแรก สำหรับผู้ดูแลระบบ</summary><div style="margin-top:14px">
         <div class="card" style="padding:16px;margin-bottom:14px">
           <div style="font-weight:700;margin-bottom:10px">1️⃣ Telegram Bot</div>
           <ol style="font-size:0.82rem;color:var(--text-muted);line-height:1.9;padding-left:20px;margin:0">
@@ -69,10 +70,11 @@ export default async function DailyReportSettingsPage(container) {
           </ol>
         </div>
 
-        <div id="result-box"></div>
+        </div></details>
       </div>
     `
 
+    drawStatus()
     document.getElementById('copy-webhook-btn')?.addEventListener('click', () => copyText(webhookUrl, '📋 คัดลอก Webhook URL แล้ว'))
 
     document.getElementById('preview-btn')?.addEventListener('click', async () => {
@@ -98,6 +100,19 @@ export default async function DailyReportSettingsPage(container) {
       }
       btn.disabled = false
     })
+  }
+
+  // (v1.0.3317) ผลส่งจริงรอบล่าสุดของแต่ละรอบ
+  async function drawStatus() {
+    const box = container.querySelector('#dr-st')
+    let st
+    try { st = await readDoc('system_integrations', 'report_status') } catch { st = undefined }
+    if (!box?.isConnected) return
+    box.innerHTML = [['morning', '☀️ รอบเช้า 09:00'], ['evening', '🌙 รอบเย็น 18:00']].map(([k, t]) => {
+      const at = st?.[k + 'At'], ok = st?.[k + 'Ok'], old = at && Date.now() - Date.parse(at) > 26 * 36e5
+      const [tone, txt] = st === undefined ? ['border', 'ดูผลส่งไม่ได้ด้วยสิทธิ์ของบัญชีนี้'] : !at ? ['border', 'ยังไม่มีบันทึกการส่ง'] : !ok ? ['danger', `ส่งไม่สำเร็จ ${escHtml(st[k + 'Error'] || '')}`] : old ? ['warning', 'ไม่ได้ส่งมาเกิน 1 วัน'] : ['success', '✅ ส่งสำเร็จ']
+      return `<div class="card" style="padding:14px 16px;--tone:var(--${tone})"><b>${t}</b><div style="margin-top:4px;overflow-wrap:anywhere">${txt}</div>${at ? `<div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px">ล่าสุด ${formatDateTime(at)}</div>` : ''}</div>`
+    }).join('')
   }
 
   function renderResult(result) {

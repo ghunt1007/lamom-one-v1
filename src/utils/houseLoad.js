@@ -56,6 +56,10 @@ export async function houseAnswer(m) {
     const [{ consentBook }, cs, reg] = await Promise.all([import('./pdpaBook.js'), listLive('customers', f, 'createdAt', 'desc', 10000), listLive('pdpa_consents', f, 'updatedAt', 'desc', 5000).catch(() => [])])
     return { text: pa.consentText(consentBook(cs, reg).rows), next: [], go: go('/quality/pdpa', '🛡 เปิดหน้า PDPA') }
   }
+  if (m.kind === 'pricey') return { text: pa.priceyText(await listLive('vehicles', f, 'arrivedAt', 'desc', 3000), m.low), next: [m.low ? 'รถคันไหนแพงสุดในสต็อก' : 'รถคันไหนถูกสุดในสต็อก'], go: go('/dms/stock', '📦 เปิดสต็อก') }
+  if (m.kind === 'cpdue') return { text: pa.checksText(await listLive('compliance_checklist', f, 'nextCheck', 'asc', 500), today), next: [], go: go('/quality/compliance', '✅ เปิดรายการตรวจ') }
+  if (m.kind === 'reportok') return { text: pa.reportOkText(await readDoc('system_integrations', 'report_status')), next: [], go: go('/settings/daily-report', '📨 เปิดหน้ารายงาน') }
+  if (m.kind === 'accexp') return { text: pa.accountExpText(await listLive('users', [], 'createdAt', 'desc', 500), today), next: [], go: go('/settings/users-manage', '👥 เปิดหน้าผู้ใช้') }
   if (m.kind === 'welfare') return { text: pa.welfareText(await listLive('welfare_items', [], 'name', 'asc', 200)), next: ['วันลาเหลือกี่วัน'], go: go('/hr/welfare', '🏥 เปิดสวัสดิการ') }
   if (m.kind === 'svcnext') return { text: pa.nextServiceText(await listLive('service_reminders', [], 'dueDate', 'desc', 5000), m.who, today), next: [], go: go('/service/reminders', '🔔 เปิดเตือนเข้าศูนย์') }
   if (m.kind === 'tasksof') return { text: pa.tasksOfText(await listLive('tasks', f, 'dueDate', 'asc', 3000), m.who, today), next: [], go: go('/tasks', '📋 เปิดหน้างาน') }

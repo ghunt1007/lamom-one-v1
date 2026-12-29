@@ -218,6 +218,9 @@ export const LINE_OPS = {
   // (v1.0.3315) คำถามชุดเดียวกับ LAMI (planAsk) · ชื่อที่ถามอยู่ใน spec.nm
   pa_svcplan: { cols: { maintenance_schedules: null }, run: (d, o) => ({ text: pa.svcPlanText(d.maintenance_schedules, o) }) },
   pa_plans: { cols: { action_plans: 'salesName' }, run: (d, o, today) => ({ text: pa.plansText(d.action_plans, { today, week: o.week, day: o.today }) }) },
+  pa_pricey: { cols: { vehicles: null }, run: (d, o) => ({ text: pa.priceyText(d.vehicles, o.low) }) },
+  pa_cpdue: { cols: { compliance_checklist: null }, run: (d, o, today) => ({ text: pa.checksText(d.compliance_checklist, today) }) },
+  pa_accexp: { cols: { users: null }, ownerOnly: true, run: (d, o, today) => ({ text: pa.accountExpText(d.users, today) }) },
   pa_welfare: { cols: { welfare_items: null }, run: d => ({ text: pa.welfareText(d.welfare_items) }) },
   pa_svcnext: { cols: { service_reminders: null, customers: 'assignedTo' }, run: (d, o, today, { mine }) => { const all = mine({}, 'assignedTo'), own = new Set(d.customers.map(c => [c.firstName, c.lastName].filter(Boolean).join(' ')).filter(Boolean)); return { text: pa.nextServiceText(d.service_reminders.filter(r => all || own.has(String(r.customer || r.customerName || '').trim())), o.nm, today) } } },
   pa_tasksof: { cols: { tasks: null }, ownerOnly: true, run: (d, o, today) => ({ text: pa.tasksOfText(d.tasks, o.nm, today) }) },

@@ -14,3 +14,11 @@ it('ไลน์ตอบชุดเดียวกับ LAMI', () => {
   expect(ask('ครั้งหน้าคุณมาลีเข้าศูนย์เมื่อไหร่', rem, by('วิภา'))).toContain('05/01/2570')
   expect(ask('ครั้งหน้าคุณมาลีเข้าศูนย์เมื่อไหร่', rem, by('อื่น'))).not.toContain('05/01')
 })
+it('ราคารถ ข้อตรวจ บัญชีหมดอายุ', () => {
+  const cars = [{ model: 'S05', price: 899000, status: 'available' }, { model: 'S07', price: 1299000, status: 'available' }, { model: 'L07', price: 1500000, status: 'sold' }, { model: 'X', status: 'available' }]
+  expect(ask('รถคันไหนแพงสุดในสต็อก', { vehicles: cars })).toMatch(/1\. S07 ฿1,299,000[\s\S]*ยังไม่ได้ตั้งราคา 1 คัน/)
+  expect(ask('รถคันไหนถูกสุดในสต็อก', { vehicles: cars })).toContain('1. S05')
+  expect(ask('มีข้อตรวจอะไรถึงกำหนด', { compliance_checklist: [{ title: 'ถังดับเพลิง', status: 'na', nextCheck: '2026-12-20' }] })).toContain('ถึงรอบตรวจ 1 ข้อ')
+  const t = ask('บัญชีไหนหมดอายุ', { users: [{ displayName: 'ก', accessExpiresAt: '2026-12-01T16:59:00.000Z' }, { displayName: 'ข', accessExpiresAt: '2027-02-01T10:00:00.000Z' }, { displayName: 'ค' }] })
+  expect(t).toContain('หมดอายุแล้ว 1'); expect(t).toContain('01/02/2570')
+})

@@ -1,5 +1,6 @@
 // (v1.0.3314) LAMI: เช็กระยะของรุ่นนี้ทำอะไรบ้าง · แผนงานขาย · บัญชีคนพ้นสภาพ · ใครไม่รับข่าว · สวัสดิการ · เข้าศูนย์ครั้งหน้า · ขายแต่ละบริษัท
-import { dmy } from './format.js'
+import { dmy, ymdBangkok } from './format.js'
+import { checkGroups } from './ruleChecks.js'
 import { planItems, stepLabel, stepsFor } from './servicePlan.js'
 const baht = n => `฿${Math.round(Number(n) || 0).toLocaleString('en-US')}`, key = s => String(s || '').toLowerCase().replace(/[^a-z0-9ก-๙]+/g, '')
 
@@ -15,6 +16,11 @@ export function planAsk(q) {
   if (/รถ.{0,10}(?:ยัง)?ไม่(?:ได้)?(?:มี|ถ่าย)รูป|รถ.{0,8}(?:ต้อง|รอ)ถ่ายรูป/.test(s) && !/ลูกค้า/.test(s)) return { kind: 'nophoto' }
   if (/(?:ใคร|พนักงาน|คนไหน).{0,8}(?:ยัง)?ไม่(?:ได้|เคย|ผ่าน)(?:เข้า)?(?:การ)?อบรม/.test(s)) return { kind: 'untrained' }
   if (/(?:ลูกค้า|ใคร|คนไหน).{0,12}(?:มา|เดิน|แวะ).{0,16}(?:สอง|สาม|2|3|หลาย)\s*(?:ครั้ง|รอบ)|(?:ลูกค้า|ใคร|คนไหน).{0,8}(?:มา|แวะ)(?:ดูรถ|ร้าน|โชว์รูม)?ซ้ำ/.test(s)) return { kind: 'revisit' }
+  const px = s.match(/(?:รถ|คัน|รุ่น)(?:ใน(?:สต็อก|สต๊อก|ร้าน))?\s*(?:คัน)?(?:ไหน|ใด|ที่)?.{0,4}(แพง|ถูก)(?:ที่)?สุด/)
+  if (px && /สต็อก|สต๊อก|ในร้าน|พร้อมขาย|คันไหน/.test(s) && !/ค่างวด|ผ่อน|ดอก|เบี้ย/.test(s)) return { kind: 'pricey', low: px[1] === 'ถูก' }
+  if (/(?:ข้อ|รายการ|อะไร|เรื่อง).{0,8}ตรวจ.{0,10}(?:ถึง(?:กำหนด|รอบ)|ไม่ผ่าน|ค้าง)|(?:ถึงรอบ|ถึงกำหนด|ต้อง)ตรวจ(?:อะไร|กฎ|ข้อกำหนด)/.test(s)) return { kind: 'cpdue' }
+  if (/รายงาน(?:ใน|ทาง)?(?:ไลน์|line)?.{0,10}(?:ส่ง|เข้า|ออก)(?:ไหม|มั้ย|หรือยัง|รึยัง|สำเร็จ|ไม่|แล้ว|ไป)|รายงาน(?:ไลน์|line).{0,6}(?:หาย|ไม่มา)/i.test(s)) return { kind: 'reportok' }
+  if (/บัญชี(?:ผู้ใช้|พนักงาน|คน)?(?:ไหน|ใคร|ใด)?.{0,8}หมดอายุ/.test(s)) return { kind: 'accexp' }
   const t = s.match(/^งานที่(?:มอบหมาย|สั่ง|ให้|ฝาก)(?:ให้|กับ)?\s*(?:คุณ|พี่|น้อง)?\s*(.{2,24}?)\s*(?:ทำ)?(?:ที่)?(?:ค้าง|เสร็จหรือยัง|เหลืออะไร|ถึงไหน|มีอะไร|บ้าง)*$/)
   if (t) return { kind: 'tasksof', who: t[1].trim() }
   const m = s.match(/^(?:ครั้ง(?:หน้า|ต่อไป)|รอบหน้า)\s*(?:รถ)?(?:ของ)?(?:คุณ|พี่|น้อง)?\s*(.{2,24}?)\s*(?:ต้อง)?(?:เข้าศูนย์|เช็กระยะ|เช็คระยะ)/) || s.match(/^(?:คุณ|พี่|น้อง)?\s*(.{2,24}?)\s*(?:ต้อง)?(?:เข้าศูนย์|เช็กระยะ|เช็คระยะ)\s*(?:ครั้ง(?:หน้า|ต่อไป)|รอบหน้า)/)
@@ -109,4 +115,26 @@ export function revisitText(visits, booked, { boss } = {}) {
   const l = [...by.values()].filter(r => r.days.size > 1 && !booked.has(r.p)).map(r => ({ ...r, last: [...r.days].sort().pop() })).sort((a, b) => b.days.size - a.days.size || b.last.localeCompare(a.last))
   if (!l.length) return '🚶 ยังไม่มีลูกค้าที่มาโชว์รูมเกิน 1 ครั้งแล้วยังไม่จอง'
   return [`🚶 มาโชว์รูมเกิน 1 ครั้งแล้วยังไม่จอง ${l.length} คน`, ...l.slice(0, 10).map(r => `• ${r.name || 'ไม่ระบุชื่อ'} — มา ${r.days.size} วัน ล่าสุด ${dmy(r.last)}${boss && r.staff ? ` · 👤 ${r.staff}` : ''}`), '💡 คนกลุ่มนี้สนใจจริง ควรโทรก่อน'].join('\n')
+}
+/** รถพร้อมขายเรียงตามราคาขายที่ตั้งไว้ */
+export function priceyText(cars, low) {
+  const ready = cars.filter(c => c && !c.deleted && (c.status || 'available') === 'available'), l = ready.filter(c => Number(c.price) > 0).sort((a, b) => (low ? 1 : -1) * (a.price - b.price))
+  if (!l.length) return ready.length ? `🚗 รถพร้อมขาย ${ready.length} คันยังไม่ได้ตั้งราคาขาย จึงยังเรียงไม่ได้` : '🚗 ตอนนี้ไม่มีรถพร้อมขายในสต็อก'
+  return [`🚗 รถพร้อมขายที่${low ? 'ถูก' : 'แพง'}สุด`, ...l.slice(0, 5).map((c, i) => `${i + 1}. ${[c.brand, c.model, c.variant, c.color].filter(Boolean).join(' ')} ${baht(c.price)}`), ...(ready.length > l.length ? [`ยังไม่ได้ตั้งราคา ${ready.length - l.length} คัน`] : [])].join('\n')
+}
+export function checksText(rows, today) {
+  const g = checkGroups(rows.filter(r => r && !r.deleted), today), one = c => `• ${c.title}${c.owner && c.owner !== '-' ? ` (${c.owner})` : ''}${c.nextCheck ? ` กำหนด ${dmy(c.nextCheck)}` : ''}`
+  if (!rows.length) return '✅ ยังไม่ได้ตั้งรายการตรวจตามกฎ'
+  if (!g.fix.length && !g.due.length) return `✅ ไม่มีข้อตรวจค้าง${g.ok[0]?.nextCheck ? ` ครั้งถัดไป ${dmy(g.ok[0].nextCheck)} ${g.ok[0].title}` : ''}`
+  return [...(g.fix.length ? [`❌ ไม่ผ่าน รอแก้ ${g.fix.length} ข้อ`, ...g.fix.slice(0, 8).map(one)] : []), ...(g.due.length ? [`⏰ ถึงรอบตรวจ ${g.due.length} ข้อ`, ...g.due.slice(0, 8).map(one)] : [])].join('\n')
+}
+const clock = at => new Date(Date.parse(at) + 7 * 36e5).toISOString()
+export function reportOkText(st) {
+  if (!st?.morningAt && !st?.eveningAt) return '📨 ยังไม่มีบันทึกการส่งรายงาน'
+  return ['📨 รายงานรอบล่าสุด', ...[['morning', 'เช้า'], ['evening', 'เย็น']].map(([k, t]) => { const at = st[k + 'At']; if (!at) return `• ${t}: ยังไม่มีบันทึก`; const c = clock(at); return `• ${t} ${dmy(c.slice(0, 10))} ${c.slice(11, 16)} ${st[k + 'Ok'] ? '✅ ส่งสำเร็จ' : `❌ ส่งไม่สำเร็จ ${st[k + 'Error'] || ''}`}` })].join('\n')
+}
+export function accountExpText(users, today) {
+  const l = users.filter(u => u && !u.deleted && u.active !== false && u.accessExpiresAt).map(u => ({ n: u.displayName || u.name || 'ไม่ระบุชื่อ', d: ymdBangkok(u.accessExpiresAt?.toDate ? u.accessExpiresAt.toDate() : u.accessExpiresAt) })).sort((a, b) => a.d.localeCompare(b.d)), past = l.filter(u => u.d < today), soon = l.filter(u => u.d >= today)
+  if (!l.length) return '👤 ไม่มีบัญชีที่ตั้งวันหมดอายุไว้'
+  return [...(past.length ? [`⛔ หมดอายุแล้ว ${past.length} บัญชี`, ...past.map(u => `• ${u.n} ${dmy(u.d)}`)] : ['👤 ยังไม่มีบัญชีหมดอายุ']), ...(soon.length ? ['⏳ จะหมดอายุ', ...soon.slice(0, 8).map(u => `• ${u.n} ${dmy(u.d)}`)] : [])].join('\n')
 }

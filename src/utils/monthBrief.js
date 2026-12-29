@@ -110,7 +110,7 @@ export const sameModel = (b, m) => !!m && squash([b?.brand, b?.model].join(' '))
 const PREV = /เดือน(?:ก่อน|ที่แล้ว)/
 export function isPrevMonthQuestion(q) {
   const s = String(q || '')
-  return PREV.test(s) && !/เดือนนี้/.test(s) && isMonthQuestion(s.replace(new RegExp(PREV.source, 'g'), 'เดือนนี้'))
+  return PREV.test(s) && !/เดือนนี้/.test(s) && !/^ยอด(?:ขาย|จอง)?\s*เทียบ/.test(s) && isMonthQuestion(s.replace(new RegExp(PREV.source, 'g'), 'เดือนนี้'))
 }
 // (v1.0.1670) "ยอดจองตุลาคม" / "ตุลาคมขายได้กี่คัน" / "ยอด ก.ย. 2568" → วันสุดท้ายของเดือนนั้น (สรุปทั้งเดือนแบบเดือนก่อน) · เดือนนี้/ไม่ใช่ = null
 export function namedMonthEnd(q, today) {

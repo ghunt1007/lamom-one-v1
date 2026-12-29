@@ -1,214 +1,76 @@
 /**
- * Compliance Check — ตรวจสอบการปฏิบัติตามกฎ
+ * การปฏิบัติตามกฎ — รายการที่ต้องตรวจเป็นรอบ กดผลได้เลย ไม่ผ่านส่งเป็นงานให้คนแก้
  * Route: /quality/compliance
  */
-import { formatDate, todayBangkok } from '../../utils/format.js'
+import { formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
 import { openRecord } from '../../utils/recordForm.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-import { escHtml as __escA } from '../../utils/escape.js'
-import { escHtml } from '../../utils/escape.js'
+import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { getSalesStaff } from '../../data/masterData.js'
+import { EVERY, checkPatch, checkGroups } from '../../utils/ruleChecks.js'
 
-const COMPLIANCE_CATS = {
-  pdpa:     { label: 'PDPA', color: 'danger', icon: '🛡' },
-  labor:    { label: 'แรงงาน', color: 'warning', icon: '👥' },
-  tax:      { label: 'ภาษี', color: 'primary', icon: '🧾' },
-  safety:   { label: 'ความปลอดภัย', color: 'danger', icon: '⛑' },
-  ev_reg:   { label: 'EV Regulation', color: 'success', icon: '⚡' },
-  finance:  { label: 'การเงิน', color: 'secondary', icon: '💰' },
-  dealer:   { label: 'ดีลเลอร์', color: 'secondary', icon: '🏪' },
-}
-
-const CHECK_STATUS = {
-  pass:    { label: 'ผ่าน', color: 'success', icon: '✅' },
-  fail:    { label: 'ไม่ผ่าน', color: 'danger', icon: '❌' },
-  partial: { label: 'บางส่วน', color: 'warning', icon: '⚠️' },
-  na:      { label: 'N/A', color: 'secondary', icon: '—' },
-}
-
+const CATS = { pdpa: '🛡 ข้อมูลส่วนบุคคล', labor: '👥 แรงงาน', tax: '🧾 ภาษี', safety: '⛑ ความปลอดภัย', ev_reg: '⚡ กฎเรื่องรถไฟฟ้า', finance: '💰 การเงิน', dealer: '🏪 มาตรฐานดีลเลอร์' }
+const STATUS = { na: 'ยังไม่ได้ตรวจ', pass: 'ผ่าน', partial: 'ผ่านบางส่วน', fail: 'ไม่ผ่าน' }
 const CRIT = { critical: 'สำคัญมาก', high: 'สำคัญ', normal: 'ปกติ' }
-// (v1.0.3295) แก้ได้ทุกช่อง (เดิมแก้ชื่อ หมวด และผู้รับผิดชอบไม่ได้)
-const FORM = {
-  icon: '✅', col: 'compliance_checklist', step: true,
-  fields: [
-    { key: 'title', label: 'ชื่อรายการ', required: true, wide: true }, { key: 'cat', label: 'หมวด', type: 'select', options: Object.fromEntries(Object.entries(COMPLIANCE_CATS).map(([k, v]) => [k, v.icon ? `${v.icon} ${v.label}` : v.label])), required: true }, { key: 'criticality', label: 'ความสำคัญ', type: 'select', options: CRIT, required: true },
-    { key: 'status', label: 'ผลตรวจ', type: 'select', options: Object.fromEntries(Object.entries(CHECK_STATUS).map(([k, v]) => [k, v.icon ? `${v.icon} ${v.label}` : v.label])), required: true }, { key: 'owner', label: 'ผู้รับผิดชอบ' }, { key: 'nextCheck', label: 'ตรวจครั้งถัดไป', type: 'date' }, { key: 'notes', label: 'หมายเหตุ', type: 'textarea' },
-  ],
-  toSave: (row, c) => ({ ...row, ...(row.status !== c.status || row.nextCheck !== c.nextCheck ? { lastCheck: addDays(0) } : {}) }),
-}
 
 export default async function ComplianceCheckPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
-
-  let items = []
-  let catFilter = 'all'
-  let statusFilter = 'all'
-  let loading = true
-
-  async function loadData() {
-    loading = true
-    try { items = (await listDocs('compliance_checklist', companyScopeFilters(), 'nextCheck', 'asc', 200)).filter(c => !c.deleted) } catch (e) { items = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
+  const myGen = container.__routerGen, today = todayBangkok()
+  let items = [], cat = '', err = false
+  const FORM = {
+    icon: '✅', col: 'compliance_checklist', addText: 'เพิ่มรายการตรวจ', editText: 'แก้รายการตรวจ', nameOf: c => c.title, scoped: true,
+    defaults: () => ({ cat: cat || 'safety', criticality: 'normal', every: '12', nextCheck: today }),
+    formValue: c => ({ ...c, every: String(c.every || ''), status: c.status || 'na' }),
+    fields: [
+      { key: 'title', label: 'ต้องตรวจอะไร', required: true, wide: true }, { key: 'cat', label: 'หมวด', type: 'select', options: CATS, required: true }, { key: 'criticality', label: 'ความสำคัญ', type: 'select', options: CRIT, required: true },
+      { key: 'owner', label: 'ผู้รับผิดชอบ', suggest: getSalesStaff() }, { key: 'every', label: 'ตรวจซ้ำ', type: 'select', options: EVERY }, { key: 'nextCheck', label: 'ตรวจครั้งถัดไป', type: 'date' }, { key: 'notes', label: 'หมายเหตุ', type: 'textarea' },
+    ],
+    toSave: (row, c) => ({ ...row, every: Number(row.every) || 0, ...(c ? {} : { status: 'na', lastCheck: '' }) }),
   }
-
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const list = items.filter(c => {
-      if (catFilter !== 'all' && c.cat !== catFilter) return false
-      if (statusFilter !== 'all' && c.status !== statusFilter) return false
-      return true
-    })
-    const passed = items.filter(c => c.status === 'pass').length
-    const failed = items.filter(c => c.status === 'fail').length
-    const partial = items.filter(c => c.status === 'partial').length
-    const checked = items.filter(c => c.status && c.status !== 'na').length // คิดจากข้อที่ตรวจแล้วเท่านั้น
-    const score = checked ? Math.round((passed + partial * 0.5) / checked * 100) : 0
-
-    container.innerHTML = `
-      <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">✅ Compliance Check</div>
-            <div class="page-subtitle">ตรวจสอบการปฏิบัติตามกฎหมายและมาตรฐาน</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-primary" id="add-check-btn">+ เพิ่มรายการตรวจ</button>
-          </div>
-        </div>
-        </section>
-
-        <!-- Compliance Score -->
-        <div class="card" style="padding:20px;margin-bottom:16px;display:flex;align-items:center;gap:24px">
-          <div style="text-align:center;min-width:100px">
-            <div style="font-size:2.5rem;font-weight:900;color:${!checked?'var(--text-muted)':score>=80?'var(--success)':score>=60?'var(--warning)':'var(--danger)'}">${checked ? score + '%' : '-'}</div>
-            <div style="font-size:0.78rem;color:var(--text-muted)">${checked ? `ผ่านจากที่ตรวจ ${checked} ข้อ` : 'ยังไม่ได้ตรวจ'}</div>
-          </div>
-          <div style="flex:1">
-            <div style="background:var(--surface-2);border-radius:6px;height:14px;margin-bottom:8px">
-              <div style="width:${score}%;background:${score>=80?'var(--success)':score>=60?'var(--warning)':'var(--danger)'};height:14px;border-radius:6px;transition:width 0.5s"></div>
-            </div>
-            <div style="display:flex;gap:16px;font-size:0.8rem">
-              <span style="color:var(--success)">✅ ผ่าน ${passed} รายการ</span>
-              <span style="color:var(--warning)">⚠️ บางส่วน ${partial} รายการ</span>
-              <span style="color:var(--danger)">❌ ไม่ผ่าน ${failed} รายการ</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
-          ${kpi('📋 รายการทั้งหมด', items.length, 'primary')}
-          ${kpi('✅ ผ่าน', passed, 'success')}
-          ${kpi('⚠️ บางส่วน', partial, partial > 0 ? 'warning' : 'secondary')}
-          ${kpi('❌ ไม่ผ่าน', failed, failed > 0 ? 'danger' : 'secondary')}
-        </div>
-
-        <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
-          <button class="btn btn-xs ${catFilter==='all'?'btn-primary':'btn-secondary'} cf-btn" data-c="all">ทั้งหมด</button>
-          ${Object.entries(COMPLIANCE_CATS).map(([k,v]) => `<button class="btn btn-xs ${catFilter===k?'btn-'+v.color:'btn-secondary'} cf-btn" data-c="${k}">${v.icon} ${v.label}</button>`).join('')}
-          <div style="margin-left:auto;display:flex;gap:4px">
-            ${Object.entries(CHECK_STATUS).map(([k,v]) => `<button class="btn btn-xs ${statusFilter===k?'btn-'+v.color:'btn-secondary'} sf-btn" data-s="${k}">${v.icon} ${v.label}</button>`).join('')}
-          </div>
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:8px">
-          ${list.map(c => {
-            const cat = COMPLIANCE_CATS[c.cat]
-            const st = CHECK_STATUS[c.status]
-            const isOverdue = !!c.nextCheck && c.nextCheck < addDays(0)
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${st?.color ?? 'secondary'})">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-                <div style="display:flex;gap:12px;align-items:center;flex:1">
-                  <div style="font-size:1.2rem">${st?.icon ?? ''}</div>
-                  <div style="flex:1">
-                    <div style="font-weight:600;font-size:0.87rem">${escHtml(c.title)}</div>
-                    <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">
-                      ${cat?.icon ?? ''} ${cat?.label ?? '-'} · รับผิดชอบ: ${escHtml(c.owner)}
-                      · ตรวจถัดไป: <span style="color:${isOverdue?'var(--danger)':'inherit'}">${formatDate(c.nextCheck)}${isOverdue?' (เลยกำหนด!)':''}</span>
-                    </div>
-                    ${c.notes ? `<div style="font-size:0.75rem;color:var(--warning);margin-top:3px">⚠️ ${escHtml(c.notes)}</div>` : ''}
-                  </div>
-                </div>
-                <div style="display:flex;gap:6px;align-items:center">
-                  <span class="badge badge-${c.criticality==='critical'?'danger':c.criticality==='high'?'warning':'secondary'}" style="font-size:0.62rem">${CRIT[c.criticality] || escHtml(c.criticality)}</span>
-                  <button class="btn btn-xs btn-secondary update-btn" data-id="${c.id}">แก้ไข</button>
-                  <button class="btn btn-xs btn-ghost del-check-btn" data-id="${c.id}">🗑️</button>
-                </div>
-              </div>
-            </div>`
-          }).join('')}
-          ${!list.length ? `<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-title">ไม่มีรายการ</div>${!items.length ? '<div class="empty-desc">กดปุ่ม "➕ เพิ่มรายการตรวจ" ด้านบนเพื่อเริ่มรายการแรก</div>' : ''}</div>` : ''}
-        </div>
-      </div>
-    `
-
-    container.querySelectorAll('.cf-btn').forEach(b => b.addEventListener('click', () => { catFilter = b.dataset.c; renderPage() }))
-    container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
-    container.querySelectorAll('.update-btn').forEach(b => b.addEventListener('click', () => {
-      const c = items.find(x => x.id === b.dataset.id); if (c) openRecord(FORM, c, { reload: loadData })
-    }))
-    container.querySelectorAll('.del-check-btn').forEach(b => b.addEventListener('click', () => {
-      deleteCheck(items.find(x => x.id === b.dataset.id))
-    }))
-    document.getElementById('add-check-btn')?.addEventListener('click', openAddForm)
+  async function load() {
+    try { items = await listLive('compliance_checklist', companyScopeFilters(), 'nextCheck', 'asc', 500); err = false } catch { err = true }
+    if (container.__routerGen === myGen) render()
   }
-
-  async function deleteCheck(c) {
-    if (!c) return
-    const ok = await confirmDialog({ title: '🗑️ ลบรายการตรวจ', message: `ยืนยันลบ "${escHtml(c.title)}"? การลบนี้ไม่สามารถย้อนกลับได้`, confirmText: 'ลบถาวร', danger: true })
-    if (!ok) return
-    await softDelete('compliance_checklist', c.id)
-    showToast('🗑️ ลบรายการตรวจแล้ว', 'success')
-    await loadData()
+  async function result(c, status, btn) {
+    btn.disabled = true
+    const patch = checkPatch(c, status, today)
+    try { await updateDocData('compliance_checklist', c.id, patch) } catch { btn.disabled = false; return showToast('บันทึกไม่สำเร็จ', 'error') }
+    Object.assign(c, patch)
+    let sent = false
+    if (status === 'fail' && c.owner && c.owner !== '-') try { await createDoc('tasks', { title: `📌 แก้ข้อที่ไม่ผ่าน: ${c.title}`, desc: `จากการตรวจ${(CATS[c.cat] || '').replace(/^\S+ /, '')} ${formatDate(today)}`, priority: 'high', status: 'todo', dueDate: addDaysBangkok(3), assignedTo: c.owner, department: '', originDept: '', companyId: myEffectiveCompanyId() || null }); sent = true } catch { /* บอกในข้อความด้านล่าง */ }
+    render()
+    if (status === 'pass') showToast(patch.nextCheck ? `✅ ผ่าน ตรวจอีกครั้ง ${formatDate(patch.nextCheck)}` : '✅ ผ่านแล้ว ตั้งรอบตรวจซ้ำได้ที่ ✏️', 'success')
+    else showToast(sent ? `ส่งงานแก้ให้ ${c.owner} แล้ว ครบกำหนดใน 3 วัน` : 'บันทึกแล้ว ใส่ผู้รับผิดชอบเพื่อส่งงานแก้ให้ได้', sent ? 'success' : 'warning')
   }
-
-  function openAddForm() {
-    const { el, close } = openModal({
-      title: '➕ เพิ่มรายการตรวจ Compliance', size: 'md',
-      body: `<div style="display:flex;flex-direction:column;gap:10px">
-        <div class="input-group"><label class="input-label">ชื่อรายการ *</label><input class="input" id="ca-title"><span class="input-error" id="ca-title-e"></span></div>
-        <div class="grid-2">
-          <div class="input-group"><label class="input-label">หมวด</label>
-            <select class="input" id="ca-cat">${Object.entries(COMPLIANCE_CATS).map(([k,v]) => `<option value="${__escA(k)}">${v.icon} ${v.label}</option>`).join('')}</select>
-          </div>
-          <div class="input-group"><label class="input-label">ความสำคัญ</label>
-            <select class="input" id="ca-criticality">${Object.entries(CRIT).map(([k, v]) => `<option value="${k}" ${k === 'normal' ? 'selected' : ''}>${v}</option>`).join('')}</select>
-          </div>
-        </div>
-        <div class="grid-2">
-          <div class="input-group"><label class="input-label">ผู้รับผิดชอบ</label><input class="input" id="ca-owner"></div>
-          <div class="input-group"><label class="input-label">ตรวจถัดไป</label><input class="input" type="date" id="ca-next" value="${addDays(30)}"></div>
-        </div>
-      </div>`,
-      footer: `<button class="btn btn-secondary" id="cac">ยกเลิก</button><button class="btn btn-primary" id="cas">💾 บันทึก</button>`
-    })
-    el.querySelector('#cac').addEventListener('click', close)
-    el.querySelector('#cas').addEventListener('click', async () => {
-      const title = el.querySelector('#ca-title').value.trim()
-      if (!title) { el.querySelector('#ca-title-e').textContent = 'กรุณาระบุ'; return }
-      const btn = el.querySelector('#cas'); btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
-      try {
-        await createDoc('compliance_checklist', {
-          title, cat: el.querySelector('#ca-cat').value, criticality: el.querySelector('#ca-criticality').value,
-          owner: el.querySelector('#ca-owner').value.trim() || '-',
-          status: 'na', notes: '', nextCheck: el.querySelector('#ca-next').value, lastCheck: addDays(0),
-          companyId: myEffectiveCompanyId(),
-        })
-        showToast('✅ เพิ่มรายการตรวจแล้ว', 'success')
-        close(); await loadData()
-      } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
+  const card = (c, tone) => {
+    const late = c.nextCheck && c.nextCheck < today && tone !== 'success'
+    return `<div class="card" style="padding:14px 16px;--tone:var(--${tone})">
+      <div style="display:flex;justify-content:space-between;gap:10px;font-size:0.82rem;color:var(--text-muted)"><span>${CATS[c.cat] || ''}</span><span>${c.criticality && c.criticality !== 'normal' ? `<b style="color:var(--${c.criticality === 'critical' ? 'danger' : 'warning'})">${CRIT[c.criticality] || ''}</b>` : ''}</span></div>
+      <div style="font-weight:700;margin-top:4px;overflow-wrap:anywhere">${esc(c.title)}</div>
+      <div style="font-size:0.84rem;color:var(--text-muted);margin-top:3px">${[STATUS[c.status] || STATUS.na, c.owner && c.owner !== '-' ? esc(c.owner) : '', c.nextCheck ? `<span${late ? ' style="color:var(--danger);font-weight:700"' : ''}>${late ? 'เลยกำหนด' : 'ตรวจ'} ${formatDate(c.nextCheck)}</span>` : '', EVERY[c.every]].filter(Boolean).join(' · ')}</div>
+      ${c.notes ? `<div style="font-size:0.84rem;margin-top:5px;white-space:pre-line;overflow-wrap:anywhere">${esc(c.notes)}</div>` : ''}
+      <div style="display:flex;gap:7px;margin-top:10px">${tone === 'success' ? '' : `<button class="btn btn-sm btn-success cp-r" data-id="${c.id}" data-s="pass">✓ ${tone === 'danger' ? 'แก้แล้ว ผ่าน' : 'ผ่าน'}</button>${tone === 'danger' ? '' : `<button class="btn btn-sm btn-secondary cp-r" data-id="${c.id}" data-s="fail">✗ ไม่ผ่าน</button>`}`}<button class="btn btn-sm btn-ghost cp-e" data-id="${c.id}" aria-label="แก้ไข">✏️</button></div>
+    </div>`
   }
-
-  await loadData()
+  function render() {
+    const g = checkGroups(items.filter(c => !cat || c.cat === cat), today), all = checkGroups(items, today), used = Object.keys(CATS).filter(k => items.some(c => c.cat === k))
+    const sec = (t, l, tone) => l.length ? `<div style="font-weight:700;margin:16px 0 8px">${t} <span style="font-weight:400;color:var(--text-muted)">${l.length}</span></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px">${l.map(c => card(c, tone)).join('')}</div>` : ''
+    container.innerHTML = `<div class="page-content animate-slide fx-page">
+      <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">✅ การปฏิบัติตามกฎ</div><div class="page-subtitle">ถึงรอบแล้วกดผลได้เลย ข้อที่ไม่ผ่านส่งเป็นงานให้คนแก้</div></div><div class="page-actions"><button class="btn btn-primary" id="cp-n">+ เพิ่มรายการ</button></div></div></section>
+      <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">${kpi('❌ ต้องแก้', all.fix.length, all.fix.length ? 'danger' : 'secondary')}${kpi('⏰ ถึงรอบตรวจ', all.due.length, all.due.length ? 'warning' : 'secondary')}${kpi('✅ เรียบร้อย', all.ok.length, 'success')}</div>
+      ${used.length > 1 ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${['', ...used].map(k => `<button class="btn btn-sm ${cat === k ? 'btn-primary' : 'btn-secondary'} cp-c" data-k="${k}">${k ? CATS[k] : 'ทุกหมวด'}</button>`).join('')}</div>` : ''}
+      ${err ? '<div class="card" style="padding:14px;--tone:var(--danger)">โหลดข้อมูลไม่ได้ ลองเปิดหน้านี้ใหม่</div>' : ''}
+      ${sec('❌ ต้องแก้', g.fix, 'danger')}${sec('⏰ ถึงรอบตรวจ', g.due, 'warning')}${sec('✅ เรียบร้อย', g.ok, 'success')}
+      ${!err && !items.length ? '<div class="card empty-state" style="padding:34px"><div class="empty-icon">✅</div><div class="empty-title">ยังไม่มีรายการตรวจ</div><div class="empty-desc">เช่น ถังดับเพลิง ใบอนุญาต ป้ายราคา ตั้งรอบตรวจไว้แล้วระบบเตือนในปฏิทินงาน</div></div>' : ''}
+    </div>`
+    const at = (q, f) => container.querySelectorAll(q).forEach(b => b.addEventListener('click', () => f(items.find(c => c.id === b.dataset.id), b)))
+    at('#cp-n', () => openRecord(FORM, null, { rows: items, reload: load }))
+    at('.cp-c', (_, b) => { cat = b.dataset.k; render() })
+    at('.cp-e', c => openRecord(FORM, c, { rows: items, reload: load }))
+    at('.cp-r', (c, b) => result(c, b.dataset.s, b))
+  }
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  await load()
 }
-
