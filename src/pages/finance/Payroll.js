@@ -1,4 +1,5 @@
 import { navigate } from '../../core/router.js'
+import { payId } from '../../utils/commissionPay.js'
 import { monthlyWithholding, withholdingWithBonus } from '../../utils/withholdingTax.js'
 import { payrollVariance, varianceWhy, bankFlags, bankTail } from '../../utils/payrollVariance.js'
 import { ssoEmployee, ssoMax } from '../../utils/socialSecurity.js'
@@ -126,7 +127,9 @@ export default async function PayrollPage(container) {
         const commBySales = {}
         // (v1.0.3005) ใบจองมักลงชื่อเล่น/ชื่อต้นของเซลส์ ไม่ใช่ชื่อเต็มในทะเบียนพนักงาน — เดิมคอมฯ คนนั้นเป็น 0 ในเงินเดือน
         const nkey = x => String(x || '').replace(/\s+/g, '').toLowerCase()
-        comms.filter(c => c.month === month).forEach(c => { const k = nkey(c.salesName); if (k) commBySales[k] = (commBySales[k] || 0) + (c.com70Total || 0) + (c.comFinanceTotal || 0) })
+        // (v1.0.3347) ค่าคอมที่บันทึกจ่ายในหน้าค่าคอมแล้ว ไม่ใส่ในเงินเดือนซ้ำ
+        const paidComm = new Set((await listDocs('commissions', [], 'month', 'desc', 3000).catch(miss('ค่าคอมที่จ่ายแล้ว'))).filter(d => d.status === 'paid' && !d.deleted).map(d => d.id))
+        comms.filter(c => c.month === month && !paidComm.has(payId(c))).forEach(c => { const k = nkey(c.salesName); if (k) commBySales[k] = (commBySales[k] || 0) + (c.com70Total || 0) + (c.comFinanceTotal || 0) })
         const firstCount = {}
         staffDocs.filter(s => !s.deleted).forEach(s => { const f = nkey(s.firstName); if (f) firstCount[f] = (firstCount[f] || 0) + 1 })
         const commOf = s => {

@@ -1,5 +1,6 @@
 // เอกสารสลิปเงินเดือน / สลิปค่าคอมมิชชั่น — พิมพ์ผ่าน print.js
 import { printDocument, docHeader, docFooter, money, bahtText, esc } from './print.js'
+import { formatDate } from './format.js'
 
 const PERIOD_CSS = '.slip-net{font-size:18px;font-weight:800}.col2{display:flex;gap:18px}.col2>div{flex:1}'
 
@@ -95,7 +96,8 @@ export function printCommissionSlip(c) {
       '<tr class="total-row"><td colspan="3">รวมค่าคอมมิชชั่นสุทธิ</td><td class="num">' + money(total) + ' บาท</td></tr>' +
     '</tbody></table>' +
     '<div class="baht-text">จำนวนเงิน (ตัวอักษร): ' + esc(bahtText(total)) + '</div>' +
-    (c.paidAt ? '<div style="font-size:12px;color:#475569;margin-top:6px">วันที่จ่าย: ' + esc(c.paidAt) + '</div>' : '') +
+    (c.cars?.length ? '<div style="font-size:12px;color:#475569;margin-top:6px">รถที่นับในเดือนนี้: ' + c.cars.map((x, i) => (i + 1) + '. ' + esc(x)).join(' &nbsp; ') + '</div>' : '') +
+    (c.paidAt ? '<div style="font-size:12px;color:#475569;margin-top:6px">วันที่จ่าย: ' + esc(formatDate(c.paidAt)) + '</div>' : '') +
     '<div class="sign-row">' +
       '<div class="sign-box"><div class="sign-line"></div><div class="sign-cap">ผู้รับเงิน</div><div class="sign-cap">(' + esc(c.salesName || '') + ')</div></div>' +
       '<div class="sign-box"><div class="sign-line"></div><div class="sign-cap">ผู้อนุมัติจ่าย</div><div class="sign-cap">(..............................)</div></div>' +
