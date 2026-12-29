@@ -1,3 +1,4 @@
+import { billField, bindBillField, takeBill, billTag, bindBills } from '../../utils/billPhoto.js'
 import { deciderLine, okToDecide, canDecideFor } from '../../utils/ownRequest.js'
 import { deletedToast } from '../../utils/undoDelete.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
@@ -131,6 +132,7 @@ export default async function ExpenseClaimsPage(container) {
       showToast(n === scanned.length ? `✅ ย้าย ${n} ใบแล้ว` : `ย้ายได้ ${n} จาก ${scanned.length} ใบ`, n === scanned.length ? 'success' : 'error')
       await loadData()
     })
+    bindBills(container, 'expense_claims', () => spend, loadData)
     document.getElementById('new-claim-btn')?.addEventListener('click', () => openClaimForm())
     document.getElementById('ex-export')?.addEventListener('click', () => exportToExcel(filtered.map(c => ({ วันที่:c.date, พนักงาน:c.staffName, หมวด:CLAIM_CATS[c.cat]?.label || c.cat || '', รายละเอียด:c.desc, จำนวน:c.amount, สถานะ:CLAIM_STATUS[c.status]?.label || c.status || '' })), 'ExpenseClaims'))
     document.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
@@ -205,7 +207,7 @@ export default async function ExpenseClaimsPage(container) {
                 <td><span class="badge badge-${cat.color}" style="font-size:0.67rem">${cat.label}</span></td>
                 <td style="font-size:0.82rem">${escHtml(c.desc)}${c.rejectReason?`<br><span style="color:var(--danger);font-size:0.72rem">${escHtml(c.rejectReason)}</span>`:''}${['pending', 'approved'].includes(c.status) ? doubleBadge(item(c), spend) : ''}</td>
                 <td class="text-right" style="font-weight:700" data-l="จำนวน">${formatCurrency(c.amount)}</td>
-                <td style="text-align:center"${c.receipt ? ' data-l="ใบเสร็จ"' : ''}>${c.receipt?'✅':'<span class="tbl-empty"></span>'}</td>
+                <td style="text-align:center" data-l="ใบเสร็จ">${billTag(c, APPROVER_ROLES.includes(getState('role') || getState('user')?.role || '')) || (c.receipt ? '✅' : '—')}${c.receipt && !c.billUrl ? '<div style="font-size:0.7rem;color:var(--text-muted)">บอกว่ามีใบเสร็จ</div>' : ''}</td>
                 <td><span class="badge badge-${st.color}">${st.label}</span>${deciderLine(c)}${c.status === 'paid' && c.payrollMonth ? `<div style="font-size:0.66rem;color:var(--text-muted)">คืนพร้อมเงินเดือน ${escHtml(c.payrollMonth.slice(5, 7) + '/' + (+c.payrollMonth.slice(0, 4) + 543))}</div>` : c.status === 'approved' ? '<div style="font-size:0.66rem;color:var(--text-muted)">ยังไม่จ่าย = คืนพร้อมเงินเดือนรอบถัดไป</div>' : ''}</td>
                 <td>
                   <div style="display:flex;gap:4px">
@@ -269,9 +271,11 @@ export default async function ExpenseClaimsPage(container) {
             <select class="input" id="ex-receipt"><option value="1">มีใบเสร็จ ✅</option><option value="0">ไม่มีใบเสร็จ</option></select>
           </div>
         </div>
+        ${billField('ex-bill')}
       </div>`,
       footer: `<button class="btn btn-secondary" id="ex-c">ยกเลิก</button><button class="btn btn-primary" id="ex-s">📩 ยื่นเบิก</button>`
     })
+    bindBillField(el, 'ex-bill', () => { el.querySelector('#ex-receipt').value = '1' })
     el.querySelector('#ex-c').addEventListener('click', close)
     el.querySelector('#ex-s').addEventListener('click', async (e) => {
       const staffName = el.querySelector('#ex-name').value.trim()
@@ -283,13 +287,15 @@ export default async function ExpenseClaimsPage(container) {
       btn.disabled = true
       const date = el.querySelector('#ex-date').value, cat = el.querySelector('#ex-cat').value
       if (!await okToSpend({ id: '', col: 'expense_claims', date, who: staffName, text: desc, amt: amount, cat }, { all: spend, action: 'ยื่น' })) { btn.disabled = false; return }
+      const bill = await takeBill(el, 'ex-bill', spend)
+      if (!bill) { btn.disabled = false; return }
       try {
         const newId = await createDoc('expense_claims', {
           staffName, dept: 'other',
           cat: el.querySelector('#ex-cat').value,
           desc, amount, date: el.querySelector('#ex-date').value,
           status: 'pending', approvedBy: null, paidDate: null, createdByUid: getState('user')?.uid || '',
-          receipt: el.querySelector('#ex-receipt').value === '1',
+          receipt: el.querySelector('#ex-receipt').value === '1', ...bill,
           companyId: myEffectiveCompanyId(),
         })
         notifyTeam({ ...requestNotice({ type: 'finance', roles: ['finance', 'hr', 'manager'], what: `เบิกค่าใช้จ่าย ${formatCurrency(amount)}`, staff: staffName, link: '/hr/expense', detail: desc }), apprRef: newId ? 'expense_claims/' + newId : '' }).catch(() => {})

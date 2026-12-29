@@ -14,7 +14,7 @@ const SAME_CAT = { travel: 'transport', meal: 'meals', utilities: 'utility', oth
 /** รายจ่ายทุกที่ในรูปแบบเดียวกัน (รวมที่ยังรออนุมัติ) */
 export function spendItems({ claims = [], petty = [], approvals = [], manual = [] } = {}) {
   const out = []
-  const add = (from, col, r, date, who, text) => { if (!dead(r) && n(r.amount) > 0 && date) out.push({ id: r.id, col, from, date, who: String(who || '').replace(/^—$/, '').trim(), text: String(text || '').trim(), amt: n(r.amount), cat: SAME_CAT[r.cat] || r.cat || '' }) }
+  const add = (from, col, r, date, who, text) => { if (!dead(r) && n(r.amount) > 0 && date) out.push({ id: r.id, col, from, date, who: String(who || '').replace(/^—$/, '').trim(), text: String(text || '').trim(), amt: n(r.amount), cat: SAME_CAT[r.cat] || r.cat || '', ...(r.status ? { status: r.status } : {}), ...(r.billHash ? { bill: r.billHash } : {}), ...(r.billUrl ? { url: r.billUrl } : {}) }) }
   for (const r of claims) add('ใบเบิก', 'expense_claims', r, String(r.date || '').slice(0, 10), r.staffName, r.desc)
   for (const r of petty) if (r.type === 'out') add('เงินสดย่อย', 'petty_cash', r, ymdBangkok(r.time), r.by, r.desc)
   for (const r of approvals) add('อนุมัติค่าใช้จ่าย', 'expense_approvals', r, ymdBangkok(r.submitDate || r.createdAt), r.submittedBy, r.title)

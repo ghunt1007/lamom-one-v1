@@ -2136,7 +2136,11 @@ ${r.rivalAuto && !it.saved ? `<div class="dr-warn" style="margin-bottom:6px">�
     try {
       const old = receiptClaimDup(claim, await listLive('expense_claims', companyScopeFilters(), 'date', 'desc', 300).catch(() => []))
       if (old && !await confirmDialog({ title: '🧾 เคยเบิกยอดนี้แล้ว?', message: `มีใบเบิก ${claim.amount.toLocaleString('en-US')} บาท วันที่ ${formatDate(claim.date)} ของคุณอยู่แล้ว (${old.desc || ''}) — ส่งเบิกอีกใบไหม?`, confirmText: 'ส่งเบิกอีกใบ' })) return
-      const id = await createDoc('expense_claims', { ...claim, companyId: myEffectiveCompanyId() ?? null })
+      // (v1.0.3379) เก็บรูปใบเสร็จไปกับใบเบิก คนอนุมัติเปิดดูได้ · เก็บไม่ได้ก็ยังส่งเบิกได้
+      const f = it.file || it.files?.[0], P = f && await import('../../utils/billPhoto.js'), chk = f ? await P.checkBill(f, it.part ? [] : await import('../../utils/moneyGuard.js').then(m => m.loadSpend()).catch(() => [])) : {}
+      if (!chk) return
+      const bill = f && /^image\/|pdf/.test(f.type) ? await P.saveBill(f, chk.hash).catch(() => ({})) : {}
+      const id = await createDoc('expense_claims', { ...claim, ...bill, companyId: myEffectiveCompanyId() ?? null })
       it.claim = id
       notifyTeam({ ...requestNotice({ type: 'finance', roles: ['finance', 'hr', 'manager'], what: `เบิกค่าใช้จ่าย ${claim.amount.toLocaleString('en-US')} บาท`, staff: claim.staffName, link: '/hr/expense', detail: claim.desc }), apprRef: id ? 'expense_claims/' + id : '' }).catch(() => {})
       if (it.histId) updateDocData(COL, it.histId, { claimId: id }).catch(() => {})
