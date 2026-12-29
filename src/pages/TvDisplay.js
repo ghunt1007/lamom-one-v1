@@ -190,13 +190,13 @@ export default async function TvDisplayPage(container) {
       <div class="tvd-kpi" style="--tvd-c:#fbbf24;--tvd-c-glow:rgba(251,191,36,0.5)">
         <div class="tvd-kpi-label">💰 ยอดขายสะสมเดือนนี้</div>
         <div class="tvd-kpi-value" id="tvd-k-revenue" style="font-size:clamp(1.8rem,4.6vw,4.6rem)">฿0</div>
-        <div class="tvd-kpi-sub" id="tvd-k-revenue-sub">Month-to-date revenue</div>
+        <div class="tvd-kpi-sub" id="tvd-k-revenue-sub">รวมตั้งแต่ต้นเดือน</div>
       </div>
     </div>
 
     <div id="tvd-mid">
       <div class="tvd-panel">
-        <div class="tvd-panel-title">🏆 Sales Leaderboard เดือนนี้</div>
+        <div class="tvd-panel-title">🏆 อันดับเซลส์เดือนนี้</div>
         <div id="tvd-board"><div class="tvd-empty">กำลังโหลด...</div></div>
       </div>
       <div class="tvd-panel">

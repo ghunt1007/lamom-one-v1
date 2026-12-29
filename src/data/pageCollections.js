@@ -351,6 +351,8 @@ export const PAGE_COLLECTIONS = {
  ],
  "/comms": [
   "comm_messages",
+  "notifications",
+  "staff",
   "users"
  ],
  "/migration": [
