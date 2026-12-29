@@ -5,6 +5,7 @@ import { vatRows, vatChecks } from './taxFigures.js'
 import { buildWhtFiling } from './whtFiling.js'
 import { spendItems, doublesIn, missingRegular } from './moneyReview.js'
 import { monFull } from './monthShort.js'
+import { depreciationOf } from './bookValue.js'
 
 const n = v => Number(v) || 0
 const dmy = d => { const s = String(d || '').slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s.slice(8)}/${s.slice(5, 7)}/${+s.slice(0, 4) + 543}` : '' }
@@ -12,9 +13,10 @@ const clean = s => String(s || '').replace(/^[^\u0E00-\u0E7Fa-zA-Z0-9]+/, '')
 const withTotal = (rows, nameKey, sums) => rows.length ? [...rows, { ...Object.fromEntries(Object.keys(rows[0]).map(k => [k, ''])), [nameKey]: 'รวม', ...Object.fromEntries(sums.map(k => [k, rows.reduce((a, r) => a + n(r[k]), 0)])) }] : []
 
 /** raw = ผลจาก loadMoney ทุกชุด · → { sheets: [{ name, data }], todo: ['...'] } */
-export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank = [], items = [], missing = [], labels = {} } = {}) {
+export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank = [], items = [], missing = [], labels = {}, assets = [] } = {}) {
   const inMonth = d => String(d || '').startsWith(ym), p = profitOf(raw, ym), mine = items.filter(i => i && !i.deleted && i.period === ym)
   const extra = mine.reduce((a, i) => a + n(i.amount), 0), net = p.net == null ? null : p.net + extra
+  const dep = depreciationOf(assets, ym), depSum = dep.reduce((a, x) => a + x.amt, 0)
   const vr = vatRows((raw.sales || []).filter(s => s.delivered), pos), vat = l => l.filter(r => inMonth(r.date)).sort((a, b) => a.date.localeCompare(b.date))
   const vatSheet = (l, who) => withTotal(vat(l).map((r, i) => ({ 'ลำดับ': i + 1, 'วันที่': dmy(r.date), 'อ้างอิง': r.id, [who]: r.who, 'รายการ': r.category, 'มูลค่าก่อนภาษี': r.amount, 'ภาษีมูลค่าเพิ่ม': r.vat })), who, ['มูลค่าก่อนภาษี', 'ภาษีมูลค่าเพิ่ม'])
   const out = vatSheet(vr.out, 'ชื่อผู้ซื้อ'), inp = vatSheet(vr.inp, 'ชื่อผู้ขาย')
@@ -40,13 +42,15 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
       row(`ข้อมูลเดือน${monFull(ym)}`), row(`ขายรถ ${p.cars} คัน`, p.revenue, 'ราคารวมภาษีมูลค่าเพิ่ม นับเมื่อส่งมอบ'),
       row('ต้นทุนรถ', p.blind ? '' : p.cogs, p.gap ? `ยังไม่ใส่ต้นทุนจริง ${p.gap} คัน${p.blind ? '' : ' ใช้ค่าประมาณไว้ก่อน'}` : ''),
       row('รายได้อื่น', p.other), ...p.opexBy.map(([k, v]) => row(clean(k), v)), row('เงินเดือนและประกันสังคมส่วนบริษัท', p.wages, 'เฉพาะที่กดจ่ายแล้ว'),
-      ...mine.map(i => row(i.name, n(i.amount), 'กรอกเองในหน้าปิดงบ')), row('กำไรสุทธิโดยประมาณ', net ?? '', net == null ? 'ยังบอกไม่ได้เพราะยังไม่ใส่ต้นทุนรถ' : 'ยังไม่รวมงานซ่อมและค่าเสื่อม'),
+      ...mine.map(i => row(i.name, n(i.amount), 'กรอกเองในหน้าปิดงบ')), row('กำไรสุทธิโดยประมาณ', net ?? '', net == null ? 'ยังบอกไม่ได้เพราะยังไม่ใส่ต้นทุนรถ' : depSum ? 'ก่อนหักค่าเสื่อม ยังไม่รวมงานซ่อม' : 'ยังไม่รวมงานซ่อมและค่าเสื่อม'),
+      ...(depSum ? [row('ค่าเสื่อมของเดือน', depSum, `คิดจากสินทรัพย์ ${dep.length} รายการในหน้าสินทรัพย์`), ...(net == null ? [] : [row('กำไรหลังหักค่าเสื่อม', net - depSum)])] : []),
       row(''), row(todo.length ? 'เรื่องที่ยังขาดหรือควรตรวจ' : 'ไม่พบเรื่องที่ขาด'), ...todo.map(t => row(t)), row(''), row('ตัวเลขจากโปรแกรม ให้เทียบกับเอกสารจริงก่อนยื่น'),
     ] },
     { name: 'เงินเข้าออก', data: money.map(r => ({ 'วันที่': dmy(r.date), 'หมวด': clean(labels[r.cat] || r.cat), 'รายการ': r.desc || '', 'เข้า': r.type === 'income' ? r.amount : '', 'ออก': r.type === 'expense' ? r.amount : '', 'มาจาก': r.from, 'หมายเหตุ': r.est ? 'ต้นทุนประมาณ' : '' })) },
     { name: 'ภาษีขาย', data: out }, { name: 'ภาษีซื้อ', data: inp },
     { name: 'เงินเดือน', data: withTotal(paid.map(r => ({ 'ชื่อ': r.staffName || '', 'เงินเดือน': n(r.base), 'โอที': n(r.ot), 'คอม โบนัส เบี้ย': r.commission != null ? n(r.commission) + n(r.bonus) : n(r.allowance), 'หักวันลา': n(r.deductions), 'ภาษีหักไว้': n(r.commission != null ? r.tax : r.deduction), 'ประกันสังคมพนักงาน': n(r.sso ?? r.ssf) })), 'ชื่อ', ['เงินเดือน', 'โอที', 'คอม โบนัส เบี้ย', 'หักวันลา', 'ภาษีหักไว้', 'ประกันสังคมพนักงาน']) },
     { name: 'ภ.ง.ด.3', data: wht.pnd3 }, { name: 'ภ.ง.ด.53', data: wht.pnd53 },
+    { name: 'ค่าเสื่อม', data: withTotal(dep.map(({ a, amt, left }) => ({ 'สินทรัพย์': a.name || '', 'วันที่ซื้อ': dmy(a.purchaseDate), 'อายุใช้งาน (ปี)': n(a.usefulLife), 'ราคาทุน': n(a.cost), 'ค่าเสื่อมเดือนนี้': amt, 'มูลค่าคงเหลือสิ้นเดือน': left, 'หมายเหตุ': a.cat === 'vehicle' && n(a.cost) > 1e6 ? 'รถยนต์นั่งหักทางภาษีได้จากทุนไม่เกิน 1 ล้านบาท ให้นักบัญชีตรวจ' : '' })), 'สินทรัพย์', ['ราคาทุน', 'ค่าเสื่อมเดือนนี้', 'มูลค่าคงเหลือสิ้นเดือน']) },
     { name: 'ไม่มีใบเสร็จ', data: noReceipt.map(c => ({ 'วันที่': dmy(c.date), 'จาก': c.from, 'ผู้เบิก': c.who || '', 'รายการ': c.desc || '', 'บาท': n(c.amount) })) },
     { name: 'ธนาคารยังไม่จับคู่', data: open.map(t => ({ 'วันที่': dmy(t.date), 'รายการ': t.desc || '', 'บาท': n(t.amount) })) },
   ]

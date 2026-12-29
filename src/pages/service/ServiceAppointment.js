@@ -10,6 +10,7 @@ import { kpi } from '../../utils/kpiCard.js'
 import { callLink } from '../../utils/callLink.js'
 import { serviceApptText, addDaysYmd } from '../../utils/apptConfirmText.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
+import { JOB_HOURS, hoursOf, endTime, slotCheck, nextFree, techLoad } from '../../utils/serviceSlots.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 
 const APPT_STATUS = {
@@ -118,6 +119,7 @@ export default async function ServiceAppointmentPage(container) {
           </div>
         </div>
 
+        ${viewMode === 'day' && techLoad(appts, viewDate).length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;font-size:0.8rem">${techLoad(appts, viewDate).map(x => `<span class="badge badge-${x.tech ? 'secondary' : 'warning'}">${x.tech ? `🔧 ${escHtml(x.tech)}` : 'ยังไม่มอบหมาย'} ${x.jobs} งาน ${x.hours} ชม.</span>`).join('')}</div>` : ''}
         <!-- Appointment cards / table -->
         ${filtered.length ? `
           <div style="display:flex;flex-direction:column;gap:10px">
@@ -166,21 +168,19 @@ export default async function ServiceAppointmentPage(container) {
         <!-- Time block -->
         <div style="min-width:54px;text-align:center;flex-shrink:0">
           <div style="font-size:1.2rem;font-weight:800;color:var(--primary)">${escHtml(a.time)}</div>
+          <div style="font-size:0.68rem;color:var(--text-muted)">ถึง ${endTime(a)}</div>
           ${viewMode !== 'day' ? `<div style="font-size:0.68rem;color:var(--text-muted)">${formatDate(a.date)}</div>` : ''}
         </div>
         <!-- Info -->
-        <div style="flex:1;min-width:0">
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:3px">
+        <div style="flex:1 1 170px;min-width:0">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-bottom:3px">
             <span style="font-weight:700;font-size:0.9rem">${escHtml(a.custName)}</span>
             <span class="badge badge-${st.color}" style="font-size:0.65rem">${st.label}</span>
             ${isToday ? '<span class="badge badge-accent" style="font-size:0.65rem">วันนี้</span>' : ''}
           </div>
-          <div style="font-size:0.8rem;color:var(--text-muted)">${escHtml(a.model)} · ${escHtml(a.plate)} · ${escHtml(a.type)}</div>
+          <div style="font-size:0.8rem;color:var(--text-muted)">${[a.model, a.plate, a.type].filter(Boolean).map(escHtml).join(' · ')}</div>
+          <div style="font-size:0.75rem;color:var(--text-muted)">🔧 ${escHtml(a.tech || 'ยังไม่ได้มอบหมาย')}</div>
           ${a.note ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px">📝 ${escHtml(a.note)}</div>` : ''}
-        </div>
-        <!-- Tech -->
-        <div style="text-align:center;flex-shrink:0;font-size:0.78rem;color:var(--text-muted)">
-          🔧 ${escHtml(a.tech || 'ยังไม่ได้มอบหมาย')}
         </div>
         <!-- Quick status -->
         <div style="display:flex;gap:4px;flex-shrink:0" onclick="event.stopPropagation()">
@@ -215,16 +215,31 @@ export default async function ServiceAppointmentPage(container) {
           <div class="input-group"><label class="input-label">วันที่นัด *</label><input class="input" type="date" id="ap-date" value="${escHtml(appt?.date||today)}"></div>
           <div class="input-group"><label class="input-label">เวลา *</label><input class="input" type="time" id="ap-time" value="${escHtml(appt?.time||'09:00')}"></div>
         </div>
+        <div class="input-group"><label class="input-label">ใช้เวลาประมาณ</label>
+          <select class="input" id="ap-hours">${JOB_HOURS.map(([h, l]) => `<option value="${h}" ${hoursOf(appt) === h ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        </div>
         <div class="grid-2">
           <div class="input-group"><label class="input-label">ช่างผู้รับผิดชอบ</label>
             <select class="input" id="ap-tech"><option value="">-- ยังไม่ระบุ --</option>${keepOpt(appt?.tech, TECHS)}${TECHS.map(t=>`<option value="${escHtml(t)}" ${appt?.tech===t?'selected':''}>${escHtml(t)}</option>`).join('')}</select>
           </div>
           <div class="input-group"><label class="input-label">เลขไมล์ (km)</label><input class="input" type="number" id="ap-km" value="${escHtml(appt?.km||'')}"></div>
         </div>
+        <div id="ap-slot" role="status" style="font-size:0.82rem"></div>
         <div class="input-group"><label class="input-label">หมายเหตุ</label><textarea class="input" id="ap-note" rows="2">${escHtml(appt?.note||'')}</textarea></div>
       </div>`,
       footer: `<button class="btn btn-secondary" id="ap-c">ยกเลิก</button><button class="btn btn-primary" id="ap-s">💾 บันทึก</button>`
     })
+    const val = id => el.querySelector(id).value
+    const want = () => ({ id: appt?.id, date: val('#ap-date'), time: val('#ap-time'), hours: +val('#ap-hours'), tech: val('#ap-tech') })
+    const showSlot = () => {
+      const w = want(), { clash, full, peak } = slotCheck(appts, w, TECHS.length), box = el.querySelector('#ap-slot')
+      if (!clash && !full) { box.innerHTML = TECHS.length && w.time ? `<span style="color:var(--success)">✓ ช่างว่าง ${TECHS.length - peak} จาก ${TECHS.length} คน งานเสร็จราว ${endTime(w)} น.</span>` : ''; return }
+      const free = nextFree(appts, w, TECHS.length)
+      box.innerHTML = `<span style="color:var(--warning)">⚠️ ${clash ? `ช่างติดงานของ ${escHtml(clash.custName)} ถึง ${endTime(clash)} น.` : `ช่างติดงานครบ ${TECHS.length} คน`}</span> ${free ? `<button type="button" class="btn btn-sm btn-secondary" id="ap-free">ใช้เวลา ${free} น. แทน</button>` : 'วันนี้ไม่มีช่วงว่างก่อน 17:00 น. แล้ว'}`
+      box.querySelector('#ap-free')?.addEventListener('click', () => { el.querySelector('#ap-time').value = free; showSlot() })
+    }
+    ;['#ap-date', '#ap-time', '#ap-hours', '#ap-tech'].forEach(q => el.querySelector(q).addEventListener('change', showSlot))
+    showSlot()
     el.querySelector('#ap-c').addEventListener('click', close)
     el.querySelector('#ap-s').addEventListener('click', async (e) => {
       const custName = el.querySelector('#ap-cust').value.trim()
@@ -232,18 +247,11 @@ export default async function ServiceAppointmentPage(container) {
       const time = el.querySelector('#ap-time').value
       if (!custName || !date || !time) return showToast('❗ กรุณากรอกข้อมูลที่จำเป็น', 'warning')
       const tech = el.querySelector('#ap-tech').value
-      // (v1.0.526) เดิมหน้านี้ไม่เช็ค capacity เลย — จองช่างคนเดิมเวลาเดียวกันซ้ำได้ไม่จำกัด และจองเกินจำนวน
-      // ช่างทั้งหมดในช่วงเวลาเดียวกันได้แบบเงียบๆ (จองสล็อต 9 คนตอน 9 โมงทั้งที่มีช่างแค่ 4 คนก็ยังสำเร็จ) —
-      // เพิ่มเช็ค 2 ชั้น: (1) ช่างคนเดียวกันชนเวลาเดียวกันไม่ได้ (2) รวมทุกช่างในช่วงเวลานั้นห้ามเกินจำนวนช่างที่มี
-      const activeAtSlot = appts.filter(a => a.id !== appt?.id && a.date === date && a.time === time && !['cancelled','noshow'].includes(a.status))
-      if (tech) {
-        const techConflict = activeAtSlot.find(a => a.tech === tech)
-        if (techConflict) { showToast(`❗ ช่าง${tech} มีนัดของ ${techConflict.custName} ชนเวลา ${time} อยู่แล้ว`, 'error'); return }
-      }
-      // (v1.0.538) TECHS ตอนนี้ดึงจากพนักงานจริง (แผนกบริการ) แทนรายชื่อปลอมเดิม — ถ้ายังไม่มีการตั้งพนักงาน
-      // แผนกบริการไว้เลย (TECHS.length===0) ต้องไม่บล็อกการจองทั้งหมด (0>=0 จะเป็น true เสมอ) ข้ามเช็คนี้ไป
-      if (TECHS.length && activeAtSlot.length >= TECHS.length) { showToast(`❗ ช่วงเวลา ${time} เต็มแล้ว (ช่างว่างหมด ${TECHS.length}/${TECHS.length} คน) กรุณาเลือกเวลาอื่น`, 'error'); return }
-      const data = { custName, date, time, phone: el.querySelector('#ap-phone').value, model: el.querySelector('#ap-model').value, plate: el.querySelector('#ap-plate').value, type: el.querySelector('#ap-type').value, tech, km: +el.querySelector('#ap-km').value||0, note: el.querySelector('#ap-note').value }
+      // (v1.0.538) ยังไม่มีช่างในแผนกบริการเลย = ไม่เช็กจำนวนช่าง (v1.0.3333) เช็กตามเวลาที่งานใช้จริง
+      const { clash, full } = slotCheck(appts, want(), TECHS.length)
+      if (clash) { showToast(`❗ ช่าง${tech} ทำงานของ ${clash.custName} อยู่ ${clash.time} ถึง ${endTime(clash)} น.`, 'error'); return }
+      if (full) { showToast(`❗ เวลา ${time} ช่างติดงานครบ ${TECHS.length} คนแล้ว กรุณาเลือกเวลาอื่น`, 'error'); return }
+      const data = { custName, date, time, phone: el.querySelector('#ap-phone').value, model: el.querySelector('#ap-model').value, plate: el.querySelector('#ap-plate').value, type: el.querySelector('#ap-type').value, tech, hours: +el.querySelector('#ap-hours').value || 1, km: +el.querySelector('#ap-km').value||0, note: el.querySelector('#ap-note').value }
       // เดิมปุ่มนี้ไม่ disable ระหว่างรอบันทึก กดซ้ำเร็วๆตอนสร้างนัดใหม่จะสร้างนัดหมายซ้ำ 2 รายการ
       const btn = e.currentTarget
       btn.disabled = true
