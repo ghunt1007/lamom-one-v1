@@ -202,7 +202,7 @@ export function isShortCellText(t) {
   return s.length > 0 && s.length <= SHORT_CELL_MAX
 }
 function keepShortCellsOnOneLine(ths, rows) {
-  ths.forEach(th => { if (isShortCellText(th.textContent)) th.style.whiteSpace = 'nowrap' })
+  ths.forEach(th => { if (!th.style.whiteSpace && isShortCellText(th.textContent)) th.style.whiteSpace = 'nowrap' })
   rows.forEach(tr => [...tr.children].forEach(td => {
     if (td.style.whiteSpace) return
     // ช่องที่มีหลายบรรทัด (ชื่อ + ตำแหน่ง ฯลฯ) — แต่ละบรรทัดสั้นๆ ไม่หักกลางคำ แต่ยังขึ้นบรรทัดใหม่ระหว่างบรรทัดได้
