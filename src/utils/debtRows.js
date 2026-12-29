@@ -1,10 +1,11 @@
 // (v1.0.3283) ลูกหนี้ที่เดียว: เดิมมี 2 หน้า 2 ชุดข้อมูล (debts กับ debt_settlements) หน้าหนึ่งบอกไม่มีหนี้ อีกหน้ามี
 // สถานะคิดจากวันครบกำหนดทุกครั้ง — เดิมบันทึก "ยังไม่ครบกำหนด" ตอนสร้างแล้วไม่เคยเปลี่ยน หนี้ค้าง 60+ วันจึงขึ้น 0 เสมอ
 // ไฟล์ล้วน ใช้ใน worker ได้
+import { formatDate } from './format.js'
 const iso = s => /^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? String(s).slice(0, 10) : ''
 const day = s => Date.parse(s + 'T00:00:00Z') / 864e5
 const num = v => Number(v) || 0
-const dmy = s => s.split('-').reverse().join('/')
+const dmy = formatDate
 
 export const DEBT_STATUS = {
   overdue90: { label: 'ค้างเกิน 60 วัน', color: 'danger', icon: '🚨' },

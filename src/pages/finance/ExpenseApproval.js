@@ -2,6 +2,7 @@
  * Expense Approval — อนุมัติค่าใช้จ่าย
  * Route: /finance/expenses
  */
+import { okToDecide, TOP_ROLES } from '../../utils/ownRequest.js'
 import { formatCurrency, formatDate, timeAgo, isMonthBangkok, ymdBangkok, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, on } from '../../core/store.js'
@@ -55,7 +56,7 @@ const EXP_FORM = {
 export default async function ExpenseApprovalPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
-  const myRole = getState('role') || getState('user')?.role || 'staff'
+  const myRole = getState('role') || getState('user')?.role || 'staff', isTop = TOP_ROLES.includes(myRole)
   const canApprove = EXP_APPROVE_ROLES.includes(myRole)
   const currentUserName = myName()
   let expenses = []
@@ -146,7 +147,7 @@ export default async function ExpenseApprovalPage(container) {
                   <span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span>
                 </div>
               </div>
-              ${e.status === 'pending' ? (canApprove && e.submittedBy !== currentUserName ? `
+              ${e.status === 'pending' ? (canApprove && (isTop || e.submittedBy !== currentUserName) ? `
                 <div style="display:flex;gap:6px;margin-top:10px">
                   <button class="btn btn-xs btn-success approve-btn" data-id="${e.id}" style="flex:1">✓ อนุมัติ</button>
                   <button class="btn btn-xs btn-danger reject-btn" data-id="${e.id}" style="flex:1">✗ ปฏิเสธ</button>
@@ -173,8 +174,8 @@ export default async function ExpenseApprovalPage(container) {
     container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', async () => {
       const e = expenses.find(x => x.id === b.dataset.id)
       if (!e) return
-      if (!canApprove || e.submittedBy === currentUserName) { showToast('⛔ ไม่มีสิทธิ์อนุมัติรายการนี้', 'error'); return }
-      if (!await okToSpend(item(e), { all: spend, action: 'อนุมัติ' })) return
+      if (!canApprove) { showToast('⛔ ไม่มีสิทธิ์อนุมัติรายการนี้', 'error'); return }
+      if (!await okToDecide(e.submittedBy, e.byUid) || !await okToSpend(item(e), { all: spend, action: 'อนุมัติ' })) return
       const ok = await confirmDialog({ title: '✓ อนุมัติค่าใช้จ่าย', message: `ยืนยันอนุมัติ "${escHtml(e.title)}" จำนวน ${formatCurrency(e.amount)}?`, confirmText: 'อนุมัติ' })
       if (!ok) return
       try {
@@ -187,7 +188,7 @@ export default async function ExpenseApprovalPage(container) {
     container.querySelectorAll('.reject-btn').forEach(b => b.addEventListener('click', async () => {
       const e = expenses.find(x => x.id === b.dataset.id)
       if (!e) return
-      if (!canApprove || e.submittedBy === currentUserName) { showToast('⛔ ไม่มีสิทธิ์ดำเนินการนี้', 'error'); return }
+      if (!canApprove || (!isTop && e.submittedBy === currentUserName)) { showToast('⛔ ไม่มีสิทธิ์ดำเนินการนี้', 'error'); return }
       const ok = await confirmDialog({ title: '✗ ปฏิเสธคำขอ', message: `ยืนยันปฏิเสธ "${escHtml(e.title)}"?`, confirmText: 'ปฏิเสธ', danger: true })
       if (!ok) return
       try {

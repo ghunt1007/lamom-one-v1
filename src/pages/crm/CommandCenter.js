@@ -322,9 +322,10 @@ export default async function CommandCenterPage(container) {
     const meName = String(myName() || '').trim()
     const items = approvalItems(apprData).sort((a, b) => (a.since || '9').localeCompare(b.since || '9')) // ค้างนานสุดขึ้นก่อน
     let changed = false
+    const { okToDecide, TOP_ROLES } = await import('../../utils/ownRequest.js'), isTop = TOP_ROLES.includes(getState('role') || getState('user')?.role || '')
     const rowHtml = (x, i) => `<div class="cc-ap-row" data-i="${i}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border)">
         <div style="flex:1 1 180px;min-width:0;font-size:0.82rem"><b>${x.icon} ${escHtml(x.what)}</b>${((w) => w ? ` <span style="white-space:nowrap;font-size:0.7rem;color:${/วัน/.test(w) ? 'var(--warning)' : 'var(--text-muted)'}">⏳ ${w}</span>` : '')(waitLabel(x.since))}<div style="font-size:0.74rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml(x.who || 'ไม่ระบุชื่อ')}${x.detail ? ' · ' + escHtml(x.detail) : ''}</div><div class="cc-ap-dup" data-k="${escHtml(x.col + '/' + x.id)}"></div></div>
-        ${x.who && x.who === meName ? '<span style="font-size:0.72rem;color:var(--text-muted)">คำขอของคุณเอง</span>' : `<span style="display:flex;gap:6px"><button class="btn btn-success btn-xs cc-ap-ok" data-i="${i}">✅ อนุมัติ</button><button class="btn btn-ghost btn-xs cc-ap-no" data-i="${i}" style="color:var(--danger)">❌</button></span>`}
+        ${x.who && x.who === meName && !isTop ? '<span style="font-size:0.72rem;color:var(--text-muted)">คำขอของคุณเอง</span>' : `<span style="display:flex;gap:6px"><button class="btn btn-success btn-xs cc-ap-ok" data-i="${i}">✅ อนุมัติ</button><button class="btn btn-ghost btn-xs cc-ap-no" data-i="${i}" style="color:var(--danger)">❌</button></span>`}
       </div>`
     const { el } = openModal({
       title: `📥 รออนุมัติ ${items.length} รายการ`, size: 'md',
@@ -344,7 +345,7 @@ export default async function CommandCenterPage(container) {
         }
       }).catch(() => {})
     const decide = async (btn, ok) => {
-      const x = items[+btn.dataset.i]; if (!x) return
+      const x = items[+btn.dataset.i]; if (!x || (ok && !await okToDecide(x.who))) return
       btn.disabled = true
       const by = meName || 'ผู้จัดการ'
       const fields = decisionFields(x.key, ok, by)

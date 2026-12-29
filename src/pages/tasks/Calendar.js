@@ -2,6 +2,7 @@
 // รวมทุกอย่างที่มี "วันที่ต้องทำ" ในแอปไว้ในปฏิทินเดียว: นัดลูกค้า · ทดลองขับ · ตามลูกค้า · ส่งมอบรถ · ตรวจรถก่อนส่งมอบ ·
 // ไฟแนนซ์ (ส่งเคส/ตามผล/เซ็นสัญญา/หาใหม่) · นัดเข้าศูนย์ · งาน · นัดหมายอื่นๆ — กดรายการเพื่อจดโน้ต/บันทึกการติดตาม/นัดต่อ
 // ข้อมูลอ่านสด (watchDocs) ไม่สร้างข้อมูลซ้ำ ยกเว้น "นัดหมายอื่นๆ" ที่เพิ่มเองในหน้านี้ (calendar_events)
+import { okToDecide } from '../../utils/ownRequest.js'
 import { deletedToast } from '../../utils/undoDelete.js'
 import { leaveOverlap, overlapText } from '../../utils/leaveOverlap.js'
 import './calendar.css'
@@ -365,6 +366,7 @@ export default async function CalendarPage(container) {
     const decide = async ok => {
       if (!ok && !await confirmDialog({ title: 'ไม่อนุมัติ', message: `ไม่อนุมัติใบลาของ ${it.rec.staff || ''}?`, confirmText: 'ไม่อนุมัติ', danger: true })) return
       try {
+        if (ok && !await okToDecide(it.rec.staff)) return
         const patch = await decideLeave(it.rec, ok)
         data.leaves = data.leaves.map(x => x.id === it.rec.id ? { ...x, ...patch } : x)
         close(); rebuild(); showToast(ok ? `✅ อนุมัติการลา ${it.rec.staff || ''}` : 'ไม่อนุมัติการลาแล้ว', ok ? 'success' : 'warning')

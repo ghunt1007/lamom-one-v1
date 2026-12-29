@@ -2,8 +2,10 @@
  * Overtime Tracking — ติดตาม OT
  * Route: /hr/overtime
  */
+import { myName } from '../../utils/myName.js'
+import { deciderLine, okToDecide, isOwnRequest } from '../../utils/ownRequest.js'
 import { needNum } from '../../utils/numInput.js'
-import { otWeekHours, otWeekWarn } from '../../utils/otWeek.js'
+import { otWeekHours, otWeekWarn, OT_WEEK_MAX } from '../../utils/otWeek.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -28,7 +30,6 @@ import { OT_KINDS, otMult } from '../../utils/payrollAuto.js'
 import { countLeaveDays, weeklyOffOf } from '../../utils/leavePolicy.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 const OT_RATE = 1.5 // เท่าของค่าจ้างปกติ
-const MONTHLY_LIMIT_HOURS = 36 // เพดาน OT ตามกฎหมาย
 
 // (v1.0.318) เดิม "+ บันทึก OT" ใหม่ทุกรายการเขียน hourlyRate: 200 ตายตัวเสมอ ไม่ว่าพนักงานคนนั้นได้ค่าแรง
 // จริงเท่าไหร่ — ค่า OT ที่คำนวณ (hours × hourlyRate × 1.5) ผิดสำหรับทุกคนที่ไม่ได้รับ ฿200/ชม. พอดี แก้ให้
@@ -92,15 +93,8 @@ export default async function OvertimeTrackingPage(container) {
     if (container.__routerGen === myGen) renderPage()
   }
 
-  // ชั่วโมง OT สะสมของแต่ละคน "เดือนนี้" จากข้อมูลจริง (ไม่รวมรายการที่ถูกปฏิเสธ) — แทนตัวเลขปลอมเดิม
-  function monthlyHoursByStaff() {
-    const ym = todayBangkok().slice(0, 7)
-    const byName = {}
-    records.filter(o => o.status !== 'rejected' && o.status !== 'cancelled' && o.otKind !== 'holiday' && (o.date || '').startsWith(ym)).forEach(o => {
-      byName[o.staff] = (byName[o.staff] || 0) + (o.hours || 0)
-    })
-    return staffList.map(s => ({ name: s.name, hours: byName[s.name] || 0, limit: MONTHLY_LIMIT_HOURS }))
-  }
+  // (v1.0.3348) เพดานตามกฎกระทรวงคิดเป็นสัปดาห์ รวม OT กับทำงานวันหยุด จึงโชว์สัปดาห์นี้ · คนที่ไม่มี OT สัปดาห์นี้ไม่ต้องขึ้นแถว
+  const weekByStaff = () => staffList.map(s => ({ name: s.name, limit: OT_WEEK_MAX, ...otWeekHours(records, s.name, todayBangkok()) })).filter(s => s.hours > 0).sort((x, y) => y.hours - x.hours)
 
   function renderPage() {
     if (loading) {
@@ -112,7 +106,7 @@ export default async function OvertimeTrackingPage(container) {
     const ymNow = todayBangkok().slice(0, 7)
     const monthHours = records.filter(o => o.status !== 'rejected' && o.status !== 'cancelled' && (o.date || '').startsWith(ymNow)).reduce((a, o) => a + (Number(o.hours) || 0), 0)
     const monthCost = records.filter(o => ['approved','paid'].includes(o.status) && (o.date || '').startsWith(ymNow)).reduce((a, o) => a + otPay(o, rateOf(o)), 0)
-    const byStaff = monthlyHoursByStaff()
+    const byStaff = weekByStaff()
     const nearLimit = byStaff.filter(s => s.hours / s.limit >= 0.75)
 
     container.innerHTML = `
@@ -134,12 +128,12 @@ export default async function OvertimeTrackingPage(container) {
           ${kpi('⏱ OT เดือนนี้', monthHours + ' ชม.', 'primary')}
           ${kpi('💰 ค่า OT เดือนนี้', formatCurrency(monthCost), 'warning')}
           ${kpi('⏳ รออนุมัติ', pending.length, pending.length > 0 ? 'warning' : 'success')}
-          ${kpi('⚠️ ใกล้เพดาน', nearLimit.length + ' คน', nearLimit.length > 0 ? 'danger' : 'success')}
+          ${kpi('⚠️ ใกล้เพดานสัปดาห์', nearLimit.length + ' คน', nearLimit.length > 0 ? 'danger' : 'success')}
         </div>
 
         <!-- Monthly hours by staff -->
         <div class="card" style="padding:14px;margin-bottom:14px">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📊 ชั่วโมง OT สะสมเดือนนี้ (เพดาน ${MONTHLY_LIMIT_HOURS} ชม./เดือน ตามกฎหมาย)</div>
+          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📊 OT และทำงานวันหยุดสัปดาห์นี้ (กฎหมายให้ไม่เกิน ${OT_WEEK_MAX} ชม. ต่อสัปดาห์)</div>
           ${byStaff.map(s => {
             const pct = Math.round(s.hours / s.limit * 100)
             const color = pct >= 90 ? 'danger' : pct >= 75 ? 'warning' : 'success'
@@ -148,11 +142,11 @@ export default async function OvertimeTrackingPage(container) {
                 <span>${escHtml(s.name)}</span><span style="color:var(--${color})">${s.hours}/${s.limit} ชม. (${pct}%)</span>
               </div>
               <div style="background:var(--surface-2);border-radius:3px;height:8px">
-                <div style="width:${pct}%;background:var(--${color});height:8px;border-radius:3px"></div>
+                <div style="width:${Math.min(100, pct)}%;background:var(--${color});height:8px;border-radius:3px"></div>
               </div>
             </div>`
           }).join('')}
-          ${!byStaff.length ? `<div style="font-size:0.75rem;color:var(--text-muted)">ยังไม่มีข้อมูลพนักงาน</div>` : ''}
+          ${!byStaff.length ? `<div style="font-size:0.75rem;color:var(--text-muted)">${staffList.length ? 'สัปดาห์นี้ยังไม่มีใครทำ OT' : 'ยังไม่มีข้อมูลพนักงาน'}</div>` : ''}
         </div>
 
         <!-- Status filter -->
@@ -170,7 +164,7 @@ export default async function OvertimeTrackingPage(container) {
                 <div>
                   <div style="font-weight:700;font-size:0.85rem">${escHtml(o.staff)}${o.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''} <span style="font-size:0.7rem;color:var(--text-muted)">· ${escHtml(o.dept)}</span></div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">📅 ${formatDate(o.date)} · ⏱ ${o.hours} ชม. × ${rateOf(o) ? formatCurrency(rateOf(o)) : '(ยังไม่มีเงินเดือน)'} × ${otMult(o)}${o.otKind && o.otKind !== 'ot' ? ` · ${OT_KINDS[o.otKind]?.label || ''}` : ''}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted);font-style:italic">📌 ${escHtml(o.reason)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted);font-style:italic">📌 ${escHtml(o.reason)}</div>${deciderLine(o)}
                   ${(() => { if ((o.otKind || 'ot') !== 'ot') return ''; const st = staffList.find(x => x.name === o.staff); const off = countLeaveDays(String(o.date || '').slice(0, 10), String(o.date || '').slice(0, 10), holidays, st?.dept || o.dept || '', st?.weeklyOff || []).skipped[0]; return off ? `<div style="font-size:0.7rem;color:var(--warning)">⚠️ ตรง${escHtml(off.name)} — ชั่วโมงปกติเลือก "ทำงานวันหยุด" · เกินเวลาเลือก "ล่วงเวลาวันหยุด" (× 3)</div>` : '' })()}
                   ${['pending', 'approved'].includes(o.status) ? (w => w ? `<div style="font-size:0.7rem;color:var(--danger);font-weight:600">${escHtml(w)}</div>` : '')(otWeekWarn(otWeekHours(records, o.staff, o.date))) : ''}
                   ${canManage && ['pending', 'approved'].includes(o.status) ? `<select class="input ot-kind-sel" data-id="${__escA(o.id)}" aria-label="ประเภท OT" style="margin-top:4px;max-width:220px;padding:2px 6px;font-size:0.72rem">${Object.entries(OT_KINDS).map(([k, v]) => `<option value="${k}" ${(o.otKind || 'ot') === k ? 'selected' : ''}>${v.label} (× ${v.mult})</option>`).join('')}</select>` : ''}
@@ -199,8 +193,7 @@ export default async function OvertimeTrackingPage(container) {
     function otNotify(id, status) {
       const o = records.find(x => x.id === id)
       if (!o) return
-      const d = String(o.date || '').match(/^(\d{4})-(\d{2})-(\d{2})/)
-      notifyTeam(requestNotice({ what: ` OT ${o.hours || ''} ชม.${d ? ` วันที่ ${d[3]}/${d[2]}/${d[1]}` : ''}`, staff: o.staff, status, link: '/hr/overtime' })).catch(() => {})
+      notifyTeam(requestNotice({ what: ` OT ${o.hours || ''} ชม.${o.date ? ` วันที่ ${formatDate(o.date)}` : ''}`, staff: o.staff, status, link: '/hr/overtime' })).catch(() => {})
     }
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     // (v1.0.3018) เปลี่ยนประเภท OT (เช่น ใบจาก LINE ที่ทำในวันหยุด) ก่อนจ่าย
@@ -210,15 +203,17 @@ export default async function OvertimeTrackingPage(container) {
     }))
     bindEdit(container, OT_FORM, records, loadData)
     container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', async () => {
+      const o = records.find(x => x.id === b.dataset.id)
+      if (!o || !await okToDecide(o.staff)) return
       try {
-        await updateDocData('overtime_records', b.dataset.id, { status: 'approved' })
+        await updateDocData('overtime_records', o.id, { status: 'approved', approvedBy: myName() })
         otNotify(b.dataset.id, 'approved')
         showToast('✅ อนุมัติ OT แล้ว', 'success'); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.reject-btn').forEach(b => b.addEventListener('click', async () => {
       try {
-        await updateDocData('overtime_records', b.dataset.id, { status: 'rejected' })
+        await updateDocData('overtime_records', b.dataset.id, { status: 'rejected', approvedBy: myName() })
         otNotify(b.dataset.id, 'rejected')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -230,10 +225,11 @@ export default async function OvertimeTrackingPage(container) {
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     document.getElementById('approve-all-btn')?.addEventListener('click', async () => {
-      const toApprove = records.filter(o => o.status === 'pending')
+      const wait = records.filter(o => o.status === 'pending'), toApprove = wait.filter(o => !isOwnRequest(o.staff)), mine = wait.length - toApprove.length
+      if (!toApprove.length) { showToast(mine ? 'เหลือแต่ OT ของคุณเอง กดอนุมัติทีละใบ' : 'ไม่มี OT รออนุมัติ', 'info'); return }
       try {
-        for (const o of toApprove) { await updateDocData('overtime_records', o.id, { status: 'approved' }); otNotify(o.id, 'approved') }
-        showToast('✅ อนุมัติ OT ทั้งหมดแล้ว', 'success'); await loadData()
+        for (const o of toApprove) { await updateDocData('overtime_records', o.id, { status: 'approved', approvedBy: myName() }); otNotify(o.id, 'approved') }
+        showToast(`✅ อนุมัติ OT ${toApprove.length} ใบแล้ว${mine ? ` เหลือของคุณเอง ${mine} ใบ` : ''}`, 'success'); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ — บางรายการอาจอนุมัติไปแล้ว', 'error'); await loadData() }
     })
     document.getElementById('add-ot-btn')?.addEventListener('click', () => {

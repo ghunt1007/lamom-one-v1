@@ -1,3 +1,4 @@
+import { okToDecide } from '../../utils/ownRequest.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -148,9 +149,9 @@ export default async function PartsOrderPage(container) {
     }))
     container.querySelectorAll('.approve-po-btn').forEach(b => b.addEventListener('click', async () => {
       const o = orders.find(x => x.id === b.dataset.id)
-      if (!o) return
+      if (!o || !await okToDecide(o.createdBy)) return
       try {
-        await updateDocData('parts_orders', o.id, { status: 'approved' })
+        await updateDocData('parts_orders', o.id, { status: 'approved', approvedBy: myName() })
         showToast(`✅ อนุมัติ ${poNo(o)} แล้ว`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -177,7 +178,7 @@ export default async function PartsOrderPage(container) {
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
           <div>
-            ${row('ซัพพลายเออร์', esc(o.supplier))}${row('สร้างโดย', o.createdBy)}${row('วันที่สร้าง', formatDate(o.createdDate))}
+            ${row('ซัพพลายเออร์', esc(o.supplier))}${row('สร้างโดย', o.createdBy)}${o.approvedBy ? row('อนุมัติโดย', esc(o.approvedBy)) : ''}${row('วันที่สร้าง', formatDate(o.createdDate))}
             ${row('วันที่สั่ง', o.orderDate ? formatDate(o.orderDate) : '-')}${row('กำหนดรับ', o.expectedDate ? formatDate(o.expectedDate) : '-')}
             ${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}
           </div>
@@ -219,8 +220,9 @@ export default async function PartsOrderPage(container) {
       })
       document.querySelector('.modal .approve-modal-btn')?.addEventListener('click', async () => {
         Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click()
+        if (!await okToDecide(o.createdBy)) return
         try {
-          await updateDocData('parts_orders', o.id, { status: 'approved' })
+          await updateDocData('parts_orders', o.id, { status: 'approved', approvedBy: myName() })
           showToast(`✅ อนุมัติ ${poNo(o)} แล้ว`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

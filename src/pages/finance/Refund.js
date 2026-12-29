@@ -5,6 +5,7 @@
  * - คำขอคืนเงินทั่วไป (workflow ขออนุมัติ → อนุมัติ → โอน)
  * Route: /finance/refund
  */
+import { okToDecide } from '../../utils/ownRequest.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
@@ -257,9 +258,10 @@ export default async function RefundPage(container) {
     }))
 
     container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', async () => {
+      const r = refunds.find(x => x.id === b.dataset.id)
+      if (!r || !await okToDecide(r.requestedBy, r.byUid)) return
       try {
-        await updateDocData('refund_requests', b.dataset.id, { status: 'approved', approvedBy: myName() })
-        const r = refunds.find(x => x.id === b.dataset.id)
+        await updateDocData('refund_requests', r.id, { status: 'approved', approvedBy: myName() })
         if (r) notifyTeam(requestNotice({ type: 'finance', what: `คืนเงิน ${formatCurrency(r.amount || 0)}`, staff: r.requestedBy || '', status: 'approved', link: '/finance/refund', detail: `ลูกค้า ${r.customer || '-'} · อนุมัติโดย ${myName()}`, byUid: r.byUid })).catch(() => {})
         showToast('✅ อนุมัติคืนเงิน ' + formatCurrency(r?.amount || 0) + ' แล้ว', 'success'); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

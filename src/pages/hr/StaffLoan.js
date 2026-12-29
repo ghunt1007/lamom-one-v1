@@ -2,6 +2,8 @@
  * Staff Loan — เงินกู้/เบิกล่วงหน้าพนักงาน
  * Route: /hr/loans
  */
+import { myName } from '../../utils/myName.js'
+import { deciderLine, okToDecide } from '../../utils/ownRequest.js'
 import { deletedToast } from '../../utils/undoDelete.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -117,7 +119,7 @@ export default async function StaffLoanPage(container) {
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${escHtml(l.staff)} <span style="font-size:0.7rem;color:var(--text-muted)">(เงินเดือน ${formatCurrency(l.salary)})</span></div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">${lt?.icon ?? ''} ${lt?.label ?? '-'} · ${formatDate(l.date)} · 📌 ${escHtml(l.reason)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${lt?.icon ?? ''} ${lt?.label ?? '-'} · ${formatDate(l.date)} · 📌 ${escHtml(l.reason)}</div>${deciderLine(l)}
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
                   <span class="badge badge-${ls?.color ?? 'secondary'}" style="font-size:0.62rem">${ls?.icon ?? ''} ${ls?.label ?? '-'}</span>
@@ -152,9 +154,9 @@ export default async function StaffLoanPage(container) {
 
     container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', async () => {
       const l = loans.find(x => x.id === b.dataset.id)
-      if (!l) return
+      if (!l || !await okToDecide(l.staff)) return
       try {
-        await updateDocData('staff_loans', l.id, { status: 'approved' })
+        await updateDocData('staff_loans', l.id, { status: 'approved', approvedBy: myName() })
         notifyTeam(requestNotice({ what: `เบิกเงิน ${formatCurrency(l.amount)}`, staff: l.staff, status: 'approved', link: '', detail: 'โอนพร้อมรอบเงินเดือน', byUid: l.byUid })).catch(() => {})
         showToast(`✅ อนุมัติ ${formatCurrency(l.amount)} — โอนพร้อมรอบเงินเดือน`, 'success'); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }

@@ -1,4 +1,5 @@
 // (v1.0.3310) ฟอร์มที่ส่งลิงก์ให้ลูกค้ากรอกได้จริง — ใช้ร่วมกันทั้งหน้าในแอป และตัวรับข้อมูล (workers/publicForm.js) · ไฟล์ล้วน
+import { formatDate } from './format.js'
 export const FIELD_TYPES = {
   text: ['✏️', 'ข้อความสั้น'], textarea: ['📝', 'ข้อความยาว'], phone: ['📞', 'เบอร์มือถือ'], email: ['📧', 'อีเมล'], number: ['🔢', 'ตัวเลข'], date: ['📅', 'วันที่'],
   radio: ['⚪', 'เลือกข้อเดียว'], checkbox: ['☑️', 'เลือกได้หลายข้อ'], select: ['📋', 'เลือกจากรายการ'], rating: ['⭐', 'ให้คะแนน 1–5'],
@@ -35,7 +36,7 @@ export function checkAnswers(fields, answers = {}) {
   }
   return rows.length ? { rows, error: '' } : { rows, error: 'ยังไม่ได้ตอบอะไรเลย' }
 }
-const showDate = v => v.split('-').reverse().join('/')
+const showDate = formatDate
 export const answerText = r => Array.isArray(r?.value) ? r.value.join(', ') : r?.type === 'date' ? showDate(String(r.value)) : r?.type === 'rating' ? `${r.value}/5` : String(r?.value ?? '')
 /** ชื่อและเบอร์ของคนตอบ (ใช้เข้ารายชื่อลูกค้า) */
 export function contactOf(rows) {

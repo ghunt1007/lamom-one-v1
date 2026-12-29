@@ -36,7 +36,7 @@ export async function decideFromNotice(col, id, ok) {
   if (d.status !== 'pending') { showToast('คำขอนี้ตัดสินไปแล้ว', 'info'); return d.status === 'approved' ? '✅ อนุมัติแล้ว' : d.status === 'rejected' ? '❌ ไม่อนุมัติแล้ว' : '—' }
   const by = String(myName() || '').trim() || 'ผู้จัดการ'
   const item = ap.approvalItems({ [src.key]: [{ ...d, id }] })[0]
-  if (item?.who && item.who === by) { showToast('⛔ อนุมัติคำขอของตัวเองไม่ได้', 'error'); return '' }
+  if (ok && !await (await import('./ownRequest.js')).okToDecide(item?.who)) return ''
   // (v1.0.2753) คำขอให้บันทึกแทน: เขียนข้อมูลจริงก่อน · ปลายทางเปลี่ยนไปแล้ว = ปิดคำขอโดยไม่เขียนทับ
   if (src.key === 'mgr' && ok) {
     try {

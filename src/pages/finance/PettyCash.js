@@ -2,6 +2,8 @@
  * Petty Cash — เงินสดย่อย
  * Route: /finance/petty-cash
  */
+import { myName } from '../../utils/myName.js'
+import { okToDecide } from '../../utils/ownRequest.js'
 import { toMoney } from '../../utils/money.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok, toDateStr, ymdBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -144,7 +146,7 @@ export default async function PettyCashPage(container) {
               return `<div class="card" style="padding:11px 14px;display:flex;justify-content:space-between;align-items:center;--tone:var(--${isIn?'success':'border'})">
                 <div>
                   <div style="font-size:0.82rem;font-weight:600">${pc?.icon ?? ''} ${escHtml(t.desc)}</div>
-                  <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(t.by)} · ${timeAgo(t.time)} ${t.receipt ? '· 🧾 มีใบเสร็จ' : '· <span style="color:var(--danger)">❗ ไม่มีใบเสร็จ</span>'}</div>
+                  <div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(t.by)}${t.approvedBy ? ` · อนุมัติโดย ${escHtml(t.approvedBy)}` : ''} · ${timeAgo(t.time)} ${t.receipt ? '· 🧾 มีใบเสร็จ' : '· <span style="color:var(--danger)">❗ ไม่มีใบเสร็จ</span>'}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0"><div style="font-weight:700;font-size:0.88rem;color:var(--${isIn?'success':'danger'})">${isIn?'+':'−'}${formatCurrency(t.amount)}</div>${isApprover ? editBtn(t.id) : ''}</div>
               </div>`
@@ -241,9 +243,10 @@ export default async function PettyCashPage(container) {
     })
     container.querySelectorAll('.approve-btn').forEach(b => b.addEventListener('click', async () => {
       const ask = txns.find(x => x.id === b.dataset.id)
+      if (ask && !await okToDecide(ask.by)) return
       if (ask && !await okToSpend({ id: ask.id, col: 'petty_cash', date: ymdBangkok(ask.time), who: ask.by === '—' ? '' : ask.by, text: ask.desc, amt: Number(ask.amount) || 0, cat: ask.cat }, { action: 'อนุมัติ' })) return
       try {
-        await updateDocData('petty_cash', b.dataset.id, { status: 'approved' })
+        await updateDocData('petty_cash', b.dataset.id, { status: 'approved', approvedBy: myName() })
         { const t = txns.find(x => x.id === b.dataset.id); if (t) notifyTeam(requestNotice({ what: `เบิกเงินสดย่อย ${formatCurrency(t.amount)}`, staff: t.by, status: 'approved', link: '' })).catch(() => {}) }
         showToast('✓ อนุมัติแล้ว', 'success')
         await loadData()
