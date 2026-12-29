@@ -35,3 +35,10 @@ it('bankFlags: เปลี่ยนเลขบัญชี ใช้ซ้ำ�
   expect(bankFlags(rows, prev, pii).map(x => x.why)).toEqual(['เลขบัญชีเปลี่ยนจากลงท้าย 1111 เป็น 7890', 'เลขบัญชีเดียวกับ ค', 'เลขบัญชีเดียวกับ ข'])
   expect(bankFlags(rows, [{ staffId: '1', status: 'paid', bankTail: '7890' }], { 1: pii[1] })).toEqual([])
 })
+
+it('runNotes: ไม่มีบัญชี จ่ายครั้งแรก เงินเดือนเปลี่ยน และไม่เดา', async () => {
+  const { runNotes } = await import('./payrollVariance.js')
+  const rows = [{ id: '1', name: 'ก', base: 20000 }, { id: '2', name: 'ข', base: 15500 }, { id: '3', name: 'ค', base: 0 }], prev = [{ staffId: '2', status: 'paid', base: 15000 }]
+  expect(runNotes(rows, prev, { 2: { bankAccount: '1234567890' } }).map(x => x.why)).toEqual(['ยังไม่มีเลขบัญชี · จ่ายครั้งแรก เงินเดือน 20,000 ตรวจให้ตรงสัญญาจ้าง', 'เงินเดือนเปลี่ยนจาก 15,000 เป็น 15,500'])
+  expect(runNotes(rows, [], null)).toEqual([])
+})

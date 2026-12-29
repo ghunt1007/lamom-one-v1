@@ -1,6 +1,7 @@
 // (v1.0.3292) งานออฟฟิศที่มีกำหนดวัน (เอกสารราชการ บำรุงรักษา ช่างประกัน รถสำรอง ตรวจภายใน ฯลฯ)
 // เดิมต้องเปิดดูทีละหน้าเอง เลยกำหนดแล้วไม่มีใครรู้ → รวมขึ้นปฏิทินงานที่เดียว
-import { ymdBangkok, daysFromToday } from './format.js'
+import { ymdBangkok, daysFromToday, todayBangkok } from './format.js'
+import { contractDecide } from './contractDates.js'
 import { onboardState } from './onboard.js'
 
 const open = (...done) => r => !done.includes(r.status)
@@ -18,9 +19,10 @@ export const OFFICE_SOURCES = [
   { col: 'compliance_events', scoped: true, date: 'dueDate', live: open('done'), title: r => r.title || 'ครบกำหนด', sub: r => [r.category], owner: r => r.responsible, nav: '/finance/compliance-calendar' },
   { col: 'gov_bids', date: 'deadline', live: r => ['watching', 'preparing'].includes(r.status), title: r => `ปิดรับประมูล ${r.project || ''}`, nav: '/b2b/gov-bidding' },
   { col: 'demo_fleet', sort: 'model', date: 'insuranceExp', live: () => true, title: r => `ประกันรถทดลองขับหมด ${r.model || ''}`, sub: r => [r.plate], nav: '/dms/demo-fleet' },
+  { col: 'loaner_cars', sort: 'plate', date: r => [r.insuranceExp, r.taxExp].filter(Boolean).sort()[0], live: () => true, title: r => `${r.insuranceExp && (!r.taxExp || r.insuranceExp <= r.taxExp) ? 'ประกัน' : 'ภาษี'}รถสำรองหมด ${r.model || ''}`, sub: r => [r.plate], nav: '/service/loaner' },
   { col: 'assets', scoped: true, sort: 'purchaseDate', date: 'warrantyUntil', live: r => !r.disposeDate, title: r => `ประกันหมด ${r.name || 'สินทรัพย์'}`, sub: r => [r.location], nav: '/finance/assets' },
   { col: 'licenses', date: 'expiry', live: open('stopped'), title: r => `ใบอนุญาตหมดอายุ ${r.name || ''}`, sub: r => [r.issuer], nav: '/dms/licenses' },
-  { col: 'contracts', date: 'endDate', live: r => ['active', 'signed'].includes(r.status), title: r => `สัญญาหมด ${r.title || ''}`, sub: r => [r.party], nav: '/documents/contracts' },
+  { col: 'contracts', sort: 'endDate', date: r => contractDecide(r, todayBangkok()), live: r => ['active', 'signed'].includes(r.status), title: r => `${Number(r.noticeDays) > 0 ? 'วันสุดท้ายที่แจ้งไม่ต่อสัญญา' : Number(r.renewMonths) > 0 ? 'สัญญาจะต่อเอง' : 'สัญญาหมด'} ${r.title || ''}`, sub: r => [r.party], owner: r => r.owner, nav: '/documents/contracts' },
   { col: 'insurance_claims', sort: 'reported', date: 'nextDate', live: open('completed', 'rejected'), title: r => `ตามเคลมประกัน ${r.customer || ''}`, sub: r => [r.insurer, r.plate], nav: '/insurance/claims' },
   // ประชุมที่ผ่านไปแล้วไม่นับว่าเลยกำหนด
   { col: 'meeting_minutes', date: 'date', time: 'time', once: true, live: open('completed'), title: r => `ประชุม ${r.title || ''}`, sub: r => [r.dept !== '-' && r.dept], nav: '/comms/meetings' },
