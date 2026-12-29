@@ -2,6 +2,7 @@
 // ใช้ตัวเลขชุดเดียวกับหน้าปิดงบ ภาษีมูลค่าเพิ่ม เงินเดือน และหัก ณ ที่จ่าย · ไฟล์ล้วน ห้าม import ฐานข้อมูล
 import { profitOf, moneyRows } from './moneyBook.js'
 import { vatRows, vatChecks, vatYm } from './taxFigures.js'
+import { writtenSheet } from './debtPaper.js'
 import { vatStamp } from './vatMonth.js'
 import { buildWhtFiling } from './whtFiling.js'
 import { spendItems, doublesIn, missingRegular } from './moneyReview.js'
@@ -16,7 +17,7 @@ const clean = s => String(s || '').replace(/^[^\u0E00-\u0E7Fa-zA-Z0-9]+/, '')
 const withTotal = (rows, nameKey, sums) => rows.length ? [...rows, { ...Object.fromEntries(Object.keys(rows[0]).map(k => [k, ''])), [nameKey]: 'รวม', ...Object.fromEntries(sums.map(k => [k, rows.reduce((a, r) => a + n(r[k]), 0)])) }] : []
 
 /** raw = ผลจาก loadMoney ทุกชุด · → { sheets: [{ name, data }], todo: ['...'] } */
-export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank = [], items = [], missing = [], labels = {}, assets = [], stock = null, open: left = null } = {}) {
+export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank = [], items = [], missing = [], labels = {}, assets = [], stock = null, debts = [], open: left = null } = {}) {
   const inMonth = d => String(d || '').startsWith(ym), p = profitOf(raw, ym), mine = items.filter(i => i && !i.deleted && i.period === ym)
   const extra = mine.reduce((a, i) => a + n(i.amount), 0), net = p.net == null ? null : p.net + extra
   const dep = depreciationOf(assets, ym), depSum = dep.reduce((a, x) => a + x.amt, 0)
@@ -59,6 +60,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
     { name: 'ขายหรือเลิกใช้สินทรัพย์', data: withTotal(gone.map(a => ({ 'สินทรัพย์': a.name || '', 'วันที่': dmy(a.disposeDate), 'ทำอะไร': { sold: 'ขาย', scrap: 'ทิ้งหรือทำลาย', lost: 'สูญหาย' }[a.disposeHow] || '', 'ราคาทุน': n(a.cost), 'มูลค่าคงเหลือวันนั้น': bookValue(a, a.disposeDate), 'ขายได้': n(a.disposePrice), 'กำไรขาดทุน': disposeGain(a), 'หมายเหตุ': a.disposeNote || '' })), 'สินทรัพย์', ['ราคาทุน', 'มูลค่าคงเหลือวันนั้น', 'ขายได้', 'กำไรขาดทุน']) },
     { name: 'ไม่มีใบเสร็จ', data: noReceipt.map(c => ({ 'วันที่': dmy(c.date), 'จาก': c.from, 'ผู้เบิก': c.who || '', 'รายการ': c.desc || '', 'บาท': n(c.amount) })) },
     { name: 'ธนาคารยังไม่จับคู่', data: open.map(t => ({ 'วันที่': dmy(t.date), 'รายการ': t.desc || '', 'บาท': n(t.amount) })) },
+    { name: 'ตัดหนี้สูญ', data: withTotal(writtenSheet(debts, ym), 'ลูกหนี้', ['จำนวนเงิน']) },
     { name: 'ยอดค้างสิ้นงวด', data: left ? balanceSheet(left) : [] },
     ...(stock ? stockSheets(stock) : []),
   ]

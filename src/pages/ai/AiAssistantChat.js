@@ -134,7 +134,7 @@ export default async function AiAssistantChatPage(container) {
       const activeStock = vehicles.filter(v => !v.deleted && !['sold', 'ขายแล้ว', 'ส่งมอบแล้ว'].includes(v.status)).length
       const leads = customers.filter(c => !c.deleted && (c.stage === 'lead' || c.stage === 'pp'))
       const hotLeads = leads.filter(c => heuristicScore(c).score >= 80).length
-      const openDebts = debts.filter(d => !d.deleted && d.status !== 'paid')
+      const openDebts = debts.filter(d => !d.deleted && !['paid', 'written'].includes(d.status))
       const overdueAmount = openDebts.reduce((sum, d) => sum + (d.amount || 0), 0)
       const npsScores = csat.filter(c => !c.deleted && typeof c.nps === 'number').map(c => c.nps)
       const avgNps = npsScores.length ? Math.round(npsScores.reduce((a, b) => a + b, 0) / npsScores.length * 10) / 10 : null

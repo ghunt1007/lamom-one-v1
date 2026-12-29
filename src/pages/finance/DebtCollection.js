@@ -15,17 +15,21 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { callLink } from '../../utils/callLink.js'
 import { copyText } from '../../utils/copyText.js'
+import { printDocument, docHeader, docFooter, esc } from '../../utils/print.js'
+import { statementOf, statementHtml, writeOffCheck, writeOffPatch, undoWriteOff } from '../../utils/debtPaper.js'
 import { loadDebts } from '../../utils/debtLoad.js'
 import { DEBT_STATUS, debtSummary, toChase, payPatch, editPatch, debtMessage } from '../../utils/debtRows.js'
 
 const RESULTS = ['สัญญาจะจ่าย', 'ขอเลื่อน', 'ไม่รับสาย', 'ติดต่อไม่ได้', 'ส่งข้อความแล้ว']
 const TYPES = ['ค่าซ่อม', 'ค่าอะไหล่', 'ค่ารถ', 'รายย่อย', 'บริษัท', 'ราชการ', 'อื่นๆ']
 const field = (label, input, full) => `<div class="input-group" style="margin:0${full ? ';grid-column:1/-1' : ''}"><label class="input-label">${label}</label>${input}</div>`
+const shut = d => d.status === 'paid' || d.status === 'written'
 const grid = inner => `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:12px">${inner}</div>`
 
 export default async function DebtCollectionPage(container) {
   const myGen = container.__routerGen
   const today = todayBangkok()
+  const boss = ['owner', 'admin', 'manager'].includes(getState('role') || getState('user')?.role)
   let rows = [], filter = 'open', q = '', failed = false, other = { rows: [], total: 0, missing: [] }
 
   async function load() {
@@ -51,7 +55,7 @@ export default async function DebtCollectionPage(container) {
     await load()
   }
 
-  const FILTERS = { open: ['ค้างอยู่', d => d.status !== 'paid'], chase: ['ควรตามวันนี้', null], ...Object.fromEntries(Object.entries(DEBT_STATUS).map(([k, v]) => [k, [v.label, d => d.status === k]])) }
+  const FILTERS = { open: ['ค้างอยู่', d => !shut(d)], chase: ['ควรตามวันนี้', null], ...Object.fromEntries(Object.entries(DEBT_STATUS).map(([k, v]) => [k, [v.label, d => d.status === k]])) }
 
   function render() {
     const s = debtSummary(rows, today), chase = toChase(rows, today), pick = k => k === 'chase' ? chase : rows.filter(FILTERS[k][1])
@@ -91,12 +95,12 @@ export default async function DebtCollectionPage(container) {
     container.querySelector('#debt-add').addEventListener('click', () => askDebt())
     container.querySelector('#debt-list').addEventListener('click', e => {
       const b = e.target.closest('[data-act]'), d = b && rows.find(x => x.id === b.dataset.id && x.col === b.dataset.col)
-      if (d) ({ pay: askPay, log: askLog, edit: askDebt, copy: () => copyText(debtMessage(d), 'คัดลอกข้อความแล้ว วางส่งในแชทได้เลย') })[b.dataset.act](d)
+      if (d) ({ paper: openPaper, off: askWriteOff, back: d => save(d, undoWriteOff(), '↩ กลับมาอยู่ในรายการที่ต้องตามแล้ว'), pay: askPay, log: askLog, edit: askDebt, copy: () => copyText(debtMessage(d), 'คัดลอกข้อความแล้ว วางส่งในแชทได้เลย') })[b.dataset.act](d)
     })
   }
 
   function card(d) {
-    const st = DEBT_STATUS[d.status], broke = d.status === 'paid' ? 0 : brokenPromises(d, today), lastLog = (d.contactLog || []).at(-1), over = d.creditLimit && d.amount > d.creditLimit
+    const st = DEBT_STATUS[d.status], broke = shut(d) ? 0 : brokenPromises(d, today), lastLog = (d.contactLog || []).at(-1), over = d.creditLimit && d.amount > d.creditLimit
     const btn = (act, label, cls) => `<button class="btn btn-sm ${cls}" data-act="${act}" data-id="${escHtml(d.id)}" data-col="${d.col}">${label}</button>`
     const line = t => `<div style="font-size:0.76rem;color:var(--text-muted);margin-top:3px">${t}</div>`
     return `<div class="card" style="padding:14px;--tone:var(--${st.color})">
@@ -108,19 +112,43 @@ export default async function DebtCollectionPage(container) {
         </div>
         <div style="text-align:right;flex-shrink:0">
           ${d.status === 'paid' ? '' : `<div style="font-size:1.1rem;font-weight:800">${formatCurrency(d.amount)}</div>`}
-          <span class="badge badge-${st.color}" style="margin-top:4px">${st.icon} ${d.days && d.status !== 'paid' ? `ค้าง ${d.days} วัน` : st.label}</span>
+          <span class="badge badge-${st.color}" style="margin-top:4px">${st.icon} ${d.days && !shut(d) ? `ค้าง ${d.days} วัน` : st.label}</span>
         </div>
       </div>
-      ${d.promise && d.status !== 'paid' ? `<div style="font-size:0.8rem;margin-top:8px;font-weight:600;color:var(--${d.promise <= today ? 'danger' : 'accent'})">🤝 นัดจ่าย ${formatDate(d.promise)}${d.promise < today ? ' เลยนัดแล้ว' : d.promise === today ? ' วันนี้' : ''}</div>` : ''}
+      ${d.status === 'written' ? line(`ตัดเมื่อ ${formatDate(d.writtenDate)}${d.writtenBy ? ` โดย ${escHtml(d.writtenBy)}` : ''} · ${escHtml(d.writtenReason || '')}`) : ''}
+      ${d.promise && !shut(d) ? `<div style="font-size:0.8rem;margin-top:8px;font-weight:600;color:var(--${d.promise <= today ? 'danger' : 'accent'})">🤝 นัดจ่าย ${formatDate(d.promise)}${d.promise < today ? ' เลยนัดแล้ว' : d.promise === today ? ' วันนี้' : ''}</div>` : ''}
       ${d.contacts > 0 || d.lastContact ? line(`ตามแล้ว ${d.contacts || 1} ครั้ง ล่าสุด ${formatDate(d.lastContact)}${lastLog?.result ? ` · ${escHtml(lastLog.result)}` : ''}`) : ''}
       ${broke ? `<div style="font-size:0.76rem;margin-top:3px;color:var(--danger)">ผิดนัดจ่ายมาแล้ว ${broke} ครั้ง</div>` : ''}
       ${d.payments?.length ? line(`รับแล้ว ${formatCurrency(d.payments.reduce((a, p) => a + (Number(p.amount) || 0), 0))} ล่าสุด ${formatDate(d.payments.at(-1).date)}`) : ''}
       ${d.creditLimit ? line(`วงเงินเครดิต ${formatCurrency(d.creditLimit)}${over ? ' <b style="color:var(--danger)">เกินวงเงิน</b>' : ''}`) : ''}
       ${d.note ? line(`📌 ${escHtml(d.note)}`) : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
-        ${d.status === 'paid' ? '' : btn('pay', '✅ รับชำระ', 'btn-primary') + btn('log', '📞 บันทึกการตาม', 'btn-secondary') + btn('copy', '📋 ข้อความแจ้งยอด', 'btn-secondary')}${btn('edit', '✏️ แก้ไข', 'btn-ghost')}
+        ${d.status === 'written' ? (boss ? btn('back', '↩ เอากลับมาตาม', 'btn-secondary') : '') : d.status === 'paid' ? '' : btn('pay', '✅ รับชำระ', 'btn-primary') + btn('log', '📞 บันทึกการตาม', 'btn-secondary') + btn('copy', '📋 ข้อความแจ้งยอด', 'btn-secondary') + btn('paper', '📄 ใบแจ้งยอด', 'btn-secondary')}${d.status === 'written' ? '' : btn('edit', '✏️ แก้ไข', 'btn-ghost')}${boss && !shut(d) && d.late ? btn('off', 'ตัดหนี้สูญ', 'btn-ghost') : ''}
       </div>
     </div>`
+  }
+
+  // (v1.0.3365) รวมทุกยอดของลูกค้าคนเดียวกันเป็นใบเดียว
+  function openPaper(d) {
+    const s = statementOf(rows, d)
+    printDocument(docHeader('ใบแจ้งยอดค้างชำระ', '', formatDate(today)) + statementHtml(s, esc) + docFooter(), { title: `ใบแจ้งยอด ${esc(s.who)}` })
+  }
+
+  function askWriteOff(d) {
+    const c = writeOffCheck(rows, d)
+    openModal({
+      title: '🗂 ตัดหนี้สูญ: ' + escHtml(d.customer), size: 'sm', confirmText: 'ตัดหนี้สูญ',
+      body: `<div style="font-size:1.3rem;font-weight:800">${formatCurrency(d.amount)}</div>
+        ${c.warn.length ? `<div style="color:var(--warning);font-size:0.85rem;margin-top:8px">⚠️ ${c.warn.map(escHtml).join('<br>⚠️ ')}</div>` : ''}
+        <div style="font-size:0.8rem;color:var(--text-muted);margin:10px 0">เกณฑ์ให้นับเป็นรายจ่ายทางภาษี: ${c.rule} เก็บหลักฐานไว้และให้นักบัญชีดูก่อนยื่นภาษี</div>
+        ${field('เหตุผลที่ตัด *', '<textarea class="input" id="off-why" rows="2"></textarea>')}
+        <div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">ยอดนี้จะออกจากรายการที่ต้องตาม แต่ประวัติยังอยู่ และเอากลับมาตามได้</div>`,
+      async onConfirm() {
+        const reason = document.getElementById('off-why').value.trim()
+        if (!reason) { showToast('❗ ใส่เหตุผลที่ตัด', 'error'); return false }
+        return save(d, writeOffPatch(d, { today, reason, by: getState('user')?.displayName || '' }), '🗂 ตัดหนี้สูญแล้ว')
+      },
+    })
   }
 
   function askPay(d) {

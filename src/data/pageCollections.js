@@ -963,6 +963,8 @@ export const PAGE_COLLECTIONS = {
   "cashier_payments",
   "compliance_events",
   "consignments",
+  "debt_settlements",
+  "debts",
   "energy_readings",
   "expense_approvals",
   "expense_claims",
