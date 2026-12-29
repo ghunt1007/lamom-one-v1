@@ -5,6 +5,7 @@ import { partsAsOrders } from './vendorBook.js'
 import { isClosedJob, closedDay } from './serviceRev.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
 import { bayBoard } from './bayBoard.js'
+import { whtFigures } from './taxFigures.js'
 
 const day = v => ymdBangkok(v) || '', p9 = v => { const t = String(v || '').replace(/\D/g, ''); return t.length >= 9 ? t.slice(-9) : '' }, live = l => (l || []).filter(x => x && !x.deleted)
 const baht = n => '฿' + Math.round(n).toLocaleString('en-US'), flat = s => String(s || '').toLowerCase().replace(/[\s-]/g, '')
@@ -19,6 +20,8 @@ export function buyAsk(q) {
   if (/^ใคร.{0,4}(?:ยังไม่ปิดงาน|(?:มี)?งานค้าง|ค้างงาน|ยังไม่(?:ส่ง|เคลียร์)งาน)|งานค้าง.{0,8}(?:ใครเยอะ|ของใครเยอะ|แต่ละคน)/.test(s)) return { kind: 'openwork' }
   if (/(?:งานซ่อม|ซ่อมรถ|รถซ่อม|งานศูนย์).{0,8}(?:เฉลี่ย|ปกติ|โดยเฉลี่ย).{0,10}(?:กี่วัน|นาน)|(?:เฉลี่ย|ปกติ).{0,6}ซ่อม.{0,8}(?:กี่วัน|นานแค่ไหน|นานเท่าไหร่)/.test(s)) return { kind: 'repairdays' }
   if (/(?:ช่องซ่อม|เบย์|bay).{0,8}(?:ว่าง|เต็ม)|ว่างกี่(?:ช่องซ่อม|เบย์)|คิวซ่อม(?:วันนี้|ตอนนี้)?(?:.{0,3}(?:กี่คัน|เป็นไง|ยาว(?:ไหม|แค่ไหน)))?$/i.test(s)) return { kind: 'bays' }
+  // (v1.0.3328) ภ.ง.ด.3 / 53 ของเดือน
+  if ((m = /^(?:ภาษี)?\s*ภ\.?\s*ง\.?\s*ด\.?\s*(3|53)(?!\d)(?:\s*(?:เดือน.{0,12}|เท่าไหร่|เท่าไร|กี่บาท|ยอด.{0,10}|ต้องจ่าย.{0,10}))+$/.exec(s))) return { kind: 'wht', type: 'pnd' + m[1], prev: /เดือน(?:ก่อน|ที่แล้ว)/.test(s) }
   if (/(?:ซื้อ|สั่ง|เติม)อะไหล่.{0,10}(?:เท่าไหร่|เท่าไร|กี่บาท)/.test(s)) return { kind: 'partsbuy', prev: /เดือน(?:ก่อน|ที่แล้ว)/.test(s) }
   return null
 }
@@ -83,4 +86,13 @@ export function partsBuyText(parts, orders, ym, label) {
   const l = [...mine, ...live(orders)].filter(o => o.cat === 'parts' && day(o.requestDate || o.createdAt).startsWith(ym) && o.status !== 'cancelled' && o.status !== 'rejected'), sum = r => r.reduce((a, o) => a + (Number(o.amount) || 0), 0), wait = l.filter(o => o.status === 'pending')
   if (!l.length) return `📦 ${label}ยังไม่มีใบสั่งซื้ออะไหล่`
   return [`📦 สั่งซื้ออะไหล่${label} ${baht(sum(l))} (${l.length} ใบ)`, ...(wait.length ? [`⏳ ในนี้รออนุมัติ ${wait.length} ใบ ${baht(sum(wait))}`] : []), ...l.sort((a, b) => (b.amount || 0) - (a.amount || 0)).slice(0, 6).map(o => `• ${o.title || 'ใบสั่งซื้อ'}${o.supplier ? ` · ${o.supplier}` : ''} · ${baht(Number(o.amount) || 0)}`)].join('\n')
+}
+
+/** ยอด ภ.ง.ด.3 / 53 ของเดือน จากหนังสือรับรองที่ออกในระบบ — ตัวเลขเดียวกับหน้าภาษี */
+export function whtText(certs, m, today) {
+  const y = +today.slice(0, 4), mo = +today.slice(5, 7) - (m.prev ? 2 : 1), ym = new Date(Date.UTC(y, mo, 1)).toISOString().slice(0, 7), due = new Date(Date.UTC(y, mo + 1, 7)).toISOString().slice(0, 10)
+  const name = m.type === 'pnd53' ? 'ภ.ง.ด.53 (นิติบุคคล)' : 'ภ.ง.ด.3 (บุคคลธรรมดา)', label = `งวด ${ym.slice(5)}/${+ym.slice(0, 4) + 543}`
+  const f = whtFigures(certs, ym, m.type)
+  if (!f) return `🧾 ${name} ${label} ยังไม่มีหนังสือรับรองหัก ณ ที่จ่ายในระบบ`
+  return [`🧾 ${name} ${label} ภาษีที่หักไว้ ${baht(f.vatAmount)}`, `• เงินที่จ่าย ${baht(f.taxBase)}`, `• ${f.notes}`, `📅 ยื่นภายใน ${dmy(due)} (ออนไลน์ถึงวันที่ 15)`].join('\n')
 }

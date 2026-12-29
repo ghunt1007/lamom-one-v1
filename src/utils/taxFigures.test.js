@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { vatRows, pp30Figures, pnd1Figures, whtFigures } from './taxFigures.js'
+import { houseAsk } from './houseAsk.js'
+import { whtText } from './buyAsk.js'
 import { vatAnswer } from './opsQuestions.js'
 
 const sales = [{ id: 'a', date: '2026-12-05', salePrice: 1070000, cost: 963000, delivered: true }, { id: 'b', date: '2026-12-06', salePrice: 1070000, delivered: false }]
@@ -25,5 +27,13 @@ describe('v1.0.3326 ตัวเลขภาษีต่องวด', () => {
     expect(whtFigures(c, '2026-12', 'pnd53')).toMatchObject({ taxBase: 1000, vatAmount: 30 })
     expect(whtFigures(c, '2026-12', 'pnd3')).toMatchObject({ taxBase: 2000, vatAmount: 60 })
     expect(whtFigures(c, '2026-11', 'pnd3')).toBeNull()
+  })
+  it('v1.0.3328 LAMI/ไลน์ตอบ ภ.ง.ด.3 / 53 ข้ามปีถูก', () => {
+    expect(houseAsk('ภ.ง.ด.53 เดือนก่อนเท่าไหร่')).toEqual({ kind: 'wht', type: 'pnd53', prev: true })
+    expect(houseAsk('ภงด3 เดือนนี้')).toEqual({ kind: 'wht', type: 'pnd3', prev: false })
+    expect(houseAsk('ภ.ง.ด.1 เดือนนี้')?.kind).not.toBe('wht')
+    const t = whtText([{ paymentDate: '2026-12-03', payeeTaxId: '0105500000001', amountPaid: 1000, taxWithheld: 30 }], { type: 'pnd53', prev: true }, '2027-01-02')
+    expect(t).toContain('12/2569'); expect(t).toContain('฿30'); expect(t).toContain('07/01/2570')
+    expect(whtText([], { type: 'pnd3' }, '2026-12-29')).toContain('ยังไม่มีหนังสือรับรอง')
   })
 })

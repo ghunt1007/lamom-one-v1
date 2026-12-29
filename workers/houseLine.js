@@ -31,6 +31,7 @@ export const HOUSE_OPS = {
   hs_closedays: { cols: { customers: 'assignedTo', bookings: 'salesName' }, run: (d, o, today) => ({ text: bk.closeDaysText(d.customers, d.bookings, today) }) },
   hs_longown: { cols: { bookings: 'salesName' }, run: (d, o, today) => ({ text: bk.longOwnText(d.bookings, o.years, today) }) },
   hs_repairdays: { cols: { job_cards: null }, run: (d, o, today) => ({ text: bk.repairDaysText(d.job_cards, today) }) },
+  hs_wht: { cols: { withholding_tax_certs: null }, ownerOnly: true, run: (d, o, today) => ({ text: bk.whtText(d.withholding_tax_certs, o, today) }) },
   hs_openwork: { cols: { tasks: null }, ownerOnly: true, run: (d, o, today) => ({ text: bk.openWorkText(d.tasks, today) }) },
   hs_bays: { cols: { service_bays: null, job_cards: null }, run: d => ({ text: bk.baysText(d.service_bays, d.job_cards) }) },
   hs_partsbuy: { cols: { parts_orders: null, purchase_orders: null }, ownerOnly: true, run: (d, o, today) => { const ym = o.prev ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7) : today.slice(0, 7); return { text: bk.partsBuyText(d.parts_orders, d.purchase_orders, ym, o.prev ? 'เดือนก่อน' : 'เดือนนี้') } } },
