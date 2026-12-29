@@ -3,6 +3,8 @@
 import { payrollOpexEntries } from './opex.js'
 import { regularCosts, spendItems, addMonth } from './moneyReview.js'
 import { payDateOf } from './payDue.js'
+import { loanWaits } from './payrollAuto.js'
+import { refundStatusOf, refundDue } from './financeQueue.js'
 
 const DAY = 864e5
 const plus = (d, k) => new Date(Date.parse(d + 'T00:00:00Z') + k * DAY).toISOString().slice(0, 10)
@@ -29,6 +31,11 @@ export function cashAhead(raw = {}, { today, days = 30, payDay = 'last', balance
   // ที่อนุมัติแล้วหักจากยอดคงเหลือไปแล้ว จึงนับเฉพาะที่ยังรอ
   const wait = spendItems({ claims: (raw.claims || []).filter(r => r.status === 'pending'), petty: (raw.petty || []).filter(r => r.status === 'pending'), approvals: (raw.approvals || []).filter(r => r.status === 'pending') })
   if (wait.length) rows.push({ date: today, label: `คำขอเบิกที่รออนุมัติ ${wait.length} รายการ`, amt: sum(wait, w => w.amt), guess: 'ถ้าอนุมัติทั้งหมด' })
+  // (v1.0.3390) อนุมัติแล้วแต่ยังไม่ได้โอน: เงินคืนลูกค้า และเงินที่พนักงานขอเบิก
+  const back = [...(raw.cancelled || []).filter(b => b && !b.deleted && b.status === 'ถอนจอง' && !b.newBookingNo && !b.rightsOnly && refundStatusOf(b) === 'รอคืนเงิน').map(refundDue), ...(raw.refunds || []).filter(r => r && !r.deleted && r.status === 'approved').map(r => Number(r.amount) || 0)].filter(a => a > 0)
+  if (back.length) rows.push({ date: today, label: `เงินที่ต้องคืนลูกค้า ${back.length} ราย`, amt: sum(back, a => a), guess: 'ยังไม่ได้กดว่าโอนแล้ว' })
+  const lend = (raw.loans || []).filter(l => l && !l.deleted && loanWaits(l))
+  if (lend.length) rows.push({ date: today, label: `เงินที่พนักงานเบิก ${lend.length} ราย`, amt: sum(lend, l => Number(l.amount) || 0), guess: 'อนุมัติแล้ว ยังไม่ได้โอน' })
   rows.sort((a, b) => a.date.localeCompare(b.date) || b.amt - a.amt)
   let left = balance, low = null
   for (const r of rows) if (left != null) { left -= r.amt; r.after = left; if (!low && left < 0) low = { date: r.date, after: left } }
