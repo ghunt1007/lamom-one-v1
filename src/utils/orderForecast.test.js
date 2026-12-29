@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { orderForecast, forecastOrderLines, orderForecastText } from './orderForecast.js'
+import { orderForecast, leadCloseRate, forecastOrderLines, orderForecastText } from './orderForecast.js'
 
 const today = '2026-11-21'
 const bk = (o) => ({ brand: 'DEEPAL', model: 'S07', colorOut: 'ขาว', status: 'ส่งมอบแล้ว', bookingDate: '2026-10-01', custName: 'ลูกค้า', ...o })
@@ -35,10 +35,19 @@ describe('orderForecast', () => {
       { stage: 'customer', temperature: 'hot', interestedModel: 'AION V' },
       { stage: 'lead', temperature: 'cold', interestedModel: 'AION V' },
     ]
-    const fc = orderForecast({ customers, today })
+    expect(orderForecast({ customers, today }).models[0]).toMatchObject({ hot: 10, leads: 0, suggest: 0 }) // ยังไม่มีประวัติปิด = ไม่เดา
+    const fc = orderForecast({ customers, today, hotClose: 0.3 })
     expect(fc.models[0]).toMatchObject({ hot: 10, leads: 3, unassigned: 3, suggest: 3 })
     expect(forecastOrderLines(fc)).toEqual([])
     expect(orderForecastText(fc)).toContain('ยังไม่รู้สี 3')
+  })
+  it('(v1.0.3325) อัตราปิดจากลูกค้าจริง · ลีดไม่บวกซ้อนกับยอดจองที่คาด', () => {
+    const old = Array.from({ length: 20 }, (_, i) => ({ temperature: 'hot', createdAt: '2026-09-01', stage: i < 5 ? 'delivered' : 'lead', isLost: i >= 5 }))
+    expect(leadCloseRate(old, 'hot', today)).toBe(0.25)
+    expect(leadCloseRate(old.slice(1), 'hot', today)).toBe(null)
+    const bookings = Array.from({ length: 9 }, () => bk()), hot = Array.from({ length: 10 }, () => ({ stage: 'lead', temperature: 'hot', interestedModel: 'DEEPAL S07' }))
+    expect(orderForecast({ bookings, customers: hot, today, leadDays: 30, hotClose: 0.3 }).models[0].suggest).toBe(3)
+    expect(orderForecast({ bookings, customers: hot, today, leadDays: 30, hotClose: 0.6 }).models[0].suggest).toBe(6)
   })
   it('หักร่างใบสั่งที่ทำไว้แล้ว ตอนทำร่างเพิ่ม', () => {
     const bookings = [bk({ status: 'รอรถ' }), bk({ status: 'รอรถ' })]

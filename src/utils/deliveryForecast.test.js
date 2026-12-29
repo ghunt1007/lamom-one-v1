@@ -59,17 +59,24 @@ describe('bookingChance', () => {
   })
   it('supply only used when allowed', () => {
     const b = { status: 'รอรถ' }
-    expect(bookingChance(b, { today: T, eta: { kind: 'none' }, useSupply: false }).p).toBeCloseTo(0.35)
-    expect(bookingChance(b, { today: T, eta: { kind: 'none' }, useSupply: true }).p).toBeLessThanOrEqual(0.1)
-    expect(bookingChance(b, { today: T, eta: { kind: 'ready' }, useSupply: true }).p).toBeGreaterThanOrEqual(0.55)
-    expect(bookingChance(b, { today: T, eta: { kind: 'order', date: '2026-12-15' }, useSupply: true }).why.join()).toContain('15/12/2026')
+    expect(bookingChance(b, { today: '2026-11-01', eta: { kind: 'none' }, useSupply: false }).p).toBeCloseTo(0.35)
+    expect(bookingChance(b, { today: '2026-11-01', eta: { kind: 'none' }, useSupply: true }).p).toBeLessThanOrEqual(0.1)
+    expect(bookingChance(b, { today: '2026-11-01', eta: { kind: 'ready' }, useSupply: true }).p).toBeGreaterThanOrEqual(0.55)
+    expect(bookingChance(b, { today: '2026-11-01', eta: { kind: 'order', date: '2026-12-15' }, useSupply: true }).why.join()).toContain('15/12/2026')
   })
   it('cancel rate lowers early stages more', () => {
     const hist = { durations: [], cancelRate: 0.3 }
-    const early = bookingChance({ status: 'รอรถ' }, { today: T, hist }).p
-    const late = bookingChance({ status: 'รอส่งมอบ' }, { today: T, hist }).p
+    const early = bookingChance({ status: 'รอรถ' }, { today: '2026-11-01', hist }).p
+    const late = bookingChance({ status: 'รอส่งมอบ' }, { today: '2026-11-01', hist }).p
     expect(early).toBeCloseTo(0.35 * 0.7)
     expect(late).toBeCloseTo(0.9 * 0.9)
+  })
+  it('(v1.0.3325) สิ้นเดือนเหลือไม่กี่วัน โอกาสของใบที่ไม่มีนัดลดลงตามจริง', () => {
+    const p = (status, today, more) => bookingChance({ status, ...more }, { today }).p
+    expect(p('รอรถ', '2026-11-28')).toBeLessThan(0.06)
+    expect(p('ผ่านไฟแนนซ์รอเบิก', '2026-11-28')).toBeLessThan(0.25)
+    expect(p('รอส่งมอบ', '2026-11-28')).toBeLessThan(p('รอส่งมอบ', '2026-11-10'))
+    expect(p('รอส่งมอบ', '2026-11-28', { deliveryDate: '2026-11-29' })).toBeGreaterThanOrEqual(0.85)
   })
 })
 
