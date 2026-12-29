@@ -35,6 +35,7 @@ export function salesRowsFromBookings(bookings = []) {
       com70: b.com70 || 0, comFinance: b.comFinance || 0, budgetUsed: b.budgetUsed || 0,
       bookingDeposit: b.bookingDeposit || 0, finPaidAmount: b.finPaidAmount || 0, finPaidDate: b.finPaidDate || '', finStatus: b.finStatus || '', // (v1.0.3371) ใช้บอกว่าเงินเข้าวันไหนจริง
       ...(b.commPaidDate ? { commPaidDate: b.commPaidDate, commPaidAmount: b.commPaidAmount || 0, commWht: b.commWht || 0 } : {}), // (v1.0.3370) ค่าคอมไฟแนนซ์ที่ได้รับแล้ว
+      ...(b.sale?.redPlateDeposit ? { redDep: Number(b.sale.redPlateDeposit) || 0, redDepBack: b.redDepositBackDate || '' } : {}), // (v1.0.3388) มัดจำป้ายแดง
       financeCo: b.financeCo || '', salesName: b.salesName || '', status: b.status || '',
       // (v1.0.945) ช่องทางที่ลูกค้ามา — เดิมไม่ได้ส่งต่อ หน้า ROI การตลาด / ภาพรวมการตลาด / ข้อมูลเชิงลึกลูกค้า
       // เลยเห็นทุกใบเป็น "อื่นๆ" หรือ "ยังไม่มีข้อมูลช่องทาง" ทั้งที่ฟอร์มจองมีช่องให้กรอก
