@@ -153,7 +153,7 @@ describe('v1.0.1139 phone from chat', () => {
   })
 })
 
-import { lineBasicId, __resetLineIdCache, handleLeadForm, formRateOk, accountLeadInfo, __resetFormHits, cleanTestDrive, cleanRefCode, cleanUtm, ON_SITE_MAX } from './leadIntake.js'
+import { lineBasicId, __resetLineIdCache, handleLeadForm, formRateOk, accountLeadInfo, __resetFormHits, cleanTestDrive, cleanTradeIn, tradeInNote, cleanRefCode, cleanUtm, ON_SITE_MAX } from './leadIntake.js'
 import { beforeEach } from 'vitest'
 describe('v1.0.1140 public lead form', () => {
   beforeEach(() => { __resetInboxCache(); __resetFormHits() })
@@ -307,6 +307,31 @@ describe('v1.0.1140 public lead form', () => {
     const w2 = world()
     const r = await handleLeadForm(req({ name: 'มานี', phone: '0912345678', td: true, tdDate: '2026-11-13', tdTime: '10:00' }), env, async () => 't', { fetch: w2.f, now: NOW })
     expect(r.status).toBe(400); expect(w2.calls.length).toBe(0)
+  })
+  // (v1.0.3329) รถเก่าที่จะเทิร์น กรอกเองในฟอร์ม
+  it('a trade-in on the form creates a trade_ins row waiting for appraisal and notes the lead', async () => {
+    const w = world()
+    const told = []
+    const r = await handleLeadForm(req({ name: 'สมชาย ใจดี', phone: '0812345678', model: 'S07', ti: true, tiCar: 'Honda City', tiYear: '2562', tiKm: '60,000', tiLoan: true }), env, async () => 't', { fetch: w.f, now: NOW, onLead: async l => told.push(l.note) })
+    expect(r.status).toBe(200)
+    expect(told[0]).toBe('มีรถเทิร์น Honda City ปี 2019 60,000 กม. (ยังผ่อนไม่หมด)')
+    const t = w.calls.find(x => x.url.endsWith('/trade_ins') && x.method === 'POST')
+    const f = JSON.parse(t.body).fields
+    expect(f).toMatchObject({ customer: { stringValue: 'สมชาย ใจดี' }, customerId: { stringValue: 'new1' }, oldCar: { stringValue: 'Honda City 2019' }, mileage: { integerValue: '60000' }, status: { stringValue: 'appraisal' }, newCar: { stringValue: 'S07' }, via: { stringValue: 'lead-form' }, stillFinanced: { booleanValue: true }, date: { stringValue: '2026-11-14' } })
+  })
+  it('trade-in ticked without a car is refused; unticked makes no row', async () => {
+    const w = world()
+    const r = await handleLeadForm(req({ name: 'สมชาย ใจดี', phone: '0812345678', ti: true, tiCar: ' ' }), env, async () => 't', { fetch: w.f, now: NOW })
+    expect(r.status).toBe(400); expect(r.body.error).toContain('รุ่นรถคันเก่า')
+    const w2 = world()
+    await handleLeadForm(req({ name: 'สมชาย ใจดี', phone: '0812345678', tiCar: 'City' }), env, async () => 't', { fetch: w2.f, now: NOW })
+    expect(w2.calls.some(x => x.url.endsWith('/trade_ins'))).toBe(false)
+  })
+  it('cleanTradeIn drops bad year/km instead of guessing', () => {
+    expect(cleanTradeIn({ ti: true, tiCar: 'Vios', tiYear: '1890', tiKm: 'abc' }, NOW)).toEqual({ car: 'Vios', year: 0, km: 0, owing: false })
+    expect(cleanTradeIn({ ti: 'true', tiCar: '<b>Jazz</b>', tiYear: '2028' }, NOW).year).toBe(0)
+    expect(tradeInNote(cleanTradeIn({ ti: true, tiCar: 'Jazz', tiYear: '2015' }, NOW))).toBe('มีรถเทิร์น Jazz ปี 2015')
+    expect(cleanTradeIn({}, NOW)).toBeNull()
   })
   it('cleanTestDrive accepts today in Thai time and rejects the past, far future, odd hours and nonsense', () => {
     expect(cleanTestDrive({}, NOW)).toBe(null)

@@ -149,6 +149,7 @@ export default async function TradeInPage(container) {
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(has(t.oldCar) ? t.oldCar : 'รถเทิร์น (ยังไม่ระบุรุ่น)')}${has(t.plate) ? ` <span style="font-size:0.7rem;color:var(--text-muted)">(${escHtml(t.plate)})</span>` : ''}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">${[has(t.customer) ? '👤 ' + escHtml(t.customer) : '', Number(t.mileage) > 0 ? '🛣 ' + Number(t.mileage).toLocaleString('th-TH') + ' km' : '', has(t.grade) ? 'เกรด ' + escHtml(t.grade) : ''].filter(Boolean).join(' · ')}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">${[has(t.newCar) ? '🚗 เทิร์นเพื่อซื้อ: ' + escHtml(t.newCar) : '', t.date ? formatDate(t.date) : ''].filter(Boolean).join(' · ')}</div>
+                  ${t.via === 'lead-form' ? `<div style="font-size:0.68rem;color:var(--info)">🌐 ลูกค้ากรอกเองในฟอร์มออนไลน์${t.stillFinanced ? ' · ยังผ่อนไม่หมด ถามยอดปิดบัญชี' : ''} — ขอรูปรถทาง LINE แล้วประเมิน</div>` : ''}
                   ${t.accidentHistory ? `<div style="font-size:0.68rem;color:var(--danger);font-weight:700">⚠️ มีประวัติอุบัติเหตุ</div>` : ''}
                   ${checklistIssues(t).length ? `<div style="font-size:0.68rem;color:var(--warning)">🔍 มีปัญหา: ${checklistIssues(t).join(', ')}</div>` : ''}
                 </div>

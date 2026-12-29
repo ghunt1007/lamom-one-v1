@@ -78,6 +78,17 @@
         <p class="hint" id="td-closed" hidden></p>
         <p class="hint">เจ้าหน้าที่จะโทรยืนยันวันเวลาอีกครั้ง</p>
       </div>
+      <label class="chk" for="ti"><input id="ti" name="ti" type="checkbox"> มีรถคันเก่าจะเทิร์น (ขายให้โชว์รูม)</label>
+      <div id="ti-box" hidden>
+        <label for="tiCar">ยี่ห้อและรุ่นรถคันเก่า</label>
+        <input id="tiCar" name="tiCar" maxlength="80" placeholder="เช่น Honda City">
+        <div class="row2">
+          <div><label for="tiYear">ปีรถ <small>(ไม่ใส่ก็ได้)</small></label><input id="tiYear" name="tiYear" type="number" inputmode="numeric" min="1980" max="2600" placeholder="เช่น 2019"></div>
+          <div><label for="tiKm">เลขไมล์ (กม.) <small>(ไม่ใส่ก็ได้)</small></label><input id="tiKm" name="tiKm" type="number" inputmode="numeric" min="0" max="1999999" placeholder="เช่น 60000"></div>
+        </div>
+        <label class="chk" for="tiLoan"><input id="tiLoan" name="tiLoan" type="checkbox"> ยังผ่อนไม่หมด</label>
+        <p class="hint">เจ้าหน้าที่จะขอรูปรถทาง LINE แล้วแจ้งราคารับซื้อให้</p>
+      </div>
       <label class="chk" for="mkt"><input id="mkt" name="mkt" type="checkbox"><span>รับข่าวสารและโปรโมชันทาง LINE/SMS <small>(ไม่ติ๊กก็ได้ ยกเลิกได้ทุกเมื่อ)</small></span></label>
       <div class="hp" aria-hidden="true"><label for="website">เว็บไซต์</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
       <button type="submit" id="send">ส่งข้อมูล</button>
@@ -128,6 +139,8 @@
   f.tdDate.min = ymd(t0); f.tdDate.max = ymd(t1); f.tdDate.value = ymd(tm)
   if (m0 && !f.model.value) f.model.value = m0
   f.td.addEventListener('change', function () { tdBox.hidden = !f.td.checked })
+  var tiBox = document.getElementById('ti-box')
+  f.ti.addEventListener('change', function () { tiBox.hidden = !f.ti.checked; if (f.ti.checked) f.tiCar.focus() })
   // (v1.0.2445) วันที่โชว์รูมปิด (จาก /lead/info) — เลือกวันนั้นไม่ได้ · ค่าเริ่มต้นตกวันปิดก็เลื่อนไปวันเปิดถัดไปให้เอง
   var closed = []
   function dmy(v) { return v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) }
@@ -160,8 +173,9 @@
     if (!/^0[689]\d{8}$/.test(digits)) { say('กรุณาใส่เบอร์มือถือ 10 หลัก เช่น 0812345678'); f.phone.focus(); return }
     if (f.td.checked && !f.tdDate.value) { say('กรุณาเลือกวันที่สะดวกทดลองขับ'); f.tdDate.focus(); return }
     if (f.td.checked && isClosed(f.tdDate.value)) { say('โชว์รูมปิดวันที่ ' + dmy(f.tdDate.value) + ' กรุณาเลือกวันอื่น'); f.tdDate.focus(); return }
+    if (f.ti.checked && f.tiCar.value.trim().length < 2) { say('กรุณาใส่ยี่ห้อและรุ่นรถคันเก่า'); f.tiCar.focus(); return }
     say(''); btn.disabled = true; btn.textContent = 'กำลังส่ง…'
-    fetch(API + '/lead/form', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, phone: digits, model: f.model.value.trim(), note: f.note.value.trim(), website: f.website.value, a: a, ref: ref, ev: ev, s: sl, utm: u, mkt: f.mkt.checked, td: f.td.checked, tdDate: f.td.checked ? f.tdDate.value : '', tdTime: f.td.checked ? f.tdTime.value : '' }) })
+    fetch(API + '/lead/form', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name, phone: digits, model: f.model.value.trim(), note: f.note.value.trim(), website: f.website.value, a: a, ref: ref, ev: ev, s: sl, utm: u, mkt: f.mkt.checked, td: f.td.checked, tdDate: f.td.checked ? f.tdDate.value : '', tdTime: f.td.checked ? f.tdTime.value : '', ti: f.ti.checked, tiCar: f.ti.checked ? f.tiCar.value.trim() : '', tiYear: f.ti.checked ? f.tiYear.value : '', tiKm: f.ti.checked ? f.tiKm.value : '', tiLoan: f.ti.checked && f.tiLoan.checked }) })
       .then(function (r) { return r.json().catch(function () { return {} }).then(function (d) { return { ok: r.ok && d.ok, error: d.error, line: d.line, tel: d.tel } }) })
       .then(function (r) {
         if (r.ok) {
