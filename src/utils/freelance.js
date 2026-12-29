@@ -1,0 +1,115 @@
+// (v1.0.3408) ระบบฟรีแลนซ์ — คนนอกที่ช่วยหาลูกค้าแล้วได้ค่าตอบแทนต่อคันที่ส่งมอบ
+// เก็บในคอลเลกชัน referrers เดิม (kind: 'freelance') เพื่อให้ลิงก์ ?ref=รหัส ของฟอร์มรับลีดใช้ได้ทันที
+// และสิทธิ์ฐานข้อมูลเดิมใช้ได้เลย (สร้าง = พนักงาน, จ่ายเงิน/แก้ = การเงินหรือผู้จัดการ)
+// อัตราค่าตอบแทน: ร้านตั้งเองต่อคน (rate บาท/คัน) — ยังไม่ตั้ง = ไม่คิดเงินให้ ไม่เดาตัวเลข
+import { ymdBangkok } from './format.js'
+import { phoneKey } from './phoneKey.js'
+
+export const FREELANCE = 'freelance'
+export const isFreelancer = r => !!r && !r.deleted && r.kind === FREELANCE
+export const isCustomerReferrer = r => !!r && !r.deleted && r.kind !== FREELANCE
+
+export function newFreelanceCode(rand = Math.random, taken = []) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  const used = new Set((taken || []).map(c => String(c || '').toUpperCase()))
+  for (let n = 0; n < 50; n++) {
+    let s = 'F'
+    for (let i = 0; i < 5; i++) s += chars[Math.floor(rand() * chars.length)]
+    if (!used.has(s)) return s
+  }
+  return 'F' + Date.now().toString(36).toUpperCase().slice(-6)
+}
+
+/** อัตราต่อคัน (บาท) ของคนนี้ — 0 = ยังไม่ได้ตั้ง */
+export const freelanceRate = r => { const n = Number(r?.rate); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0 }
+
+const codeOf = c => String(c?.referralCode || '').trim().toUpperCase()
+const doneDate = c => ymdBangkok(c?.deliveredAt || (c?.stage === 'delivered' ? c?.stageChangedAt || c?.updatedAt : '') || '')
+
+/** ลูกค้าที่ฟรีแลนซ์คนนี้พามา (รหัสตรง) เรียงใหม่สุดก่อน */
+export function leadsOf(fl, customers = []) {
+  const k = String(fl?.code || '').trim().toUpperCase()
+  if (!k) return []
+  return (customers || []).filter(c => c && !c.deleted && codeOf(c) === k)
+    .sort((a, b) => String(ymdBangkok(b.createdAt) || '').localeCompare(String(ymdBangkok(a.createdAt) || '')))
+}
+
+export const LEAD_STEP = c => c?.stage === 'delivered' ? { k: 'sold', label: '🚗 ส่งมอบแล้ว', tone: 'success' }
+  : c?.stage === 'booking' ? { k: 'booked', label: '📝 จองแล้ว', tone: 'primary' }
+  : c?.isLost || c?.stage === 'lost' ? { k: 'lost', label: '✗ ไม่ซื้อ', tone: 'danger' }
+  : { k: 'open', label: '⏳ กำลังคุย', tone: 'warning' }
+
+/**
+ * ตัวเลขของฟรีแลนซ์หนึ่งคน
+ * month = 'YYYY-MM' → ตัวเลขเดือนนั้น (ลีดเข้าเดือนนั้น / ส่งมอบเดือนนั้น) · ค่าตอบแทนสะสมคิดจากที่ส่งมอบทั้งหมด
+ */
+export function freelanceStats(fl, customers = [], month = '') {
+  const rows = leadsOf(fl, customers)
+  const rate = freelanceRate(fl)
+  const inMonth = d => !month || String(d || '').startsWith(month)
+  const sold = rows.filter(c => c.stage === 'delivered')
+  const earned = Math.max(Number(fl?.commission) || 0, sold.length * rate)
+  const paid = Number(fl?.paid) || 0
+  return {
+    leads: rows.length,
+    leadsMonth: rows.filter(c => inMonth(ymdBangkok(c.createdAt))).length,
+    open: rows.filter(c => LEAD_STEP(c).k === 'open').length,
+    booked: rows.filter(c => c.stage === 'booking' || c.stage === 'delivered').length,
+    sold: sold.length,
+    soldMonth: sold.filter(c => inMonth(doneDate(c))).length,
+    rate, earned, paid, owed: Math.max(0, earned - paid),
+    noRate: !rate && sold.length > 0,
+    closeRate: rows.length ? Math.round(sold.length / rows.length * 100) : 0,
+  }
+}
+
+/** ภาพรวมทีมฟรีแลนซ์ — เรียงคนขายได้มากก่อน */
+export function freelanceBoard(freelancers = [], customers = [], month = '') {
+  const rows = (freelancers || []).filter(isFreelancer).map(fl => ({ fl, st: freelanceStats(fl, customers, month) }))
+    .sort((a, b) => b.st.soldMonth - a.st.soldMonth || b.st.sold - a.st.sold || b.st.leads - a.st.leads || String(a.fl.name || '').localeCompare(String(b.fl.name || ''), 'th'))
+  const sum = k => rows.reduce((s, r) => s + (r.st[k] || 0), 0)
+  return {
+    rows,
+    active: rows.filter(r => r.fl.status !== 'paused').length,
+    leadsMonth: sum('leadsMonth'), soldMonth: sum('soldMonth'), sold: sum('sold'), owed: sum('owed'), open: sum('open'),
+    noRate: rows.filter(r => r.st.noRate).length,
+  }
+}
+
+/** ลูกค้าคนนี้มาจากฟรีแลนซ์คนไหน (รหัส) — null = ไม่ใช่ */
+export function freelancerOf(customer, freelancers = []) {
+  const k = codeOf(customer)
+  return k ? (freelancers || []).find(f => isFreelancer(f) && String(f.code || '').toUpperCase() === k) || null : null
+}
+
+/** หาลูกค้าจากชื่อหรือเบอร์ (ไว้ผูกกับฟรีแลนซ์) — สูงสุด 8 คน */
+export function findCustomersFor(q, customers = []) {
+  const s = String(q || '').trim().toLowerCase()
+  if (s.length < 2) return []
+  const digits = s.replace(/\D/g, '')
+  return (customers || []).filter(c => {
+    if (!c || c.deleted) return false
+    if (digits.length >= 4 && phoneKey(c.phone).includes(digits)) return true
+    return `${c.firstName || ''} ${c.lastName || ''} ${c.nickname || ''}`.toLowerCase().includes(s)
+  }).slice(0, 8)
+}
+
+/** บัญชีธนาคารแบบปิดบางส่วน (คนที่ไม่ใช่การเงินเห็นแค่ 4 ตัวท้าย) */
+export const maskAccount = v => { const d = String(v || '').replace(/\D/g, ''); return d.length > 4 ? 'xxx-' + d.slice(-4) : d }
+
+/** ข้อความชวนแชร์ให้ฟรีแลนซ์ส่งต่อ (ลิงก์ฟอร์มของเขา) */
+export function freelanceShareText(fl, url, shop = '') {
+  return [`🚗 สนใจรถ${shop ? ' ' + shop : ''} ฝากชื่อ-เบอร์ไว้ได้เลย เซลส์จะโทรกลับพร้อมโปรล่าสุด`, url].filter(Boolean).join('\n')
+}
+
+/** สลิปจ่ายเงิน: ประวัติ payHistory [{ at, amount, by, note }] เรียงใหม่สุดก่อน */
+export const payHistoryOf = fl => (Array.isArray(fl?.payHistory) ? fl.payHistory : []).filter(p => Number(p?.amount) > 0)
+  .slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))
+
+/** ตรวจยอดที่จะจ่าย: ต้องมากกว่า 0 และไม่เกินยอดค้าง */
+export function payError(amount, owed) {
+  const n = Number(amount)
+  if (!Number.isFinite(n) || n <= 0) return 'ใส่ยอดที่จ่ายเป็นตัวเลขมากกว่า 0'
+  if (n > owed) return `ยอดค้างจ่ายมีแค่ ${owed.toLocaleString('th-TH')} บาท`
+  return ''
+}

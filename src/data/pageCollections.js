@@ -1856,6 +1856,11 @@ export const PAGE_COLLECTIONS = {
   "referrers",
   "staff"
  ],
+ "/crm/freelance": [
+  "customers",
+  "referrers",
+  "staff"
+ ],
  "/hr/mood-survey": [
   "mood_responses",
   "staff"

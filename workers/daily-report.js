@@ -3536,7 +3536,7 @@ async function buildReportText(env, accessToken) {
     runQuery(env, accessToken, 'marketing_events', null, null, 300, ['title', 'venue', 'startDate', 'endDate', 'status', 'targetLeads', 'budget', 'spent', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'social_channels', null, null, 300, ['spend', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt', 'arrivedVia', 'arrivedAt', 'noshowVia', 'noshowAt', 'custName', 'phone', 'customerId', 'salesperson', 'time', 'shareToken', 'custConfirmedAt', 'moveWish', 'tdCallAt']).catch(() => []),
-    runQuery(env, accessToken, 'referrers', null, null, 500, ['name', 'code', 'sales', 'commission', 'paid', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'referrers', null, null, 500, ['name', 'code', 'sales', 'commission', 'paid', 'deleted', 'kind', 'rate']).catch(() => []),
     runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'createdAt', 'updatedAt', 'doneAt', 'deleted']).catch(() => []),
   ])
   // (v1.0.1897) ใบเสนอราคาวันนี้ (ออกใหม่/ตกลง/ไม่เอา) — อ่านไม่ได้ = ไม่ใส่บรรทัด
@@ -3641,11 +3641,16 @@ export function dataCheckLine(bookings, today) {
 // (v1.0.1182) ค่าแนะนำเพื่อนที่ถึงเวลาจ่าย (เพื่อนที่แนะนำมาส่งมอบแล้ว แต่ยังไม่กด "จ่าย" ในหน้าลิงก์แนะนำเพื่อน)
 // จ่ายช้า = ลูกค้าเก่าไม่แนะนำต่อ · ไม่มียอดค้าง = ไม่แสดง
 export function referralOwedLine(referrers, customers) {
-  const { rows, total } = referralOwed(referrers || [], customers || [])
-  if (!total) return ''
+  // (v1.0.3408) ฟรีแลนซ์แยกบรรทัด จ่ายที่หน้า 🧑‍💼 ฟรีแลนซ์
+  const fl = (referrers || []).filter(r => r && r.kind === 'freelance'), cr = (referrers || []).filter(r => r && r.kind !== 'freelance')
   const b = v => '฿' + Math.round(v).toLocaleString('en-US')
-  const names = rows.slice(0, 3).map(r => `${String(r.name).trim().slice(0, 30)} ${b(r.owed)}`).join(', ')
-  return `💸 ค่าแนะนำเพื่อนค้างจ่าย ${b(total)} (${rows.length} คน: ${names}${rows.length > 3 ? ' …' : ''}) — กดจ่ายที่หน้า 🔗 ลิงก์แนะนำเพื่อน`
+  const one = (list, label, page) => {
+    const { rows, total } = referralOwed(list, customers || [])
+    if (!total) return ''
+    const names = rows.slice(0, 3).map(r => `${String(r.name).trim().slice(0, 30)} ${b(r.owed)}`).join(', ')
+    return `💸 ${label}ค้างจ่าย ${b(total)} (${rows.length} คน: ${names}${rows.length > 3 ? ' …' : ''}) — กดจ่ายที่หน้า ${page}`
+  }
+  return [one(cr, 'ค่าแนะนำเพื่อน', '🔗 ลิงก์แนะนำเพื่อน'), one(fl, 'ค่าตอบแทนฟรีแลนซ์', '🧑‍💼 ฟรีแลนซ์')].filter(Boolean).join('\n')
 }
 
 // (v1.0.1154) ยอดโฆษณา Meta จริงของเดือนนี้ (ดึงจากบัญชีโฆษณาที่เชื่อมไว้) — ไม่มีโทเค็น/ยังไม่ใช้เงิน = ไม่แสดง
