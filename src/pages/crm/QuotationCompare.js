@@ -113,11 +113,11 @@ export default async function QuotationComparePage(container) {
         <!-- Compare table -->
         ${chosen.length < 2 ? '<div class="card" style="padding:30px;text-align:center;color:var(--text-muted)">เลือกอย่างน้อย 2 รุ่น</div>' : `
           <div class="card" style="overflow-x:auto">
-            <table style="width:100%;border-collapse:collapse;min-width:${120 + chosen.length * 150}px">
+            <table style="width:100%;border-collapse:collapse;table-layout:fixed;min-width:${chosen.length > 2 ? 90 + chosen.length * 100 : 0}px">
               <thead>
                 <tr style="border-bottom:2px solid var(--border)">
-                  <th style="padding:10px 14px;text-align:left;font-size:0.73rem;color:var(--text-muted)">รายการเทียบ</th>
-                  ${chosen.map(v => `<th style="padding:10px;text-align:center;font-size:0.84rem;font-weight:700">${escHtml(vehicleLabel(v))}</th>`).join('')}
+                  <th style="padding:10px 6px;white-space:normal;text-align:left;font-size:0.73rem;color:var(--text-muted)">รายการเทียบ</th>
+                  ${chosen.map(v => `<th style="padding:10px 4px;white-space:normal;overflow-wrap:anywhere;text-align:center;font-size:0.84rem;font-weight:700">${escHtml(vehicleLabel(v))}</th>`).join('')}
                 </tr>
               </thead>
               <tbody>
@@ -226,8 +226,8 @@ export default async function QuotationComparePage(container) {
       }
     }
     return `<tr style="border-bottom:1px solid var(--border)${highlight ? ';background:var(--surface-2)' : ''}">
-      <td style="padding:9px 14px;font-size:0.78rem;color:var(--text-muted)">${label}</td>
-      ${values.map((v, i) => `<td style="padding:9px 10px;text-align:center;font-size:0.82rem${i === bestIdx ? ';background:var(--success)18' : ''}">${v}${i === bestIdx ? ' 🏆' : ''}</td>`).join('')}
+      <td style="padding:9px 6px;white-space:normal;font-size:0.78rem;color:var(--text-muted)">${label}</td>
+      ${values.map((v, i) => `<td style="padding:9px 4px;white-space:normal;text-align:center;font-size:0.82rem${i === bestIdx ? ';background:var(--success)18' : ''}">${v}${i === bestIdx ? ' 🏆' : ''}</td>`).join('')}
     </tr>`
   }
 

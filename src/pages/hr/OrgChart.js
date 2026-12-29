@@ -211,7 +211,9 @@ export default async function OrgChartPage(container) {
   // คนจริงในตำแหน่งนั้นแสดง "ยังไม่มีข้อมูล" ไม่ใช่ปั้นชื่อปลอมมาเติม กดกล่องเพื่อดูรายชื่อคนจริงในกล่องนั้น
   function nameOf(s) { return `${s.firstName || ''} ${s.lastName || ''}`.trim() || '—' }
   function inSection(list, sec) { return list.filter(s => COMPANY_SECTION_MAP[s.position] === sec) }
+  let placed = new Set() // คนที่มีกล่องแล้ว ที่เหลือบอกไว้ใต้ผัง
   function box(label, icon, people, opts = {}) {
+    people.forEach(s => placed.add(s.id))
     const ids = people.map(s => s.id).join(',')
     const color = opts.color || 'var(--primary)'
     return `
@@ -225,6 +227,8 @@ export default async function OrgChartPage(container) {
   }
   function renderCompanyView(allStaff, companies) {
     const pool = allStaff
+    // (v1.0.3395) มีบริษัทเดียว คนที่ยังไม่ระบุบริษัทนับเป็นของบริษัทนั้น · เดิมหายไปจากผังเงียบ ๆ
+    const inCo = (s, c) => staffCompanyIds(s).includes(c.id) || s.companyId === c.id || (companies.length === 1 && !staffCompanyIds(s).length && !s.companyId), fill = companies.length > 1 ? '1fr' : 'repeat(auto-fit,minmax(110px,1fr))'
     const owners = inSection(pool, 'owner')
     const assistants = inSection(pool, 'assistant')
     const onlineMgr = inSection(pool, 'sales-online').filter(s => s.position === 'ผู้จัดการฝ่ายขายออนไลน์')
@@ -240,8 +244,9 @@ export default async function OrgChartPage(container) {
       ['กราฟฟิก', '🎨', s => s.position === 'นักออกแบบกราฟฟิก'],
     ]
 
-    return `
-    <div style="min-width:${Math.max(900, companies.length * 300)}px">
+    placed = new Set([...owners, ...assistants].map(s => s.id))
+    const chart = `
+    <div style="min-width:${companies.length > 1 ? companies.length * 300 : 0}px">
       <div style="text-align:center;margin-bottom:14px">
         <div style="font-size:1.1rem;font-weight:800">แผนผังองค์กร${companies.length ? ' — ' + esc(companies[0]?.name?.split(' ').slice(0,2).join(' ') || '') + ' และเครือ' : ''}</div>
         <div style="font-size:0.72rem;color:var(--text-muted)">จากข้อมูลพนักงานจริง — กล่องที่ยังไม่มีคนจริงจะแสดง "ยังไม่มีข้อมูล"</div>
@@ -274,14 +279,14 @@ export default async function OrgChartPage(container) {
       </div>
 
       <!-- ฝ่ายขาย + ฝ่ายเซอร์วิส -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(${companies.length > 1 ? 420 : 280}px,100%),1fr));gap:14px;margin-bottom:16px">
         <div class="card" style="padding:0;overflow:hidden">
           <div style="padding:8px 12px;background:#6366f1;color:white;font-weight:700;font-size:0.8rem">🎯 ฝ่ายขาย</div>
           <div style="padding:12px">
             <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:6px">หน้าร้าน (แยกแต่ละยี่ห้อ)</div>
             <div style="display:grid;grid-template-columns:repeat(${Math.max(companies.length,1)},1fr);gap:8px;margin-bottom:12px">
               ${(companies.length ? companies : [null]).map((c, i) => {
-                const floorStaff = c ? pool.filter(s => COMPANY_SECTION_MAP[s.position] === 'sales-floor' && staffCompanyIds(s).includes(c.id)) : []
+                const floorStaff = c ? pool.filter(s => COMPANY_SECTION_MAP[s.position] === 'sales-floor' && inCo(s, c)) : []
                 return `<div style="text-align:center">
                   ${c ? `<div style="font-size:0.65rem;font-weight:700;color:color-mix(in srgb, ${brandColor(i)} 55%, var(--text));margin-bottom:4px">${esc(c.brand||c.name)}</div>` : ''}
                   ${box('ผู้จัดการทีม+ลูกทีม', '👔', floorStaff, { minWidth: '100%', color: brandColor(i) })}
@@ -300,10 +305,10 @@ export default async function OrgChartPage(container) {
           <div style="padding:8px 12px;background:#d97706;color:white;font-weight:700;font-size:0.8rem">🔧 ฝ่ายเซอร์วิส (แยกแต่ละยี่ห้อ)</div>
           <div style="padding:12px;display:grid;grid-template-columns:repeat(${Math.max(companies.length,1)},1fr);gap:8px">
             ${(companies.length ? companies : [null]).map((c, i) => {
-              const svcStaff = c ? pool.filter(s => COMPANY_SECTION_MAP[s.position] === 'service' && staffCompanyIds(s).includes(c.id)) : []
+              const svcStaff = c ? pool.filter(s => COMPANY_SECTION_MAP[s.position] === 'service' && inCo(s, c)) : []
               return `<div style="text-align:center">
                 ${c ? `<div style="font-size:0.65rem;font-weight:700;color:color-mix(in srgb, ${brandColor(i)} 55%, var(--text));margin-bottom:4px">${esc(c.brand||c.name)}</div>` : ''}
-                ${Object.keys(SERVICE_ROLE_LABEL).map(pos => box(SERVICE_ROLE_LABEL[pos], '🔧', svcStaff.filter(s => s.position === pos), { minWidth: '100%', color: brandColor(i) })).join('<div style="height:4px"></div>')}
+                <div style="display:grid;grid-template-columns:${fill};gap:6px">${Object.keys(SERVICE_ROLE_LABEL).map(pos => box(SERVICE_ROLE_LABEL[pos], '🔧', svcStaff.filter(s => s.position === pos), { minWidth: '100%', color: brandColor(i) })).join('')}</div>
               </div>`
             }).join('')}
           </div>
@@ -315,10 +320,10 @@ export default async function OrgChartPage(container) {
         ${(companies.length ? companies : [null]).map((c, i) => `
           <div class="card" style="padding:0;overflow:hidden">
             <div style="padding:6px 10px;background:${brandColor(i)};color:white;font-weight:700;font-size:0.75rem;text-align:center">${c ? esc(c.brand||c.name) : 'ยังไม่มีบริษัท'}</div>
-            <div style="padding:8px;display:flex;flex-direction:column;gap:6px">
-              ${box('ฝ่ายธุรการ', '📋', c ? pool.filter(s => COMPANY_SECTION_MAP[s.position]==='admin' && s.companyId===c.id) : [], { minWidth: '100%', color: brandColor(i) })}
-              ${box('ฝ่ายสต๊อค', '📦', c ? pool.filter(s => COMPANY_SECTION_MAP[s.position]==='stock' && s.companyId===c.id) : [], { minWidth: '100%', color: brandColor(i) })}
-              ${box('ฝ่ายบัญชี', '💰', c ? pool.filter(s => COMPANY_SECTION_MAP[s.position]==='accounting' && s.companyId===c.id) : [], { minWidth: '100%', color: brandColor(i) })}
+            <div style="padding:8px;display:grid;grid-template-columns:${fill};gap:6px">
+              ${box('ฝ่ายธุรการ', '📋', c ? pool.filter(s => COMPANY_SECTION_MAP[s.position]==='admin' && inCo(s, c)) : [], { minWidth: '100%', color: brandColor(i) })}
+              ${box('ฝ่ายสต๊อค', '📦', c ? pool.filter(s => COMPANY_SECTION_MAP[s.position]==='stock' && inCo(s, c)) : [], { minWidth: '100%', color: brandColor(i) })}
+              ${box('ฝ่ายบัญชี', '💰', c ? pool.filter(s => COMPANY_SECTION_MAP[s.position]==='accounting' && inCo(s, c)) : [], { minWidth: '100%', color: brandColor(i) })}
             </div>
           </div>`).join('')}
       </div>
@@ -336,6 +341,8 @@ export default async function OrgChartPage(container) {
       </div>
     </div>
     `
+    const left = pool.filter(s => !placed.has(s.id))
+    return chart + (!left.length ? '' : `<div class="card" style="padding:12px 14px;margin-top:14px;--tone:var(--warning)"><b>👤 ยังไม่มีที่ในผัง ${left.length} คน</b><div style="font-size:0.78rem;color:var(--text-muted);margin:2px 0 8px">เลือกตำแหน่งในหน้าพนักงานให้ตรงกับรายการ แล้วจะขึ้นในกล่องให้เอง</div><div style="display:flex;flex-wrap:wrap;gap:6px">${left.map(s => `<button class="btn btn-sm btn-secondary co-box" data-ids="${s.id}" data-label="${esc(nameOf(s))}">${esc(nameOf(s))}${s.position ? ` · ${esc(s.position)}` : ''}</button>`).join('')}</div></div>`)
   }
 
   function openGroupDetail(label, people) {
