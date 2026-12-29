@@ -1050,8 +1050,12 @@ export const PAGE_COLLECTIONS = {
   "service_reminders"
  ],
  "/finance/debt": [
+  "bookings",
   "debt_settlements",
-  "debts"
+  "debts",
+  "invoices",
+  "sales_programs",
+  "warranty_claims"
  ],
  "/ai/lead-scoring": [
   "customers",
