@@ -5,6 +5,7 @@ import { partnerPay } from './opex.js'
 import { isCashBooking } from './saleDoc.js'
 import { isCancelled } from './bookingStatus.js'
 import { ymdBangkok } from './format.js'
+import { spendItems, doublesIn } from './moneyReview.js'
 
 const baht = n => `${n < 0 ? '−' : ''}฿${Math.abs(Math.round(Number(n) || 0)).toLocaleString('en-US')}`
 
@@ -15,6 +16,12 @@ export function moneyAsk(q) {
   if (/พาร์ทเนอร์|พาร์ตเนอร์|นายหน้า/.test(s) && /ค่า(?:แนะนำ|คอม|นายหน้า)|ค้างจ่าย|ต้องจ่าย/.test(s) && !/(?:ยังไง|วิธี|เปิดหน้า)/.test(s)) return { kind: 'partner' }
   if (/คิวล้าง(?:รถ)?|รถ(?:รอ|ที่รอ)ล้าง|ล้างรถ.{0,8}(?:กี่คัน|คิว)/.test(s) && !/(?:ยังไง|วิธี|เปิดหน้า|ราคา)/.test(s)) return { kind: 'washq' }
   if (/^(?:ลูกค้า|ใบจอง|คน)?(?:ที่)?\s*(?:ซื้อ|จ่าย|ออก)(?:เงิน)?สด(?:เดือนนี้|ปีนี้|มี|ทั้งหมด)*\s*(?:กี่(?:คน|ใบ|ราย|คัน|เปอร์เซ็นต์|%)|เปอร์เซ็นต์)|สัดส่วน.{0,14}(?:สด|ผ่อน)|(?:สด|ผ่อน)(?:กับ|หรือ)(?:สด|ผ่อน).{0,8}(?:กี่|เท่าไหร่|มากกว่า|เยอะกว่า)/.test(s)) return { kind: 'paytype' }
+  // (v1.0.3331) จ่ายซ้ำ · เงินที่ต้องจ่ายข้างหน้า · อะไรควรดูก่อนยื่น ภ.พ.30
+  if (!/(?:ยังไง|วิธี|เปิดหน้า|ลูกค้า)/.test(s)) {
+    if (/(?:จ่าย|เบิก)(?:เงิน)?\s*(?:ซ้ำ|เบิ้ล)/.test(s)) return { kind: 'dup', prev: /เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s) }
+    if (/(?:เงิน|รายจ่าย).{0,6}ต้องจ่าย.{0,4}(?:ข้างหน้า|ล่วงหน้า)|(?:เดือนหน้า|(?:30|60|90)\s*วัน(?:ข้าง)?หน้า).{0,8}ต้องจ่าย.{0,8}(?:อะไร|เท่าไหร่|เท่าไร|กี่บาท|บ้าง)|ต้องจ่ายอะไร.{0,6}(?:เดือนหน้า|ข้างหน้า)|เงิน(?:สด)?.{0,6}(?:จะ)?พอ(?:จ่าย)?(?:ไหม|มั้ย|หรือเปล่า|ถึงสิ้นเดือน)/.test(s) && !/^(?:คุณ|พี่|น้อง)/.test(s)) return { kind: 'ahead' }
+    if (/(?:ตรวจ|เช็ค|เช็ก|ดู).{0,14}ก่อนยื่น.{0,6}(?:ภ\.?\s*พ\.?\s*30|vat|แวต|ภาษี)|ก่อนยื่น\s*(?:ภ\.?\s*พ\.?\s*30|vat|แวต).{0,12}(?:ดู|ตรวจ|เช็ค|เช็ก|อะไร)/i.test(s)) return { kind: 'vatcheck', prev: true }
+  }
   const prev = /เดือน\s*(?:ก่อน|ที่แล้ว)/.test(s)
   if (/ปิดงบ.{0,16}(?:หรือยัง|รึยัง|แล้วยัง|ยังไง?บ้าง|เหลืออะไร)|(?:เหลือ|ต้องทำ)อะไร.{0,8}ก่อนปิดงบ/.test(s)) return { kind: 'close', prev: prev || !/เดือนนี้/.test(s) }
   if (/ลูกค้า|รถ|ใคร|งบ(?:แถม|โฆษณา|การตลาด)|เงินสดย่อย|มัดจำ|เงินจอง|โบนัส|สลิป|จุดรับเงิน/.test(s) === false
@@ -79,3 +86,22 @@ export function rewardText(list) {
   const w = list.filter(x => x.status === 'pending')
   return w.length ? [`🎁 รอมอบของรางวัล ${w.length} ชิ้น`, ...w.slice(0, 10).map(x => `• ${x.staff} — ${x.reward}`)].join('\n') : '🎁 ไม่มีใครรอรับของรางวัล'
 }
+
+const thDay = d => `${d.slice(8)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
+
+/** จ่ายซ้ำข้ามหน้า · raw = { claims, petty, approvals, manual } */
+export function dupText(raw, ym) {
+  const l = doublesIn(spendItems(raw), ym), side = x => `${x.from}${x.who ? ` ${x.who}` : ''} ${thDay(x.date)}`
+  return l.length ? [`⚠️ รายจ่าย${monFull(ym)}ที่อาจซ้ำ ${l.length} คู่`, ...l.slice(0, 8).map(d => `• ${baht(d.a.amt)} ${d.a.text || ''}\n   ${side(d.a)} กับ ${side(d.b)}`), 'ถ้าเป็นคนละรายการจริงก็ไม่ต้องทำอะไร'].join('\n') : `✅ ${monFull(ym)}ไม่พบรายจ่ายที่ดูเหมือนจ่ายซ้ำ`
+}
+
+/** a = ผลจาก cashAhead · missing = ชุดข้อมูลที่เปิดอ่านไม่ได้ */
+export function aheadText(a, days, missing = []) {
+  const cant = missing.length ? `⚠️ เปิดอ่าน${missing.join(' ')}ไม่ได้ ยอดนี้จึงอาจไม่ครบ` : ''
+  if (!a.rows.length) return ['🔭 ยังไม่มีข้อมูลพอจะบอกเงินที่ต้องจ่ายข้างหน้า ต้องมีเงินเดือนหรือค่าใช้จ่ายประจำย้อนหลังครบ 3 เดือนก่อน', cant].filter(Boolean).join('\n')
+  return [`🔭 ${days} วันข้างหน้าน่าจะต้องจ่าย ${baht(a.out)}`, ...a.rows.slice(0, 10).map(r => `• ${thDay(r.date)} ${r.label} ${baht(r.amt)}`),
+    a.low ? `🚨 เงินจะไม่พอวันที่ ${thDay(a.low.date)} ขาด ${baht(-a.low.after)}` : a.left == null ? '🏦 ยังบอกไม่ได้ว่าเงินพอไหม เพราะยังไม่ตั้งยอดยกมาในหน้ากระแสเงินสด' : `✅ เงินพอ จ่ายครบแล้วเหลือ ${baht(a.left)}`,
+    a.late ? `💵 ใบแจ้งหนี้เลยกำหนดที่ยังไม่ได้เก็บ ${baht(a.late)}` : '', 'เป็นยอดประมาณจากที่เคยจ่าย ยังไม่รวมค่ารถที่ต้องจ่ายบริษัทรถ', cant].filter(Boolean).join('\n')
+}
+
+export const vatCheckText = (list, ym) => list.length ? [`🔎 ก่อนยื่น ภ.พ.30 ของ${monFull(ym)} ควรดู ${list.length} เรื่อง`, ...list.map(x => `${x.icon} ${x.text}\n   ${x.sub}`)].join('\n') : `✅ ไม่พบอะไรผิดสังเกตในภาษีซื้อขายของ${monFull(ym)}`

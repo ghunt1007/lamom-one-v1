@@ -1,3 +1,4 @@
+import { deletedToast } from '../../utils/undoDelete.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -110,7 +111,7 @@ export default async function LoanerCarPage(container) {
         if (!ok) return
         try {
           await softDelete('loaner_cars', car.id)
-          showToast('🗑 ลบรถสำรองแล้ว', 'success')
+          deletedToast('loaner_cars', car.id, loadData, '🗑 ลบรถสำรองแล้ว')
           await loadData()
         } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
       })

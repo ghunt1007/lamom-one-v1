@@ -2,6 +2,7 @@
  * Appointment Rescheduler AI — AI จัดตารางนัดใหม่อัตโนมัติเมื่อมีการยกเลิก
  * Route: /service/reschedule-ai
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { rescheduleRows, matchWaitlist, toRealAppt } from '../../utils/rescheduleRows.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -135,7 +136,7 @@ export default async function RescheduleAiPage(container) {
       if (!ok) return
       try {
         await softDelete(a._real ? 'service_appointments' : 'reschedule_appointments', a.id)
-        showToast('🗑 ลบนัดแล้ว', 'success')
+        deletedToast(a._real ? 'service_appointments' : 'reschedule_appointments', a.id, loadData, '🗑 ลบนัดแล้ว')
         await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
     }))

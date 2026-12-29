@@ -2,6 +2,7 @@
  * Succession Planning — วางแผนสืบทอดตำแหน่ง
  * Route: /hr/succession
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -224,7 +225,7 @@ export default async function SuccessionPlanningPage(container) {
     if (!ok) return
     try {
       await softDelete('succession_plans', plan.id)
-      showToast('🗑 ลบตำแหน่งแล้ว', 'warning')
+      deletedToast('succession_plans', plan.id, loadData, '🗑 ลบตำแหน่งแล้ว')
       await loadData()
     } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
   }

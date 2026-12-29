@@ -4,6 +4,7 @@ import { showToast } from '../core/store.js'
 import { createDoc, updateDocData, softDelete } from '../core/db.js'
 import { myEffectiveCompanyId } from '../core/companyScope.js'
 import { escHtml } from './escape.js'
+import { deletedToast } from './undoDelete.js'
 
 /** ตรวจค่าที่กรอกตามรายการช่อง → { row, bad } (bad = ข้อความแรกที่ต้องแก้) */
 export function readFields(fields, get) {
@@ -43,7 +44,7 @@ export function openRecord(cfg, r = null, { rows = [], reload } = {}) {
   el.querySelector('#rb-x').addEventListener('click', close)
   el.querySelector('#rb-del')?.addEventListener('click', async () => {
     if (!await confirmDialog({ title: 'ลบรายการ', message: `ลบ "${escHtml(name())}"?`, confirmText: 'ลบ', danger: true })) return
-    try { await softDelete(col, r.id); await cfg.afterDelete?.(r); showToast('ลบแล้ว', 'success'); close(); await reload?.() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+    try { await softDelete(col, r.id); await cfg.afterDelete?.(r); cfg.afterDelete ? showToast('ลบแล้ว', 'success') : deletedToast(col, r.id, reload); close(); await reload?.() } catch { showToast('ลบไม่สำเร็จ', 'error') }
   })
   el.querySelector('#rb-ok').addEventListener('click', async e => {
     const btn = e.currentTarget, { row, bad } = readFields(cfg.fields, k => el.querySelector('#rb-' + k).value), more = bad || cfg.check?.(row, r) || ''
@@ -72,5 +73,5 @@ export const bindDel = (root, cfg, rows, reload) => root.querySelectorAll('.rec-
   if (!r) return
   if (locked) return showToast(locked, 'warning')
   if (!await confirmDialog({ title: 'ลบรายการ', message: `ลบ "${escHtml(cfg.nameOf(r))}"?`, confirmText: 'ลบ', danger: true })) return
-  try { await softDelete(r._col || cfg.col, r.id); await cfg.afterDelete?.(r); showToast('ลบแล้ว', 'success'); await reload?.() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+  try { await softDelete(r._col || cfg.col, r.id); await cfg.afterDelete?.(r); cfg.afterDelete ? showToast('ลบแล้ว', 'success') : deletedToast(r._col || cfg.col, r.id, reload); await reload?.() } catch { showToast('ลบไม่สำเร็จ', 'error') }
 }))

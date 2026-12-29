@@ -9,6 +9,7 @@
  * ห้ามรวม audit_log เด็ดขาด (Firestore Rules ตั้งใจกัน update/delete ไว้ถาวรเพื่อความน่าเชื่อถือของ log
  * ตรวจสอบ) และห้ามรวมข้อมูลลูกค้า/การเงิน/เอกสารที่มีผลทางกฎหมาย
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { formatDate } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -121,7 +122,7 @@ export default async function DataRetentionPage(container) {
       if (!ok) return
       try {
         await softDelete('data_retention_policies', b.dataset.id)
-        showToast('ลบนโยบายแล้ว', 'warning')
+        deletedToast('data_retention_policies', b.dataset.id, loadData, 'ลบนโยบายแล้ว')
         await loadData()
       } catch (e) { showToast('ไม่สำเร็จ: ' + e.message, 'error') }
     }))

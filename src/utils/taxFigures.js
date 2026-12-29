@@ -50,3 +50,24 @@ export function whtFigures(certs, month, type) {
   if (!list?.length) return null
   return { taxBase: f.totals[type].paid, vatAmount: f.totals[type].tax, notes: `จากหนังสือรับรองหัก ณ ที่จ่าย ${list.length} ใบ` }
 }
+
+/** (v1.0.3331) สิ่งที่ควรดูก่อนยื่น ภ.พ.30 ของเดือน ym · [{ icon, text, sub, link }] ว่าง = ไม่พบอะไรผิดสังเกต */
+export function vatChecks({ sales = [], pos = [] }, ym) {
+  const out = [], baht = v => Number(v).toLocaleString('en-US'), dm = d => `${d.slice(8)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
+  const cars = sales.filter(s => day(s?.date).startsWith(ym) && s.delivered !== false)
+  const noCost = cars.filter(s => Number(s.salePrice) > 0 && !(Number(s.cost) > 0)), noPrice = cars.filter(s => !(Number(s.salePrice) > 0))
+  if (noCost.length) out.push({ icon: '🚗', text: `ส่งมอบแล้วแต่ยังไม่ใส่ต้นทุนรถ ${noCost.length} คัน`, sub: 'ภาษีซื้อของรถเหล่านี้ยังไม่ถูกนับ ยอดที่ต้องจ่ายจึงสูงเกินจริง', link: '/finance/monthly-close' })
+  if (noPrice.length) out.push({ icon: '❗', text: `ส่งมอบแล้วแต่ไม่มีราคาขาย ${noPrice.length} คัน`, sub: 'ภาษีขายจึงขาดไป', link: '/crm/bookings' })
+  const live = pos.filter(p => p && !p.deleted && p.status === 'received' && p.cat !== 'vehicle' && Number(p.amount) > 0 && day(p.requestDate)).map(p => ({ who: String(p.supplier || '').trim(), amt: Number(p.amount), date: day(p.requestDate) }))
+  const mine = live.filter(p => p.date.startsWith(ym)), t = +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1
+  const prev = [1, 2, 3].map(k => `${Math.floor((t - k) / 12)}-${String((t - k) % 12 + 1).padStart(2, '0')}`), names = new Set(live.map(p => p.who).filter(Boolean))
+  const gone = [...names].filter(w => prev.every(m => live.some(p => p.who === w && p.date.startsWith(m))) && !mine.some(p => p.who === w))
+  if (gone.length) out.push({ icon: '🔁', text: `ซื้อทุกเดือนแต่เดือนนี้ไม่มี: ${gone.join(', ')}`, sub: 'อาจลืมลงใบสั่งซื้อหรือลืมกดรับของ', link: '/finance/po' })
+  for (const [i, p] of mine.entries()) {
+    const twin = mine.slice(i + 1).find(o => o.who && o.who === p.who && o.amt === p.amt && Math.abs(Date.parse(o.date) - Date.parse(p.date)) <= 7 * 864e5)
+    if (twin) out.push({ icon: '⚠️', text: `${p.who} ${baht(p.amt)} บาท มี 2 ใบ`, sub: `${dm(p.date)} กับ ${dm(twin.date)} ถ้าเป็นใบเดียวกัน ภาษีซื้อจะนับซ้ำ`, link: '/finance/po' })
+  }
+  const blank = mine.filter(p => !p.who).length
+  if (blank) out.push({ icon: '✏️', text: `ใบสั่งซื้อไม่มีชื่อผู้ขาย ${blank} ใบ`, sub: 'รายงานภาษีซื้อต้องมีชื่อผู้ขาย', link: '/finance/po' })
+  return out
+}

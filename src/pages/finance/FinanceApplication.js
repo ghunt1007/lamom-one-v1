@@ -1,3 +1,4 @@
+import { deletedToast } from '../../utils/undoDelete.js'
 import { needNum } from '../../utils/numInput.js'
 import { programRates, bestProgramRate } from '../../utils/liveRates.js'
 import { shortDateTh } from '../../utils/salesPrograms.js'
@@ -215,7 +216,7 @@ export default async function FinanceApplicationPage(container) {
         if (!ok) return
         try {
           await softDelete('finance_applications', a.id)
-          showToast('🗑️ ลบรายการแล้ว', 'success')
+          deletedToast('finance_applications', a.id, loadData, '🗑️ ลบรายการแล้ว')
           await loadData()
         } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
       })

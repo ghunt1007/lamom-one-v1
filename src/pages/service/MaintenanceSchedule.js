@@ -2,6 +2,7 @@
  * Maintenance Schedule — ตารางบำรุงรักษาเช็คระยะ (ตามยี่ห้อ/รุ่น/ระยะทาง-เวลา)
  * Route: /service/maintenance-schedule
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -139,7 +140,7 @@ export default async function MaintenanceSchedulePage(container) {
       const ok = await confirmDialog({ title: '🗑️ ลบระยะเช็ค', message: `ยืนยันลบ "${escHtml(carOf(s))} — ${escHtml(intervalLabel(s))}"?`, confirmText: 'ลบ', danger: true })
       if (!ok) return
       await softDelete('maintenance_schedules', s.id)
-      showToast('🗑️ ลบแล้ว', 'success')
+      deletedToast('maintenance_schedules', s.id, loadData, '🗑️ ลบแล้ว')
       await loadData()
     }))
   }

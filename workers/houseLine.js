@@ -14,7 +14,7 @@ import { subjectRows } from '../src/utils/reportMaker.js'
 const VOICE = { csat: null, customer_reviews: null, marketing_reviews: null, customer_feedback: null, feedback_responses: null }
 const voices = d => voiceRows({ csat: d.csat, reviews: d.customer_reviews, mkReviews: d.marketing_reviews, feedback: d.customer_feedback, responses: d.feedback_responses })
 // ตัวเลขที่ต้องรวมข้อมูลเกือบทั้งร้าน คำนวณในแอปเท่านั้น จึงบอกหน้าแทนการเดา
-const APP = { budget: ['🧮 งบกับที่ใช้จริง', 'งบประมาณ'], kpi: ['🎯 ตัวชี้วัดเทียบเป้า', 'ตัวชี้วัดของร้าน'], cash: ['💸 เงินเข้าออกและยอดคงเหลือ', 'กระแสเงินสด'], close: ['📅 สถานะปิดงบ', 'ปิดงบรายเดือน'] }
+const APP = { budget: ['🧮 งบกับที่ใช้จริง', 'งบประมาณ'], kpi: ['🎯 ตัวชี้วัดเทียบเป้า', 'ตัวชี้วัดของร้าน'], cash: ['💸 เงินเข้าออกและยอดคงเหลือ', 'กระแสเงินสด'], close: ['📅 สถานะปิดงบ', 'ปิดงบรายเดือน'], ahead: ['🔭 เงินที่ต้องจ่ายข้างหน้า', 'กระแสเงินสด'], vatcheck: ['🔎 เรื่องที่ควรดูก่อนยื่น ภ.พ.30', 'ภาษีมูลค่าเพิ่ม'] }
 
 // (v1.0.3320) รายงานแยกตาม... ชุดเดียวกับหน้าสร้างรายงานเอง
 const rep = (d, o, today) => o.subject ? ({ text: reportText(subjectRows(o.subject, { sold: o.subject === 'sold' ? soldRows(salesRowsFromBookings(d.bookings)) : [], bookings: d.bookings, customers: d.customers, jobs: d.job_cards }), o, today) }) : null
@@ -44,6 +44,7 @@ export const HOUSE_OPS = {
   hs_contest: { cols: { gamification_challenges: null, bookings: null }, run: (d, o, today) => { const sales = salesRowsFromBookings(d.bookings); return { text: ha.contestText(d.gamification_challenges.map(c => ({ c, v: challengeView(c, sales, today) }))) } } },
   hs_bonus: { cols: { payroll_records: null }, ownerOnly: true, run: (d, o, today) => { const pre = o.month ? today.slice(0, 7) : today.slice(0, 4); return { text: ha.bonusText(d.payroll_records.filter(r => String(r.month || '') >= (o.month ? pre : `${pre}-01`)), pre, o.month ? 'เดือนนี้' : `ปี ${+pre + 543}`) } } },
   hs_consign: { cols: { consignments: null }, ownerOnly: true, run: (d, o, today) => ({ text: ma.consignText(d.consignments, today, { money: true }) }) },
+  hs_dup: { cols: { expense_claims: null, petty_cash: null, expense_approvals: null, cash_flow: null }, ownerOnly: true, run: (d, o, today) => ({ text: ma.dupText({ claims: d.expense_claims, petty: d.petty_cash, approvals: d.expense_approvals, manual: d.cash_flow }, o.prev ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7) : today.slice(0, 7)) }) },
   hs_partner: { cols: { partner_commissions: null }, ownerOnly: true, run: d => ({ text: ma.partnerText(d.partner_commissions) }) },
   hs_paytype: { cols: { bookings: null }, ownerOnly: true, run: (d, o, today) => ({ text: ma.payTypeText(d.bookings, today.slice(0, 4)) }) },
   hs_province: { cols: { bookings: null }, run: (d, o, today) => ({ text: ma.provinceText(provinceRows(d.bookings, new Date(today + 'T05:00:00Z')), buyerCount(d.bookings)) }) },

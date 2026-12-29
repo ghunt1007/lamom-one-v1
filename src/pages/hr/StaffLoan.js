@@ -2,6 +2,7 @@
  * Staff Loan — เงินกู้/เบิกล่วงหน้าพนักงาน
  * Route: /hr/loans
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -192,7 +193,7 @@ export default async function StaffLoanPage(container) {
       if (!ok) return
       try {
         await softDelete('staff_loans', l.id)
-        showToast('🗑️ ลบแล้ว', 'success'); await loadData()
+        deletedToast('staff_loans', l.id, loadData, '🗑️ ลบแล้ว'); await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
     }))
     document.getElementById('add-loan-btn')?.addEventListener('click', () => {

@@ -35,7 +35,7 @@ export function mileageRate(job, history = []) {
 export function nextServiceReminder(job, today, existing = [], history = [], plan = null) {
   if (!job || job.type !== 'service' || !plateKey(job.plate) || job.nextReminderId) return null
   const key = plateKey(job.plate)
-  const open = (existing || []).some(r => r && !r.deleted && plateKey(r.plate) === key && !r.booked && String(r.dueDate || '') >= today)
+  const open = (existing || []).some(r => r && !r.deleted && r.type !== 'declined' && plateKey(r.plate) === key && !r.booked && String(r.dueDate || '') >= today)
   if (open) return null
   const km = Number(job.mileage) || 0
   // plan = ระยะถัดไปจากตารางเช็กระยะของรุ่นนี้ · ไม่มีตาราง = รอบกลาง

@@ -27,11 +27,13 @@ export function ToastContainer(container) {
     el.innerHTML = `
       <span class="toast-icon">${icon}</span>
       <span class="toast-msg">${escHtml(text)}</span>
-      <button class="toast-close">✕</button>
+      ${toast.action ? `<button class="btn btn-sm btn-secondary toast-act" style="flex:none">${escHtml(toast.action.label)}</button>` : ''}
+      <button class="toast-close" aria-label="ปิด">✕</button>
     `
     el.querySelector('.toast-close').addEventListener('click', () => el.remove())
+    el.querySelector('.toast-act')?.addEventListener('click', () => { el.remove(); toast.action.run() })
     wrap.appendChild(el)
-    setTimeout(() => el.remove(), 4500)
+    setTimeout(() => el.remove(), Math.max(4500, toast.duration || 0))
   })
 
   return () => unsub()

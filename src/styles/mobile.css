@@ -397,4 +397,7 @@ html[data-device="mobile"] .wk-cols .wk-acts { order: 9; margin-top: 0 !importan
 /* (v1.0.3325) งานของฉัน: ปุ่ม ⋯ อยู่แถวเดียวกับวันที่ ไม่กินบรรทัดเปล่าใต้ชื่อ */
 html[data-device="mobile"] .md-fx-hero .page-header { position: relative; }
 html[data-device="mobile"] .md-fx-hero .page-header > .page-actions { position: absolute; top: -4px; right: 0; width: auto; margin: 0; }
+/* (v1.0.3331) หัวหน้ามีช่องเลือกเซลส์ด้วย ช่องนี้เคยลอยทับวันที่และคำทักทาย ให้ลงเป็นแถวของตัวเอง */
+html[data-device="mobile"] .md-fx-hero .page-header > .page-actions:has(> #md-seller) { position: static; width: 100%; flex: 1 1 100%; flex-wrap: nowrap; margin-top: 8px; }
+html[data-device="mobile"] .md-fx-hero .page-actions > #md-seller { flex: 1 1 0; min-width: 0; }
 html[data-device="mobile"] .md-fx-hero .fx-kicker { padding-right: 52px; }

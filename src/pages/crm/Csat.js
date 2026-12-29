@@ -2,6 +2,7 @@
  * CSAT / NPS Dashboard — คะแนนความพึงพอใจลูกค้า
  * Route: /crm/csat
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { numVal } from '../../utils/numInput.js'
 import { formatDate, toDateStr, monthBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
@@ -199,7 +200,7 @@ export default async function CsatPage(container) {
       if (!ok) return
       try {
         await softDelete('csat', r.id)
-        showToast('🗑 ลบผลสำรวจแล้ว', 'success')
+        deletedToast('csat', r.id, loadData, '🗑 ลบผลสำรวจแล้ว')
         await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
     }))

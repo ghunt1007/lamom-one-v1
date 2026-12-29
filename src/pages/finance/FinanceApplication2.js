@@ -2,6 +2,7 @@
  * Insurance & Finance Tracker — สถานะการยื่นไฟแนนซ์และประกัน
  * Route: /finance/tracker
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { syncFinBooking } from '../../utils/finBookingSync.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
@@ -183,7 +184,7 @@ export default async function FinanceTrackerPage(container) {
       if (!ok) return
       try {
         await softDelete('finance_applications', a.id)
-        showToast('🗑️ ลบรายการแล้ว', 'success')
+        deletedToast('finance_applications', a.id, loadData, '🗑️ ลบรายการแล้ว')
         await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
     }))

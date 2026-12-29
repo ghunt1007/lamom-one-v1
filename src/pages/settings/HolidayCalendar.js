@@ -2,6 +2,7 @@
  * Holiday Calendar — ปฏิทินวันหยุดบริษัท
  * Route: /settings/holidays
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -182,7 +183,7 @@ export default async function HolidayCalendarPage(container) {
       if (!ok) return
       try {
         await softDelete('holidays', b.dataset.id)
-        showToast('🗑 ลบวันหยุดแล้ว', 'secondary')
+        deletedToast('holidays', b.dataset.id, loadData, '🗑 ลบวันหยุดแล้ว')
         await loadData()
       } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
     }))

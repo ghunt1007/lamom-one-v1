@@ -2,6 +2,7 @@
  * Customer Satisfaction — ความพึงพอใจลูกค้า
  * Route: /quality/satisfaction
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { formatDate } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -163,7 +164,7 @@ export default async function CustomerSatisfactionPage(container) {
     container.querySelectorAll('.del-rv-btn').forEach(b => b.addEventListener('click', async () => {
       const r = reviews.find(x => x.id === b.dataset.id)
       if (!r || !await confirmDialog({ title: 'ลบรีวิว', message: `ลบรีวิวของ "${escHtml(r.customer)}" ออกจากแอป? (รีวิวจริงบน Google/Facebook ไม่ถูกลบ)`, confirmText: 'ลบ', danger: true })) return
-      try { await softDelete(r.src, r.id); showToast('🗑 ลบแล้ว', 'success'); await loadData() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+      try { await softDelete(r.src, r.id); deletedToast(r.src, r.id, loadData, '🗑 ลบแล้ว'); await loadData() } catch { showToast('ลบไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.score-btn').forEach(b => b.addEventListener('click', () => { scoreFilter = b.dataset.s; renderPage() }))
     document.getElementById('request-review-btn')?.addEventListener('click', openReviewRequest)
