@@ -5,6 +5,8 @@ import { chequesWaiting } from './chequeIn.js'
 import { contractDecide } from './contractDates.js'
 import { payables, dueText, hasBill, partsBills } from './payables.js'
 import { formatDate, ymdBangkok } from './format.js'
+import { freelanceBoard } from './freelance.js'
+import { onlineSummary, onlineMembers, waitingFirstContact, waitText } from './onlineTeam.js'
 
 const thb = n => `${Math.round(Number(n) || 0).toLocaleString('en-US')} บาท`
 const alive = rows => (rows || []).filter(r => r && !r.deleted)
@@ -15,6 +17,35 @@ const inDays = n => n < 0 ? `เลยมา ${-n} วัน` : n === 0 ? 'ว�
 const more = (list, n) => list.length > n ? [`…และอีก ${list.length - n} รายการ`] : []
 
 export const OFFICE_TOPICS = {
+  // (v1.0.3412) ฟรีแลนซ์เดือนนี้: พาลูกค้ามากี่คน ส่งมอบกี่คัน ค้างจ่ายใคร
+  freelance: {
+    re: /(?:ฟรีแลนซ์|freelance|ตัวแทน(?:ขาย|หาลูกค้า))\s*(?:คน)?\s*(?:ไหน|ใคร|กี่คน|เดือนนี้|ค้าง|ค่าตอบแทน|ยอด|ผลงาน|พา|หาลูกค้า|ขายได้|ทั้งหมด|มี|บ้าง|$)|(?:ค่าตอบแทน|ค้างจ่าย|ยอด|ผลงาน|จ่าย).*(?:ฟรีแลนซ์|ตัวแทนขาย)/i,
+    not: /ลูกค้า\s*(?:ที่)?\s*(?:เป็น|อาชีพ|ทำ)|เป็นฟรีแลนซ์|อาชีพ|เอกสาร|ออกรถ|รายได้|ผ่อน|กู้|ไฟแนนซ์|ธนาคาร|เตรียม|อยู่(?:ตรง|ที่)?ไหน|เมนู/,
+    cols: ['referrers', 'customers'], page: '/crm/freelance', label: '🧑‍💼 เปิดหน้าฟรีแลนซ์',
+    answer({ referrers, customers }, { today }) {
+      const b = freelanceBoard(referrers, customers, String(today).slice(0, 7))
+      if (!b.rows.length) return '🧑‍💼 ยังไม่มีฟรีแลนซ์ในระบบ — เพิ่มที่หน้า ฟรีแลนซ์ ระบบให้ลิงก์และ QR ส่งต่อได้ทันที'
+      return [`🧑‍💼 ฟรีแลนซ์ ${b.active} คน · เดือนนี้ลูกค้าเข้า ${b.leadsMonth} คน · ส่งมอบ ${b.soldMonth} คัน${b.owed ? ` · ค้างจ่าย ${thb(b.owed)}` : ''}`,
+        ...b.rows.filter(r => r.st.leads || r.st.owed).slice(0, 8).map(({ fl, st }) => `• ${fl.name || fl.code}: ลูกค้า ${st.leads} (คุยอยู่ ${st.open}) · จอง ${st.booked} · ส่งมอบ ${st.sold}${st.owed ? ` · ค้าง ${thb(st.owed)}` : ''}${st.noRate ? ' · ⚠️ ยังไม่ตั้งค่าตอบแทน' : ''}`),
+        ...(b.rows.every(r => !r.st.leads) ? ['ยังไม่มีลูกค้าเข้ามาจากลิงก์ของฟรีแลนซ์'] : [])].join('\n')
+    },
+  },
+  // (v1.0.3412) ทีมขายออนไลน์: ลีดเดือนนี้ ยังไม่มีคนดูแล รอโทรครั้งแรก ผลงานรายคน
+  online: {
+    re: /ทีม\s*(?:ขาย)?\s*ออนไลน์|แอดมินเพจ|ลีด\s*ออนไลน์/i,
+    not: /เทียบ|vs|อยู่(?:ตรง|ที่)?ไหน|เมนู/i,
+    cols: ['customers', 'master_data'], page: '/crm/online-team', label: '💻 เปิดหน้าทีมขายออนไลน์',
+    answer({ customers, master_data }, { today, now = Date.now() }) {
+      const map = (master_data || [])[0]?.salesStaffChannel || {}
+      const team = onlineMembers(Object.keys(map), n => map[n])
+      const s = onlineSummary(customers, team, String(today).slice(0, 7), now)
+      const wait = waitingFirstContact(customers, team, now)
+      return [`💻 ลีดออนไลน์เดือนนี้ ${s.leads} ราย · จอง ${s.booked} · ส่งมอบ ${s.sold}`,
+        s.unassigned ? `📥 ยังไม่มีคนดูแล ${s.unassigned} ราย` : '📥 ทุกลีดมีคนดูแลแล้ว',
+        ...(wait.length ? [`⏰ ยังไม่ได้โทรครั้งแรก ${wait.length} ราย: ${wait.slice(0, 5).map(w => `${w.c.firstName || 'ลูกค้า'} (${w.c.assignedTo} รอ ${waitText(w.mins)})`).join(', ')}`] : []),
+        ...(team.length ? s.members.filter(m => m.leads).map(m => `• ${m.name}: ลีด ${m.leads} · โทรใน 1 ชม. ${m.fast} · จอง ${m.booked}${m.none ? ` · ยังไม่โทร ${m.none}` : ''}`) : ['ยังไม่ได้เลือกสมาชิกทีมออนไลน์ (ตั้งที่หน้า ทีมขายออนไลน์)'])].join('\n')
+    },
+  },
   // (v1.0.3407) เช็คที่รับไว้รอเข้าบัญชี และเช็คที่ออกให้ผู้ขายแล้วเงินยังไม่ออก
   cheques: {
     re: /เช็[คก].*(?:เข้าบัญชี|ยังไม่เข้า|รอเข้า|ล่วงหน้า|ออกให้|จะออก|ใบไหน|กี่ใบ|รับไว้|รับมา)|(?:มี|ดู)เช็[คก](?:ไหม|ค้าง|รอ)/, not: /ระยะ|สต็?[อ๊]*ก|เช็[คก](?:ยอด|ว่า|ดู|ให้)/, cols: ['cashier_payments', 'purchase_orders', 'parts_orders'], gate: 'finance', page: '/finance/cashier', label: '💵 เปิดจุดรับเงิน',
