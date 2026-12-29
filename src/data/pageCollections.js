@@ -1119,7 +1119,9 @@ export const PAGE_COLLECTIONS = {
   "trade_ins"
  ],
  "/analytics/branches": [
-  "csat"
+  "companies",
+  "job_cards",
+  "staff"
  ],
  "/analytics/sales-channel": [],
  "/analytics/dept-ops": [

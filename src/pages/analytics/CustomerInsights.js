@@ -74,7 +74,7 @@ export default async function CustomerInsightsPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🧠 ข้อมูลเชิงลึกลูกค้า</div>
-            <div class="page-subtitle">ที่มาของลูกค้าและลูกค้าที่ซื้อมากสุด จากใบจองจริง</div>
+            <div class="page-subtitle">ที่มาของลูกค้าและลูกค้าที่ซื้อมากสุด จากรถที่ขายแล้ว</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
@@ -82,10 +82,10 @@ export default async function CustomerInsightsPage(container) {
         </div>
         </section>
 
-        ${liveTotalSales ? `<div style="margin-bottom:10px;padding:7px 12px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success)">● ข้อมูลจริง: ${liveTotalSales} ธุรกรรมจากใบจอง</div>` : ''}
+        ${liveTotalSales ? `<div style="margin-bottom:10px;padding:7px 12px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.78rem;color:var(--success)">● ข้อมูลจริง: รถที่ขายแล้ว ${liveTotalSales} คัน</div>` : ''}
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('👥 ลูกค้าที่จองรถ', totalCustomers, 'primary')}
-          ${kpi('🧾 ใบจอง', liveTotalSales, 'success')}
+          ${kpi('👥 ลูกค้าที่ซื้อแล้ว', totalCustomers, 'primary')}
+          ${kpi('🚗 คันที่ขายได้', liveTotalSales, 'success')}
           ${kpi('💰 มูลค่าเฉลี่ย/ลูกค้า', formatCurrency(avgLTV), 'warning')}
           ${kpi('🔄 ซื้อซ้ำ', repeat + '%', 'secondary')}
         </div>
@@ -121,7 +121,7 @@ export default async function CustomerInsightsPage(container) {
           `).join('')}
         </div>
         <div class="table-wrap"><table class="table">
-          <thead><tr><th>ช่องทาง</th><th class="text-right">ใบจอง</th><th class="text-right">สัดส่วน</th><th class="text-right">ยอดขาย</th></tr></thead>
+          <thead><tr><th>ช่องทาง</th><th class="text-right">คัน</th><th class="text-right">สัดส่วน</th><th class="text-right">ยอดขาย</th></tr></thead>
           <tbody>
             ${srcData.map(s => `<tr>
               <td><span class="badge badge-${s.color}">${escHtml(s.label)}</span></td>
