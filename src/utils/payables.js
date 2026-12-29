@@ -42,6 +42,8 @@ export function payables(orders = [], today) {
   return { rows, sum: add(rows), late, credit: cut.wait, lateSum: add(late), soon, soonSum: add(soon), noBill: live(orders).filter(p => p.status === 'received' && p.cat !== 'vehicle' && !hasBill(p) && !p.paidDate) }
 }
 
+/** (v1.0.3406) จ่ายแล้ว หรือออกเช็คล่วงหน้าไว้ซึ่งเงินยังไม่ออก */
+export const paidText = (o, today, fmt = x => x) => o.paidCheque ? `เช็ค ${o.paidCheque.no} ${o.paidDate > today ? 'เงินจะออก' : 'ลงวันที่'} ${fmt(o.paidDate)}` : `จ่ายแล้ว ${fmt(o.paidDate)}`
 export const dueText = days => days < 0 ? `เลยกำหนด ${-days} วัน` : days === 0 ? 'ครบกำหนดวันนี้' : `อีก ${days} วันครบกำหนด`
 
 /** บรรทัดเดียวในสรุป 09:00 ของเจ้าของ: เฉพาะบิลที่เลยกำหนดหรือครบภายใน 3 วัน */
