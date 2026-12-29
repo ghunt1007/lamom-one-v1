@@ -263,14 +263,12 @@ const routes = {
   // HR extras
   '/hr/onboarding': () => import('../pages/hr/Onboarding.js'),
   // AI extras
-  '/ai/pricing': () => import('../pages/ai/PricingAdvisor.js'),
   // Service extras
   '/service/ev-battery': () => import('../pages/service/EVBattery.js'),
   // Marketing extras
   '/marketing/reviews': () => import('../pages/quality/CustomerSatisfaction.js'),
   '/marketing/monthly-goals': () => import('../pages/marketing/MonthlyCampaignGoals.js'),
   // B2B extras
-  '/b2b/fleet-quote': () => import('../pages/b2b/FleetQuote.js'),
   // Finance extras
   '/finance/vat': () => import('../pages/finance/VatReport.js'),
   // DMS extras
@@ -321,7 +319,6 @@ const routes = {
   // HR extras
   '/hr/overtime': () => import('../pages/hr/OvertimeTracking.js'),
   // CRM extras
-  '/crm/winback': () => import('../pages/crm/WinBack.js'),
   '/crm/wake-leads': () => import('../pages/crm/WakeLeads.js'),
   // Service extras
   '/service/wash': () => import('../pages/service/WashQueue.js'),
@@ -489,7 +486,6 @@ const routes = {
   // จากใบจองจริงเหมือนกัน แต่ Anniversary.js ผูกวันที่ "วันนี้" ไว้ตายตัว (2026-06-14 ค้างมากว่าเดือน)
   // และปนข้อมูลตัวอย่างกับข้อมูลจริงเข้าด้วยกันเสมอ ปุ่ม "ส่งของขวัญ"/"Auto-Notify" ก็ไม่เคยทำงานจริง
   // เลย รวมเป็นหน้าเดียวกับ BirthdayGreetings.js (ที่แก้ให้ส่ง SMS จริงแล้ว) แทนการดูแล 2 ที่ซ้ำกัน
-  '/crm/anniversary':          () => import('../pages/crm/BirthdayGreetings.js'),
   '/dms/reserve-lock':         () => import('../pages/dms/ReserveLock.js'),
   // Vehicle Database
   '/dms/vehicle-db':           () => import('../pages/dms/VehicleDatabase.js'),
@@ -503,9 +499,7 @@ const routes = {
   '/analytics/model-profit':       () => import('../pages/analytics/ModelProfitability.js'),
   '/b2b/leasing':                  () => import('../pages/b2b/LeasingManagement.js'),
   '/analytics/report-builder':     () => import('../pages/analytics/ReportBuilder.js'),
-  '/dms/ev-station':               () => import('../pages/dms/EvStation.js'),
   // Batch 13
-  '/crm/deal-coach':                    () => import('../pages/crm/DealCoach.js'),
   '/dms/gov-docs':                      () => import('../pages/dms/GovDocs.js'),
   '/analytics/seasonal':                () => import('../pages/analytics/SeasonalTrends.js'),
   '/training/bot':                      () => import('../pages/training/TrainingBot.js'),
@@ -605,7 +599,7 @@ export function refreshPage() {
 }
 
 // (v1.0.3269) หน้าที่ถูกรวมแล้ว → พาไปที่อยู่ใหม่ (ชื่อหัวจอ เมนู และแท็บจะถูกต้อง ลิงก์เก่ายังใช้ได้) · ใส่เฉพาะคู่ที่อยู่หมวดสิทธิ์เดียวกัน
-export const MERGED_ROUTES = { '/marketing/social': '/marketing/channels', '/marketing/social-analytics': '/marketing/channels', '/training/progress': '/training/courses', '/gamification/leaderboard': '/gamification', '/gamification/badges': '/gamification', '/gamification/missions': '/gamification', '/service/recall-tracker': '/service/recall', '/hr/meetings': '/comms/meetings', '/b2b': '/b2b/partners', '/marketing/leads': '/marketing/campaigns', '/marketing/roi': '/marketing/lead-sources', '/comms/inbox': '/marketing/channels', '/finance/vendor': '/dms/suppliers', '/hr/expense-ocr': '/hr/expense', '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt', '/hr/performance-review': '/hr/performance', '/hr/kpi': '/hr/performance', '/finance/payment': '/finance/cashier', '/dms/model-config': '/dms/pricelist', '/finance/receipt-auto': '/finance/cashier', '/comms/escalation': '/crm/command', '/settings/sms-otp': '/settings/security', '/settings/api-keys': '/integrations', '/integrations/webhooks': '/integrations', '/integrations/settings': '/integrations' }
+export const MERGED_ROUTES = { '/crm/deal-coach': '/ai/lead-scoring', '/dms/ev-station': '/service/charging', '/b2b/fleet-quote': '/b2b/quotes', '/ai/pricing': '/dms/pricelist', '/crm/anniversary': '/crm/birthdays', '/crm/winback': '/crm/churn', '/marketing/social': '/marketing/channels', '/marketing/social-analytics': '/marketing/channels', '/training/progress': '/training/courses', '/gamification/leaderboard': '/gamification', '/gamification/badges': '/gamification', '/gamification/missions': '/gamification', '/service/recall-tracker': '/service/recall', '/hr/meetings': '/comms/meetings', '/b2b': '/b2b/partners', '/marketing/leads': '/marketing/campaigns', '/marketing/roi': '/marketing/lead-sources', '/comms/inbox': '/marketing/channels', '/finance/vendor': '/dms/suppliers', '/hr/expense-ocr': '/hr/expense', '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt', '/hr/performance-review': '/hr/performance', '/hr/kpi': '/hr/performance', '/finance/payment': '/finance/cashier', '/dms/model-config': '/dms/pricelist', '/finance/receipt-auto': '/finance/cashier', '/comms/escalation': '/crm/command', '/settings/sms-otp': '/settings/security', '/settings/api-keys': '/integrations', '/integrations/webhooks': '/integrations', '/integrations/settings': '/integrations' }
 
 let lastRenderedPath = null
 

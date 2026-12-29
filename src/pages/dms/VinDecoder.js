@@ -7,7 +7,7 @@ import { formatDate, formatCurrency, todayBangkok, toDateStr, toDate } from '../
 import { carOf } from '../../utils/carLabel.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listAllDocs, listDocs, createDoc } from '../../core/db.js'
+import { listAllDocs, listLive, createDoc } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -20,12 +20,20 @@ import { escHtml } from '../../utils/escape.js'
 // มอเตอร์/ประกันแบตจริงในระบบเลย จึงตัดออก (ไม่ควรแต่งขึ้น) ปุ่ม "นัดเช็คระยะ" เขียนจริงลง job_cards
 // (status:'waiting' — เหมือนที่หน้า Job Cards ใช้จริง)
 
+const flat = x => String(x || '').toUpperCase().replace(/[^A-Z0-9ก-๙]/g, '')
+/** ตรงเป๊ะก่อน ไม่มีค่อยหาบางส่วน (เลขตัวถังต้องพิมพ์ 4 ตัวขึ้นไป) */
+export function findCars(cars, q) {
+  const k = flat(q)
+  if (!k) return []
+  const exact = cars.filter(v => flat(v.vin) === k || flat(v.plate) === k)
+  return exact.length ? exact : k.length < 3 ? [] : cars.filter(v => (k.length >= 4 && flat(v.vin).includes(k)) || flat(v.plate).includes(k))
+}
+
 export default async function VinDecoderPage(container) {
   const myGen = container.__routerGen
   let vehicles = []
-  let dataSource = 'demo'
   let result = null
-  let notFound = false
+  let notFound = false, many = []
   let query = ''
   let loading = true
 
@@ -57,8 +65,12 @@ export default async function VinDecoderPage(container) {
         _jobs: matchedJobs,
       }
     })
-    dataSource = vehicles.length ? 'live' : 'demo'
-    if (!vehicles.length) vehicles = DEMO_VEHICLES.map(v => ({ ...v, _jobs: [] }))
+    // (v1.0.3319) รถในสต็อกที่ยังไม่มีเจ้าของก็ค้นเจอ
+    const sold = new Set(vehicles.map(v => v.vin.toUpperCase()).filter(Boolean))
+    try {
+      const stock = await listLive('vehicles', companyScopeFilters(), 'createdAt', 'desc', 3000)
+      vehicles.push(...stock.filter(v => (v.vin || v.plate) && !sold.has(String(v.vin || '').toUpperCase())).map(v => ({ vin: v.vin || '', plate: v.plate || '', model: carOf(v) || '-', color: v.color || '', stock: STOCK[v.status] || v.status || 'ในสต็อก', price: Number(v.price) || 0, _jobs: [] })))
+    } catch {}
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -73,8 +85,8 @@ export default async function VinDecoderPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🔎 Vehicle Lookup</div>
-            <div class="page-subtitle">ค้นหารถจาก VIN / ทะเบียน — ดูประวัติครบในที่เดียว${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ' <span style="color:var(--text-muted);font-size:0.75rem">Demo (ยังไม่มีข้อมูลใบจองจริง)</span>'}</div>
+            <div class="page-title">🔎 ค้นรถจากเลขตัวถัง / ทะเบียน</div>
+            <div class="page-subtitle">พิมพ์เลขตัวถังหรือทะเบียน เห็นเจ้าของ ประวัติซ่อม และรถในสต็อก</div>
           </div>
         </div>
         </section>
@@ -82,11 +94,11 @@ export default async function VinDecoderPage(container) {
         <!-- Search box -->
         <div class="card" style="padding:20px;max-width:560px;margin:0 auto 16px">
           <div style="display:flex;gap:8px">
-            <input class="input" id="vin-input" placeholder="VIN หรือทะเบียน 1กข-1234" value="${escHtml(query)}" style="flex:1;font-size:0.9rem;padding:10px 12px">
+            <input class="input" id="vin-input" placeholder="เลขตัวถัง (หรือ 6 ตัวท้าย) หรือทะเบียน" value="${escHtml(query)}" style="flex:1;font-size:0.9rem;padding:10px 12px">
             <button class="btn btn-primary" id="search-btn">🔎 ค้นหา</button>
           </div>
           <div style="font-size:0.7rem;color:var(--text-muted);margin-top:8px">
-            💡 ลองค้น: ${vehicles.slice(0, 8).map(v => `<a href="#" class="quick-link" data-q="${escHtml(v.plate)}" style="color:var(--primary);margin-right:8px">${escHtml(v.plate)}</a>`).join('')}
+            ใส่แค่บางส่วนก็ได้ ถ้าเจอหลายคันจะขึ้นให้เลือก
           </div>
         </div>
 
@@ -98,6 +110,8 @@ export default async function VinDecoderPage(container) {
           </div>
         ` : ''}
 
+        ${many.length ? `<div class="card" style="padding:0;max-width:560px;margin:0 auto 16px;overflow:hidden">${many.map((v, i) => `<button class="vin-pick" data-i="${i}" style="display:block;width:100%;text-align:left;padding:12px 16px;border:0;border-top:${i ? 1 : 0}px solid var(--border);background:none;color:inherit;font:inherit;cursor:pointer"><b>${escHtml(v.model)}</b> ${escHtml(v.plate)}<div style="font-size:0.78rem;color:var(--text-muted)">${escHtml(v.owner || v.stock || '')} · ${escHtml(v.vin || 'ไม่มีเลขตัวถัง')}</div></button>`).join('')}</div>` : ''}
+
         ${result ? `
           <div style="max-width:680px;margin:0 auto">
             <!-- Vehicle card -->
@@ -105,22 +119,21 @@ export default async function VinDecoderPage(container) {
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:14px">
                 <div>
                   <div style="font-weight:900;font-size:1.2rem">${escHtml(result.model)}</div>
-                  <div style="font-size:0.78rem;color:var(--text-muted);font-family:monospace">VIN: ${escHtml(result.vin || '-')}</div>
+                  <div style="font-size:0.78rem;color:var(--text-muted);font-family:monospace">เลขตัวถัง: ${escHtml(result.vin || '-')}</div>
                 </div>
                 <div style="text-align:right">
                   <div style="font-weight:700;font-size:1rem">${escHtml(result.plate || '-')}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">${result.color ? 'สี' + escHtml(result.color) : ''}</div>
                 </div>
               </div>
-              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+              ${result.stock ? `<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center"><span>📦 ${escHtml(result.stock)}${result.price ? ` · ${formatCurrency(result.price)}` : ''}</span><a class="btn btn-sm btn-primary" href="/dms/stock?q=${encodeURIComponent(result.vin || result.plate)}">เปิดในสต็อก</a></div>` : `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
                 ${spec('📅 ซื้อเมื่อ', formatDate(result.purchaseDate))}
                 ${spec('🔧 เข้าศูนย์', result.serviceCount + ' ครั้ง')}
                 ${spec('📆 ซ่อมล่าสุด', result.lastService ? formatDate(result.lastService) : '-')}
-              </div>
+              </div>`}
             </div>
 
-            <!-- Owner card -->
-            <div class="card" style="padding:14px;margin-bottom:12px">
+${result.stock ? '' : `<div class="card" style="padding:14px;margin-bottom:12px">
               <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">👤 เจ้าของรถ</div>
               <div style="display:flex;justify-content:space-between;align-items:center">
                 <div>
@@ -132,7 +145,7 @@ export default async function VinDecoderPage(container) {
                   <button class="btn btn-xs btn-primary" id="book-service-btn">📅 นัดเช็คระยะ</button>
                 </div>
               </div>
-            </div>
+            </div>`}
           </div>
         ` : ''}
       </div>
@@ -140,18 +153,15 @@ export default async function VinDecoderPage(container) {
 
     function doSearch(q) {
       query = q.trim()
-      const norm = query.toUpperCase().replace(/\s|-/g, '')
-      result = vehicles.find(v =>
-        (v.vin && v.vin.toUpperCase() === norm) ||
-        (v.plate && (v.plate.replace(/-/g, '') === query.replace(/-/g, '') || v.plate === query))
-      ) || null
-      notFound = !result && query !== ''
+      const hit = findCars(vehicles, query)
+      result = hit.length === 1 ? hit[0] : null; many = hit.length > 1 ? hit.slice(0, 20) : []
+      notFound = !hit.length && query !== ''
       renderPage()
     }
 
     document.getElementById('search-btn')?.addEventListener('click', () => doSearch(document.getElementById('vin-input')?.value || ''))
     document.getElementById('vin-input')?.addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(e.target.value) })
-    container.querySelectorAll('.quick-link').forEach(a => a.addEventListener('click', e => { e.preventDefault(); doSearch(a.dataset.q) }))
+    container.querySelectorAll('.vin-pick').forEach(b => b.addEventListener('click', () => { result = many[b.dataset.i]; many = []; renderPage() }))
     document.getElementById('view-history-btn')?.addEventListener('click', () => {
       const history = result._jobs || []
       openModal({
@@ -196,7 +206,7 @@ export default async function VinDecoderPage(container) {
               <select id="bk-type" class="input">
                 <option>ตรวจเช็คระยะ</option><option>ล้างรถ / แว็กซ์</option>
                 <option>เปลี่ยนยาง</option><option>ตรวจระบบเบรก</option>
-                <option>EV Diagnostic</option><option>อื่นๆ</option>
+                <option>ตรวจแบตเตอรี่รถไฟฟ้า</option><option>อื่นๆ</option>
               </select>
             </div>
             <div><label style="font-size:0.74rem;color:var(--text-muted)">หมายเหตุ</label>
@@ -216,7 +226,7 @@ export default async function VinDecoderPage(container) {
               desc: `${type}${note ? ' — ' + note : ''}`, scheduledDate: date, parts: [], labor: 0,
               companyId: myEffectiveCompanyId(),
             })
-            showToast(`📅 นัด ${result.owner} — ${type} วันที่ ${date} แล้ว — บันทึกจริงเข้าระบบ Job Cards`, 'success')
+            showToast(`📅 นัด ${result.owner} — ${type} วันที่ ${formatDate(date)} แล้ว ดูได้ที่ใบงานซ่อม`, 'success')
             await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         }
@@ -227,7 +237,6 @@ export default async function VinDecoderPage(container) {
   await loadData()
 }
 
-// ใช้เฉพาะตอนยังไม่มีข้อมูลใบจองจริงเลยในระบบ (empty-state ตัวอย่าง ไม่ผสมกับของจริง)
-const DEMO_VEHICLES = [] // (2026-11-02) เอาข้อมูลสมมติออก — ไม่มีข้อมูลจริงให้โชว์ว่าง ไม่ใช่ตัวเลขปลอม
+const STOCK = { available: 'ว่างพร้อมขาย', reserved: 'มีคนจองแล้ว', sold: 'ขายแล้ว', transit: 'กำลังมา', pdi: 'กำลังตรวจสภาพ', demo: 'รถทดลองขับ' }
 
 function spec(l, v) { return `<div style="background:var(--surface-2);padding:8px 10px;border-radius:var(--radius-sm)"><div style="font-size:0.63rem;color:var(--text-muted)">${l}</div><div style="font-weight:700;font-size:0.78rem">${escHtml(String(v ?? ''))}</div></div>` }

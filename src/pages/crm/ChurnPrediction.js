@@ -61,8 +61,10 @@ export default async function ChurnPredictionPage(container) {
       <div><div style="font-weight:700;font-size:0.92rem">${escHtml(r.name)}</div>
         <div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px">${[r.lastModel && escHtml(r.lastModel), r.last && 'รับรถ ' + formatDate(r.last), r.seller && 'เซลส์ ' + escHtml(r.seller)].filter(Boolean).join(' · ')}</div></div>
       ${r.signals.length ? `<div style="display:flex;flex-direction:column;gap:4px;font-size:0.82rem">${r.signals.map(s => `<div>${SIGNALS[s.key].icon} ${escHtml(s.text)}</div>`).join('')}</div>` : '<div style="font-size:0.8rem;color:var(--text-muted)">ไม่มีเรื่องค้าง</div>'}
+      ${r.talk ? `<div style="font-size:0.78rem;color:var(--text-muted);overflow-wrap:anywhere">💬 คุยล่าสุด ${formatDate(r.talk.at)} · ${escHtml(r.talk.note.slice(0, 90))}</div>` : ''}
+      ${r.offer ? `<div style="font-size:0.78rem;color:var(--text-muted);overflow-wrap:anywhere">🎁 เคยเสนอ ${escHtml(r.offer)}</div>` : ''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">
-        ${tel ? `<a class="btn btn-sm ${r.call ? 'btn-primary' : 'btn-secondary'}" href="tel:${escHtml(String(r.phone).replace(/[^\d+]/g, ''))}">📞 โทร</a>` : '<span style="font-size:0.76rem;color:var(--text-muted);align-self:center">ยังไม่มีเบอร์โทร</span>'}
+        ${tel ? `<a class="btn btn-sm bk-call ${r.call ? 'btn-primary' : 'btn-secondary'}" ${r.customerId ? `data-cid="${escHtml(r.customerId)}" data-cname="${escHtml(r.name)}"` : ''} href="tel:${escHtml(String(r.phone).replace(/[^\d+]/g, ''))}">📞 โทร</a>` : '<span style="font-size:0.76rem;color:var(--text-muted);align-self:center">ยังไม่มีเบอร์โทร</span>'}
         ${tel && !r.call ? `<button class="btn btn-sm btn-secondary retain-btn" data-i="${rows.indexOf(r)}">💬 ส่งข้อความ</button>` : ''}
         ${r.customerId ? `<a class="btn btn-sm btn-ghost" href="/crm/customers?id=${encodeURIComponent(r.customerId)}">เปิดประวัติ</a>` : ''}
       </div></div>`

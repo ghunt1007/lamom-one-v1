@@ -1880,7 +1880,7 @@ export async function loadShopAsk(q) {
   if (a.kind === 'pace') {
     const [{ listDocs }, { companyScopeFilters }, { todayBangkok }, ps] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('./format.js'), import('./priceSignals.js')])
     const f = companyScopeFilters(), [cars, books] = await Promise.all([listDocs('vehicles', f, 'arrivedAt', 'desc', 1000), listDocs('bookings', f, 'createdAt', 'desc', 2000)])
-    return { text: ps.paceText(ps.paceRows(cars, books, todayBangkok()), a), next: ['รุ่นไหนค้างสต็อกนานสุด'], go: go('/ai/pricing', '💲 ดูก่อนปรับราคา') }
+    return { text: ps.paceText(ps.paceRows(cars, books, todayBangkok()), a), next: ['รุ่นไหนค้างสต็อกนานสุด'], go: go('/dms/pricelist', '💰 ตารางราคารถ') }
   }
   if (a.kind === 'care') {
     const [{ loadCare }, { careText }] = await Promise.all([import('./careLoad.js'), import('./careSignals.js')]), c = await loadCare()

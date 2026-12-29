@@ -5,7 +5,8 @@
 import { timeAgo, formatDate, todayBangkok, formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, softDelete } from '../../core/db.js'
+import { oldCharger } from '../../utils/evBattery.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -33,7 +34,7 @@ export default async function ChargingStationPage(container) {
   const myGen = container.__routerGen
 
   let chargers = []
-  let sessions = []
+  let sessions = [], oldOnes = []
   let loading = true, tariff = null
 
   async function loadData() {
@@ -46,6 +47,7 @@ export default async function ChargingStationPage(container) {
       ])
       chargers = c.filter(x => !x.deleted); tariff = t; sessions = s.filter(x => !x.deleted).map(x => chargeRow(x, t))
     } catch (e) { chargers = []; sessions = [] }
+    oldOnes = await listLive('ev_charging_stations', [], 'name', 'asc', 200).catch(() => []) // หัวชาร์จที่เพิ่มไว้ในหน้าเดิม
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -83,6 +85,8 @@ export default async function ChargingStationPage(container) {
           ${kpi('⚡ พลังงานวันนี้', totalEnergy.toFixed(1) + ' kWh', 'primary')}
         </div>
 
+        ${oldOnes.length ? `<div class="card" style="padding:13px 15px;margin-bottom:14px;--tone:var(--warning);display:flex;gap:10px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:220px;font-size:0.85rem"><b>มีหัวชาร์จที่เพิ่มไว้ในหน้าสถานีชาร์จเดิม ${oldOnes.length} หัว</b><div style="color:var(--text-muted);margin-top:3px;overflow-wrap:anywhere">${oldOnes.slice(0, 5).map(s => escHtml(s.name || '')).join(', ')}</div></div><button class="btn btn-sm btn-primary" id="old-charger-btn">ย้ายมาที่นี่</button></div>` : ''}
+        ${!chargers.length && !oldOnes.length ? '<div class="empty-state" style="padding:30px 20px"><div class="empty-icon">🔌</div><div class="empty-title">ยังไม่มีหัวชาร์จ</div><div class="empty-desc">กด "+ เพิ่มหัวชาร์จ" ใส่ชื่อกับกำลังไฟ แล้วเริ่มจดการชาร์จได้เลย</div></div>' : ''}
         <!-- Charger Grid -->
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-bottom:16px">
           ${chargers.map(c => {
@@ -129,6 +133,11 @@ export default async function ChargingStationPage(container) {
 
     document.getElementById('start-session-btn')?.addEventListener('click', () => openStartSession())
     document.getElementById('add-charger-btn')?.addEventListener('click', () => openAddCharger())
+    document.getElementById('old-charger-btn')?.addEventListener('click', async e => {
+      e.currentTarget.disabled = true
+      try { for (const s of oldOnes) { await createDoc('charging_stations', oldCharger(s)); await softDelete('ev_charging_stations', s.id) } showToast(`✅ ย้ายหัวชาร์จ ${oldOnes.length} หัวแล้ว`, 'success') } catch { showToast('ย้ายไม่ครบ ลองอีกครั้ง', 'error') }
+      await loadData()
+    })
     container.querySelectorAll('.del-charger-btn').forEach(b => b.addEventListener('click', async () => {
       const c = chargers.find(x => x.id === b.dataset.id)
       if (!c) return

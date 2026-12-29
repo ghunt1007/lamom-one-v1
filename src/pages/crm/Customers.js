@@ -1302,7 +1302,7 @@ export default async function CustomersPage(container) {
     })
     document.getElementById('wk-view-booking')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/bookings?id=' + encodeURIComponent(c.bookingId)) })
     document.getElementById('wk-followup-link')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/followup') })
-    document.getElementById('wk-winback-link')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/winback') })
+    document.getElementById('wk-winback-link')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/crm/churn') })
   }
 
   // (v1.0.2117) ไฟแนนซ์ + รถเทิร์นของลูกค้า (ไม่มีทั้งคู่ = ซ่อน)

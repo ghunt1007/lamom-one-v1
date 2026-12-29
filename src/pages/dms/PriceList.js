@@ -1,316 +1,121 @@
 /**
- * Price List — รายการราคารถ
- * Route: /dms/pricelist
+ * ตารางราคารถ — /dms/pricelist
+ * (v1.0.3319) อ่านและแก้ที่ฐานข้อมูลรุ่นรถชุดเดียวกับใบเสนอราคา · รวมหน้า "ดูก่อนปรับราคา" มาไว้ที่นี่
  */
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
-import { priceChange } from '../../utils/priceLog.js'
-import { myName } from '../../utils/myName.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, updateDocData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { navigate } from '../../core/router.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { inStockByModel } from '../../utils/stockAnalysis.js'
-import { modelKey } from '../../utils/orderNeeds.js'
-
-// (v1.0.2380) เดิมตายตัว BYD/MG/Neta (ไม่ใช่แบรนด์ที่ร้านขาย) → ปุ่มกรองใช้แบรนด์ของรุ่นที่มีจริง · ฟอร์มเพิ่มรุ่นเลือกได้ทุกแบรนด์ในฐานข้อมูลรถ
-import { BRANDS as ALL_BRANDS } from '../../data/vehicleList.js'
-const brandsOf = models => [...new Set(models.map(m => m.brand).filter(Boolean))].sort()
-const TYPES = { EV: 'EV', PHEV: 'PHEV', HEV: 'HEV' }
+import { carLabel } from '../../utils/carLabel.js'
+import { exportToExcel } from '../../utils/importExport.js'
+import { getVehicles } from '../../data/vehicleDatabase.js'
+import { priceBook, oldPrices, carsOfVariant } from '../../utils/priceBook.js'
+import { saveCarPrice } from '../../utils/carPriceSave.js'
 
 export default async function PriceListPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
+  const myGen = container.__routerGen, today = todayBangkok()
+  let vehicles = null, bookings = [], programs = [], legacy = [], brand = 'all', only = 'all', all = false
 
-  let models = []
-  let realStockCount = null
-  let brandFilter = 'all'
-  let typeFilter = 'all'
-  let compareList = []
-  let loading = true
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  const f = companyScopeFilters()
+  ;[vehicles, bookings, programs, legacy] = await Promise.all([
+    listLive('vehicles', f, 'arrivedAt', 'desc', 5000).catch(() => null), listLive('bookings', f, 'createdAt', 'desc', 5000).catch(() => []),
+    listLive('sales_programs', [], 'dateFrom', 'desc', 1000).catch(() => []), listDocs('vehicle_models', [], 'basePrice', 'asc', 1000).catch(() => []),
+  ])
+  if (container.__routerGen !== myGen) return
 
-  async function loadData() {
-    loading = true
-    try { models = await listDocs('vehicle_models', [], 'basePrice', 'asc', 1000) } catch (e) { models = [] }
-    // "📦 สต็อกรวม" เดิมรวมจาก field `stock` ที่แอดมินพิมพ์เองต่อรุ่นตอนเพิ่ม/ไม่มีจุดไหนอัปเดตให้ตรงกับ
-    // ของจริงเลย ไม่ได้สะท้อนสต็อกจริงในโชว์รูม แก้ให้คำนวณสดจากจำนวนรถจริงใน 'vehicles' แทน (รวมทุกรุ่น
-    // ไม่แยกต่อโมเดล เพราะชื่อรุ่นใน vehicle_models เป็น free text ไม่ได้ผูก id กับ vehicles.model จริง —
-    // การจับคู่ต่อรุ่นแม่นยำต้องทำ data-model merge ที่ใหญ่กว่านี้)
-    try {
-      const vs = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 1000)
-      realStockCount = vs.filter(v => !v.deleted && v.status !== 'sold').length
-      // (v1.0.1351) สต็อกต่อรุ่นนับจากรถจริงด้วย (จับคู่รุ่นแบบเดียวกับตารางสีรถ/วิเคราะห์สต็อก) แทน field stock ที่พิมพ์เอง
-      const byModel = inStockByModel(vs)
-      models = models.map(m => ({ ...m, stock: byModel.get(modelKey(m)) || 0 }))
-    }
-    catch (e) { realStockCount = null }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
-  }
-
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const list = models.filter(m =>
-      (brandFilter === 'all' || m.brand === brandFilter) &&
-      (typeFilter === 'all' || m.type === typeFilter)
-    )
-
+  const make = everything => priceBook({ catalog: getVehicles(), vehicles, bookings, programs, today, all: everything })
+  function render() {
+    const book = make(all), brands = [...new Set(book.map(m => m.brand))], warn = m => m.signals.some(s => s.tone === 'warning')
+    if (brand !== 'all' && !brands.includes(brand)) brand = 'all'
+    const list = book.filter(m => (brand === 'all' || m.brand === brand) && (only === 'all' || (only === 'stock' ? m.stock > 0 : only === 'warn' ? warn(m) : m.cars.some(c => c.promo.text)))), old = oldPrices(legacy, make(true))
+    const chip = (cls, k, on, t) => `<button class="btn btn-xs ${on ? 'btn-primary' : 'btn-secondary'} ${cls}" data-k="${escHtml(k)}" aria-pressed="${on}">${escHtml(t)}</button>`
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">💰 Price List</div>
-            <div class="page-subtitle">รายการราคารถ — จัดการโปรโมชั่นและราคา</div>
-          </div>
-          <div class="page-actions">
-            ${compareList.length >= 2 ? `<button class="btn btn-warning" id="compare-now-btn">⚖️ เปรียบเทียบ (${compareList.length})</button>` : ''}
-            <button class="btn btn-primary" id="add-model-btn">+ เพิ่มรุ่น</button>
-          </div>
-        </div>
-        </section>
-
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">💰 ตารางราคารถ</div><div class="page-subtitle">ราคาชุดเดียวกับใบเสนอราคา แก้ที่นี่แล้วเปลี่ยนทุกหน้า</div></div>
+          <div class="page-actions"><button class="btn btn-secondary" id="pl-xls">📤 ส่งออก</button><button class="btn btn-secondary" id="pl-db">+ เพิ่มรุ่น</button></div>
+        </div></section>
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('🚗 รุ่นรถ', models.length, 'primary')}
-          ${kpi('✅ ใช้งาน', models.filter(m=>m.active).length, 'success')}
-          ${kpi('📦 สต็อกรวม (จริง)', (realStockCount ?? models.reduce((a,m)=>a+m.stock,0)) + ' คัน', 'primary')}
-          ${kpi('💰 ราคาต่ำสุด', models.length ? formatCurrency(Math.min(...models.map(m=>m.promotionPrice||m.basePrice))) : '-', 'warning')}
+          ${kpi('🚗 รุ่นที่ขาย', book.length + ' รุ่น', 'primary')}${kpi('📦 รถพร้อมขาย', vehicles ? book.reduce((a, m) => a + m.stock, 0) + ' คัน' : '—', 'success')}
+          ${kpi('🎁 มีโปรวันนี้', book.filter(m => m.cars.some(c => c.promo.text)).length + ' รุ่น', 'accent')}${kpi('👀 ควรดูราคา', book.filter(warn).length + ' รุ่น', 'warning')}
         </div>
-
-        <!-- Filters -->
-        <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
-          <div style="display:flex;gap:4px">
-            <button class="btn btn-xs ${brandFilter==='all'?'btn-primary':'btn-secondary'} brand-btn" data-b="all">ทั้งหมด</button>
-            ${brandsOf(models).length > 1 ? brandsOf(models).map(b => `<button class="btn btn-xs ${brandFilter===b?'btn-primary':'btn-secondary'} brand-btn" data-b="${__escA(b)}">${escHtml(b)}</button>`).join('') : ''}
-          </div>
-          <div style="display:flex;gap:4px">
-            ${Object.keys(TYPES).map(t => `<button class="btn btn-xs ${typeFilter===t?'btn-primary':'btn-secondary'} type-btn" data-t="${t}">${t}</button>`).join('')}
-            <button class="btn btn-xs ${typeFilter==='all'?'btn-primary':'btn-secondary'} type-btn" data-t="all">ทุกประเภท</button>
-          </div>
+        ${old.length ? `<div class="card" style="padding:13px 15px;margin-bottom:14px;--tone:var(--warning);display:flex;gap:10px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:220px;font-size:0.85rem"><b>ราคาที่เคยตั้งในหน้านี้ ${old.length} รุ่น ไม่เคยไปขึ้นในใบเสนอราคา</b><div style="color:var(--text-muted);margin-top:3px">ดูว่ายังใช้ราคาไหน แล้วแก้ในตารางด้านล่าง</div></div><button class="btn btn-sm btn-primary" id="pl-old">ดูราคาเดิม</button></div>` : ''}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
+          ${[['all', 'ทุกรุ่น'], ['stock', '📦 มีของ'], ['promo', '🎁 มีโปร'], ['warn', '👀 ควรดูราคา']].map(([k, t]) => chip('pl-only', k, only === k, t)).join('')}
+          ${brands.length > 1 ? `<select class="input" id="pl-brand" aria-label="ยี่ห้อ" style="width:auto;max-width:100%"><option value="all">ทุกยี่ห้อ</option>${brands.map(b => `<option ${b === brand ? 'selected' : ''}>${escHtml(b)}</option>`).join('')}</select>` : ''}
+          ${chip('pl-all', 'x', all, all ? 'ดูเฉพาะยี่ห้อที่ร้านขาย' : 'รวมยี่ห้ออื่น')}
         </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px, 100%),1fr));gap:12px">
-          ${list.map(m => {
-            const hasPromo = m.promotionPrice && m.promotionPrice < m.basePrice
-            const inCompare = compareList.includes(m.id)
-            return `<div class="card" style="padding:0;overflow:hidden;opacity:${m.active?1:0.6};border:${inCompare?'2px solid var(--primary)':'1px solid var(--border)'}">
-              <div style="background:linear-gradient(135deg, ${m.color}22, ${m.color}08);padding:14px;border-bottom:1px solid var(--border)">
-                <div style="display:flex;justify-content:space-between;align-items:start">
-                  <div>
-                    <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(m.brand)} · ${escHtml(m.type)}</div>
-                    <div style="font-weight:700;font-size:0.95rem">${escHtml(m.model)}</div>
-                    <div style="font-size:0.72rem;color:var(--text-muted)">📦 สต็อก ${Number(m.stock) || 0} คัน</div>
-                  </div>
-                  <div style="text-align:right">
-                    ${hasPromo ? `
-                      <div style="font-size:0.7rem;text-decoration:line-through;color:var(--text-muted)">${formatCurrency(m.basePrice)}</div>
-                      <div style="font-size:1.1rem;font-weight:900;color:var(--danger)">${formatCurrency(m.promotionPrice)}</div>
-                      <div style="font-size:0.62rem;color:var(--danger)">ประหยัด ${formatCurrency(m.basePrice-m.promotionPrice)}</div>
-                    ` : `
-                      <div style="font-size:1.1rem;font-weight:900;color:${m.color}">${formatCurrency(m.basePrice)}</div>
-                    `}
-                  </div>
-                </div>
-              </div>
-              <div style="padding:12px 14px">
-                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px">
-                  ${spec('🔋', m.battery ? m.battery + ' kWh' : '-', 'แบตเตอรี่')}
-                  ${spec('📏', m.range ? m.range + ' km' : '-', 'ระยะทาง')}
-                  ${spec('⚡', m.power ? m.power + ' kW' : '-', 'กำลัง')}
-                </div>
-                <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:10px">สี: ${escHtml((m.colors || []).join(' · ') || '-')}</div>
-                <div style="display:flex;gap:6px">
-                  <button class="btn btn-xs btn-primary detail-btn" data-id="${m.id}" style="flex:1">รายละเอียด</button>
-                  <button class="btn btn-xs ${inCompare?'btn-primary':'btn-secondary'} compare-btn" data-id="${m.id}">${inCompare?'✓':'⚖️'}</button>
-                  <button class="btn btn-xs btn-secondary edit-price-btn" data-id="${m.id}">ราคา</button>
-                </div>
-              </div>
-            </div>`
-          }).join('')}
-          ${!list.length ? `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🚗</div><div class="empty-title">${models.length ? 'ไม่มีรุ่นที่ตรงกับตัวกรอง' : 'ยังไม่มีรุ่นรถในรายการราคา'}</div><div class="empty-desc">${models.length ? 'ลองเลือก "ทั้งหมด" / "ทุกประเภท"' : 'เพิ่มรุ่นแรกด้วยปุ่ม + เพิ่มรุ่น'}</div></div>` : ''}
-        </div>
-      </div>
-    `
-
-    container.querySelectorAll('.brand-btn').forEach(b => b.addEventListener('click', () => { brandFilter = b.dataset.b; renderPage() }))
-    container.querySelectorAll('.type-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
-    document.getElementById('add-model-btn')?.addEventListener('click', openAddModelModal)
-    container.querySelectorAll('.detail-btn').forEach(b => b.addEventListener('click', () => {
-      const m = models.find(x => x.id === b.dataset.id); if (m) openDetail(m)
-    }))
-    container.querySelectorAll('.compare-btn').forEach(b => b.addEventListener('click', () => {
-      const id = b.dataset.id
-      if (compareList.includes(id)) compareList = compareList.filter(x => x !== id)
-      else if (compareList.length < 3) compareList.push(id)
-      else { showToast('เปรียบเทียบได้สูงสุด 3 รุ่น', 'warning'); return }
-      renderPage()
-    }))
-    container.querySelectorAll('.edit-price-btn').forEach(b => b.addEventListener('click', () => {
-      const m = models.find(x => x.id === b.dataset.id); if (m) openEditPrice(m)
-    }))
-    document.getElementById('compare-now-btn')?.addEventListener('click', () => openCompare())
+        ${list.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(360px,100%),1fr));gap:12px;align-items:start">${list.map(card).join('')}</div>` : '<div class="empty-state"><div class="empty-icon">🚗</div><div class="empty-title">ไม่มีรุ่นที่ตรงกับที่เลือก</div></div>'}
+      </div>`
+    container.querySelectorAll('.pl-only').forEach(b => b.addEventListener('click', () => { only = b.dataset.k; render() }))
+    container.querySelector('#pl-brand')?.addEventListener('change', e => { brand = e.target.value; render() })
+    container.querySelector('.pl-all').addEventListener('click', () => { all = !all; render() })
+    container.querySelector('#pl-db').addEventListener('click', () => navigate('/dms/vehicle-db'))
+    container.querySelector('#pl-old')?.addEventListener('click', () => openOld(old))
+    container.querySelector('#pl-xls').addEventListener('click', () => exportToExcel(list.flatMap(m => m.cars.map(c => ({ ยี่ห้อ: m.brand, รุ่น: m.model, ปี: m.year, รุ่นย่อย: c.v.variant || '', ราคา: c.price, ราคาคู่แข่ง: c.rival || '', พร้อมขาย: c.stock, โปรวันนี้: promoOf(c) }))), 'ตารางราคารถ'))
+    container.querySelectorAll('.pl-car').forEach(b => b.addEventListener('click', () => edit(getVehicles().find(v => v.id === b.dataset.id))))
   }
 
-  function openAddModelModal() {
-    openModal({
-      title: '🚗 เพิ่มรุ่นรถใหม่ใน Price List',
-      size: 'md',
-      body: `
-        <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">แบรนด์</label>
-              <select id="am-brand" class="input">
-                ${ALL_BRANDS.map(b=>`<option value="${__escA(b)}">${escHtml(b)}</option>`).join('')}
-              </select>
-            </div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">ประเภท</label>
-              <select id="am-type" class="input">
-                ${Object.keys(TYPES).map(t=>`<option value="${__escA(t)}">${t}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">ชื่อรุ่น *</label>
-            <input id="am-model" class="input" placeholder="เช่น S07"></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">ราคาปกติ (บาท) *</label>
-              <input id="am-base" type="number" class="input" placeholder="1099000"></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">ราคาโปรโมชั่น (0 = ไม่มี)</label>
-              <input id="am-promo" type="number" class="input" value="0"></div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">แบตเตอรี่ (kWh)</label>
-              <input id="am-bat" type="number" step="0.1" class="input" placeholder="60.5"></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">ระยะทาง (km)</label>
-              <input id="am-range" type="number" class="input" placeholder="420"></div>
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">กำลัง (kW)</label>
-              <input id="am-pwr" type="number" class="input" placeholder="150"></div>
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-            <div><label style="font-size:0.74rem;color:var(--text-muted)">สีที่มี (คั่นจุลภาค)</label>
-              <input id="am-colors" class="input" placeholder="ขาว, ดำ, ฟ้า..."></div>
-            <div style="font-size:0.72rem;color:var(--text-muted);align-self:end">📦 สต็อกนับจากรถจริงในหน้าสต็อกให้เอง</div>
-          </div>
-        </div>
-      `,
-      footer: `
-        <span></span>
-        <div style="display:flex;gap:8px">
-          <button class="btn btn-secondary btn-sm" onclick="this.closest('.modal-overlay').remove()">ยกเลิก</button>
-          <button class="btn btn-primary btn-sm" id="am-save">🚗 เพิ่มรุ่น</button>
-        </div>
-      `
+  const promoOf = c => c.promo.text.split('\n')[0].replace('🎁 แคมเปญวันนี้: ', '')
+  function card(m) {
+    const same = m.cars.length > 1 && promoOf(m.cars[0]) && m.cars.every(c => promoOf(c) === promoOf(m.cars[0]))
+    return `<div class="card" style="padding:15px 16px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;gap:12px"><div style="min-width:0"><b style="font-size:1rem;overflow-wrap:anywhere">${escHtml(carLabel(m.brand, m.model))}</b>
+        <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px">${[m.year && !m.model.includes(m.year) && `ปี ${m.year}`, vehicles ? `พร้อมขาย ${m.stock} คัน` : 'อ่านสต็อกไม่ได้', `จอง 90 วัน ${m.booked} คัน`].filter(Boolean).join(' · ')}</div></div>
+        <div style="flex:none;text-align:right;font-weight:800">${formatCurrency(m.from)}${m.to > m.from ? `<div style="font-size:0.76rem;font-weight:400;color:var(--text-muted)">ถึง ${formatCurrency(m.to)}</div>` : ''}</div></div>
+      ${same ? `<div style="font-size:0.8rem;color:var(--accent);overflow-wrap:anywhere">🎁 ${escHtml(promoOf(m.cars[0]))}</div>` : ''}
+      <div>${m.cars.map(c => `<button class="pl-car" data-id="${escHtml(c.v.id)}" style="display:flex;width:100%;gap:10px;align-items:center;min-height:44px;padding:8px 0;border:0;border-top:1px solid var(--border);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer">
+        <span style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:0.86rem">${escHtml(c.v.variant || 'รุ่นเดียว')}<span style="display:block;font-size:0.74rem;color:var(--text-muted)">${[c.stock && `📦 ${c.stock} คัน`, !same && promoOf(c) && '🎁 ' + escHtml(promoOf(c)), c.rival && `คู่แข่ง ${formatCurrency(c.rival)}`].filter(Boolean).join(' · ')}</span></span>
+        <b style="flex:none;font-size:0.88rem">${formatCurrency(c.price)}</b><span aria-hidden="true">✏️</span></button>`).join('')}</div>
+      ${m.signals.length ? `<div style="display:grid;gap:5px;font-size:0.8rem">${m.signals.map(s => `<div style="display:flex;gap:8px;align-items:baseline"><span style="width:7px;height:7px;border-radius:50%;flex:none;background:var(--${s.tone === 'secondary' ? 'text-muted' : s.tone})"></span><span>${escHtml(s.text)}</span></div>`).join('')}</div>` : ''}
+    </div>`
+  }
+
+  function edit(v) {
+    if (!v) return
+    const cars = carsOfVariant(v, vehicles || []).filter(c => Number(c.price) !== 0), same = cars.filter(c => Number(c.price) === Number(v.price))
+    const inp = (id, label, val) => `<div class="input-group" style="margin:0"><label class="input-label" for="${id}">${label}</label><input class="input" id="${id}" type="number" inputmode="numeric" min="0" value="${escHtml(val || '')}"></div>`
+    const { el, close } = openModal({
+      title: '💰 ' + escHtml(carLabel(v.brand, v.model, v.variant)), size: 'sm',
+      body: `<div style="display:grid;gap:12px">${inp('pl-price', 'ราคาขาย (บาท) *', v.price)}${inp('pl-rival', 'ราคาคู่แข่งที่สำรวจมา', v.competitorPrice)}
+        <div class="input-group" style="margin:0"><label class="input-label" for="pl-why">เหตุผล (ขึ้นในประวัติราคา)</label><input class="input" id="pl-why" placeholder="เช่น ค่ายประกาศราคาใหม่"></div>
+        ${same.length ? `<label style="display:flex;gap:10px;align-items:center;min-height:44px;font-size:0.85rem"><input type="checkbox" id="pl-stock" checked> ปรับราคารถพร้อมขายในสต็อกตาม ${same.length} คัน</label>` : ''}
+        ${cars.length > same.length ? `<div style="font-size:0.8rem;color:var(--text-muted)">อีก ${cars.length - same.length} คันตั้งราคาเฉพาะคันไว้ จะไม่เปลี่ยน</div>` : ''}
+        <div style="font-size:0.8rem;color:var(--text-muted)">ส่วนลดหรือโปรตามช่วงเวลา ตั้งที่ <a href="/crm/sales-programs" data-link>โปร ดอกเบี้ย &amp; เงินพิเศษ</a></div></div>`,
+      footer: '<button class="btn btn-secondary" id="pl-x">ยกเลิก</button><button class="btn btn-primary" id="pl-ok">💾 บันทึก</button>',
     })
-    document.getElementById('am-save')?.addEventListener('click', async () => {
-      const modelName = document.getElementById('am-model')?.value.trim()
-      const basePrice = parseFloat(document.getElementById('am-base')?.value) || 0
-      if (!modelName || !basePrice) { showToast('⚠️ กรุณากรอกชื่อรุ่นและราคา', 'warning'); return }
-      const promo = parseFloat(document.getElementById('am-promo')?.value) || 0
-      const colorsRaw = document.getElementById('am-colors')?.value.trim()
-      const brand = document.getElementById('am-brand')?.value || ALL_BRANDS[0]
+    el.querySelector('#pl-x').addEventListener('click', close)
+    el.querySelector('#pl-ok').addEventListener('click', async e => {
+      const price = Number(el.querySelector('#pl-price').value), rival = Number(el.querySelector('#pl-rival').value) || 0
+      if (!(price > 0)) return showToast('❗ ใส่ราคาขาย', 'error')
+      e.currentTarget.disabled = true
+      const btn = e.currentTarget, move = price !== Number(v.price) && el.querySelector('#pl-stock')?.checked ? same : []
       try {
-        await createDoc('vehicle_models', {
-          brand,
-          model: modelName,
-          type:   document.getElementById('am-type')?.value || 'EV',
-          basePrice,
-          promotionPrice: promo > 0 ? promo : null,
-          range:   parseInt(document.getElementById('am-range')?.value) || 0,
-          battery: parseFloat(document.getElementById('am-bat')?.value) || 0,
-          power:   parseInt(document.getElementById('am-pwr')?.value) || 0,
-          color: '#3b82f6',
-          colors: colorsRaw ? colorsRaw.split(',').map(s=>s.trim()).filter(Boolean) : [],
-          active: true,
-        })
-        const log = priceChange(null, { brand, model: modelName, basePrice, promotionPrice: promo }, { by: myName(), today: todayBangkok() }); if (log) await createDoc('price_history', log).catch(() => {})
-        document.querySelector('.modal-overlay')?.remove()
-        showToast('✅ เพิ่ม ' + brand + ' ' + modelName + ' ใน Price List แล้ว', 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+        const n = await saveCarPrice(v, { price, rival, reason: el.querySelector('#pl-why').value.trim(), cars: move })
+        move.slice(0, n).forEach(c => { c.price = price })
+        showToast(move.length && n < move.length ? `บันทึกราคาแล้ว แต่ปรับรถในสต็อกได้ ${n} จาก ${move.length} คัน` : '✅ บันทึกราคาแล้ว' + (n ? ` และปรับรถในสต็อก ${n} คัน` : ''), n < move.length ? 'warning' : 'success')
+        close(); if (container.__routerGen === myGen) render()
+      } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
   }
 
-  function openDetail(m) {
-    openModal({
-      title: '🚗 ' + escHtml(m.model),
-      size: 'sm',
-      body: `
-        <div style="margin-bottom:10px"><span class="badge badge-primary">${escHtml(m.brand)}</span> <span class="badge badge-secondary">${escHtml(m.type)}</span></div>
-        ${row('ราคาปกติ', formatCurrency(m.basePrice))}
-        ${m.promotionPrice ? row('ราคาโปรโมชั่น', `<span style="color:var(--danger);font-weight:700">${formatCurrency(m.promotionPrice)}</span>`) : ''}
-        ${row('แบตเตอรี่', m.battery + ' kWh')}
-        ${row('ระยะทาง', m.range + ' km')}
-        ${row('กำลัง', m.power + ' kW')}
-        ${row('สต็อก', m.stock + ' คัน')}
-        ${row('สีที่มี', escHtml(m.colors.join(', ')))}
-      `
+  function openOld(rows) {
+    const { el, close } = openModal({
+      title: '💰 ราคาที่เคยตั้งในหน้านี้', size: 'md',
+      body: `<div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:8px">รุ่นที่ยังใช้ราคานี้ ให้แก้ในตารางราคา หรือตั้งเป็นโปร ดูครบแล้วกดปุ่มด้านล่าง</div>${rows.map(r => `<div style="display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.86rem"><b style="flex:1;min-width:0;overflow-wrap:anywhere">${escHtml(r.name)}</b><div style="flex:none;text-align:right">เคยตั้ง ${formatCurrency(r.base)}${r.promo ? `<div>ราคาโปร ${formatCurrency(r.promo)}</div>` : ''}<div style="color:var(--text-muted)">${r.now ? `ตอนนี้เริ่ม ${formatCurrency(r.now)}` : 'ไม่มีในฐานข้อมูลรุ่น'}</div></div></div>`).join('')}`,
+      footer: '<button class="btn btn-secondary" id="po-x">ปิด</button><button class="btn btn-primary" id="po-ok">✓ ดูครบแล้ว ไม่ต้องเตือนอีก</button>',
+    })
+    el.querySelector('#po-x').addEventListener('click', close)
+    el.querySelector('#po-ok').addEventListener('click', async () => {
+      const at = new Date().toISOString()
+      try { for (const r of rows) await updateDocData('vehicle_models', r.id, { movedAt: at }); legacy.forEach(l => { if (rows.some(r => r.id === l.id)) l.movedAt = at }); close(); render() } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
   }
 
-  function openEditPrice(m) {
-    openModal({
-      title: '✏️ แก้ไขราคา — ' + escHtml(m.model),
-      size: 'sm',
-      body: `
-        <div style="display:grid;gap:10px">
-          <div class="input-group"><label class="input-label">ราคาปกติ (บาท)</label><input type="number" class="input" id="ep-base" value="${__escA(m.basePrice)}"></div>
-          <div class="input-group"><label class="input-label">ราคาโปรโมชั่น (0 = ไม่มีโปร)</label><input type="number" class="input" id="ep-promo" value="${__escA(m.promotionPrice||0)}"></div>
-        </div>
-      `,
-      async onConfirm() {
-        const basePrice = +document.getElementById('ep-base')?.value || m.basePrice
-        const promo = +document.getElementById('ep-promo')?.value || 0
-        try {
-          await updateDocData('vehicle_models', m.id, { basePrice, promotionPrice: promo > 0 ? promo : null })
-          const log = priceChange(m, { ...m, basePrice, promotionPrice: promo }, { by: myName(), today: todayBangkok() }); if (log) await createDoc('price_history', log).catch(() => {})
-          showToast(`✅ อัปเดตราคา ${m.model} แล้ว`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  function openCompare() {
-    const selected = compareList.map(id => models.find(m => m.id === id)).filter(Boolean)
-    openModal({
-      title: '⚖️ เปรียบเทียบรถ',
-      size: 'lg',
-      body: `
-        <div style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;min-width:500px">
-            <thead>
-              <tr style="border-bottom:2px solid var(--border)">
-                <th style="padding:10px 14px;text-align:left;font-size:0.8rem;color:var(--text-muted)">รายการ</th>
-                ${selected.map(m => `<th style="padding:10px 14px;text-align:center;font-weight:700;color:${m.color}">${escHtml(m.model)}</th>`).join('')}
-              </tr>
-            </thead>
-            <tbody>
-              ${[
-                ['ราคา', m => formatCurrency(m.promotionPrice||m.basePrice)],
-                ['แบตเตอรี่', m => m.battery + ' kWh'],
-                ['ระยะทาง', m => m.range + ' km'],
-                ['กำลัง', m => m.power + ' kW'],
-                ['สต็อก', m => m.stock + ' คัน'],
-                ['ประเภท', m => escHtml(m.type)],
-              ].map(([label, fn]) => `
-                <tr style="border-bottom:1px solid var(--border)">
-                  <td style="padding:8px 14px;font-size:0.8rem;color:var(--text-muted)">${label}</td>
-                  ${selected.map(m => `<td style="padding:8px 14px;text-align:center;font-size:0.83rem;font-weight:600">${fn(m)}</td>`).join('')}
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `
-    })
-  }
-
-  await loadData()
+  render()
 }
-
-function row(l, v) { return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:0.83rem"><span style="color:var(--text-muted)">${l}</span><span>${v}</span></div>` }
-function spec(icon, val, label) { return `<div style="text-align:center;padding:6px;background:var(--surface-2);border-radius:var(--radius-sm)"><div style="font-size:0.7rem;color:var(--text-muted)">${icon} ${label}</div><div style="font-size:0.78rem;font-weight:700">${val}</div></div>` }

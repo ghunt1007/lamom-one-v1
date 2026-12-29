@@ -112,14 +112,11 @@ export default async function ExpenseApprovalPage(container) {
         </div>
 
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
-          <div style="display:flex;gap:4px">
+          <div style="display:flex;gap:4px;flex-wrap:wrap">
             <button class="btn btn-xs ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
             ${Object.entries(EXP_STATUS).map(([k,v]) => `<button class="btn btn-xs ${statusFilter===k?'btn-'+v.color:'btn-secondary'} sf-btn" data-s="${k}">${v.label}</button>`).join('')}
           </div>
-          <div style="display:flex;gap:4px">
-            ${Object.entries(EXP_CATS).map(([k,v]) => `<button class="btn btn-xs ${catFilter===k?'btn-'+v.color:'btn-secondary'} cf-btn" data-c="${k}" title="${v.label || k}">${v.icon}</button>`).join('')}
-            <button class="btn btn-xs ${catFilter==='all'?'btn-primary':'btn-secondary'} cf-btn" data-c="all">ทั้งหมด</button>
-          </div>
+          <select class="input" id="cf-cat" aria-label="ประเภทค่าใช้จ่าย" style="width:auto;min-width:150px"><option value="all">ทุกประเภท</option>${Object.entries(EXP_CATS).map(([k, v]) => `<option value="${k}" ${catFilter === k ? 'selected' : ''}>${v.icon} ${v.label}</option>`).join('')}</select>
         </div>
 
         <div style="display:flex;flex-direction:column;gap:8px">
@@ -163,7 +160,7 @@ export default async function ExpenseApprovalPage(container) {
 
     bindEdit(container, EXP_FORM, expenses, loadData)
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
-    container.querySelectorAll('.cf-btn').forEach(b => b.addEventListener('click', () => { catFilter = b.dataset.c; renderPage() }))
+    container.querySelector('#cf-cat').addEventListener('change', e => { catFilter = e.target.value; renderPage() })
     document.getElementById('add-exp-btn')?.addEventListener('click', openAddForm)
     container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => {
       const e = expenses.find(x => x.id === b.dataset.id); if (e) openDetail(e)

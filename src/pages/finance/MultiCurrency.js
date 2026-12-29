@@ -10,6 +10,9 @@ import { showToast, getState } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData } from '../../core/db.js'
 import { openModal } from '../../utils/modal.js'
 import { escHtml as __escA } from '../../utils/escape.js'
+import { getVehicles } from '../../data/vehicleDatabase.js'
+import { mine as shopCar } from '../../utils/shopModels.js'
+import { carLabel } from '../../utils/carLabel.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
 
 // สกุลเงินที่มีให้ — ไม่มีอัตราในโค้ดแล้ว ต้องตั้งเองจากอัตราธนาคาร (v1.0.3270)
@@ -24,7 +27,6 @@ const CURRENCIES = [
 ]
 const THB_ROW = { code:'THB', name:'บาทไทย', flag:'🇹🇭', rate:1, symbol:'฿' }
 
-// (v1.0.1311) เดิมเป็นรุ่น BYD/MG 5 รุ่นพร้อมราคาที่พิมพ์ไว้ในโค้ด — ตอนนี้ดึงจากหน้า "ราคารถ" (vehicle_models) จริง
 let MODELS = []
 
 export default async function MultiCurrencyPage(container) {
@@ -42,11 +44,8 @@ export default async function MultiCurrencyPage(container) {
       const d = docs.find(x => x.code === c.code && !x.deleted)
       return { ...c, id: d?.id || '', rate: d?.updatedByName && Number(d.rate) > 0 ? Number(d.rate) : null, updatedByName: d?.updatedByName, updatedAt: d?.updatedAt }
     })]
-    try {
-      const vm = await listDocs('vehicle_models', [], 'basePrice', 'asc', 1000)
-      MODELS = vm.filter(m => !m.deleted && (Number(m.promotionPrice) || Number(m.basePrice)) > 0)
-        .map(m => ({ model: `${m.brand || ''} ${m.model || m.name || ''}`.trim(), baseTHB: Number(m.promotionPrice) || Number(m.basePrice) }))
-    } catch (e) { MODELS = [] }
+    // (v1.0.3319) ราคาจากฐานข้อมูลรุ่นรถ ชุดเดียวกับใบเสนอราคา
+    MODELS = getVehicles().filter(shopCar).map(v => ({ model: carLabel(v.brand, v.model, v.variant), baseTHB: Number(v.price) }))
     if (!selModel && MODELS.length) { selModel = MODELS[0]; customAmt = selModel.baseTHB }
     loaded = true
   }
@@ -104,7 +103,7 @@ export default async function MultiCurrencyPage(container) {
             <!-- Model selector -->
             <div class="card" style="padding:14px">
               <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">🚗 เลือกรุ่นรถ</div>
-              <div style="display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;flex-direction:column;gap:6px;max-height:340px;overflow-y:auto">
                 ${MODELS.length ? MODELS.map((m, i) => `
                   <div class="model-sel" data-i="${i}" style="padding:8px 12px;border-radius:var(--radius-sm);background:${selModel===m?'var(--primary)':'var(--surface-2)'};color:${selModel===m?'#fff':'var(--text)'};cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.8rem;transition:all .15s">
                     <span style="font-weight:600;min-width:0;overflow-wrap:anywhere">${__escA(m.model)}</span>

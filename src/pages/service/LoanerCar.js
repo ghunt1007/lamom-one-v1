@@ -143,6 +143,7 @@ export default async function LoanerCarPage(container) {
   }
 
   function renderFleet() {
+    if (!cars.length) return '<div class="empty-state"><div class="empty-icon">🚙</div><div class="empty-title">ยังไม่มีรถสำรอง</div><div class="empty-desc">เพิ่มรถที่ให้ลูกค้ายืมระหว่างซ่อม แล้วผูกกับใบงานได้</div></div>'
     return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px, 100%),1fr));gap:12px">
       ${cars.map(c => {
         const st = CAR_STATUS[c.status] || UNKNOWN_STATUS
@@ -178,6 +179,7 @@ export default async function LoanerCarPage(container) {
   }
 
   function renderLoans() {
+    if (!loans.length) return '<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">ยังไม่มีใครยืมรถสำรอง</div><div class="empty-desc"></div></div>'
     const sorted = [...loans].sort((a, b) => String(b.loanDate || '').localeCompare(String(a.loanDate || '')))
     return `<div class="card" style="padding:0;overflow:hidden">
       <div class="table-wrap"><table class="table">

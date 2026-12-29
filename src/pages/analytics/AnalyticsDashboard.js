@@ -17,22 +17,22 @@ const DEMO_STAFF = [] // (2026-11-02) เอาข้อมูลสมมติ
 const BRAND_COLORS = ['primary','success','accent','warning','danger']
 
 const QUICK_LINKS = [
-  { icon:'📅', label:'Daily Report', sub:'รายงานประจำวัน', path:'/analytics/daily', color:'primary' },
-  { icon:'🚗', label:'By Model', sub:'ยอดขายตามรุ่น', path:'/analytics/by-model', color:'accent' },
-  { icon:'📈', label:'Monthly Trend', sub:'แนวโน้มรายเดือน', path:'/analytics/monthly', color:'success' },
-  { icon:'🔮', label:'Forecast', sub:'พยากรณ์ยอดขาย', path:'/analytics/forecast', color:'warning' },
-  { icon:'🎯', label:'Company KPI', sub:'KPI ภาพรวมบริษัท', path:'/analytics/kpi', color:'primary' },
-  { icon:'📋', label:'Report Center', sub:'รายงานสรุปทุกประเภท', path:'/analytics/reports', color:'accent' },
-  { icon:'👥', label:'Customer Insights', sub:'วิเคราะห์พฤติกรรมลูกค้า', path:'/analytics/customers', color:'success' },
-  { icon:'🔽', label:'Conversion Funnel', sub:'อัตราแปลง Lead', path:'/analytics/funnel', color:'warning' },
-  { icon:'💹', label:'Profit Analysis', sub:'วิเคราะห์กำไรเชิงลึก', path:'/analytics/profit', color:'danger' },
-  { icon:'⚙️', label:'Operations', sub:'ประสิทธิภาพปฏิบัติการ', path:'/analytics/operations', color:'primary' },
-  { icon:'📦', label:'Stock Analysis', sub:'วิเคราะห์สต็อกรถ', path:'/analytics/stock', color:'accent' },
-  { icon:'🏆', label:'Executive', sub:'สรุปผู้บริหาร', path:'/analytics/executive', color:'success' },
-  { icon:'🏢', label:'Branches', sub:'เปรียบเทียบสาขา', path:'/analytics/branches', color:'warning' },
-  { icon:'⚡', label:'EV Adoption', sub:'ยอดขายรถไฟฟ้า', path:'/analytics/ev-adoption', color:'primary' },
-  { icon:'🛠', label:'Service Analytics', sub:'วิเคราะห์งานซ่อม', path:'/analytics/service', color:'accent' },
-  { icon:'📊', label:'Report Builder', sub:'สร้างรายงานเอง', path:'/analytics/report-builder', color:'success' },
+  { icon:'📅', label:'รายงานประจำวัน', sub:'วันนี้ได้อะไรบ้าง', path:'/analytics/daily', color:'primary' },
+  { icon:'🚗', label:'ยอดขายตามรุ่น', sub:'รุ่นไหนขายดี', path:'/analytics/by-model', color:'accent' },
+  { icon:'📈', label:'แนวโน้มรายเดือน', sub:'เทียบเดือนต่อเดือน', path:'/analytics/monthly', color:'success' },
+  { icon:'🔮', label:'คาดการณ์ยอดขาย', sub:'เดือนนี้น่าจะจบเท่าไหร่', path:'/analytics/forecast', color:'warning' },
+  { icon:'🎯', label:'ตัวชี้วัดบริษัท', sub:'เป้ากับของจริง', path:'/analytics/kpi', color:'primary' },
+  { icon:'📋', label:'ศูนย์รายงาน', sub:'รายงานพร้อมพิมพ์', path:'/analytics/reports', color:'accent' },
+  { icon:'👥', label:'รู้จักลูกค้า', sub:'ลูกค้าเป็นใคร มาจากไหน', path:'/analytics/customers', color:'success' },
+  { icon:'🔽', label:'เส้นทางสู่การขาย', sub:'ลูกค้าหลุดที่ขั้นไหน', path:'/analytics/funnel', color:'warning' },
+  { icon:'💹', label:'วิเคราะห์กำไร', sub:'กำไรมาจากไหน', path:'/analytics/profit', color:'danger' },
+  { icon:'⚙️', label:'งานหน้าร้าน', sub:'งานเดินทันไหม', path:'/analytics/operations', color:'primary' },
+  { icon:'📦', label:'วิเคราะห์สต็อก', sub:'รุ่นไหนขาด รุ่นไหนล้น', path:'/analytics/stock', color:'accent' },
+  { icon:'🏆', label:'สรุปผู้บริหาร', sub:'ภาพรวมหน้าเดียว', path:'/analytics/executive', color:'success' },
+  { icon:'🏢', label:'เทียบสาขา', sub:'สาขาไหนทำได้ดี', path:'/analytics/branches', color:'warning' },
+  { icon:'⚡', label:'ยอดขายรถไฟฟ้า', sub:'สัดส่วนรถไฟฟ้า', path:'/analytics/ev-adoption', color:'primary' },
+  { icon:'🛠', label:'วิเคราะห์งานซ่อม', sub:'งานและรายได้ศูนย์', path:'/analytics/service', color:'accent' },
+  { icon:'📊', label:'สร้างรายงานเอง', sub:'เลือกแล้วได้กราฟทันที', path:'/analytics/report-builder', color:'success' },
 ]
 
 export default async function AnalyticsDashboard(container) {

@@ -68,7 +68,7 @@ export default async function RescheduleAiPage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="add-appt-btn">+ เพิ่มนัด</button>
-            <button class="btn btn-primary" id="ai-run-btn">⚡ AI จัดใหม่ทั้งหมด</button>
+            <button class="btn btn-primary" id="ai-run-btn">⚡ จัดคิวให้ทั้งหมด</button>
           </div>
         </div>
         </section>
@@ -81,13 +81,13 @@ export default async function RescheduleAiPage(container) {
         </div>
 
         <!-- Date filter -->
-        <div style="display:flex;gap:6px;margin-bottom:12px">
+        <div class="chip-scroll" style="display:flex;gap:6px;overflow-x:auto;margin-bottom:12px">
           <button class="btn btn-xs ${filterDate==='all'?'btn-primary':'btn-secondary'} date-btn" data-d="all">ทุกวัน</button>
           ${dates.map(d=>`<button class="btn btn-xs ${filterDate===d?'btn-primary':'btn-secondary'} date-btn" data-d="${d}">${formatDate(d)}</button>`).join('')}
         </div>
 
         <div style="display:flex;flex-direction:column;gap:10px">
-          ${rows.map(a => apptCard(a)).join('')}
+          ${rows.length ? rows.map(a => apptCard(a)).join('') : '<div class="empty-state"><div class="empty-icon">📅</div><div class="empty-title">ยังไม่มีนัดเข้าศูนย์ที่กำลังจะถึง</div><div class="empty-desc">นัดจากหน้านัดหมายจะขึ้นที่นี่เอง หรือกด + เพิ่มนัด</div></div>'}
         </div>
 
         <!-- AI suggestion panel -->

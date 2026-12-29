@@ -1,263 +1,75 @@
 /**
- * EV Battery Health — ตรวจสอบแบตเตอรี่ EV
- * Route: /service/ev-battery
+ * สุขภาพแบตเตอรี่รถไฟฟ้า — /service/ev-battery
+ * (v1.0.3319) เก็บทุกครั้งที่ตรวจ เห็นว่าเสื่อมลงเท่าไร (เดิมบันทึกทับผลเก่า และมีอีกหน้าที่เก็บแยกกัน)
  */
-import { numVal } from '../../utils/numInput.js'
-import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
-import { escHtml as __escA } from '../../utils/escape.js'
+import { formatDate, todayBangkok, addDaysBangkok } from '../../utils/format.js'
+import { listLive } from '../../core/db.js'
+import { getState } from '../../core/store.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { callLink } from '../../utils/callLink.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { modelNames } from '../../utils/modelOptions.js'
+import { BATTERY_STATUS, batteryCars, oldToCheck } from '../../utils/evBattery.js'
 
-const BATTERY_STATUS = {
-  excellent: { label: 'ดีมาก', color: 'success', icon: '🟢', threshold: 90 },
-  good:      { label: 'ดี', color: 'primary', icon: '🔵', threshold: 80 },
-  fair:      { label: 'พอใช้', color: 'warning', icon: '🟡', threshold: 70 },
-  poor:      { label: 'ต้องเฝ้าระวัง', color: 'danger', icon: '🔴', threshold: 0 },
-}
-
-export function getBatteryStatus(soh) {
-  if (soh >= 90) return 'excellent'
-  if (soh >= 80) return 'good'
-  if (soh >= 70) return 'fair'
-  return 'poor'
-}
+const FIELDS = [
+  { key: 'plate', label: 'ทะเบียน' }, { key: 'vin', label: 'เลขตัวถัง' }, { key: 'model', label: 'รุ่นรถ', suggest: modelNames() }, { key: 'customer', label: 'เจ้าของรถ' }, { key: 'phone', label: 'เบอร์โทร', type: 'tel' },
+  { key: 'health', label: 'สุขภาพแบตที่วัดได้ (%)', type: 'number', required: true }, { key: 'soc', label: 'ไฟในแบตตอนตรวจ (%)', type: 'number' }, { key: 'cycles', label: 'จำนวนรอบชาร์จ', type: 'number' },
+  { key: 'capacityNew', label: 'ความจุตอนใหม่ (หน่วยไฟ)', type: 'number' }, { key: 'checkDate', label: 'วันที่ตรวจ', type: 'date', required: true }, { key: 'nextCheck', label: 'นัดตรวจครั้งหน้า', type: 'date' }, { key: 'note', label: 'หมายเหตุ', wide: true },
+]
 
 export default async function EVBatteryPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
+  const myGen = container.__routerGen, today = todayBangkok()
+  let rows = [], filter = 'all'
 
-  let vehicles = []
-  let statusFilter = 'all'
-  let loading = true
+  const cfg = pre => ({
+    icon: '🔋', addText: 'บันทึกผลตรวจแบต', editText: 'แก้ผลตรวจ', col: 'ev_battery_checks', fields: FIELDS, nameOf: r => `${r.plate || r.vin} ${formatDate(r.checkDate)}`,
+    defaults: () => ({ checkDate: today, nextCheck: addDaysBangkok(90), ...pre }),
+    check: r => !r.plate && !r.vin ? 'ใส่ทะเบียนหรือเลขตัวถัง' : r.health > 100 || r.soc > 100 ? 'เปอร์เซ็นต์ต้องไม่เกิน 100' : r.checkDate > today ? 'วันที่ตรวจต้องไม่เกินวันนี้' : '',
+    toSave: (d, r) => r?._col === 'ev_battery_vehicles' ? { plate: d.plate, model: d.model, owner: d.customer, soh: d.health, soc: d.soc, cycles: d.cycles, originalCapacity: d.capacityNew, lastCheck: d.checkDate, nextCheck: d.nextCheck, note: d.note } : { ...d, ...(r ? {} : { by: getState('user')?.displayName || '' }) },
+  })
+  const add = c => openRecord(cfg(c ? { plate: c.plate, vin: c.vin, model: c.model, customer: c.customer, phone: c.phone, capacityNew: c.capacity } : {}), null, { rows, reload: load })
 
-  async function loadData() {
-    loading = true
-    try { vehicles = (await listDocs('ev_battery_vehicles', [], 'plate', 'asc', 500)).filter(v => !v.deleted) } catch (e) { vehicles = [] }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
+  async function load() {
+    const [a, b] = await Promise.all([listLive('ev_battery_checks', [], 'checkDate', 'desc', 3000).catch(() => []), listLive('ev_battery_vehicles', [], 'plate', 'asc', 1000).catch(() => [])])
+    rows = [...a, ...b.map(oldToCheck)]
+    if (container.__routerGen === myGen) render()
   }
 
-  function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const list = vehicles.filter(v => statusFilter === 'all' || getBatteryStatus(v.soh) === statusFilter)
-    const avgSoh = vehicles.length ? Math.round(vehicles.reduce((a, v) => a + v.soh, 0) / vehicles.length) : 0
-    const needAttention = vehicles.filter(v => getBatteryStatus(v.soh) === 'poor' || getBatteryStatus(v.soh) === 'fair').length
-    const overdueCheck = vehicles.filter(v => v.nextCheck < addDays(0)).length
-
+  function render() {
+    const cars = batteryCars(rows, today), n = k => cars.filter(c => k === 'late' ? c.late : c.status === k).length
+    const list = filter === 'all' ? cars : cars.filter(c => filter === 'late' ? c.late : c.status === filter)
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🔋 EV Battery Health</div>
-            <div class="page-subtitle">ตรวจสอบสุขภาพแบตเตอรี่ — ลูกค้าทั้งหมด</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-secondary" id="add-vehicle-btn">+ เพิ่มรถ EV</button>
-            <button class="btn btn-primary" id="add-check-btn">+ บันทึกตรวจ</button>
-          </div>
-        </div>
-        </section>
-
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">🔋 สุขภาพแบตรถไฟฟ้า</div><div class="page-subtitle">ผลตรวจทุกครั้งของแต่ละคัน คันที่แบตต่ำสุดขึ้นก่อน</div></div>
+          <div class="page-actions"><button class="btn btn-primary" id="eb-add">+ บันทึกผลตรวจ</button></div>
+        </div></section>
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-          ${kpi('🔋 SOH เฉลี่ย', avgSoh + '%', avgSoh >= 85 ? 'success' : avgSoh >= 75 ? 'warning' : 'danger')}
-          ${kpi('⚠️ ต้องเฝ้าระวัง', needAttention + ' คัน', needAttention > 0 ? 'danger' : 'success')}
-          ${kpi('📅 เกินกำหนดตรวจ', overdueCheck + ' คัน', overdueCheck > 0 ? 'danger' : 'secondary')}
-          ${kpi('🚗 รถในระบบ', vehicles.length + ' คัน', 'primary')}
+          ${kpi('🚗 รถที่เคยตรวจ', cars.length + ' คัน', 'primary')}${kpi('🔋 เฉลี่ย', cars.length ? Math.round(cars.reduce((a, c) => a + c.health, 0) / cars.length) + '%' : '—', 'success')}
+          ${kpi('⚠️ ต้องเฝ้าระวัง', n('poor') + ' คัน', n('poor') ? 'danger' : 'success')}${kpi('📅 เลยนัดตรวจ', n('late') + ' คัน', n('late') ? 'warning' : 'success')}
         </div>
-
-        <!-- Status filter -->
-        <div style="display:flex;gap:4px;margin-bottom:12px">
-          <button class="btn btn-xs ${statusFilter==='all'?'btn-primary':'btn-secondary'} st-btn" data-s="all">ทั้งหมด</button>
-          ${Object.entries(BATTERY_STATUS).map(([k,v]) => `<button class="btn btn-xs ${statusFilter===k?'btn-'+v.color:'btn-secondary'} st-btn" data-s="${k}">${v.icon} ${v.label}</button>`).join('')}
-        </div>
-
-        <!-- Vehicle battery list -->
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px, 100%),1fr));gap:12px">
-          ${list.map(v => {
-            const status = getBatteryStatus(v.soh)
-            const bs = BATTERY_STATUS[status]
-            const isOverdue = v.nextCheck < addDays(0)
-            const degradation = Math.round((1 - v.soh/100) * 100)
-            return `<div class="card" style="padding:14px;--tone:var(--${bs?.color ?? 'secondary'})">
-              <div style="display:flex;justify-content:space-between;margin-bottom:10px">
-                <div>
-                  <div style="font-weight:700;font-size:0.88rem">${escHtml(v.plate)}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">${escHtml(v.model)} · ${v.year} · ${escHtml(v.owner)}</div>
-                </div>
-                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
-                  <span class="badge badge-${bs?.color ?? 'secondary'}" style="font-size:0.62rem">${bs?.icon ?? ''} ${bs?.label ?? '-'}</span>
-                  <button class="btn btn-xs btn-secondary del-vehicle-btn" data-id="${v.id}" title="ลบ" style="color:var(--danger)">🗑</button>
-                </div>
-              </div>
-
-              <!-- SOH bar -->
-              <div style="margin-bottom:8px">
-                <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:3px">
-                  <span style="color:var(--text-muted)">SOH (State of Health)</span>
-                  <strong style="color:var(--${bs?.color ?? 'secondary'})">${v.soh}%</strong>
-                </div>
-                <div style="background:var(--surface-2);border-radius:4px;height:10px">
-                  <div style="width:${v.soh}%;background:var(--${bs?.color ?? 'secondary'});height:10px;border-radius:4px"></div>
-                </div>
-              </div>
-
-              <!-- SOC bar -->
-              <div style="margin-bottom:10px">
-                <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:3px">
-                  <span style="color:var(--text-muted)">SOC (ชาร์จปัจจุบัน)</span>
-                  <strong>${v.soc == null ? 'ยังไม่วัด' : v.soc + '%'}</strong>
-                </div>
-                <div style="background:var(--surface-2);border-radius:4px;height:6px">
-                  <div style="width:${v.soc || 0}%;background:var(--primary);height:6px;border-radius:4px"></div>
-                </div>
-              </div>
-
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.73rem;margin-bottom:10px">
-                ${mini('Capacity', v.capacity + '/' + v.originalCapacity + ' kWh')}
-                ${mini('Cycles', v.cycles + ' รอบ')}
-                ${mini('Range', v.range ? v.range + ' km' : '—')}
-                ${mini('ตรวจครั้งหน้า', isOverdue ? '⚠️ เกินกำหนด' : formatDate(v.nextCheck))}
-              </div>
-
-              <div style="display:flex;gap:6px">
-                <button class="btn btn-xs btn-primary check-btn" data-id="${v.id}" style="flex:1">🔋 บันทึกผล</button>
-                ${isOverdue ? `<button class="btn btn-xs btn-danger sched-btn" data-id="${v.id}">📅 นัด</button>` : ''}
-              </div>
-            </div>`
-          }).join('')}
-        </div>
-      </div>
-    `
-
-    container.querySelectorAll('.st-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
-    container.querySelectorAll('.check-btn').forEach(b => b.addEventListener('click', () => {
-      const v = vehicles.find(x => x.id === b.dataset.id); if (v) openCheckModal(v)
-    }))
-    container.querySelectorAll('.sched-btn').forEach(b => b.addEventListener('click', () => {
-      const v = vehicles.find(x => x.id === b.dataset.id); if (v) openScheduleModal(v)
-    }))
-    document.getElementById('add-check-btn')?.addEventListener('click', () => openCheckModal())
-    document.getElementById('add-vehicle-btn')?.addEventListener('click', () => openAddVehicle())
-    container.querySelectorAll('.del-vehicle-btn').forEach(b => b.addEventListener('click', async () => {
-      const v = vehicles.find(x => x.id === b.dataset.id)
-      if (!v) return
-      const ok = await confirmDialog({ title: 'ลบรถ EV', message: `ยืนยันลบรถ "${escHtml(v.plate)} — ${escHtml(v.model)}" ออกจากระบบตรวจแบตเตอรี่หรือไม่?`, confirmText: 'ลบ', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('ev_battery_vehicles', v.id)
-        showToast('🗑 ลบรถแล้ว', 'success')
-        await loadData()
-      } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
-    }))
+        ${cars.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">${[['all', `ทั้งหมด ${cars.length}`], ...Object.entries(BATTERY_STATUS).map(([k, s]) => [k, `${s.label} ${n(k)}`]), ['late', `เลยนัดตรวจ ${n('late')}`]].map(([k, t]) => `<button class="btn btn-xs ${filter === k ? 'btn-primary' : 'btn-secondary'} eb-f" data-f="${k}" aria-pressed="${filter === k}">${t}</button>`).join('')}</div>` : ''}
+        ${list.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px">${list.map(card).join('')}</div>` : `<div class="empty-state"><div class="empty-icon">🔋</div><div class="empty-title">${cars.length ? 'ไม่มีรถในกลุ่มนี้' : 'ยังไม่มีผลตรวจแบต'}</div>${cars.length ? '' : '<div class="empty-desc">ตรวจแล้วบันทึกไว้ ครั้งต่อไปจะเห็นว่าแบตเสื่อมลงเท่าไร</div>'}</div>`}
+      </div>`
+    container.querySelector('#eb-add').addEventListener('click', () => add())
+    container.querySelectorAll('.eb-f').forEach(b => b.addEventListener('click', () => { filter = b.dataset.f; render() }))
+    container.querySelectorAll('.eb-again').forEach(b => b.addEventListener('click', () => add(cars.find(c => c.id === b.dataset.id))))
+    container.querySelectorAll('.eb-edit').forEach(b => b.addEventListener('click', () => openRecord(cfg(), rows.find(r => r.id === b.dataset.id), { rows, reload: load })))
   }
 
-  function openAddVehicle() {
-    openModal({
-      title: '➕ เพิ่มรถ EV เข้าระบบตรวจแบตเตอรี่',
-      size: 'sm',
-      body: `<div style="display:grid;gap:10px">
-        <div class="input-group"><label class="input-label">ทะเบียน *</label><input class="input" id="nv-plate" placeholder="1กข-1234"></div>
-        <div class="input-group"><label class="input-label">รุ่นรถ *</label><input class="input" id="nv-model" placeholder="เช่น DEEPAL S07"></div>
-        <div class="input-group"><label class="input-label">ปี</label><input class="input" type="number" id="nv-year" value="${new Date().getFullYear()+543}"></div>
-        <div class="input-group"><label class="input-label">เจ้าของ</label><input class="input" id="nv-owner" placeholder="ชื่อลูกค้า"></div>
-        <div class="input-group"><label class="input-label">Capacity เดิม (kWh) *</label><input class="input" type="number" step="0.1" id="nv-cap" placeholder="ดูจากสเปกรถ"></div>
-        <div class="input-group"><label class="input-label">SOH ที่วัดได้ (%) *</label><input class="input" type="number" min="1" max="100" id="nv-soh"></div>
-        <div class="input-group"><label class="input-label">SOC ตอนตรวจ (%)</label><input class="input" type="number" min="0" max="100" id="nv-soc"></div>
-      </div>`,
-      async onConfirm() {
-        const plate = document.getElementById('nv-plate')?.value?.trim()
-        const model = document.getElementById('nv-model')?.value?.trim()
-        if (!plate || !model) { showToast('❗ กรุณากรอกทะเบียนและรุ่นรถ', 'error'); return false }
-        // (v1.0.3258) เดิมเว้นว่างแล้วได้ความจุ 82 kWh / SOH 100% / SOC 80% ที่ไม่มีใครวัด
-        const originalCapacity = numVal('#nv-cap', 0), soh = numVal('#nv-soh', 0)
-        if (originalCapacity <= 0 || soh <= 0 || soh > 100) { showToast('❗ กรอกความจุแบต และ SOH ที่วัดได้ (1–100)', 'error'); return false }
-        try {
-          await createDoc('ev_battery_vehicles', {
-            plate, model,
-            year: parseInt(document.getElementById('nv-year')?.value) || new Date().getFullYear()+543,
-            owner: document.getElementById('nv-owner')?.value?.trim() || '-',
-            soh, soc: numVal('#nv-soc', null), cycles: 0,
-            capacity: Math.round(originalCapacity * soh) / 100, originalCapacity,
-            range: null, // ระยะวิ่งไม่เดาจากความจุ
-            lastCheck: addDays(0), nextCheck: addDays(90),
-          })
-          showToast(`✅ เพิ่มรถ "${plate}" เข้าระบบแล้ว`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
+  function card(c) {
+    const s = BATTERY_STATUS[c.status], tone = `var(--${s.color})`
+    return `<div class="card" style="padding:15px 16px;display:flex;flex-direction:column;gap:9px;--tone:${tone}">
+      <div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><b style="overflow-wrap:anywhere">${escHtml(c.plate || c.vin)}</b><div style="font-size:0.8rem;color:var(--text-muted);overflow-wrap:anywhere">${[c.model, c.customer].filter(Boolean).map(escHtml).join(' · ')}</div></div>
+        <div style="flex:none;text-align:right"><b style="font-size:1.25rem;color:${tone}">${c.health}%</b><div style="font-size:0.76rem;color:${tone}">${s.label}</div></div></div>
+      <div style="height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden"><div style="width:${Math.min(100, c.health)}%;height:100%;background:${tone}"></div></div>
+      <div style="font-size:0.82rem">${c.drop == null ? `ตรวจครั้งแรก ${formatDate(c.date)}` : `${c.drop > 0 ? `ลดลง ${c.drop}%` : 'ไม่ลดลง'}${c.months ? ` ใน ${c.months} เดือน` : ''} · ตรวจล่าสุด ${formatDate(c.date)}`}</div>
+      <div style="font-size:0.8rem;color:var(--text-muted)">${[c.capacity && `ใช้ได้ราว ${Math.round(c.capacity * c.health) / 100} จาก ${c.capacity} หน่วย`, c.cycles && `ชาร์จ ${c.cycles} รอบ`, c.next && `<span style="${c.late ? 'color:var(--danger)' : ''}">นัดตรวจ ${formatDate(c.next)}${c.late ? ' เลยแล้ว' : ''}</span>`].filter(Boolean).join(' · ')}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto"><button class="btn btn-sm btn-primary eb-again" data-id="${escHtml(c.id)}">+ ผลตรวจใหม่</button><button class="btn btn-sm btn-ghost eb-edit" data-id="${escHtml(c.id)}">✏️ แก้ผลล่าสุด</button>${c.phone ? callLink(c.phone, c.customer) : ''}</div>
+      ${c.history.length > 1 ? `<details style="font-size:0.8rem"><summary style="cursor:pointer;color:var(--text-muted)">ประวัติ ${c.history.length} ครั้ง</summary>${[...c.history].reverse().map(h => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border)"><span>${formatDate(h.checkDate)}</span><b>${Number(h.health)}%</b></div>`).join('')}</details>` : ''}
+    </div>`
   }
 
-  function openCheckModal(v = null) {
-    openModal({
-      title: '🔋 บันทึกผลตรวจแบตเตอรี่',
-      size: 'sm',
-      body: `<div style="display:grid;gap:10px">
-        ${v ? `<div style="font-weight:700">${escHtml(v.plate)} — ${escHtml(v.model)}</div>` : `
-        <div class="input-group"><label class="input-label">เลือกรถ *</label>
-          <select class="input" id="bat-vehicle">
-            <option value="">— เลือกรถจากรายการ —</option>
-            ${vehicles.map(x => `<option value="${__escA(x.id)}">${escHtml(x.plate)} — ${escHtml(x.model)} (${escHtml(x.owner)})</option>`).join('')}
-          </select>
-        </div>`}
-        <div class="input-group"><label class="input-label">SOH (%)</label><input class="input" id="bat-soh" type="number" min="0" max="100" value="${__escA(v?.soh ?? '')}"></div>
-        <div class="input-group"><label class="input-label">SOC (%)</label><input class="input" id="bat-soc" type="number" min="0" max="100" value="${__escA(v?.soc ?? '')}"></div>
-        <div class="input-group"><label class="input-label">จำนวนรอบชาร์จ</label><input class="input" id="bat-cycles" type="number" value="${__escA(v?.cycles||0)}"></div>
-        <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="bat-note" placeholder="ผลการตรวจ..."></div>
-      </div>`,
-      async onConfirm() {
-        if (!v) {
-          const selId = document.getElementById('bat-vehicle')?.value
-          v = vehicles.find(x => x.id === selId)
-          if (!v) { showToast('❗ กรุณาเลือกรถจากรายการ', 'error'); return false }
-        }
-        const soh = numVal('#bat-soh', 0)
-        if (soh <= 0 || soh > 100) { showToast('❗ กรอก SOH ที่วัดได้ (1–100)', 'error'); return false }
-        const patch = {
-          soh,
-          capacity: Math.round((Number(v.originalCapacity) || 0) * soh) / 100,
-          soc: numVal('#bat-soc', v.soc ?? null),
-          cycles: numVal('#bat-cycles', v.cycles || 0),
-          note: document.getElementById('bat-note')?.value.trim() || '',
-          lastCheck: addDays(0),
-          nextCheck: addDays(90),
-        }
-        try {
-          await updateDocData('ev_battery_vehicles', v.id, patch)
-          showToast('✅ บันทึกผลตรวจแบตเตอรี่แล้ว', 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  function openScheduleModal(v) {
-    openModal({
-      title: '📅 นัดตรวจแบตเตอรี่ — ' + escHtml(v.plate),
-      size: 'sm',
-      body: `<div class="input-group"><label class="input-label">วันนัดตรวจ *</label><input class="input" type="date" id="sched-date" value="${addDays(3)}"></div>`,
-      confirmText: '📅 บันทึกวันนัด',
-      async onConfirm() {
-        const nextCheck = document.getElementById('sched-date')?.value
-        if (!nextCheck) { showToast('❗ กรุณาระบุวันนัด', 'error'); return false }
-        try {
-          await updateDocData('ev_battery_vehicles', v.id, { nextCheck })
-          showToast(`📅 นัดตรวจ ${v.plate} วันที่ ${formatDate(nextCheck)} แล้ว`, 'success')
-          await loadData()
-        } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-      }
-    })
-  }
-
-  await loadData()
+  await load()
 }
-
-function mini(l, v) { return `<div style="background:var(--surface-2);padding:5px 7px;border-radius:var(--radius-sm)"><div style="color:var(--text-muted);font-size:0.65rem">${l}</div><div style="font-weight:700">${v}</div></div>` }
