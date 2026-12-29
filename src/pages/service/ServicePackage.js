@@ -11,7 +11,10 @@ import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { editBtn, bindEdit } from '../../utils/recordForm.js'
+import { editBtn, bindEdit, openRecord } from '../../utils/recordForm.js'
+import { confirmDialog } from '../../utils/modal.js'
+import { myName } from '../../utils/myName.js'
+import { RIGHT_FROM, rightFromPackage, rightEnded, rightLeft, rightStats, useRight, usedOf } from '../../utils/serviceRights.js'
 
 const PKG_TYPES = {
   basic:    { label: 'พื้นฐาน', color: 'secondary', icon: '🔧' },
@@ -25,22 +28,35 @@ const PKG_FORM = {
   icon: '📦', col: 'service_packages', nameOf: p => p.name || 'แพ็กเกจ',
   fields: [
     { key: 'name', label: 'ชื่อแพ็กเกจ', required: true, wide: true }, { key: 'type', label: 'ประเภท', type: 'select', options: Object.fromEntries(Object.entries(PKG_TYPES).map(([k, v]) => [k, `${v.icon} ${v.label}`])), required: true },
-    { key: 'price', label: 'ราคา (บาท)', type: 'number', required: true }, { key: 'duration', label: 'ระยะเวลา (นาที)', type: 'number' }, { key: 'items', label: 'รายการที่ได้ (บรรทัดละอย่าง)', type: 'textarea', list: '\n' },
+    { key: 'price', label: 'ราคา (บาท)', type: 'number', required: true }, { key: 'duration', label: 'ระยะเวลา (นาที)', type: 'number' }, { key: 'uses', label: 'ใช้ได้กี่ครั้ง (ว่างไว้ = ครั้งเดียว)', type: 'number' }, { key: 'months', label: 'ใช้ได้ภายในกี่เดือน (ว่างไว้ = ไม่หมดอายุ)', type: 'number' }, { key: 'items', label: 'รายการที่ได้ (บรรทัดละอย่าง)', type: 'textarea', list: '\n' },
   ],
   keep: p => p.soldCount > 0 ? 'ขายไปแล้ว ลบไม่ได้ กดปิดใช้แทนได้' : '',
+}
+
+// (v1.0.3360) สิทธิ์ที่ลูกค้าถืออยู่ แถมมากับรถหรือซื้อหลายครั้ง
+const RIGHT_FORM = {
+  icon: '🎫', addText: 'เพิ่มสิทธิ์ให้ลูกค้า', editText: 'แก้สิทธิ์', col: 'service_rights', scoped: true, nameOf: r => `${r.name} ของ ${r.customer || r.plate}`,
+  extra: { used: [] }, defaults: () => ({ from: 'gift', startAt: todayBangkok() }),
+  fields: [
+    { key: 'name', label: 'สิทธิ์อะไร', required: true, wide: true, suggest: ['เช็กระยะฟรี', 'ล้างรถฟรี', 'ค่าแรงฟรี'] }, { key: 'customer', label: 'ชื่อลูกค้า', required: true }, { key: 'phone', label: 'เบอร์โทร', type: 'tel' }, { key: 'plate', label: 'ทะเบียนรถ' },
+    { key: 'total', label: 'ใช้ได้กี่ครั้ง', type: 'number', required: true }, { key: 'expires', label: 'ใช้ได้ถึงวันที่ (ว่างไว้ = ไม่หมดอายุ)', type: 'date' }, { key: 'from', label: 'ที่มา', type: 'select', options: RIGHT_FROM, required: true },
+  ],
+  check: (row, r) => !row.phone && !row.plate ? 'ใส่เบอร์โทรหรือทะเบียนรถ ใบงานซ่อมจะได้รู้ว่าคันไหนมีสิทธิ์' : !Number.isInteger(row.total) ? 'จำนวนครั้งต้องเป็นเลขเต็ม' : r && row.total < usedOf(r).length ? `ใช้ไปแล้ว ${usedOf(r).length} ครั้ง` : '',
+  detail: r => usedOf(r).length ? `<div style="margin-bottom:14px;font-size:0.83rem"><b>ใช้ไปแล้ว</b>${usedOf(r).map(u => `<div>${formatDate(u.at)}${u.jobNo ? ' ใบงาน ' + esc(u.jobNo) : ''}${u.by ? ' โดย ' + esc(u.by) : ''}</div>`).join('')}</div>` : '',
+  actions: (r, reload) => usedOf(r).length ? [{ label: '↩️ เอาครั้งล่าสุดออก', run: async () => { try { await updateDocData('service_rights', r.id, { used: usedOf(r).slice(0, -1) }); showToast('คืนสิทธิ์แล้ว 1 ครั้ง', 'success'); await reload?.() } catch { showToast('บันทึกไม่สำเร็จ', 'error') } } }] : [],
 }
 
 export default async function ServicePackagePage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
-  let packages = []
+  let packages = [], rights = [], view = new URLSearchParams(location.search).get('view') === 'rights' ? 'rights' : 'pack', find = ''
   let typeFilter = 'all'
   let loading = true
 
   async function loadData() {
     loading = true
-    try { packages = await listLive('service_packages', [], 'name', 'asc', 500) } catch (e) { packages = [] }
+    ;[packages, rights] = await Promise.all([listLive('service_packages', [], 'name', 'asc', 500).catch(() => []), listLive('service_rights', [], 'createdAt', 'desc', 2000).catch(() => null)])
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -63,13 +79,18 @@ export default async function ServicePackagePage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📦 แพ็กเกจบริการ</div>
-            <div class="page-subtitle">จัดการแพ็กเกจบริการ — กำหนดราคาและรายการ</div>
+            <div class="page-subtitle">แพ็กเกจที่ขาย และสิทธิ์ที่ลูกค้าถืออยู่</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-pkg-btn">+ สร้างแพ็กเกจ</button>
+            ${view === 'pack' ? '<button class="btn btn-primary" id="add-pkg-btn">+ สร้างแพ็กเกจ</button>' : '<button class="btn btn-primary" id="add-right">+ เพิ่มสิทธิ์</button>'}
           </div>
         </div>
         </section>
+        <div class="tabs" style="display:flex;gap:6px;margin-bottom:12px">
+          <button class="btn btn-sm ${view === 'pack' ? 'btn-primary' : 'btn-secondary'} vw-btn" data-v="pack">📦 แพ็กเกจ</button>
+          <button class="btn btn-sm ${view === 'rights' ? 'btn-primary' : 'btn-secondary'} vw-btn" data-v="rights">🎫 สิทธิ์ของลูกค้า${rights?.length ? ` (${rightStats(rights, todayBangkok()).live})` : ''}</button>
+        </div>
+        ${view === 'rights' ? rightsHtml() : `
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('📦 แพ็กเกจทั้งหมด', packages.length, 'primary')}
@@ -108,9 +129,11 @@ export default async function ServicePackagePage(container) {
               </div>
             </div>`
           }).join('')}
-        </div>
+        </div>`}
       </div>
     `
+    container.querySelectorAll('.vw-btn').forEach(b => b.addEventListener('click', () => { view = b.dataset.v; renderPage() }))
+    if (view === 'rights') return bindRights()
 
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
     bindEdit(container, PKG_FORM, packages, loadData)
@@ -130,6 +153,47 @@ export default async function ServicePackagePage(container) {
     }))
   }
 
+  function rightsHtml() {
+    if (!rights) return '<div class="empty-state"><div class="empty-title">อ่านข้อมูลสิทธิ์ไม่ได้ ลองเปิดหน้านี้ใหม่</div></div>'
+    const today = todayBangkok(), s = rightStats(rights, today)
+    return `
+      <div class="kpi-grid" style="margin-bottom:16px">
+        ${kpi('🎫 สิทธิ์ที่ยังไม่ได้ใช้', s.left + ' ครั้ง', 'primary')}
+        ${kpi('⏳ หมดอายุใน 60 วัน', s.soon.length + ' ราย', s.soon.length ? 'warning' : 'success')}
+        ${kpi('💰 รับเงินแล้ว ยังไม่ได้ให้บริการ', formatCurrency(s.owed), 'accent')}
+        ${kpi('หมดอายุโดยไม่ได้ใช้', s.lost + ' ครั้ง', 'secondary')}
+      </div>
+      ${rights.length ? `<input class="input" id="rt-find" type="search" placeholder="ค้นชื่อ เบอร์ หรือทะเบียน" value="${esc(find)}" style="margin-bottom:12px"><div id="rt-list"></div>`
+        : '<div class="empty-state"><div class="empty-icon">🎫</div><div class="empty-title">ยังไม่มีสิทธิ์ค้างอยู่</div><p>แถมเช็กระยะฟรีไปกับรถ กดเพิ่มสิทธิ์ได้เลย ใบงานซ่อมของคันนั้นจะบอกเองว่าเหลือกี่ครั้ง</p></div>'}`
+  }
+  function bindRights() {
+    const today = todayBangkok()
+    document.getElementById('add-right')?.addEventListener('click', () => openRecord(RIGHT_FORM, null, { rows: rights || [], reload: loadData }))
+    const box = document.getElementById('rt-list')
+    if (!box) return
+    const draw = () => {
+      const q = find.trim().toLowerCase(), order = r => rightLeft(r) <= 0 || rightEnded(r, today) ? '9' : r.expires || '5'
+      const rows = rights.filter(r => !q || [r.name, r.customer, r.phone, r.plate].join(' ').toLowerCase().includes(q)).sort((a, b) => order(a).localeCompare(order(b)))
+      box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px">${rows.slice(0, 200).map(r => {
+        const left = rightLeft(r), dead = rightEnded(r, today), on = left > 0 && !dead
+        return `<div class="card" style="padding:14px;${on ? '' : 'opacity:.65'}">
+          <div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><b>${esc(r.name)}</b><div style="font-size:0.8rem;color:var(--text-muted)">${esc([r.customer, r.plate, r.phone].filter(Boolean).join(' · '))}</div></div>
+            <div style="text-align:right;white-space:nowrap"><b style="font-size:1.2rem">${left}</b><small style="color:var(--text-muted)"> / ${Number(r.total) || 0} ครั้ง</small></div></div>
+          <div style="font-size:0.78rem;color:var(--${dead ? 'danger' : 'text-muted'});margin:8px 0 10px">${RIGHT_FROM[r.from] || ''}${r.expires ? ` · ${dead ? 'หมดอายุแล้ว' : 'ใช้ได้ถึง'} ${formatDate(r.expires)}` : ' · ไม่หมดอายุ'}</div>
+          <div style="display:flex;gap:6px">${on ? `<button class="btn btn-xs btn-primary use-right" data-id="${esc(r.id)}" style="flex:1">ใช้ 1 ครั้ง</button>` : ''}${editBtn(r.id)}</div></div>`
+      }).join('')}</div>${rows.length > 200 ? `<p style="font-size:0.8rem;color:var(--text-muted)">แสดง 200 จาก ${rows.length} รายการ ค้นชื่อเพื่อหารายอื่น</p>` : ''}`
+      bindEdit(box, RIGHT_FORM, rights, loadData)
+      box.querySelectorAll('.use-right').forEach(b => b.addEventListener('click', async () => {
+        const r = rights.find(x => x.id === b.dataset.id), u = useRight(r, { today, by: myName() })
+        if (u.bad) return showToast(u.bad, 'warning')
+        if (!await confirmDialog({ title: '🎫 ใช้สิทธิ์', message: `${esc(r.name)} ของ ${esc(r.customer || r.plate)} จะเหลือ ${rightLeft(r) - 1} ครั้ง`, confirmText: 'ใช้ 1 ครั้ง' })) return
+        try { await updateDocData('service_rights', r.id, u.patch); showToast('✅ ใช้สิทธิ์แล้ว', 'success'); await loadData() } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
+      }))
+    }
+    document.getElementById('rt-find').addEventListener('input', e => { find = e.target.value; draw() })
+    draw()
+  }
+
   function openDetail(p) {
     const t = PKG_TYPES[p.type]
     openModal({
@@ -142,6 +206,7 @@ export default async function ServicePackagePage(container) {
         </div>
         ${row('ราคา', formatCurrency(p.price))}
         ${Number(p.duration) > 0 ? row('ระยะเวลา', p.duration + ' นาที') : ''}
+        ${Number(p.uses) > 1 ? row('ใช้ได้', `${p.uses} ครั้ง${Number(p.months) > 0 ? ` ภายใน ${p.months} เดือน` : ''}`) : ''}
         ${row('ขายไปแล้ว', (Number(p.soldCount) || 0) + ' ครั้ง' + (p.lastSoldAt ? ` · ล่าสุด ${formatDate(p.lastSoldAt)}` : ''))}
         ${row('รายได้รวม', formatCurrency((Number(p.price) || 0) * (Number(p.soldCount) || 0)))}
         <div style="margin-top:12px">
@@ -160,9 +225,12 @@ export default async function ServicePackagePage(container) {
         // (v1.0.3288) เดิมนับจำนวนอย่างเดียว ไม่รู้ว่าขายใครและเงินไม่เข้าระบบ
         const g = id => document.getElementById(id).value.trim(), customer = g('ps-name'), plate = g('ps-plate')
         if (!customer && !plate) { showToast('❗ ใส่ชื่อลูกค้าหรือทะเบียนรถ', 'error'); return false }
+        const right = rightFromPackage(p, { customer, plate, phone: g('ps-phone'), companyId: myEffectiveCompanyId() }, todayBangkok())
+        if (right && !plate && !g('ps-phone')) { showToast('❗ ใส่ทะเบียนรถหรือเบอร์โทร ครั้งหน้าจะได้รู้ว่าเหลือกี่ครั้ง', 'error'); return false }
         try {
           await closeSideJob({ createDoc, updateDocData }, 'pack', { id: p.id, customer, plate, phone: g('ps-phone') }, { soldCount: (Number(p.soldCount) || 0) + 1, lastSoldAt: todayBangkok() }, { amount: p.price, desc: p.name, companyId: myEffectiveCompanyId() })
-          showToast('✅ ขายแล้ว รอรับเงินที่จุดรับเงิน', 'success')
+          const kept = right ? await createDoc('service_rights', right).then(() => true, () => false) : true
+          kept ? showToast(right ? `✅ ขายแล้ว ลูกค้ามีสิทธิ์ ${right.total} ครั้ง รอรับเงินที่จุดรับเงิน` : '✅ ขายแล้ว รอรับเงินที่จุดรับเงิน', 'success') : showToast('ขายแล้ว แต่บันทึกจำนวนครั้งไม่สำเร็จ กดเพิ่มสิทธิ์ที่แท็บสิทธิ์ของลูกค้า', 'warning')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }
@@ -181,6 +249,8 @@ export default async function ServicePackagePage(container) {
           </div>
           <div class="input-group"><label class="input-label">ราคา (บาท) *</label><input type="number" class="input" id="pg-price"></div>
           <div class="input-group"><label class="input-label">ระยะเวลา (นาที)</label><input type="number" class="input" id="pg-duration" placeholder="ไม่ใส่ก็ได้"></div>
+          <div class="input-group"><label class="input-label">ใช้ได้กี่ครั้ง</label><input type="number" class="input" id="pg-uses" min="1" step="1" placeholder="ครั้งเดียว"></div>
+          <div class="input-group"><label class="input-label">ภายในกี่เดือน</label><input type="number" class="input" id="pg-months" min="0" placeholder="ไม่หมดอายุ"></div>
           <div class="input-group" style="grid-column:1/-1"><label class="input-label">รายการ (คั่นด้วยจุลภาค ,)</label><input class="input" id="pg-items" placeholder="น้ำมันเครื่อง, ไส้กรอง, ..."></div>
         </div>
       `,
@@ -195,6 +265,7 @@ export default async function ServicePackagePage(container) {
             type: document.getElementById('pg-type')?.value || 'basic',
             price, duration: +document.getElementById('pg-duration')?.value || null,
             items: (document.getElementById('pg-items')?.value||'').split(',').map(s=>s.trim()).filter(Boolean),
+            uses: Math.floor(+document.getElementById('pg-uses')?.value) || 1, months: +document.getElementById('pg-months')?.value || null,
             soldCount: 0, active: true
           })
           showToast('✅ สร้างแพ็กเกจแล้ว!', 'success')

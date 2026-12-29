@@ -43,7 +43,7 @@ const LABELS = {
   v8_field_mappings: 'จับคู่ช่องนำเข้า', compliance_checklist: 'ข้อตรวจตามกฎ', compliance_audits: 'ผลตรวจตามกฎ', five_s_areas: 'พื้นที่ 5ส', legal_references: 'กฎหมายอ้างอิง', pdpa_dsr_requests: 'คำขอข้อมูลส่วนบุคคล',
   sop_documents: 'คู่มือการทำงาน', service_bays: 'ช่องซ่อม', body_repair_jobs: 'งานตัวถังและสี', charging_stations: 'สถานีชาร์จ', charging_sessions: 'การชาร์จ', courtesy_car_jobs: 'รถสำรองลูกค้า',
   ev_battery_checks: 'ตรวจแบตเตอรี่', ev_battery_vehicles: 'แบตเตอรี่รถ', ev_diagnostic_scans: 'สแกนรถไฟฟ้า', repair_estimates: 'ใบประเมินราคาซ่อม', loaner_loans: 'ยืมรถสำรอง', maintenance_schedules: 'ตารางเช็กระยะ',
-  maintenance_equipment: 'ดูแลเครื่องมือ', reschedule_appointments: 'เลื่อนนัดศูนย์', service_history_records: 'ประวัติซ่อม', service_packages: 'แพ็กเกจบริการ', vehicle_inspections: 'ตรวจสภาพรถ', vehicle_warranties: 'ประกันตัวรถ',
+  maintenance_equipment: 'ดูแลเครื่องมือ', reschedule_appointments: 'เลื่อนนัดศูนย์', service_history_records: 'ประวัติซ่อม', service_packages: 'แพ็กเกจบริการ', service_rights: 'สิทธิ์บริการของลูกค้า', vehicle_inspections: 'ตรวจสภาพรถ', vehicle_warranties: 'ประกันตัวรถ',
   warranty_service_claims: 'เคลมประกันรถ', wash_queue: 'คิวล้างรถ', surveyor_appointments: 'นัดผู้ประเมิน', quality_audits: 'ตรวจคุณภาพ', quality_incidents: 'ปัญหาคุณภาพ', branches: 'สาขา',
   data_retention_policies: 'ระยะเก็บข้อมูล', signage_slides: 'จอโชว์รูม', holidays: 'วันหยุด', user_settings: 'ตั้งค่าส่วนตัว', roles: 'สิทธิ์ตำแหน่ง', ip_whitelist: 'เครือข่ายที่อนุญาต',
   calendar_events: 'กิจกรรมในปฏิทิน', notes: 'โน้ต', kb_reads: 'การอ่านความรู้', product_knowledge: 'ความรู้เรื่องรถ', quiz_results: 'ผลสอบ', price_history: 'ประวัติราคา',
