@@ -20,7 +20,7 @@ export function allOrders(orders, old) {
 /** (v1.0.3320) ใบสั่งอะไหล่ (หน้าสั่งอะไหล่) นับเป็นยอดซื้อของผู้ขายด้วย เดิมผู้ขายอะไหล่ขึ้นยอดซื้อ 0 */
 export const partsAsOrders = (parts = []) => parts.filter(o => o && !o.deleted && o.status !== 'draft').map(o => ({ id: o.id, _col: 'parts_orders', cat: 'parts', status: o.status === 'partial' ? 'ordered' : o.status, supplier: o.supplier || '',
   amount: Number(o.total) || (o.items || []).reduce((a, i) => a + (Number(i.qty) || 0) * (Number(i.unitCost) || 0), 0), requestDate: o.createdDate || o.createdAt, title: (o.items || []).map(i => i.name).filter(Boolean).slice(0, 2).join(', ') || o.poNo || 'ใบสั่งอะไหล่',
-  billNo: o.billNo || '', billAmount: o.billAmount || 0, paidDate: o.paidDate || '' }))
+  billNo: o.billNo || '', billAmount: o.billAmount || 0, paidDate: o.paidDate || '', dueDate: o.dueDate || '', credits: o.credits || [], paidCredits: o.paidCredits || [] }))
 
 export function vendorRows({ suppliers = [], vendors = [], orders = [], year }) {
   const by = new Map(), alias = new Map()

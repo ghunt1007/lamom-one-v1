@@ -15,6 +15,7 @@ import { partsPlan } from '../../utils/partsPlan.js'
 import { myName } from '../../utils/myName.js'
 import { payables, hasBill, dueText, partsBill } from '../../utils/payables.js'
 import { openBill, openPay, undoPay } from '../../utils/payForm.js'
+import { openCredit } from '../../utils/creditForm.js'
 import { isManagerRole } from '../../utils/managerRole.js'
 import { delBtn, bindDel } from '../../utils/recordForm.js'
 
@@ -107,7 +108,7 @@ export default async function PartsOrderPage(container) {
                 const isOverdue = ['ordered','partial'].includes(o.status) && o.expectedDate < today
                 return `<tr>
                   <td style="font-family:monospace;font-weight:700;font-size:0.82rem">${esc(poNo(o))}</td>
-                  <td style="font-size:0.85rem">${esc(o.supplier)}${hasBill(o) ? `<div style="font-size:0.75rem;color:var(--text-muted);overflow-wrap:anywhere">🧾 บิล ${esc(o.billNo)} ${formatCurrency(o.billAmount)} · ${o.paidDate ? `<span style="color:var(--success)">จ่ายแล้ว ${formatDate(o.paidDate)}</span>` : dueOf.has(o.id) ? `<b style="color:var(--${dueOf.get(o.id).days < 0 ? 'danger' : 'warning'})">${dueText(dueOf.get(o.id).days)}</b>` : ''}</div>` : ''}</td>
+                  <td style="font-size:0.85rem">${esc(o.supplier)}${hasBill(o) ? `<div style="font-size:0.75rem;color:var(--text-muted);overflow-wrap:anywhere">🧾 บิล ${esc(o.billNo)} ${formatCurrency(o.billAmount)}${o.paidCut || dueOf.get(o.id)?.cut ? ` หักใบลดหนี้ ${formatCurrency(o.paidCut || dueOf.get(o.id).cut)}` : ''} · ${o.paidDate ? `<span style="color:var(--success)">จ่ายแล้ว ${formatDate(o.paidDate)}</span>` : dueOf.has(o.id) ? `<b style="color:var(--${dueOf.get(o.id).days < 0 ? 'danger' : 'warning'})">${dueText(dueOf.get(o.id).days)}</b>` : ''}</div>` : ''}</td>
                   <td style="font-size:0.82rem">${formatDate(o.createdDate)}</td>
                   <td>
                     <div style="font-size:0.82rem;color:${isOverdue?'var(--danger)':'inherit'}">${o.expectedDate ? formatDate(o.expectedDate) : '-'}</div>
@@ -124,7 +125,7 @@ export default async function PartsOrderPage(container) {
                       ${o.status === 'approved' ? `<button class="btn btn-xs btn-primary order-po-btn" data-id="${o.id}">📋 สั่งซื้อ</button>` : ''}
                       ${['ordered','partial'].includes(o.status) ? `<button class="btn btn-xs btn-success receive-po-btn" data-id="${o.id}">📦 รับสินค้า</button>` : ''}
                       ${boss && ['ordered', 'partial', 'received'].includes(o.status) && !o.paidDate ? `<button class="btn btn-xs btn-secondary" data-bill="${o.id}">🧾 ${hasBill(o) ? 'แก้บิล' : 'ลงบิล'}</button>` : ''}
-                      ${boss && hasBill(o) ? (o.paidDate ? `<button class="btn btn-xs btn-ghost" data-unpay="${o.id}">↩ ยกเลิกจ่าย</button>` : `<button class="btn btn-xs btn-success" data-pay="${o.id}">💸 จ่าย</button>`) : ''}
+                      ${boss && hasBill(o) ? (o.paidDate ? `<button class="btn btn-xs btn-ghost" data-unpay="${o.id}">↩ ยกเลิกจ่าย</button>` : `<button class="btn btn-xs btn-success" data-pay="${o.id}">💸 จ่าย</button>`) + `<button class="btn btn-xs btn-secondary" data-credit="${o.id}">➖ ใบลดหนี้${o.credits?.length ? ` ${o.credits.length}` : ''}</button>` : ''}
                     </div>
                   </td>
                 </tr>`
@@ -142,7 +143,7 @@ export default async function PartsOrderPage(container) {
       exportToExcel(orders.map(o => ({ PO: poNo(o), ซัพพลายเออร์: o.supplier, สถานะ: PO_STATUS[o.status]?.label, มูลค่า: o.total, วันที่: o.createdDate })), 'parts_orders')
     })
     const bills = orders.map(partsBill), at = (k, fn) => container.querySelectorAll(`[data-${k}]`).forEach(b => b.addEventListener('click', () => fn(bills.find(x => x.id === b.dataset[k]))))
-    at('bill', o => openBill(o, { orders: bills, reload: loadData })); at('pay', o => openPay(o, { orders: bills, reload: loadData })); at('unpay', o => undoPay(o, loadData))
+    at('bill', o => openBill(o, { orders: bills, reload: loadData })); at('pay', o => openPay(o, { orders: bills, reload: loadData })); at('credit', o => openCredit(o, { orders: bills, reload: loadData })); at('unpay', o => undoPay(o, loadData))
     bindDel(container, { col: 'parts_orders', nameOf: r => `${r.poNo} ${r.supplier || ''}`.trim() }, orders, loadData)
     container.querySelectorAll('.open-po-btn').forEach(b => b.addEventListener('click', () => {
       const o = orders.find(x => x.id === b.dataset.id); if (o) openPODetail(o)

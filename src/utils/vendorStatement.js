@@ -1,6 +1,7 @@
 // (v1.0.3383) เทียบใบวางบิลหรือใบแจ้งยอดของผู้ขายกับบิลในระบบก่อนจ่าย: เก็บเงินซ้ำ ยอดไม่ตรง บิลที่ยังไม่ได้ลง
 // ไฟล์ล้วน ห้าม import ฐานข้อมูล
 import { billNoKey, hasBill } from './payables.js'
+import { creditRows, openCredits } from './vendorCredit.js'
 
 const DATE = /\b\d{1,4}[/-]\d{1,2}[/-]\d{1,4}\b/g, HEAD = /รวม|total|ยอดยกมา|คงเหลือ|เลขที่|balance/i
 const MONEY = /^\(?-?฿?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?\)?$/
@@ -27,11 +28,13 @@ export function readStatement(text = '') {
  *  → { ok, paid, diff, twice, unknown: [{ no, amt, po?, guess? }], ours: [ใบที่เราค้างจ่ายแต่ไม่อยู่ในใบแจ้ง], pay } */
 export function checkStatement(rows = [], orders = []) {
   const live = orders.filter(o => o && !o.deleted && o.status !== 'cancelled'), bills = live.filter(hasBill)
-  const out = { ok: [], paid: [], diff: [], twice: [], unknown: [], ours: [], pay: 0 }, seen = new Set(), used = new Set()
+  const out = { ok: [], paid: [], diff: [], twice: [], unknown: [], ours: [], pay: 0, credit: [] }, seen = new Set(), used = new Set()
   for (const r of rows) {
     const k = billNoKey(r.no)
     if (seen.has(k)) { out.twice.push(r); continue }
     seen.add(k)
+    // (v1.0.3392) บรรทัดติดลบ = ใบลดหนี้ · ลงไว้แล้วถือว่าตรง ยังไม่ลงขึ้นว่าไม่มีในระบบ
+    if (r.amt < 0) { const c = creditRows(live).find(x => billNoKey(x.no) === k); if (c) { out.credit.push({ ...r, c }); continue } }
     const same = bills.filter(o => billNoKey(o.billNo) === k), po = same.find(o => !o.paidDate) || same[0]
     if (!po) { out.unknown.push({ ...r, guess: live.find(o => !hasBill(o) && !o.paidDate && cents(o.amount) === cents(r.amt)) || null }); continue }
     used.add(po.id)
@@ -39,6 +42,8 @@ export function checkStatement(rows = [], orders = []) {
     else if (Math.abs(cents(po.billAmount) - cents(r.amt)) > 100) out.diff.push({ ...r, po })
     else { out.ok.push({ ...r, po }); out.pay += Number(po.billAmount) || 0 }
   }
+  // หักใบลดหนี้ที่ลงไว้และยังไม่ได้ใช้ ถึงผู้ขายจะลืมใส่ในใบแจ้ง
+  out.cut = Math.min(out.pay, openCredits(live).reduce((a, c) => a + c.amt, 0)); out.pay = Math.round((out.pay - out.cut) * 100) / 100
   out.ours = bills.filter(o => !o.paidDate && !used.has(o.id))
   return out
 }

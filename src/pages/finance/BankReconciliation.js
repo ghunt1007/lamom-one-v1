@@ -20,6 +20,7 @@ import { bankBooks, finArrived } from '../../utils/bankBooks.js'
 import { OTHERS, othersFor, otherPlan, otherCash, typedAlready } from '../../utils/bankOther.js'
 import { markPaid, undoPay } from '../../utils/payForm.js'
 import { hasBill } from '../../utils/payables.js'
+import { creditPlan, creditRows, paidNet } from '../../utils/vendorCredit.js'
 import { myName } from '../../utils/myName.js'
 import { loadMoney } from '../../utils/moneyLoad.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -28,7 +29,7 @@ import { confirmBankSlips } from '../../utils/bankSlipConfirm.js'
 
 const OTHER = 'MISC'
 const gapText = g => `${g.from === g.to ? `วันที่ ${formatDate(g.from)}` : `ระหว่าง ${formatDate(g.from)} ถึง ${formatDate(g.to)}`} ขาดไปสุทธิ ${g.diff > 0 ? '+' : '-'}${formatCurrency(Math.abs(g.diff))}`
-const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', po: '📦 ใบสั่งซื้อ', drop: '🏦 นำเงินสดฝาก', fin: '🚗 ค่ารถจากไฟแนนซ์', finwait: '🚗 ค่ารถที่รอไฟแนนซ์โอน', refund: '↩️ คืนเงินลูกค้า', wage: '👥 เงินเดือน', tax: '🏛 นำส่งภาษี', loan: '💸 พนักงานเบิก', comm: '🤝 ค่าคอมที่รับ', brand: '🏭 เงินจากค่าย', dep: '💵 มัดจำ', depout: '↩️ คืนมัดจำ', manual: '✍️ กรอกเอง', bill: '📦 บิลที่ค้างจ่าย', claimwait: '🧾 ใบเบิกที่รอจ่าย', other: '🏦' }
+const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', cnback: '↩ ผู้ขายโอนคืน', po: '📦 ใบสั่งซื้อ', drop: '🏦 นำเงินสดฝาก', fin: '🚗 ค่ารถจากไฟแนนซ์', finwait: '🚗 ค่ารถที่รอไฟแนนซ์โอน', refund: '↩️ คืนเงินลูกค้า', wage: '👥 เงินเดือน', tax: '🏛 นำส่งภาษี', loan: '💸 พนักงานเบิก', comm: '🤝 ค่าคอมที่รับ', brand: '🏭 เงินจากค่าย', dep: '💵 มัดจำ', depout: '↩️ คืนมัดจำ', manual: '✍️ กรอกเอง', bill: '📦 บิลที่ค้างจ่าย', claimwait: '🧾 ใบเบิกที่รอจ่าย', other: '🏦' }
 // (v1.0.3389) ยืนยันคู่แล้วลงให้ที่ใบนั้นด้วย ไม่ต้องไปกดซ้ำอีกหน้า
 const WRITES = { finwait: 'ค่ารถที่รอไฟแนนซ์โอน', bill: 'บิลผู้ขายที่ค้างจ่าย', claimwait: 'ใบเบิกที่รอจ่าย', other: 'ค่าธรรมเนียมและดอกเบี้ย' }, DONE = { finwait: 'fin', bill: 'po', claimwait: 'claim' }
 
@@ -42,6 +43,7 @@ async function loadBooks() {
     get('ใบจอง', 'bookings', f, 'createdAt', 'desc', 5000), loadMoney(['policies', 'programs', 'warranty', 'payroll', 'deposits', 'loans', 'refunds', 'taxes', 'manual']),
   ])
   missing.push(...more.missing)
+  const cut = creditPlan(pos).of // (v1.0.3392) ยอดที่โอนจริงหลังหักใบลดหนี้
   return { missing, manual: more.manual, pos, books: [
     ...bankBooks({ ...more, bookings }, todayBangkok()),
     ...pays.filter(p => p.method === 'transfer').map(p => ({ id: p.id, kind: 'pay', amount: Number(p.amount) || 0, date: ymdBangkok(p.time), name: p.customer, no: p.ref === 'MISC' ? '' : p.ref, desc: [p.customer, p.desc !== '—' && p.desc].filter(Boolean).join(' · ') || 'รับโอน' })),
@@ -49,7 +51,8 @@ async function loadBooks() {
     ...invoices.filter(isOpenInvoice).map(i => ({ id: i.id, kind: 'invoice', amount: invoiceLeft(i), date: String(i.date || '').slice(0, 10), name: i.custName, no: i.no, desc: [i.no, i.custName].filter(Boolean).join(' · ') || 'ใบแจ้งหนี้' })),
     ...claims.filter(c => c.status === 'paid').map(c => ({ id: c.id, kind: 'claim', amount: -(Number(c.amount) || 0), date: String(c.paidDate || c.date || '').slice(0, 10), name: c.staffName, desc: [c.staffName, c.desc].filter(Boolean).join(' · ') || 'ใบเบิก' })),
     ...claims.filter(c => c.status === 'approved' && !c.payrollMonth).map(c => ({ id: c.id, kind: 'claimwait', amount: -(Number(c.amount) || 0), date: String(c.date || '').slice(0, 10), name: c.staffName, desc: [c.staffName, c.desc].filter(Boolean).join(' · ') || 'ใบเบิก' })),
-    ...pos.filter(p => (p.status === 'received' || p.paidDate) && Number(p.billAmount || p.amount) > 0).map(p => ({ id: p.id, kind: hasBill(p) && !p.paidDate ? 'bill' : 'po', amount: -Number(p.billAmount || p.amount), date: p.paidDate || (hasBill(p) && p.billDate) || p.dueDate || ymdBangkok(p.requestDate), name: p.supplier, no: p.billNo || '', desc: [p.supplier, p.billNo, p.title].filter(Boolean).join(' · ') || 'ใบสั่งซื้อ' })),
+    ...pos.filter(p => (p.status === 'received' || p.paidDate) && Number(p.billAmount || p.amount) > 0).map(p => ({ id: p.id, kind: hasBill(p) && !p.paidDate ? 'bill' : 'po', amount: !hasBill(p) ? -Number(p.amount) : p.paidDate ? -paidNet(p) : -Math.round((Number(p.billAmount) - (cut.get(p.id)?.sum || 0)) * 100) / 100, date: p.paidDate || (hasBill(p) && p.billDate) || p.dueDate || ymdBangkok(p.requestDate), name: p.supplier, no: p.billNo || '', desc: [p.supplier, p.billNo, p.title].filter(Boolean).join(' · ') || 'ใบสั่งซื้อ' })).filter(b => b.amount),
+    ...creditRows(pos).filter(c => c.backDate).map(c => ({ id: 'cn:' + c.id, kind: 'cnback', amount: c.amt, date: c.backDate, name: c.po.supplier, no: c.no, desc: [c.po.supplier, c.no].filter(Boolean).join(' · ') })),
   ] }
 }
 
@@ -90,7 +93,7 @@ export default async function BankReconciliationPage(container) {
       const cash = otherCash(t, b.other), old = cash?.type === 'expense' && typedAlready(manual, t.amount, date), id = cash ? old ? old.id : await createDoc('cash_flow', { ...cash, companyId: myEffectiveCompanyId() }) : ''
       return updateDocData('bank_transactions', t.id, { matched: id ? 'cf:' + id : OTHER, matchedLabel: OTHERS[b.other].label, matchedCash: old ? '' : id, ...by })
     }
-    if (b?.kind === 'bill' && same) { const po = pos.find(p => p.id === b.id); if (po) await markPaid(po, { date, cash: po.cat !== 'vehicle' && !typedAlready(manual, t.amount, date) }) }
+    if (b?.kind === 'bill' && same) { const po = pos.find(p => p.id === b.id); if (po) await markPaid(po, { date, orders: pos, cash: po.cat !== 'vehicle' && !typedAlready(manual, t.amount, date) }) }
     if (b?.kind === 'claimwait' && same) await updateDocData('expense_claims', b.id, { status: 'paid', paidDate: date })
     await updateDocData('bank_transactions', t.id, { matched: b ? b.id : OTHER, matchedLabel: b ? `${KIND[same || b.kind === 'finwait' ? DONE[b.kind] || b.kind : b.kind]} ${b.desc}` : 'รายการอื่น', ...(DONE[b?.kind] && same ? { matchedWrote: b.kind } : {}), ...by })
   }

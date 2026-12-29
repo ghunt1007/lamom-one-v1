@@ -15,6 +15,7 @@ import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { allOrders, vendorRows, vendorKey } from '../../utils/vendorBook.js'
 import { payables, hasBill, dueText } from '../../utils/payables.js'
 import { openBill, openPay, undoPay } from '../../utils/payForm.js'
+import { openCredit } from '../../utils/creditForm.js'
 import { myName } from '../../utils/myName.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 
@@ -131,7 +132,7 @@ export default async function PurchaseOrderPage(container) {
               <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px">
                 📅 กำหนดรับ ${formatDate(o.expectedDate)}
                 ${o.approvedBy ? ` · ✓ ${escHtml(o.approvedBy)}` : ''}
-                ${hasBill(o) ? `<div style="margin-top:3px;overflow-wrap:anywhere">🧾 บิล ${escHtml(o.billNo)} ${formatCurrency(o.billAmount)} · ${o.paidDate ? `<span style="color:var(--success)">จ่ายแล้ว ${formatDate(o.paidDate)}</span>` : dueOf.has(o.id) ? `<b style="color:var(--${dueOf.get(o.id).days < 0 ? 'danger' : dueOf.get(o.id).days <= 7 ? 'warning' : 'text-muted'})">${dueText(dueOf.get(o.id).days)}</b>` : ''}</div>` : ''}
+                ${hasBill(o) ? `<div style="margin-top:3px;overflow-wrap:anywhere">🧾 บิล ${escHtml(o.billNo)} ${formatCurrency(o.billAmount)}${o.paidCut || dueOf.get(o.id)?.cut ? ` หักใบลดหนี้ ${formatCurrency(o.paidCut || dueOf.get(o.id).cut)}` : ''} · ${o.paidDate ? `<span style="color:var(--success)">จ่ายแล้ว ${formatDate(o.paidDate)}</span>` : dueOf.has(o.id) ? `<b style="color:var(--${dueOf.get(o.id).days < 0 ? 'danger' : dueOf.get(o.id).days <= 7 ? 'warning' : 'text-muted'})">${dueText(dueOf.get(o.id).days)}</b>` : ''}</div>` : ''}
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button class="btn btn-xs btn-secondary view-btn" data-id="${o.id}">รายละเอียด</button>
@@ -141,6 +142,7 @@ export default async function PurchaseOrderPage(container) {
                 ${o.status === 'ordered' && canApprove ? `<button class="btn btn-xs btn-success receive-btn" data-id="${o.id}">📦 รับแล้ว</button>` : ''}
                 ${canBill && !o.paidDate && ['ordered', 'received'].includes(o.status) ? `<button class="btn btn-xs ${hasBill(o) ? 'btn-secondary' : 'btn-primary'} bill-btn" data-id="${o.id}">🧾 ${hasBill(o) ? 'แก้บิล' : 'ลงบิล'}</button>` : ''}
                 ${canBill && dueOf.has(o.id) ? `<button class="btn btn-xs btn-primary pay-btn" data-id="${o.id}">💸 จ่ายแล้ว</button>` : ''}
+                ${canBill && hasBill(o) && o.cat !== 'vehicle' ? `<button class="btn btn-xs btn-secondary credit-btn" data-id="${o.id}">➖ ใบลดหนี้${o.credits?.length ? ` ${o.credits.length}` : ''}</button>` : ''}
                 ${canBill && o.paidDate ? `<button class="btn btn-xs btn-secondary unpay-btn" data-id="${o.id}">↩️ ยกเลิกการจ่าย</button>` : ''}
                 ${canApprove && o._col !== 'supplier_pos' && o.status !== 'received' ? editBtn(o.id) : ''}
               </div>
@@ -156,6 +158,7 @@ export default async function PurchaseOrderPage(container) {
     const on = (cls, run) => container.querySelectorAll(cls).forEach(b => b.addEventListener('click', () => { const o = orders.find(x => x.id === b.dataset.id); if (o) run(o) }))
     on('.bill-btn', o => openBill(o, { orders, reload: loadData, terms: vendors.find(v => v.key === vendorKey(o.supplier))?.terms || '' }))
     on('.pay-btn', o => openPay(o, { orders, reload: loadData }))
+    on('.credit-btn', o => openCredit(o, { orders, reload: loadData }))
     on('.unpay-btn', o => undoPay(o, loadData))
     container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => {
       const o = orders.find(x => x.id === b.dataset.id); if (o) openDetail(o)

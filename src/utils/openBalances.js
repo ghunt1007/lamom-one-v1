@@ -7,6 +7,7 @@ import { FIN_PAY_SINCE } from './finPayDoc.js'
 import { isCashBooking } from './finance.js'
 import { finName } from './bookingQuestions.js'
 import { hasBill } from './payables.js'
+import { creditRows } from './vendorCredit.js'
 import { plateDeposit } from './plateList.js'
 import { carOf } from './carLabel.js'
 
@@ -32,6 +33,8 @@ export function openBalances({ bookings = [], orders = [], claims = [], payroll 
     } else if (!(isDelivered(b) && (!sold || by(sold, D))) && n(b.bookingDeposit) && !b.rightsOnly) add('เงินจองรับล่วงหน้า', b.custName || '', `${carOf(b)} ${no}`.trim(), booked, b.bookingDeposit)
   }
   for (const d of deposits || []) if (d && !d.deleted && d.status !== 'applied' && by(day(d.date), D) && !(d.status === 'refunded' && by(day(d.refundDate) || D, D))) add('เงินจองรับล่วงหน้า', d.customer || '', `มัดจำ ${d.model || ''}`.trim(), day(d.date), d.amount)
+  // (v1.0.3392) ใบลดหนี้ที่ยังไม่ได้หักบิลหรือได้เงินคืน ณ วันนั้น ลดยอดเจ้าหนี้
+  for (const c of creditRows(orders)) if (by(day(c.date), D) && !(c.used && by(day(c.used.paidDate), D)) && !(c.backDate && by(day(c.backDate), D))) add('เจ้าหนี้ผู้ขาย', c.po.supplier || 'ผู้ขาย', `ใบลดหนี้ ${c.no || ''}`.trim(), day(c.date), -c.amt)
   for (const p of orders) {
     if (!p || p.deleted || p.status === 'cancelled') continue
     const paid = day(p.paidDate), at = day(p.billDate) || day(p.requestDate || p.createdDate)
