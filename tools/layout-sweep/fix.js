@@ -177,6 +177,7 @@ globalThis.__FIX = {
   event_visitors: [{ id: 'ev1', name: 'ผู้เยี่ยมชมทดสอบ', phone: '0810000001', model: 'DEEPAL S05', interest: 'hot', staff: 'กมล', time: ago(0) }],
   referrals: [{ id: 'rf1', referrer: 'ผู้แนะนำทดสอบ', referrerPhone: '0810000002', referee: 'เพื่อนทดสอบ', refereePhone: '0810000003', model: 'DEEPAL S07', status: 'pending', reward: 0, submitDate: ago(2) }],
   master_data: [{ id: 'md1', salesStaff: ['วิภา', 'อนันต์', 'กมล'], salesStaffChannel: { 'วิภา ทดสอบ': 'online', 'อนันต์': 'online' } }],
+  system_integrations: [{ id: 'inbox_auto', onlineAssign: true }],
   referrers: [{ id: 'rr1', name: 'ผู้แนะนำทดสอบ', phone: '0810000002', code: 'TEST01', clicks: 0, leads: 0, sales: 0, commission: 0, paid: 0, createdAt: d(-3).slice(0, 10) },
     { id: 'fl1', kind: 'freelance', name: 'ฟรีแลนซ์ทดสอบ ชื่อยาวมากๆ นามสกุลยาว', phone: '0810000003', code: 'FTEST1', rate: 3000, area: 'บางบัวทอง', status: 'active', bankName: 'กสิกรไทย', bankAccount: '1234567890', paid: 1000, payHistory: [{ at: d(-2) + 'T03:00:00Z', amount: 1000, method: 'โอนธนาคาร' }], createdAt: d(-30).slice(0, 10) },
     { id: 'fl2', kind: 'freelance', name: 'ฟรีแลนซ์ยังไม่ตั้งอัตรา', code: 'FTEST2', status: 'active', createdAt: d(-10).slice(0, 10) },

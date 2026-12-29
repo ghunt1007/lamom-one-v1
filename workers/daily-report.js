@@ -642,9 +642,18 @@ async function leadTools(env, token) {
 // (v1.0.1146) cron ทุก 10 นาที: ลีดใหม่ที่ยังไม่มีใครติดต่อเกิน 30 นาที → เตือนซ้ำครั้งเดียว
 async function runLeadNudgeJob(env, token) {
   if (!token) return { stale: 0, nudged: 0 }
+  const inbox = await readInboxAuto(env, token).catch(() => null)
   return runLeadNudge({
     ...(await leadTools(env, token)),
-    listRecent: () => runQuery(env, token, 'customers', 'createdAt', 'DESCENDING', 40, ['firstName', 'lastName', 'phone', 'interestedModel', 'interestedVariant', 'assignedTo', 'stage', 'autoLead', 'isLost', 'deleted', 'lastContactAt', 'leadNudgedAt', 'createdAt', 'eventId', 'eventName', 'utmMedium', 'utmSource']),
+    listRecent: () => runQuery(env, token, 'customers', 'createdAt', 'DESCENDING', 40, ['firstName', 'lastName', 'phone', 'interestedModel', 'interestedVariant', 'assignedTo', 'stage', 'autoLead', 'isLost', 'deleted', 'lastContactAt', 'leadNudgedAt', 'createdAt', 'eventId', 'eventName', 'utmMedium', 'utmSource', 'autoOnline', 'onlineMovedFrom']),
+    // (v1.0.3418) ส่งต่อลีดทีมออนไลน์ที่ยังไม่มีใครติดต่อ (สวิตช์ onlineReassign)
+    reassign: inbox?.onlineReassign && inbox?.onlineAssign ? async c => {
+      const iso = new Date().toISOString()
+      const s = await pickOnlineSeller(env, token, fetch, iso, { exclude: c.assignedTo }).catch(() => null)
+      if (!s?.name) return ''
+      const ok = await fsPatch(env, token, 'customers', c.id, { assignedTo: s.name, onlineMovedFrom: c.assignedTo, onlineMovedAt: iso }, iso).catch(() => false)
+      return ok ? s.name : ''
+    } : null,
     mark: async (id, iso) => {
       const res = await fetch(`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/customers/${encodeURIComponent(id)}?updateMask.fieldPaths=leadNudgedAt&currentDocument.exists=true`, {
         method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: { leadNudgedAt: { stringValue: iso } } }),
@@ -8274,7 +8283,7 @@ async function captureLineLead(env, accessToken, userId, firstText, opts = {}) {
     if (s?.name) {
       const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
       const t = (targets || []).find(x => x && x.userId && normSalesName(x.name) === normSalesName(s.name))
-      assignee = { name: s.name, userId: t?.userId || '' }
+      assignee = { name: s.name, userId: t?.userId || '', online: true }
       if (!companyId && s.companyId) companyId = s.companyId
     }
   }
@@ -8296,6 +8305,7 @@ async function captureLineLead(env, accessToken, userId, firstText, opts = {}) {
 
   const now = new Date().toISOString()
   const fields = buildLineLeadFields({ userId, displayName, firstText, now, companyId, assignedTo: assignee?.name || '' })
+  if (assignee?.online) fields.autoOnline = { booleanValue: true }
   // id ตายตัวต่อ LINE userId — ลูกค้าพิมพ์รัวหลายข้อความพร้อมกัน webhook มาหลายครั้งพร้อมกันก็สร้างได้คนเดียว (ซ้ำ = 409)
   const res = await fetch(`${base}/customers?documentId=${encodeURIComponent(lineLeadDocId(userId))}`, { method: 'POST', headers, body: JSON.stringify({ fields }) })
   if (!res.ok) return false

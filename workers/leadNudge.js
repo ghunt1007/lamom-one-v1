@@ -90,11 +90,23 @@ export async function runLeadNudge(deps = {}) {
     if (!stale.length && !back.length) return out
     const targets = deps.salesTargets ? await Promise.resolve(deps.salesTargets()).catch(() => []) : []
     const owner = deps.ownerTarget ? await Promise.resolve(deps.ownerTarget()).catch(() => '') : ''
-    for (const c of stale) {
+    for (let c of stale) {
       // ประทับก่อนส่ง — ถ้าประทับไม่สำเร็จ (เช่น cron ชนกัน/ลูกค้าถูกลบ) ไม่ส่ง กันเตือนซ้ำ
       if (!(await Promise.resolve(deps.mark(c.id, new Date(now).toISOString())).catch(() => false))) continue
       out.nudged++
-      const text = nudgeText(c, { appUrl: deps.appUrl, now })
+      // (v1.0.3418) ลีดที่แจกจากคิวทีมออนไลน์ คนแรกไม่ได้ติดต่อใน 30 นาที → ส่งต่อคนถัดไปครั้งเดียว (เปิดสวิตช์ที่หน้า 🌐 ทีมขายออนไลน์)
+      if (c.autoOnline === true && !c.onlineMovedFrom && c.assignedTo && deps.reassign) {
+        const to = await Promise.resolve(deps.reassign(c)).catch(() => '')
+        if (to && to !== c.assignedTo) {
+          out.moved = (out.moved || 0) + 1
+          const prev = c.assignedTo
+          c = { ...c, assignedTo: to, onlineMovedFrom: prev }
+          const pto = salesLineId(targets, prev)
+          const nm = clip(`${c.firstName || ''} ${c.lastName || ''}`, 80) || 'ไม่ระบุชื่อ'
+          if (pto && deps.pushLine) await Promise.resolve(deps.pushLine(pto, `🔁 ลีด ${nm} ส่งต่อให้ ${clip(to, 60)} แล้ว เพราะยังไม่มีใครติดต่อใน 30 นาที`)).catch(() => false)
+        }
+      }
+      const text = (c.onlineMovedFrom ? `🔁 ส่งต่อมาให้คุณ (${clip(c.onlineMovedFrom, 60)} ยังไม่ได้ติดต่อ) — โทรเลย\n` : '') + nudgeText(c, { appUrl: deps.appUrl, now })
       const to = salesLineId(targets, c.assignedTo) || owner
       if (to && deps.pushLine) await Promise.resolve(deps.pushLine(to, text)).catch(() => false)
       if (deps.notify) {
