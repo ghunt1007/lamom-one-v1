@@ -96,3 +96,9 @@ export function monthDrivers(raw, ym, today) {
   }
   return out.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0, 4)
 }
+
+/** (v1.0.3341) ปิดงบแล้วตัวเลขไหนเปลี่ยน: เก็บยอดแต่ละบรรทัดไว้ตอนปิด แล้วเทียบกับตอนนี้ */
+export const closeLines = (p, extra = 0) => ({ 'ขายรถ': p.revenue, 'ต้นทุนรถ': -p.cogs, 'รายได้อื่น': p.other, 'เงินเดือน': -p.wages, 'รายการกรอกเอง': extra, ...Object.fromEntries(p.opexBy.map(([k, v]) => [k, -v])) })
+export const closeDiff = (was, now) => !was ? [] : [...new Set([...Object.keys(was), ...Object.keys(now)])]
+  .map(k => ({ label: k, was: Number(was[k]) || 0, now: Number(now[k]) || 0 })).map(x => ({ ...x, diff: x.now - x.was }))
+  .filter(x => Math.abs(x.diff) >= 1).sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))

@@ -5,6 +5,7 @@ import { guardCreate } from './tapGuard.js'
 import { db } from './firebase.js'
 import { makeChangeFilter, deliverWhenIdle, cancelPending } from './snapshotGate.js'
 import { trackPageWatcher } from './pageWatchers.js'
+import { noteReadFail, checkSnap } from './readGuard.js'
 import { sortRows, isMissingIndexError } from './sortRows.js'
 import {
   collection, doc, addDoc, setDoc, updateDoc, deleteDoc,
@@ -421,7 +422,9 @@ const CORE_COLLECTIONS = ['bookings', 'customers', 'job_cards', 'vehicles', 'quo
   // (v1.0.3260) เรียงจากเก่าไปใหม่แล้วตัดที่ 300-500 = รายการใหม่ ๆ หายเงียบ ๆ พอข้อมูลสะสม (เตือนเข้าศูนย์ ต่อประกัน ประกันรถ ลูกหนี้ งาน)
   'service_reminders', 'insurance_renewals', 'insurance_policies', 'vehicle_warranties', 'ncb_policies', 'debts', 'tasks',
   // ยอดเงินที่ต้องรวมให้ครบ
-  'expense_claims', 'petty_cash', 'cash_flow', 'deposits', 'refund_requests']
+  'expense_claims', 'petty_cash', 'cash_flow', 'deposits', 'refund_requests',
+  // (v1.0.3341) ใช้คิดภาษีทั้งปี วันลาคงเหลือ เงินเดือน เจ้าหนี้ ตัดที่ 200-500 ใบล่าสุดแล้วยอดปลายปีจะขาดเงียบ ๆ
+  'withholding_tax_certs', 'leave_requests', 'payroll_records', 'overtime_records', 'staff_loans', 'expense_approvals', 'purchase_orders', 'parts_orders', 'vehicle_orders', 'price_negotiations', 'supplier_pos']
 function effectiveLimit(colName, maxDocs) {
   return CORE_COLLECTIONS.includes(colName) && maxDocs > 50 ? Math.max(maxDocs, 3000) : maxDocs
 }
@@ -431,13 +434,13 @@ export async function listDocs(colName, filters = [], sortBy = 'createdAt', sort
   const constraints = [...filters.map(([f, op, v]) => where(f, op, v)), orderBy(sortBy, sortDir), limit(effectiveLimit(colName, maxDocs))]
   q = query(q, ...constraints)
   try {
-    const snap = await getDocs(q)
+    const snap = checkSnap(colName, await getDocs(q))
     return snap.docs.map(d => toRow(colName, d))
   } catch (e) {
     // ยังไม่มี index สำหรับ กรอง+เรียง แบบนี้ → ดึงแบบกรองอย่างเดียวแล้วเรียงในเครื่องแทน (ไม่โชว์ว่าง)
-    if (!filters.length || !isMissingIndexError(e)) throw e
+    if (!filters.length || !isMissingIndexError(e)) { noteReadFail(colName, e); throw e }
     console.warn('[listDocs] missing index, sorting locally:', colName, filters.map(f => f[0]).join('+') + ' → ' + sortBy)
-    const snap = await getDocs(query(collection(db, colName), ...filters.map(([f, op, v]) => where(f, op, v)), limit(Math.max(effectiveLimit(colName, maxDocs), 500))))
+    const snap = await getDocs(query(collection(db, colName), ...filters.map(([f, op, v]) => where(f, op, v)), limit(Math.max(effectiveLimit(colName, maxDocs), 500)))).catch(e2 => { noteReadFail(colName, e2); throw e2 })
     return sortRows(snap.docs.map(d => toRow(colName, d)), sortBy, sortDir).slice(0, effectiveLimit(colName, maxDocs))
   }
 }
@@ -457,7 +460,7 @@ export async function listAllDocs(colName, filters = [], sortBy = 'createdAt', s
   const baseConstraints = [...filters.map(([f, op, v]) => where(f, op, v)), orderBy(sortBy, sortDir)]
   for (let i = 0; i < 50; i++) { // เพดานกันวนลูปไม่จบ (50×500 = 25,000 เอกสาร) ไม่ใช่ข้อจำกัดทางธุรกิจจริง
     const constraints = cursor ? [...baseConstraints, startAfter(cursor), limit(batchSize)] : [...baseConstraints, limit(batchSize)]
-    const snap = await getDocs(query(collection(db, colName), ...constraints))
+    const snap = checkSnap(colName, await getDocs(query(collection(db, colName), ...constraints)).catch(e => { noteReadFail(colName, e); throw e }))
     if (snap.empty) break
     all.push(...snap.docs.map(d => toRow(colName, d)))
     if (snap.docs.length < batchSize) break
@@ -488,10 +491,10 @@ export function watchDocs(colName, filters = [], sortBy = 'createdAt', sortDir =
       const n = effectiveLimit(colName, maxDocs)
       inner = onSnapshot(query(collection(db, colName), ...filters.map(([f, op, v]) => where(f, op, v)), limit(Math.max(n, 500))),
         snap => { if (changed(snap)) deliver(sortRows(snap.docs.map(d => toRow(colName, d)), sortBy, sortDir).slice(0, n)) },
-        e2 => { console.error('[watchDocs]', colName, e2); callback([]) })
+        e2 => { console.error('[watchDocs]', colName, e2); noteReadFail(colName, e2); callback([]) })
       return
     }
-    console.error('[watchDocs]', colName, err)
+    console.error('[watchDocs]', colName, err); noteReadFail(colName, err)
     callback([]) // แจ้ง [] แทนการปล่อยให้ผู้เรียกที่รอ snapshot แรกค้างตลอดไป (เช่น permission denied)
   })
   // ปิดอัตโนมัติเมื่อเปลี่ยนหน้า (router เรียก stopPageWatchers) — หน้าเรียก unsub เองซ้ำได้ ไม่เป็นไร
