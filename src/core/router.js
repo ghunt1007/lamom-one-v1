@@ -600,7 +600,7 @@ export function refreshPage() {
 // (v1.0.3269) หน้าที่ถูกรวมแล้ว → พาไปที่อยู่ใหม่ (ชื่อหัวจอ เมนู และแท็บจะถูกต้อง ลิงก์เก่ายังใช้ได้) · ใส่เฉพาะคู่ที่อยู่หมวดสิทธิ์เดียวกัน
 export const MERGED_ROUTES = { '/ai/lami': '/ai/ask', '/crm/deal-coach': '/ai/lead-scoring', '/dms/ev-station': '/service/charging', '/b2b/fleet-quote': '/b2b/quotes', '/ai/pricing': '/dms/pricelist', '/crm/anniversary': '/crm/birthdays', '/crm/winback': '/crm/churn', '/marketing/social': '/marketing/channels', '/marketing/social-analytics': '/marketing/channels', '/training/progress': '/training/courses', '/gamification/leaderboard': '/gamification', '/gamification/badges': '/gamification', '/gamification/missions': '/gamification', '/service/recall-tracker': '/service/recall', '/hr/meetings': '/comms/meetings', '/b2b': '/b2b/partners', '/marketing/leads': '/marketing/campaigns', '/marketing/roi': '/marketing/lead-sources', '/comms/inbox': '/marketing/channels', '/finance/vendor': '/dms/suppliers', '/hr/expense-ocr': '/hr/expense', '/crm/vip': '/crm/loyalty', '/crm/loyalty-tiers': '/crm/loyalty', '/finance/charging-cost': '/finance/charging-revenue', '/finance/credit': '/finance/debt', '/hr/performance-review': '/hr/performance', '/hr/kpi': '/hr/performance', '/finance/payment': '/finance/cashier', '/dms/model-config': '/dms/pricelist', '/finance/receipt-auto': '/finance/cashier', '/comms/escalation': '/crm/command', '/settings/sms-otp': '/settings/security', '/settings/api-keys': '/integrations', '/integrations/webhooks': '/integrations', '/integrations/settings': '/integrations' }
 
-let lastRenderedPath = null
+let lastRenderedPath = null, lastRenderedUrl = ''
 
 async function render(appEl) {
   const gen = ++renderGen
@@ -630,11 +630,14 @@ async function render(appEl) {
   if (user) {
     await loadRolePermissions()
     globalThis.document?.documentElement?.toggleAttribute?.('data-no-cost', !roleSeesCost(user.role, user.extraGrants))
+    globalThis.document?.documentElement?.toggleAttribute?.('data-no-service', !hasModuleAccess(user.role, 'service', user.extraGrants))
     globalThis.document?.documentElement?.toggleAttribute?.('data-no-mgr', !['owner', 'admin', 'manager'].includes(user.role))
     const moduleKey = getModuleForPath(path)?.key
     if (moduleKey && !hasModuleAccess(user.role, moduleKey, user.extraGrants)) {
-      showToast('🚫 คุณไม่มีสิทธิ์เข้าถึงหน้านี้', 'error')
-      navigate('/')
+      showToast('🚫 หน้านี้ต้องให้ผู้จัดการเปิดสิทธิ์ให้ก่อน', 'error')
+      // (v1.0.3323) กดลิงก์ที่ไม่มีสิทธิ์ → อยู่หน้าเดิมต่อ งานที่ทำค้างไม่หาย (เดิมเด้งไปหน้าแรก)
+      if (lastRenderedUrl && lastRenderedPath !== path && !publicRoutes.includes(lastRenderedPath)) { window.history.replaceState(window.history.state, '', lastRenderedUrl); setState('currentRoute', lastRenderedPath) }
+      else navigate('/')
       return
     }
   }
@@ -652,6 +655,7 @@ async function render(appEl) {
     setState('loading', false)
     const page = mod.default
     // เปลี่ยนหน้า (ไม่ใช่วาดซ้ำหน้าเดิม) → ค่อยๆ เลื่อนขึ้นจางเข้า 0.25 วิ (CSS .route-enter ใน polish.css)
+    lastRenderedUrl = path + window.location.search
     if (path !== lastRenderedPath) {
       lastRenderedPath = path
       // (v1.0.2370) ช่องที่ยังพิมพ์ค้างจากหน้าก่อน (id เดียวกัน เช่น #search-input) ไม่ให้ติดข้ามไปหน้าใหม่พร้อมคำค้นเก่า

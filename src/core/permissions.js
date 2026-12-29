@@ -19,9 +19,15 @@ export const MODULES = [
 
 // (v1.0.3322) หน้าของตัวเองที่ทุกตำแหน่งต้องใช้ (ลา ลงเวลา เบิก ประกาศ บัญชี เรียนรู้) เปิดได้เสมอ
 // เดิมอยู่ในกลุ่ม "องค์กร/ระบบ" ตำแหน่งที่ไม่ได้ติ๊กกลุ่มนั้นจึงส่งใบลา ลงเวลา หรือเปลี่ยนรหัสของตัวเองไม่ได้
-export const SELF_PATHS = ['/hr/leave', '/hr/attendance', '/hr/shift', '/hr/expense', '/hr/announcements', '/hr/memo', '/hr/mood-survey', '/hr/grievances', '/settings/my-account', '/settings/notifications', '/training', '/gamification']
+export const SELF_PATHS = ['/hr/leave', '/hr/attendance', '/hr/shift', '/hr/expense', '/hr/announcements', '/hr/memo', '/hr/mood-survey', '/hr/grievances', '/settings/my-account', '/settings/notifications', '/training', '/gamification', '/finance/loan-calc', '/quality/sop', '/settings/about']
 // หน้าที่ใช้ร่วมกันสองฝ่าย: มีกลุ่มใดกลุ่มหนึ่งก็เปิดได้
-const SHARED_PATHS = { '/finance/application': 'finance|sales', '/finance/refund': 'finance|sales' }
+const SHARED_PATHS = {
+  '/finance/application': 'finance|sales', '/finance/refund': 'finance|sales',
+  // (v1.0.3323) งานดูแลลูกค้าเก่าที่ 'งานของฉัน' พาเซลส์ไป (โทรนัดเช็กระยะ ต่อประกัน) เดิมกดแล้วเด้งกลับหน้าแรก
+  '/service/appointment': 'service|sales', '/service/reminders': 'service|sales',
+  '/analytics/delivery-forecast': 'hr|sales',
+  '/insurance/renewal': 'insurance|sales', '/insurance/compare': 'insurance|sales', '/insurance/ncb': 'insurance|sales',
+}
 const under = (path, p) => path === p || path.startsWith(p + '/')
 
 // Paths not covered by any module (dashboard, notifications, login, etc.) are always allowed

@@ -3,10 +3,14 @@ import { dmy, ymdBangkok } from './format.js'
 import { isCancelled } from './bookingStatus.js'
 import { carOf } from './carLabel.js'
 import { modelKey } from './orderNeeds.js'
+import { findModels } from './modelQuestions.js'
+import { isOurs, rivalsOf, compareCars, vName } from './rivalMatch.js'
 import { batteryCars, oldToCheck, BATTERY_STATUS } from './evBattery.js'
 
 const live = l => (l || []).filter(x => x && !x.deleted), flat = v => String(v || '').replace(/[^0-9A-Z]/gi, '').toUpperCase()
 export const STOCK_WORD = { available: '🟢 ว่างพร้อมขาย', reserved: '📌 มีคนจองแล้ว', sold: '✅ ขายแล้ว', transit: '🚚 กำลังมา', pdi: '🔍 กำลังตรวจสภาพ', demo: '🚙 รถทดลองขับ' }
+
+const RV = /^(?:รถ)?\s*(.{1,24}?)\s*(?:เทียบ|สู้|ชน|แข่ง|เหนือกว่า|ดีกว่า|ต่างจาก|เจอ)\s*(?:กับ)?\s*คู่แข่ง(?!.*(?:ไปซื้อ|กี่คน))|^คู่แข่ง(?:ของ)?\s*(?:รถ)?\s*(.{1,24}?)\s*(?:มี|คือ|เป็น)?\s*(?:รุ่น)?\s*(?:อะไร|ไหน|ใคร)?(?:บ้าง)?$/
 
 export function carAsk(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '').replace(/\s*(?:ครับ|ค่ะ|คะ|คับ)$/, '').trim()
@@ -15,7 +19,35 @@ export function carAsk(q) {
   if (/(?:ใคร|ลูกค้า|กี่คน|กี่คิว|มีคน).{0,8}(?:รอ|ต่อ)คิวรถ|(?:รอ|จอง)คิวรถ.{0,10}(?:ใคร|กี่คน|กี่คิว|บ้าง)/.test(s) && !/ล้าง|ซ่อม|ทดลอง|ศูนย์|ชาร์จ/.test(s)) return { kind: 'waitcar' }
   if (/^(?:รถ)?รุ่นไหน.{0,6}(?:ควร|น่า|ต้อง)(?:ดัน|เร่ง|รีบ|โปรโมต|โปรโมท|เชียร์)(?:ขาย)?|^(?:ควร|ต้อง)(?:ดัน|เร่ง)ขาย(?:รถ)?(?:รุ่น)?ไหน/.test(s)) return { kind: 'pushcar' }
   if (/^แบต(?:เตอรี่)?(?:รถ|ev|รถไฟฟ้า)?.{0,6}(?:คันไหน|ใคร).{0,10}(?:เสื่อม|ต่ำ|เช็ก|เช็ค|ตรวจ|แย่|ดู)|(?:รถ)?คันไหน.{0,4}แบต.{0,8}(?:เสื่อม|ต่ำ|แย่)/i.test(s)) return { kind: 'battery' }
+  const rv = RV.exec(s), car = (rv?.[1] || rv?.[2] || '').trim()
+  if (car && /[a-z0-9]/i.test(car)) return { kind: 'rival', car }
+  if (/^(?:ใคร|เซลส์(?:คน)?ไหน|คนไหน)\s*ขาย\s*(?:ฟิล์ม|ของแต่ง|อุปกรณ์(?:เสริม|ตกแต่ง)?|กล้อง|พรม)\S*\s*(?:ได้)?\s*(?:เยอะ|มาก|ดี|เก่ง)?(?:ที่)?สุด/.test(s)) return { kind: 'acctop', item: (/ฟิล์ม|กล้อง|พรม/.exec(s) || [''])[0], prev: /เดือน(?:ที่แล้ว|ก่อน)/.test(s) }
   return null
+}
+
+/** (v1.0.3323) รุ่นของเราเทียบคู่แข่งใกล้เคียงจากแคตตาล็อก — บอกทั้งข้อที่เหนือกว่าและข้อที่เขาดีกว่า */
+export function rivalText(car, vehicles = []) {
+  const name = findModels(car, vehicles.filter(isOurs))[0]
+  if (!name) return `🥊 ไม่พบรุ่น "${car}" ในรถที่ร้านขาย`
+  const mine = vehicles.filter(v => isOurs(v) && String(v.model).trim() === name && Number(v.price) > 0).sort((a, b) => a.price - b.price)[0], l = rivalsOf(mine, vehicles, { max: 3 })
+  if (!l.length) return `🥊 ${vName(mine)} ยังไม่มีคู่แข่งราคาใกล้กันในแคตตาล็อก`
+  return [`🥊 ${vName(mine)} เทียบคู่แข่งราคาใกล้กัน`, ...l.map(v => { const c = compareCars(mine, v); return `\n• ${vName(v)} ราคา ฿${Number(v.price).toLocaleString('en-US')}\n${c.ahead.length ? `✅ เรา${c.ahead.slice(0, 3).join(' · ')}` : 'เรายังไม่มีข้อที่เหนือกว่าชัดเจน'}${c.behind.length ? `\n⚠️ เขา${c.behind.slice(0, 3).join(' · ')}` : ''}` }), '\nℹ️ จากแคตตาล็อกในระบบ ราคาและโปรคู่แข่งเปลี่ยนได้ เช็กก่อนบอกลูกค้า'].join('\n')
+}
+
+/** ใครขายของแต่งได้มากสุดในเดือน (ใบขายที่ไม่ถูกยกเลิก) */
+export function accTopText(sales, ym, label, item = '') {
+  const by = new Map()
+  for (const x of live(sales)) {
+    if (x.cancelled || (ymdBangkok(x.createdAt) || '').slice(0, 7) !== ym) continue
+    for (const i of x.items || []) {
+      if (item && !String(i.name || '').includes(item)) continue
+      const k = x.soldBy || 'ไม่ระบุคนขาย', r = by.get(k) || by.set(k, { k, n: 0, sum: 0 }).get(k), qty = Number(i.qty) || 1
+      r.n += qty; r.sum += qty * (Number(i.price) || 0)
+    }
+  }
+  const l = [...by.values()].sort((a, b) => b.sum - a.sum || b.n - a.n), what = item || 'ของแต่ง'
+  if (!l.length) return `🛍 ${label}ยังไม่มีใบขาย${what}จากหน้าร้านของแต่ง`
+  return [`🛍 ขาย${what}${label}`, ...l.slice(0, 8).map((r, i) => `${i + 1}. ${r.k} ${r.n} ชิ้น · ฿${r.sum.toLocaleString('en-US')}`), 'ℹ️ นับจากหน้าร้านของแต่ง ไม่รวมของแถมในใบจอง'].join('\n')
 }
 
 export function carVinText(cars, vin) {

@@ -7,7 +7,7 @@ import { keepOpt } from '../../utils/keepOpt.js'
 import { timeAgo } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, setDocData, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
 import { escHtml } from '../../utils/escape.js'
@@ -40,10 +40,28 @@ export default async function KnowledgeBasePage(container) {
   let loading = true
   let asked = [], faqAll = false // (v1.0.2916)
   const boss = isManagerRole()
+  // (v1.0.3323) ยอดอ่านกับ 👍 เก็บแยกรายคน (บทความแก้ได้เฉพาะผู้จัดการ เดิมพนักงานกด 👍 แล้วบันทึกไม่สำเร็จ)
+  const uid = getState('user')?.uid || '', reads = new Map()
+  const readKey = (id, u) => id + '_' + u
+  async function markRead(a, patch) {
+    if (!uid) return
+    const k = readKey(a.id, uid), old = reads.get(k) || { articleId: a.id, userId: uid, views: 0, helpful: false }
+    const next = { ...old, ...patch(old) }
+    await setDocData('kb_reads', k, next)
+    a.views += (next.views || 0) - (old.views || 0); a.helpful += Number(!!next.helpful) - Number(!!old.helpful)
+    reads.set(k, next)
+  }
 
   async function loadData() {
     loading = true
     try { articles = (await listDocs('kb_articles', [], 'views', 'desc', 500)).filter(a => !a.deleted) } catch (e) { articles = [] }
+    reads.clear()
+    try { for (const r of await listDocs('kb_reads', [], 'articleId', 'asc', 5000)) reads.set(readKey(r.articleId, r.userId), r) } catch (e) {}
+    for (const a of articles) {
+      const mine = [...reads.values()].filter(r => r.articleId === a.id)
+      a.views = (Number(a.views) || 0) + mine.reduce((s, r) => s + (Number(r.views) || 0), 0)
+      a.helpful = (Number(a.helpful) || 0) + mine.filter(r => r.helpful).length
+    }
     if (boss) try { asked = parseLineUnknown((await listDocs('system_integrations', [], 'name', 'asc', 200)).find(i => i.id === 'line_unknown_questions')) } catch (e) { asked = [] } // เห็นเฉพาะเจ้าของโปรแกรม
     loading = false
     if (container.__routerGen === myGen) renderPage()
@@ -93,7 +111,7 @@ export default async function KnowledgeBasePage(container) {
             <div class="page-subtitle">คลังความรู้ภายใน — ค้นหาคำตอบได้เอง</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-kb-btn">+ เขียนบทความ</button>
+            <button class="btn btn-primary mgr-only" id="add-kb-btn">+ เขียนบทความ</button>
           </div>
         </div>
         </section>
@@ -128,7 +146,7 @@ export default async function KnowledgeBasePage(container) {
                 <span>✍️ ${escHtml(a.author)} · อัปเดต ${timeAgo(a.updated)}</span>
                 <span>👁 ${a.views} · 👍 ${a.helpful}</span>
               </div>
-              <div style="display:flex;gap:6px;margin-top:8px">
+              <div class="mgr-only" style="display:flex;gap:6px;margin-top:8px">
                 <button class="btn btn-xs btn-secondary kb-edit-btn" data-id="${escHtml(a.id)}">✏️ แก้ไข</button>
                 <button class="btn btn-xs btn-danger kb-del-btn" data-id="${escHtml(a.id)}">🗑 ลบ</button>
               </div>
@@ -154,8 +172,8 @@ export default async function KnowledgeBasePage(container) {
     container.querySelectorAll('.kb-card').forEach(c => c.addEventListener('click', async () => {
       const a = articles.find(x => x.id === c.dataset.id)
       if (!a) return
-      a.views++
-      try { await updateDocData('kb_articles', a.id, { views: a.views }) } catch (e) {}
+      try { await markRead(a, r => ({ views: (r.views || 0) + 1 })) } catch (e) {}
+      const liked = !!reads.get(readKey(a.id, uid))?.helpful
       openModal({
         title: escHtml(a.title),
         size: 'md',
@@ -165,12 +183,13 @@ export default async function KnowledgeBasePage(container) {
             ✍️ ${escHtml(a.author)} · 👁 ${a.views} ครั้ง · 👍 ${a.helpful} คนบอกว่ามีประโยชน์
           </div>
         </div>`,
-        confirmText: '👍 มีประโยชน์',
+        confirmText: liked ? '👍 คุณกดไว้แล้ว' : '👍 มีประโยชน์',
         async onConfirm() {
+          if (liked) return
           try {
-            await updateDocData('kb_articles', a.id, { helpful: a.helpful + 1 })
-            showToast('👍 ขอบคุณสำหรับ feedback!', 'success')
-            await loadData()
+            await markRead(a, () => ({ helpful: true }))
+            showToast('👍 ขอบคุณที่บอก', 'success')
+            renderPage()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
         }
       })

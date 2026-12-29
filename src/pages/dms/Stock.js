@@ -405,8 +405,8 @@ export default async function StockPage(container) {
             <button class="btn btn-primary btn-sm" id="v-reserve" ${v.status !== 'available' ? 'disabled' : ''}>📝 จอง</button>
             <button class="btn btn-secondary btn-sm" id="v-status">🔄 เปลี่ยนสถานะ</button>
             <button class="btn btn-ghost btn-sm" id="v-qr">🔗 QR Code</button>
-            <button class="btn btn-ghost btn-sm" id="v-jobcard-btn">🔧 เปิด Job Card</button>
-            <button class="btn btn-ghost btn-sm" id="v-warranty-btn">🛡 แจ้งเคลมประกัน</button>
+            <button class="btn btn-ghost btn-sm service-only" id="v-jobcard-btn">🔧 เปิด Job Card</button>
+            <button class="btn btn-ghost btn-sm service-only" id="v-warranty-btn">🛡 แจ้งเคลมประกัน</button>
           </div>
           <div id="v-booking-panel"><div class="skeleton" style="height:34px;border-radius:10px"></div></div>
           <div id="v-pdi-panel"><div class="skeleton" style="height:34px;border-radius:10px"></div></div>

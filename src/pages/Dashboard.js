@@ -157,7 +157,7 @@ export default async function DashboardPage(container) {
         </div>
         <div class="page-actions">
           ${hasModuleAccess(myRole, getModuleForPath('/crm/my-day')?.key, user?.extraGrants) ? `<button class="btn btn-warning btn-sm" data-nav="/crm/my-day">☀️ งานของฉันวันนี้</button>` : ''}
-          <button class="btn btn-secondary btn-sm" data-nav="/analytics">📊 วิเคราะห์</button>
+          ${hasModuleAccess(myRole, getModuleForPath('/analytics')?.key, user?.extraGrants) ? '<button class="btn btn-secondary btn-sm" data-nav="/analytics">📊 วิเคราะห์</button>' : ''}
         </div>
       </div>
 
@@ -432,7 +432,7 @@ export default async function DashboardPage(container) {
             <div style="display:flex;gap:4px">
               <button class="btn btn-sm btn-primary" id="trend-6">6 เดือน</button>
               <button class="btn btn-sm btn-secondary" id="trend-12">12 เดือน</button>
-              <button class="btn btn-secondary btn-sm" data-nav="/analytics">ดูการวิเคราะห์ →</button>
+              ${hasModuleAccess(myRole, getModuleForPath('/analytics')?.key, user?.extraGrants) ? '<button class="btn btn-secondary btn-sm" data-nav="/analytics">ดูการวิเคราะห์ →</button>' : ''}
             </div>
           </div>
           <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:12px">แท่ง: 🟢 ส่งมอบ · 🟡 ดำเนินการ · 🔴 ถอนจอง — เส้นเรืองแสง = มูลค่า · เส้นประม่วง = พยากรณ์ 3 เดือนข้างหน้า (คลิกแท่งเพื่อเลือกเดือน)</div>
@@ -1655,8 +1655,8 @@ export default async function DashboardPage(container) {
               return `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--surface-2);font-size:0.72rem;line-height:1.5">📈 จังหวะตอนนี้ สิ้นเดือนน่าจะได้ราว <b style="color:var(--${proj >= goal ? 'success' : 'warning'})">${proj} คัน</b>${proj >= goal ? ' — ทันเป้า' : ` — ต้องเร่งอีกวันละ ${((goal - now) / Math.max(1, dim - dayNow + 1)).toFixed(1)} คัน`}${pace?.method === 'history' ? `<div style="color:var(--text-muted);font-size:0.66rem">${escHtml(paceNote(pace))}</div>` : ''}</div>`
             })()}
           </div>
-          <div style="text-align:center;margin-top:10px"><button class="btn btn-xs btn-ghost" data-nav="/hr/targets">ตั้งเป้าเอง →</button></div>`
-          : `<div style="font-size:0.78rem;color:var(--text-muted);padding:14px 0;text-align:center">ไม่มีเป้าหมายเดือนนี้<br><button class="btn btn-sm btn-secondary" data-nav="/hr/targets" style="margin-top:8px">ตั้งเป้าหมาย →</button></div>`
+          <div style="text-align:center;margin-top:10px"><button class="btn btn-xs btn-ghost mgr-only" data-nav="/hr/targets">ตั้งเป้าเอง →</button></div>`
+          : `<div style="font-size:0.78rem;color:var(--text-muted);padding:14px 0;text-align:center">ไม่มีเป้าหมายเดือนนี้<br><button class="btn btn-sm btn-secondary mgr-only" data-nav="/hr/targets" style="margin-top:8px">ตั้งเป้าหมาย →</button></div>`
         return
       }
       el.innerHTML = entries.slice(0, 5).map(t => {

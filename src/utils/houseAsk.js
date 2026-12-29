@@ -9,7 +9,7 @@ const baht = n => `฿${Math.round(Number(n) || 0).toLocaleString('en-US')}`, al
 
 export function houseAsk(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '').replace(/\s*(?:ครับ|ค่ะ|คะ|คับ)$/, '').trim()
-  if (s.length < 4 || s.length > 50 || /ยังไง$|วิธี|เปิดหน้า/.test(s) && !/เป็นยังไง$/.test(s)) return null
+  if (s.length < 4 || s.length > 50 || /ยังไง$|วิธี|เปิดหน้า/.test(s) && !/เป็นยังไง$|คู่แข่ง/.test(s)) return null
   if (/^งบ(?:ประมาณ)?(?:ค่าใช้จ่าย|ของร้าน|ร้าน|ปีนี้)*\s*(?:ยัง)?(?:เหลือ|ใช้ไป|เกิน)|ใช้(?:เงิน)?เกินงบ/.test(s)) return { kind: 'budget' }
   if (/อะไหล่.{0,14}(?:มูลค่า|รวมกี่บาท)|มูลค่า.{0,8}อะไหล่/.test(s)) return { kind: 'partsvalue' }
   if (/(?:พาร์ท|พาร์ต)เนอร์.{0,10}(?:ส่ง|พา|แนะนำ).{0,10}(?:เยอะ|มาก)/.test(s)) return { kind: 'partnertop' }

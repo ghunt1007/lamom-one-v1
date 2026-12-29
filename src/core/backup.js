@@ -54,7 +54,7 @@ export const ALL_COLLECTIONS = [
   'gamification_challenges', 'gamification_events', 'gamification_rewards', 'gov_bids', 'gov_docs',
   'greeting_sends', 'holidays', 'homologations', 'installment_plans', 'lease_rents', 'insurance_claims',
   'insurance_policies', 'insurance_proposals', 'insurance_rate_cards', 'insurance_renewals',
-  'invoices', 'job_cards', 'kb_articles', 'keys', 'landing_pages', 'lead_gen_campaigns',
+  'invoices', 'job_cards', 'kb_articles', 'kb_reads', 'keys', 'landing_pages', 'lead_gen_campaigns',
   'leasing_contracts', 'leave_requests', 'legal_references', 'licenses', 'line_oa_auto_replies',
   'line_oa_broadcasts', 'loaner_cars', 'loaner_loans', 'maintenance_equipment', 'maintenance_schedules',
   'marketing_budgets', 'marketing_campaigns', 'marketing_events', 'marketing_reviews', 'master_data',
