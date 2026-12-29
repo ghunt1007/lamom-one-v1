@@ -429,7 +429,9 @@ const CORE_COLLECTIONS = ['bookings', 'customers', 'job_cards', 'vehicles', 'quo
   // ยอดเงินที่ต้องรวมให้ครบ
   'expense_claims', 'petty_cash', 'cash_flow', 'deposits', 'refund_requests',
   // (v1.0.3341) ใช้คิดภาษีทั้งปี วันลาคงเหลือ เงินเดือน เจ้าหนี้ ตัดที่ 200-500 ใบล่าสุดแล้วยอดปลายปีจะขาดเงียบ ๆ
-  'withholding_tax_certs', 'leave_requests', 'payroll_records', 'overtime_records', 'staff_loans', 'expense_approvals', 'purchase_orders', 'parts_orders', 'vehicle_orders', 'price_negotiations', 'supplier_pos']
+  'withholding_tax_certs', 'leave_requests', 'payroll_records', 'overtime_records', 'staff_loans', 'expense_approvals', 'purchase_orders', 'parts_orders', 'vehicle_orders', 'price_negotiations', 'supplier_pos',
+  // (v1.0.3369) นัด ร้องเรียน เคลม ใบตรวจรถ ความพอใจ หน้าต่าง ๆ ดึง 100-500 ใบล่าสุดแล้วรวมยอด พอสะสมหลายเดือนยอดจะขาดเงียบ ๆ
+  'appointments', 'service_appointments', 'test_drive_records', 'complaints', 'csat', 'pdi', 'warranty_claims', 'invoices', 'accessories', 'walk_ins', 'team_targets']
 function effectiveLimit(colName, maxDocs) {
   return CORE_COLLECTIONS.includes(colName) && maxDocs > 50 ? Math.max(maxDocs, 3000) : maxDocs
 }
