@@ -124,7 +124,7 @@ export default async function MonthlyClosePage(container) {
   function yearHtml() {
     if (!month.endsWith('-12')) return ''
     if (!year) loadYear()
-    const l = yearEndChecks({ ...year, year: +month.slice(0, 4), today: todayBangkok(), sales: raw.missing.includes('ใบจอง') ? null : raw.sales, floor, bank }), ok = l.filter(c => c.ok).length
+    const l = yearEndChecks({ ...year, year: +month.slice(0, 4), today: todayBangkok(), sales: raw.missing.includes('ใบจอง') ? null : raw.sales, policies: raw.missing.includes('ค่าคอมประกัน') ? null : raw.policies, floor, bank }), ok = l.filter(c => c.ok).length
     return l.length ? `<div class="card" style="padding:14px 16px"><b>🎆 ปิดปี ${+month.slice(0, 4) + 543} ทำแล้ว ${ok}/${l.length}</b>${l.map(checkRow).join('')}</div>` : ''
   }
   const checkRow = c => `<a href="${c.link}" style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.85rem;color:inherit;text-decoration:none"><span>${c.ok ? '✅' : '⬜'}</span><span style="min-width:0">${escHtml(c.label)}<br><span style="font-size:0.72rem;color:var(--text-muted)">${escHtml(c.detail)}</span></span></a>`

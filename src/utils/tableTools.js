@@ -190,8 +190,11 @@ export function enhanceTable(table) {
   // วาง toolbar เหนือตาราง (รองรับทั้งใน .table-wrap และ table เดี่ยว) — ตารางไม่กี่แถว (เช่น รายได้ 3 เซลส์)
   // เห็นครบอยู่แล้ว ช่องค้นหา/ปุ่มกรองเป็นแค่สิ่งรกตา จึงไม่ใส่ (หัวคอลัมน์ยังกดเรียงได้เหมือนเดิม)
   const host = table.parentElement
-  if (host && bodyRows.length >= TOOLBAR_MIN_ROWS) host.insertBefore(toolbar, table)
+  if (host && bodyRows.length >= TOOLBAR_MIN_ROWS && !isReadTable(ths[0]?.textContent, bodyRows.length)) host.insertBefore(toolbar, table)
 }
+
+// (v1.0.3392) ตาราง 12 เดือน และตารางเทียบ (แถว = ตัวชี้วัด) อ่านทั้งตารางอยู่แล้ว ไม่มีอะไรให้ค้น
+export const isReadTable = (head, rows) => rows <= 20 && /^(?:เดือน|ตัวชี้วัด|รายการเทียบ)$/.test(String(head || '').replace(/[^\u0E00-\u0E7F]/g, ''))
 
 export const SHORT_CELL_MAX = 18
 export function isShortCellText(t) {

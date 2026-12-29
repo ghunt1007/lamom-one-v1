@@ -725,3 +725,5 @@ html:not([data-mode="light"]) :is(.ch-chip.on, .field-chip.chip-selected, .tt-bt
 .owe-row { display: flex; gap: 10px; align-items: center; width: 100%; padding: 10px 0; background: none; border: 0; border-top: 1px solid var(--border); color: inherit; font: inherit; font-size: 0.86rem; text-align: left; cursor: pointer; min-height: 48px }
 .owe-row:first-of-type { border-top: 0 }
 .owe-row small { font-weight: 400 }
+/* (v1.0.3392) ตาราง 12 เดือน: ชื่อรุ่นอยู่กับที่ตอนเลื่อนข้าง */
+#bm-trend .bm-stick { position: sticky; left: 0; z-index: 1; background: var(--surface); }

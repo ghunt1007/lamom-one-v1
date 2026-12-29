@@ -167,11 +167,11 @@ export default async function SalesByModelPage(container) {
         <!-- Trend table -->
         <div class="card" style="overflow:hidden;margin-bottom:14px">
           <div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:0.8rem;font-weight:700;color:var(--text-muted)">📈 Trend รายเดือน (คัน)</div>
-          <div style="overflow-x:auto">
-            <table style="width:100%;border-collapse:collapse;min-width:700px">
+          <div style="overflow-x:auto" id="bm-trend">
+            <table style="width:100%;border-collapse:collapse;min-width:760px">
               <thead>
                 <tr style="border-bottom:1px solid var(--border);font-size:0.72rem;color:var(--text-muted)">
-                  <th style="padding:8px 14px;text-align:left">รุ่น</th>
+                  <th class="bm-stick" style="padding:8px 14px;text-align:left;min-width:120px">รุ่น</th>
                   ${MONTH_LABELS.map((m, i) => `<th style="padding:6px 8px;text-align:right;${i===periodIdx?'color:var(--primary);font-weight:800':''}">${m}</th>`).join('')}
                   <th style="padding:8px 12px;text-align:right">YTD</th>
                   <th style="padding:8px 12px;text-align:right">กำไร</th>
@@ -181,7 +181,7 @@ export default async function SalesByModelPage(container) {
                 ${MODELS.map(m => {
                   const ytd = modelYtd(m)
                   return `<tr style="border-bottom:1px solid var(--border);cursor:pointer" class="model-row" data-model="${escAttr(m.model)}">
-                    <td style="padding:8px 14px;font-size:0.82rem">
+                    <td class="bm-stick" style="padding:8px 14px;font-size:0.82rem">
                       <span style="color:color-mix(in srgb, ${m.color} 62%, var(--text))">${m.icon}</span> ${escHtml(m.model)}
                       <div style="font-size:0.67rem;color:var(--text-muted)">${escHtml(m.type)}</div>
                     </td>
@@ -219,6 +219,9 @@ export default async function SalesByModelPage(container) {
       </div>
     `
 
+    // จอเล็กเปิดมาเห็นเดือนที่เลือกเลย ไม่ต้องเลื่อนหาจาก ม.ค.
+    const tr = container.querySelector('#bm-trend'), mth = tr?.querySelectorAll('thead th')[periodIdx + 1]
+    if (mth && tr.scrollWidth > tr.clientWidth) tr.scrollLeft = mth.offsetLeft - 130
     container.querySelectorAll('.period-btn').forEach(b => b.addEventListener('click', () => { periodIdx = +b.dataset.i; renderPage() }))
     container.querySelectorAll('.sort-btn').forEach(b => b.addEventListener('click', () => { sortBy = b.dataset.s; renderPage() }))
     container.querySelectorAll('[data-model]').forEach(el => el.addEventListener('click', () => {

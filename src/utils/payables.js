@@ -2,6 +2,7 @@
 // ข้อมูลบิลอยู่ในใบสั่งซื้อเอง: billNo billDate billAmount billVat(yes/no) dueDate paidDate · ไฟล์ล้วน ห้าม import ฐานข้อมูล
 import { ymdBangkok } from './format.js'
 import { vendorKey } from './vendorBook.js'
+import { creditPlan } from './vendorCredit.js'
 
 const n = v => Number(v) || 0
 const day = v => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : ''
@@ -32,12 +33,13 @@ export function billIssues(po, bill, orders = []) {
 
 /** บิลที่ยังไม่จ่าย เรียงตามวันครบกำหนด · noBill = รับของแล้วแต่ยังไม่ลงบิล */
 export function payables(orders = [], today) {
+  const cut = creditPlan(orders) // (v1.0.3392) ใบลดหนี้ที่ยังไม่ได้ใช้ หักออกจากยอดที่ต้องจ่าย
   const rows = live(orders).filter(p => hasBill(p) && !p.paidDate && p.status !== 'cancelled').map(p => {
     const due = day(p.dueDate) || day(p.billDate) || ymdBangkok(p.requestDate) || today
-    return { id: p.id, po: p, who: p.supplier || 'ผู้ขาย', no: p.billNo || '', amt: n(p.billAmount), due, days: Math.round((Date.parse(due) - Date.parse(today)) / 864e5) }
+    return { id: p.id, po: p, who: p.supplier || 'ผู้ขาย', no: p.billNo || '', amt: Math.round((n(p.billAmount) - (cut.of.get(p.id)?.sum || 0)) * 100) / 100, cut: cut.of.get(p.id)?.sum || 0, due, days: Math.round((Date.parse(due) - Date.parse(today)) / 864e5) }
   }).sort((a, b) => a.due.localeCompare(b.due) || b.amt - a.amt)
   const add = l => l.reduce((a, r) => a + r.amt, 0), late = rows.filter(r => r.days < 0), soon = rows.filter(r => r.days >= 0 && r.days <= 7)
-  return { rows, sum: add(rows), late, lateSum: add(late), soon, soonSum: add(soon), noBill: live(orders).filter(p => p.status === 'received' && p.cat !== 'vehicle' && !hasBill(p) && !p.paidDate) }
+  return { rows, sum: add(rows), late, credit: cut.wait, lateSum: add(late), soon, soonSum: add(soon), noBill: live(orders).filter(p => p.status === 'received' && p.cat !== 'vehicle' && !hasBill(p) && !p.paidDate) }
 }
 
 export const dueText = days => days < 0 ? `เลยกำหนด ${-days} วัน` : days === 0 ? 'ครบกำหนดวันนี้' : `อีก ${days} วันครบกำหนด`

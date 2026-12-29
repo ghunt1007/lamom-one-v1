@@ -4,13 +4,14 @@ import { lastCount, idleParts } from './partsPlan.js'
 import { openDebts, debtRows } from './debtRows.js'
 import { splitFloorPlanDocs } from './floorPlan.js'
 import { staffGaps } from './staffGaps.js'
+import { taxDocsWaiting } from './commOwed.js'
 
 const n = v => Number(v) || 0
 const day = v => String(v || '').slice(0, 10)
 const baht = v => `฿${Math.round(v).toLocaleString('en-US')}`
 export const OLD_DEBT = 180
 
-export function yearEndChecks({ year, today, audits = null, parts = null, sales = null, debts = null, floor = null, bank = null, staff = null } = {}) {
+export function yearEndChecks({ year, today, audits = null, parts = null, sales = null, debts = null, floor = null, bank = null, staff = null, policies = null } = {}) {
   const out = [], live = l => (l || []).filter(x => x && !x.deleted), from = `${year}-12-01`, end = `${year}-12-31`
   const add = (key, label, link, ok, detail) => out.push({ key, label, link, ok, detail })
   // นับช้าได้ถึงกลาง ม.ค. แล้วไล่กลับไปวันสิ้นปี
@@ -39,6 +40,13 @@ export function yearEndChecks({ year, today, audits = null, parts = null, sales 
   if (bank) {
     const l = live(bank).map(t => day(t.date)).filter(d => d.startsWith(String(year))).sort().at(-1)
     if (l || today > end) { const ok = !!l && l >= `${year}-12-30`; add('bank', 'นำเข้ารายการธนาคารถึงสิ้นปี', '/finance/bank-recon', ok, l ? `มีถึง ${l.split('-').reverse().slice(0, 2).join('/')}` : 'ยังไม่มีรายการของปีนี้') }
+  }
+  // (v1.0.3392) ภาษีที่ไฟแนนซ์และบริษัทประกันหักร้านไว้ทั้งปี ใช้ลดภาษีสิ้นปีได้เฉพาะยอดที่มีใบ 50 ทวิ
+  if (sales && policies) {
+    const mine = l => live(l).filter(r => n(r.commWht) > 0 && day(r.commPaidDate).startsWith(String(year)))
+    const all = [...mine(sales), ...mine(policies)].reduce((a, r) => a + n(r.commWht), 0)
+    const wait = taxDocsWaiting({ bookings: mine(sales), policies: mine(policies) })
+    if (all) add('credit', 'ใบ 50 ทวิ ที่ร้านถูกหักภาษีไว้', '/finance', !wait.length, `ถูกหักทั้งปี ${baht(all)}${wait.length ? ` ยังไม่ได้ใบ ${wait.length} ใบ ${baht(wait.reduce((a, w) => a + w.tax, 0))}` : ' ได้ใบครบ'}`)
   }
   if (staff) {
     const g = staffGaps(staff, true).counts['เลขบัตร'] || 0

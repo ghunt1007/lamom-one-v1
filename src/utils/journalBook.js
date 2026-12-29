@@ -10,6 +10,7 @@ import { opexEntries, consignIncome } from './opex.js'
 import { usedCash } from './usedCost.js'
 import { commIncome, brandCash, sameAsComm } from './partnerIncome.js'
 import { extractVat, carBuyer } from './taxFigures.js'
+import { paidNet } from './vendorCredit.js'
 import { hasBill } from './payables.js'
 import { normPayroll, netOf } from './payrollRecord.js'
 import { depreciationOf } from './bookValue.js'
@@ -102,7 +103,13 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
     const at = day(p.billDate || p.requestDate), acc = p.cat === 'parts' ? 'parts' : 'goods', who = `${p.supplier || ''} บิล ${p.billNo || '-'} ${p.title || ''}`, late = p.billVat !== 'no' && p.vatMonth && p.vatMonth !== at.slice(0, 7), amt = n(p.billAmount)
     doc('AP', at, who, [...(p.billVat === 'no' ? [[acc, amt]] : plusVat(acc, amt, late ? 'vatwait' : 'vatin')), ['ap', -amt]])
     if (late) { const v = extractVat(amt).vat; doc('JV', lastDay(p.vatMonth), `ใช้สิทธิ์ภาษีซื้อ ${who}`, [['vatin', v], ['vatwait', -v]]) }
-    if (p.paidDate) doc('PV', day(p.paidDate), `จ่าย ${who}`, [['ap', amt], ['bank', -amt]])
+    if (p.paidDate) doc('PV', day(p.paidDate), `จ่าย ${who}`, [['ap', paidNet(p)], ['bank', -paidNet(p)]])
+    // (v1.0.3392) ใบลดหนี้: ลดเจ้าหนี้วันที่ได้รับใบ · หักบิลหรือได้เงินคืนทีหลัง
+    for (const c of p.credits || []) if (n(c.amt) > 0) {
+      const v = extractVat(c.amt)
+      doc('CN', day(c.date), `ใบลดหนี้ ${c.no || '-'} ${p.supplier || ''}`, [['ap', c.amt], ...(c.vat ? [[acc, -v.amount], ['vatin', -v.vat]] : [[acc, -n(c.amt)]])])
+      if (c.backDate) doc('RV', day(c.backDate), `${p.supplier || 'ผู้ขาย'} โอนคืนตามใบลดหนี้ ${c.no || ''}`, [['bank', c.amt], ['ap', -n(c.amt)]])
+    }
   }
 
   // รายการที่กรอกเอง: ตัดใบที่ผูกกับบิลผู้ขาย และที่น่าจะซ้ำกับที่ระบบดึงมา

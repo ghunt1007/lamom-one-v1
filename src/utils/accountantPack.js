@@ -2,6 +2,7 @@
 // ใช้ตัวเลขชุดเดียวกับหน้าปิดงบ ภาษีมูลค่าเพิ่ม เงินเดือน และหัก ณ ที่จ่าย · ไฟล์ล้วน ห้าม import ฐานข้อมูล
 import { journalOf, journalSheets } from './journalBook.js'
 import { commIncome } from './partnerIncome.js'
+import { taxDocsWaiting } from './commOwed.js'
 import { profitOf, moneyRows } from './moneyBook.js'
 import { vatRows, vatChecks, vatYm } from './taxFigures.js'
 import { chainsByAcct } from './bankChain.js'
@@ -51,6 +52,8 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
   const row = (a, b = '', c = '') => ({ 'รายการ': a, 'บาท': b, 'หมายเหตุ': c })
   const comms = commIncome(raw.sales, raw.policies).filter(c => c.month === ym) // (v1.0.3370) ภาษีที่ถูกหักไว้ใช้ลดภาษีสิ้นปี
   if (comms.length) todo.push(`รับค่าคอมจากไฟแนนซ์หรือประกัน ${comms.length} ก้อน ให้ผู้ทำบัญชีตรวจว่าออกใบกำกับภาษีขายครบแล้ว`)
+  const noDoc = taxDocsWaiting({ bookings: raw.sales || [], policies: raw.policies || [] }).filter(d => inMonth(d.date))
+  if (noDoc.length) todo.push(`ถูกหักภาษี ณ ที่จ่ายไว้แต่ยังไม่ได้ใบ 50 ทวิ ${noDoc.length} ใบ`)
   const book = journalOf(raw, { ym, today, pos, assets, certs, vat: more?.cfg })
   const sheets = [
     { name: 'สรุปและที่ยังขาด', data: [

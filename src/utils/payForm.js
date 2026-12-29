@@ -9,6 +9,7 @@ import { formatCurrency, formatDate, todayBangkok } from './format.js'
 import { vendorRows, vendorKey } from './vendorBook.js'
 import { accLine, accWarnings, last4 } from './vendorPay.js'
 import { billIssues, dueFrom, hasBill } from './payables.js'
+import { creditPlan } from './vendorCredit.js'
 import { addYm, filedVatMonths, vatMonthBad, vatMonthFor, vatStamp } from './vatMonth.js'
 import { monFull } from './monthShort.js'
 import { okToSpend } from './moneyGuard.js'
@@ -51,17 +52,19 @@ async function payTo(po, orders) {
 }
 
 /** ลงว่าจ่ายบิลแล้ว พร้อมรายการกระแสเงินสด · ใช้ทั้งปุ่มจ่ายและตอนจับคู่กับเงินออกในธนาคาร */
-export async function markPaid(po, { date, cash = po.cat !== 'vehicle', acc = '', extra = {} }) {
-  const desc = `${po.supplier} บิล ${po.billNo} ${po.title}`.trim(), amount = Number(po.billAmount)
-  const cashId = cash ? await createDoc('cash_flow', { type: 'expense', cat: po.cat === 'parts' ? 'parts_purch' : 'other_exp', date, desc, amount, poId: po.id, companyId: myEffectiveCompanyId() }) : ''
-  try { await updateDocData(po._col || 'purchase_orders', po.id, { paidDate: date, paidBy: myName(), paidCashId: cashId || '', paidAcc: acc, ...extra }) } catch (e) { if (cashId) await softDelete('cash_flow', cashId).catch(() => {}); throw e }
+export async function markPaid(po, { date, cash = po.cat !== 'vehicle', acc = '', extra = {}, orders = [po] }) {
+  // (v1.0.3392) หักใบลดหนี้ที่ค้างของผู้ขายรายนี้ แล้วจดไว้ในใบที่จ่ายว่าใช้ใบไหนไป
+  const less = creditPlan(orders).of.get(po.id), desc = `${po.supplier} บิล ${po.billNo} ${po.title}`.trim(), amount = Math.round((Number(po.billAmount) - (less?.sum || 0)) * 100) / 100
+  const cashId = cash && amount > 0 ? await createDoc('cash_flow', { type: 'expense', cat: po.cat === 'parts' ? 'parts_purch' : 'other_exp', date, desc, amount, poId: po.id, companyId: myEffectiveCompanyId() }) : ''
+  try { await updateDocData(po._col || 'purchase_orders', po.id, { paidDate: date, paidBy: myName(), paidCashId: cashId || '', paidAcc: acc, ...(less ? { paidCut: less.sum, paidCredits: less.list.map(c => c.id) } : {}), ...extra }) } catch (e) { if (cashId) await softDelete('cash_flow', cashId).catch(() => {}); throw e }
 }
 
 export async function openPay(po, { orders = [], reload } = {}) {
+  const less = creditPlan(orders).of.get(po.id), net = Math.round((Number(po.billAmount) - (less?.sum || 0)) * 100) / 100
   const bad = billIssues(po, po, orders), parts = po.cat === 'parts', to = await payTo(po, orders)
   openModal({
     title: '💸 จ่ายบิลผู้ขาย', size: 'sm', confirmText: 'บันทึกว่าจ่ายแล้ว',
-    body: `<div style="font-size:0.88rem;overflow-wrap:anywhere"><b>${escHtml(po.supplier)}</b><br>บิล ${escHtml(po.billNo)} · ${escHtml(po.title)}<div style="font-size:1.5rem;font-weight:800;margin:8px 0">${formatCurrency(po.billAmount)}</div>
+    body: `<div style="font-size:0.88rem;overflow-wrap:anywhere"><b>${escHtml(po.supplier)}</b><br>บิล ${escHtml(po.billNo)} · ${escHtml(po.title)}<div style="font-size:1.5rem;font-weight:800;margin:8px 0">${formatCurrency(net)}</div>${less ? `<div style="margin:-4px 0 8px;color:var(--text-muted);font-size:0.82rem">ยอดบิล ${formatCurrency(po.billAmount)} หักใบลดหนี้ ${less.list.map(c => `${escHtml(c.no)} ${formatCurrency(c.amt)}`).join(' และ ')}</div>` : ''}
       ${bad.length ? `<div style="color:var(--warning);margin-bottom:10px">⚠️ ตรวจก่อนจ่าย${list(bad)}</div>` : '<div style="color:var(--success);margin-bottom:10px">✓ บิลตรงกับใบสั่งซื้อ และรับของแล้ว</div>'}
       ${accLine(to.v) ? `<div style="margin-bottom:10px">🏦 โอนเข้า <b>${escHtml(accLine(to.v))}</b></div>` : ''}
       ${to.note.length ? `<div style="color:var(--text-muted);margin-bottom:10px">ℹ️ ${to.note.map(escHtml).join(' · ')}</div>` : ''}
@@ -69,12 +72,12 @@ export async function openPay(po, { orders = [], reload } = {}) {
       <div class="input-group"><label class="input-label" for="pf-date">วันที่จ่าย</label><input class="input" type="date" id="pf-date" value="${todayBangkok()}" max="${todayBangkok()}"></div>
       ${po.cat === 'vehicle' ? '' : `<label style="display:flex;gap:8px;align-items:flex-start;font-size:0.85rem;margin-top:12px"><input type="checkbox" id="pf-cash" checked style="margin-top:3px"><span>ลงในกระแสเงินสดให้ด้วย<br><span style="font-size:0.75rem;color:var(--text-muted)">${parts ? 'เป็นค่าซื้ออะไหล่ ต้นทุนคิดตอนเบิกใช้' : 'นับเป็นค่าใช้จ่ายของเดือนที่จ่าย'} ถ้าเคยลงไว้ที่อื่นแล้วให้เอาติ๊กออก</span></span></label>`}`,
     async onConfirm() {
-      const date = document.getElementById('pf-date')?.value, cash = !!document.getElementById('pf-cash')?.checked, desc = `${po.supplier} บิล ${po.billNo} ${po.title}`.trim(), amount = Number(po.billAmount)
+      const date = document.getElementById('pf-date')?.value, cash = !!document.getElementById('pf-cash')?.checked, desc = `${po.supplier} บิล ${po.billNo} ${po.title}`.trim(), amount = net
       if (to.stop.length && !document.getElementById('pf-called')?.checked) { showToast('❗ โทรยืนยันเลขบัญชีกับผู้ขายก่อน แล้วติ๊กช่องยืนยัน', 'error'); return false }
       if (!date || date > todayBangkok()) { showToast('❗ ใส่วันที่จ่าย', 'error'); return false }
       if (cash && !await okToSpend({ id: '', col: 'cash_flow', date, who: '', text: desc, amt: amount, cat: '' })) return false
       try {
-        await markPaid(po, { date, cash, acc: last4(to.v?.payAccNo), extra: to.stop.length ? { paidAccOk: `${myName()} ยืนยันเลขบัญชีกับผู้ขายแล้ว` } : {} })
+        await markPaid(po, { date, cash, orders, acc: last4(to.v?.payAccNo), extra: to.stop.length ? { paidAccOk: `${myName()} ยืนยันเลขบัญชีกับผู้ขายแล้ว` } : {} })
         showToast('💸 บันทึกว่าจ่ายแล้ว', 'success'); await reload?.()
       } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
     },
@@ -85,7 +88,7 @@ export async function openPay(po, { orders = [], reload } = {}) {
 export async function undoPay(po, reload) {
   if (!await confirmDialog({ title: 'ยกเลิกการจ่าย', message: `บิล ${escHtml(po.billNo)} จ่ายวันที่ ${formatDate(po.paidDate)} จะกลับเป็นค้างจ่าย${po.paidCashId ? ' และเอารายการในกระแสเงินสดออก' : ''}`, confirmText: 'กลับเป็นค้างจ่าย' })) return
   try {
-    await updateDocData(po._col || 'purchase_orders', po.id, { paidDate: '', paidBy: '', paidCashId: '', paidAcc: '', paidAccOk: '' })
+    await updateDocData(po._col || 'purchase_orders', po.id, { paidDate: '', paidBy: '', paidCashId: '', paidAcc: '', paidAccOk: '', paidCut: 0, paidCredits: [] })
     if (po.paidCashId) await softDelete('cash_flow', po.paidCashId)
     showToast('กลับเป็นค้างจ่ายแล้ว', 'success'); await reload?.()
   } catch { showToast('บันทึกไม่สำเร็จ', 'error'); await reload?.() }

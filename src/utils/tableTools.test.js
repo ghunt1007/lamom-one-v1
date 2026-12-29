@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isShortCellText } from './tableTools.js'
+import { isShortCellText, isReadTable } from './tableTools.js'
 
 describe('isShortCellText', () => {
   it('treats dates, money and names as short', () => {
@@ -22,5 +22,11 @@ describe('wide table tag (replaces slow table:has(th:nth-child(N)) CSS)', () => 
     expect(wideColsTag(12)).toBe('12')
     expect(wideColsTag(13)).toBe('13')
     expect(wideColsTag(65)).toBe('13')
+  })
+})
+
+describe('isReadTable', () => {
+  it('ตารางเดือนและตารางเทียบไม่ต้องมีช่องค้นหา', () => {
+    expect([isReadTable('เดือน', 12), isReadTable('ตัวชี้วัด ⇅', 10), isReadTable('เดือน', 60), isReadTable('ลูกค้า', 12), isReadTable('รายการ', 9)]).toEqual([true, true, false, false, false])
   })
 })

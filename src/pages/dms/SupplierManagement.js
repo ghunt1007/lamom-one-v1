@@ -49,12 +49,13 @@ export default async function SupplierPage(container) {
       const { rows: l, bad } = readStatement($('#vs-t').value)
       if (!l.length) return showToast('ยังไม่พบเลขบิลกับยอดเงินในรายการ', 'warning')
       const s = checkStatement(l, v.orders)
-      $('#vs-r').innerHTML = `<div style="font-weight:700;margin-bottom:8px">จ่ายได้เลย ${formatCurrency(s.pay)} จากที่เรียกเก็บ ${formatCurrency(l.reduce((a, r) => a + r.amt, 0))}</div>`
+      $('#vs-r').innerHTML = `<div style="font-weight:700;margin-bottom:8px">จ่ายได้เลย ${formatCurrency(s.pay)} จากที่เรียกเก็บ ${formatCurrency(l.reduce((a, r) => a + r.amt, 0))}${s.cut ? `<div style="font-size:0.8rem;font-weight:400;color:var(--text-muted)">หักใบลดหนี้ที่ยังไม่ได้ใช้ ${formatCurrency(s.cut)} ให้แล้ว</div>` : ''}</div>`
         + list('จ่ายไปแล้ว อย่าจ่ายซ้ำ', 'danger', s.paid, r => `${escHtml(r.no)} จ่ายเมื่อ ${formatDate(r.po.paidDate)}`)
         + list('ซ้ำกันในใบวางบิล', 'danger', s.twice, r => escHtml(r.no))
         + list('ยอดไม่ตรงกับที่ลงไว้', 'warning', s.diff, r => `${escHtml(r.no)} ในระบบ ${formatCurrency(r.po.billAmount)}`)
         + list('ยังไม่มีในระบบ', 'warning', s.unknown, r => `${escHtml(r.no)}${r.guess ? ` ยอดเท่ากับใบสั่ง "${escHtml(r.guess.title || '')}" ที่ยังไม่ลงบิล` : ''}`)
         + list('ตรงกัน จ่ายได้', 'success', s.ok, r => escHtml(r.no))
+        + list('ใบลดหนี้ที่ลงไว้แล้ว', 'success', s.credit, r => escHtml(r.no))
         + list('เราค้างจ่ายแต่ไม่อยู่ในใบนี้', 'info', s.ours, r => escHtml(r.billNo || r.title || ''))
         + (bad.length ? `<div style="font-size:0.8rem;color:var(--text-muted)">อ่านไม่ออก ${bad.length} บรรทัด: ${escHtml(bad.slice(0, 3).join(' / '))}</div>` : '')
     }

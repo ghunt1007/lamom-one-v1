@@ -33,6 +33,8 @@ export function vatRows(sales = [], pos = []) {
     if (!date || p.deleted || (billed ? p.status === 'cancelled' || p.billVat === 'no' : p.status !== 'received') || p.cat === 'vehicle' || !(Number(amt) > 0)) continue
     // (v1.0.3364) ym = งวดที่ใช้สิทธิ์ ใบกำกับที่มาช้าอาจเป็นคนละเดือนกับวันที่ในใบ
     inp.push({ id: billed && p.billNo ? p.billNo : 'PO-' + p.id, date, ...(billed && p.vatMonth && p.vatMonth !== date.slice(0, 7) ? { ym: p.vatMonth } : {}), who: p.supplier || 'ผู้จัดหา', ...extractVat(amt), category: PO_CAT[p.cat] || 'อื่นๆ' })
+    // (v1.0.3392) ใบลดหนี้จากผู้ขาย ลดภาษีซื้อในเดือนที่ได้รับใบ
+    for (const c of p.credits || []) if (billed && c.vat && day(c.date) && Number(c.amt) > 0) { const v = extractVat(c.amt); inp.push({ id: c.no || p.billNo, date: day(c.date), who: p.supplier || 'ผู้จัดหา', ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'number' ? -x : x])), category: 'ใบลดหนี้' }) }
   }
   return { out, inp }
 }

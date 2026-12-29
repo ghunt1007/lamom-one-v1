@@ -4194,7 +4194,7 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.3334) บิลผู้ขายที่เลยกำหนดหรือครบใน 3 วัน
   let billLine = ''
   try {
-    const cols = ['supplier', 'status', 'billNo', 'billAmount', 'billDate', 'dueDate', 'paidDate', 'requestDate', 'cat', 'deleted']
+    const cols = ['supplier', 'status', 'billNo', 'billAmount', 'billDate', 'dueDate', 'paidDate', 'requestDate', 'cat', 'deleted', 'credits', 'paidCredits']
     const [po, parts] = await Promise.all([runQuery(env, accessToken, 'purchase_orders', null, null, 2000, cols), runQuery(env, accessToken, 'parts_orders', null, null, 2000, [...cols, 'createdDate', 'total', 'poNo']).catch(() => [])])
     billLine = billsMorningLine([...po, ...partsBills(parts)], today)
   } catch {}

@@ -116,7 +116,7 @@ export default async function QuotationComparePage(container) {
             <table style="width:100%;border-collapse:collapse;min-width:${120 + chosen.length * 150}px">
               <thead>
                 <tr style="border-bottom:2px solid var(--border)">
-                  <th style="padding:10px 14px;text-align:left;font-size:0.73rem;color:var(--text-muted)">รายการ</th>
+                  <th style="padding:10px 14px;text-align:left;font-size:0.73rem;color:var(--text-muted)">รายการเทียบ</th>
                   ${chosen.map(v => `<th style="padding:10px;text-align:center;font-size:0.84rem;font-weight:700">${escHtml(vehicleLabel(v))}</th>`).join('')}
                 </tr>
               </thead>
