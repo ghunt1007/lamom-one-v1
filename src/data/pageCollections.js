@@ -1424,6 +1424,7 @@ export const PAGE_COLLECTIONS = {
   "cashier_payments",
   "cashier_pending_bills",
   "cashier_shift_closes",
+  "compliance_events",
   "custom_orders",
   "debt_settlements",
   "debts",

@@ -7,6 +7,8 @@ import { closeSideJob } from '../../utils/sideJobs.js'
 import { myEffectiveCompanyId } from '../../core/companyScope.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
+import { navigate } from '../../core/router.js'
+import { isFinanceRole } from '../../utils/managerRole.js'
 import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
@@ -216,9 +218,10 @@ export default async function ServicePackagePage(container) {
         const right = rightFromPackage(p, { customer, plate, phone: g('ps-phone'), companyId: myEffectiveCompanyId() }, todayBangkok())
         if (right && !plate && !g('ps-phone')) { showToast('❗ ใส่ทะเบียนรถหรือเบอร์โทร ครั้งหน้าจะได้รู้ว่าเหลือกี่ครั้ง', 'error'); return false }
         try {
-          await closeSideJob({ createDoc, updateDocData }, 'pack', { id: p.id, customer, plate, phone: g('ps-phone') }, { soldCount: (Number(p.soldCount) || 0) + 1, lastSoldAt: todayBangkok() }, { amount: p.price, desc: p.name, companyId: myEffectiveCompanyId() })
+          const jobId = await closeSideJob({ createDoc, updateDocData }, 'pack', { id: p.id, customer, plate, phone: g('ps-phone') }, { soldCount: (Number(p.soldCount) || 0) + 1, lastSoldAt: todayBangkok() }, { amount: p.price, desc: p.name, companyId: myEffectiveCompanyId() })
           const kept = right ? await createDoc('service_rights', right).then(() => true, () => false) : true
           kept ? showToast(right ? `✅ ขายแล้ว ลูกค้ามีสิทธิ์ ${right.total} ครั้ง รอรับเงินที่จุดรับเงิน` : '✅ ขายแล้ว รอรับเงินที่จุดรับเงิน', 'success') : showToast('ขายแล้ว แต่บันทึกจำนวนครั้งไม่สำเร็จ กดเพิ่มสิทธิ์ที่แท็บสิทธิ์ของลูกค้า', 'warning')
+          if (jobId && kept && isFinanceRole()) { navigate('/finance/cashier?pay=job:' + jobId); return }
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }

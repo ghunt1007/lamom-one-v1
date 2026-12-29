@@ -6,7 +6,7 @@ import { taxCash } from './taxPaid.js'
 import { plateCash, refundCash } from './customerBack.js'
 import { carCash, cancelledCash } from './carCash.js'
 import { isCarMoney, deskCat, likelyDoubles, moneyRows } from './moneyBook.js'
-import { opexEntries, consignIncome } from './opex.js'
+import { opexEntries, consignIncome, spreadOf } from './opex.js'
 import { usedCash } from './usedCost.js'
 import { commIncome, brandCash, sameAsComm } from './partnerIncome.js'
 import { extractVat, carBuyer } from './taxFigures.js'
@@ -21,7 +21,7 @@ const day = v => ymdBangkok(v) || ''
 const lastDay = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).toISOString().slice(0, 10)
 
 export const ACCOUNTS = {
-  cash: 'เงินสด', bank: 'เงินฝากธนาคาร', ar: 'ลูกหนี้ไฟแนนซ์', loan: 'เงินให้กู้ยืมพนักงาน', stock: 'สินค้าคงเหลือ รถยนต์', vatin: 'ภาษีซื้อ', vatwait: 'ภาษีซื้อรอใช้สิทธิ์', whtin: 'ภาษีเงินได้ถูกหัก ณ ที่จ่าย', accdep: 'ค่าเสื่อมราคาสะสม',
+  cash: 'เงินสด', bank: 'เงินฝากธนาคาร', ar: 'ลูกหนี้ไฟแนนซ์', loan: 'เงินให้กู้ยืมพนักงาน', prepay: 'ค่าใช้จ่ายจ่ายล่วงหน้า', stock: 'สินค้าคงเหลือ รถยนต์', vatin: 'ภาษีซื้อ', vatwait: 'ภาษีซื้อรอใช้สิทธิ์', whtin: 'ภาษีเงินได้ถูกหัก ณ ที่จ่าย', accdep: 'ค่าเสื่อมราคาสะสม',
   ap: 'เจ้าหนี้การค้า', apemp: 'ค่าใช้จ่ายค้างจ่ายพนักงาน', adv: 'เงินมัดจำและเงินรับล่วงหน้า', vatout: 'ภาษีขาย', whtout: 'ภาษีหัก ณ ที่จ่ายค้างนำส่ง', ssopay: 'ประกันสังคมและกองทุนค้างนำส่ง', paywage: 'เงินเดือนค้างจ่าย', brand: 'เงินรับจากค่ายรอจัดประเภท',
   car: 'รายได้ขายรถยนต์', usedcar: 'รายได้ขายรถมือสอง', service: 'รายได้บริการและอะไหล่', comm: 'รายได้ค่าคอมมิชชัน', other: 'รายได้อื่น',
   cogs: 'ต้นทุนขายรถยนต์', parts: 'ซื้ออะไหล่', goods: 'ค่าของใช้และบริการ', wage: 'เงินเดือนและค่าจ้าง', sso: 'ประกันสังคมและกองทุนส่วนนายจ้าง', interest: 'ดอกเบี้ยจ่าย', cit: 'ภาษีเงินได้นิติบุคคล', dep: 'ค่าเสื่อมราคา',
@@ -118,7 +118,13 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
   for (const m of manual) if (!skip.includes(m)) {
     const amt = n(m.amount), at = String(m.date).slice(0, 10)
     if (m.type === 'income') doc('RV', at, m.desc || 'รับเงิน', [['bank', amt], [m.cat === 'vehicle_sale' ? 'wait' : INC[m.cat] || 'other', -amt]])
-    else doc('PV', at, m.desc || 'จ่ายเงิน', [[/ดอกเบี้ย/.test(m.desc || '') ? 'interest' : MAN[m.cat] || 'misc', amt], ['bank', -amt]])
+    else doc('PV', at, m.desc || 'จ่ายเงิน', [[spreadOf(m) ? 'prepay' : /ดอกเบี้ย/.test(m.desc || '') ? 'interest' : MAN[m.cat] || 'misc', amt], ['bank', -amt]])
+  }
+
+  // (v1.0.3393) ทยอยตัดค่าใช้จ่ายจ่ายล่วงหน้าเข้าเดือนนี้
+  for (const m of raw.manual || []) if (m && !m.deleted && !m.poId && !twice.has(m.id)) {
+    const p = spreadOf(m)?.find(([x]) => x === ym)
+    if (p) doc('JV', lastDay(ym), `ตัดจ่ายล่วงหน้า ${m.desc || ''}`, [[MAN[m.cat] || 'misc', p[1]], ['prepay', -p[1]]])
   }
 
   const wages = (raw.payroll || []).filter(r => r && !r.deleted && r.status === 'paid').map(normPayroll), mine = wages.filter(r => r.month === ym), tot = f => r2(mine.reduce((a, r) => a + f(r), 0))
