@@ -21,6 +21,7 @@ describe('v1.0.3322 เห็นต้นทุนตามตำแหน่ง
     expect(roleSeesCost('sales', ['finance'])).toBe(true)
     expect(costRows([{ รุ่น: 'S07', ราคา: 1, ต้นทุน: 2, กำไร: 3 }])).toEqual([{ รุ่น: 'S07', ราคา: 1 }])
   })
+  it('v1.0.3327 กำไรขั้นต้น/Margin ก็ไม่ออกใน Excel', () => expect(costRows([{ ราคา: 1, กำไรขั้นต้น: 2, Margin: 3 }], false)).toEqual([{ ราคา: 1 }]))
   it('ส่งออกครบเมื่อเห็นต้นทุน', () => expect(costRows([{ ต้นทุน: 2 }], true)).toEqual([{ ต้นทุน: 2 }]))
 })
 describe('v1.0.3322 HR ประกาศแล้วต้องถึงคน', () => {
