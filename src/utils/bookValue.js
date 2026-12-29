@@ -1,16 +1,35 @@
-/** มูลค่าคงเหลือหลังหักค่าเสื่อม: sl = เท่ากันทุกปี · db = ตัด 2/อายุ ของมูลค่าที่เหลือทุกปี */
+const DAY = 864e5, ymd = v => String(v || '').slice(0, 10)
+
+/** มูลค่าคงเหลือหลังหักค่าเสื่อม: sl = เท่ากันทุกปี · db = ตัด 2/อายุ ของมูลค่าที่เหลือทุกปี ปีสุดท้ายตัดส่วนที่เหลือ
+ *  (v1.0.3350) เหลือ 1 บาทไว้จนกว่าจะขายหรือเลิกใช้ เพราะกฎหมายไม่ให้หักจนหมดมูลค่าต้นทุน · ขายแล้วหยุดคิดวันนั้น */
 export function bookValue(a, today) {
-  const cost = Number(a?.cost) || 0, life = Number(a?.usefulLife) || 0, from = Date.parse(String(a?.purchaseDate || '').slice(0, 10))
+  const cost = Number(a?.cost) || 0, life = Number(a?.usefulLife) || 0, from = Date.parse(ymd(a?.purchaseDate)), out = ymd(a?.disposeDate)
   if (!cost || !life || Number.isNaN(from)) return cost
-  const years = Math.max(0, (Date.parse(today) - from) / (365.25 * 864e5))
-  const v = a.depMethod === 'db' ? cost * Math.pow(1 - Math.min(2 / life, 1), Math.min(years, life)) : cost - Math.min(cost / life * years, cost)
-  return Math.round(Math.max(v, 0))
+  const years = Math.max(0, (Date.parse(out && out < today ? out : today) - from) / (365.25 * DAY)), last = Math.max(0, life - 1), db = y => cost * Math.pow(1 - Math.min(2 / life, 1), y)
+  const v = a.depMethod === 'db' ? (years <= last ? db(years) : db(last) * Math.max(0, life - years) / (life - last)) : cost - Math.min(cost / life * years, cost)
+  return Math.round(Math.max(v, Math.min(1, cost)))
 }
 
-/** (v1.0.3333) ค่าเสื่อมของเดือน ym ทีละชิ้น = มูลค่าต้นเดือน ลบ มูลค่าสิ้นเดือน (คิดตามวัน) · ชิ้นที่หมดอายุแล้วไม่ขึ้น */
+/** (v1.0.3333) ค่าเสื่อมของเดือน ym ทีละชิ้น = มูลค่าต้นเดือน ลบ มูลค่าสิ้นเดือน (คิดตามวัน) · ชิ้นที่ยังไม่ใส่อายุใช้งานไม่นับ */
 export function depreciationOf(assets = [], ym) {
   const next = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 1)).toISOString().slice(0, 10)
   return assets.filter(a => a && !a.deleted && Number(a.usefulLife) > 0)
-    .map(a => { const from = String(a.purchaseDate || '').slice(0, 10), left = bookValue(a, next); return { a, amt: from && from < next ? bookValue(a, from > ym + '-01' ? from : ym + '-01') - left : 0, left } })
+    .map(a => { const from = ymd(a.purchaseDate), left = bookValue(a, next); return { a, amt: from && from < next ? bookValue(a, from > ym + '-01' ? from : ym + '-01') - left : 0, left } })
     .filter(x => x.amt > 0)
 }
+
+/** พ.ร.ฎ. ฉบับที่ 145: อาคารไม่เกิน 5% ต่อปี คอมพิวเตอร์ 3 ปี อย่างอื่นไม่เกิน 20% · รถยนต์นั่งไม่เกิน 10 ที่นั่ง คิดจากทุนไม่เกิน 1 ล้านบาท */
+export const CAR_TAX_CAP = 1e6
+export const minLife = a => a?.cat === 'building' ? 20 : a?.cat === 'it' ? 3 : 5
+/** ส่วนของค่าเสื่อมที่หักภาษีไม่ได้เพราะทุนรถเกินเพดาน */
+export const overCap = (a, amt) => { const c = Number(a?.cost) || 0; return a?.cat === 'car' && c > CAR_TAX_CAP ? Math.round(amt * (1 - CAR_TAX_CAP / c) * 100) / 100 : 0 }
+export const taxNote = a => [
+  a?.cat === 'car' && Number(a.cost) > CAR_TAX_CAP && 'หักภาษีได้จากทุนไม่เกิน 1 ล้านบาท',
+  a?.cat === 'vehicle' && Number(a.cost) > CAR_TAX_CAP && 'ถ้าเป็นรถยนต์นั่งไม่เกิน 10 ที่นั่ง ให้เปลี่ยนประเภท เพราะหักภาษีได้จากทุนไม่เกิน 1 ล้านบาท',
+  a?.cat === 'car' && a.depMethod === 'db' && 'รถยนต์นั่งใช้วิธีปีแรกมากกว่าทางภาษีไม่ได้',
+  Number(a?.usefulLife) > 0 && Number(a.usefulLife) < minLife(a) && `อายุสั้นกว่าที่หักภาษีได้ (อย่างน้อย ${minLife(a)} ปี)`,
+].filter(Boolean).join(' · ')
+
+export const isGone = a => !!ymd(a?.disposeDate)
+/** กำไร (ขาดทุนติดลบ) จากการขายหรือเลิกใช้ = เงินที่ได้ ลบ มูลค่าคงเหลือวันนั้น */
+export const disposeGain = a => (Number(a?.disposePrice) || 0) - bookValue(a, ymd(a?.disposeDate))

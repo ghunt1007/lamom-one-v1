@@ -15,6 +15,6 @@ describe('ทะเบียนกลาง', () => {
     const a = { cost: 10000, usefulLife: 5, purchaseDate: '2024-12-29' }
     expect(Math.abs(bookValue(a, '2026-12-29') - 6000)).toBeLessThan(10)
     expect(Math.abs(bookValue({ ...a, depMethod: 'db' }, '2026-12-29') - 3600)).toBeLessThan(10)
-    expect(bookValue(a, '2040-01-01')).toBe(0); expect(bookValue(a, '2024-01-01')).toBe(10000)
+    expect(bookValue(a, '2040-01-01')).toBe(1); expect(bookValue(a, '2024-01-01')).toBe(10000)
   })
 })

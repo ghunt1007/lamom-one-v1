@@ -12,7 +12,7 @@ const QUICK_LINKS = [
   { icon:'🎪', label:'งานอีเวนต์', sub:'งานอีเวนต์และมอเตอร์โชว์', path:'/marketing/events', color:'warning' },
   { icon:'📊', label:'ที่มาและความคุ้มค่า', sub:'ช่องทางไหนขายได้จริง', path:'/marketing/lead-sources', color:'success' },
   { icon:'📅', label:'ปฏิทินโพสต์', sub:'จะลงอะไร วันไหน', path:'/marketing/content', color:'primary' },
-  { icon:'🎪', label:'โปรโมชัน', sub:'โปรโมชันและส่วนลด', path:'/marketing/promotions', color:'warning' },
+  { icon:'🎪', label:'โปรโมชัน', sub:'โปรโมชันและส่วนลด', path:'/crm/programs', color:'warning' },
   { icon:'⭐', label:'รีวิว', sub:'คะแนนจากลูกค้า', path:'/marketing/reviews', color:'success' },
   { icon:'💚', label:'LINE OA', sub:'ผู้ติดตามและข้อความ', path:'/marketing/line-oa', color:'success' },
   { icon:'🚗', label:'QR ประจำรุ่นรถ', sub:'ป้ายสแกนที่รถโชว์', path:'/marketing/digital-showroom', color:'primary' },

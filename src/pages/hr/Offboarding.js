@@ -59,10 +59,10 @@ export default async function OffboardingPage(container) {
   let held = null
   async function clearHtml(o) {
     const f = companyScopeFilters(), blind = [], get = (c, by, name) => listLive(c, f, by, 'desc', 2000).catch(() => { blind.push(name); return [] })
-    held ||= Promise.all([get('keys', 'slot', 'กุญแจ'), get('staff_loans', 'date', 'เงินกู้'), get('expense_claims', 'date', 'ใบเบิก'), get('petty_cash', 'time', 'เงินสดย่อย'), listAllDocs('customers', f, 'createdAt', 'desc', 500).catch(() => { blind.push('ลูกค้า'); return [] })]).then(d => ({ d, blind }))
-    const { d: [keys, loans, claims, petty, people], blind: cant } = await held
+    held ||= Promise.all([get('keys', 'slot', 'กุญแจ'), get('staff_loans', 'date', 'เงินกู้'), get('expense_claims', 'date', 'ใบเบิก'), get('petty_cash', 'time', 'เงินสดย่อย'), get('assets', 'purchaseDate', 'ทรัพย์สินร้าน'), listAllDocs('customers', f, 'createdAt', 'desc', 500).catch(() => { blind.push('ลูกค้า'); return [] })]).then(d => ({ d, blind }))
+    const { d: [keys, loans, claims, petty, assets, people], blind: cant } = await held
     const others = pay.staff.map(s => ({ name: `${s.firstName || ''} ${s.lastName || ''}`.trim(), nickname: s.nickname })), me = others.find(s => s.name === String(o.name || '').trim())
-    const cust = matchSeller(sellersWithCustomers(people), o.name, me?.nickname || ''), list = exitClear({ name: o.name, nickname: me?.nickname, others }, { keys, loans, claims, petty, customers: cust?.n || 0 })
+    const cust = matchSeller(sellersWithCustomers(people), o.name, me?.nickname || ''), list = exitClear({ name: o.name, nickname: me?.nickname, others }, { keys, loans, claims, petty, assets, customers: cust?.n || 0 })
     return `<b style="font-size:0.85rem">${list.length ? `📌 ยังค้างกับคนนี้ ${list.length} เรื่อง` : '✅ ไม่พบของค้างในระบบ'}</b>${list.map(x => `<${x.path ? `a href="${x.path}"` : 'div'} style="display:flex;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-size:0.82rem;color:inherit;text-decoration:none;overflow-wrap:anywhere"><span>${x.icon}</span><span style="min-width:0">${esc(x.text)}</span></${x.path ? 'a' : 'div'}>`).join('')}${cant.length ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:6px">บัญชีนี้เปิดดูไม่ได้: ${esc(cant.join(', '))}</div>` : ''}`
   }
 

@@ -863,10 +863,6 @@ export const PAGE_COLLECTIONS = {
   "vehicle_models",
   "vehicles"
  ],
- "/marketing/promotions": [
-  "notifications",
-  "promotions"
- ],
  "/finance/po": [
   "purchase_orders",
   "staff",
@@ -983,7 +979,8 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "customers",
   "monthly_campaign_goals",
-  "promotions"
+  "promotions",
+  "sales_programs"
  ],
  "/finance/vat": [
   "job_cards",
@@ -1331,6 +1328,7 @@ export const PAGE_COLLECTIONS = {
   "stock"
  ],
  "/hr/offboarding": [
+  "assets",
   "customers",
   "expense_claims",
   "keys",
@@ -1580,9 +1578,6 @@ export const PAGE_COLLECTIONS = {
   "bank_partner_info",
   "bookings",
   "finance_applications"
- ],
- "/finance/rate-sheets": [
-  "finance_rate_sheets"
  ],
  "/dms/reserve-lock": [
   "bookings",

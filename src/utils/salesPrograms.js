@@ -236,11 +236,11 @@ export function fromLegacyRateSheet(s) {
   let dateTo = ymdRe.test(str(s.dateTo)) ? s.dateTo : ''
   const mi = THAI_MONTH_INDEX[str(s.month)]
   if (!dateFrom && mi && s.year) { [dateFrom, dateTo] = monthBounds(`${s.year}-${pad2(mi)}`) }
-  return { ...normalizeProgram({ type: 'finance', title: s.campaign || 'แคมเปญไฟแนนซ์', brand: s.brand, models: s.model, dateFrom, dateTo, conditions: s.conditions, financeCo: s.bank, financeCommission: s.financeCommission, subsidy: s.subsidy, amount: 0, status: s.status === 'pending' ? 'draft' : 'active' }), id: 'rs:' + s.id, legacy: '/finance/rate-sheets' }
+  return { ...normalizeProgram({ type: 'finance', title: s.campaign || 'แคมเปญไฟแนนซ์', brand: s.brand, models: s.model, dateFrom, dateTo, conditions: s.conditions, financeCo: s.bank, financeCommission: s.financeCommission, subsidy: s.subsidy, amount: 0, status: s.status === 'pending' ? 'draft' : 'active' }), id: 'rs:' + s.id, legacy: { col: 'finance_rate_sheets', id: s.id, image: s.imageUrl || '' } }
 }
 // โปรโมชั่นเดิม (/marketing/promotions) = แคมเปญแบรนด์
 export function fromLegacyPromotion(p) {
-  return { ...normalizeProgram({ type: p.type === 'finance' ? 'finance' : 'brand', title: p.title || p.name || 'โปรโมชั่น', brand: p.brand, models: p.model, dateFrom: p.startDate, dateTo: p.endDate, conditions: p.conditions || p.description, amount: p.value, financeCo: p.type === 'finance' ? (p.financeCo || 'ไม่ระบุ') : '', status: p.status === 'ended' ? 'active' : 'active' }), id: 'pr:' + p.id, legacy: '/marketing/promotions' }
+  return { ...normalizeProgram({ type: p.type === 'finance' ? 'finance' : 'brand', title: p.title || p.name || 'โปรโมชั่น', brand: p.brand, models: p.model, dateFrom: p.startDate, dateTo: p.endDate, conditions: p.conditions || p.note || p.description, amount: p.value, financeCo: p.type === 'finance' ? (p.financeCo || 'ไม่ระบุ') : '', status: p.status === 'ended' ? 'active' : 'active' }), id: 'pr:' + p.id, legacy: { col: 'promotions', id: p.id, image: '' } }
 }
 
 // ── สรุปให้ LAMI (ข้อความสั้น) ──

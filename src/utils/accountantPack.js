@@ -5,7 +5,7 @@ import { vatRows, vatChecks } from './taxFigures.js'
 import { buildWhtFiling } from './whtFiling.js'
 import { spendItems, doublesIn, missingRegular } from './moneyReview.js'
 import { monFull } from './monthShort.js'
-import { depreciationOf } from './bookValue.js'
+import { depreciationOf, overCap, taxNote, isGone, disposeGain, bookValue } from './bookValue.js'
 import { stockSheets, stockTodo } from './stockAsOf.js'
 import { balanceSheet } from './openBalances.js'
 
@@ -19,6 +19,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
   const inMonth = d => String(d || '').startsWith(ym), p = profitOf(raw, ym), mine = items.filter(i => i && !i.deleted && i.period === ym)
   const extra = mine.reduce((a, i) => a + n(i.amount), 0), net = p.net == null ? null : p.net + extra
   const dep = depreciationOf(assets, ym), depSum = dep.reduce((a, x) => a + x.amt, 0)
+  const gone = assets.filter(a => a && !a.deleted && isGone(a) && inMonth(a.disposeDate))
   const vr = vatRows((raw.sales || []).filter(s => s.delivered), pos), vat = l => l.filter(r => inMonth(r.date)).sort((a, b) => a.date.localeCompare(b.date))
   const vatSheet = (l, who) => withTotal(vat(l).map((r, i) => ({ 'ลำดับ': i + 1, 'วันที่': dmy(r.date), 'อ้างอิง': r.id, [who]: r.who, 'รายการ': r.category, 'มูลค่าก่อนภาษี': r.amount, 'ภาษีมูลค่าเพิ่ม': r.vat })), who, ['มูลค่าก่อนภาษี', 'ภาษีมูลค่าเพิ่ม'])
   const out = vatSheet(vr.out, 'ชื่อผู้ซื้อ'), inp = vatSheet(vr.inp, 'ชื่อผู้ขาย')
@@ -53,7 +54,8 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
     { name: 'ภาษีขาย', data: out }, { name: 'ภาษีซื้อ', data: inp },
     { name: 'เงินเดือน', data: withTotal(paid.map(r => ({ 'ชื่อ': r.staffName || '', 'เงินเดือน': n(r.base), 'โอที': n(r.ot), 'คอม โบนัส เบี้ย': r.commission != null ? n(r.commission) + n(r.bonus) : n(r.allowance), 'หักวันลา': n(r.deductions), 'ภาษีหักไว้': n(r.commission != null ? r.tax : r.deduction), 'ประกันสังคมพนักงาน': n(r.sso ?? r.ssf), 'กองทุนสงเคราะห์พนักงาน': n(r.ewf) })), 'ชื่อ', ['เงินเดือน', 'โอที', 'คอม โบนัส เบี้ย', 'หักวันลา', 'ภาษีหักไว้', 'ประกันสังคมพนักงาน', 'กองทุนสงเคราะห์พนักงาน']) },
     { name: 'ภ.ง.ด.3', data: wht.pnd3 }, { name: 'ภ.ง.ด.53', data: wht.pnd53 },
-    { name: 'ค่าเสื่อม', data: withTotal(dep.map(({ a, amt, left }) => ({ 'สินทรัพย์': a.name || '', 'วันที่ซื้อ': dmy(a.purchaseDate), 'อายุใช้งาน (ปี)': n(a.usefulLife), 'ราคาทุน': n(a.cost), 'ค่าเสื่อมเดือนนี้': amt, 'มูลค่าคงเหลือสิ้นเดือน': left, 'หมายเหตุ': a.cat === 'vehicle' && n(a.cost) > 1e6 ? 'รถยนต์นั่งหักทางภาษีได้จากทุนไม่เกิน 1 ล้านบาท ให้นักบัญชีตรวจ' : '' })), 'สินทรัพย์', ['ราคาทุน', 'ค่าเสื่อมเดือนนี้', 'มูลค่าคงเหลือสิ้นเดือน']) },
+    { name: 'ค่าเสื่อม', data: withTotal(dep.map(({ a, amt, left }) => ({ 'สินทรัพย์': a.name || '', 'วันที่ซื้อ': dmy(a.purchaseDate), 'อายุใช้งาน (ปี)': n(a.usefulLife), 'ราคาทุน': n(a.cost), 'ค่าเสื่อมเดือนนี้': amt, 'มูลค่าคงเหลือสิ้นเดือน': left, 'ส่วนที่หักภาษีไม่ได้': overCap(a, amt) || '', 'หมายเหตุ': taxNote(a) })), 'สินทรัพย์', ['ราคาทุน', 'ค่าเสื่อมเดือนนี้', 'มูลค่าคงเหลือสิ้นเดือน', 'ส่วนที่หักภาษีไม่ได้']) },
+    { name: 'ขายหรือเลิกใช้สินทรัพย์', data: withTotal(gone.map(a => ({ 'สินทรัพย์': a.name || '', 'วันที่': dmy(a.disposeDate), 'ทำอะไร': { sold: 'ขาย', scrap: 'ทิ้งหรือทำลาย', lost: 'สูญหาย' }[a.disposeHow] || '', 'ราคาทุน': n(a.cost), 'มูลค่าคงเหลือวันนั้น': bookValue(a, a.disposeDate), 'ขายได้': n(a.disposePrice), 'กำไรขาดทุน': disposeGain(a), 'หมายเหตุ': a.disposeNote || '' })), 'สินทรัพย์', ['ราคาทุน', 'มูลค่าคงเหลือวันนั้น', 'ขายได้', 'กำไรขาดทุน']) },
     { name: 'ไม่มีใบเสร็จ', data: noReceipt.map(c => ({ 'วันที่': dmy(c.date), 'จาก': c.from, 'ผู้เบิก': c.who || '', 'รายการ': c.desc || '', 'บาท': n(c.amount) })) },
     { name: 'ธนาคารยังไม่จับคู่', data: open.map(t => ({ 'วันที่': dmy(t.date), 'รายการ': t.desc || '', 'บาท': n(t.amount) })) },
     { name: 'ยอดค้างสิ้นงวด', data: left ? balanceSheet(left) : [] },

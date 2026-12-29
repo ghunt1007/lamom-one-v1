@@ -116,6 +116,7 @@ export default async function SalesProgramsPage(container) {
     if (alive() && loaded) render()
   })
 
+  const find = id => [...programs, ...legacy].find(x => x.id === id)
   const all = () => [...programs, ...legacy].filter(p => canSeeType(p.type, isManager))
 
   // ใบจองจริง (ตามสิทธิ์การมองเห็น) — ใช้คำนวณรางวัล/มาร์จิ้น/ค่าบริหารที่ได้จริงในเดือนนี้
@@ -256,7 +257,6 @@ export default async function SalesProgramsPage(container) {
     const t = PROGRAM_TYPES[p.type]
     const carTxt = [p.brand, p.models?.length ? p.models.join(', ') : (p.brand ? 'ทุกรุ่น' : 'ทุกยี่ห้อทุกรุ่น')].filter(Boolean).join(' ')
     const rates = p.type === 'finance' && p.rates?.length ? `<div class="sp-rates">${p.rates.map(r => `<span>ดาวน์ ${r.down}% · ${r.months} งวด · <b>${r.rate}%</b></span>`).join('')}</div>` : ''
-    const mine = !p.legacy
     return `<div class="sp-card t-${p.type}${liveState(p, today) === 'ended' ? ' is-ended' : ''}">
       <div class="sp-card-top"><span class="sp-type">${t.icon} ${t.short}</span>${stateBadge(p)}</div>
       <div class="sp-title">${escHtml(p.title)}</div>
@@ -264,11 +264,10 @@ export default async function SalesProgramsPage(container) {
       ${valueLine(p) ? `<div class="sp-val">${valueLine(p)}</div>` : ''}
       ${rates}
       ${p.conditions ? `<div class="sp-cond">${escHtml(p.conditions)}</div>` : ''}
-      ${preview ? '' : `<div class="sp-acts">${mine
-        ? `<button class="btn btn-ghost btn-sm" data-edit="${escHtml(p.id)}">✏️ แก้</button>
-           <button class="btn btn-ghost btn-sm" data-copy="${escHtml(p.id)}" title="คัดลอกไปเดือนถัดไป">📄 ใช้ต่อเดือนหน้า</button>
-           <button class="btn btn-ghost btn-sm sp-del" data-del="${escHtml(p.id)}" aria-label="ลบ">🗑</button>`
-        : `<button class="btn btn-ghost btn-sm" data-nav="${escHtml(p.legacy)}">จากหน้าเดิม ↗</button>`}</div>`}
+      ${preview ? '' : `<div class="sp-acts"><button class="btn btn-ghost btn-sm" data-edit="${escHtml(p.id)}">✏️ แก้</button>
+        <button class="btn btn-ghost btn-sm" data-copy="${escHtml(p.id)}" title="คัดลอกไปเดือนถัดไป">📄 ใช้ต่อเดือนหน้า</button>
+        ${/^https:/.test(p.legacy?.image || '') ? `<a class="btn btn-ghost btn-sm" href="${escHtml(p.legacy.image)}" target="_blank" rel="noopener">🖼 ดูรูป</a>` : ''}
+        <button class="btn btn-ghost btn-sm sp-del" data-del="${escHtml(p.id)}" aria-label="ลบ">🗑</button></div>`}
     </div>`
   }
 
@@ -337,18 +336,19 @@ export default async function SalesProgramsPage(container) {
     const add = e.target.closest('[data-add]')
     if (add) return openForm(null, add.dataset.add)
     const ed = e.target.closest('[data-edit]')
-    if (ed) { const p = programs.find(x => x.id === ed.dataset.edit); if (p) openForm(p) ; return }
+    if (ed) { const p = find(ed.dataset.edit); if (p) openForm(p) ; return }
     const cp = e.target.closest('[data-copy]')
     if (cp) {
-      const p = programs.find(x => x.id === cp.dataset.copy); if (!p) return
+      const p = find(cp.dataset.copy); if (!p) return
       const next = copyToNextMonth(p)
-      return openForm({ ...next, id: null }, '', `📄 ใช้ต่อเดือนหน้า — ${p.title}`)
+      return openForm({ ...next, id: null, legacy: null }, '', `📄 ใช้ต่อเดือนหน้า — ${p.title}`)
     }
     const del = e.target.closest('[data-del]')
     if (del) {
-      const p = programs.find(x => x.id === del.dataset.del); if (!p) return
+      const p = find(del.dataset.del); if (!p) return
       if (!(await confirmDialog({ title: 'ลบแคมเปญนี้?', message: `“${p.title}” จะหายจากรายการ`, confirmText: '🗑 ลบ', danger: true }))) return
-      try { await softDelete(COL, p.id); deletedToast(COL, p.id) } catch { showToast('ลบไม่สำเร็จ', 'error') }
+      const [col, id] = p.legacy ? [p.legacy.col, p.legacy.id] : [COL, p.id]
+      try { await softDelete(col, id); if (p.legacy) legacy = legacy.filter(x => x !== p); render(); deletedToast(col, id, () => { if (p.legacy) { legacy.push(p); render() } }) } catch { showToast('ลบไม่สำเร็จ', 'error') }
     }
   })
 
@@ -393,6 +393,8 @@ export default async function SalesProgramsPage(container) {
     const isEdit = !!p?.id
     const [mFrom, mTo] = monthBounds(month)
     const v = p ? { ...p } : normalizeProgram({ type: presetType || (visibleTypes.includes('brand') ? 'brand' : visibleTypes[0]), dateFrom: month === today.slice(0, 7) ? today : mFrom, dateTo: mTo, owner: '' })
+    // ยี่ห้อที่พิมพ์ตัวใหญ่เล็กต่างจากรายการ ต้องไม่หายไปเป็น "ทุกยี่ห้อ" ตอนแก้
+    const vBrand = brands.find(b => b.toLowerCase() === String(v.brand || '').toLowerCase()) || v.brand || ''
     if (!p && v.type === 'sales') v.owner = myName('')
     const fin = getFinanceCompanies()
     const staff = getSalesStaff()
@@ -404,7 +406,7 @@ export default async function SalesProgramsPage(container) {
       body: `<div class="sp-form">
         <div class="input-group sp-full"><label class="input-label">ประเภท</label><select class="input" id="f-type">${typeOpts}</select></div>
         <div class="input-group sp-full"><label class="input-label">ชื่อแคมเปญ *</label><input class="input" id="f-title" value="${escHtml(v.title || '')}" placeholder="เช่น ลดพิเศษปลายปี / ดอกเบี้ย 1.99%"></div>
-        <div class="input-group"><label class="input-label">ยี่ห้อ</label><select class="input" id="f-brand"><option value="">ทุกยี่ห้อ</option>${brands.map(b => `<option${b === v.brand ? ' selected' : ''}>${escHtml(b)}</option>`).join('')}</select></div>
+        <div class="input-group"><label class="input-label">ยี่ห้อ</label><select class="input" id="f-brand"><option value="">ทุกยี่ห้อ</option>${vBrand && !brands.includes(vBrand) ? `<option selected>${escHtml(vBrand)}</option>` : ''}${brands.map(b => `<option${b === vBrand ? ' selected' : ''}>${escHtml(b)}</option>`).join('')}</select></div>
         <div class="input-group"><label class="input-label">รุ่น (คั่นด้วย , · ว่าง = ทุกรุ่น)</label><input class="input" id="f-models" list="f-models-dl" value="${escHtml((v.models || []).join(', '))}"><datalist id="f-models-dl"></datalist></div>
         <div class="input-group"><label class="input-label">วันเริ่ม *</label><input class="input" type="date" id="f-from" value="${escHtml(v.dateFrom || '')}"></div>
         <div class="input-group"><label class="input-label">วันสิ้นสุด (ว่าง = ไม่มีกำหนด)</label><input class="input" type="date" id="f-to" value="${escHtml(v.dateTo || '')}"></div>
@@ -474,11 +476,13 @@ export default async function SalesProgramsPage(container) {
       if (err) { showToast('❗ ' + err, 'error'); return }
       const btn = q('#f-save'); btn.disabled = true
       try {
-        if (isEdit) await updateDocData(COL, p.id, data)
+        // (v1.0.3350) รายการจากหน้าเก่า: บันทึกเป็นแคมเปญปกติก่อน แล้วค่อยเอาใบเก่าออก
+        if (p?.legacy) { await createDoc(COL, { ...data, companyId: myEffectiveCompanyId() || null }); await softDelete(p.legacy.col, p.legacy.id).catch(() => {}); legacy = legacy.filter(x => x !== p) }
+        else if (isEdit) await updateDocData(COL, p.id, data)
         else await createDoc(COL, { ...data, companyId: myEffectiveCompanyId() || null })
         showToast('✅ บันทึกแล้ว', 'success')
         if (data.dateFrom && !overlapsMonth(data, month)) { month = data.dateFrom.slice(0, 7); render() }
-        close()
+        close(); if (p?.legacy) render()
         if (!isEdit) offerCloseOld(data)
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
     })

@@ -130,7 +130,7 @@ describe('misc', () => {
   })
   it('legacy rate sheet maps Thai month to dates', () => {
     const p = fromLegacyRateSheet({ id: 'x', bank: 'SCB', campaign: 'หน้าฝน', brand: 'DEEPAL', model: 'S07', year: 2026, month: 'กรกฎาคม', subsidy: 15000, status: 'confirmed' })
-    expect([p.dateFrom, p.dateTo, p.financeCo, p.legacy]).toEqual(['2026-07-01', '2026-07-31', 'SCB', '/finance/rate-sheets'])
+    expect([p.dateFrom, p.dateTo, p.financeCo, p.legacy.col]).toEqual(['2026-07-01', '2026-07-31', 'SCB', 'finance_rate_sheets'])
   })
 })
 

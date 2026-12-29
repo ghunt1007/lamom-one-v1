@@ -5,6 +5,7 @@
  * (marketing_campaigns, ดูจริงที่ /marketing/campaigns) ของเดือนที่เลือก พร้อมตั้งเป้าหมาย/เงื่อนไขเดือนนั้นได้
  * — ไม่แก้/ไม่เขียนซ้ำข้อมูลของ 2 หน้าเดิม แค่ query มาแสดงรวมเป็นภาพรวมประจำเดือน
  */
+import { fromLegacyPromotion } from '../../utils/salesPrograms.js'
 import { addMonthsYmd } from '../../utils/nextService.js'
 import { loadCampaigns } from '../../utils/campaignLoad.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
@@ -56,14 +57,16 @@ export default async function MonthlyCampaignGoalsPage(container) {
       // index นี้เลย ทำให้ query ล้มเหลวเงียบๆ (ถูก catch ไว้) — สร้างได้จริงแต่โหลดกลับมาแสดงไม่ได้เลย ตรวจพบ
       // จากการทดสอบสร้างเป้าหมายจริงในเบราว์เซอร์แล้วเห็นว่าไม่ขึ้น ทั้งที่ toast แจ้งบันทึกสำเร็จ — แก้ตาม
       // แพทเทิร์นเดียวกับ TeamTargets.js: ดึงมาทั้งหมด (จำนวนน้อยมาก เดือนละ 1 เอกสาร) แล้วกรองเดือนฝั่ง JS
-      const [goals, promoDocs, campDocs, s] = await Promise.all([
+      const [goals, promoDocs, progs, campDocs, s] = await Promise.all([
         listDocs('monthly_campaign_goals', [], 'month', 'desc', 60),
         listDocs('promotions', [], 'startDate', 'desc', 200),
+        listDocs('sales_programs', [], 'dateFrom', 'desc', 500).catch(() => []),
         loadCampaigns(),
         getSoldData(),
       ])
       goal = goals.find(g => !g.deleted && g.month === selectedMonth) || null
-      promos = promoDocs.filter(p => !p.deleted && overlapsMonth(p.startDate, p.endDate, selectedMonth))
+      // (v1.0.3350) แคมเปญของแบรนด์อยู่หน้าแคมเปญและดอกเบี้ย เดิมอ่านแต่หน้าเก่า จึงขึ้นว่าไม่มี
+      promos = [...promoDocs.map(fromLegacyPromotion).map((p, i) => ({ ...p, deleted: promoDocs[i].deleted })), ...progs.filter(p => ['brand', 'finance'].includes(p.type) && p.status !== 'draft')].filter(p => !p.deleted && overlapsMonth(p.dateFrom, p.dateTo, selectedMonth))
       campaigns = campDocs.filter(c => !c.deleted && overlapsMonth(c.startDate, c.endDate, selectedMonth))
       sales = s
     } catch (e) { goal = null; promos = []; campaigns = []; sales = [] }
@@ -146,7 +149,7 @@ export default async function MonthlyCampaignGoalsPage(container) {
               ${promos.length ? promos.map(p => `
                 <div class="card" style="padding:10px 14px">
                   <div style="font-weight:600;font-size:0.82rem">${escHtml(p.title || '-')}</div>
-                  <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(p.brand || '')} ${escHtml(p.model || '')} · ${escHtml(p.startDate || '')} → ${escHtml(p.endDate || '')}</div>
+                  <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml([p.brand, p.models?.length ? p.models.join(', ') : 'ทุกรุ่น'].filter(Boolean).join(' '))} · ${formatDate(p.dateFrom)} ถึง ${p.dateTo ? formatDate(p.dateTo) : 'ไม่กำหนด'}</div>
                 </div>
               `).join('') : `<div class="empty-state" style="padding:20px"><div class="empty-title" style="font-size:0.82rem">ไม่มีแคมเปญจากมอเตอร์ในเดือนนี้</div></div>`}
             </div>
@@ -173,7 +176,7 @@ export default async function MonthlyCampaignGoalsPage(container) {
     document.getElementById('next-month-btn')?.addEventListener('click', () => { selectedMonth = shiftMonth(selectedMonth, 1); loadData() })
     document.getElementById('curr-month-btn')?.addEventListener('click', () => { selectedMonth = todayBangkok().slice(0, 7); loadData() })
     document.getElementById('set-goal-btn')?.addEventListener('click', openGoalForm)
-    document.getElementById('view-promos-btn')?.addEventListener('click', () => navigate('/marketing/promotions'))
+    document.getElementById('view-promos-btn')?.addEventListener('click', () => navigate('/crm/programs'))
     document.getElementById('view-campaigns-btn')?.addEventListener('click', () => navigate('/marketing/campaigns'))
   }
 
