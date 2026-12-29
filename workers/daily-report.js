@@ -1634,8 +1634,8 @@ async function handleLineWebhook(request, env, cors) {
           if (cmd.period === 'year' && isOwner && !seller) {
             const y = Number(todayBangkok().slice(0, 4)) - (cmd.prev ? 1 : 0)
             const docs = await runQuery(env, accessToken, 'sales_budgets', null, null, 50, ['year', 'units', 'deleted']).catch(() => [])
-            const tp = yearTargetProgress(docs.find(d => Number(d.year) === y && !d.deleted), { span: s.perMonth.length, delivered: s.delivered })
-            if (tp) goal = `\n🎯 เป้าปี ${y + 543}: ส่งมอบ ${tp.done}/${tp.total} คัน (${tp.pct}%)${tp.done >= tp.total ? ' — ถึงเป้าแล้ว 🎉' : cmd.prev ? ` — ขาด ${tp.left} คัน` : tp.ahead >= 0 ? ` — นำแผน ${tp.ahead} คัน` : ` — ตามหลังแผน ${-tp.ahead} คัน (แผนถึงเดือนนี้ ${tp.toDate})`}`
+            const tp = yearTargetProgress(docs.find(d => Number(d.year) === y && !d.deleted), { span: s.perMonth.length, delivered: s.delivered, today: cmd.prev ? '' : todayBangkok() })
+            if (tp) goal = `\n🎯 เป้าปี ${y + 543}: ส่งมอบ ${tp.done}/${tp.total} คัน (${tp.pct}%)${tp.done >= tp.total ? ' — ถึงเป้าแล้ว 🎉' : cmd.prev ? ` — ขาด ${tp.left} คัน` : tp.ahead >= 0 ? ` — นำแผน ${tp.ahead} คัน` : ` — ตามหลังแผน ${-tp.ahead} คัน (แผนถึงวันนี้ ${tp.toDate})`}`
           }
           reply = clipLine(periodBriefText(s, { scope: seller ? `👤 ${seller}` : isOwner ? 'ทั้งโชว์รูม' : 'ของคุณ', best: !!cmd.best, who: !seller && isWhoTop(cmd.q) }) + goal)
         } catch { reply = '⚠️ ดึงยอดไม่สำเร็จ ลองใหม่อีกครั้งครับ' }

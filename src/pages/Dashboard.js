@@ -1615,7 +1615,7 @@ export default async function DashboardPage(container) {
             <b style="color:var(--${tone});font-variant-numeric:tabular-nums">${tp.pct}%</b>
           </div>
           <div style="background:var(--surface-2);border-radius:3px;height:8px;overflow:hidden"><div style="width:${Math.min(100, tp.pct)}%;height:100%;background:var(--${tone})"></div></div>
-          <div style="font-size:0.66rem;color:var(--text-muted);margin-top:4px">${tp.done >= tp.total ? 'ถึงเป้าทั้งปีแล้ว 🎉' : tp.ahead >= 0 ? `นำแผน ${tp.ahead} คัน` : `ตามหลังแผน ${-tp.ahead} คัน`} · แผนถึง${TH_M[s.span - 1]} ${tp.toDate} คัน</div>
+          <div style="font-size:0.66rem;color:var(--text-muted);margin-top:4px">${tp.done >= tp.total ? 'ถึงเป้าทั้งปีแล้ว 🎉' : tp.ahead >= 0 ? `นำแผน ${tp.ahead} คัน` : `ตามหลังแผน ${-tp.ahead} คัน`} · แผนถึงวันนี้ ${tp.toDate} คัน</div>
         </div>`)
       } catch {}
     }

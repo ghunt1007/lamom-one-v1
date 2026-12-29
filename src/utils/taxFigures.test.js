@@ -1,0 +1,29 @@
+import { describe, it, expect } from 'vitest'
+import { vatRows, pp30Figures, pnd1Figures, whtFigures } from './taxFigures.js'
+import { vatAnswer } from './opsQuestions.js'
+
+const sales = [{ id: 'a', date: '2026-12-05', salePrice: 1070000, cost: 963000, delivered: true }, { id: 'b', date: '2026-12-06', salePrice: 1070000, delivered: false }]
+const pos = [{ id: 'p', requestDate: '2026-12-02', status: 'received', cat: 'parts', amount: 10700 }, { id: 'x', requestDate: '2026-12-02', status: 'received', cat: 'parts', amount: 10700, deleted: true },
+  { id: 'v', requestDate: '2026-12-02', status: 'received', cat: 'vehicle', amount: 963000 }]
+describe('v1.0.3326 ตัวเลขภาษีต่องวด', () => {
+  it('ภ.พ.30 = ภาษีขาย − ภาษีซื้อ ไม่นับใบที่ลบ ใบจองที่ยังไม่ส่งมอบ และตรงกับคำตอบ LAMI', () => {
+    const f = pp30Figures(vatRows(sales, pos), '2026-12')
+    expect(f).toMatchObject({ taxBase: 1000000, vatAmount: 6300, refundable: 0 })
+    expect(vatAnswer({ sales, pos, today: '2026-12-29' }).text).toContain('฿6,300')
+  })
+  it('ซื้อมากกว่าขาย = ขอคืน · ไม่มีข้อมูล = null', () => {
+    expect(pp30Figures(vatRows([], pos), '2026-12')).toMatchObject({ vatAmount: -700, refundable: 700 })
+    expect(pp30Figures(vatRows(sales, pos), '2026-11')).toBeNull()
+  })
+  it('ภ.ง.ด.1 นับเฉพาะที่จ่ายแล้ว', () => {
+    expect(pnd1Figures([{ base: 30000, deduction: 500, status: 'paid' }, { base: 20000, status: 'pending' }], '2026-12')).toMatchObject({ taxBase: 30000, vatAmount: 500 })
+    expect(pnd1Figures([{ base: 1, status: 'pending' }], '2026-12')).toBeNull()
+    expect(pnd1Figures(null, '2026-12')).toBeNull()
+  })
+  it('ภ.ง.ด.3 / 53 แยกตามเลขผู้เสียภาษี', () => {
+    const c = [{ paymentDate: '2026-12-03', payeeTaxId: '0105500000001', amountPaid: 1000, taxWithheld: 30 }, { paymentDate: '2026-12-03', payeeTaxId: '1100500000001', amountPaid: 2000, taxWithheld: 60 }]
+    expect(whtFigures(c, '2026-12', 'pnd53')).toMatchObject({ taxBase: 1000, vatAmount: 30 })
+    expect(whtFigures(c, '2026-12', 'pnd3')).toMatchObject({ taxBase: 2000, vatAmount: 60 })
+    expect(whtFigures(c, '2026-11', 'pnd3')).toBeNull()
+  })
+})

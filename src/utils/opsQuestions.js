@@ -2160,7 +2160,7 @@ export function vatAnswer({ sales = [], pos = [], today, prev = false }) {
   if (!priced.length) return { n: 0, text: `🧾 ภาษีขาย${label}: ${inMonth.length ? `ขายไป ${inMonth.length} คัน แต่ยังไม่มีคันไหนกรอกราคาขาย` : 'ยังไม่มีรถที่ขายในเดือนนี้'} จึงยังคำนวณ VAT ไม่ได้\n💡 ใส่ราคาขายในใบจอง แล้วดูรายละเอียดได้ที่หน้ารายงาน VAT` }
   const out = priced.reduce((a, x) => a + vatOf(x.salePrice), 0)
   const costed = inMonth.filter(x => Number(x.cost) > 0)
-  const poIn = pos.filter(p => p && p.status === 'received' && p.cat !== 'vehicle' && Number(p.amount) > 0 && String(p.requestDate || '').slice(0, 7) === ym)
+  const poIn = pos.filter(p => p && !p.deleted && p.status === 'received' && p.cat !== 'vehicle' && Number(p.amount) > 0 && String(p.requestDate || '').slice(0, 7) === ym)
   const vin = costed.reduce((a, x) => a + vatOf(x.cost), 0) + poIn.reduce((a, p) => a + vatOf(p.amount), 0)
   const net = out - vin
   const lines = [`🧾 VAT ${label}`, `• ภาษีขาย ${thb(out)} (${priced.length} คัน${inMonth.length > priced.length ? ` จาก ${inMonth.length} · ${inMonth.length - priced.length} คันยังไม่มีราคาขาย` : ''})`]

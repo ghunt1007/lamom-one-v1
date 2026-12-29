@@ -10,8 +10,10 @@ import { hrDueText } from './hrAsk.js'
 
 describe('v1.0.3322 เห็นต้นทุนตามตำแหน่ง', () => {
   beforeEach(() => { listDocs.mockReset(); st.role = 'sales'; st.user = { uid: 'u1', role: 'sales' } })
-  it('ยังไม่ตั้ง = เห็นเหมือนเดิม · ตั้งซ่อนแล้วไม่เห็น · มีสิทธิ์เสริมการเงินยังเห็น', async () => {
+  it('เซลส์ซ่อนไว้ก่อน (v1.0.3326) · เอาติ๊กออกแล้วเห็น · ตำแหน่งอื่นเห็นตามเดิม · มีสิทธิ์เสริมการเงินยังเห็น', async () => {
     listDocs.mockResolvedValueOnce([{ id: 'sales', modules: ['dms'] }]); await loadRolePermissions(true)
+    expect(seesCost()).toBe(false)
+    listDocs.mockResolvedValueOnce([{ id: 'sales', modules: ['dms'], hideCost: false }]); await loadRolePermissions(true)
     expect(seesCost()).toBe(true)
     listDocs.mockResolvedValueOnce([{ id: 'sales', modules: ['dms'], hideCost: true }]); await loadRolePermissions(true)
     expect(seesCost()).toBe(false)

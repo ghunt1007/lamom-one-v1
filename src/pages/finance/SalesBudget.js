@@ -7,6 +7,7 @@
  * เก็บใน Firestore 'sales_budgets' 1 เอกสารต่อปี { year, targets[12], units[12], focBudget[12] }
  */
 import { getSalesData, listDocs, createDoc, updateDocData, readDoc, setDocData } from '../../core/db.js'
+import { planToDate } from '../../utils/yearSummary.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -92,8 +93,8 @@ export default async function SalesBudgetPage(container) {
         // (v1.0.2443) ปีนี้: แผนสะสมถึงเดือนนี้ เทียบที่ส่งจริง
         const t = todayBangkok(), y = Number(t.slice(0, 4))
         if (!tU || year !== y) return ''
-        const m = Number(t.slice(5, 7)), planTo = (plan.units || []).slice(0, m).reduce((x, v) => x + (Number(v) || 0), 0), d = aU - planTo
-        return `แผนถึงเดือนนี้ ${planTo} คัน · ${d >= 0 ? `นำ ${d}` : `ตามหลัง ${-d}`}`
+        const m = Number(t.slice(5, 7)), planTo = planToDate(plan.units || [], m, t), d = aU - planTo
+        return `แผนถึงวันนี้ ${planTo} คัน · ${d >= 0 ? `นำ ${d}` : `ตามหลัง ${-d}`}`
       })())}
       ${card('✅ ส่งมอบแล้ว', aU.toLocaleString() + ' คัน', 'success', pctU != null ? `ทำได้ ${pctU}%` : '')}
       ${card('🎯 เป้ายอดเงินทั้งปี', tR ? baht(tR) : '—', 'primary')}

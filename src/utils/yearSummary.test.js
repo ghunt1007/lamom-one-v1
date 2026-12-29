@@ -72,3 +72,14 @@ describe('v1.0.2449 carry-over bookings', () => {
     expect(yt(s)).toContain('📦 จองปีนี้ยังรอส่งมอบ 3 คัน (ยกไปปี 2570)')
   })
 })
+
+import { planToDate } from './yearSummary.js'
+describe('planToDate (v1.0.3325)', () => {
+  it('ต้นเดือนนับแผนเดือนนี้ตามจำนวนวัน ไม่ใช่เต็มเดือน', () => {
+    const u = Array(12).fill(10)
+    expect(planToDate(u, 1, '2027-01-01')).toBe(0)
+    expect(planToDate(u, 6, '2027-06-15')).toBe(55)
+    expect(planToDate(u, 12, '2026-12-31')).toBe(120)
+    expect(planToDate(u, 12, '')).toBe(120)
+  })
+})

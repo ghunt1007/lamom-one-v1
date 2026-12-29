@@ -42,7 +42,7 @@ export function yearSummary(bookings = [], year, today) {
   const carry = { n: carryRows.length, value: carryRows.reduce((a, b) => a + (Number(b.price) || 0), 0), models: Object.entries(cm).sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, n })) }
   return {
     carry,
-    year, partial, span,
+    year, partial, span, today: partial ? today : '',
     ...cur, deliveredValue,
     prev, hasPrev: !!(prev.booked || prev.delivered),
     perMonth, best,
@@ -69,11 +69,19 @@ export function yearSummaryText(s, { shop = '', tp = null } = {}) {
   return L.join('\n')
 }
 
+/** (v1.0.3325) แผนสะสมถึงวันนี้: เดือนที่จบแล้วเต็มเดือน + เดือนนี้ตามจำนวนวัน (เดิมนับแผนเต็มเดือนตั้งแต่วันที่ 1 จึงขึ้นตามหลังทุกต้นเดือน) */
+export function planToDate(units = [], span = 12, today = '') {
+  const n = i => Number(units[i]) || 0, m = Number(String(today).slice(5, 7)), full = units.slice(0, span).reduce((a, _, i) => a + n(i), 0)
+  if (!today || m !== span) return full
+  const dim = new Date(Date.UTC(Number(String(today).slice(0, 4)), m, 0)).getUTCDate()
+  return Math.round(full - n(m - 1) * (1 - Number(String(today).slice(8, 10)) / dim))
+}
+
 // (v1.0.2430) เทียบเป้าทั้งปี (sales_budgets: units[12] คัน, targets[12] บาท) — ไม่มีเป้าคัน = null
 export function yearTargetProgress(doc, s) {
   const units = Array.isArray(doc?.units) ? doc.units.map(v => Number(v) || 0) : []
   const total = units.reduce((a, v) => a + v, 0)
   if (!total) return null
-  const toDate = units.slice(0, s.span).reduce((a, v) => a + v, 0)
+  const toDate = planToDate(units, s.span, s.today)
   return { total, toDate, done: s.delivered, pct: Math.round(s.delivered / total * 100), left: Math.max(0, total - s.delivered), ahead: s.delivered - toDate }
 }
