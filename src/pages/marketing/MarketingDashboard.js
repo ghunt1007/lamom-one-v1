@@ -7,10 +7,10 @@ import { CHANNELS, uniq } from '../../utils/campaignBook.js'
 
 const QUICK_LINKS = [
   { icon:'🎯', label:'แคมเปญ', sub:'สร้างและจัดการแคมเปญ', path:'/marketing/campaigns', color:'primary' },
-  { icon:'📱', label:'โซเชียล', sub:'Facebook, TikTok, IG', path:'/marketing/social', color:'accent' },
+  { icon:'📱', label:'โซเชียล', sub:'Facebook, TikTok, IG', path:'/marketing/channels', color:'accent' },
   { icon:'🎪', label:'งานอีเวนต์', sub:'งานอีเวนต์และมอเตอร์โชว์', path:'/marketing/events', color:'warning' },
   { icon:'📊', label:'ที่มาและความคุ้มค่า', sub:'ช่องทางไหนขายได้จริง', path:'/marketing/lead-sources', color:'success' },
-  { icon:'📅', label:'ปฏิทินโพสต์', sub:'ปฏิทินคอนเทนต์', path:'/marketing/content', color:'primary' },
+  { icon:'📅', label:'ปฏิทินโพสต์', sub:'จะลงอะไร วันไหน', path:'/marketing/content', color:'primary' },
   { icon:'🎪', label:'โปรโมชัน', sub:'โปรโมชันและส่วนลด', path:'/marketing/promotions', color:'warning' },
   { icon:'⭐', label:'รีวิว', sub:'คะแนนจากลูกค้า', path:'/marketing/reviews', color:'success' },
   { icon:'💚', label:'LINE OA', sub:'ผู้ติดตามและข้อความ', path:'/marketing/line-oa', color:'success' },

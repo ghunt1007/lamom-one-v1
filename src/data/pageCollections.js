@@ -449,10 +449,9 @@ export const PAGE_COLLECTIONS = {
   "customers",
   "marketing_campaigns"
  ],
- "/marketing/social": [
-  "social_posts"
- ],
  "/marketing/channels": [
+  "car_photos",
+  "content_calendar",
   "customers",
   "social_channels",
   "social_messages",
@@ -753,7 +752,8 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/marketing/content": [
-  "content_calendar"
+  "content_calendar",
+  "social_posts"
  ],
  "/service/recall": [
   "bookings",
@@ -1564,7 +1564,9 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/marketing/ai-content": [
-  "content_history"
+  "content_calendar",
+  "content_history",
+  "sales_programs"
  ],
  "/comms/meetings": [
   "meeting_minutes",
@@ -1696,9 +1698,6 @@ export const PAGE_COLLECTIONS = {
   "exchange_rates",
   "vehicle_models"
  ],
- "/marketing/social-analytics": [
-  "social_posts"
- ],
  "/service/reschedule-ai": [
   "reschedule_appointments",
   "service_appointments"
@@ -1726,7 +1725,13 @@ export const PAGE_COLLECTIONS = {
   "whitelabel_settings"
  ],
  "/settings/daily-report": [],
- "/settings": [],
+ "/settings": [
+  "exchange_rates",
+  "finance_settings",
+  "floor_plan",
+  "petty_cash",
+  "service_settings"
+ ],
  "/settings/company": [
   "branches",
   "company_profile"

@@ -7,11 +7,12 @@ import { unfilled } from '../../utils/smsText.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { publicOrigin } from '../../utils/publicLinks.js'
 import './channels.css'
+import { takeDraft } from '../../utils/postPlan.js'
 import { watchDocs, createDoc, updateDocData, softDelete, listDocs } from '../../core/db.js'
 import { showToast, friendlyError } from '../../core/store.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
-import { timeAgo, formatCurrency, todayBangkok } from '../../utils/format.js'
+import { timeAgo, formatCurrency, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { copyText } from '../../utils/copyText.js'
 import { myName } from '../../utils/myName.js'
 import { isManagerRole } from '../../utils/managerRole.js'
@@ -50,7 +51,7 @@ export default async function SocialChannelsPage(container) {
   let metaStored = []
   // (v1.0.1128) แท็บ 🤖 ตอบอัตโนมัติ — วาดใหม่เฉพาะตอนอยู่แท็บนี้
   const keysCard = createKeysCard({ rerender: () => { if (alive() && tab === 'guide') render() }, onChanged: () => { loadStatus() } })
-  const postSched = createPostSched({ getDraft: () => { readPost(); return { pageIds: [...postDraft.pages], message: postDraft.message, imageUrl: postDraft.imageUrl, link: postDraft.link, toInstagram: postDraft.toIg } }, getPages: () => status?.meta?.pages || [], rerender: () => { if (alive() && tab === 'post') render() } })
+  const postSched = createPostSched({ onSaved: at => markPlan({ status: 'scheduled', publishDate: ymdBangkok(at), autoAt: at }), getDraft: () => { readPost(); return { pageIds: [...postDraft.pages], message: postDraft.message, imageUrl: postDraft.imageUrl, link: postDraft.link, toInstagram: postDraft.toIg } }, getPages: () => status?.meta?.pages || [], rerender: () => { if (alive() && tab === 'post') render() } })
   const autoTab = createAutoTab({ getStatus: () => status, rerender: () => { if (alive() && tab === 'auto') render() } })
   let lineThreads = [], metaConvs = [], metaLoaded = false, metaLoading = false, metaErr = ''
   // (v1.0.1132) ?f=reply เปิดมาที่แชตรอตอบเลย (ลิงก์จากทีม AI)
@@ -71,7 +72,11 @@ export default async function SocialChannelsPage(container) {
     listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000).then(r => { accRes = accountResults(r, thisMonth); campRes = campaignResults(r, thisMonth); if (alive() && (tab === 'accounts' || tab === 'ads')) render() }).catch(() => {})
   }
   let ads = null, adsErr = '', adsLoading = false
-  const postDraft = { message: '', imageUrl: '', link: '', pages: new Set(), toIg: false }
+  const postDraft = { message: '', imageUrl: '', link: '', pages: new Set(), toIg: false, from: '' }
+  // (v1.0.3316) ข้อความที่ส่งมาจากปฏิทินโพสต์ / AI เขียนโพสต์ / อ่านเอกสาร → เปิดแท็บโพสต์พร้อมข้อความ
+  const sent = takeDraft()
+  if (sent) { tab = 'post'; Object.assign(postDraft, { message: sent.text, imageUrl: sent.imageUrl, from: sent.from }) }
+  const markPlan = data => { const id = postDraft.from; if (id) { postDraft.from = ''; updateDocData('content_calendar', id, data).catch(() => {}) } }
 
   container.innerHTML = `
     <div class="page-content ch-page fx-page">
@@ -342,6 +347,7 @@ export default async function SocialChannelsPage(container) {
             <small id="ps-count">${postDraft.message.length} ตัวอักษร</small>
           </div>
           <label class="input-label">ลิงก์รูป (https) — ใส่ถ้าต้องการโพสต์รูป / ลง IG</label>
+          <button type="button" class="btn btn-secondary btn-sm" id="ps-pick" style="margin-bottom:6px">🖼 เลือกจากรูปรถในสต็อก</button>
           <input class="input" id="ps-img" placeholder="https://…jpg" value="${esc(postDraft.imageUrl)}">
           <label class="input-label">ลิงก์แนบ (ไม่บังคับ)</label>
           <input class="input" id="ps-link" placeholder="https://lamom-one.pages.dev/…" value="${esc(postDraft.link)}">
@@ -389,10 +395,19 @@ export default async function SocialChannelsPage(container) {
       if (okN) {
         showToast(`โพสต์สำเร็จ ${okN} เพจ`, 'success')
         // บันทึกลงประวัติโพสต์ (หน้าโซเชียล & คอนเทนต์ใช้ข้อมูลชุดเดียวกัน)
-        createDoc('social_posts', { platform: 'facebook', content: postDraft.message, status: 'published', publishedAt: new Date().toISOString(), pageIds, imageUrl: postDraft.imageUrl || '', toInstagram: postDraft.toIg, reach: 0, likes: 0, shares: 0, postedBy: myName(), companyId: myEffectiveCompanyId() }).catch(() => {})
+        createDoc('social_posts', { platform: 'facebook', platforms: ['facebook', ...(postDraft.toIg ? ['instagram'] : [])], content: postDraft.message, status: 'published', publishedAt: new Date().toISOString(), pageIds, imageUrl: postDraft.imageUrl || '', toInstagram: postDraft.toIg, postedBy: myName(), companyId: myEffectiveCompanyId() }).then(id => markPlan({ status: 'published', publishDate: todayBangkok(), postId: id })).catch(() => {})
       }
     } catch (e) { showToast(e.message, 'error') }
     finally { const b = $('#ps-go'); if (b) { b.disabled = false; b.textContent = '🚀 โพสต์เลย' } }
+  }
+  // (v1.0.3316) เลือกรูปที่ถ่ายไว้ในหน้ารูปรถ ไม่ต้องหาลิงก์เอง
+  async function pickPhoto() {
+    readPost()
+    const docs = await listDocs('car_photos', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => null)
+    if (!docs) return showToast('โหลดรูปไม่ได้ ลองใหม่อีกครั้ง', 'error')
+    const cars = docs.filter(d => !d.deleted).map(d => ({ name: [d.brand, d.model, d.color].filter(Boolean).join(' ') || d.vin || 'รถ', urls: Object.entries(d.photoUrls || {}).filter(([, u]) => /^https:/.test(u)) })).filter(d => d.urls.length)
+    const { el, close } = openModal({ title: '🖼 เลือกรูปรถ', size: 'md', footer: '', body: cars.length ? cars.map(c => `<div style="font-weight:700;margin:10px 0 6px">${esc(c.name)}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px">${c.urls.map(([a, u]) => `<button type="button" class="ps-ph" data-u="${esc(u)}" aria-label="${esc(a)}" style="padding:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;aspect-ratio:4/3;cursor:pointer;background:var(--surface-2)"><img src="${esc(u)}" alt="${esc(a)}" loading="lazy" style="width:100%;height:100%;object-fit:cover"></button>`).join('')}</div>`).join('') : '<div class="empty-state" style="padding:24px"><div class="empty-title">ยังไม่มีรูปรถ</div><div class="empty-desc">ถ่ายเก็บไว้ได้ที่หน้ารูปรถ</div></div>' })
+    el.querySelectorAll('.ps-ph').forEach(b => b.addEventListener('click', () => { postDraft.imageUrl = b.dataset.u; if ($('#ps-img')) $('#ps-img').value = b.dataset.u; close(); showToast('🖼 ใส่รูปแล้ว', 'success') }))
   }
   async function aiPost() {
     readPost()
@@ -681,6 +696,7 @@ export default async function SocialChannelsPage(container) {
     if (t.closest('#ch-lead')) { toLead(); return }
     if (t.closest('#ch-cust')) { const c = linked.get(findItem(openKey)?.id); if (c) navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`); return }
     if (t.closest('#ch-reload-meta')) { metaLoaded = false; loadMeta(); return }
+    if (t.closest('#ps-pick')) { pickPhoto(); return }
     if (tab === 'post' && postSched.handleClick(t)) return
     if (t.closest('#ps-go')) { doPost(); return }
     if (t.closest('#ps-ai')) { aiPost(); return }

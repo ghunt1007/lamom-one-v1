@@ -32,7 +32,7 @@ export const QUICK_CREATE = [
 
 const pathOnly = p => String(p || '').split('?')[0]
 
-function canOpen(path) {
+export function canOpen(path) {
   const u = getState('user') || {}
   return hasModuleAccess(getState('role') || u.role, getModuleForPath(pathOnly(path))?.key, u.extraGrants)
 }

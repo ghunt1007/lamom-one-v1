@@ -1,7 +1,10 @@
 import { showToast, getState } from '../../core/store.js'
-import { changeOwnPassword, changeOwnEmail } from '../../core/auth.js'
+import { changeOwnPassword, changeOwnEmail, logout } from '../../core/auth.js'
 import { listDocs } from '../../core/db.js'
 import { timeAgo } from '../../utils/format.js'
+import { navigate } from '../../core/router.js'
+import { isProgramOwner } from '../../core/hierarchy.js'
+import { canOpen } from '../../components/layout/MobileMenu.js'
 import { escHtml } from '../../utils/escape.js'
 
 const ROLES = {
@@ -15,14 +18,7 @@ const ROLES = {
   staff:   { label: 'พนักงาน',      icon: '👤' },
 }
 
-const AVATAR_COLORS = [
-  { name:'blue',    val:'#2563eb' },
-  { name:'violet',  val:'#7c3aed' },
-  { name:'green',   val:'#059669' },
-  { name:'orange',  val:'#ea580c' },
-  { name:'rose',    val:'#e11d48' },
-  { name:'teal',    val:'#0891b2' },
-]
+const LINKS = [['/settings/notifications', '🔔', 'เลือกการแจ้งเตือน'], ['/hr/leave', '🏖', 'ขอลา ดูวันลาเหลือ'], ['/hr/expense', '🧾', 'เบิกเงิน'], ['/hr/attendance', '⏰', 'เวลาเข้างาน'], ['/crm/my-day', '☀️', 'งานของฉันวันนี้'], ['/settings/daily-report', '📨', 'รายงานส่งไลน์']]
 
 // Action → คำอธิบายภาษาไทยสำหรับแสดงในกิจกรรมล่าสุด (ตรงกับ ACTION_TYPES ใน AuditLog.js)
 const ACTIVITY_LABELS = {
@@ -43,14 +39,8 @@ export default function MyAccountPage(container) {
   const role = ROLES[me.role] || { label: me.role || '—', icon:'👤' }
   const myName = me.displayName || me.email || me.uid || ''
 
-  let prefs; try { prefs = JSON.parse(localStorage.getItem('lamom-my-prefs') || '{}') } catch { prefs = {} }
-  let avatarColor = prefs.avatarColor || AVATAR_COLORS[0].val
   let activeTab = 'profile'
   let activityLogs = null // null = ยังไม่โหลด, [] = โหลดแล้วไม่มีข้อมูล
-
-  function savePrefs() {
-    try { localStorage.setItem('lamom-my-prefs', JSON.stringify({ ...prefs, avatarColor })) } catch {}
-  }
 
   function renderPage() {
     container.innerHTML = `
@@ -58,7 +48,7 @@ export default function MyAccountPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div style="display:flex;align-items:center;gap:14px">
-            <div style="width:52px;height:52px;border-radius:50%;background:${avatarColor};display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:900;color:white;flex-shrink:0">
+            <div style="width:52px;height:52px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:900;color:white;flex-shrink:0">
               ${(me.displayName||'U').charAt(0)}
             </div>
             <div>
@@ -71,7 +61,7 @@ export default function MyAccountPage(container) {
 
         <!-- Tabs -->
         <div style="display:flex;gap:6px;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:8px">
-          ${[['profile','👤 โปรไฟล์'],['security','🔑 ความปลอดภัย'],['activity','📋 กิจกรรม']].map(([k,l]) =>
+          ${[['profile','👤 โปรไฟล์'],['security','🔑 ความปลอดภัย'],...(isProgramOwner() ? [['activity','📋 กิจกรรม']] : [])].map(([k,l]) =>
             `<button class="btn btn-sm ma-tab ${activeTab===k?'btn-primary':'btn-secondary'}" data-tab="${k}">${l}</button>`
           ).join('')}
         </div>
@@ -92,75 +82,24 @@ export default function MyAccountPage(container) {
 
   function renderProfile(el) {
     el.innerHTML = `
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
-        <!-- Left: Info -->
-        <div style="display:flex;flex-direction:column;gap:12px">
-          <div class="card" style="padding:16px">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📋 ข้อมูลบัญชี</div>
-            ${row('👤 ชื่อ', escHtml(me.displayName) || '—')}
-            ${row('📧 อีเมล (login)', `${escHtml(me.email) || '—'} <button class="btn btn-xs btn-secondary" id="ma-go-email" style="margin-left:6px">✏️ เปลี่ยน</button>`)}
-            ${row('🏷 บทบาท', `${role.icon} ${role.label}`)}
-            ${row('🔐 ประเภทบัญชี', '🔥 Firebase Auth')}
-          </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;align-items:start">
+        <div class="card" style="padding:16px">
+          ${row('👤 ชื่อ', escHtml(me.displayName) || '—')}
+          ${row('📧 อีเมลที่ใช้เข้าระบบ', escHtml(me.email) || '—')}
+          ${row('🏷 ตำแหน่ง', `${role.icon} ${role.label}`)}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn btn-sm btn-secondary" id="ma-sec">🔑 เปลี่ยนรหัสหรืออีเมล</button><button class="btn btn-sm btn-secondary" id="ma-look">🎨 ปรับหน้าตา</button><button class="btn btn-sm btn-ghost" id="ma-out" style="color:var(--danger)">🚪 ออกจากระบบ</button></div>
         </div>
-
-        <!-- Right: Avatar color picker -->
-        <div class="card" style="padding:16px;height:fit-content">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">🎨 สีอวาตาร์ของฉัน</div>
-          <div style="display:flex;justify-content:center;margin-bottom:18px">
-            <div id="avatar-preview" style="width:80px;height:80px;border-radius:50%;background:${avatarColor};display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:900;color:white;transition:background 0.2s">
-              ${(me.displayName||'U').charAt(0)}
-            </div>
-          </div>
-          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
-            ${AVATAR_COLORS.map(c => `
-              <button class="av-color" data-color="${c.val}" title="${c.name}"
-                style="width:36px;height:36px;border-radius:50%;background:${c.val};border:3px solid ${c.val===avatarColor?'white':'transparent'};outline:${c.val===avatarColor?'2px solid var(--primary)':'none'};cursor:pointer;transition:all 0.15s"></button>
-            `).join('')}
-          </div>
-          <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
-            <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:8px">🔔 การแจ้งเตือน</div>
-            ${toggle('notif-lead','🔥 Hot Lead', prefs.notifLead!==false)}
-            ${toggle('notif-task','✅ งานที่มอบหมาย', prefs.notifTask!==false)}
-            ${toggle('notif-report','📊 รายงานประจำวัน', prefs.notifReport===true)}
-            ${toggle('notif-alert','⚠️ แจ้งเตือนสำคัญ', prefs.notifAlert!==false)}
-          </div>
-          <button class="btn btn-primary" id="save-prefs" style="width:100%;margin-top:14px">💾 บันทึกการตั้งค่า</button>
-        </div>
-      </div>
-    `
-
-    el.querySelector('#ma-go-email')?.addEventListener('click', () => {
-      activeTab = 'security'; renderPage()
-      document.getElementById('ce-new')?.focus()
-    })
-
-    el.querySelectorAll('.av-color').forEach(b => b.addEventListener('click', () => {
-      avatarColor = b.dataset.color
-      el.querySelectorAll('.av-color').forEach(x => {
-        x.style.border = `3px solid ${x.dataset.color===avatarColor?'white':'transparent'}`
-        x.style.outline = x.dataset.color===avatarColor?'2px solid var(--primary)':'none'
-      })
-      const prev = document.getElementById('avatar-preview')
-      if (prev) prev.style.background = avatarColor
-    }))
-
-    document.getElementById('save-prefs')?.addEventListener('click', () => {
-      prefs.notifLead   = document.getElementById('notif-lead')?.checked
-      prefs.notifTask   = document.getElementById('notif-task')?.checked
-      prefs.notifReport = document.getElementById('notif-report')?.checked
-      prefs.notifAlert  = document.getElementById('notif-alert')?.checked
-      prefs.avatarColor = avatarColor
-      Object.assign(prefs, { avatarColor })
-      savePrefs()
-      showToast('✅ บันทึกการตั้งค่าแล้ว', 'success')
-      renderPage()
-    })
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:10px">${LINKS.filter(l => canOpen(l[0])).map(([p, i, t]) => `<button type="button" class="card card-lift st-tile" data-go="${p}" style="--c:var(--primary)"><span class="fx-chip">${i}</span><span style="min-width:0"><b>${t}</b></span><span class="st-go" aria-hidden="true">›</span></button>`).join('')}</div>
+      </div>`
+    el.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => navigate(b.dataset.go)))
+    el.querySelector('#ma-sec').addEventListener('click', () => { activeTab = 'security'; renderPage() })
+    el.querySelector('#ma-look').addEventListener('click', () => import('../../components/ThemeStudio.js').then(m => m.openThemeStudio()))
+    el.querySelector('#ma-out').addEventListener('click', async () => { try { await logout() } catch { navigate('/login') } })
   }
 
   function renderSecurity(el) {
     el.innerHTML = `
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;align-items:start">
         <div class="card" style="padding:18px">
           <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:14px">🔑 เปลี่ยนรหัสผ่าน</div>
           <div style="display:flex;flex-direction:column;gap:12px">
@@ -184,20 +123,6 @@ export default function MyAccountPage(container) {
             <div id="ce-done" style="display:none;font-size:0.76rem;line-height:1.7;padding:10px 12px;border-radius:8px;background:var(--success-bg, rgba(34,197,94,0.12));overflow-wrap:anywhere"></div>
           </div>
           <p style="font-size:0.68rem;color:var(--text-muted);margin-top:10px;line-height:1.7">💡 อีเมลจะเปลี่ยนหลังกดลิงก์ในอีเมลใหม่ จากนั้นล็อกอินด้วยอีเมลใหม่ได้เลย สิทธิ์ ข้อมูลลูกค้า และงานทั้งหมดอยู่ครบเหมือนเดิม</p>
-        </div>
-        <div class="card" style="padding:18px">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">🛡 ความปลอดภัยบัญชี</div>
-          ${secRow('สถานะบัญชี', '✅ ใช้งานอยู่', 'success')}
-          ${secRow('ประเภทบัญชี', '🔥 Firebase Auth', 'primary')}
-          ${secRow('Session', 'ใช้งาน Session ปัจจุบัน', 'success')}
-          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
-            <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px">💡 คำแนะนำ</div>
-            <ul style="font-size:0.74rem;color:var(--text-muted);padding-left:16px;line-height:2">
-              <li>เปลี่ยนรหัสผ่านทุก 3 เดือน</li>
-              <li>ใช้รหัสผ่านที่มีตัวเลข + ตัวอักษร + สัญลักษณ์</li>
-              <li>ไม่แชร์รหัสผ่านกับผู้อื่น</li>
-            </ul>
-          </div>
         </div>
       </div>
     `
@@ -280,7 +205,7 @@ export default function MyAccountPage(container) {
             <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 4px;border-bottom:1px solid var(--border-subtle)">
               <div>
                 <div style="font-size:0.81rem;font-weight:600">${ACTIVITY_LABELS[a.action] || (a.action || '•')}</div>
-                <div style="font-size:0.69rem;color:var(--text-muted)">${a.module || '-'}${a.detail ? ' · ' + a.detail : ''}</div>
+                <div style="font-size:0.69rem;color:var(--text-muted)">${escHtml(a.module || '-')}${a.detail ? ' · ' + escHtml(a.detail) : ''}</div>
               </div>
               <div style="font-size:0.69rem;color:var(--text-muted);text-align:right;white-space:nowrap">${a.ts ? timeAgo(a.ts) : '-'}</div>
             </div>
@@ -297,17 +222,5 @@ export default function MyAccountPage(container) {
 function row(l, v) {
   return `<div style="display:flex;justify-content:space-between;font-size:0.79rem;padding:6px 0;border-bottom:1px solid var(--border-subtle)">
     <span style="color:var(--text-muted)">${l}</span><span style="font-weight:600">${v}</span>
-  </div>`
-}
-function toggle(id, label, checked) {
-  return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.78rem">
-    <label for="${id}" style="cursor:pointer">${label}</label>
-    <input type="checkbox" id="${id}" ${checked?'checked':''} style="accent-color:var(--primary);width:16px;height:16px">
-  </div>`
-}
-function secRow(label, val, color) {
-  return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:0.79rem">
-    <span style="color:var(--text-muted)">${label}</span>
-    <span class="badge badge-${color}" style="font-size:0.65rem">${val}</span>
   </div>`
 }
