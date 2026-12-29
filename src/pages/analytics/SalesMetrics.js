@@ -4,6 +4,7 @@
 // แตะ ⓘ อ่านความหมาย · "ดูละเอียด" ไปหน้าที่มีอยู่แล้วของเรื่องนั้น (ไม่สร้างหน้าซ้ำ)
 import './salesMetrics.css'
 import { listLive, readDoc } from '../../core/db.js'
+import { listInsurance } from '../../utils/insuranceLoad.js'
 import { SALES_TARGETS_COLLECTION } from '../../utils/salesTargets.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
@@ -55,7 +56,7 @@ export default async function SalesMetricsPage(container) {
   const alive = () => container.__routerGen === myGen && container.isConnected
 
   const cs = companyScopeFilters()
-  const [scope, bookings, customers, testDrives, quotations, jobCards, budget, socialAccounts, events] = await Promise.all([
+  const [scope, bookings, customers, testDrives, quotations, jobCards, budget, socialAccounts, events, policies] = await Promise.all([
     getVisibilityScope().catch(() => null),
     listLive('bookings', cs, 'createdAt', 'desc', 3000).catch(() => []),
     listLive('customers', cs, 'createdAt', 'desc', 3000).catch(() => []),
@@ -65,6 +66,7 @@ export default async function SalesMetricsPage(container) {
     loadSalesBudget(+today.slice(0, 4)),
     listLive('social_channels', [], 'createdAt', 'desc', 300).catch(() => []),
     listLive('marketing_events', [], 'startDate', 'desc', 300).catch(() => []),
+    listInsurance({ withOld: true }).catch(() => []),
   ])
   if (!alive()) return
   const vis = (owner, rec) => scopeIncludesRecord(scope, owner, rec)
@@ -73,7 +75,7 @@ export default async function SalesMetricsPage(container) {
     customers: customers.filter(c => vis(c.assignedTo, c)),
     testDrives: testDrives.filter(x => vis(x.staff, x)),
     quotations: quotations.filter(q => vis(q.salesName || q.salesperson, q)),
-    jobCards, budget, vehicles: getVehicles(), socialAccounts, events,
+    jobCards, budget, vehicles: getVehicles(), socialAccounts, events, policies,
   }
   const nm = new Map()
   src.bookings.forEach(b => { const k = normName(b.salesName); if (k && !nm.has(k)) nm.set(k, String(b.salesName).trim()) })

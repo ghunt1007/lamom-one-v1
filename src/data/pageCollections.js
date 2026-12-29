@@ -643,8 +643,11 @@ export const PAGE_COLLECTIONS = {
  "/analytics/sales-metrics": [
   "bookings",
   "customers",
+  "insurance_policies",
+  "insurance_renewals",
   "job_cards",
   "marketing_events",
+  "policy_renewals",
   "quotations",
   "social_channels",
   "test_drives"

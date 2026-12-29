@@ -29,9 +29,10 @@ export function vendorRows({ suppliers = [], vendors = [], orders = [], year }) 
     for (const n of d.aka || []) alias.set(vendorKey(n), k)
     if (!v) return by.set(k, { key: k, name: d.name, aka: d.aka || [], refs: [{ col, id: d.id }], ...x })
     v.refs.push({ col, id: d.id })
+    if (!v.payAccNo && x.payAccNo) Object.assign(v, { payBank: x.payBank, payAccNo: x.payAccNo, payAccName: x.payAccName, payLog: x.payLog })
     for (const f of ['phone', 'contact', 'terms', 'email', 'address', 'taxId', 'notes']) v[f] = v[f] || x[f]
   }
-  for (const s of suppliers) put(s, 'suppliers', { cat: s.category || 'other', contact: real(s.contact), phone: real(s.phone), terms: real(s.paymentTerms) && `${s.paymentTerms} วัน`.replace('วัน วัน', 'วัน'), email: real(s.email), address: real(s.address), taxId: real(s.taxId), notes: real(s.notes), status: s.status || 'active' })
+  for (const s of suppliers) put(s, 'suppliers', { cat: s.category || 'other', contact: real(s.contact), phone: real(s.phone), terms: real(s.paymentTerms) && `${s.paymentTerms} วัน`.replace('วัน วัน', 'วัน'), email: real(s.email), address: real(s.address), taxId: real(s.taxId), notes: real(s.notes), status: s.status || 'active', payBank: s.payBank || '', payAccNo: s.payAccNo || '', payAccName: s.payAccName || '', payLog: s.payLog || [] })
   for (const s of vendors) {
     const tel = /0[\d -]{8,12}/.exec(s.contact || '')?.[0].trim() || ''
     put(s, 'vendors', { cat: OLD_CAT[s.category] || s.category || 'other', contact: real(s.contact).replace(tel, '').trim(), phone: real(s.phone) || tel, terms: real(s.payTerms), email: '', address: '', taxId: '', notes: '', status: s.status || 'active' })

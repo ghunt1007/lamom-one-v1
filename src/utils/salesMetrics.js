@@ -155,7 +155,9 @@ export function computeSalesMetrics(src = {}, { today, period = 'month', who = '
 
   // RevShare — ส่วนแบ่งรายได้จากพันธมิตร: คอมไฟแนนซ์ + คอมประกัน (ถ้ามี) จากรถที่ส่งมอบในช่วงนี้
   const finShare = sum(delivered, b => num(b.comFinance))
-  const insShare = sum(delivered, b => num(b.comInsurance || b.insuranceCommission))
+  // (v1.0.3372) เดิมอ่านช่องในใบจองที่ไม่เคยมีใครเขียน จึงเป็นศูนย์ตลอด · ใช้กรมธรรม์ที่เริ่มคุ้มครองในช่วงนี้ ดูรายคนนับเฉพาะลูกค้าของคนนั้น
+  const tel = v => String(v || '').replace(/\D/g, '').slice(-9), ofMine = new Set(who ? bookingsAll.flatMap(b => [b.vin, tel(b.phone)]).filter(Boolean) : [])
+  const insShare = sum(live(src.policies || []).filter(p => p.status !== 'cancelled' && inRange(String(p.startDate || '').slice(0, 10), r) && (!who || (p.salesperson ? mine(p.salesperson) : ofMine.has(p.vin) || ofMine.has(tel(p.phone || p.customerPhone))))), p => num(p.commission))
   const revShare = { finance: finShare, insurance: insShare, total: finShare + insShare, perUnit: delivered.length ? Math.round((finShare + insShare) / delivered.length) : null }
 
   // Pipeline — ลูกค้าในแต่ละขั้น (ตอนนี้ ไม่ขึ้นกับช่วงเวลา)
@@ -284,7 +286,7 @@ export const METRIC_INFO = {
   forecast: ['Forecast', 'การพยากรณ์ยอดขาย', 'คาดการณ์ยอดสิ้นเดือนจากจังหวะการจองที่ผ่านมา + ดีลที่กำลังคุย (มูลค่า × โอกาสปิด)'],
   gp: ['GP', 'กำไรขั้นต้น', 'ราคาขาย − ต้นทุนรถ (ยังไม่หักค่าใช้จ่ายบริหาร) คิดเป็น % ยิ่งสูงยิ่งดี'],
   gmv: ['GMV', 'มูลค่ายอดขายรวม', 'มูลค่ารวมของใบจองทั้งหมดในช่วงนี้ (ก่อนหักต้นทุน/ส่วนลด)'],
-  revshare: ['RevShare', 'ส่วนแบ่งรายได้', 'รายได้ที่แบ่งมาจากพันธมิตร เช่น คอมไฟแนนซ์ คอมประกัน'],
+  revshare: ['RevShare', 'ส่วนแบ่งรายได้', 'รายได้ที่แบ่งมาจากพันธมิตร คือค่าคอมไฟแนนซ์ของรถที่ส่งมอบ และค่าคอมประกันของกรมธรรม์ที่เริ่มคุ้มครองในช่วงนี้'],
   kpi: ['KPI', 'ดัชนีชี้วัดรายคน', 'Lead ใหม่ ทดลองขับ ใบเสนอราคา ใบจอง ส่งมอบ ของแต่ละเซลส์'],
   pipeline: ['Pipeline', 'ไปป์ไลน์การขาย', 'ลูกค้าในแต่ละขั้นตั้งแต่ Lead จนส่งมอบ — เห็นว่ามีดีลไหนอยู่ในมือบ้าง'],
   quote: ['Quote Win Rate', 'ใบเสนอราคาที่ปิดได้', 'ใบเสนอราคาที่ออกในช่วงนี้ ลูกค้าตกลง (ยอมรับ/ทำใบจองแล้ว) กี่ % — คิดจากใบที่รู้ผลแล้ว ใบที่ยังค้างไม่นับ'],

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeSalesMetrics, periodRange, buyerType, metricsFacts } from './salesMetrics.js'
+import { normName, computeSalesMetrics, periodRange, buyerType, metricsFacts } from './salesMetrics.js'
 
 const today = '2026-11-15'
 const bookings = [
@@ -159,4 +159,9 @@ describe('CAC (v1.0.999)', () => {
     const m = computeSalesMetrics({ bookings, socialAccounts, events }, { today: '2026-11-10', period: 'month' })
     expect(metricsFacts(m).join('\n')).toContain('CAC ต้นทุนหาลูกค้าใหม่ 40,000 บาท/ราย')
   })
+})
+describe('ค่าคอมประกันในส่วนแบ่งรายได้', () => {
+  const src = { bookings: [{ id: 'x', salesName: 'แดง', phone: '081-234-5678', bookingDate: '2026-12-01' }], policies: [{ startDate: '2026-12-05', commission: 3000, salesperson: 'ดำ' }, { startDate: '2026-12-06', commission: 2000, phone: '0812345678' }, { startDate: '2026-11-06', commission: 9 }, { startDate: '2026-12-06', commission: 7, status: 'cancelled' }] }
+  const ins = who => computeSalesMetrics(src, { today: '2026-12-29', who }).revShare.insurance
+  it('นับกรมธรรม์ที่เริ่มในช่วง และแยกตามคนขาย', () => { expect(ins('')).toBe(5000); expect(ins(normName('ดำ'))).toBe(3000); expect(ins(normName('แดง'))).toBe(2000) })
 })
