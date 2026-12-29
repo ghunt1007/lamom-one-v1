@@ -131,7 +131,7 @@ export default async function PayrollDetailPage(container) {
                 ${list.map(s => {
                   const st = PAYROLL_STATUS[s.status]
                   const net = netPay(s)
-                  const totalDeduct = s.tax + s.sso + s.deductions + (s.loan || 0)
+                  const totalDeduct = s.tax + s.sso + s.ewf + s.deductions + (s.loan || 0)
                   return `<tr style="border-bottom:1px solid var(--border)">
                     <td style="padding:10px 14px">
                       <div style="font-weight:600;font-size:0.85rem">${escHtml(s.name)}</div>
@@ -160,7 +160,7 @@ export default async function PayrollDetailPage(container) {
                   <td data-l="คอม" style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.commission,0))}</td>
                   <td data-l="โบนัส" style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.bonus,0))}</td>
                   <td data-l="OT" style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.ot,0))}</td>
-                  <td data-l="หัก" style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.tax+s.sso+s.deductions+(s.loan||0),0))}</td>
+                  <td data-l="หัก" style="padding:10px 10px;text-align:right;font-size:0.82rem">${formatCurrency(list.reduce((a,s)=>a+s.tax+s.sso+s.ewf+s.deductions+(s.loan||0),0))}</td>
                   <td data-l="สุทธิ" style="padding:10px 10px;text-align:right;color:var(--success)">${formatCurrency(list.reduce((a,s)=>a+netPay(s),0))}</td>
                   <td colspan="2"></td>
                 </tr>
@@ -203,6 +203,7 @@ export default async function PayrollDetailPage(container) {
           <div style="font-size:0.75rem;font-weight:700;color:var(--text-muted);margin-bottom:6px">- หัก</div>
           ${row('ภาษี', formatCurrency(s.tax))}
           ${row('ประกันสังคม', formatCurrency(s.sso))}
+          ${s.ewf > 0 ? row('กองทุนสงเคราะห์ลูกจ้าง', formatCurrency(s.ewf)) : ''}
           ${s.deductions > 0 ? row(s.leaveNote ? 'หักวันไม่ได้ค่าจ้าง (' + escHtml(s.leaveNote) + ')' : 'หักวันลา/อื่นๆ', formatCurrency(s.deductions)) : ''}
           ${s.loan > 0 ? row(s.loanNote ? 'หักเงินกู้ (' + escHtml(s.loanNote) + ')' : 'หักเงินกู้/เบิกล่วงหน้า', formatCurrency(s.loan)) : ''}
         </div>

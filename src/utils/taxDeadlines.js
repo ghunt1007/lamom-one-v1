@@ -2,6 +2,7 @@
 // รายเดือน (ของเดือนก่อน): ภ.ง.ด.1, 3, 53 วันที่ 7 (ออนไลน์ 15) · ภ.พ.30 วันที่ 15 (ออนไลน์ 23) · สปส.1-10 วันที่ 15
 // รายปี (สมมติรอบบัญชี ม.ค.–ธ.ค.): ภ.ง.ด.1ก + กท.20ก สิ้น ก.พ. · ภ.ง.ด.50 ภายใน 150 วันหลังปิดบัญชี (30 พ.ค.) · ภ.ง.ด.51 สิ้น ส.ค.
 // ตรงวันหยุดไม่เลื่อนให้ (สรรพากรเลื่อนเป็นครั้งๆ) — ให้ยื่นก่อนกำหนดเสมอ
+import { ewfRate } from './welfareFund.js'
 const pad = n => String(n).padStart(2, '0')
 const ymd = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`
 const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate()
@@ -17,6 +18,7 @@ function monthItems(y, m) {
     { key: `pnd3-${py}-${pad(pm)}`, date: ymd(y, m, 7), online: ymd(y, m, 15), title: `ภ.ง.ด.3/53 หัก ณ ที่จ่าย ${of}`, category: 'ภาษี', link: '/finance/withholding-tax' },
     { key: `pp30-${py}-${pad(pm)}`, date: ymd(y, m, 15), online: ymd(y, m, 23), title: `ภ.พ.30 ภาษีมูลค่าเพิ่ม ${of}`, category: 'ภาษี', link: '/finance/vat' },
     { key: `sso-${py}-${pad(pm)}`, date: ymd(y, m, 15), online: '', title: `สปส.1-10 ประกันสังคม ${of}`, category: 'แรงงาน', link: '/finance/payroll' },
+    ...(ewfRate(`${py}-${pad(pm)}`) ? [{ key: `ewf-${py}-${pad(pm)}`, date: ymd(y, m, 15), online: '', title: `กองทุนสงเคราะห์ลูกจ้าง ${of} (ถ้าร้านมี 10 คนขึ้นไป)`, category: 'แรงงาน', link: '/finance/payroll' }] : []),
   ]
 }
 function yearItems(y) {

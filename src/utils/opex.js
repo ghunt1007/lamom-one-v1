@@ -54,8 +54,8 @@ export function payrollOpexEntries(records = []) {
     if (!/^\d{4}-\d{2}$/.test(month)) continue
     // หน้า Payroll: allowance รวมคอม/โบนัสแล้ว · deduction = ภาษี (ไม่ใช่ค่าใช้จ่ายบริษัท) · deductions = หักวันลา/อื่นๆ
     const amt = r.commission != null
-      ? n(r.base) + n(r.commission) + n(r.bonus) + n(r.ot) - n(r.deductions) + n(r.sso ?? r.ssf)
-      : n(r.base) + n(r.allowance) + n(r.ot) - n(r.deductions) + n(r.ssf)
+      ? n(r.base) + n(r.commission) + n(r.bonus) + n(r.ot) - n(r.deductions) + n(r.sso ?? r.ssf) + n(r.ewf)
+      : n(r.base) + n(r.allowance) + n(r.ot) - n(r.deductions) + n(r.ssf) + n(r.ewf)
     if (amt > 0) out.push({ month, date: ymdBangkok(r.paidAt) || lastDay(month), cat: 'payroll', label: PAYROLL_LABEL, amt, who: '' })
   }
   return out

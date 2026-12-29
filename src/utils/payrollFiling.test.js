@@ -23,7 +23,7 @@ describe('buildMonthlyFiling', () => {
     expect(r.missingBank).toEqual(['บี'])
   })
   it('กำหนดยื่นเดือนถัดไป (ข้ามปี)', () => {
-    expect(dueDates('2026-12')).toEqual({ pnd1: '07/01/2570', pnd1Online: '15/01/2570', sso: '15/01/2570' })
+    expect(dueDates('2026-12')).toEqual({ pnd1: '07/01/2570', pnd1Online: '15/01/2570', sso: '15/01/2570', ewf: '15/01/2570' })
   })
 })
 

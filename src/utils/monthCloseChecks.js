@@ -10,7 +10,8 @@ export function monthCloseChecks({ month = '', payroll = [], claims = [], done =
       detail: !recs.length ? 'ยังไม่ได้บันทึกเงินเดือนเดือนนี้' : paid === recs.length ? `จ่ายครบ ${paid} คน` : `จ่ายแล้ว ${paid}/${recs.length} คน` },
     { key: 'claims', label: 'ใบเบิกค่าใช้จ่ายรออนุมัติ', link: '/hr/expense', ok: pendClaims === 0, detail: pendClaims ? `ค้าง ${pendClaims} ใบ` : 'ไม่มีค้าง' },
   ]
-  const F = [['pnd1', 'ภ.ง.ด.1', '/finance/payroll'], ['pnd3', 'ภ.ง.ด.3/53', '/finance/withholding-tax'], ['pp30', 'ภ.พ.30', '/finance/vat'], ['sso', 'สปส.1-10', '/finance/payroll']]
+  const F = [['pnd1', 'ภ.ง.ด.1', '/finance/payroll'], ['pnd3', 'ภ.ง.ด.3/53', '/finance/withholding-tax'], ['pp30', 'ภ.พ.30', '/finance/vat'], ['sso', 'สปส.1-10', '/finance/payroll'],
+    ...(recs.some(r => Number(r.ewf) > 0) ? [['ewf', 'กองทุนสงเคราะห์ลูกจ้าง', '/finance/payroll']] : [])]
   F.forEach(([k, label, link]) => {
     const ok = doneSet.has(`${k}-${month}`)
     out.push({ key: k, label: `ยื่น ${label}`, link, ok, detail: ok ? 'ยื่นแล้ว' : 'ยังไม่ได้กด “ยื่นแล้ว” ในปฏิทินยื่นภาษี' })

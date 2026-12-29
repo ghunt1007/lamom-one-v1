@@ -151,6 +151,7 @@ export default async function YearSummaryPage(container) {
         <div class="ys-row"><b>พนักงานสิ้นปี</b><span>${h.headcount} คน · เข้าใหม่ ${h.joined} · ลาออก ${h.left}</span></div>
         ${h.months ? `<div class="ys-row"><b>ค่าจ้างที่จ่าย (${h.months} เดือน)</b><span>${baht(h.wages)}</span></div>
         <div class="ys-row"><b>ประกันสังคมส่วนบริษัท</b><span>${baht(h.ssoEmployer)}</span></div>
+        ${h.ewfEmployer ? `<div class="ys-row"><b>กองทุนสงเคราะห์ส่วนบริษัท</b><span>${baht(h.ewfEmployer)}</span></div>` : ''}
         <div class="ys-row"><b>รวมต้นทุนค่าจ้าง</b><span><b>${baht(h.cost)}</b></span></div>` : '<div class="ys-row"><span>ยังไม่มีเงินเดือนที่กดจ่ายในปีนี้</span></div>'}
         ${h.otHours ? `<div class="ys-row"><b>OT</b><span>${h.otHours.toLocaleString('en-US')} ชม.</span></div>` : ''}
         ${lvTxt ? `<div class="ys-row"><b>วันลา (อนุมัติแล้ว)</b><span>${lvTxt} วัน</span></div>` : ''}

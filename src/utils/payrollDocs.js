@@ -21,9 +21,9 @@ export function printPayslips(list = [], period = '') {
 }
 export function payslipHtml(s, period = '') {
   const base = s.base || 0, commission = s.commission || 0, bonus = s.bonus || 0, ot = s.ot || 0
-  const tax = s.tax || 0, sso = s.sso || 0, other = s.deductions || 0, loan = s.loan || 0
+  const tax = s.tax || 0, sso = s.sso || 0, other = s.deductions || 0, loan = s.loan || 0, ewf = s.ewf || 0
   const gross = base + commission + bonus + ot
-  const totalDeduct = tax + sso + other + loan
+  const totalDeduct = tax + sso + ewf + other + loan
   const reimburse = s.reimburse || 0 // (v1.0.3019) เบิกค่าใช้จ่ายคืน (ไม่ใช่รายได้)
   const net = gross - totalDeduct + reimburse
 
@@ -50,6 +50,7 @@ export function payslipHtml(s, period = '') {
         '<table style="width:100%;border-collapse:collapse"><tbody>' +
           line('ภาษีหัก ณ ที่จ่าย', tax, { danger: true }) +
           line('ประกันสังคม', sso, { danger: true }) +
+          (ewf ? line('กองทุนสงเคราะห์ลูกจ้าง', ewf, { danger: true }) : '') +
           (other ? line(s.leaveNote ? 'หักวันไม่ได้ค่าจ้าง (' + s.leaveNote + ')' : 'หักอื่น ๆ', other, { danger: true }) : '') +
           (loan ? line(s.loanNote ? 'หักเงินกู้ (' + s.loanNote + ')' : 'หักเงินกู้/เบิกล่วงหน้า', loan, { danger: true }) : '') +
           '<tr style="border-top:1px solid #cbd5e1"><td style="padding:4px 6px;font-weight:700">รวมรายการหัก</td><td class="num" style="padding:4px 6px;text-align:right;font-weight:800;color:#dc2626">-' + money(totalDeduct) + '</td></tr>' +

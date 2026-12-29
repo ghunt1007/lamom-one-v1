@@ -13,6 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
 import { monFull } from '../../utils/monthShort.js'
+import { dealJackets } from '../../utils/dealJacket.js'
 import { monthCloseChecks } from '../../utils/monthCloseChecks.js'
 import { profitOf } from '../../utils/moneyBook.js'
 import { loadMoney } from '../../utils/moneyLoad.js'
@@ -22,7 +23,7 @@ import { CASH_FORM, CASH_LABEL } from '../../utils/cashForm.js'
 
 export default async function MonthlyClosePage(container) {
   const myGen = container.__routerGen
-  let raw = null, items = [], closings = [], events = []
+  let raw = null, cars = null, items = [], closings = [], events = []
   // ต้นเดือน งานที่ทำอยู่คือปิดเดือนก่อน
   let month = monthBangkok(Number(todayBangkok().slice(8)) <= 10 ? -1 : 0)
 
@@ -37,9 +38,9 @@ export default async function MonthlyClosePage(container) {
 
   async function load() {
     const f = companyScopeFilters(), get = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
-    const [d, i, c, e] = await Promise.all([loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), get('monthly_close_items', 'createdAt', 1000), get('financial_closings', 'period', 200), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => [])])
+    const [cr, d, i, c, e] = await Promise.all([listLive('bookings', f, 'createdAt', 'desc', 3000).catch(() => null), loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), get('monthly_close_items', 'createdAt', 1000), get('financial_closings', 'period', 200), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => [])])
     if (container.__routerGen !== myGen) return
-    raw = d; items = i; closings = c; events = e
+    raw = d; cars = cr; items = i; closings = c; events = e
     render()
   }
 
@@ -72,6 +73,18 @@ export default async function MonthlyClosePage(container) {
       body: `<div style="font-size:0.85rem">ไฟล์เดียว ${sheets.length} แผ่น<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px">${sheets.map(s => `<span class="badge badge-secondary">${escHtml(s.name)}</span>`).join('')}</div>${todo.length ? `<b>⚠️ ยังขาดหรือควรตรวจ</b>${todo.map(t => `<div style="padding:7px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere">${escHtml(t)}</div>`).join('')}<div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">ดาวน์โหลดได้เลย รายการนี้อยู่ในแผ่นแรกให้ผู้ทำบัญชีเห็นด้วย</div>` : '✅ ไม่พบเรื่องที่ขาด'}</div>`,
       async onConfirm() { try { await exportMultiSheet(sheets, `บัญชี_${month}.xlsx`); showToast('📥 ดาวน์โหลดแล้ว', 'success') } catch { showToast('สร้างไฟล์ไม่สำเร็จ', 'error'); return false } },
     })
+  }
+
+  // (v1.0.3338) รถที่ส่งมอบเดือนนี้ คันไหนยังขาดข้อมูลหรือเงินอะไร
+  let allCars = false
+  function jacketHtml() {
+    const j = cars && dealJackets(cars, month)
+    if (!j?.cars) return ''
+    const shown = allCars ? j.open : j.open.slice(0, 5)
+    return `<div class="card" style="padding:14px 16px"><b>🚗 ปิดงานรายคัน ครบ ${j.ok}/${j.cars} คัน</b>
+      ${j.open.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px">${j.by.map(([k, v]) => `<span class="badge badge-warning">${k} ${v} คัน</span>`).join('')}</div>` : '<div style="font-size:0.82rem;color:var(--success);margin-top:6px">ข้อมูลและเงินครบทุกคัน</div>'}
+      ${shown.map(({ b, day, gaps }) => `<a href="/crm/bookings?id=${encodeURIComponent(b.id)}" style="display:block;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.85rem;color:inherit;text-decoration:none;overflow-wrap:anywhere">${escHtml(b.custName || b.bookingNo || '-')} <span style="color:var(--text-muted)">${escHtml(b.model || '')} · ${formatDate(day)}</span><br><span style="font-size:0.76rem;color:var(--warning)">ยังขาด ${gaps.join(', ')}</span></a>`).join('')}
+      ${j.open.length > 5 && !allCars ? `<button class="btn btn-sm btn-ghost" id="mc-cars" style="margin-top:8px">ดูอีก ${j.open.length - 5} คัน</button>` : ''}</div>`
   }
 
   function render() {
@@ -116,7 +129,7 @@ export default async function MonthlyClosePage(container) {
             ${line('กำไรสุทธิ', money(net), { big: true, color: net == null ? 'text-muted' : net >= 0 ? 'success' : 'danger' })}
             ${p.service > 0 ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:10px">🔧 งานซ่อมที่ปิดเดือนนี้ ${formatCurrency(p.service)} ยังไม่รวมในกำไร เพราะใบงานซ่อมไม่มีต้นทุนอะไหล่</div>` : ''}
           </div>
-          <div style="display:grid;gap:14px;align-content:start">${reviewHtml(!!closed)}<div class="card" style="padding:14px 16px">
+          <div style="display:grid;gap:14px;align-content:start">${reviewHtml(!!closed)}${jacketHtml()}<div class="card" style="padding:14px 16px">
             <b>✅ ก่อนปิดงบ ทำแล้ว ${checks.length - left.length}/${checks.length}</b>
             ${checks.map(c => `<a href="${c.link}" style="display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:0.85rem;color:inherit;text-decoration:none"><span>${c.ok ? '✅' : '⬜'}</span><span style="min-width:0">${escHtml(c.label)}<br><span style="font-size:0.72rem;color:var(--text-muted)">${escHtml(c.detail)}</span></span></a>`).join('')}
           </div></div>
@@ -127,6 +140,7 @@ export default async function MonthlyClosePage(container) {
     const on = (id, fn) => container.querySelector(id)?.addEventListener('click', fn)
     on('#mc-prev', () => go(-1)); on('#mc-next', () => go(1))
     on('#mc-pack', openPack)
+    on('#mc-cars', () => { allCars = true; render() })
     on('#mc-add', () => openRecord(addForm(), null, { reload: load }))
     container.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => openRecord(oldForm, items.find(x => x.id === b.dataset.item), { reload: load })))
     container.querySelectorAll('[data-regular]').forEach(b => b.addEventListener('click', () => { const m = regular[+b.dataset.regular]; openRecord(addForm({ cat: CASH_CAT[m.cat], desc: m.label.replace(/^\S+\s/, ''), amount: m.usual }), null, { reload: load }) }))
