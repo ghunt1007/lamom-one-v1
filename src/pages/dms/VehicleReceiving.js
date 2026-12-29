@@ -1,3 +1,4 @@
+import { seesCost, costRows } from '../../utils/costView.js'
 import { carOf } from '../../utils/carLabel.js'
 /**
  * Vehicle Receiving — รับรถเข้าสต็อก (จากคำสั่งซื้อ)
@@ -32,7 +33,7 @@ const RECV_FORM = {
     { key: 'color', label: 'สี', suggest: [] },
     { key: 'year', label: 'ปีรถ (ค.ศ.)', type: 'number' },
     { key: 'vin', label: 'เลขตัวถัง' },
-    { key: 'cost', label: 'ต้นทุน (บาท)', type: 'number' },
+    { key: 'cost', label: 'ต้นทุน (บาท)', type: 'number', cls: 'cost-only' },
     { key: 'eta', label: 'วันที่คาดว่าจะถึง', type: 'date' },
     { key: 'supplier', label: 'ผู้ส่งรถ', suggest: [] },
     { key: 'branch', label: 'สาขา', suggest: [] },
@@ -113,7 +114,7 @@ export default async function VehicleReceivingPage(container) {
     document.getElementById('add-btn')?.addEventListener('click', () => openRecord(RECV_FORM, null, { rows: vehicles, reload: loadData }))
     bindEdit(container, RECV_FORM, vehicles, loadData)
     document.getElementById('export-btn')?.addEventListener('click', () => {
-      exportToExcel(vehicles.map(v => ({ ID: v.id, รุ่น: carOf(v), สี: v.color, VIN: v.vin, ต้นทุน: v.cost, สถานะ: RECV_STATUS[v.status]?.label, ETA: v.eta, รับเข้า: v.stockedDate||'-' })), 'vehicle_receiving')
+      exportToExcel(costRows(vehicles.map(v => ({ ID: v.id, รุ่น: carOf(v), สี: v.color, VIN: v.vin, ต้นทุน: v.cost, สถานะ: RECV_STATUS[v.status]?.label, ETA: v.eta, รับเข้า: v.stockedDate||'-' }))), 'vehicle_receiving')
     })
     container.querySelectorAll('.open-rv-btn').forEach(b => b.addEventListener('click', () => {
       const v = vehicles.find(x => x.id === b.dataset.id); if (v) openVehicleDetail(v)
@@ -147,7 +148,7 @@ export default async function VehicleReceivingPage(container) {
       </div>
       <div style="font-family:monospace;font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">${escHtml(v.vin)}</div>
       <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:8px">
-        <span>💰 ต้นทุน: <strong>${v.cost ? formatCurrency(v.cost) : 'ยังไม่ได้ใส่'}</strong></span>
+        <span class="cost-only">💰 ต้นทุน: <strong>${v.cost ? formatCurrency(v.cost) : 'ยังไม่ได้ใส่'}</strong></span>
         ${v.branch ? `<span>🏢 ${escHtml(v.branch)}</span>` : ''}
       </div>
       ${v.damage?.length && v.status !== 'stocked' ? `<div style="font-size:0.78rem;color:var(--danger);margin-bottom:6px;overflow-wrap:anywhere">⚠️ ${escHtml(v.damage.join(', '))}</div>` : ''}
@@ -226,7 +227,7 @@ export default async function VehicleReceivingPage(container) {
             ${row('รุ่น', escHtml(v.brand)+' '+escHtml(v.model)+' '+escHtml(v.variant))}${row('สี', escHtml(v.color))}${row('ปีรถ', escHtml(v.year || '-'))}${row('VIN', `<span style="font-family:monospace;font-size:0.78rem">${escHtml(v.vin)}</span>`)}
           </div>
           <div>
-            ${row('ต้นทุน', `<strong style="color:var(--success)">${formatCurrency(v.cost)}</strong>`)}${row('ซัพพลายเออร์', escHtml(v.supplier))}${row('ETA', v.eta ? formatDate(v.eta) : '-')}${row('ถึงวันที่', v.arrivedDate ? formatDate(v.arrivedDate) : '-')}${row('รับเข้า', v.stockedDate ? formatDate(v.stockedDate) : '-')}
+            ${!seesCost() ? '' : row('ต้นทุน', `<strong style="color:var(--success)">${formatCurrency(v.cost)}</strong>`)}${row('ซัพพลายเออร์', escHtml(v.supplier))}${row('ETA', v.eta ? formatDate(v.eta) : '-')}${row('ถึงวันที่', v.arrivedDate ? formatDate(v.arrivedDate) : '-')}${row('รับเข้า', v.stockedDate ? formatDate(v.stockedDate) : '-')}
           </div>
         </div>
         <div style="margin-top:12px">${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}</div>

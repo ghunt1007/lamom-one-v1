@@ -1,3 +1,5 @@
+import { seesCost } from '../../utils/costView.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
 import { colorLabel } from '../../utils/carLabel.js'
 /**
  * Vehicle Aging Report — รถค้างสต็อก แจ้งเตือนเร่งขาย
@@ -7,19 +9,10 @@ import { stockAgeDays } from '../../utils/stockAge.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, updateDocData, createDoc, seedDemoData } from '../../core/db.js'
+import { listDocs, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { floorRate, splitFloorPlanDocs } from './FloorPlanFinance.js'
 import { escHtml } from '../../utils/escape.js'
-
-const SALES_NOTIFY_ROLES = ['sales', 'manager', 'owner', 'admin']
-async function notifySalesTeam(title, body, link) {
-  const users = await listDocs('users', [], 'createdAt', 'desc', 500).catch(() => [])
-  const targets = users.filter(u => u.uid && SALES_NOTIFY_ROLES.includes(u.role))
-  await Promise.all(targets.map(u => createDoc('notifications', { type: 'system', title, body, userId: u.uid, read: false, link }).catch(() => {})))
-  return targets.length
-}
-
 
 function bucket(days) {
   if (days == null) return { key: 'none', label: 'ยังไม่ใส่วันรับรถ', color: 'var(--text-muted)' }
@@ -95,12 +88,12 @@ export default async function VehicleAgingPage(container) {
           <div class="card" style="padding:12px 14px;--tone:${b.color}">
             <div style="font-size:0.72rem;color:var(--text-muted)">${b.label}</div>
             <div style="font-size:1.5rem;font-weight:900;color:${b.color}">${b.items.length}</div>
-            <div style="font-size:0.66rem;color:var(--text-muted)">${formatCurrency(b.items.reduce((s,i)=>s+i.cost,0))}</div>
+            <div class="cost-only" style="font-size:0.66rem;color:var(--text-muted)">${formatCurrency(b.items.reduce((s,i)=>s+i.cost,0))}</div>
           </div>`).join('')}
       </div>
 
       <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <div><span style="font-size:0.78rem;color:var(--text-muted)">💸 ${rate == null ? 'ต้นทุนเงินจม: ตั้งดอกเบี้ยที่หน้า <a href="/dms/floorplan" data-link>สินเชื่อสต็อก</a> ก่อน' : `ต้นทุนเงินจมสะสม (ดอกเบี้ย ${rate}% ต่อปี)`}</span>
+        <div class="cost-only"><span style="font-size:0.78rem;color:var(--text-muted)">💸 ${rate == null ? 'ต้นทุนเงินจม: ตั้งดอกเบี้ยที่หน้า <a href="/dms/floorplan" data-link>สินเชื่อสต็อก</a> ก่อน' : `ต้นทุนเงินจมสะสม (ดอกเบี้ย ${rate}% ต่อปี)`}</span>
           <span style="font-size:1.2rem;font-weight:900;color:var(--danger);margin-left:8px">${rate == null ? '' : formatCurrency(totalCarry)}</span></div>
         ${aged.length ? `<span style="font-size:0.76rem;color:var(--danger);font-weight:700">⚠️ ${aged.length} คันค้างเกิน 90 วัน — ควรจัดโปรเร่งระบาย</span>` : ''}
       </div>
@@ -108,19 +101,19 @@ export default async function VehicleAgingPage(container) {
       <div class="card tbl-cards-wrap" style="overflow-x:auto">
         <table class="tbl-cards" style="width:100%;border-collapse:collapse;min-width:760px">
           <thead><tr style="border-bottom:2px solid var(--border);font-size:0.72rem;color:var(--text-muted);text-align:left">
-            <th style="padding:10px 12px">VIN</th><th>รุ่น / สี</th><th style="text-align:right">ต้นทุน</th>
+            <th style="padding:10px 12px">VIN</th><th>รุ่น / สี</th><th class="cost-only" style="text-align:right">ต้นทุน</th>
             <th style="text-align:center">ค้างสต็อก</th><th style="text-align:center">กลุ่มอายุ</th>
-            <th style="text-align:right">ต้นทุนจม</th><th></th>
+            <th class="cost-only" style="text-align:right">ต้นทุนจม</th><th></th>
           </tr></thead>
           <tbody>
             ${rows.map(r => `
               <tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
                 <td style="padding:9px 12px;font-family:monospace">${escHtml(r.vin)}</td>
                 <td>${escHtml(r.model)}${colorLabel(r.color) ? `<div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(colorLabel(r.color))}</div>` : ''}</td>
-                <td style="text-align:right">${r.cost ? formatCurrency(r.cost) : '-'}</td>
+                <td class="cost-only" style="text-align:right">${r.cost ? formatCurrency(r.cost) : '-'}</td>
                 <td style="text-align:center;font-weight:700;color:${r.b.color}">${r.days == null ? '—' : `${r.days} วัน`}</td>
                 <td style="text-align:center"><span style="font-size:0.66rem;background:color-mix(in srgb, ${r.b.color} var(--solid-mix), #000);color:#fff;padding:2px 8px;border-radius:10px">${r.b.label}</span></td>
-                <td style="text-align:right;color:var(--danger)">${r.carry == null ? '-' : formatCurrency(r.carry)}</td>
+                <td class="cost-only" style="text-align:right;color:var(--danger)">${r.carry == null ? '-' : formatCurrency(r.carry)}</td>
                 <td style="text-align:right;padding-right:12px">${r.days>60?`<button class="btn btn-xs btn-secondary promo-btn" data-id="${escHtml(r.id)}" data-vin="${escHtml(r.vin)}" data-model="${escHtml(r.model)}">🎁 จัดโปร</button>`:''}</td>
               </tr>`).join('')}
           </tbody>
@@ -134,7 +127,7 @@ export default async function VehicleAgingPage(container) {
         title: '🎁 จัดโปรเร่งระบาย ' + escHtml(b.dataset.model) + ' (' + escHtml(b.dataset.vin) + ')',
         size: 'sm',
         body: `<div style="font-size:0.82rem;display:flex;flex-direction:column;gap:10px">
-          <div>ค้างสต็อก <strong>${r?.days || 0} วัน</strong>${r?.carry == null ? '' : ` · ต้นทุนจม <strong style="color:var(--danger)">${formatCurrency(r.carry)}</strong>`}</div>
+          <div>ค้างสต็อก <strong>${r?.days || 0} วัน</strong>${r?.carry == null || !seesCost() ? '' : ` · ต้นทุนจม <strong style="color:var(--danger)">${formatCurrency(r.carry)}</strong>`}</div>
           <div class="input-group"><label class="input-label">ส่วนลดโปรโมชั่น (บาท)</label>
             <input class="input" type="number" id="promo-disc" min="1" inputmode="numeric"></div>
           <div class="input-group"><label class="input-label">ชื่อแคมเปญ</label>
@@ -156,12 +149,13 @@ export default async function VehicleAgingPage(container) {
     }))
     document.getElementById('push-btn')?.addEventListener('click', async e => {
       const targets = rows.filter(r => r.days > 60)
+      if (!targets.length) { showToast('ไม่มีรถค้างเกิน 60 วัน', 'info'); return }
       try {
         await Promise.all(targets.map(r => updateDocData('vehicles', r.id, { pushed: true })))
         // เดิม toast อ้างว่าส่งทาง LINE แต่ไม่มีการส่งจริงเลย แก้ให้สร้างการแจ้งเตือนจริงในระบบ (notifications)
         // ให้ทีมเซลส์/ผู้จัดการเห็นจริงตอนเข้าระบบ (ไม่ใช้ LINE broadcast เพราะจะกระจายไปลูกค้าทั้งหมดไม่ใช่แค่ทีมงาน)
-        const count = await notifySalesTeam('⏳ รถค้างสต็อกเกิน 60 วัน', `มีรถค้างสต็อก ${targets.length} คัน ควรเร่งระบาย — ${targets.slice(0,5).map(r=>r.model).join(', ')}${targets.length>5?' และอื่นๆ':''}`, '/dms/aging')
-        showToast(`📣 ส่งการแจ้งเตือนรถค้างเกิน 60 วัน (${targets.length} คัน) ให้ทีมเซลส์ ${count} คนแล้ว`, 'success')
+        await notifyTeam({ roles: ['sales', 'manager'], link: '/dms/aging', title: '⏳ รถค้างสต็อกเกิน 60 วัน', body: `มีรถค้างสต็อก ${targets.length} คัน ควรเร่งระบาย — ${targets.slice(0,5).map(r=>r.model).join(', ')}${targets.length>5?' และอื่นๆ':''}` })
+        showToast(`📣 ส่งการแจ้งเตือนรถค้างเกิน 60 วัน (${targets.length} คัน) ให้ทีมเซลส์และผู้จัดการแล้ว`, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })

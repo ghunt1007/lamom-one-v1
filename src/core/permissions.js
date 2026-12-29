@@ -17,9 +17,18 @@ export const MODULES = [
   { key: 'settings',   label: 'ระบบ',          prefixes: ['/settings', '/integrations', '/migration'] },
 ]
 
+// (v1.0.3322) หน้าของตัวเองที่ทุกตำแหน่งต้องใช้ (ลา ลงเวลา เบิก ประกาศ บัญชี เรียนรู้) เปิดได้เสมอ
+// เดิมอยู่ในกลุ่ม "องค์กร/ระบบ" ตำแหน่งที่ไม่ได้ติ๊กกลุ่มนั้นจึงส่งใบลา ลงเวลา หรือเปลี่ยนรหัสของตัวเองไม่ได้
+export const SELF_PATHS = ['/hr/leave', '/hr/attendance', '/hr/shift', '/hr/expense', '/hr/announcements', '/hr/memo', '/hr/mood-survey', '/hr/grievances', '/settings/my-account', '/settings/notifications', '/training', '/gamification']
+// หน้าที่ใช้ร่วมกันสองฝ่าย: มีกลุ่มใดกลุ่มหนึ่งก็เปิดได้
+const SHARED_PATHS = { '/finance/application': 'finance|sales', '/finance/refund': 'finance|sales' }
+const under = (path, p) => path === p || path.startsWith(p + '/')
+
 // Paths not covered by any module (dashboard, notifications, login, etc.) are always allowed
 export function getModuleForPath(path) {
-  return MODULES.find(m => m.prefixes.some(p => path === p || path.startsWith(p + '/'))) || null
+  if (SELF_PATHS.some(p => under(path, p))) return null
+  const m = MODULES.find(m => m.prefixes.some(p => under(path, p))) || null
+  return m && SHARED_PATHS[path] ? { ...m, key: SHARED_PATHS[path] } : m
 }
 
 // (v1.0.520) extraGrants — สิทธิ์เสริมรายบุคคลนอกเหนือจาก role (เพิ่มเท่านั้น ไม่แทนที่) ค่าที่เป็นไปได้:
@@ -29,6 +38,7 @@ export const GRANT_MODULE_MAP = { finance: 'finance', hr: 'hr', sales: 'sales', 
 
 let cache = null
 let cachePromise = null
+let hideCost = {}
 
 export async function loadRolePermissions(force = false) {
   if (cache && !force) return cache
@@ -38,6 +48,7 @@ export async function loadRolePermissions(force = false) {
       const docs = await listDocs('roles', [], 'id', 'asc', 100)
       cache = {}
       docs.forEach(d => { cache[d.id] = d.modules || [] })
+      hideCost = Object.fromEntries(docs.map(d => [d.id, d.hideCost === true]))
     } catch (e) { cache = {} }
     return cache
   })()
@@ -53,8 +64,12 @@ export function hasModuleAccess(role, moduleKey, extraGrants) {
   if (!cache) return true // permissions not loaded yet — fail open, real check happens after load
   const modules = cache[role]
   if (modules === undefined) return true // role has no configured restriction — default full access
-  if (modules.includes('*') || modules.includes(moduleKey)) return true
+  const keys = moduleKey.split('|')
+  if (modules.includes('*') || keys.some(k => modules.includes(k))) return true
   // (v1.0.520) role เดิมไม่ผ่าน — เช็คสิทธิ์เสริมรายบุคคล (extraGrants) เพิ่มอีกชั้น ก่อนตัดสิทธิ์จริง
-  if (extraGrants?.some(g => GRANT_MODULE_MAP[g] === moduleKey)) return true
+  if (extraGrants?.some(g => keys.includes(GRANT_MODULE_MAP[g]))) return true
   return false
 }
+
+/** (v1.0.3322) ตำแหน่งนี้เห็นต้นทุนรถไหม — เจ้าของติ๊กซ่อนรายตำแหน่งที่ /settings/roles · ยังไม่ติ๊ก = เห็นเหมือนเดิม · มีสิทธิ์เสริมการเงิน = เห็น */
+export const roleSeesCost = (role, extraGrants) => !hideCost[role] || !!extraGrants?.includes?.('finance')

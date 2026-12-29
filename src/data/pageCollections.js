@@ -1068,8 +1068,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/accessories": [
   "accessories",
-  "accessory_sales",
-  "cashier_pending_bills"
+  "accessory_sales"
  ],
  "/dms/custom-orders": [
   "custom_order_docs",
@@ -1158,15 +1157,13 @@ export const PAGE_COLLECTIONS = {
   "announcements_hr",
   "notifications",
   "org_companies",
-  "staff",
-  "users"
+  "staff"
  ],
  "/hr/memo": [
   "internal_memos",
   "notifications",
   "org_companies",
-  "staff",
-  "users"
+  "staff"
  ],
  "/dms/demo-fleet": [
   "demo_fleet",
@@ -1269,6 +1266,8 @@ export const PAGE_COLLECTIONS = {
  ],
  "/settings/about": [],
  "/finance/cashier": [
+  "accessories",
+  "accessory_sales",
   "auto_receipts",
   "billing_runs",
   "cashier_payments",
@@ -1283,7 +1282,8 @@ export const PAGE_COLLECTIONS = {
   "lease_rents",
   "leasing_contracts",
   "org_companies",
-  "payment_transactions"
+  "payment_transactions",
+  "stock"
  ],
  "/hr/offboarding": [
   "leave_requests",
@@ -1384,9 +1384,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/dms/aging": [
   "floor_plan",
-  "notifications",
   "stock",
-  "users",
   "vehicles"
  ],
  "/dms/special-edition": [
@@ -1463,9 +1461,7 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/dms/licenses": [
-  "licenses",
-  "notifications",
-  "users"
+  "licenses"
  ],
  "/training/competitor": [],
  "/analytics/market-share": [

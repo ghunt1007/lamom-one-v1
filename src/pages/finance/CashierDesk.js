@@ -8,7 +8,7 @@ import { toMoney } from '../../utils/money.js'
 import { formatCurrency, formatDate, formatDateTime, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listLive, createDoc, updateDocData, setDocData, softDelete } from '../../core/db.js'
+import { listLive, createDoc, updateDocData, setDocData, softDelete, incrementField } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -23,20 +23,20 @@ import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 
 const METHOD = { cash: ['💵', 'เงินสด'], transfer: ['📲', 'โอน/พร้อมเพย์'], card: ['💳', 'บัตรเครดิต'], cheque: ['🏦', 'เช็ค'] }
-const SRC = { rent: '🚙 ค่าเช่ารถ', inst: '📆 งวดผ่อน', custom: '🎨 แต่งรถ', run: '📬 วางบิล', bill: '🧾 บิล', invoice: '📄 ใบแจ้งหนี้', debt: '💳 ลูกหนี้', txn: '📱 รอโอน', job: '🔧 งานซ่อมเพิ่งเสร็จ' }
+const SRC = { rent: '🚙 ค่าเช่ารถ', inst: '📆 งวดผ่อน', custom: '🎨 แต่งรถ', run: '📬 วางบิล', bill: '🧾 บิล', acc: '🛍 ของแต่ง', invoice: '📄 ใบแจ้งหนี้', debt: '💳 ลูกหนี้', txn: '📱 รอโอน', job: '🔧 งานซ่อมเพิ่งเสร็จ' }
 const field = (label, input) => `<div class="input-group" style="margin:0"><label class="input-label">${label}</label>${input}</div>`
 const methodBadge = m => `${METHOD[m]?.[0] || ''} ${METHOD[m]?.[1] || 'อื่นๆ'}`
 
 export default async function CashierDeskPage(container) {
   const myGen = container.__routerGen, today = todayBangkok()
-  const raw = { payments: [], txns: [], bills: [], invoices: [], debts: [], jobs: [], receipts: [], closes: [], runs: [], custom: [], plans: [], leases: [], rents: [] }
+  const raw = { payments: [], txns: [], bills: [], invoices: [], debts: [], jobs: [], receipts: [], closes: [], runs: [], custom: [], plans: [], leases: [], rents: [], sales: [] }
   let day = today, q = '', companies = [], wantKey = new URLSearchParams(location.search).get('pay') || ''
 
   async function load() {
     const f = companyScopeFilters(), g = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
-    ;[raw.payments, raw.txns, raw.bills, raw.invoices, raw.debts, raw.jobs, raw.receipts, raw.closes, raw.runs, raw.custom, raw.plans, raw.leases, raw.rents] = await Promise.all([
+    ;[raw.payments, raw.txns, raw.bills, raw.invoices, raw.debts, raw.jobs, raw.receipts, raw.closes, raw.runs, raw.custom, raw.plans, raw.leases, raw.rents, raw.sales] = await Promise.all([
       g('cashier_payments', 'time', 2000), g('payment_transactions', 'date', 500), g('cashier_pending_bills', 'createdAt', 500), g('invoices', 'date', 1000),
-      loadDebts().catch(() => []), g('job_cards', 'createdAt', 500), g('auto_receipts', 'date', 500), g('cashier_shift_closes', 'closedAt', 200), g('billing_runs', 'createdAt', 500), g('custom_orders', 'createdAt', 500), g('installment_plans', 'nextDate', 500), listLive('leasing_contracts', [], 'startDate', 'desc', 300).catch(() => []), listLive('lease_rents', [], 'month', 'desc', 3000).catch(() => [])])
+      loadDebts().catch(() => []), g('job_cards', 'createdAt', 500), g('auto_receipts', 'date', 500), g('cashier_shift_closes', 'closedAt', 200), g('billing_runs', 'createdAt', 500), g('custom_orders', 'createdAt', 500), g('installment_plans', 'nextDate', 500), listLive('leasing_contracts', [], 'startDate', 'desc', 300).catch(() => []), listLive('lease_rents', [], 'month', 'desc', 3000).catch(() => []), g('accessory_sales', 'createdAt', 500)])
     if (container.__routerGen === myGen) render()
   }
   // หลายบริษัทและไม่รู้ว่าของบริษัทไหน = ไม่ขึ้นบัญชี/QR ดีกว่าให้ลูกค้าโอนผิดบริษัท
@@ -107,11 +107,18 @@ export default async function CashierDeskPage(container) {
           ${r.due ? `<div style="font-size:0.75rem;margin-top:2px;color:var(--${r.late ? 'danger' : 'text-muted'})">${r.late ? 'เลยกำหนด' : 'ครบกำหนด'} ${formatDate(r.due)}</div>` : ''}</div>
         <b style="white-space:nowrap">${formatCurrency(r.amount)}</b>
       </div>
-      <div style="display:flex;gap:6px;margin-top:10px"><button class="btn btn-sm btn-primary" data-pay="${escHtml(r.key)}">💵 รับเงิน</button>${['bill', 'txn'].includes(r.src) ? `<button class="btn btn-sm btn-ghost" data-del="${escHtml(r.key)}">ยกเลิกบิล</button>` : ''}</div>
+      <div style="display:flex;gap:6px;margin-top:10px"><button class="btn btn-sm btn-primary" data-pay="${escHtml(r.key)}">💵 รับเงิน</button>${(['bill', 'txn'].includes(r.src) || (r.src === 'acc' && !(Number(r.doc.paidSoFar) > 0))) ? `<button class="btn btn-sm btn-ghost" data-del="${escHtml(r.key)}">ยกเลิกบิล</button>` : ''}</div>
     </div>`).join('') || `<div class="empty-state" style="grid-column:1/-1;padding:24px"><div class="empty-icon">✅</div><div class="empty-title">${q ? 'ไม่พบรายการที่ค้นหา' : 'เก็บเงินครบแล้ว'}</div></div>`
 
   async function drop(r) {
     if (!await confirmDialog({ title: 'ยกเลิกบิล', message: `ยกเลิกบิลของ ${escHtml(r.customer || '')} ${formatCurrency(r.amount)}?${r.doc.invoiceId ? ' ใบแจ้งหนี้ยังอยู่และยังรอเก็บเงิน' : ''}`, confirmText: 'ยกเลิกบิล', cancelText: 'ไม่ยกเลิก', danger: true })) return
+    if (r.src === 'acc') {
+      try {
+        await updateDocData('accessory_sales', r.id, { cancelled: true, cancelledBy: myName() })
+        for (const i of r.doc.items || []) if (i.cut) await incrementField('accessories', i.id, 'stock', i.qty) // คืนของเข้าสต็อก
+      } catch { return showToast('ยกเลิกไม่สำเร็จ', 'error') }
+      showToast('ยกเลิกและคืนของเข้าสต็อกแล้ว', 'success'); return load()
+    }
     try { r.src === 'txn' ? await updateDocData('payment_transactions', r.id, { status: 'failed' }) : await softDelete('cashier_pending_bills', r.id) } catch { return showToast('ยกเลิกไม่สำเร็จ', 'error') }
     showToast('ยกเลิกบิลแล้ว', 'success'); await load()
   }

@@ -1,3 +1,4 @@
+import { seesCost, costRows } from '../../utils/costView.js'
 import { moveMoney, movedInto } from '../../utils/moveMoney.js'
 import { openBookingsOf } from '../../utils/bookingMatch.js'
 import { customerIndex } from '../../utils/custIndex.js'
@@ -805,14 +806,14 @@ export default async function BookingsPage(container) {
   }
 
   function exportRows(rows, fileTag) {
-    exportToExcel(rows.map(b => ({
+    exportToExcel(costRows(rows.map(b => ({
       เลขที่จอง: b.bookingNo, สถานะ: b.status, เซลส์: b.salesName, วันจอง: formatDate(b.bookingDate),
       กำหนดส่งมอบ: formatDate(b.deliveryDate), วันตัดตัวเลข: formatDate(b.cutDate), ส่งมอบจริง: formatDate(b.actualDeliveryDate),
       ลูกค้า: b.custName, เบอร์: b.phone, แบรนด์: detectBrand(b.brand, b.model), รุ่น: (b.model || '') + ' ' + (b.variant || ''),
       สีนอก: b.colorOut, สีใน: b.colorIn, แหล่งที่มา: b.source, ราคา: b.price, ไฟแนนซ์: b.financeCo, ยอดจัด: b.financeAmount,
       ค่างวด: b.monthly, ต้นทุน: b.cost, กำไรขั้นต้น: b.margin, รายได้รวม: b.totalIncome,
       เลขเครื่องยนต์: b.engineNo, ป้ายแดง: b.redPlate, ป้ายขาว: b.whitePlate, หมายเหตุ: b.notes,
-    })), fileTag + '-' + todayBangkok() + '.xlsx', 'ใบจอง')
+    }))), fileTag + '-' + todayBangkok() + '.xlsx', 'ใบจอง')
   }
 
   // ── Table ─────────────────────────────────────────────────────────────────
@@ -1765,7 +1766,7 @@ export default async function BookingsPage(container) {
         dRow('แคมเปญ', b.campaign || '-') +
         (!isCash ? sec('🏦 สถานะยื่นไฟแนนซ์ (Finance Application)') + '<div id="bk-finapp-panel"><div class="skeleton" style="height:34px;border-radius:10px"></div></div>' : '') +
         sec('💵 กำไร / คอมมิชชั่น') +
-        dRow('ต้นทุนรถ', formatCurrency(b.cost)) + dRow('กำไรขั้นต้น (Margin)', formatCurrency(b.margin)) + dRow('งบการตลาดที่ใช้', formatCurrency(b.budgetUsed)) +
+        (seesCost() ? dRow('ต้นทุนรถ', formatCurrency(b.cost)) : '') + dRow('กำไรขั้นต้น (Margin)', formatCurrency(b.margin)) + dRow('งบการตลาดที่ใช้', formatCurrency(b.budgetUsed)) +
         '<div style="display:flex;gap:6px;padding:2px 0"><span style="color:var(--text-muted);min-width:110px;flex-shrink:0;font-size:0.82rem">กำไรคงเหลือ</span><span style="font-weight:700;color:var(--success);font-size:0.82rem">' + formatCurrency(b.marginLeft != null ? b.marginLeft : (b.margin || 0) - (b.budgetUsed || 0)) + '</span></div>' +
         dRow('คอมเซลส์', formatCurrency(b.com70)) + dRow('คอมไฟแนนซ์', formatCurrency(b.comFinance)) +
         dRow('ยอดขายประกัน', formatCurrency(b.insuranceAmount)) + dRow('ยอดขายอุปกรณ์', formatCurrency(b.accessoryAmount)) +
@@ -2056,7 +2057,7 @@ export default async function BookingsPage(container) {
         '<label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;cursor:pointer;padding:2px 0"><input type="checkbox" id="bf-rights" ' + (e.rightsOnly ? 'checked' : '') + ' style="accent-color:var(--accent);width:15px;height:15px"> 🎫 จองสิทธิ์ — ยังไม่จ่ายเงินจอง (ไม่บังคับกรอกเงินจอง)</label>' +
         '<span class="input-error" id="bf-deposit-e"></span>' +
         '<div class="grid-2">' + inp('bf-install', 'จำนวนงวด', e.installments, 'number') + inp('bf-rate', 'ดอกเบี้ย (%/ปี)', e.interestRate, 'number') + '</div>' +
-        '<div class="grid-2">' + selOf('bf-campaign', 'แคมเปญ', getCampaigns(), e.campaign) + inp('bf-cost', 'ต้นทุนรถ (บาท)', e.cost, 'number') + '</div>' +
+        '<div class="grid-2">' + selOf('bf-campaign', 'แคมเปญ', getCampaigns(), e.campaign) + '<div class="cost-only">' + inp('bf-cost', 'ต้นทุนรถ (บาท)', e.cost, 'number') + '</div>' + '</div>' +
         '<div style="font-size:0.72rem;color:var(--text-muted)">💡 ค่างวด/เดือน คำนวณอัตโนมัติจาก ยอดจัด × งวด × ดอกเบี้ย</div>' +
         sec('💵 กำไร / คอมมิชชั่น (แบบ V8)') +
         '<div class="grid-2">' + inp('bf-margin', 'กำไรขั้นต้น Margin (บาท)', e.margin, 'number') + inp('bf-budget', 'งบการตลาดที่ใช้ (บาท)', e.budgetUsed, 'number') + '</div>' +

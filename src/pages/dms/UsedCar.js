@@ -2,6 +2,7 @@
  * Used Car Management — ซื้อ-ขายรถมือสอง ประเมิน ตั้งราคา
  * Route: /dms/used-car
  */
+import { seesCost } from '../../utils/costView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -73,7 +74,7 @@ export default async function UsedCarPage(container) {
           <div style="display:flex;gap:16px;font-size:0.74rem">
             <span>💰 ประเมิน ฿${(Number(c.appraisal) || 0).toLocaleString()}</span>
             <span>🏷️ ตั้งขาย ฿${(Number(c.asking) || 0).toLocaleString()}</span>
-            <span style="color:${marginCol};font-weight:700">กำไร ${marginStr}</span>
+            <span class="cost-only" style="color:${marginCol};font-weight:700">กำไร ${marginStr}</span>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
@@ -119,7 +120,7 @@ export default async function UsedCarPage(container) {
           ${sc('🏷️ ขายอยู่', forSale+' คัน', 'var(--success)')}
           ${sc('🔍 ประเมินอยู่', inspection+' คัน', 'var(--warning)')}
           ${sc('🏁 ขายแล้ว', soldCount+' คัน', 'var(--text-muted)')}
-          ${sc('💰 กำไรรวม', '฿'+totalMargin.toLocaleString(), totalMargin>=0?'var(--success)':'var(--danger)')}
+          ${!seesCost() ? '' : sc('💰 กำไรรวม', '฿'+totalMargin.toLocaleString(), totalMargin>=0?'var(--success)':'var(--danger)')}
         </div>
 
         <div style="display:flex;gap:6px;margin-bottom:14px">${statusBtns}</div>

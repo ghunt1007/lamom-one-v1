@@ -160,9 +160,9 @@ export default async function TradeInPage(container) {
                 </div>
               </div>
               <div style="display:flex;gap:6px">
-                ${next ? `<button class="btn btn-xs btn-${TRADEIN_STATUS[next]?.color ?? 'secondary'} next-btn" data-id="${t.id}">${TRADEIN_STATUS[next]?.icon ?? ''} → ${TRADEIN_STATUS[next]?.label ?? '-'}</button>` : ''}
-                ${t.status === 'offered' ? `<button class="btn btn-xs btn-danger decline-btn" data-id="${t.id}">❌ ปฏิเสธ</button>` : ''}
-                ${['appraisal', 'offered'].includes(t.status) ? `<button class="btn btn-xs btn-secondary regrade-btn" data-id="${t.id}">🔍 ประเมินใหม่</button>` : ''}${editBtn(t.id)}
+                ${next ? `<button class="btn btn-xs btn-${TRADEIN_STATUS[next]?.color ?? 'secondary'} next-btn mgr-only" data-id="${t.id}">${TRADEIN_STATUS[next]?.icon ?? ''} → ${TRADEIN_STATUS[next]?.label ?? '-'}</button>` : ''}
+                ${t.status === 'offered' ? `<button class="btn btn-xs btn-danger decline-btn mgr-only" data-id="${t.id}">❌ ปฏิเสธ</button>` : ''}
+                ${['appraisal', 'offered'].includes(t.status) ? `<button class="btn btn-xs btn-secondary regrade-btn mgr-only" data-id="${t.id}">🔍 ประเมินใหม่</button>` : ''}<span class="mgr-only">${editBtn(t.id)}</span>
               </div>
             </div>`
           }).join('')}

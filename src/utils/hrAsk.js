@@ -60,12 +60,12 @@ export function isHrDueAsk(t = '') {
 }
 
 // payDue = ผลจาก payrollDue() (ถ้ามี) — ใกล้/เลยวันจ่ายแต่ยังกดจ่ายไม่ครบ
-export function hrDueText({ staff = [], offboard = [], today = '', payDue = null } = {}) {
+export function hrDueText({ staff = [], offboard = [], today = '', payDue = null, payKnown = true } = {}) {
   const dmy = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
   const sso = ssoRegList({ staff, offboard, today })
   const pro = probationList(staff, today, 45)
   const con = contractsDue(staff, today, 30) // (v1.0.3084)
-  if (!sso.length && !pro.length && !payDue && !con.length) return '✅ ตอนนี้ไม่มีงานแจ้งประกันสังคม ไม่มีพนักงานทดลองงานใกล้ครบ 120 วัน และไม่มีเงินเดือนค้างกดจ่าย'
+  if (!sso.length && !pro.length && !payDue && !con.length) return `✅ ตอนนี้ไม่มีงานแจ้งประกันสังคม และไม่มีพนักงานทดลองงานใกล้ครบ 120 วัน${payKnown ? ' ไม่มีเงินเดือนค้างกดจ่าย' : '\n💰 การจ่ายเงินเดือนให้ถามการเงินหรือผู้จัดการ'}`
   const out = ['👥 งาน HR ที่ต้องทำ']
   if (payDue) out.push(payDueText(payDue) + (payDue.unpaid.length <= 6 ? `\n• ${payDue.unpaid.join(', ')}` : ''))
   if (sso.length) out.push('🛡 แจ้งประกันสังคม', ...sso.map(x => `• ${x.kind === 'in' ? 'แจ้งเข้า สปส.1-03' : 'แจ้งออก สปส.6-09'} ${x.name} — ${x.daysLeft < 0 ? `เลยกำหนด ${-x.daysLeft} วัน` : `ภายใน ${dmy(x.due)}`}`))

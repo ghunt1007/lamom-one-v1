@@ -11,6 +11,7 @@ import { getSoldData, listLive, createDoc, updateDocData, softDelete } from '../
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { myName } from '../../utils/myName.js'
+import { isManagerRole } from '../../utils/managerRole.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { needNum } from '../../utils/numInput.js'
 import { listVoices } from '../../utils/voiceLoad.js'
@@ -22,6 +23,10 @@ const factsOf = r => [r.cars ? `🚗 ส่งมอบ ${r.cars} คัน` : '
 
 export default async function PerformancePage(container) {
   const myGen = container.__routerGen, today = todayBangkok()
+  if (!isManagerRole()) { // (v1.0.3322) กฎให้อ่านและบันทึกได้เฉพาะผู้จัดการขึ้นไป — เดิม HR เปิดแล้วเห็นว่ายังไม่ประเมินใครเลย กดบันทึกก็ไม่สำเร็จ
+    container.innerHTML = '<div class="page-content"><div class="empty-state" style="padding:60px 20px"><div class="empty-icon">🔒</div><div class="empty-title">ผลประเมินดูและบันทึกได้เฉพาะผู้จัดการขึ้นไป</div></div></div>'
+    return
+  }
   const data = { staff: [], reviews: [], attendance: [], sold: [], customers: [], jobs: [], voice: [] }
   let period = quarterOf(today), dept = ''
 

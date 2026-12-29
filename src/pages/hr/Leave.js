@@ -1,4 +1,5 @@
 import { leaveOverlap, overlapText } from '../../utils/leaveOverlap.js'
+import { ownOrTeam } from '../../utils/sellerView.js'
 import { showToast, getState } from '../../core/store.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -41,6 +42,7 @@ export default async function LeavePage(container) {
   const myGen = container.__routerGen
   seedDemoData()
   let leaves = []
+  let mine = [], quotaStaff = [] // (v1.0.3322) ที่เห็นรายละเอียดได้: HR/ผู้จัดการทั้งร้าน คนอื่นเฉพาะตัวเองกับลูกทีม (ปฏิทินยังเห็นว่าใครหยุดวันไหน)
   let staffList = []
   let activeTab = 'requests' // requests | quota | calendar
   // (v1.0.2446) แท็บสิทธิ์ลา: นับเฉพาะปีที่เลือก (เดิมรวมทุกปี — ขึ้นปีใหม่แล้วสิทธิ์ไม่รีเซ็ต) · ปีตามเวลาไทย
@@ -59,6 +61,8 @@ export default async function LeavePage(container) {
       const docs = await listLive('staff', companyScopeFilters(), 'firstName', 'asc', 500)
       staffList = docs.filter(s => !s.deleted)
     } catch (e) { staffList = [] }
+    mine = await ownOrTeam(leaves, 'staff').catch(() => [])
+    quotaStaff = await ownOrTeam(staffList.map(s => ({ ...s, _n: staffName(s) })), '_n').catch(() => [])
     try { holidays = (await listDocs('holidays', [], 'date', 'asc', 500)).filter(h => !h.deleted) } catch { holidays = [] }
     policy = await loadLeavePolicy()
     loading = false
@@ -94,7 +98,7 @@ export default async function LeavePage(container) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return
     }
-    const pending = leaves.filter(l => l.status === 'pending').length
+    const pending = mine.filter(l => l.status === 'pending').length
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
         <section class="fx-hero fx-compact">
@@ -143,7 +147,7 @@ export default async function LeavePage(container) {
     document.getElementById('new-leave-btn')?.addEventListener('click', () => openLeaveRequestForm({ staffList: staffList.filter(s => s.status !== 'inactive'), leaves, holidays, onSaved: () => loadData() }))
     document.getElementById('lv-policy')?.addEventListener('click', openPolicyForm)
     document.getElementById('lv-export')?.addEventListener('click', () => {
-      exportToExcel(leaves.map(l => ({ รหัส:l.id, พนักงาน:l.staff, ประเภท:LEAVE_TYPES[l.type]?.label, ฝ่าย:l.dept||'', จาก:l.from, ถึง:l.to, วัน:l.days, เหตุผล:l.reason, สถานะ:LEAVE_STATUS[l.status]?.label })), 'Leave_Report')
+      exportToExcel(mine.map(l => ({ รหัส:l.id, พนักงาน:l.staff, ประเภท:LEAVE_TYPES[l.type]?.label, ฝ่าย:l.dept||'', จาก:l.from, ถึง:l.to, วัน:l.days, เหตุผล:l.reason, สถานะ:LEAVE_STATUS[l.status]?.label })), 'Leave_Report')
     })
     bindTableEvents()
   }
@@ -156,7 +160,7 @@ export default async function LeavePage(container) {
   }
 
   function renderRequests() {
-    const filtered = filterStatus === 'all' ? leaves : leaves.filter(l => l.status === filterStatus)
+    const filtered = filterStatus === 'all' ? mine : mine.filter(l => l.status === filterStatus)
     if (!filtered.length) return `<div class="empty-state"><div class="empty-icon">🏖</div><div class="empty-title">ไม่มีคำขอลา</div></div>`
     return `
       <div class="card tbl-cards-wrap" style="padding:0;overflow:hidden">
@@ -210,8 +214,8 @@ export default async function LeavePage(container) {
   // (v1.0.2997) สิทธิ์ลารายคน: ใช้แล้ว / คงเหลือ ของลาป่วย ลาพักร้อน ลากิจ (ตามกฎหมาย + อายุงาน) + ประเภทอื่นที่ใช้จริง
   function renderQuota() {
     const y = quotaYear
-    const inYear = leaves.filter(l => ['approved', 'pending'].includes(l.status) && !l.deleted && leaveDaysInYear(l, y) > 0)
-    const people = [...staffList.filter(s => s.status !== 'inactive').map(s => // (v1.0.3086) คนที่พ้นสภาพไม่ต้องมีสิทธิ์ลา
+    const inYear = mine.filter(l => ['approved', 'pending'].includes(l.status) && !l.deleted && leaveDaysInYear(l, y) > 0)
+    const people = [...quotaStaff.filter(s => s.status !== 'inactive').map(s => // (v1.0.3086) คนที่พ้นสภาพไม่ต้องมีสิทธิ์ลา
       ({ name: staffName(s), dept: s.dept || '', startDate: s.startDate || '', id: s.id, wk: weeklyOffLabel(weeklyOffOf(s)) }))]
     inYear.forEach(l => { const n = String(l.staff || '').trim(); if (n && !people.some(p => p.name === n)) people.push({ name: n, dept: l.dept || '', startDate: '' }) })
     const extra = Object.keys(LEAVE_TYPES).filter(t => !MAIN_TYPES.includes(t) && inYear.some(l => l.type === t && l.status === 'approved'))

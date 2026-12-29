@@ -129,10 +129,10 @@ export default async function WarrantyClaimPage(container) {
                 </div>
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
-                ${next ? `<button class="btn btn-xs btn-${WC_STATUS[next]?.color ?? 'secondary'} next-btn" data-id="${c.id}">${WC_STATUS[next]?.icon ?? ''} → ${WC_STATUS[next]?.label ?? '-'}</button>` : ''}
-                ${c.status === 'submitted' ? `<button class="btn btn-xs btn-danger reject-btn" data-id="${c.id}">❌ ค่ายปฏิเสธ</button>` : ''}
+                ${next ? `<button class="btn btn-xs btn-${WC_STATUS[next]?.color ?? 'secondary'} next-btn mgr-only" data-id="${c.id}">${WC_STATUS[next]?.icon ?? ''} → ${WC_STATUS[next]?.label ?? '-'}</button>` : ''}
+                ${c.status === 'submitted' ? `<button class="btn btn-xs btn-danger reject-btn mgr-only" data-id="${c.id}">❌ ค่ายปฏิเสธ</button>` : ''}
                 <button class="btn btn-xs btn-secondary wc-print-btn" data-id="${c.id}" title="พิมพ์ใบสรุปเคลม">🖨 พิมพ์</button>
-                ${editBtn(c.id)}
+                <span class="mgr-only">${editBtn(c.id)}</span>
               </div>
             </div>`
           }).join('')}

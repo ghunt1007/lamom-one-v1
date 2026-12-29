@@ -706,3 +706,8 @@ html:not([data-mode="light"]) :is(.ch-chip.on, .field-chip.chip-selected, .tt-bt
 .club-t { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 6px; margin-bottom: 6px; }
 .club-r { display: grid; grid-template-columns: 2fr 1fr; gap: 6px; margin-bottom: 6px; }
 @media (max-width: 480px) { .club-t { grid-template-columns: 1fr 1fr; } .club-t input:last-child { grid-column: 1 / -1; margin-bottom: 6px; } }
+
+/* (v1.0.3322) ตำแหน่งที่เจ้าของตั้งไม่ให้เห็นต้นทุน — src/utils/costView.js */
+[data-no-cost] .cost-only { display: none !important; }
+/* ปุ่มที่กฎให้เฉพาะผู้จัดการบันทึกได้ คนอื่นไม่ต้องเห็น (กดแล้วบันทึกไม่สำเร็จ) */
+[data-no-mgr] .mgr-only { display: none !important; }

@@ -984,8 +984,8 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'debt') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ข้อมูลลูกหนี้ดูได้เฉพาะผู้บริหาร/บัญชี' }
     else {
-      const [debts, invoices, runs, bills, plans, leases, rents] = await Promise.all([import('./debtLoad.js').then(m => m.loadDebts()).catch(() => []), listDocs('invoices', f, 'date', 'desc', 1000).catch(() => []), listLive('billing_runs', f, 'createdAt', 'desc', 500).catch(() => []), listDocs('cashier_pending_bills', f, 'createdAt', 'desc', 500).catch(() => []), listLive('installment_plans', f, 'nextDate', 'asc', 500).catch(() => []), listLive('leasing_contracts', [], 'startDate', 'desc', 300).catch(() => []), listLive('lease_rents', [], 'month', 'desc', 3000).catch(() => [])])
-      res = oq.debtAnswer(debts, today, { invoices, runs, bills, plans, leases, rents, inv: spec.inv })
+      const [debts, invoices, runs, bills, plans, leases, rents, sales] = await Promise.all([import('./debtLoad.js').then(m => m.loadDebts()).catch(() => []), listDocs('invoices', f, 'date', 'desc', 1000).catch(() => []), listLive('billing_runs', f, 'createdAt', 'desc', 500).catch(() => []), listDocs('cashier_pending_bills', f, 'createdAt', 'desc', 500).catch(() => []), listLive('installment_plans', f, 'nextDate', 'asc', 500).catch(() => []), listLive('leasing_contracts', [], 'startDate', 'desc', 300).catch(() => []), listLive('lease_rents', [], 'month', 'desc', 3000).catch(() => []), listLive('accessory_sales', f, 'createdAt', 'desc', 500).catch(() => [])])
+      res = oq.debtAnswer(debts, today, { invoices, runs, bills, plans, leases, rents, sales, inv: spec.inv })
     }
   } else if (spec.kind === 'cashday') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ยอดรับเงินดูได้เฉพาะผู้บริหาร/บัญชี' }
@@ -1402,9 +1402,9 @@ export async function loadOpsAnswer(q, customersPromise) {
       const ym = today.slice(0, 7), [yy, mm] = ym.split('-').map(Number)
       const pm = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, '0')}`
       const [staff, offboard, recs, cfg] = await Promise.all([listDocs('staff', f, 'firstName', 'asc', 500).catch(() => []), listDocs('offboarding_staff', f, 'lastDay', 'desc', 200).catch(() => []),
-        listDocs('payroll_records', [['month', 'in', [pm, ym]]], 'createdAt', 'asc', 1000).catch(() => []), readDoc('settings', 'payroll').catch(() => null)])
-      const payDue = pd.payrollDue({ staff, records: recs, today, payDay: cfg?.payDay || 'last' })
-      res = { text: ha.hrDueText({ staff, offboard, today, payDue }), go: '/hr' }
+        listDocs('payroll_records', [['month', 'in', [pm, ym]]], 'createdAt', 'asc', 1000).catch(() => null), readDoc('settings', 'payroll').catch(() => null)])
+      const payDue = recs && pd.payrollDue({ staff, records: recs, today, payDay: cfg?.payDay || 'last' })
+      res = { text: ha.hrDueText({ staff, offboard, today, payDue, payKnown: !!recs }), go: '/hr' }
     }
   } else if (spec.kind === 'resigned' || spec.kind === 'loans') {
     // (v1.0.3096) คนพ้นสภาพ / เงินกู้พนักงาน — offboarding_staff, staff_loans อ่านได้เฉพาะ HR/ผู้จัดการ (rules)

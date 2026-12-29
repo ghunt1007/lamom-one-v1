@@ -90,7 +90,7 @@ export default async function EmployeeKpiPage(container) {
             <div class="page-subtitle">ประเมินได้ทั้งรายวัน/รายสัปดาห์/รายเดือน/รายปี</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="new-eval-btn">+ ประเมินผลงาน</button>
+            <button class="btn btn-primary mgr-only" id="new-eval-btn">+ ประเมินผลงาน</button>
           </div>
         </div>
         </section>
@@ -128,8 +128,8 @@ export default async function EmployeeKpiPage(container) {
                 </div>
               </div>
               <div style="display:flex;gap:6px;margin-top:8px">
-                <button class="btn btn-xs btn-secondary edit-eval-btn" data-id="${e.id}">✏️ แก้ไข</button>
-                <button class="btn btn-xs btn-danger del-eval-btn" data-id="${e.id}">🗑 ลบ</button>
+                <button class="btn btn-xs btn-secondary edit-eval-btn mgr-only" data-id="${e.id}">✏️ แก้ไข</button>
+                <button class="btn btn-xs btn-danger del-eval-btn mgr-only" data-id="${e.id}">🗑 ลบ</button>
               </div>
             </div>`
           }).join('')}

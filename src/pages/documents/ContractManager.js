@@ -4,6 +4,8 @@
  * (v1.0.3294) แก้ ต่อ และลบได้ หมดอายุคิดจากวันนี้ วันหมดขึ้นปฏิทินงาน (เดิมลงนามได้เฉพาะสถานะที่ไม่มีปุ่มไหนตั้งให้ได้ และแก้อะไรไม่ได้เลย)
  */
 import { recordBook } from '../../utils/recordBook.js'
+import { showToast } from '../../core/store.js'
+import { isManagerRole } from '../../utils/managerRole.js'
 import { openRecord, setTo } from '../../utils/recordForm.js'
 import { formatCurrency, formatDate, todayBangkok, daysFromToday } from '../../utils/format.js'
 import { escHtml } from '../../utils/escape.js'
@@ -33,6 +35,7 @@ const renew = (c, reload) => openRecord({
 
 export default function ContractManagerPage(container) {
   return recordBook(container, {
+    tap: () => isManagerRole() ? false : (showToast('แก้สัญญาได้เฉพาะผู้จัดการ', 'info'), true),
     title: 'สัญญาของร้าน', sub: 'วันหมดสัญญาขึ้นปฏิทินงานให้เอง', icon: '📜', addText: 'เพิ่มสัญญา', col: 'contracts', sort: ['startDate', 'desc'], empty: 'ยังไม่มีสัญญา',
     fields: [
       { key: 'title', label: 'ชื่อสัญญา', required: true, wide: true }, { key: 'party', label: 'คู่สัญญา', required: true, suggest: [] }, { key: 'type', label: 'ประเภท', type: 'select', options: TYPES, required: true },

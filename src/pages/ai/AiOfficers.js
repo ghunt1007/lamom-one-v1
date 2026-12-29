@@ -166,7 +166,8 @@ export default async function AiOfficersPage(container) {
   async function loadHistory(officerId) {
     if (loadedOfficers.has(officerId)) return
     try {
-      const docs = await listDocs('ai_officer_chats', [['sessionKey', '==', sessionKey(officerId)]], 'createdAt', 'asc', 200)
+      // (v1.0.3322) สิทธิ์อ่านผูกกับ userId ถ้าไม่ระบุในคำค้น Firestore ปฏิเสธทั้งชุด — เดิมเปิดหน้าใหม่แล้วแชทเก่าไม่เคยขึ้น
+      const docs = await listDocs('ai_officer_chats', [['userId', '==', getState('user')?.uid || 'anon'], ['sessionKey', '==', sessionKey(officerId)]], 'createdAt', 'asc', 200)
       chatHistory[officerId] = docs.map(d => ({ role: d.role, content: d.text }))
     } catch (e) {
       chatHistory[officerId] = chatHistory[officerId] || []

@@ -2,7 +2,7 @@ import { rememberAfterLogin, takeAfterLogin } from '../utils/afterLogin.js'
 import { setState, getState, showToast } from './store.js'
 import { consumeModalBack, modalBackPending, afterModalBack } from '../utils/modalBack.js'
 import { trackPageListeners, dropPageListeners } from './pageListeners.js'
-import { getModuleForPath, hasModuleAccess, loadRolePermissions } from './permissions.js'
+import { getModuleForPath, hasModuleAccess, loadRolePermissions, roleSeesCost } from './permissions.js'
 import { stopPageWatchers } from './pageWatchers.js'
 
 const routes = {
@@ -629,6 +629,8 @@ async function render(appEl) {
 
   if (user) {
     await loadRolePermissions()
+    globalThis.document?.documentElement?.toggleAttribute?.('data-no-cost', !roleSeesCost(user.role, user.extraGrants))
+    globalThis.document?.documentElement?.toggleAttribute?.('data-no-mgr', !['owner', 'admin', 'manager'].includes(user.role))
     const moduleKey = getModuleForPath(path)?.key
     if (moduleKey && !hasModuleAccess(user.role, moduleKey, user.extraGrants)) {
       showToast('🚫 คุณไม่มีสิทธิ์เข้าถึงหน้านี้', 'error')

@@ -76,8 +76,13 @@ export default async function PayrollPage(container) {
   // แล้ว "ทับ" ด้วยค่าที่เคยบันทึกจริงไว้ใน payroll_records ของเดือนนั้น (ถ้ามี) — ฐานะจ่ายแล้ว/แก้ไขเงินเดือน
   // ต้องคงอยู่จริงข้ามการรีเฟรชและข้ามเครื่อง ไม่ใช่แค่ mutate ตัวแปรในหน่วยความจำเหมือนเดิม
   let autoCtx = null
+  let unread = []
+  // (v1.0.3322) บัญชีการเงินอ่าน OT/เงินกู้/คนลาออกไม่ได้ตามกฎ (HR/ผู้จัดการเท่านั้น) — เดิมยอดขาดไปโดยไม่มีอะไรบอก
+  const okIncomplete = async rows => !unread.length || rows.every(s => payrollDocIds[s.id]) || confirmDialog({ title: '⚠️ ยอดนี้ยังไม่ครบ', message: `บัญชีของคุณอ่าน ${unread.join(' · ')} ไม่ได้ ยอดที่เห็นจึงยังไม่รวมรายการเหล่านี้ ให้ผู้จัดการเปิดหน้านี้แล้วจ่าย หรือกรอกเองที่ปุ่ม ✏️ ก่อน`, confirmText: 'กรอกครบแล้ว จ่ายต่อ' })
   async function loadPayrollForMonth(month) {
     autoCtx = null
+    unread = []
+    const miss = what => () => { unread.push(what); return [] } // (v1.0.3322) อ่านไม่ได้ต้องบอก ไม่ใช่คิดเป็นศูนย์เงียบๆ
     let baseList = DEMO_STAFF_PAY.map(s => ({ ...s, status: 'pending' }))
     try {
       const [staffDocs, comms, salaryDocs, otDocs, leaveDocs, holidayDocs, leavePolicy, loanDocs, exitDocs, claimDocs, bonusDocs] = await Promise.all([
@@ -88,17 +93,17 @@ export default async function PayrollPage(container) {
         // fallback ไปใช้ค่าเดิมที่ฝังใน staff doc ต่อไป
         listDocs('staff_salaries', [], 'updatedAt', 'desc', 500).catch(() => []),
         // (v1.0.3002) OT ที่อนุมัติ + ใบลา → ค่าเริ่มต้นของ OT และยอดหักลาไม่รับค่าจ้าง (อ่านไม่ได้ตามสิทธิ์ = ไม่ดึง)
-        listDocs('overtime_records', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []),
-        listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(() => []),
+        listDocs('overtime_records', companyScopeFilters(), 'date', 'desc', 1000).catch(miss('OT')),
+        listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 1000).catch(miss('วันลา')),
         listDocs('holidays', [], 'date', 'asc', 500).catch(() => []),
         loadLeavePolicy().catch(() => ({})),
-        listDocs('staff_loans', companyScopeFilters(), 'date', 'desc', 500).catch(() => []),
+        listDocs('staff_loans', companyScopeFilters(), 'date', 'desc', 500).catch(miss('งวดเงินกู้พนักงาน')),
         // (v1.0.3012) วันสุดท้ายของคนที่ออก (อ่านได้ HR/ผู้จัดการ)
-        listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 300).catch(() => []),
+        listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 300).catch(miss('วันทำงานวันสุดท้ายของคนลาออก')),
         // (v1.0.3019) ใบเบิกค่าใช้จ่ายที่อนุมัติแล้ว → คืนพร้อมเงินเดือน
-        listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []),
+        listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 1000).catch(miss('ใบเบิกค่าใช้จ่าย')),
         // (v1.0.3030) โบนัสที่กด "จ่ายพร้อมเงินเดือน" ในหน้า Bonus Pool
-        listDocs('bonus_pool_staff', companyScopeFilters(), 'name', 'asc', 300).catch(() => []),
+        listDocs('bonus_pool_staff', companyScopeFilters(), 'name', 'asc', 300).catch(miss('โบนัส')),
       ])
       if (container.__routerGen !== myGen) return
       usingDemoStaff = !staffDocs.length
@@ -198,6 +203,7 @@ export default async function PayrollPage(container) {
   // (v1.0.3002) แถวที่บันทึกไว้แล้วแต่ยังไม่จ่าย และ OT/วันลาเปลี่ยนไปหลังบันทึก (อนุมัติ OT/ใบลาเพิ่มทีหลัง)
   function variance() { return payrollVariance(staffList, prevRecords, netPay) }
   function autoStale() {
+    if (unread.length) return [] // (v1.0.3322) อ่าน OT/เงินกู้ไม่ได้ → ห้ามชวนดึงยอดใหม่ ไม่งั้น OT ที่ผู้จัดการบันทึกไว้จะถูกล้างเป็น 0
     return staffList.filter(s => s.status !== 'paid' && payrollDocIds[s.id] && s.auto && (s.auto.ot !== (Number(s.ot) || 0) || s.auto.deductions !== (Number(s.deductions) || 0) || s.auto.loan !== (Number(s.loan) || 0) || s.auto.reimburse !== (Number(s.reimburse) || 0) || (s.auto.bonus || 0) !== (Number(s.bonus) || 0)))
   }
 
@@ -289,6 +295,7 @@ export default async function PayrollPage(container) {
         ${!usingDemoStaff && variance().length ? `<div class="card" id="pay-var-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--info, var(--primary)) 45%,transparent)">
           <span style="flex:1;min-width:200px;font-size:0.85rem">🔍 ตรวจก่อนจ่าย: ${variance().length} คนยอดสุทธิต่างจากเดือนก่อนเกิน 20% (${variance().map(v => escHtml(v.name)).slice(0, 3).join(', ')}${variance().length > 3 ? ' …' : ''})</span>
           <button class="btn btn-sm btn-secondary" id="pay-var-open">ดูว่าต่างเพราะอะไร</button></div>` : ''}
+        ${!usingDemoStaff && unread.length && staffList.some(s => s.status !== 'paid' && !payrollDocIds[s.id]) ? `<div class="card" id="pay-unread" style="padding:10px 14px;margin-bottom:12px;--tone:var(--danger);font-size:0.85rem">⚠️ <b>แถวที่ยังไม่ได้บันทึกยังไม่รวม ${unread.join(' · ')}</b> เพราะบัญชีของคุณอ่านข้อมูลนี้ไม่ได้ ให้ผู้จัดการเปิดหน้านี้แล้วกดจ่าย หรือกรอกเองที่ ✏️</div>` : ''}
         <!-- KPI -->
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
           ${kpi('👥 พนักงาน', `${filtered.length} คน`, 'primary')}
@@ -380,6 +387,7 @@ export default async function PayrollPage(container) {
       const pending = staffList.filter(s => s.status === 'pending' && netPay(s) >= 0)
       if (neg.length) showToast(`⚠️ ข้าม ${neg.length} คนที่ยอดสุทธิติดลบ (${neg.map(s => s.name).join(', ')}) — กด ✏️ แก้ยอดก่อน`, 'warning')
       if (!pending.length) { if (!neg.length) showToast('จ่ายครบแล้ว', 'success'); return }
+      if (!await okIncomplete(pending)) return
       if (!await confirmDialog({ title: 'จ่ายเงินเดือน', message: `ยืนยันจ่ายเงินเดือน ${pending.length} คน รวม ${formatCurrency(pending.reduce((a,s)=>a+netPay(s),0))}?${(v => v.length ? `<br><br>🔍 ${v.length} คนยอดต่างจากเดือนก่อนเกิน 20%: ${v.slice(0, 3).map(x => `${escHtml(x.name)} (${x.diff > 0 ? '+' : '−'}${formatCurrency(Math.abs(x.diff))})`).join(', ')}${v.length > 3 ? ' …' : ''} — ตรวจแล้วใช่ไหม` : '')(variance())}${taxMissing().length ? `<br>🧾 ${taxMissing().length} คนถึงเกณฑ์ภาษีแต่ยังไม่หัก ณ ที่จ่าย` : ''}`, confirmText: 'ยืนยัน' })) return
       // เดิมไม่ disable ปุ่มระหว่างรอบันทึก กดซ้ำเร็วๆหลังยืนยันจะยิง Promise.all 2 ชุดซ้อนกัน สร้างรายการ
       // จ่ายเงินเดือนซ้ำให้พนักงานคนเดียวกันได้
@@ -400,6 +408,7 @@ export default async function PayrollPage(container) {
         const s = staffList.find(x => x.id === btn.dataset.id)
         if (!s || s.status === 'paid') return
         if (netPay(s) < 0) { showToast(`⚠️ ยอดสุทธิของ ${s.name} ติดลบ (หักมากกว่าเงินได้) — กด ✏️ ใส่เงินเดือนหรือลดยอดหักก่อนจ่าย`, 'warning'); return }
+        if (!await okIncomplete([s])) return
         // เดิมไม่ disable ปุ่มระหว่างรอบันทึก กดซ้ำเร็วๆก่อนสถานะอัปเดตจะสร้างรายการจ่ายซ้ำ
         btn.disabled = true
         const paidAt = new Date().toISOString()

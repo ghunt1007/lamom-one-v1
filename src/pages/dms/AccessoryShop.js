@@ -2,6 +2,8 @@
  * Accessory Shop — ขายอุปกรณ์เสริม
  * Route: /dms/accessories
  */
+import { isFinanceRole } from '../../utils/managerRole.js'
+import { seesCost } from '../../utils/costView.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -64,7 +66,7 @@ export default async function AccessoryShopPage(container) {
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('💰 ยอดขาย 30 วัน', formatCurrency(revenue30), 'primary')}
-          ${kpi('📊 กำไร 30 วัน', formatCurrency(margin30), 'success')}
+          ${!seesCost() ? '' : kpi('📊 กำไร 30 วัน', formatCurrency(margin30), 'success')}
           ${kpi('🛍 สินค้า', items.length + ' รายการ', 'secondary')}
           ${kpi('⚠️ ใกล้หมด', items.filter(a => a.stock <= 3 && a.stock < 99).length + ' รายการ', 'warning')}
         </div>
@@ -91,7 +93,7 @@ export default async function AccessoryShopPage(container) {
               <div style="font-weight:700;font-size:0.85rem;flex:1;margin-bottom:8px">${escHtml(a.name)}</div>
               <div style="font-size:1rem;font-weight:900;color:var(--primary);margin-bottom:4px">${formatCurrency(a.price)}</div>
               <div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:10px">
-                ${marginPct == null ? '' : `margin ${marginPct}% · `}ขาย 30 วัน: ${a.sold30||0} · ${a.stock >= 99 ? 'สั่งตามออเดอร์' : 'สต็อก ' + (a.stock||0)}
+                ${marginPct == null || !seesCost() ? '' : `margin ${marginPct}% · `}ขาย 30 วัน: ${a.sold30||0} · ${a.stock >= 99 ? 'สั่งตามออเดอร์' : 'สต็อก ' + (a.stock||0)}
               </div>
               <button class="btn btn-xs btn-primary add-cart-btn" data-id="${a.id}" ${!a.stock ? 'disabled' : ''}>+ ใส่ตะกร้า</button>
             </div>`
@@ -147,7 +149,7 @@ export default async function AccessoryShopPage(container) {
             <div class="input-group"><label class="input-label">สต็อก (99 = สั่งตามออเดอร์)</label><input class="input" type="number" id="af-stock" value="${existing?.stock ?? 0}"></div>
           </div>
           <div class="grid-2">
-            <div class="input-group"><label class="input-label">ราคาทุน (บาท)</label><input class="input" type="number" id="af-cost" value="${__escA(existing?.cost||'')}"></div>
+            <div class="input-group cost-only"><label class="input-label">ราคาทุน (บาท)</label><input class="input" type="number" id="af-cost" value="${__escA(existing?.cost||'')}"></div>
             <div class="input-group"><label class="input-label">ราคาขาย (บาท) *</label><input class="input" type="number" id="af-price" value="${__escA(existing?.price||'')}"><span class="input-error" id="af-price-e"></span></div>
           </div>
           <div class="input-group"><label class="input-label"><input type="checkbox" id="af-popular" ${existing?.popular?'checked':''}> ติดป้าย "🔥 ขายดี"</label></div>
@@ -196,21 +198,21 @@ export default async function AccessoryShopPage(container) {
         </div>
         <div class="input-group" style="margin-top:8px"><label class="input-label">ลูกค้า</label><input class="input" id="cart-customer" placeholder="ชื่อลูกค้า / ทะเบียนรถ"></div>
       </div>`,
-      confirmText: '💵 ไปรับเงิน',
+      confirmText: isFinanceRole() ? '💵 ไปรับเงิน' : '✅ ขาย และส่งให้แคชเชียร์',
       async onConfirm() {
         const short = cart.map(c => ({ ...items.find(x => x.id === c.id), qty: c.qty })).find(x => x.stock < 99 && x.qty > (x.stock || 0))
         if (short) { showToast(`❗ ${short.name} เหลือ ${short.stock} ชิ้น`, 'error'); return false }
         const customerName = document.getElementById('cart-customer')?.value.trim() || ''
         try {
-          // (v1.0.3287) เดิมบันทึกการขายอย่างเดียว เงินไม่เคยเข้าจุดรับเงิน · เปิดบิลก่อน พลาดตรงนี้ของในคลังยังไม่ถูกตัด
-          const billId = await createDoc('cashier_pending_bills', { customer: customerName || 'ลูกค้าหน้าร้าน', desc: cart.map(c => `${c.name} ×${c.qty}`).join(', '), amount: total, createdAt: new Date().toISOString(), createdBy: myName(), companyId: myEffectiveCompanyId() })
-          await createDoc('accessory_sales', { customerName, items: cart.map(c => ({ id: c.id, name: c.name, qty: c.qty, price: c.price })), total, billId })
+          // (v1.0.3322) บันทึกการขายใบเดียวแล้วจุดรับเงินเห็นเอง — เดิมต้องเปิดบิลซึ่งเซลส์ไม่มีสิทธิ์ เซลส์เลยขายของแต่งไม่ได้เลย
+          const saleId = await createDoc('accessory_sales', { customerName, items: cart.map(c => ({ id: c.id, name: c.name, qty: c.qty, price: c.price, cut: (items.find(x => x.id === c.id)?.stock ?? 99) < 99 })), total, awaitPay: true, soldBy: myName(), companyId: myEffectiveCompanyId() })
           for (const c of cart) {
             const a = items.find(x => x.id === c.id)
             if (a) await updateDocData('accessories', a.id, { stock: a.stock < 99 ? Math.max(0, a.stock - c.qty) : a.stock, sold30: (a.sold30 || 0) + c.qty })
           }
           cart = []
-          navigate('/finance/cashier?pay=bill:' + billId)
+          if (isFinanceRole()) navigate('/finance/cashier?pay=acc:' + saleId)
+          else { showToast('✅ ขายแล้ว รอเก็บเงินที่จุดรับเงิน แจ้งแคชเชียร์ชื่อลูกค้าได้เลย', 'success', 6000); await loadData() }
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       }
     })

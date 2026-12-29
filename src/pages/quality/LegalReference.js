@@ -82,7 +82,7 @@ export default async function LegalReferencePage(container) {
             <div class="page-subtitle">คลังอ้างอิงกฎหมายธุรกิจยานยนต์ + กฎหมายแรงงาน สำหรับผู้ประกอบการ</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-law-btn">+ เพิ่มรายการกฎหมาย</button>
+            <button class="btn btn-primary mgr-only" id="add-law-btn">+ เพิ่มรายการกฎหมาย</button>
           </div>
         </div>
         </section>
@@ -156,7 +156,7 @@ export default async function LegalReferencePage(container) {
         ${a.penalty ? `<div style="padding:10px 12px;background:var(--danger)11;border:1px solid var(--danger)33;border-radius:var(--radius-sm);font-size:0.8rem"><strong>⚠️ บทลงโทษ/ผลกระทบหากไม่ปฏิบัติตาม:</strong><br>${esc(a.penalty)}</div>` : ''}
         <div style="font-size:0.68rem;color:var(--text-muted);margin-top:12px">อัปเดตล่าสุด: ${formatDate(a.updatedAt || a.createdAt)}</div>
       `,
-      footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button><button class="btn btn-primary edit-law-btn">✏️ แก้ไข</button>`
+      footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button><button class="btn btn-primary edit-law-btn mgr-only">✏️ แก้ไข</button>`
     })
     setTimeout(() => {
       document.querySelector('.modal .edit-law-btn')?.addEventListener('click', () => {

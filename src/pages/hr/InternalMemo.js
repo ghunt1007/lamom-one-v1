@@ -6,10 +6,11 @@
  * มีเลขที่/เรียน/จาก พิมพ์ออกมาเป็นเอกสาร A4 พร้อมช่องเซ็นได้ — ใช้ collection แยก (internal_memos) ไม่ปนกับ
  * announcements_hr เพราะเป็นเอกสารคนละประเภทกันจริง (feed แจ้งเตือน vs เอกสารทางการที่ต้องอ้างอิงเลขที่ได้)
  */
+import { loadPeople } from '../../utils/shopPeople.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
-import { showToast, getState, setState } from '../../core/store.js'
+import { showToast, getState } from '../../core/store.js'
 import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { db } from '../../core/firebase.js'
 import { doc, updateDoc, arrayUnion } from 'firebase/firestore'
@@ -66,7 +67,7 @@ export default async function InternalMemoPage(container) {
   async function loadData() {
     loading = true
     try { memos = await listLive('internal_memos', [], 'time', 'desc', 200) } catch (e) { memos = [] }
-    try { allUsers = await listDocs('users', [], 'createdAt', 'desc', 500) } catch (e) { allUsers = [] }
+    allUsers = await loadPeople()
     try { companiesList = await listLive('org_companies', [], 'name', 'asc', 50) } catch (e) { companiesList = [] }
     memos = memos.filter(isInScope)
     const myUid = getState('user')?.uid || ''
@@ -243,11 +244,11 @@ export default async function InternalMemoPage(container) {
             })
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
           try {
-            await createDoc('notifications', {
+            // (v1.0.3322) ส่งถึงทีละคนในกลุ่ม (เดิมส่งฉบับเดียวไม่ระบุผู้รับ พนักงานไม่เคยได้รับ ทั้งที่ขึ้นว่าแจ้งแล้ว)
+            await Promise.all(audienceUsers(scope, targetCompanyId, targetDepartment).filter(u => u.uid).map(u => createDoc('notifications', {
               type: 'system', title: `📄 บันทึกข้อความใหม่: ${subject}`,
-              body: body.slice(0, 100), read: false, link: '/hr/memo', createdAt: new Date().toISOString(),
-            })
-            setState('unreadCount', (getState('unreadCount') || 0) + 1)
+              body: body.slice(0, 100), userId: u.uid, read: false, link: '/hr/memo', createdAt: new Date().toISOString(),
+            })))
           } catch { /* แจ้งเตือนพลาดได้ ไม่กระทบบันทึกที่บันทึกไปแล้ว */ }
           showToast(`📄 บันทึกแล้ว — แจ้งเตือนถึง ${totalStaff} คน`, 'success'); await loadData()
         }
