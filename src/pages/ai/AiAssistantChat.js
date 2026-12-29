@@ -1,3 +1,4 @@
+import { seesCost } from '../../utils/costView.js'
 import { loadDebts } from '../../utils/debtLoad.js'
 import { recordFacts, isFollowUpQuestion } from '../../utils/recordFacts.js'
 import { showToast, getState } from '../../core/store.js'
@@ -292,7 +293,7 @@ export default async function AiAssistantChatPage(container) {
     const cards = [
       ['☀️', 'วันนี้ทำอะไรก่อน', welcomeStats.todo ? `คุณมีงานค้าง ${welcomeStats.todo} รายการ ให้ LAMI จัดลำดับ` : 'จัดลำดับงานของคุณจากข้อมูลจริง', CATEGORIES[0].q],
       ['🎯', 'ช่วยปิดการขาย', 'ลูกค้าคนไหนน่าปิดที่สุด พูดอะไรดี', CATEGORIES[1].q],
-      ['📊', 'ยอดขายเดือนนี้', 'สรุปยอดและกำไรเดือนนี้', 'สรุปยอดขายและกำไรเดือนนี้ให้หน่อย เทียบกับที่ควรเป็น และควรเร่งอะไร'],
+      !seesCost() ? ['📊', 'ยอดขายเดือนนี้', 'สรุปยอดขายของเดือนนี้', 'สรุปยอดขายเดือนนี้ให้หน่อย และควรเร่งอะไร'] : ['📊', 'ยอดขายเดือนนี้', 'สรุปยอดและกำไรเดือนนี้', 'สรุปยอดขายและกำไรเดือนนี้ให้หน่อย เทียบกับที่ควรเป็น และควรเร่งอะไร'],
       ['📋', 'ใบจองค้าง', 'ค้างสถานะไหน ควรเร่งอะไรก่อน', CATEGORIES[2].q],
       ['📈', 'เดือนนี้จะถึงเป้าไหม', 'คาดการณ์สิ้นเดือน + แนวโน้ม 6 เดือน', CATEGORIES[3].q],
       ['🔥', 'Hot Lead', welcomeStats.hot ? `ตอนนี้มี ${welcomeStats.hot} ราย ควรตามใครก่อน` : 'ลูกค้าที่สนใจมากตอนนี้', 'มี Hot Lead กี่ราย และควรตามใครก่อน?'],

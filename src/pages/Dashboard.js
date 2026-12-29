@@ -32,6 +32,7 @@ import { DFC_CSS, heroHtml as deliveryHeroHtml } from '../utils/deliveryForecast
 import { bookingPace, paceNote } from '../utils/bookingPace.js'
 import { deliveryPrepRows, afterDeliveryRows } from '../utils/deliveryPrep.js'
 import { commandRows, deliveryRisks, pendingHandoffs, deptCounts, DEPTS } from '../utils/commandCenter.js'
+import { seesCost, costRows } from '../utils/costView.js'
 import { journeyStuck } from '../utils/bookingJourney.js'
 
 const TH_MONTHS = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.']
@@ -242,7 +243,7 @@ export default async function DashboardPage(container) {
         .dash-drill tr[data-id] { cursor:pointer; }
         .dash-drill td { font-size:0.8rem; }
         @media (max-width: 640px), (max-height: 500px) and (pointer: coarse) { .dash-hero-hint { display:none; } }
-        .dash-hero-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; }
+        .dash-hero-grid { display:grid; grid-template-columns:repeat(var(--tiles,6),minmax(0,1fr)); gap:12px; }
         .dash-kpi { position:relative; display:flex; flex-direction:column; text-align:left; font:inherit; color:inherit; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); padding:14px 14px 8px; cursor:pointer; overflow:hidden; transition:transform .15s, border-color .15s, box-shadow .15s; min-width:0; }
         .dash-kpi::before { content:''; position:absolute; left:0; right:0; top:0; height:3px; background:var(--c); }
         .dash-kpi:hover { transform:translateY(-2px); border-color:var(--c); box-shadow:0 6px 18px color-mix(in srgb, var(--c) 18%, transparent); }
@@ -1005,7 +1006,8 @@ export default async function DashboardPage(container) {
           : { icon: '📈', label: 'Margin', val: money(cur.margin), d: delta(cur.margin, prev.margin), sub: `${cmp}: ${moneyTxt(prev.margin)}`, sp: spark(series('margin'), 'warning'), color: 'warning', drill: 'margin' },
         { icon: '⏳', label: 'ค้างส่งมอบ', val: `${open.length}<small>คัน</small>`, d: '', sub: 'รวมทุกเดือน · ' + moneyTxt(open.reduce((s, b) => s + (Number(b.price) || 0), 0)), sp: '', color: 'info', drill: 'open' },
         { icon: '🧲', label: 'Lead ใหม่', val: `${leadsCur}<small>ราย</small>`, d: delta(leadsCur, leadsPrev), sub: `${cmp}: ${leadsPrev} ราย${leadSub}`, sp: spark(back.map(ms => leadsInRange(ms).length), 'danger'), color: 'danger', nav: '/crm/leads' },
-      ]
+      ].filter(t => t.drill !== 'margin' || seesCost()) // (v1.0.3327) กำไรรวมของร้านไม่ขึ้นให้ตำแหน่งที่ไม่เห็นต้นทุน
+      el.style.setProperty('--tiles', tiles.length)
       el.innerHTML = tiles.map(t => `
         <button type="button" class="dash-kpi" ${t.drill ? `data-drill="${t.drill}"` : `data-nav="${t.nav}"`} style="--c:var(--${t.color})" title="${t.label} — กดเพื่อดูรายการ">
           <span class="dash-kpi-top"><span class="dash-kpi-label">${t.icon} ${t.label}</span>${t.d}</span>
@@ -1026,9 +1028,10 @@ export default async function DashboardPage(container) {
       showRows(`${DRILL_TITLE[key]} — ${when}`, statRows(bookings, curMonths(), key).slice().sort(sorter), key)
     }
     function showRows(title, rows, fileKey = 'list') {
+      const see = seesCost()
       const sum = (list, f) => list.reduce((s, b) => s + (Number(b[f]) || 0), 0)
       const table = list => list.length ? `<div class="table-wrap"><table class="table tbl-cards dash-drill">
-          <thead><tr><th>ลูกค้า</th><th>รุ่น</th><th>เซลส์</th><th>วันที่</th><th>สถานะ</th><th style="text-align:right">ราคา</th><th style="text-align:right">Margin</th></tr></thead>
+          <thead><tr><th>ลูกค้า</th><th>รุ่น</th><th>เซลส์</th><th>วันที่</th><th>สถานะ</th><th style="text-align:right">ราคา</th>${see ? '<th style="text-align:right">Margin</th>' : ''}</tr></thead>
           <tbody>${list.slice(0, 300).map(b => `<tr data-id="${escHtml(b.id)}">
             <td><div style="font-weight:600">${escHtml(b.custName || b.customerName || '-')}</div><div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(b.bookingNo || '')}</div></td>
             <td>${escHtml(carOf(b) || '-')}</td>
@@ -1036,10 +1039,10 @@ export default async function DashboardPage(container) {
             <td style="white-space:nowrap">📅 ${b.bookingDate ? formatDate(b.bookingDate) : '-'}${b.cutDate ? `<div style="font-size:0.7rem;color:var(--text-muted)">✂️ ตัด ${formatDate(b.cutDate)}</div>` : ''}</td>
             <td><span class="badge badge-${(BOOKING_STATUS_META[b.status] || {}).color || 'secondary'}">${escHtml(b.status || '-')}</span></td>
             <td style="text-align:right;white-space:nowrap;font-weight:700">${formatCurrency(Number(b.price) || 0)}</td>
-            <td style="text-align:right;white-space:nowrap;color:var(--warning)">${b.margin ? formatCurrency(Number(b.margin)) : ''}</td>
+            ${see ? `<td style="text-align:right;white-space:nowrap;color:var(--warning)">${b.margin ? formatCurrency(Number(b.margin)) : ''}</td>` : ''}
           </tr>`).join('')}</tbody></table></div>${list.length > 300 ? `<div style="font-size:0.72rem;color:var(--text-muted);margin-top:6px">แสดง 300 จาก ${list.length} ใบ — ส่งออก Excel เพื่อดูทั้งหมด</div>` : ''}`
         : `<div style="padding:24px;text-align:center;color:var(--text-muted)">ไม่มีใบจองในช่วงนี้</div>`
-      const summary = list => `<span>📄 <b>${list.length}</b> ใบ</span><span>💰 มูลค่า <b>${formatCurrency(sum(list, 'price'))}</b></span><span>📈 Margin <b>${formatCurrency(sum(list, 'margin'))}</b></span>`
+      const summary = list => `<span>📄 <b>${list.length}</b> ใบ</span><span>💰 มูลค่า <b>${formatCurrency(sum(list, 'price'))}</b></span>${see ? `<span>📈 Margin <b>${formatCurrency(sum(list, 'margin'))}</b></span>` : ''}`
       const m = openModal({
         title, size: 'xl',
         body: `<div class="dash-drill-sum" id="drill-sum">${summary(rows)}</div>
@@ -1058,10 +1061,10 @@ export default async function DashboardPage(container) {
         const tr = e.target.closest('tr[data-id]')
         if (tr) { m.close(); navigate('/crm/bookings?id=' + encodeURIComponent(tr.dataset.id)) }
         if (e.target.closest('#drill-all')) { m.close(); navigate('/crm/bookings') }
-        if (e.target.closest('#drill-xls') && shown.length) exportToExcel(shown.map(b => ({
+        if (e.target.closest('#drill-xls') && shown.length) exportToExcel(costRows(shown.map(b => ({
           'เลขที่': b.bookingNo || '', 'ลูกค้า': b.custName || b.customerName || '', 'ยี่ห้อ': b.brand || '', 'รุ่น': b.model || '', 'เซลส์': b.salesName || '',
           'วันจอง': b.bookingDate || '', 'วันตัดตัวเลข': b.cutDate || '', 'สถานะ': b.status || '', 'ราคา': Number(b.price) || 0, 'Margin': Number(b.margin) || 0,
-        })), `dashboard-${fileKey}-${selectedMonth}.xlsx`, 'ใบจอง')
+        }))), `dashboard-${fileKey}-${selectedMonth}.xlsx`, 'ใบจอง')
       })
     }
     container.addEventListener('click', e => {
