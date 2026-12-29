@@ -7,6 +7,7 @@ import { saleCost, knowsCost } from './saleCost.js'
 import { opexEntries, payrollOpexEntries, otherIncome, consignIncome } from './opex.js'
 import { carCash, cancelledCash } from './carCash.js'
 import { commIncome, brandCash } from './partnerIncome.js'
+import { plateCash, refundCash } from './customerBack.js'
 import { usedCash } from './usedCost.js'
 import { closedIn, serviceRevenue, serviceSplit } from './serviceRev.js'
 
@@ -26,7 +27,7 @@ export const deskCat = p => {
 const OPEX_CAT = { marketing: 'marketing', utility: 'utilities', payroll: 'salary' }
 
 /** ทุกแถวเงินเข้า-ออก · auto = ระบบดึงมา · est = ต้นทุนประมาณ */
-export function moneyRows({ sales = [], payments = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [], programs = [], warranty = [], cancelled = [], loans = [], deposits = [] } = {}, today = todayBangkok()) {
+export function moneyRows({ sales = [], payments = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [], programs = [], warranty = [], cancelled = [], loans = [], deposits = [], refunds = [] } = {}, today = todayBangkok()) {
   const out = []
   // บิลที่รู้แค่เดือน ลงวันสิ้นเดือน ถ้ายังไม่ถึงให้นับวันนี้
   const add = (id, day, type, cat, desc, amount, from, x = {}) => { const date = day > today ? today : day; if (/^\d{4}-\d{2}-\d{2}$/.test(date) && n(amount) > 0) out.push({ id, date, type, cat, desc, amount: n(amount), from, auto: true, ...x }) }
@@ -54,6 +55,8 @@ export function moneyRows({ sales = [], payments = [], claims = [], petty = [], 
     add('CF-D-' + d.id, String(d.date || '').slice(0, 10), 'income', 'other_income', `มัดจำ ${d.model || ''} ${d.customer || ''}`.replace(/\s+/g, ' ').trim(), d.amount, 'มัดจำ')
     if (d.status === 'refunded') add('CF-DR-' + d.id, String(d.refundDate || '').slice(0, 10), 'expense', 'other_exp', `คืนมัดจำ ${d.customer || ''}`, d.amount, 'มัดจำ')
   }
+  for (const e of plateCash(sales)) add('CF-RP-' + e.id, e.date, e.type, e.type === 'income' ? 'other_income' : 'other_exp', `${e.type === 'income' ? 'รับ' : 'คืน'}มัดจำป้ายแดง ${e.who}`, e.amt, 'ใบจอง')
+  for (const e of refundCash(refunds, { rows: sales, cancelled, deposits })) add('CF-RF-' + e.id, e.date, 'expense', 'other_exp', `${e.type} ${e.who}`, e.amt, 'คืนเงิน')
   for (const m of manual) if (!m.deleted) out.push({ ...m, date: String(m.date || '').slice(0, 10), amount: n(m.amount), from: 'กรอกเอง', manual: true })
   return out.sort((a, b) => a.date.localeCompare(b.date))
 }
