@@ -136,13 +136,15 @@ export const PAGE_COLLECTIONS = {
   "partner_commissions",
   "payroll_records",
   "petty_cash",
+  "sales_programs",
   "service_appointments",
   "stock",
   "test_drives",
   "used_cars",
   "users",
   "vehicle_orders",
-  "vehicles"
+  "vehicles",
+  "warranty_claims"
  ],
  "/crm/sales-income": [
   "bookings",
@@ -349,12 +351,15 @@ export const PAGE_COLLECTIONS = {
   "expense_claims",
   "finance_settings",
   "floor_plan",
+  "insurance_policies",
+  "insurance_renewals",
   "job_cards",
   "monthly_close_items",
   "partner_commissions",
   "parts",
   "payroll_records",
   "petty_cash",
+  "policy_renewals",
   "service_rights",
   "staff_loans",
   "trade_ins",
@@ -458,10 +463,12 @@ export const PAGE_COLLECTIONS = {
   "payroll_records",
   "petty_cash",
   "purchase_orders",
+  "sales_programs",
   "settings",
   "staff",
   "trade_ins",
-  "used_cars"
+  "used_cars",
+  "warranty_claims"
  ],
  "/finance/invoice": [
   "bookings",
@@ -605,8 +612,10 @@ export const PAGE_COLLECTIONS = {
   "partner_commissions",
   "payroll_records",
   "petty_cash",
+  "sales_programs",
   "staff",
-  "used_cars"
+  "used_cars",
+  "warranty_claims"
  ],
  "/marketing/events": [
   "bookings",
@@ -979,6 +988,7 @@ export const PAGE_COLLECTIONS = {
   "petty_cash",
   "purchase_orders",
   "refund_requests",
+  "sales_programs",
   "trade_ins",
   "used_cars",
   "vehicles",

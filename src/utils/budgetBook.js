@@ -1,5 +1,6 @@
 // (v1.0.3303) งบประมาณเทียบของจริง — ของจริงดึงจากสมุดเงินเล่มเดียวกับกำไรขาดทุน
 // เดิมค่าใช้จ่ายจริงไม่มีทางขึ้นเลย (แก้ได้แต่ช่องงบ) กำไรจริงจึงสูงเกินจริงทั้งปี · ไฟล์ล้วน ห้าม import ฐานข้อมูล
+import { commIncome } from './partnerIncome.js'
 import { saleCost, knowsCost } from './saleCost.js'
 import { opexEntries, payrollOpexEntries, otherIncome } from './opex.js'
 import { isClosedJob, closedDay } from './serviceRev.js'
@@ -31,14 +32,14 @@ export function budgetRows(doc, carTarget = null) {
 export const budgetDoc = rows => Object.fromEntries(Object.keys(BUDGET_CATS).map(cat => [cat, rows.filter(r => r.cat === cat).map(r => ({ name: r.name, budgets: r.fromTarget ? zeros() : r.budgets, actuals: r.key ? zeros() : r.typed }))]))
 
 /** ของจริงรายเดือนของปี → { car: [12], ..., cars: [12], gap: [12] } */
-export function budgetActuals({ sales = [], jobs = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [] } = {}, year) {
+export function budgetActuals({ sales = [], jobs = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [] } = {}, year) {
   const y = String(year), a = Object.fromEntries(['car', 'carCost', 'labor', 'parts', 'other', 'payroll', 'rent', 'utility', 'marketing', 'opexOther', 'cars', 'gap'].map(k => [k, zeros()]))
   const put = (k, day, v) => { const s = String(day || ''); if (s.startsWith(y + '-')) a[k][+s.slice(5, 7) - 1] += num(v) }
   for (const s of sales) if (s.delivered) { put('car', s.date, s.salePrice); put('carCost', s.date, saleCost(s)); put('cars', s.date, 1); if (!knowsCost(s)) put('gap', s.date, 1) }
   for (const j of jobs) if (isClosedJob(j)) { const d = closedDay(j); put('labor', d, j.labor); put('parts', d, partsSum(j)) }
   for (const e of opexEntries(claims, petty, partners, bills, approvals, manual)) put(['rent', 'utility', 'marketing'].includes(e.cat) ? e.cat : 'opexOther', e.month + '-01', e.amt)
   for (const e of payrollOpexEntries(payroll)) put('payroll', e.month + '-01', e.amt)
-  for (const e of otherIncome(manual, consign, used)) put('other', e.month + '-01', e.amt)
+  for (const e of otherIncome(manual, consign, used, commIncome(sales, policies))) put('other', e.month + '-01', e.amt)
   return a
 }
 

@@ -1,3 +1,4 @@
+import { sameAsComm } from './partnerIncome.js'
 import { ymdBangkok } from './format.js'
 import { billMonth, billTotal } from './utilityBill.js'
 import { consignMoney } from './consign.js'
@@ -32,16 +33,17 @@ export function opexEntries(claims = [], petty = [], partners = [], bills = [], 
   return out
 }
 
-const manualIncome = manual => (manual || []).filter(m => m && !m.deleted && m.type === 'income' && m.cat !== 'vehicle_sale' && /^\d{4}-\d{2}/.test(String(m.date || ''))).map(m => ({ month: String(m.date).slice(0, 7), amt: Number(m.amount) || 0, desc: m.desc || '' }))
+const manualIncome = manual => (manual || []).filter(m => m && !m.deleted && m.type === 'income' && m.cat !== 'vehicle_sale' && /^\d{4}-\d{2}/.test(String(m.date || ''))).map(m => ({ month: String(m.date).slice(0, 7), date: String(m.date).slice(0, 10), amt: Number(m.amount) || 0, desc: m.desc || '' }))
 
 /** (v1.0.3302) ค่าคอมที่ร้านได้จากรถฝากขายที่ขายแล้ว (ราคาเต็มเป็นเงินของเจ้าของรถ ไม่ใช่รายได้ร้าน) */
 export const consignIncome = (consign = []) => (consign || []).filter(r => r && !r.deleted && r.status === 'sold' && /^\d{4}-\d{2}-\d{2}/.test(String(r.soldDate || '')) && consignMoney(r).comm > 0)
   .map(r => ({ id: r.id, date: r.soldDate.slice(0, 10), month: r.soldDate.slice(0, 7), amt: consignMoney(r).comm, desc: `ค่าคอมรถฝากขาย ${r.model || ''}`.trim() }))
 
 /** รายได้อื่น: ที่กรอกเองในหน้ากระแสเงินสด + ค่าคอมรถฝากขาย + กำไรรถมือสอง (กรอกเองซ้ำเดือนเดียวกันไม่นับ) · [{ month, amt }] */
-export function otherIncome(manual = [], consign = [], used = []) {
+export function otherIncome(manual = [], consign = [], used = [], comms = []) {
   const auto = consignIncome(consign), cars = usedIncome(used), has = new Set(auto.map(e => e.month)), hasCar = new Set(cars.map(e => e.month))
-  return [...auto, ...cars, ...manualIncome(manual).filter(e => !(/ฝากขาย/.test(e.desc) && has.has(e.month)) && !(/มือสอง/.test(e.desc) && hasCar.has(e.month)))]
+  // comms = ค่าคอมไฟแนนซ์และประกันที่กดรับแล้ว (partnerIncome.js) นับยอดก่อนหักภาษี
+  return [...auto, ...cars, ...(comms || []), ...manualIncome(manual).filter(e => !sameAsComm(e, comms) && !(/ฝากขาย/.test(e.desc) && has.has(e.month)) && !(/มือสอง/.test(e.desc) && hasCar.has(e.month)))]
 }
 
 // (v1.0.3060) เงินเดือนที่กดจ่ายแล้ว (ค่าจ้าง + ประกันสังคมส่วนบริษัท) เป็นค่าใช้จ่ายรายเดือน — รูปแบบเดียวกับ opexEntries

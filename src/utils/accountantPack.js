@@ -1,5 +1,6 @@
 // (v1.0.3332) 📦 ชุดส่งสำนักงานบัญชี: Excel ไฟล์เดียว ครบทั้งเดือน พร้อมบอกว่าอะไรยังขาด
 // ใช้ตัวเลขชุดเดียวกับหน้าปิดงบ ภาษีมูลค่าเพิ่ม เงินเดือน และหัก ณ ที่จ่าย · ไฟล์ล้วน ห้าม import ฐานข้อมูล
+import { commIncome } from './partnerIncome.js'
 import { profitOf, moneyRows } from './moneyBook.js'
 import { vatRows, vatChecks, vatYm } from './taxFigures.js'
 import { chainsByAcct } from './bankChain.js'
@@ -45,6 +46,8 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
     ...missingRegular(raw, ym, today).map(m => `ยังไม่มี${clean(m.label)}ทั้งที่ลงทุกเดือน`),
   ]
   const row = (a, b = '', c = '') => ({ 'รายการ': a, 'บาท': b, 'หมายเหตุ': c })
+  const comms = commIncome(raw.sales, raw.policies).filter(c => c.month === ym) // (v1.0.3370) ภาษีที่ถูกหักไว้ใช้ลดภาษีสิ้นปี
+  if (comms.length) todo.push(`รับค่าคอมจากไฟแนนซ์หรือประกัน ${comms.length} ก้อน ให้ผู้ทำบัญชีตรวจว่าออกใบกำกับภาษีขายครบแล้ว`)
   const sheets = [
     { name: 'สรุปและที่ยังขาด', data: [
       row(`ข้อมูลเดือน${monFull(ym)}`), row(`ขายรถ ${p.cars} คัน`, p.revenue, 'ราคารวมภาษีมูลค่าเพิ่ม นับเมื่อส่งมอบ'),
@@ -62,6 +65,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
     { name: 'ขายหรือเลิกใช้สินทรัพย์', data: withTotal(gone.map(a => ({ 'สินทรัพย์': a.name || '', 'วันที่': dmy(a.disposeDate), 'ทำอะไร': { sold: 'ขาย', scrap: 'ทิ้งหรือทำลาย', lost: 'สูญหาย' }[a.disposeHow] || '', 'ราคาทุน': n(a.cost), 'มูลค่าคงเหลือวันนั้น': bookValue(a, a.disposeDate), 'ขายได้': n(a.disposePrice), 'กำไรขาดทุน': disposeGain(a), 'หมายเหตุ': a.disposeNote || '' })), 'สินทรัพย์', ['ราคาทุน', 'มูลค่าคงเหลือวันนั้น', 'ขายได้', 'กำไรขาดทุน']) },
     { name: 'ไม่มีใบเสร็จ', data: noReceipt.map(c => ({ 'วันที่': dmy(c.date), 'จาก': c.from, 'ผู้เบิก': c.who || '', 'รายการ': c.desc || '', 'บาท': n(c.amount) })) },
     { name: 'ธนาคารยังไม่จับคู่', data: open.map(t => ({ 'วันที่': dmy(t.date), 'รายการ': t.desc || '', 'บาท': n(t.amount) })) },
+    { name: 'ค่าคอมที่รับแล้ว', data: withTotal(comms.map(c => ({ 'วันที่': dmy(c.date), 'รายการ': c.desc, 'ก่อนหักภาษี': c.amt, 'ถูกหักภาษีไว้': c.tax, 'เข้าบัญชีจริง': c.net })), 'รายการ', ['ก่อนหักภาษี', 'ถูกหักภาษีไว้', 'เข้าบัญชีจริง']) },
     { name: 'ตัดหนี้สูญ', data: withTotal(writtenSheet(debts, ym), 'ลูกหนี้', ['จำนวนเงิน']) },
     { name: 'ยอดค้างสิ้นงวด', data: left ? balanceSheet(left) : [] },
     ...(stock ? stockSheets(stock) : []),

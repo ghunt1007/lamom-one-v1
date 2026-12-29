@@ -36,7 +36,7 @@ describe('ค่าใช้จ่ายครบทุกทาง', () => {
   const manual = [{ id: 'r', type: 'expense', cat: 'rent', date: '2026-12-01', amount: 40000 }, { id: 's', type: 'expense', cat: 'salary', date: '2026-12-01', amount: 7 }, { id: 'u', type: 'expense', cat: 'utilities', date: '2026-12-01', amount: 900 }, { id: 'o', type: 'income', cat: 'other_income', date: '2026-12-09', amount: 2000 }]
   it('รายการที่อนุมัติแล้วและค่าเช่าที่กรอกเองถูกนับ', () => {
     expect(opexEntries([], [], [], [], approvals, manual).map(e => [e.cat, e.amt])).toEqual([['repair', 1500], ['rent', 40000], ['utility', 900]])
-    expect(otherIncome(manual)).toEqual([{ month: '2026-12', amt: 2000, desc: '' }])
+    expect(otherIncome(manual)).toEqual([{ month: '2026-12', date: expect.any(String), amt: 2000, desc: '' }])
     expect(profitOf({ approvals, manual }, '2026-12')).toMatchObject({ opex: 42400, other: 2000, net: -40400 })
   })
   it('ยอดคงเหลือนับจากวันที่ตั้งยอดยกมา', () => {
