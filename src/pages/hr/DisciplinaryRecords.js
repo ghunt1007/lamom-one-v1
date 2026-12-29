@@ -59,7 +59,7 @@ export default async function DisciplinaryRecordsPage(container) {
 
   async function loadData() {
     loading = true
-    try { records = await listLive('disciplinary_records', companyScopeFilters(), 'date', 'desc', 300) } catch (e) { records = [] }
+    try { records = await listLive('disciplinary_records', companyScopeFilters(), 'date', 'desc', 2000) } catch (e) { records = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }

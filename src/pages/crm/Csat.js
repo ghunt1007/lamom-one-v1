@@ -47,7 +47,7 @@ export default async function CsatPage(container) {
   async function loadData() {
     loading = true
     try {
-      const feedback = await listDocs('csat', [], 'createdAt', 'desc', 200)
+      const feedback = await listDocs('csat', [], 'createdAt', 'desc', 2000)
       liveRecent = feedback.filter(f => !f.deleted).map(f => ({
         id: f.id,
         customer: f.customer || f.customerName || f.custName || 'ลูกค้า',

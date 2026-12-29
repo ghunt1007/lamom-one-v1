@@ -43,7 +43,7 @@ export default async function ComplianceCalendarPage(container) {
     try { EVENTS = await listDocs('compliance_events', companyScopeFilters(), 'dueDate', 'asc', 3000) } catch (e) { EVENTS = [] }
     // (v1.0.3014) แจ้งเข้า/ออกประกันสังคมที่ยังไม่ได้ทำ (อ่านไม่ได้ตามสิทธิ์ = ไม่แสดง)
     try {
-      const [st, off] = await Promise.all([listDocs('staff', companyScopeFilters(), 'startDate', 'desc', 500).catch(() => []), listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200).catch(() => [])])
+      const [st, off] = await Promise.all([listDocs('staff', companyScopeFilters(), 'startDate', 'desc', 500).catch(() => []), listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 2000).catch(() => [])])
       SSO = ssoRegList({ staff: st, offboard: off, today: todayBangkok() })
     } catch { SSO = [] }
     loading = false

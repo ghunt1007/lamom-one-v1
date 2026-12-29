@@ -37,7 +37,7 @@ export default async function VehicleAgingPage(container) {
       // เดิม query collection 'stock' ซึ่งไม่มีอยู่จริงในระบบ (ไม่มีหน้าไหนเขียนลง collection นี้เลย) —
       // สต็อกจริงอยู่ใน 'vehicles' (เขียนโดย Stock.js) ทำให้หน้านี้ว่างเปล่าตลอดเวลาในทางปฏิบัติ
       const docs = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 5000)
-      rate = floorRate(splitFloorPlanDocs(await listDocs('floor_plan', companyScopeFilters(), 'drawDate', 'desc', 200).catch(() => [])).cfg)
+      rate = floorRate(splitFloorPlanDocs(await listDocs('floor_plan', companyScopeFilters(), 'drawDate', 'desc', 2000).catch(() => [])).cfg)
       // (v1.0.1315) รถกำลังขนส่งยังไม่ถึงโชว์รูม — ไม่นับอายุสต็อก
       stock = docs.filter(d => !d.deleted && !['sold', 'ขายแล้ว', 'ส่งมอบแล้ว', 'transit', 'ระหว่างขนส่ง'].includes(d.status)).map((d, i) => ({
         id: d.id,

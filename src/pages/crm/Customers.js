@@ -1056,7 +1056,7 @@ export default async function CustomersPage(container) {
     // (v1.0.2327) โหลดสองอย่างพร้อมกัน (เดิมรอทีละอัน)
     const [lr, nr] = await Promise.allSettled([
       listDocs('comm_logs', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 30),
-      listDocs('customer_notes', [], 'time', 'desc', 300),
+      listDocs('customer_notes', [], 'time', 'desc', 2000),
     ])
     if (lr.status === 'fulfilled') logs = lr.value || []
     if (nr.status === 'fulfilled') notes = nr.value || []
@@ -1313,7 +1313,7 @@ export default async function CustomersPage(container) {
     const el = document.getElementById('wk-fin-panel')
     if (!el) return
     const [apps, tis] = await Promise.all([
-      listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300).catch(() => []),
+      listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 2000).catch(() => []),
       listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 500).catch(() => []),
     ])
     if (!document.getElementById('wk-fin-panel')) return
@@ -1353,7 +1353,7 @@ export default async function CustomersPage(container) {
     let missLine = '', pre = null
     try {
       const fd = await import('../../utils/finDocList.js')
-      const apps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300).catch(() => null)
+      const apps = await listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 2000).catch(() => null)
       if (apps && !fd.pickFinApp(apps, c, { withRejected: true })) {
         const al = fd.aiDocsHaveLines(c, docs)
         const miss = al.find(l => /^⏳|^🎉/.test(l))
@@ -1363,7 +1363,7 @@ export default async function CustomersPage(container) {
     // (v1.0.2990) ปุ่มก้าวถัดไปปุ่มเดียว (ใบจอง/ใบเสนอ/ยื่นไฟแนนซ์/ขอเอกสาร) จากเอกสารที่ได้แล้ว
     let work = null, workBtn = ''
     try {
-      const [{ docWorkRows }, go, apps, quotations, bks] = await Promise.all([import('../../utils/docWork.js'), import('../../utils/docWorkGo.js'), listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300), listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 300), listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000)])
+      const [{ docWorkRows }, go, apps, quotations, bks] = await Promise.all([import('../../utils/docWork.js'), import('../../utils/docWorkGo.js'), listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 2000), listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 2000), listDocs('bookings', companyScopeFilters(), 'bookingDate', 'desc', 3000)])
       const r = docWorkRows({ docs, customers: [c], bookings: bks, apps, quotations }, { today: todayBangkok(), days: 90 })[0]
       if (r && r.step !== 'wait' && r.step !== 'call') { work = { r, go }; workBtn = go.WORK_BTN[r.step] }
     } catch { work = null }
@@ -1390,9 +1390,9 @@ export default async function CustomersPage(container) {
     let rivals = []
     ;[quotes, negs, recent, rivals] = await Promise.all([
       listDocs('quotations', [['customerId', '==', c.id], ...companyScopeFilters()], 'createdAt', 'desc', 20).catch(() => []),
-      negOn ? listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []) : [],
+      negOn ? listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 2000).catch(() => []) : [],
       // (v1.0.1954) ใบที่ออกจาก LINE/Walk-in โดยไม่ได้ผูกรหัสลูกค้า → จับด้วยเบอร์ (9 หลักท้าย) จากใบล่าสุด 300 ใบ
-      c.phone ? listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 300).catch(() => []) : [],
+      c.phone ? listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 2000).catch(() => []) : [],
       // (v1.0.2527) ใบเสนอราคาร้านอื่นที่ลูกค้าคนนี้เอามา (โยนให้ AI อ่าน / ส่งรูปทาง LINE)
       c.isLost ? [] : listDocs('ai_documents', [...companyScopeFilters(), ['category', '==', 'rival_quote']], 'createdAt', 'desc', 300).catch(() => []),
     ])
@@ -1474,16 +1474,25 @@ export default async function CustomersPage(container) {
   async function refreshCarePanel(c) {
     const el = document.getElementById('wk-care-panel')
     if (!el || !c?.phone) return
-    const [reminders, policies, { careDueItems }] = await Promise.all([
+    const [reminders, policies, { careDueItems }, allRights, { rightsOf, rightLive, rightLeft }] = await Promise.all([
       listDocs('service_reminders', [], 'dueDate', 'asc', 1000).catch(() => []),
       import('../../utils/insuranceLoad.js').then(m => m.listInsurance()).catch(() => []),
       import('../../utils/careDue.js'),
+      listDocs('service_rights', [], 'createdAt', 'desc', 2000).catch(() => []),
+      import('../../utils/serviceRights.js'),
     ])
     const items = careDueItems({ reminders, policies }, c.phone, todayBangkok(), formatDate)
-    if (!items.length || !document.getElementById('wk-care-panel')) return
-    el.innerHTML = `<div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🛠</span> หลังการขาย</div>
-      <div style="display:flex;flex-direction:column;gap:6px">${items.map(x => `<a href="#" class="card wk-care-go" data-path="${x.key === 'ins' ? '/insurance/renewal' : '/service/reminders'}" style="padding:8px 12px;font-size:0.8rem;color:${x.warn ? 'var(--warning)' : 'var(--text)'};overflow-wrap:anywhere;text-decoration:none">${escHtml(x.text)}</a>`).join('')}</div>`
+    // (v1.0.3361) สิทธิ์บริการที่เหลือ และให้สิทธิ์เพิ่มได้จากตรงนี้
+    items.push(...rightsOf({ phone: c.phone }, allRights).filter(r => rightLive(r, todayBangkok())).map(r => ({ key: 'right', warn: false, text: `🎫 ${r.name} เหลือ ${rightLeft(r)} ครั้ง${r.expires ? ' ใช้ได้ถึง ' + formatDate(r.expires) : ''}${r.plate ? ' · ' + r.plate : ''}` })))
+    const canGive = ['booking', 'delivered'].includes(c.stage)
+    if (!(items.length || canGive) || !document.getElementById('wk-care-panel')) return
+    el.innerHTML = `<div class="dash-h c360-h" style="font-weight:600;margin-bottom:6px;font-size:0.85rem"><span class="fx-chip fx-chip-sm">🛠</span> หลังการขาย${canGive ? '<button class="btn btn-ghost btn-xs" id="wk-give" style="margin-left:auto">🎫 ให้สิทธิ์บริการ</button>' : ''}</div>
+      <div style="display:flex;flex-direction:column;gap:6px">${items.map(x => `<a href="#" class="card wk-care-go" data-path="${x.key === 'ins' ? '/insurance/renewal' : x.key === 'right' ? '/service/packages?view=rights' : '/service/reminders'}" style="padding:8px 12px;font-size:0.8rem;color:${x.warn ? 'var(--warning)' : 'var(--text)'};overflow-wrap:anywhere;text-decoration:none">${escHtml(x.text)}</a>`).join('')}</div>`
     el.style.display = ''
+    el.querySelector('#wk-give')?.addEventListener('click', async () => {
+      const [{ RIGHT_FORM }, { openRecord }] = await Promise.all([import('../../utils/rightForm.js'), import('../../utils/recordForm.js')])
+      openRecord({ ...RIGHT_FORM, defaults: () => ({ ...RIGHT_FORM.defaults(), customer: fullName(c), phone: c.phone, plate: c.plate || '' }) }, null, { rows: allRights, reload: () => refreshCarePanel(c) })
+    })
     el.querySelectorAll('.wk-care-go').forEach(a => a.addEventListener('click', e => { e.preventDefault(); document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate(a.dataset.path) }))
   }
 
@@ -1495,7 +1504,7 @@ export default async function CustomersPage(container) {
     const el = document.getElementById('wk-jobcard-panel')
     if (!el) return
     let jobs = []
-    try { jobs = await listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 300) } catch { jobs = [] }
+    try { jobs = await listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 2000) } catch { jobs = [] }
     const myPhone = normPhone(c.phone)
     const matched = jobs.filter(j => !j.deleted && (j.customerId === c.id || (myPhone && normPhone(j.phone) === myPhone)))
     if (!document.getElementById('wk-jobcard-panel')) return
@@ -1529,7 +1538,7 @@ export default async function CustomersPage(container) {
     const el = document.getElementById('wk-complaint-panel')
     if (!el) return
     let complaints = []
-    try { complaints = await listDocs('complaints', companyScopeFilters(), 'createdAt', 'desc', 300) } catch { complaints = [] }
+    try { complaints = await listDocs('complaints', companyScopeFilters(), 'createdAt', 'desc', 2000) } catch { complaints = [] }
     const myPhone = normPhone(c.phone)
     const matched = complaints.filter(x => (x.customerId ? x.customerId === c.id : false) || (myPhone && normPhone(x.phone) === myPhone))
     if (!document.getElementById('wk-complaint-panel')) return

@@ -52,7 +52,7 @@ export default async function ComplaintsPage(container) {
 
   async function loadData() {
     loading = true
-    try { complaints = await listLive('complaints', companyScopeFilters(), 'createdAt', 'desc', 200) } catch (e) { complaints = [] }
+    try { complaints = await listLive('complaints', companyScopeFilters(), 'createdAt', 'desc', 2000) } catch (e) { complaints = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

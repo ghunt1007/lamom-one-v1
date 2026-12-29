@@ -23,7 +23,7 @@ export default async function TrainingDashboard(container) {
     [courses, quizResults, certs, sops] = await Promise.all([
       listLive('training_courses', [], 'createdAt', 'desc', 300).catch(() => []),
       listDocs('quiz_results', [], 'passedAt', 'desc', 500).catch(() => []),
-      listLive('staff_certifications', [], 'expDate', 'asc', 300).catch(() => []),
+      listLive('staff_certifications', [], 'expDate', 'asc', 2000).catch(() => []),
       listLive('sop_documents', [], 'updatedDate', 'desc', 300).catch(() => []),
     ])
   } catch (e) {}

@@ -353,7 +353,7 @@ export async function loadMyDayDone(q, customersPromise) {
   const sc = companyScopeFilters()
   const [logs, quotes, drives, notes, customers, followups] = await Promise.all([
     listDocs('comm_logs', sc, 'createdAt', 'desc', 1500).catch(() => []),
-    listDocs('quotations', sc, 'createdDate', 'desc', 300).catch(() => []),
+    listDocs('quotations', sc, 'createdDate', 'desc', 2000).catch(() => []),
     listDocs('test_drives', sc, 'date', 'desc', 500).catch(() => []),
     listDocs('customer_notes', sc, 'time', 'desc', 500).catch(() => []),
     customersPromise || visibleCustomersForCommands(),
@@ -768,9 +768,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     res = reviewAskAnswer(spec, { customers: (cs || []).filter(c => c && mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), complaints, company_profile })
   } else if (spec.kind === 'custwork') {
     const get = (col, by) => listDocs(col, f, by, 'desc', 1000).catch(() => [])
-    const [{ custWorkAnswer }, cs, bks, insurance_claims, complaints, service_appointments, job_cards, pdi, vehicle_warranties] = await Promise.all([import('./custWork.js'), customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []),
-      listDocs('insurance_claims', [], 'reported', 'desc', 1000).catch(() => []), get('complaints', 'createdAt'), get('service_appointments', 'date'), get('job_cards', 'createdAt'), get('pdi', 'createdAt'), get('vehicle_warranties', 'endDate')])
-    res = custWorkAnswer(spec, { customers: (cs || []).filter(c => c && mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), insurance_claims, complaints, service_appointments, job_cards, pdi, vehicle_warranties }, today)
+    const [{ custWorkAnswer }, cs, bks, insurance_claims, complaints, service_appointments, job_cards, pdi, vehicle_warranties, service_rights] = await Promise.all([import('./custWork.js'), customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []),
+      listDocs('insurance_claims', [], 'reported', 'desc', 1000).catch(() => []), get('complaints', 'createdAt'), get('service_appointments', 'date'), get('job_cards', 'createdAt'), get('pdi', 'createdAt'), get('vehicle_warranties', 'endDate'), listDocs('service_rights', [], 'createdAt', 'desc', 2000).catch(() => [])])
+    res = custWorkAnswer(spec, { customers: (cs || []).filter(c => c && mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), insurance_claims, complaints, service_appointments, job_cards, pdi, vehicle_warranties, service_rights }, today)
   } else if (spec.kind === 'demofleet') { // (v1.0.3117)
     res = (await import('./stockCountAsk.js')).demoFleetAnswer(await listDocs('demo_fleet', [], 'model', 'asc', 100).catch(() => []), { today })
   } else if (spec.kind === 'democar') {
@@ -787,7 +787,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     const [customers, fus] = await Promise.all([customersPromise || visibleCustomersForCommands(), listDocs('followups', f, 'dueDate', 'desc', 5000).catch(() => [])])
     res = oq.noFollowupAnswer((customers || []).filter(c => mine(c.assignedTo, c)), fus, { today, hot: !!spec.hot })
   } else if (spec.kind === 'discapproved') {
-    const [negs, quotes] = await Promise.all([listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => [])])
+    const [negs, quotes] = await Promise.all([listDocs('price_negotiations', f, 'date', 'desc', 2000).catch(() => []), listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => [])])
     res = oq.discApprovedAnswer(negs.filter(n => mine(n.sales, n)), quotes, { today })
   } else if (spec.kind === 'tdpending') {
     res = oq.tdPendingAnswer((await listDocs('test_drives', f, 'date', 'desc', 500).catch(() => [])).filter(t => mine(t.staff, t)), { today })
@@ -796,9 +796,9 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'tdconv') {
     const [drives, bks, customers] = await Promise.all([listDocs('test_drives', f, 'date', 'desc', 1000).catch(() => []), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.tdConvAnswer(drives.filter(t => mine(t.staff, t)), bks, customers || [], { today })
-  } else if (spec.kind === 'testdrive') res = oq.testDriveAnswer((await listDocs('test_drives', f, 'date', 'desc', 300).catch(() => [])).filter(t => mine(t.staff, t)), { today, day: spec.day, wd: spec.wd, next: spec.next, model: spec.model, dom: spec.dom, mon: spec.mon })
+  } else if (spec.kind === 'testdrive') res = oq.testDriveAnswer((await listDocs('test_drives', f, 'date', 'desc', 2000).catch(() => [])).filter(t => mine(t.staff, t)), { today, day: spec.day, wd: spec.wd, next: spec.next, model: spec.model, dom: spec.dom, mon: spec.mon })
   else if (spec.kind === 'showroom') res = oq.showroomAnswer((await listDocs('appointments', f, 'date', 'desc', 300).catch(() => [])).filter(a => mine(a.salesperson, a)), { today, day: spec.day, wd: spec.wd, next: spec.next, dom: spec.dom, mon: spec.mon })
-  else if (spec.kind === 'complaint') res = oq.complaintAnswer(await listDocs('complaints', f, 'createdAt', 'desc', 300).catch(() => []), { today })
+  else if (spec.kind === 'complaint') res = oq.complaintAnswer(await listDocs('complaints', f, 'createdAt', 'desc', 2000).catch(() => []), { today })
   else if (spec.kind === 'metachat') res = oq.metaChatAnswer()
   else if (spec.kind === 'noservice') {
     const [bks, jobs] = await Promise.all([listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('job_cards', f, 'createdAt', 'desc', 3000).catch(() => [])])
@@ -830,7 +830,7 @@ export async function loadOpsAnswer(q, customersPromise) {
     const customers = await (customersPromise || visibleCustomersForCommands())
     res = oq.lostAnswer((customers || []).filter(c => mine(c.assignedTo, c)), { today, prev: spec.prev, comp: spec.comp })
   } else if (spec.kind === 'claim') {
-    res = oq.claimAnswer(await listDocs('insurance_claims', [], 'reported', 'desc', 300).catch(() => []), { today })
+    res = oq.claimAnswer(await listDocs('insurance_claims', [], 'reported', 'desc', 2000).catch(() => []), { today })
   } else if (spec.kind === 'parts') {
     res = oq.partsLowAnswer(await listDocs('parts', f, 'name', 'asc', 1000).catch(() => []))
   } else if (spec.kind === 'svcfc') {
@@ -839,10 +839,10 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'servicerev') {
     res = oq.serviceRevAnswer(await listDocs('job_cards', f, 'createdAt', 'desc', 1000).catch(() => []), { today, prev: spec.prev })
   } else if (spec.kind === 'yesterday') {
-    const [customers, bks, walkins, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listLive('walk_ins', [], 'visitTime', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 300).catch(() => [])])
+    const [customers, bks, walkins, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listLive('walk_ins', [], 'visitTime', 'desc', 2000).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 2000).catch(() => [])])
     res = oq.yesterdayAnswer({ customers: (customers || []).filter(c => mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), walkins: walkins.filter(w => mine(w.staff, w)), drives: drives.filter(t => mine(t.staff, t)) }, { today })
   } else if (spec.kind === 'daysum') {
-    const [customers, bks, walkins, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listLive('walk_ins', [], 'visitTime', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 300).catch(() => [])])
+    const [customers, bks, walkins, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listLive('walk_ins', [], 'visitTime', 'desc', 2000).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 2000).catch(() => [])])
     res = oq.daySummaryAnswer({ customers: (customers || []).filter(c => mine(c.assignedTo, c)), bookings: bks.filter(b => mine(b.salesName, b)), walkins: walkins.filter(w => mine(w.staff, w)), drives: drives.filter(t => mine(t.staff, t)) }, { today, day: spec.day })
   } else if (spec.kind === 'weeksum') {
     const [customers, bks, walkins, drives] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listLive('walk_ins', [], 'visitTime', 'desc', 1000).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 1000).catch(() => [])])
@@ -850,7 +850,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'upgrade') {
     res = oq.upgradeAnswer((await listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])).filter(b => mine(b.salesName, b)), { today })
   } else if (spec.kind === 'referask') {
-    const [bks, comps] = await Promise.all([listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('complaints', f, 'createdAt', 'desc', 300).catch(() => [])])
+    const [bks, comps] = await Promise.all([listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => []), listDocs('complaints', f, 'createdAt', 'desc', 2000).catch(() => [])])
     const complainedNames = new Set(comps.map(c => String(c.customerName || c.customer || c.name || '').replace(/\s+/g, '')).filter(Boolean))
     res = oq.referAskAnswer(bks.filter(b => mine(b.salesName, b)), { today, complainedNames })
   } else if (spec.kind === 'ccspeed' || spec.kind === 'ccdur' || spec.kind === 'ccdept' || spec.kind === 'ccrisk' || spec.kind === 'cchuddle' || spec.kind === 'ccday' || spec.kind === 'ccurgent' || spec.kind === 'ccmine') {
@@ -985,7 +985,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'debt') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ข้อมูลลูกหนี้ดูได้เฉพาะผู้บริหาร/บัญชี' }
     else {
-      const [debts, invoices, runs, bills, plans, leases, rents, sales] = await Promise.all([import('./debtLoad.js').then(m => m.loadDebts()).catch(() => []), listDocs('invoices', f, 'date', 'desc', 1000).catch(() => []), listLive('billing_runs', f, 'createdAt', 'desc', 500).catch(() => []), listDocs('cashier_pending_bills', f, 'createdAt', 'desc', 500).catch(() => []), listLive('installment_plans', f, 'nextDate', 'asc', 500).catch(() => []), listLive('leasing_contracts', [], 'startDate', 'desc', 300).catch(() => []), listLive('lease_rents', [], 'month', 'desc', 3000).catch(() => []), listLive('accessory_sales', f, 'createdAt', 'desc', 500).catch(() => [])])
+      const [debts, invoices, runs, bills, plans, leases, rents, sales] = await Promise.all([import('./debtLoad.js').then(m => m.loadDebts()).catch(() => []), listDocs('invoices', f, 'date', 'desc', 1000).catch(() => []), listLive('billing_runs', f, 'createdAt', 'desc', 500).catch(() => []), listDocs('cashier_pending_bills', f, 'createdAt', 'desc', 500).catch(() => []), listLive('installment_plans', f, 'nextDate', 'asc', 500).catch(() => []), listLive('leasing_contracts', [], 'startDate', 'desc', 2000).catch(() => []), listLive('lease_rents', [], 'month', 'desc', 3000).catch(() => []), listLive('accessory_sales', f, 'createdAt', 'desc', 500).catch(() => [])])
       res = oq.debtAnswer(debts, today, { invoices, runs, bills, plans, leases, rents, sales, inv: spec.inv })
     }
   } else if (spec.kind === 'cashday') {
@@ -1005,13 +1005,13 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'nomodel') {
     res = oq.noModelAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)))
   } else if (spec.kind === 'custappt') {
-    const [appts, drives, fus, customers] = await Promise.all([listDocs('appointments', f, 'date', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 300).catch(() => []),
+    const [appts, drives, fus, customers] = await Promise.all([listDocs('appointments', f, 'date', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 2000).catch(() => []),
       listDocs('followups', [...f, ['status', '==', 'pending']], 'dueDate', 'asc', 3000).catch(() => []), customersPromise || visibleCustomersForCommands()])
     res = oq.custApptAnswer(spec.who, { customers: (customers || []).filter(c => c && mine(c.assignedTo, c)), followups: fus, appointments: appts, test_drives: drives }, today)
     if (!res) return null
   } else if (spec.kind === 'apptday') {
     const { followupWindowFilters } = await import('./customerFollowups.js')
-    const [appts, drives, fus, customers] = await Promise.all([listDocs('appointments', f, 'date', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 300).catch(() => []),
+    const [appts, drives, fus, customers] = await Promise.all([listDocs('appointments', f, 'date', 'desc', 300).catch(() => []), listDocs('test_drives', f, 'date', 'desc', 2000).catch(() => []),
       listDocs('followups', [...f, ...followupWindowFilters(today)], 'dueDate', 'asc', 2000).catch(() => []), customersPromise || visibleCustomersForCommands()])
     const ids = new Set((customers || []).filter(c => c && !c.deleted && mine(c.assignedTo, c)).map(c => c.id))
     const date = oq.apptDate(today, spec)
@@ -1185,7 +1185,7 @@ export async function loadOpsAnswer(q, customersPromise) {
   } else if (spec.kind === 'stale') {
     res = oq.staleProspectAnswer(((await (customersPromise || visibleCustomersForCommands())) || []).filter(c => mine(c.assignedTo, c)), { today, ...(spec.min ? { min: spec.min } : {}), silent: !!spec.silent })
   } else if (spec.kind === 'tradein') {
-    const [tiRows, tiCusts] = await Promise.all([listLive('trade_ins', f, 'date', 'desc', 300).catch(() => []), listDocs('customers', f, 'createdAt', 'desc', 5000).catch(() => [])])
+    const [tiRows, tiCusts] = await Promise.all([listLive('trade_ins', f, 'date', 'desc', 2000).catch(() => []), listDocs('customers', f, 'createdAt', 'desc', 5000).catch(() => [])])
     res = oq.tradeInAnswer(visibleTradeIns(tiRows, tiCusts, c => !c.assignedTo || mine(c.assignedTo, c)), { today, month: !!spec.month })
   } else if (spec.kind === 'closerate') {
     const [customers, bks] = await Promise.all([customersPromise || visibleCustomersForCommands(), listAllDocs('bookings', f, 'createdAt', 'desc').catch(() => [])])
@@ -1370,7 +1370,7 @@ export async function loadOpsAnswer(q, customersPromise) {
       const totals = lp.leaveTotals(await lf.loadLeavePolicy(), me?.startDate || '', +today.slice(0, 4), { leaves: rows, names })
       res = { text: ln.myLeaveText(rows, names, today, { totals }) || '🏖 ปีนี้คุณยังไม่มีใบลา — ยื่นได้ที่หน้า การลา หรือพิมพ์ใน LINE "ขอลาป่วย วันนี้"' }
     } else {
-      const [leave, expense, discount] = await Promise.all([listDocs('leave_requests', f, 'createdAt', 'desc', 300).catch(() => []), listDocs('expense_claims', f, 'date', 'desc', 300).catch(() => []), listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => [])])
+      const [leave, expense, discount] = await Promise.all([listDocs('leave_requests', f, 'createdAt', 'desc', 300).catch(() => []), listDocs('expense_claims', f, 'date', 'desc', 300).catch(() => []), listDocs('price_negotiations', f, 'date', 'desc', 2000).catch(() => [])])
       res = { text: ap.myRequestsText({ leave, expense, discount }, names, today) || '📨 30 วันนี้คุณยังไม่มีคำขอ (ลา/เบิก/ส่วนลด)' }
     }
   } else if (spec.kind === 'taxdue' || spec.kind === 'annualleft') {
@@ -1402,7 +1402,7 @@ export async function loadOpsAnswer(q, customersPromise) {
       const pd = await import('./payDue.js')
       const ym = today.slice(0, 7), [yy, mm] = ym.split('-').map(Number)
       const pm = mm === 1 ? `${yy - 1}-12` : `${yy}-${String(mm - 1).padStart(2, '0')}`
-      const [staff, offboard, recs, cfg] = await Promise.all([listDocs('staff', f, 'firstName', 'asc', 500).catch(() => []), listDocs('offboarding_staff', f, 'lastDay', 'desc', 200).catch(() => []),
+      const [staff, offboard, recs, cfg] = await Promise.all([listDocs('staff', f, 'firstName', 'asc', 500).catch(() => []), listDocs('offboarding_staff', f, 'lastDay', 'desc', 2000).catch(() => []),
         listDocs('payroll_records', [['month', 'in', [pm, ym]]], 'createdAt', 'asc', 1000).catch(() => null), readDoc('settings', 'payroll').catch(() => null)])
       const payDue = recs && pd.payrollDue({ staff, records: recs, today, payDay: cfg?.payDay || 'last' })
       res = { text: ha.hrDueText({ staff, offboard, today, payDue, payKnown: !!recs }), go: '/hr' }
@@ -1414,8 +1414,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     if (!['hr', 'manager', 'owner', 'admin'].includes(role)) res = { n: 0, locked: true, text: '🔒 ข้อมูลนี้ดูได้เฉพาะ HR และผู้จัดการ' }
     else {
       const ha = await import('./hrAsk.js')
-      if (spec.kind === 'resigned') res = { text: ha.resignedText(await listDocs('offboarding_staff', f, 'lastDay', 'desc', 300).catch(() => []), today, spec.period), go: '/hr/offboarding' }
-      else res = { text: ha.loansText(await listDocs('staff_loans', f, 'date', 'desc', 300).catch(() => [])), go: '/hr/loans' }
+      if (spec.kind === 'resigned') res = { text: ha.resignedText(await listDocs('offboarding_staff', f, 'lastDay', 'desc', 2000).catch(() => []), today, spec.period), go: '/hr/offboarding' }
+      else res = { text: ha.loansText(await listDocs('staff_loans', f, 'date', 'desc', 2000).catch(() => [])), go: '/hr/loans' }
     }
   } else if (spec.kind === 'warnings') {
     // (v1.0.3092) ใบเตือนที่ยังมีผล — disciplinary_records อ่านได้เฉพาะ HR/ผู้จัดการ (rules)
@@ -1440,15 +1440,15 @@ export async function loadOpsAnswer(q, customersPromise) {
     }
   } else if (spec.kind === 'approvals' || spec.kind === 'staffcount') {
     const whole = !!(vis.unrestricted || vis.companyOnly)
-    if (spec.only === 'discount') res = oq.approvalsAnswer({ only: 'discount', discounts: (await listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => [])).filter(n => whole || mine(n.sales, n)) }) // (v1.0.2926) เซลส์เห็นคำขอของตัวเอง
+    if (spec.only === 'discount') res = oq.approvalsAnswer({ only: 'discount', discounts: (await listDocs('price_negotiations', f, 'date', 'desc', 2000).catch(() => [])).filter(n => whole || mine(n.sales, n)) }) // (v1.0.2926) เซลส์เห็นคำขอของตัวเอง
     else if (!whole && !vis.hasSubordinates) res = { n: 0, locked: true, text: spec.kind === 'approvals' ? '📥 คิวอนุมัติดูได้เฉพาะหัวหน้าทีมและผู้จัดการ — ดูใบลา/ใบเบิกของตัวเองได้ที่หน้าการลาและหน้าเบิกค่าใช้จ่าย' : '👥 ข้อมูลพนักงานดูได้เฉพาะหัวหน้าทีมและผู้จัดการ' }
     else if (spec.kind === 'staffcount') res = oq.staffCountAnswer((await listDocs('staff', f, 'startDate', 'asc', 500).catch(() => [])).filter(x => whole || mine([x.firstName, x.lastName].filter(Boolean).join(' '), x)), { today })
     else {
       const [leaves, claims, expenses, petty, discounts, ot, loans, refunds] = await Promise.all([listDocs('leave_requests', f, 'from', 'desc', 300).catch(() => []), listDocs('expense_claims', f, 'date', 'desc', 300).catch(() => []),
         whole ? listDocs('expense_approvals', f, 'submitDate', 'desc', 200).catch(() => []) : [], whole ? listDocs('petty_cash', f, 'time', 'desc', 300).catch(() => []) : [],
         // (v1.0.1797) ส่วนลด/OT/เบิกเงินล่วงหน้า/คืนเงินจอง — เฉพาะคนที่เห็นทั้งร้าน (ผู้จัดการขึ้นไป)
-        whole ? listDocs('price_negotiations', f, 'date', 'desc', 200).catch(() => []) : [], whole ? listDocs('overtime_records', f, 'date', 'desc', 300).catch(() => []) : [],
-        whole ? listDocs('staff_loans', f, 'date', 'desc', 300).catch(() => []) : [], whole ? listDocs('refund_requests', f, 'date', 'desc', 200).catch(() => []) : []])
+        whole ? listDocs('price_negotiations', f, 'date', 'desc', 2000).catch(() => []) : [], whole ? listDocs('overtime_records', f, 'date', 'desc', 2000).catch(() => []) : [],
+        whole ? listDocs('staff_loans', f, 'date', 'desc', 2000).catch(() => []) : [], whole ? listDocs('refund_requests', f, 'date', 'desc', 2000).catch(() => []) : []])
       res = oq.approvalsAnswer({ leaves: leaves.filter(l => whole || mine(l.staff, l)), claims: claims.filter(c => whole || mine(c.staffName, c)), expenses, petty, discounts, ot, loans, refunds, only: spec.only })
     }
   } else if (spec.kind === 'recall') {

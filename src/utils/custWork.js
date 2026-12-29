@@ -1,6 +1,7 @@
 // (v1.0.2932) "เคลมมานะถึงไหน" / "PDI รถมานะผ่านไหม" / "รถมานะมีปัญหาอะไรไหม"
 // → เคลม · เรื่องร้องเรียน · นัดศูนย์ · งานซ่อม · PDI ของลูกค้าคนเดียว (รวมที่มาจากเอกสารที่โยนให้ AI) · ฟังก์ชันล้วน LINE + LAMI
 import { dmy, ymdBangkok } from './format.js'
+import { rightLeft, rightEnded } from './serviceRights.js'
 
 const N = '(?:คุณ\\s*)?([ก-๙A-Za-z.]{2,30}?)'
 const STATE = '(?:ถึงไหน|ไปถึงไหน|เป็นไง|เป็นยังไง|ว่าไง|เสร็จ(?:หรือ)?ยัง|ผ่าน(?:หรือ)?(?:ยัง|ไหม|มั้ย)|เรียบร้อย(?:หรือ)?(?:ยัง|ไหม)|มี(?:อะไร)?ไหม)(?:แล้ว|บ้าง)?'
@@ -9,6 +10,9 @@ const RULES = [
   ['claim', `^(?:ใบ)?เคลม(?:ประกัน)?\\s*(?:ของ|รถ)*\\s*${N}\\s*${STATE}$`],
   ['pdi', `^(?:ผล)?\\s*(?:pdi|ตรวจรถ|พีดีไอ)\\s*(?:ของ|รถ)*\\s*${N}\\s*${STATE}$`],
   ['pdi', `^(?:รถ)?${N}\\s*(?:ผ่าน|ตรวจ)\\s*(?:pdi|พีดีไอ)\\s*(?:แล้ว)?(?:หรือ)?(?:ยัง|ไหม|มั้ย)$`],
+  // (v1.0.3361) สิทธิ์บริการที่แถมหรือซื้อไว้
+  ['right', `^${N}\\s*(?:มี|เหลือ)\\s*(?:สิทธิ์?|เช็[กค]ระยะฟรี|แพ็กเกจ)(?:บริการ|ฟรี|ศูนย์|สิทธิ์?|เช็[กค]ระยะ|แพ็กเกจ|เหลือ|อยู่|อะไร|กี่ครั้ง|เท่าไ(?:ร|หร่)|ไหม|มั้ย|บ้าง|\\s)*$`],
+  ['right', `^(?:สิทธิ์?|เช็[กค]ระยะฟรี|แพ็กเกจ)\\s*(?:บริการ|ศูนย์|เช็[กค]ระยะ|ฟรี)*\\s*(?:ของ)?\\s*${N}\\s*(?:เหลือ|มี)(?:บริการ|ฟรี|ศูนย์|สิทธิ์?|เช็[กค]ระยะ|แพ็กเกจ|เหลือ|อยู่|อะไร|กี่ครั้ง|เท่าไ(?:ร|หร่)|ไหม|มั้ย|บ้าง|\\s)*$`],
   ['repair', `^(?:งานซ่อม|ซ่อมรถ|รถซ่อม)\\s*(?:ของ|รถ)*\\s*${N}\\s*${STATE}$`],
   ['complaint', `^เรื่องร้องเรียน\\s*(?:ของ)?\\s*${N}\\s*${STATE}$`],
   // (v1.0.2933) ของแต่ง/ที่ชาร์จ: ติดหรือยัง · ประกันถึงเมื่อไหร่
@@ -62,10 +66,11 @@ export function custWorkAnswer({ cust: who = '', topic = 'all' } = {}, d = {}, t
     ...alive(d.vehicle_warranties).filter(x => x.type === 'gear' && mine(x, x.customerName)).map(x => ({ k: 'gear', d: ymd(x.startDate), t: `🧩 ${x.item || x.notes || 'ของแต่ง'} ${today && ymd(x.endDate) < today ? `หมดรับประกันแล้ว ${dmy(ymd(x.endDate))}` : `รับประกันถึง ${dmy(ymd(x.endDate))}`} · ติดตั้ง`, open: ymd(x.endDate) >= today })),
     ...alive(d.job_cards).filter(x => mine(x, x.custName)).map(x => ({ k: 'repair', d: ymd(x.createdAt) || ymd(x.date), t: `🔧 งานซ่อม${x.jobNo ? ' ' + x.jobNo : ''} · ${JOB[x.status] || JOB.inprogress}`, open: x.status !== 'delivered' })),
     ...alive(d.service_appointments).filter(x => mine(x, x.custName) && !['cancelled', 'noshow', 'no_show'].includes(x.status)).map(x => ({ k: isFit(x) ? 'gear' : 'repair', d: ymd(x.date), t: `📅 นัด${isFit(x) ? 'ติดตั้ง' : 'ศูนย์'}${x.time ? ` ${String(x.time).slice(0, 5)} น.` : ''}${x.note ? ` · ${String(x.note).slice(0, 50)}` : ''}`, open: ymd(x.date) >= today })),
+    ...alive(d.service_rights).filter(x => mine(x, x.customer)).map(x => { const n = rightLeft(x), dead = rightEnded(x, today); return { k: 'right', d: '', t: `🎫 ${x.name} ${dead ? 'หมดอายุแล้ว' : n ? `เหลือ ${n} จาก ${x.total} ครั้ง` : 'ใช้ครบแล้ว'}${x.expires && !dead ? ` ใช้ได้ถึง ${dmy(x.expires)}` : ''}`, open: n > 0 && !dead } }),
     ...alive(d.complaints).filter(x => mine(x, x.custName)).map(x => ({ k: 'complaint', d: ymd(x.openDate) || ymd(x.createdAt), t: `📢 ${x.subject || 'เรื่องร้องเรียน'} · ${COMP[x.status] || COMP.open}`, open: !/resolved|closed/.test(x.status) })),
     ...alive(d.pdi).filter(x => vins.has(key(x.vin))).map(x => ({ k: 'pdi', d: ymd(x.startDate) || ymd(x.createdAt), t: `🔍 PDI · ${PDI[x.status] || PDI.pending}${(x.defects || []).length ? ` · จุดที่ต้องแก้ ${x.defects.length}` : ''}`, open: x.status !== 'passed' })),
   ].filter(r => topic === 'all' || r.k === topic).sort((a, b) => Number(b.open) - Number(a.open) || b.d.localeCompare(a.d))
-  const L = { claim: 'เคลมประกัน', pdi: 'ผลตรวจ PDI', repair: 'งานซ่อม/นัดศูนย์', complaint: 'เรื่องร้องเรียน', gear: 'ใบติดตั้ง/ใบรับประกันของแต่ง', all: 'เคลม งานซ่อม เรื่องร้องเรียน หรือ PDI' }[topic]
-  if (!rows.length) return { n: 0, text: `${['gear', 'pdi'].includes(topic) ? 'ℹ️' : '✅'} ${full(c)} ยังไม่มี${L} ในระบบ${topic === 'pdi' && !vins.size ? ' (ใบจองยังไม่มีเลขตัวถัง)' : ''}\n💡 มีเอกสารหรือรูป โยนให้ AI อ่านได้เลย ระบบลงให้เอง` }
+  const L = { right: 'สิทธิ์บริการ', claim: 'เคลมประกัน', pdi: 'ผลตรวจ PDI', repair: 'งานซ่อม/นัดศูนย์', complaint: 'เรื่องร้องเรียน', gear: 'ใบติดตั้ง/ใบรับประกันของแต่ง', all: 'เคลม งานซ่อม เรื่องร้องเรียน หรือ PDI' }[topic]
+  if (!rows.length) return { n: 0, text: `${['gear', 'pdi', 'right'].includes(topic) ? 'ℹ️' : '✅'} ${full(c)} ยังไม่มี${L} ในระบบ${topic === 'pdi' && !vins.size ? ' (ใบจองยังไม่มีเลขตัวถัง)' : ''}\n💡 มีเอกสารหรือรูป โยนให้ AI อ่านได้เลย ระบบลงให้เอง` }
   return { n: rows.length, text: [`👤 ${full(c)}`, ...rows.slice(0, 8).map(r => `${r.t}${r.d ? ` (${dmy(r.d)})` : ''}`), ...(rows.length > 8 ? [`…และอีก ${rows.length - 8} รายการ`] : [])].join('\n') }
 }

@@ -67,7 +67,7 @@ export default async function FollowUpPage(container) {
       const stored = await listLive('followups', [...companyScopeFilters(), ...fuWindow], 'dueDate', 'asc', 2000)
       let virtual = []
       try {
-        const bookings = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 200)
+        const bookings = await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000)
         const delivered = bookings.filter(b => b.status === 'ส่งมอบแล้ว')
         virtual = delivered
           // ข้ามใบที่ระบบสร้างนัดหลังส่งมอบจริงไว้แล้ว (afterSalesScheduled) และใบที่ส่งมอบนานเกินช่วงที่โหลดนัดมา

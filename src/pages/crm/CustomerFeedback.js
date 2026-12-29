@@ -36,7 +36,7 @@ export default async function CustomerFeedbackPage(container) {
   async function load() {
     const [voices, bookings] = await Promise.all([
       listVoices().catch(() => { failed = true; return [] }),
-      mineRows(listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 300).catch(() => []), 'salesName').catch(() => []),
+      mineRows(listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => []), 'salesName').catch(() => []),
     ])
     feedbacks = voices
     waiting = awaitingVoice(bookings, voices, { today: todayBangkok() })

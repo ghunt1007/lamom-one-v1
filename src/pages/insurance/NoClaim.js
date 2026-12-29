@@ -24,7 +24,7 @@ export default async function NoClaimPage(container) {
   const left = p => daysToExpiry(p.expiryDate, today)
 
   async function load() {
-    const [ins, old] = await Promise.all([listInsurance().catch(() => []), listLive('ncb_policies', [], 'renewDate', 'asc', 300).catch(() => [])])
+    const [ins, old] = await Promise.all([listInsurance().catch(() => []), listLive('ncb_policies', [], 'renewDate', 'asc', 2000).catch(() => [])])
     const sq = x => String(x || '').replace(/[\s-]/g, '').toLowerCase(), have = new Set(ins.map(p => sq(p.plate)).filter(Boolean))
     rows = [...ins.filter(p => p.type !== 'compulsory' && p.status !== 'cancelled'), ...old.map(fromOld).filter(p => !have.has(sq(p.plate)))].filter(p => p.expiryDate).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate))
     if (container.__routerGen === myGen) render()

@@ -58,7 +58,7 @@ export default async function ExpenseClaimsPage(container) {
     try { claims = (await listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 500)).filter(c => !c.deleted); claims = await ownOrTeam(claims, 'staffName', ['finance']) } catch (e) { claims = [] }
     spend = await loadSpend().catch(() => [])
     // (v1.0.3287) ใบเสร็จจากหน้าสแกนเดิมเก็บแยก ไม่เคยเข้ารายจ่ายของร้าน
-    scanned = !APPROVER_ROLES.concat('finance').includes(getState('role') || getState('user')?.role || '') ? [] : oldReceipts(await listLive('expense_receipts', companyScopeFilters(), 'date', 'desc', 300).catch(() => []))
+    scanned = !APPROVER_ROLES.concat('finance').includes(getState('role') || getState('user')?.role || '') ? [] : oldReceipts(await listLive('expense_receipts', companyScopeFilters(), 'date', 'desc', 2000).catch(() => []))
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

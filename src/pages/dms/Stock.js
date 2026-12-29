@@ -36,12 +36,12 @@ async function checkActiveLocks(v) {
   const conflicts = []
   if (v.hold?.customer && (!v.hold.until || v.hold.until >= todayBangkok())) conflicts.push(`${holdText(v.hold)} (ปล่อยได้ที่หน้ากันรถให้ลูกค้า)`)
   try {
-    const locks = await listDocs('reservations', [], 'lockedAt', 'desc', 300)
+    const locks = await listDocs('reservations', [], 'lockedAt', 'desc', 2000)
     locks.filter(l => l.vin && v.vin && l.vin === v.vin && (l.status === 'reserved' || l.status === 'locked'))
       .forEach(l => conflicts.push(`🔐 ล็อกในรายการเดิม: ${l.customer || '-'} (${l.status === 'locked' ? 'ล็อคชั่วคราว' : 'จองแล้ว'})`))
   } catch (e) {}
   try {
-    const resv = await listDocs('vehicle_reservations', [], 'created', 'desc', 300)
+    const resv = await listDocs('vehicle_reservations', [], 'created', 'desc', 2000)
     resv.filter(r => ['active', 'deposit', 'confirmed'].includes(r.status) &&
       ((r.stockId && r.stockId === v.id) || (r.model && v.model && r.model.toLowerCase().includes(String(v.model).toLowerCase()) && r.color === v.color)))
       .forEach(r => conflicts.push(`📋 จองคิว: ${r.customer || '-'} (${r.status})`))
@@ -537,7 +537,7 @@ export default async function StockPage(container) {
     const el = document.getElementById('v-pdi-panel')
     if (!el) return
     let pdis = []
-    try { pdis = await listDocs('pdi', companyScopeFilters(), 'startDate', 'desc', 300) } catch { pdis = [] }
+    try { pdis = await listDocs('pdi', companyScopeFilters(), 'startDate', 'desc', 2000) } catch { pdis = [] }
     if (!document.getElementById('v-pdi-panel')) return
     const p = pdis.find(x => x.vehicleId === v.id)
     if (!p) { el.innerHTML = `<div style="font-size:0.8rem;color:var(--text-muted)">🔧 ยังไม่มีประวัติ PDI</div>`; return }
@@ -547,7 +547,7 @@ export default async function StockPage(container) {
     const el = document.getElementById('v-jobcard-panel')
     if (!el) return
     let jobs = []
-    try { jobs = await listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 300) } catch { jobs = [] }
+    try { jobs = await listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 2000) } catch { jobs = [] }
     if (!document.getElementById('v-jobcard-panel')) return
     const matched = jobs.filter(j => !j.deleted && v.vin && j.vin === v.vin)
     if (!matched.length) { el.innerHTML = `<div style="font-size:0.8rem;color:var(--text-muted)">🗂️ ยังไม่มีประวัติ Job Card</div>`; return }
@@ -560,7 +560,7 @@ export default async function StockPage(container) {
     const el = document.getElementById('v-warranty-panel')
     if (!el) return
     let claims = []
-    try { claims = await listDocs('warranty_claims', [], 'submitted', 'desc', 300) } catch { claims = [] }
+    try { claims = await listDocs('warranty_claims', [], 'submitted', 'desc', 2000) } catch { claims = [] }
     if (!document.getElementById('v-warranty-panel')) return
     const matched = claims.filter(c => v.vin && c.vin === v.vin)
     if (!matched.length) { el.innerHTML = `<div style="font-size:0.8rem;color:var(--text-muted)">🛡 ยังไม่มีเคลมประกัน</div>`; return }

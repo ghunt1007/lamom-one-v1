@@ -86,7 +86,7 @@ export default async function CrmDashboard(container) {
       // (v1.0.1932) งานขายที่ค้าง: ใบเสนอ/ทดลองขับ/ส่วนลด
       listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 1500).catch(() => []),
       listDocs('test_drives', companyScopeFilters(), 'date', 'desc', 500).catch(() => []),
-      listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 300).catch(() => []),
+      listDocs('price_negotiations', companyScopeFilters(), 'date', 'desc', 2000).catch(() => []),
       listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 1000).catch(() => null),
     ])
     // เซลส์เห็นตัวเลขของตัวเอง/ลูกทีม (เดิมเห็นจำนวนลูกค้าและยอดขายรวมของทั้งบริษัท)
