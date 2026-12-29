@@ -6,7 +6,8 @@ import { loadPurchases } from '../../utils/billLoad.js'
  */
 import { isOpenInvoice, invoiceLeft } from '../../utils/cashierFlow.js'
 import { formatCurrency, formatDate, todayBangkok, ymdBangkok } from '../../utils/format.js'
-import { openModal } from '../../utils/modal.js'
+import { acctOf, bankChain, chainsByAcct } from '../../utils/bankChain.js'
+import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listLive, createDoc, updateDocData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
@@ -20,6 +21,7 @@ import { bankSlipMatch, bankSlipLines } from '../../utils/bankSlipMatch.js'
 import { confirmBankSlips } from '../../utils/bankSlipConfirm.js'
 
 const OTHER = 'MISC'
+const gapText = g => `${g.from === g.to ? `วันที่ ${formatDate(g.from)}` : `ระหว่าง ${formatDate(g.from)} ถึง ${formatDate(g.to)}`} ขาดไปสุทธิ ${g.diff > 0 ? '+' : '-'}${formatCurrency(Math.abs(g.diff))}`
 const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', po: '📦 ใบสั่งซื้อ' }
 
 // สิ่งที่ควรเห็นในบัญชีธนาคาร: เงินโอนที่จุดรับเงิน ใบแจ้งหนี้ค้าง ใบเบิกที่จ่ายแล้ว ใบสั่งซื้อที่รับของแล้ว
@@ -48,7 +50,7 @@ export default async function BankReconciliationPage(container) {
   async function loadData() {
     failed = false
     const [t, b, bk] = await Promise.all([
-      listLive('bank_transactions', companyScopeFilters(), 'date', 'desc', 1000).catch(() => { failed = true; return [] }),
+      listLive('bank_transactions', companyScopeFilters(), 'date', 'desc', 5000).catch(() => { failed = true; return [] }),
       loadBooks(),
       listLive('bookings', [...companyScopeFilters(), ['paymentVerifyStatus', '==', 'รอการเงินยืนยัน']], 'createdAt', 'desc', 500).catch(() => null),
     ])
@@ -111,6 +113,7 @@ export default async function BankReconciliationPage(container) {
           ${kpi('เงินออกที่ยังไม่รู้ว่าค่าอะไร', formatCurrency(open.filter(t => t.amount < 0).reduce((a, t) => a - t.amount, 0)), open.some(t => t.amount < 0) ? 'warning' : 'success')}
           ${kpi('รับโอนแล้วแต่ไม่เห็นในธนาคาร', `${lost.length} รายการ`, lost.length ? 'danger' : 'success')}
         </div>` : ''}
+        ${chainsByAcct(txns.length < 5000 ? txns : txns.filter(t => String(t.date).slice(0, 10) > days[0])).map(c => `<div class="card" style="padding:11px 14px;margin-bottom:12px;--tone:var(--${c.gaps.length ? 'warning' : 'success'})"><div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>บัญชีลงท้าย ${escHtml(c.acct)}</b><b>${formatCurrency(c.close)}</b></div>${small(`ยอดคงเหลือในธนาคาร ณ ${formatDate(c.to)} · ${c.gaps.length ? '⚠️ รายการไม่ครบ' : `✅ รายการครบตั้งแต่ ${formatDate(c.from)}`}`)}${c.gaps.slice(0, 5).map(g => `<div style="font-size:0.8rem;margin-top:4px">${gapText(g)}</div>`).join('')}</div>`).join('')}
         ${bankSlipLines(slips).length ? `<div class="card" id="slip-match" style="padding:12px 14px;margin-bottom:14px;background:var(--success-dim, var(--surface-2))">
           <div style="font-size:0.84rem;line-height:1.7;overflow-wrap:anywhere">${bankSlipLines(slips).map(escHtml).join('<br>')}</div>
           ${slips.ok.length ? `<button class="btn btn-primary btn-sm" id="slip-ok-btn" style="margin-top:8px">✅ ยืนยันรับเงิน ${slips.ok.length} ใบ + แจ้งเซลส์</button>` : ''}
@@ -189,7 +192,7 @@ export default async function BankReconciliationPage(container) {
         const file = document.getElementById('stmt-file')?.files[0]
         if (!file) { showToast('❗ เลือกไฟล์ก่อน', 'error'); return false }
         let rows
-        try { const buf = await file.arrayBuffer(); rows = (/\.xlsx?$/i.test(file.name) ? await excelTables(buf) : [parseCSV(decodeText(buf).replace(/\r\n?/g, '\n'))]).map(bankRows).sort((a, z) => z.length - a.length)[0].map(r => ({ ...r, desc: r.desc || 'ไม่มีรายละเอียด' })) } catch { showToast('อ่านไฟล์ไม่สำเร็จ', 'error'); return false }
+        try { const buf = await file.arrayBuffer(); rows = (/\.xlsx?$/i.test(file.name) ? await excelTables(buf) : [parseCSV(decodeText(buf).replace(/\r\n?/g, '\n'))]).map(t => { const acct = acctOf(t); return bankRows(t).map(r => acct ? { ...r, acct } : r) }).sort((a, z) => z.length - a.length)[0].map(r => ({ ...r, desc: r.desc || 'ไม่มีรายละเอียด' })) } catch { showToast('อ่านไฟล์ไม่สำเร็จ', 'error'); return false }
         if (!rows.length) { showToast('❗ ไม่พบรายการในไฟล์ ต้องมีช่องวันที่ รายการ และจำนวนเงิน', 'error'); return false }
         const from = rows.map(r => r.date).sort()[0]
         let had
@@ -197,6 +200,9 @@ export default async function BankReconciliationPage(container) {
         try { had = await listLive('bank_transactions', [...companyScopeFilters(), ['date', '>=', from]], 'date', 'desc', 5000) } catch { showToast('ตรวจรายการซ้ำไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return false }
         const { fresh, dup } = newBankRows(rows, had)
         if (!fresh.length) { showToast(`ไฟล์นี้นำเข้าแล้วทั้งหมด ${dup} รายการ ไม่ได้เพิ่มซ้ำ`, 'success'); return }
+        // (v1.0.3366) ยอดคงเหลือในไฟล์ต่อกันไม่ติด = ไฟล์ขาดบางรายการ
+        const bad = bankChain(rows)?.gaps || []
+        if (bad.length && !await confirmDialog({ title: '⚠️ ไฟล์นี้มีรายการขาด', message: `ยอดคงเหลือต่อกันไม่ติด ${bad.length} จุด${bad.slice(0, 5).map(g => `<br>• ${gapText(g)}`).join('')}<br><br>ลองโหลดไฟล์จากธนาคารใหม่ให้ครบช่วง`, confirmText: 'นำเข้าเท่าที่มี', cancelText: 'ยกเลิก' })) return false
         let ok = 0
         try { for (const r of fresh) { await createDoc('bank_transactions', { ...r, matched: null, type: r.amount >= 0 ? 'in' : 'out', companyId: myEffectiveCompanyId() }); ok++ } } catch { showToast(`เพิ่มได้ ${ok} จาก ${fresh.length} รายการ นำเข้าไฟล์เดิมอีกครั้งได้ ระบบเพิ่มเฉพาะที่ขาด`, 'warning', 8000); await loadData(); return }
         showToast(`📥 เพิ่ม ${ok} รายการ${dup ? ` ข้ามที่มีอยู่แล้ว ${dup}` : ''}`, 'success')

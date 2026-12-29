@@ -2,6 +2,7 @@
 // ใช้ตัวเลขชุดเดียวกับหน้าปิดงบ ภาษีมูลค่าเพิ่ม เงินเดือน และหัก ณ ที่จ่าย · ไฟล์ล้วน ห้าม import ฐานข้อมูล
 import { profitOf, moneyRows } from './moneyBook.js'
 import { vatRows, vatChecks, vatYm } from './taxFigures.js'
+import { chainsByAcct } from './bankChain.js'
 import { writtenSheet } from './debtPaper.js'
 import { vatStamp } from './vatMonth.js'
 import { buildWhtFiling } from './whtFiling.js'
@@ -38,6 +39,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
     ...(pay.length > paid.length ? [`เงินเดือนที่ยังไม่กดจ่าย ${pay.length - paid.length} คน`] : !pay.length ? ['ยังไม่มีรายการเงินเดือนของเดือนนี้'] : []),
     ...(wht.missingId.length ? [`หนังสือรับรองหัก ณ ที่จ่ายไม่มีเลขผู้เสียภาษี ${wht.missingId.length} ใบ`] : []),
     ...(!txns.length ? ['ยังไม่ได้นำเข้ารายการธนาคารของเดือนนี้'] : open.length ? [`รายการธนาคารที่ยังไม่จับคู่ ${open.length} รายการ`] : []),
+    ...chainsByAcct(txns).filter(c => c.gaps.length).map(c => `รายการธนาคารบัญชีลงท้าย ${c.acct} ไม่ครบ ยอดคงเหลือต่อไม่ติด ${c.gaps.length} จุด`),
     ...(d => d.length ? [`รายจ่ายที่อาจซ้ำ ${d.length} คู่`] : [])(doublesIn(spend, ym)),
     ...(stock ? stockTodo(stock) : []),
     ...missingRegular(raw, ym, today).map(m => `ยังไม่มี${clean(m.label)}ทั้งที่ลงทุกเดือน`),
