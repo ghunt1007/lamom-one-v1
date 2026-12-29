@@ -3,10 +3,10 @@
  * Route: /crm/walkin
  */
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
-import { formatDate, timeAgo, ymdBangkok, todayBangkok } from '../../utils/format.js'
+import { formatDate, timeAgo, ymdBangkok, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, seedDemoData, listLive } from '../../core/db.js'
+import { createDoc, seedDemoData, listLive } from '../../core/db.js'
 import { getSalesStaff } from '../../data/masterData.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -16,6 +16,8 @@ import { getVehicles } from '../../data/vehicleDatabase.js'
 import { carOf } from '../../utils/carLabel.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { navigate } from '../../core/router.js'
+import { visitStats, bookedAfter } from '../../utils/visitFacts.js'
+import { monFull } from '../../utils/monthShort.js'
 import { walkInPlan, walkInQuotePrefill } from '../../utils/walkInLead.js'
 import { scheduleLeadFollowups } from '../../utils/leadFollowups.js'
 
@@ -42,19 +44,6 @@ function modelChoices() {
 }
 
 
-// (v1.0.xxx) เดิมกราฟนี้ปั้นตายตัวเสมอ ทั้งที่ walk_ins doc มี field visitTime จริงพอคำนวณ distribution
-// รายชั่วโมงได้อยู่แล้ว — นับจำนวน walk-in จริงต่อชั่วโมง 9:00-18:00 จาก walkins ที่โหลดมา
-function computeHourlyTraffic(walkins) {
-  const counts = new Array(10).fill(0) // ชั่วโมง 9-18
-  walkins.forEach(w => {
-    const d = new Date(w.visitTime)
-    if (isNaN(d.getTime())) return
-    const h = d.getHours()
-    if (h >= 9 && h <= 18) counts[h - 9]++
-  })
-  return counts
-}
-
 const opts = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v.label]))
 const WALK_FORM = {
   col: 'walk_ins', nameOf: w => w.name,
@@ -66,13 +55,13 @@ export default async function WalkInPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
-  let walkins = []
+  let walkins = [], bookings = null, month = monthBangkok()
   let interestFilter = 'all'
   let loading = true
 
   async function loadData() {
     loading = true
-    try { walkins = await listLive('walk_ins', [], 'visitTime', 'desc', 200) } catch (e) { walkins = [] }
+    ;[walkins, bookings] = await Promise.all([listLive('walk_ins', [], 'visitTime', 'desc', 3000).catch(() => []), listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 5000).catch(() => null)])
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -82,11 +71,10 @@ export default async function WalkInPage(container) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return
     }
-    const list = walkins.filter(w => interestFilter === 'all' || w.interest === interestFilter)
-    const hot = walkins.filter(w => w.interest === 'hot').length
-    const booked = walkins.filter(w => w.outcome === 'book').length
-    const convRate = walkins.length ? Math.round((walkins.filter(w => ['book','test_drive'].includes(w.outcome)).length / walkins.length) * 100) : 0
-    const HOURLY_TRAFFIC = computeHourlyTraffic(walkins)
+    const inMonth = walkins.filter(w => String(ymdBangkok(w.visitTime) || '').startsWith(month)), list = inMonth.filter(w => interestFilter === 'all' || w.interest === interestFilter)
+    const st = visitStats(walkins, bookings, month), today = walkins.filter(w => ymdBangkok(w.visitTime) === todayBangkok()).length
+    const from = Math.min(9, ...st.hours.map((v, h) => v ? h : 9)), to = Math.max(18, ...st.hours.map((v, h) => v ? h : 18)), hours = st.hours.slice(from, to + 1), top = Math.max(...hours, 1)
+    const months = [0, -1, -2, -3, -4, -5].map(n => monthBangkok(n))
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -94,7 +82,7 @@ export default async function WalkInPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🚶 ลูกค้าเดินเข้าโชว์รูม</div>
-            <div class="page-subtitle">บันทึกลูกค้าเดินเข้าโชว์รูม — วันนี้</div>
+            <div class="page-subtitle">ใครเข้ามา ใครดูแล และกลายเป็นใบจองกี่คน</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="add-walkin-btn">+ บันทึกลูกค้า</button>
@@ -102,40 +90,39 @@ export default async function WalkInPage(container) {
         </div>
         </section>
 
+        <select class="input" id="wi-month" aria-label="เดือน" style="width:auto;margin-bottom:12px">${months.map(m => `<option value="${m}" ${m === month ? 'selected' : ''}>${monFull(m)}</option>`).join('')}</select>
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:16px">
-          ${kpi('🚶 เข้าโชว์รูมวันนี้', walkins.filter(w => w.visitTime && ymdBangkok(w.visitTime) === todayBangkok()).length + ' คน', 'primary')}
-          ${kpi('🔥 ลีดร้อน', hot, hot > 0 ? 'danger' : 'secondary')}
-          ${kpi('🎯 จองแล้ว', booked, 'success')}
-          ${kpi('📊 อัตราจอง', convRate + '%', convRate >= 30 ? 'success' : 'warning')}
+          ${kpi('🚶 วันนี้', today + ' ครั้ง', 'primary')}
+          ${kpi('👥 คนที่เข้ามา', st.people + ' คน', 'primary')}
+          ${kpi('🎯 จองแล้ว', st.booked == null ? 'อ่านใบจองไม่ได้' : st.booked + ' คน', 'success')}
+          ${kpi('📊 อัตราจอง', st.rate == null ? '-' : st.rate + '%', 'warning')}
         </div>
 
-        <!-- Hourly traffic mini chart -->
-        <div class="card" style="padding:14px;margin-bottom:14px">
-          <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📊 ลูกค้าเข้าแต่ละชั่วโมง${walkins.length ? '' : ' <span style="font-weight:400">· ยังไม่มีลูกค้า walk-in บันทึกไว้</span>'}</div>
-          <div style="display:flex;gap:4px;align-items:flex-end;height:50px">
-            ${HOURLY_TRAFFIC.map((v, i) => {
-              const maxV = Math.max(...HOURLY_TRAFFIC, 1)
-              const pct = Math.round(v / maxV * 100)
-              return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:2px">
-                <div style="width:100%;background:var(--primary);border-radius:2px 2px 0 0;height:${pct/2}px;min-height:4px"></div>
-                <div style="font-size:0.6rem;color:var(--text-muted)">${9+i}</div>
-              </div>`
-            }).join('')}
+        ${st.people ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:8px">ทดลองขับ ${st.td} คน · ได้ใบเสนอราคา ${st.quote} คน${st.again ? ` · กลับมาอีกครั้ง ${st.again} คน` : ''}${st.booked == null ? '' : ' · จำนวนจองเทียบกับใบจองจริง'}</div>` : ''}
+        ${st.noPhone ? `<div style="font-size:0.78rem;color:var(--warning);margin-bottom:12px">⚠️ ${st.noPhone} คนไม่มีเบอร์ จึงตามต่อไม่ได้และไม่รู้ว่าจองทีหลังไหม</div>` : ''}
+        ${st.visits ? `<div class="card" style="padding:14px;margin-bottom:14px">
+          <div style="font-size:0.82rem;font-weight:700;margin-bottom:10px">🕐 คนเข้าร้านช่วงไหน</div>
+          <div style="display:flex;gap:4px;align-items:flex-end">
+            ${hours.map((v, i) => `<div style="flex:1;text-align:center" title="${from + i}:00 น. ${v} ครั้ง"><div style="font-size:0.62rem;color:var(--text-muted)">${v || ''}</div><div style="background:var(--primary);opacity:${v ? 1 : 0.2};border-radius:3px 3px 0 0;height:${v ? Math.max(6, Math.round(v / top * 44)) : 2}px"></div><div style="font-size:0.62rem;color:var(--text-muted)">${from + i}</div></div>`).join('')}
           </div>
         </div>
+        <div class="card" style="padding:14px;margin-bottom:14px">
+          <div style="font-size:0.82rem;font-weight:700;margin-bottom:4px">👤 แยกตามเซลส์</div>
+          ${st.staff.map(x => `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:0.82rem"><span style="min-width:0"><b>${escHtml(x.name)}</b><br><small style="color:var(--text-muted)">รับ ${x.people} คน · ทดลองขับ ${x.td} · ใบเสนอราคา ${x.quote}</small></span><span style="text-align:right;white-space:nowrap">${x.booked == null ? '-' : `จอง ${x.booked}<br><small style="color:var(--text-muted)">${x.rate}%</small>`}</span></div>`).join('')}
+        </div>` : ''}
 
         <!-- Filter -->
-        <div style="display:flex;gap:4px;margin-bottom:12px">
+        <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
           <button class="btn btn-xs ${interestFilter==='all'?'btn-primary':'btn-secondary'} if-btn" data-i="all">ทั้งหมด</button>
           ${Object.entries(INTEREST_LEVEL).map(([k,v]) => `<button class="btn btn-xs ${interestFilter===k?'btn-'+v.color:'btn-secondary'} if-btn" data-i="${k}">${v.icon} ${v.label}</button>`).join('')}
         </div>
 
         <!-- Walk-in list -->
         <div style="display:flex;flex-direction:column;gap:8px">
-          ${list.length ? '' : `<div class="empty-state" style="padding:32px 12px"><div class="empty-icon">🚶</div><div class="empty-title">${walkins.length ? 'ไม่มีลูกค้าตามตัวกรองนี้' : 'ยังไม่มีลูกค้าเดินเข้าโชว์รูมที่บันทึกไว้'}</div><div class="empty-desc">ลูกค้าเดินเข้ามา กด "+ บันทึกลูกค้า" ด้านบน</div></div>`}
+          ${list.length ? '' : `<div class="empty-state" style="padding:32px 12px"><div class="empty-icon">🚶</div><div class="empty-title">${inMonth.length ? 'ไม่มีลูกค้าตามตัวกรองนี้' : 'ยังไม่มีลูกค้าเดินเข้าโชว์รูมที่บันทึกไว้'}</div><div class="empty-desc">ลูกค้าเดินเข้ามา กด "+ บันทึกลูกค้า" ด้านบน</div></div>`}
           ${list.map(w => {
             const il = INTEREST_LEVEL[w.interest]
-            const vo = VISIT_OUTCOMES[w.outcome]
+            const vo = VISIT_OUTCOMES[w.outcome], bk = bookings && w.outcome !== 'book' ? bookedAfter(w, bookings) : ''
             return `<div class="card" style="padding:12px 14px;--tone:var(--${il?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
@@ -143,9 +130,9 @@ export default async function WalkInPage(container) {
                   <div style="font-size:0.72rem;color:var(--text-muted)">${callLink(w.phone, w.name, { cid: w.customerId || '' })} · ${escHtml(w.staff)} · ${timeAgo(w.visitTime)}</div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">🚗 สนใจ: ${escHtml(w.interestedIn)}${w.customerId ? ' · 👤 อยู่ในรายชื่อลูกค้าแล้ว' : ''}</div>
                 </div>
-                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+                <div style="display:flex;flex-wrap:wrap;gap:4px">
                   <span class="badge badge-${il?.color ?? 'secondary'}" style="font-size:0.62rem">${il?.icon ?? ''} ${il?.label ?? '-'}</span>
-                  <span class="badge badge-${vo?.color ?? 'secondary'}" style="font-size:0.6rem">${vo?.label ?? '-'}</span>
+                  <span class="badge badge-${vo?.color ?? 'secondary'}" style="font-size:0.6rem">${vo?.label ?? '-'}</span>${bk ? `<span class="badge badge-success" style="font-size:0.6rem">🎯 จอง ${formatDate(bk)}</span>` : ''}
                 </div>
               </div>
               ${w.notes ? `<div style="font-size:0.72rem;color:var(--text-muted);font-style:italic">📌 ${escHtml(w.notes)}</div>` : ''}
@@ -156,6 +143,7 @@ export default async function WalkInPage(container) {
       </div>
     `
 
+    container.querySelector('#wi-month').addEventListener('change', e => { month = e.target.value; renderPage() })
     bindEdit(container, WALK_FORM, walkins, loadData)
     container.querySelectorAll('.if-btn').forEach(b => b.addEventListener('click', () => { interestFilter = b.dataset.i; renderPage() }))
     document.getElementById('add-walkin-btn')?.addEventListener('click', openAddForm)
