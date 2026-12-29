@@ -22,6 +22,8 @@ import * as boss from '../src/utils/bossAsk.js'
 import * as look from '../src/utils/shopLook.js'
 import { giftPrepAnswer } from '../src/utils/giftPrep.js'
 import * as pa from '../src/utils/planAsk.js'
+import * as da from '../src/utils/dayAsk.js'
+import { HOUSE_OPS } from './houseLine.js'
 import { leftButActive } from '../src/utils/leftActive.js'
 import { consentBook } from '../src/utils/pdpaBook.js'
 import { photoRows } from '../src/utils/carPhotos.js'
@@ -69,6 +71,7 @@ export const SOURCE_LABEL = { event: '🎪 ออกบูธ/อีเวนต
 const B = { bookings: 'salesName' }, C = { customers: 'assignedTo' }
 
 export const LINE_OPS = {
+  ...HOUSE_OPS, // (v1.0.3318)
   meetings: { cols: { calendar_events: null, team_meetings: null, meeting_minutes: null }, run: (d, o, today) => oq.meetingsAnswer(oq.allMeetings(d.calendar_events, d.team_meetings, d.meeting_minutes), { today, day: o.day }) },
   workdays: { cols: { holidays: null }, run: (d, o, today) => oq.workdaysAnswer(d.holidays, { today }) }, // (v1.0.3261)
   calevents: { cols: { calendar_events: null, holidays: null }, run: (d, o, today) => oq.calEventsAnswer(d.calendar_events, d.holidays, { today, period: o.period, only: o.only }) },
@@ -221,6 +224,11 @@ export const LINE_OPS = {
   pa_pricey: { cols: { vehicles: null }, run: (d, o) => ({ text: pa.priceyText(d.vehicles, o.low) }) },
   pa_cpdue: { cols: { compliance_checklist: null }, run: (d, o, today) => ({ text: pa.checksText(d.compliance_checklist, today) }) },
   pa_accexp: { cols: { users: null }, ownerOnly: true, run: (d, o, today) => ({ text: pa.accountExpText(d.users, today) }) },
+  pa_clash: { cols: { appointments: 'salesperson', test_drives: 'staff' }, run: (d, o, today) => ({ text: da.clashText(da.clashes(d.appointments, d.test_drives, today)) }) }, // (v1.0.3318)
+  pa_docsn: { cols: { invoices: null }, ownerOnly: true, run: (d, o, today) => ({ text: da.docsNText(d.invoices, o.one ? today : o.prev ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7) : today.slice(0, 7), o.one ? 'วันนี้' : o.prev ? 'เดือนก่อน' : 'เดือนนี้') }) },
+  pa_webreview: { cols: { marketing_reviews: null }, run: d => ({ text: da.webReviewText(d.marketing_reviews) }) },
+  pa_posts: { cols: { content_calendar: null }, run: (d, o, today) => ({ text: da.postsText(d.content_calendar, today) }) },
+  pa_jobsdone: { cols: { job_cards: null }, run: (d, o, today) => ({ text: da.jobsDoneText(d.job_cards, o.prev ? new Date(Date.parse(today + 'T00:00:00Z') - 864e5).toISOString().slice(0, 10) : today, o.prev ? 'เมื่อวาน' : 'วันนี้') }) },
   pa_welfare: { cols: { welfare_items: null }, run: d => ({ text: pa.welfareText(d.welfare_items) }) },
   pa_svcnext: { cols: { service_reminders: null, customers: 'assignedTo' }, run: (d, o, today, { mine }) => { const all = mine({}, 'assignedTo'), own = new Set(d.customers.map(c => [c.firstName, c.lastName].filter(Boolean).join(' ')).filter(Boolean)); return { text: pa.nextServiceText(d.service_reminders.filter(r => all || own.has(String(r.customer || r.customerName || '').trim())), o.nm, today) } } },
   pa_tasksof: { cols: { tasks: null }, ownerOnly: true, run: (d, o, today) => ({ text: pa.tasksOfText(d.tasks, o.nm, today) }) },

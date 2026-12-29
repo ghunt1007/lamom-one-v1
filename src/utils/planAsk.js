@@ -1,5 +1,6 @@
 // (v1.0.3314) LAMI: เช็กระยะของรุ่นนี้ทำอะไรบ้าง · แผนงานขาย · บัญชีคนพ้นสภาพ · ใครไม่รับข่าว · สวัสดิการ · เข้าศูนย์ครั้งหน้า · ขายแต่ละบริษัท
 import { dmy, ymdBangkok } from './format.js'
+import { dayAsk } from './dayAsk.js'
 import { checkGroups } from './ruleChecks.js'
 import { planItems, stepLabel, stepsFor } from './servicePlan.js'
 const baht = n => `฿${Math.round(Number(n) || 0).toLocaleString('en-US')}`, key = s => String(s || '').toLowerCase().replace(/[^a-z0-9ก-๙]+/g, '')
@@ -16,6 +17,7 @@ export function planAsk(q) {
   if (/รถ.{0,10}(?:ยัง)?ไม่(?:ได้)?(?:มี|ถ่าย)รูป|รถ.{0,8}(?:ต้อง|รอ)ถ่ายรูป/.test(s) && !/ลูกค้า/.test(s)) return { kind: 'nophoto' }
   if (/(?:ใคร|พนักงาน|คนไหน).{0,8}(?:ยัง)?ไม่(?:ได้|เคย|ผ่าน)(?:เข้า)?(?:การ)?อบรม/.test(s)) return { kind: 'untrained' }
   if (/(?:ลูกค้า|ใคร|คนไหน).{0,12}(?:มา|เดิน|แวะ).{0,16}(?:สอง|สาม|2|3|หลาย)\s*(?:ครั้ง|รอบ)|(?:ลูกค้า|ใคร|คนไหน).{0,8}(?:มา|แวะ)(?:ดูรถ|ร้าน|โชว์รูม)?ซ้ำ/.test(s)) return { kind: 'revisit' }
+  { const d = dayAsk(s); if (d) return d }
   const px = s.match(/(?:รถ|คัน|รุ่น)(?:ใน(?:สต็อก|สต๊อก|ร้าน))?\s*(?:คัน)?(?:ไหน|ใด|ที่)?.{0,4}(แพง|ถูก)(?:ที่)?สุด/)
   if (px && /สต็อก|สต๊อก|ในร้าน|พร้อมขาย|คันไหน/.test(s) && !/ค่างวด|ผ่อน|ดอก|เบี้ย/.test(s)) return { kind: 'pricey', low: px[1] === 'ถูก' }
   if (/(?:ข้อ|รายการ|อะไร|เรื่อง).{0,8}ตรวจ.{0,10}(?:ถึง(?:กำหนด|รอบ)|ไม่ผ่าน|ค้าง)|(?:ถึงรอบ|ถึงกำหนด|ต้อง)ตรวจ(?:อะไร|กฎ|ข้อกำหนด)/.test(s)) return { kind: 'cpdue' }

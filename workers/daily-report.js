@@ -77,6 +77,7 @@ import { lineUnknownReply } from './lineSuggest.js'
 import { clashWho } from '../src/utils/tradeInOwner.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { planAsk } from '../src/utils/planAsk.js'
+import { houseLine, HOUSE_FIRST } from './houseLine.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
 import { unlostPatch, REVIVED_LINE } from '../src/utils/reviveCustomer.js'
@@ -2758,8 +2759,12 @@ export function parseLineCommand(text) {
   if (typeof text === 'string' && text.length <= 60 && !/\n/.test(text.trim())) { const t = text.trim(); const o = /ของแต่ง|อุปกรณ์|ประกัน|^อัตรา|วัน\s*ไหน|ช่วง\s*(?:ไหน|เวลา)|กี่โมง|รุ่น.*(?:ถอน|ยกเลิก)|(?:ถอน|ยกเลิก).*รุ่น/.test(t) ? parseOpsSpec(normalizeQuery(t)) : null
     if (o && (['addonsales', 'closerate', 'peak'].includes(o.kind) || (o.kind === 'withdrawn' && o.byModel))) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: t } } }
   // (v1.0.3315) เช็กระยะตามรุ่น แผนงาน รถที่ยังไม่มีรูป ฯลฯ — ถามแบบเดียวกับใน LAMI
-  if (typeof text === 'string' && !/\n/.test(text.trim())) { const p = planAsk(text.trim()); if (p && p.kind !== 'reportok') { const { kind, who, ...spec } = p; return { type: 'ops', kind: 'pa_' + kind, spec: { ...spec, ...(who ? { nm: who } : {}) }, q: text.trim() } } }
+  if (typeof text === 'string' && !/\n/.test(text.trim())) { const p = planAsk(text.trim()); if (p && !['reportok', 'ottop'].includes(p.kind)) { const { kind, who, ...spec } = p; return { type: 'ops', kind: 'pa_' + kind, spec: { ...spec, ...(who ? { nm: who } : {}) }, q: text.trim() } } }
+  // (v1.0.3318) เรื่องในร้านที่ LAMI ตอบได้แต่ไลน์ยังไม่ได้ (รถสำรอง รถฝากขาย คำชม การแข่ง จังหวัดลูกค้า …)
+  const hl = typeof text === 'string' && !/\n/.test(text.trim()) ? houseLine(text.trim()) : null
+  if (hl && HOUSE_FIRST.has(hl.kind)) return hl
   let r = parseLineCommandRaw(thaiMonthDates(text).replace(/^(\s*ขอ\s*ลา[^\n]*?)วันที่\s*(?=\d)/, '$1')) // (v1.0.3190) "28 ธ.ค." → "28/12" · "ขอลากิจ วันที่ 5 ม.ค."
+  if (hl && (!r || ['none', 'find'].includes(r.type))) return hl
   // (v1.0.3214) "ลูกค้าที่บอกว่าแพง" เคยเป็นคำสั่งจดโน้ตให้ลูกค้าชื่อ "ลูกค้าที่…" · "ลูกค้าที่ปิดไม่ได้เพราะไฟแนนซ์" เคยหาลูกค้าชื่อนั้น → ถามรายการแทน
   if ((!r || ['note', 'find', 'none'].includes(r.type)) && typeof text === 'string' && /^\s*ลูกค้า\s*(?:ที่|คนที่|คนไหน)/.test(text) && !/\n/.test(text.trim())) { const o = parseOpsSpec(normalizeQuery(text.trim())); if (o && LINE_OPS[o.kind]) { const { kind, ...spec } = o; return { type: 'ops', kind, spec, q: text.trim() } } }
   if (r && LINE_WRITE_TYPES.has(r.type) && r.type !== 'promocust' && !/\n/.test(String(text || '').trim()) && /แล้ว\s*(?:หรือ|รึ)?\s*ยัง\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$|(?:เหรอ|หรอ|หรือ|หรือเปล่า|รึเปล่า|ใช่ไหม|ใช่มั้ย|เมื่อไหร่|เมื่อไร|ตอนไหน|กี่ครั้ง|กี่รอบ)\s*(?:ครับ|คะ|ค่ะ|คับ|จ้ะ)?\s*[?？]?$/.test(String(text || '').trim())) return { type: 'none' } // (v1.0.3176) "มาลีโทรแล้วยัง" = คำถาม (เดิมบันทึกว่าโทรแล้ว)

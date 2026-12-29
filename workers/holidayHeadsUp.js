@@ -97,7 +97,8 @@ export function holidayListText(holidays = [], today, { days = 60 } = {}) {
   const near = holidayHeadsUp(holidays, today, { includeToday: true, days: 2 })
   const tom = addDays(today, 1)
   const tomHol = rows.find(h => String(h.date).slice(0, 10) === tom)
-  const head = tomHol ? `🎌 พรุ่งนี้ ${label(tom)} เป็นวันหยุด (${String(tomHol.name || 'วันหยุด').trim()})${tomHol.type === 'national' ? ' — ธนาคาร/ไฟแนนซ์ปิด' : ''}` : `✅ พรุ่งนี้ ${label(tom)} ไม่ใช่วันหยุดในปฏิทิน`
+  const th = rows.find(h => String(h.date).slice(0, 10) === today)
+  const head = (tomHol ? `🎌 พรุ่งนี้ ${label(tom)} เป็นวันหยุด (${String(tomHol.name || 'วันหยุด').trim()})${tomHol.type === 'national' ? ' — ธนาคาร/ไฟแนนซ์ปิด' : ''}` : `✅ พรุ่งนี้ ${label(tom)} ไม่ใช่วันหยุดในปฏิทิน`) + (th ? `\n🎌 วันนี้ ${label(today)} เป็นวันหยุด (${String(th.name || 'วันหยุด').trim()})` : `\n📅 วันนี้ ${label(today)} ไม่ใช่วันหยุด`)
   if (!rows.length) return [head, `📅 อีก ${days} วันข้างหน้ายังไม่มีวันหยุดในปฏิทิน (เพิ่มได้ที่เมนู ปฏิทินวันหยุด ในแอป)`].join('\n')
   return [head, '', `📅 วันหยุด ${days} วันข้างหน้า`, ...rows.slice(0, 15).map(h => `• ${label(String(h.date).slice(0, 10))} ${String(h.name || 'วันหยุด').trim()}${h.type === 'national' ? ' 🏦' : ''}${h.showroomOpen === false ? ' (โชว์รูมปิด)' : ''}`),
     ...(rows.some(h => h.type === 'national') ? ['🏦 = ธนาคาร/ไฟแนนซ์ปิด'] : []), ...(near.length && !tomHol ? ['', ...near] : [])].join('\n')
