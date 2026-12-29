@@ -129,7 +129,7 @@ export default async function PLPage(container) {
           ${kpiCard('🏆 กำไรสุทธิ', tc.blind ? 'รอต้นทุน' : formatCurrency(tc.net), tc.blind?'text-muted':tc.net>=0?'success':'danger', part(tc.netPct))}
         </div>
 
-        ${totals.other > 0 ? `<div class="card" style="padding:12px 16px;margin-bottom:16px;font-size:0.85rem">💰 กำไรสุทธิรวมรายได้อื่น <b>${formatCurrency(totals.other)}</b> (ค่าคอมรถฝากขาย และที่กรอกในหน้า <a href="/finance/cashflow">กระแสเงินสด</a>) แล้ว</div>` : ''}
+        ${totals.other ? `<div class="card" style="padding:12px 16px;margin-bottom:16px;font-size:0.85rem">💰 กำไรสุทธิรวมรายได้อื่น <b>${formatCurrency(totals.other)}</b> (กำไรรถมือสอง ค่าคอมรถฝากขาย และที่กรอกในหน้า <a href="/finance/cashflow">กระแสเงินสด</a>) แล้ว</div>` : ''}
         ${svc && svc.labor + svc.parts > 0 ? deptCard(totals, tc) : ''}
         <!-- Chart + OPEX breakdown -->
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px">
@@ -270,7 +270,7 @@ export default async function PLPage(container) {
   // เงินเดือนต่อเดือนที่ดึงมารวมได้ตรงๆ) จึงติดป้าย "✓ บางส่วน" ไม่ใช่ "✓ จริง" เหมือน revenue/cogs — กัน
   // เข้าใจผิดว่าเป็นต้นทุนดำเนินงานที่ครบถ้วนแล้ว
   try {
-    const [claims, petty, partners, bills, approvals, manual, consign] = await (opexP ||= Promise.all([
+    const [claims, petty, partners, bills, approvals, manual, consign, used] = await (opexP ||= Promise.all([
       listLive('expense_claims', companyScopeFilters(), 'date', 'desc', 2000),
       listDocs('petty_cash', companyScopeFilters(), 'time', 'desc', 2000),
       listLive('partner_commissions', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []),
@@ -278,6 +278,7 @@ export default async function PLPage(container) {
       listLive('expense_approvals', companyScopeFilters(), 'submitDate', 'desc', 1000).catch(() => []),
       listLive('cash_flow', companyScopeFilters(), 'date', 'desc', 2000).catch(() => []),
       listLive('consignments', companyScopeFilters(), 'start', 'desc', 1000).catch(() => []),
+      listLive('used_cars', [], 'date', 'desc', 2000).catch(() => []),
     ]))
     if (container.__routerGen !== myGen) return
     const opexByMonth = {}
@@ -298,7 +299,7 @@ export default async function PLPage(container) {
     const catTotal = Object.values(byCat).reduce((a, v) => a + v, 0)
     opexCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([label, amt]) => ({ label, amt, pct: catTotal ? Math.round(amt / catTotal * 100) : 0 }))
     let opexChanged = false
-    for (const e of otherIncome(manual, consign)) { const r = plData.find(x => x.month === e.month); if (r) { r.other = (r.other || 0) + e.amt; opexChanged = true } }
+    for (const e of otherIncome(manual, consign, used)) { const r = plData.find(x => x.month === e.month); if (r) { r.other = (r.other || 0) + e.amt; opexChanged = true } }
     plData = plData.map(r => {
       if (opexByMonth[r.month] > 0) { opexChanged = true; return { ...r, opex: opexByMonth[r.month], opexActual: true } }
       return r

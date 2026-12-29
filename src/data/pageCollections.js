@@ -137,6 +137,7 @@ export const PAGE_COLLECTIONS = {
   "service_appointments",
   "stock",
   "test_drives",
+  "used_cars",
   "users",
   "vehicle_orders",
   "vehicles"
@@ -342,7 +343,8 @@ export const PAGE_COLLECTIONS = {
   "job_cards",
   "partner_commissions",
   "payroll_records",
-  "petty_cash"
+  "petty_cash",
+  "used_cars"
  ],
  "/finance/payroll": [
   "bonus_pool_staff",
@@ -443,7 +445,8 @@ export const PAGE_COLLECTIONS = {
   "purchase_orders",
   "settings",
   "staff",
-  "trade_ins"
+  "trade_ins",
+  "used_cars"
  ],
  "/finance/invoice": [
   "bookings",
@@ -587,7 +590,8 @@ export const PAGE_COLLECTIONS = {
   "partner_commissions",
   "payroll_records",
   "petty_cash",
-  "staff"
+  "staff",
+  "used_cars"
  ],
  "/marketing/events": [
   "bookings",

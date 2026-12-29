@@ -7,7 +7,8 @@ import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { openRecord } from '../../utils/recordForm.js'
+import { usedProfit, usedDays, usedSummary, fixCost } from '../../utils/usedCost.js'
+import { openRecord, setTo } from '../../utils/recordForm.js'
 import { tradeTodo, TRADE_STEPS } from '../../utils/tradeClear.js'
 import { readDoc, createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
@@ -26,9 +27,24 @@ const FORM = {
   icon: '🚗', col: 'used_cars', nameOf: c => `${carOf(c)} ${c.plate || ''}`,
   fields: [
     { key: 'plate', label: 'ทะเบียน', required: true }, { key: 'brand', label: 'ยี่ห้อ', required: true }, { key: 'model', label: 'รุ่น', required: true }, { key: 'year', label: 'ปี', type: 'number' }, { key: 'km', label: 'เลขไมล์ (กม.)', type: 'number' }, { key: 'date', label: 'วันที่รับเข้า', type: 'date' },
-    { key: 'appraisal', label: 'ราคารับซื้อ (บาท)', type: 'number', required: true }, { key: 'asking', label: 'ราคาตั้งขาย (บาท)', type: 'number', required: true }, { key: 'note', label: 'หมายเหตุ', type: 'textarea' },
+    { key: 'appraisal', cls: 'cost-only', label: 'ราคารับซื้อ (บาท)', type: 'number', required: true }, { key: 'asking', label: 'ราคาตั้งขาย (บาท)', type: 'number', required: true }, { key: 'note', label: 'หมายเหตุ', type: 'textarea' },
   ],
   keep: c => c.tradeInId ? 'รถคันนี้มาจากรายการเทิร์น ลบที่หน้ารถเทิร์นก่อน' : c.status === 'reserved' ? 'มีคนจองอยู่ ยกเลิกจองก่อนจึงลบได้' : '',
+}
+
+// (v1.0.3357) ค่าซ่อม ทำสี ยาง ล้าง เอกสาร ก่อนขาย นับเป็นทุนของคันนั้น
+const FIX_FORM = {
+  icon: '🔧', editText: 'ค่าปรับสภาพ', col: 'used_cars', step: true, nameOf: c => carOf(c),
+  detail: c => `<div style="font-size:0.82rem;margin-bottom:12px"><b>${escHtml(carOf(c))}</b>${(c.fixes || []).map(x => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border)"><span>${escHtml(x.what)}${x.shop ? ` · ${escHtml(x.shop)}` : ''}<br><small style="color:var(--text-muted)">${formatDate(x.date)}${x.booked === 'yes' ? ' · ลงรายจ่ายแล้ว' : ''}</small></span><b>${formatCurrency(x.cost)}</b></div>`).join('') || '<div style="color:var(--text-muted)">ยังไม่มีรายการ</div>'}${c.fixes?.length ? `<div style="text-align:right;padding-top:6px"><b>รวม ${formatCurrency(fixCost(c))}</b></div>` : ''}</div>`,
+  fields: [
+    { key: 'what', label: 'ทำอะไร', required: true, suggest: ['ซ่อมเครื่องและช่วงล่าง', 'ทำสี', 'เปลี่ยนยาง', 'เปลี่ยนแบตเตอรี่', 'ขัดเคลือบและล้าง', 'ค่าโอนและเอกสาร'] }, { key: 'cost', label: 'ค่าใช้จ่าย (บาท)', type: 'number', required: true },
+    { key: 'date', label: 'วันที่', type: 'date', required: true }, { key: 'shop', label: 'ร้านหรืออู่' },
+    { key: 'booked', label: 'เงินก้อนนี้ลงเป็นรายจ่ายในระบบแล้วไหม', type: 'select', required: true, wide: true, options: { no: 'ยังไม่ได้ลง', yes: 'ลงแล้ว (ใบเบิก เงินสดย่อย หรือขออนุมัติจ่าย)' } },
+  ],
+  formValue: () => ({ date: todayBangkok(), booked: 'no' }),
+  check: row => row.date > todayBangkok() ? 'วันที่ต้องไม่เกินวันนี้' : '',
+  toSave: (row, c) => ({ fixes: [...(c.fixes || []), row] }),
+  actions: (c, reload) => c.fixes?.length ? [setTo('used_cars', c, '↩️ เอารายการล่าสุดออก', { fixes: c.fixes.slice(0, -1) }, reload)] : [],
 }
 
 export default async function UsedCarPage(container) {
@@ -49,9 +65,10 @@ export default async function UsedCarPage(container) {
 
   function carRow(c) {
     const cfg        = STATUS_CFG[c.status] || UNKNOWN_STATUS
-    const margin     = c.status==='sold' ? c.sold - c.appraisal : c.asking - c.appraisal
-    const marginCol  = margin >= 0 ? 'var(--success)' : 'var(--danger)'
-    const marginStr  = (margin >= 0 ? '+' : '') + margin.toLocaleString() + ' บ.'
+    const margin     = usedProfit(c), days = usedDays(c, todayBangkok()), fix = fixCost(c)
+    const marginCol  = margin == null ? 'var(--text-muted)' : margin >= 0 ? 'var(--success)' : 'var(--danger)'
+    const marginStr  = margin == null ? (Number(c.appraisal) > 0 ? 'รอตั้งราคา' : 'รอใส่ราคารับซื้อ') : (margin >= 0 ? '+' : '') + margin.toLocaleString() + ' บ.'
+    const fixBtn     = '<button class="btn btn-xs btn-secondary fix-btn cost-only" data-id="' + escHtml(c.id) + '" style="font-size:0.68rem">🔧 ค่าปรับสภาพ</button>'
     const buyerLine  = c.buyer ? ' · ผู้ซื้อ: ' + escHtml(c.buyer) : ''
     const sellBtn    = (c.status==='for_sale' || c.status==='reserved') ? '<button class="btn btn-xs btn-primary sell-btn" data-id="' + escHtml(c.id) + '" style="font-size:0.68rem">💵 บันทึกขาย</button>' : ''
     const approveBtn = c.status==='inspection' ? '<button class="btn btn-xs btn-primary approve-btn" data-id="' + escHtml(c.id) + '" style="font-size:0.68rem">✅ อนุมัติ</button>' : ''
@@ -71,15 +88,17 @@ export default async function UsedCarPage(container) {
           </div>
           <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">
             ทะเบียน ${escHtml(c.plate)} · ${(Number(c.km) || 0).toLocaleString()} กม. · รับเข้า ${formatDate(c.date)}${buyerLine}
+            ${days ? `<div style="color:var(--${days.late ? 'danger' : 'text-muted'})">⏱ ${days.text}</div>` : ''}
           </div>
-          <div style="display:flex;gap:16px;font-size:0.74rem">
-            <span>💰 ประเมิน ฿${(Number(c.appraisal) || 0).toLocaleString()}</span>
-            <span>🏷️ ตั้งขาย ฿${(Number(c.asking) || 0).toLocaleString()}</span>
+          <div style="display:flex;gap:4px 16px;flex-wrap:wrap;font-size:0.74rem">
+            <span class="cost-only">💰 รับซื้อ ฿${(Number(c.appraisal) || 0).toLocaleString()}</span>
+            ${fix ? `<span class="cost-only">🔧 ปรับสภาพ ฿${fix.toLocaleString()}</span>` : ''}
+            <span>${c.status === 'sold' ? '🏁 ขายได้' : '🏷️ ตั้งขาย'} ฿${(Number(c.status === 'sold' ? c.sold : c.asking) || 0).toLocaleString()}</span>
             <span class="cost-only" style="color:${marginCol};font-weight:700">กำไร ${marginStr}</span>
           </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
-          ${sellBtn}${approveBtn}${reserveBtn}${cancelResBtn}${editBtn}
+          ${sellBtn}${approveBtn}${reserveBtn}${cancelResBtn}${fixBtn}${editBtn}
         </div>
       </div>
     </div>`
@@ -96,7 +115,7 @@ export default async function UsedCarPage(container) {
     const forSale    = usedCars.filter(c=>c.status==='for_sale').length
     const inspection = usedCars.filter(c=>c.status==='inspection').length
     const soldCount  = usedCars.filter(c=>c.status==='sold').length
-    const totalMargin= usedCars.filter(c=>c.status==='sold').reduce((s,c)=>s+(c.sold-c.appraisal),0)
+    const sum = usedSummary(usedCars), totalMargin = sum.profit
 
     const statusBtns = ['all','for_sale','inspection','reserved','sold'].map(s=>{
       const label = s==='all' ? 'ทั้งหมด' : STATUS_CFG[s].icon + ' ' + STATUS_CFG[s].label
@@ -124,7 +143,9 @@ export default async function UsedCarPage(container) {
           ${!seesCost() ? '' : sc('💰 กำไรรวม', '฿'+totalMargin.toLocaleString(), totalMargin>=0?'var(--success)':'var(--danger)')}
         </div>
 
-        <div style="display:flex;gap:6px;margin-bottom:14px">${statusBtns}</div>
+        ${sum.prep != null || (sum.blind && seesCost()) ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px">${[sum.prep != null && `⏱ รับรถจนพร้อมขายเฉลี่ย ${sum.prep} วัน`, sum.blind && seesCost() && `⚠️ ขายแล้ว ${sum.blind} คันยังไม่ใส่ราคารับซื้อหรือราคาขาย จึงยังไม่นับในกำไร`].filter(Boolean).join('<br>')}</div>` : ''}
+
+        <div style="display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap">${statusBtns}</div>
 
         <div style="display:flex;flex-direction:column;gap:8px">
           ${rows.map(c=>carRow(c)).join('')}
@@ -140,8 +161,9 @@ export default async function UsedCarPage(container) {
     container.querySelectorAll('.approve-btn').forEach(b=>b.addEventListener('click', async ()=>{
       const c=usedCars.find(x=>x.id===b.dataset.id)
       if (!c) return
+      if (!(Number(c.asking) > 0)) { showToast('❗ ใส่ราคาตั้งขายก่อน', 'warning'); return openRecord(FORM, c, { reload: loadData }) }
       try {
-        await updateDocData('used_cars', c.id, { status:'for_sale' })
+        await updateDocData('used_cars', c.id, { status:'for_sale', readyDate: todayBangkok() })
         showToast('✅ อนุมัติ '+c.brand+' '+c.model+' ตั้งขายแล้ว','success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -159,6 +181,7 @@ export default async function UsedCarPage(container) {
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
+    container.querySelectorAll('.fix-btn').forEach(b=>b.addEventListener('click',()=>{ const c=usedCars.find(x=>x.id===b.dataset.id); if (c) openRecord(FIX_FORM, c, { reload: loadData }) }))
     container.querySelectorAll('.edit-btn').forEach(b=>b.addEventListener('click',()=>{
       const c=usedCars.find(x=>x.id===b.dataset.id)
       if(c) openRecord(FORM, c, { reload: loadData })

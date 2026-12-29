@@ -39,7 +39,7 @@ export default async function MonthlyClosePage(container) {
 
   async function load() {
     const f = companyScopeFilters(), get = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
-    const [cr, d, i, c, e, rf, po, wc, tr] = await Promise.all([listLive('bookings', f, 'createdAt', 'desc', 3000).catch(() => null), loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), get('monthly_close_items', 'createdAt', 1000), get('financial_closings', 'period', 200), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => []), get('refund_requests', 'date', 1000), get('purchase_orders', 'requestDate', 1000), listLive('warranty_claims', [], 'submitted', 'desc', 500).catch(() => null), get('trade_ins', 'date', 2000)])
+    const [cr, d, i, c, e, rf, po, wc, tr] = await Promise.all([listLive('bookings', f, 'createdAt', 'desc', 3000).catch(() => null), loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used']), get('monthly_close_items', 'createdAt', 1000), get('financial_closings', 'period', 200), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => []), get('refund_requests', 'date', 1000), get('purchase_orders', 'requestDate', 1000), listLive('warranty_claims', [], 'submitted', 'desc', 500).catch(() => null), get('trade_ins', 'date', 2000)])
     if (container.__routerGen !== myGen) return
     raw = d; cars = cr; items = i; closings = c; events = e; refunds = rf; pos = po; warranty = wc; trades = tr
     render()
