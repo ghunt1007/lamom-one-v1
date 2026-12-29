@@ -120,7 +120,7 @@ export default async function CashFlowPage(container) {
         <div style="display:flex;gap:6px;margin-bottom:10px">${Object.entries({ all: 'ทั้งหมด', income: 'เงินเข้า', expense: 'เงินออก' }).map(([k, l]) => `<button class="btn btn-sm ${type === k ? 'btn-primary' : 'btn-secondary'}" data-type="${k}">${l}</button>`).join('')}</div>
         <div class="card" style="padding:4px 14px">
           ${shown.slice(0, limit).map(r => `<div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)">
-            <div style="flex:1;min-width:0"><div style="font-size:0.86rem;overflow-wrap:anywhere">${escHtml(r.desc || LABEL[r.cat] || '')}</div>
+            <div style="flex:1;min-width:0"><div style="font-size:0.86rem;overflow-wrap:anywhere">${escHtml(r.desc || LABEL[r.cat] || '')}${r.manual && r.spread > 1 ? ` · คิดกำไรเฉลี่ย ${Number(r.spread)} เดือน` : ''}</div>
               <div style="font-size:0.72rem;color:var(--text-muted);margin-top:2px">${formatDate(r.date)} · ${LABEL[r.cat] || escHtml(r.cat || '')} · ${escHtml(r.from)}${doubles.has(r.id) ? ' <span class="badge badge-warning" style="font-size:0.65rem">อาจซ้ำ</span>' : ''}</div></div>
             <b style="white-space:nowrap;color:var(--${r.type === 'income' ? 'success' : 'danger'})">${r.type === 'income' ? '+' : '−'}${formatCurrency(r.amount)}</b>
             ${r.manual && canManage ? `<button class="btn btn-xs btn-secondary" data-edit="${escHtml(r.id)}" aria-label="แก้ไข">✏️</button>` : ''}</div>`).join('') || '<div class="empty-state" style="padding:28px"><div class="empty-icon">💸</div><div class="empty-title">ช่วงนี้ยังไม่มีรายการ</div></div>'}

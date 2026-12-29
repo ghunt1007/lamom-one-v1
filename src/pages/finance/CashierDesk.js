@@ -4,6 +4,7 @@
  * (v1.0.3285) รับเงินที่เดียว: บิล ใบแจ้งหนี้ ลูกหนี้ งานซ่อมที่เพิ่งเสร็จ · จ่ายบางส่วนได้ ยอดที่เหลือยังตามเก็บ · QR พร้อมเพย์จริง
  * รวมหน้า "รับชำระออนไลน์" และ "ออกใบเสร็จอัตโนมัติ" เดิมไว้ที่นี่ (รายการเก่ายังเห็นและทำต่อได้)
  */
+import { CASH_NOTE, cashReportEvent, mustReport } from '../../utils/bigCash.js'
 import { toMoney } from '../../utils/money.js'
 import { formatCurrency, formatDate, formatDateTime, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -160,6 +161,8 @@ export default async function CashierDeskPage(container) {
         let stuck = false
         if (r) for (const w of payWrites(r, amount, today, myName())) await (w.remove ? softDelete(w.col, w.id) : w.set ? setDocData(w.col, w.id, w.patch) : updateDocData(w.col, w.id, w.patch)).catch(() => { stuck = true })
         showToast(`✅ รับ ${formatCurrency(amount)} แล้ว${r && amount < r.amount ? ` เหลืออีก ${formatCurrency(r.amount - amount)}` : ''}`, 'success')
+        // (v1.0.3393) เงินสดก้อนใหญ่ลงปฏิทินให้เลย บัญชีจะได้ไม่ลืมรายงาน
+        if (mustReport(method, amount)) await createDoc('compliance_events', cashReportEvent(pay, today)).then(() => showToast('📅 ลงกำหนดรายงาน ปปง. ในปฏิทินให้แล้ว', 'info', 8000), () => showToast('⚠️ เงินสดเกิน 2 ล้านบาท แจ้งบัญชีให้รายงาน ปปง.', 'warning', 10000))
         if (stuck) showToast('⚠️ เงินบันทึกแล้ว แต่ปิดยอดค้างไม่ได้ อย่าเก็บซ้ำ แจ้งผู้จัดการ', 'warning', 8000)
         day = today; await load(); setTimeout(() => receipt({ ...pay, id: typeof id === 'string' ? id : id?.id || '' }), 80)
       },
@@ -175,7 +178,7 @@ export default async function CashierDeskPage(container) {
       el('py-qr').innerHTML = method !== 'transfer' ? '' : (code ? `<div style="background:#fff;padding:10px;border-radius:12px;display:inline-block;line-height:0">${qrSvg(code, { size: 200 })}</div><div style="font-size:0.8rem;margin-top:6px">พร้อมเพย์ ${escHtml(ppId)} · ${formatCurrency(amt)}</div>` : '')
         + (co.bankAccount ? `<div style="font-size:0.8rem;margin-top:6px">${escHtml(co.bankName)} <b>${escHtml(co.bankAccount)}</b><br>${escHtml(co.bankAccountName)}</div>` : '')
         + (!ppId ? '<div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px">อยากให้ขึ้น QR ใส่ยอดให้เลย เจ้าของใส่พร้อมเพย์ที่ <a href="/settings/org-companies">บริษัทในเครือ</a></div>' : '')
-      el('py-note').textContent = method === 'cash' && got >= amt && got > 0 && amt > 0 ? `เงินทอน ${formatCurrency(got - amt)}` : r && amt > 0 && amt < r.amount ? `จะเหลือค้างอีก ${formatCurrency(r.amount - amt)}` : ''
+      el('py-note').textContent = mustReport(method, amt) ? CASH_NOTE + (got >= amt && got > amt ? ` · เงินทอน ${formatCurrency(got - amt)}` : '') : method === 'cash' && got >= amt && got > 0 && amt > 0 ? `เงินทอน ${formatCurrency(got - amt)}` : r && amt > 0 && amt < r.amount ? `จะเหลือค้างอีก ${formatCurrency(r.amount - amt)}` : ''
     }
     btns.forEach(b => b.addEventListener('click', () => { method = b.dataset.m; paint() }))
     ;['py-amount', 'py-got'].forEach(i => el(i).addEventListener('input', paint)); paint()

@@ -19,6 +19,14 @@ const lastDay = ym => new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).to
 // (v1.0.3301) approvals = หน้าอนุมัติค่าใช้จ่าย (เดิมอนุมัติแล้วไม่เคยขึ้นเป็นค่าใช้จ่ายที่ไหนเลย) · manual = รายจ่ายที่กรอกเองในหน้ากระแสเงินสด
 const APPROVAL_CAT = { travel: 'transport', meal: 'meals' }
 const MANUAL_CAT = { rent: 'rent', marketing: 'marketing', utilities: 'utility', other_exp: 'other' }
+export const SPREAD_CATS = ['rent', 'marketing', 'other_exp']
+/** [[เดือน, บาท]] รวมเท่ายอดจ่ายถึงสตางค์ · จ่ายเดือนเดียว = null */
+export function spreadOf(m) {
+  const k = Math.floor(Number(m?.spread) || 1), d = String(m?.date || '')
+  if (k < 2 || k > 60 || m.poId || m.type !== 'expense' || !SPREAD_CATS.includes(m.cat) || !/^\d{4}-\d{2}/.test(d)) return null
+  const all = Math.round((Number(m.amount) || 0) * 100), each = Math.floor(all / k), y = +d.slice(0, 4), mo = +d.slice(5, 7) - 1
+  return Array.from({ length: k }, (_, i) => [new Date(Date.UTC(y, mo + i, 1)).toISOString().slice(0, 7), (i === k - 1 ? all - each * (k - 1) : each) / 100])
+}
 export function opexEntries(claims = [], petty = [], partners = [], bills = [], approvals = [], manual = []) {
   const out = []
   const add = (d, cat, amt, who) => { const s = typeof d === 'string' && !d.includes('T') ? d.slice(0, 10) : ymdBangkok(d), month = s.slice(0, 7); if (month) out.push({ month, date: s.length === 10 ? s : lastDay(month), cat, label: OPEX_LABELS[cat] || OPEX_LABELS.other, amt: Number(amt) || 0, who: String(who || '').trim() }) }
@@ -30,7 +38,8 @@ export function opexEntries(claims = [], petty = [], partners = [], bills = [], 
   approvals.filter(a => a && !a.deleted && (a.status === 'approved' || a.status === 'paid')).forEach(a => add(a.submitDate || a.createdAt, APPROVAL_CAT[a.cat] || a.cat, a.amount, a.submittedBy))
   // เดือนที่มีบิลค่าน้ำค่าไฟในระบบแล้ว ไม่นับที่กรอกเองซ้ำ
   const billed = new Set(out.filter(e => e.cat === 'utility').map(e => e.month))
-  manual.filter(m => m && !m.deleted && m.type === 'expense' && MANUAL_CAT[m.cat] && !(m.cat === 'utilities' && billed.has(String(m.date || '').slice(0, 7)))).forEach(m => add(m.date, MANUAL_CAT[m.cat], m.amount))
+  // (v1.0.3393) จ่ายครั้งเดียวใช้หลายเดือน (ประกันทั้งปี ค่าเช่าล่วงหน้า) เฉลี่ยลงกำไรทีละเดือน เงินสดยังออกครั้งเดียว
+  manual.filter(m => m && !m.deleted && m.type === 'expense' && MANUAL_CAT[m.cat] && !(m.cat === 'utilities' && billed.has(String(m.date || '').slice(0, 7)))).forEach(m => { const parts = spreadOf(m); if (parts) parts.forEach(([ym, v], i) => add(i ? ym : m.date, MANUAL_CAT[m.cat], v)); else add(m.date, MANUAL_CAT[m.cat], m.amount) })
   return out
 }
 
