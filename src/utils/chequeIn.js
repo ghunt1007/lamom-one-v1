@@ -14,3 +14,9 @@ export const chequeBad = c => !String(c.no || '').trim() ? 'ใส่เลข�
 
 /** เช็คคืน: เงินก้อนนั้นออกจากยอดที่รับ แล้วกลับมาเป็นบิลรอเก็บ → [{ col, id?, patch }] */
 export const bounceBill = (p, by, now) => ({ customer: p.customer || 'ลูกค้า', phone: p.phone || '', desc: `เช็คคืน ${p.cheque?.no || ''} ${p.desc && p.desc !== '—' ? p.desc : ''}`.replace(/\s+/g, ' ').trim(), amount: Number(p.amount) || 0, createdAt: now, createdBy: by, fromPayment: p.id, companyId: p.companyId || null })
+
+/** บรรทัดเช้าของเจ้าของและการเงิน: เช็คที่ถึงวันนำเข้าแล้ว */
+export function chequeMorningLine(payments, today) {
+  const l = chequesWaiting(payments, today).filter(c => c.ready), late = l.filter(c => c.late).length
+  return !l.length ? '' : `🧾 เช็คนำเข้าบัญชีได้แล้ว ${l.length} ใบ ฿${Math.round(l.reduce((a, c) => a + (Number(c.p.amount) || 0), 0)).toLocaleString('en-US')}${late ? ` เลยมาเกิน 3 วัน ${late} ใบ` : ''} กดที่จุดรับเงินเมื่อเงินเข้า`
+}

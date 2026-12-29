@@ -63,6 +63,7 @@ import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { referralOwed, referralUrl, newReferralCode } from '../src/utils/publicLinks.js'
 import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { taxDueLine } from '../src/utils/taxDeadlines.js'
+import { chequeMorningLine } from '../src/utils/chequeIn.js'
 import { claimMorningLine } from '../src/utils/claimBook.js'
 import { ssoRegList, ssoDueLine } from '../src/utils/ssoReg.js'
 import { probationList, probationLine } from '../src/utils/probation.js'
@@ -4192,6 +4193,8 @@ async function buildMorningData(env, accessToken) {
   const [debtA, debtB] = await Promise.all(['debts', 'debt_settlements'].map(c => runQuery(env, accessToken, c, null, null, 3000, DEBT_FIELDS).catch(() => [])))
   let debtLine = ''
   try { debtLine = debtMorningLine([...(debtA || []), ...(debtB || [])], today) } catch {}
+  // (v1.0.3405) เช็คที่รับไว้และถึงวันนำเข้าแล้ว
+  try { const cq = chequeMorningLine(await runQuery(env, accessToken, 'cashier_payments', null, null, 1000, ['method', 'amount', 'cheque', 'deleted'], ['method', 'cheque']), today); if (cq) debtLine = debtLine ? debtLine + '\n' + cq : cq } catch {}
   // (v1.0.3334) บิลผู้ขายที่เลยกำหนดหรือครบใน 3 วัน
   let billLine = ''
   try {
