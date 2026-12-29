@@ -9,6 +9,9 @@ import { carCash, cancelledCash } from './carCash.js'
 import { commIncome, brandCash } from './partnerIncome.js'
 import { plateCash, refundCash } from './customerBack.js'
 import { assetCosts, assetGains } from './bookValue.js'
+import { gotOn } from './chequeIn.js'
+
+const day10 = v => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : ymdBangkok(v))
 import { taxCash } from './taxPaid.js'
 import { usedCash } from './usedCost.js'
 import { closedIn, serviceRevenue, serviceSplit } from './serviceRev.js'
@@ -41,7 +44,7 @@ export function moneyRows({ sales = [], payments = [], claims = [], petty = [], 
     else add('CF-C-' + s.id, day, 'expense', 'cogs', `ต้นทุน ${car} (ยังไม่กรอก ใส่เท่าราคาขายไว้ก่อน)`, s.salePrice, 'ใบจอง', { est: true })
   }
   for (const c of cancelledCash(cancelled)) add('CF-' + c.id, c.date, c.type, c.type === 'income' ? 'vehicle_sale' : 'other_exp', `${c.what} ${carOf(c.b)} — ${c.b.custName || ''} (ถอนจอง)`, c.amt, 'ใบจอง')
-  for (const p of payments) if (!p.deleted && !isCarMoney(p)) add('CF-P-' + p.id, ymdBangkok(p.time), 'income', deskCat(p), [p.desc !== '—' && p.desc, p.customer].filter(Boolean).join(' — ') || 'รับเงิน', p.amount, 'จุดรับเงิน')
+  for (const p of payments) if (!p.deleted && !isCarMoney(p) && gotOn(p)) add('CF-P-' + p.id, day10(gotOn(p)), 'income', deskCat(p), [p.desc !== '—' && p.desc, p.customer].filter(Boolean).join(' — ') || 'รับเงิน', p.amount, 'จุดรับเงิน')
   for (const e of consignIncome(consign)) add('CF-K-' + e.id, e.date, 'income', 'other_income', e.desc, e.amt, 'รถฝากขาย')
   for (const e of usedCash(used)) add('CF-U-' + e.id, e.date, e.type, e.cat, e.desc, e.amt, 'รถมือสอง', e.est ? { est: true } : {})
   for (const e of commIncome(sales, policies)) add('CF-M-' + e.id, e.date, 'income', 'other_income', e.desc + (e.tax ? ' หลังหักภาษี' : ''), e.net, 'ค่าคอมที่รับแล้ว')

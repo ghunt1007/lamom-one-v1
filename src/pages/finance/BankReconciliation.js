@@ -46,7 +46,7 @@ async function loadBooks() {
   const cut = creditPlan(pos).of // (v1.0.3392) ยอดที่โอนจริงหลังหักใบลดหนี้
   return { missing, manual: more.manual, pos, books: [
     ...bankBooks({ ...more, bookings }, todayBangkok()),
-    ...pays.filter(p => p.method === 'transfer').map(p => ({ id: p.id, kind: 'pay', amount: Number(p.amount) || 0, date: ymdBangkok(p.time), name: p.customer, no: p.ref === 'MISC' ? '' : p.ref, desc: [p.customer, p.desc !== '—' && p.desc].filter(Boolean).join(' · ') || 'รับโอน' })),
+    ...pays.filter(p => p.method === 'transfer' || (p.method === 'cheque' && p.cheque)).map(p => ({ id: p.id, kind: 'pay', cheque: p.cheque && !p.cheque.clearedAt ? p.cheque : null, amount: Number(p.amount) || 0, date: p.cheque ? p.cheque.clearedAt || p.cheque.date : ymdBangkok(p.time), name: p.customer, no: p.ref === 'MISC' ? '' : p.ref, desc: [p.customer, p.desc !== '—' && p.desc].filter(Boolean).join(' · ') || 'รับโอน' })),
     ...drops.map(d => ({ id: d.id, kind: 'drop', amount: Number(d.amount) || 0, date: d.date, name: '', desc: `นำเงินสดฝาก โดย ${d.by || '-'}` })),
     ...invoices.filter(isOpenInvoice).map(i => ({ id: i.id, kind: 'invoice', amount: invoiceLeft(i), date: String(i.date || '').slice(0, 10), name: i.custName, no: i.no, desc: [i.no, i.custName].filter(Boolean).join(' · ') || 'ใบแจ้งหนี้' })),
     ...claims.filter(c => c.status === 'paid').map(c => ({ id: c.id, kind: 'claim', amount: -(Number(c.amount) || 0), date: String(c.paidDate || c.date || '').slice(0, 10), name: c.staffName, desc: [c.staffName, c.desc].filter(Boolean).join(' · ') || 'ใบเบิก' })),
@@ -87,6 +87,7 @@ export default async function BankReconciliationPage(container) {
   const labelOf = t => t.matched === OTHER ? 'รายการอื่น' : t.matchedLabel || (b => b ? `${KIND[b.kind]} ${b.desc}` : t.matched)(books.find(b => b.id === t.matched))
   // ลงที่ใบต้นทางก่อน ถ้าลงไม่ได้จะไม่จับคู่ จะได้กดใหม่ได้ · ยอดไม่เท่ากันจับคู่อย่างเดียว ไม่ลงว่าจ่ายแล้ว
   const save = async (t, b) => {
+    if (b?.kind === 'pay' && b.cheque) { await updateDocData('cashier_payments', b.id, { cheque: { ...b.cheque, clearedAt: t.date } }); b.cheque = null } // (v1.0.3401) เช็คเข้าบัญชีแล้ว
     if (b?.kind === 'finwait') await updateDocData('bookings', b.bookingId, { ...finArrived(t), __fromSheet: true })
     const date = String(t.date).slice(0, 10), same = b && Math.abs(t.amount - b.amount) < 0.01, by = { matchedBy: myName(), matchedAt: new Date().toISOString() }
     if (b?.kind === 'other') {
@@ -123,7 +124,7 @@ export default async function BankReconciliationPage(container) {
     const open = txns.filter(t => !t.matched), used = new Set(txns.map(t => t.matched)), days = txns.map(t => String(t.date).slice(0, 10)).sort()
     // บอกว่าเงินหายได้เฉพาะช่วงวันที่มี Statement แล้วเท่านั้น
     const maybe = new Set([...plan.sure.map(s => s.b), ...plan.unsure.flatMap(u => u.options.map(o => o.b))])
-    const lost = books.filter(b => ['pay', 'fin', 'dep'].includes(b.kind) && !used.has(b.id) && days.length && b.date >= days[0] && b.date < days.at(-1) && !maybe.has(b))
+    const lost = books.filter(b => ['pay', 'fin', 'dep'].includes(b.kind) && !b.cheque && !used.has(b.id) && days.length && b.date >= days[0] && b.date < days.at(-1) && !maybe.has(b))
     const invoices = books.filter(b => b.kind === 'invoice' && !used.has(b.id))
     const list = show === 'open' ? open : show === 'done' ? txns.filter(t => t.matched) : txns
     const chip = (k, t) => `<button class="btn btn-sm ${show === k ? 'btn-primary' : 'btn-secondary'}" data-show="${k}" aria-pressed="${show === k}">${t}</button>`
