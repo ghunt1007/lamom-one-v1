@@ -2,6 +2,9 @@
  * Purchase Order — ใบสั่งซื้อ
  * Route: /finance/po
  */
+import { vendorLetters } from '../../utils/balanceLetters.js'
+import { printLetters } from '../../utils/balancePrint.js'
+import { loadPurchases } from '../../utils/billLoad.js'
 import { okToDecide } from '../../utils/ownRequest.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -91,6 +94,7 @@ export default async function PurchaseOrderPage(container) {
             <div class="page-subtitle">ขอซื้อ อนุมัติ รับของ ลงบิล และจ่ายผู้ขาย</div>
           </div>
           <div class="page-actions">
+            ${pay.rows.length ? '<button class="btn btn-secondary" id="po-letters">🖨 หนังสือยืนยันยอด</button>' : ''}
             <button class="btn btn-primary" id="add-po-btn">+ ขอซื้อ</button>
           </div>
         </div>
@@ -153,6 +157,7 @@ export default async function PurchaseOrderPage(container) {
     `
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
+    document.getElementById('po-letters')?.addEventListener('click', async () => printLetters(vendorLetters(payables(await loadPurchases().catch(() => orders), todayBangkok()).rows), 'weOwe'))
     document.getElementById('add-po-btn')?.addEventListener('click', () => openAddForm())
     bindEdit(container, PO_FORM, orders, loadData)
     const on = (cls, run) => container.querySelectorAll(cls).forEach(b => b.addEventListener('click', () => { const o = orders.find(x => x.id === b.dataset.id); if (o) run(o) }))

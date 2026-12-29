@@ -931,6 +931,7 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/finance/po": [
+  "parts_orders",
   "purchase_orders",
   "staff",
   "supplier_pos",
