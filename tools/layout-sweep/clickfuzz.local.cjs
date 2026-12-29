@@ -8,7 +8,7 @@ const routes = [...new Set([...src.matchAll(/^  '(\/[^']*)'/gm)].map(m => m[1]))
   const N = 4, chunks = Array.from({ length: N }, (_, i) => routes.filter((_, j) => j % N === i))
   await Promise.all(chunks.map(async list => {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } })
-    await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-22-docs') } catch {}; window.open = () => null; window.print = () => {} })
+    await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-29-onestop') } catch {}; window.open = () => null; window.print = () => {} })
     const p = await ctx.newPage(); const errs = []
     p.on('pageerror', e => errs.push(e.message.slice(0, 200)))
     p.on('dialog', d => d.dismiss().catch(() => {}))

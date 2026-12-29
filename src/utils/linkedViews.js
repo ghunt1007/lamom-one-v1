@@ -8,7 +8,7 @@ export const LINKED_VIEWS = [
   [{ path: '/finance/payroll', label: '💳 เงินเดือน' }, { path: '/finance/payroll-detail', label: '🧾 สลิปรายคน' }],
   [{ path: '/finance/commission', label: '🏆 ค่าคอม' }, { path: '/finance/commission-rules', label: '⚙️ กฎค่าคอม' }],
   // (2026-11-02) หน้า AI 7 หน้า รวมเป็นเมนูเดียว "ถาม LAMI" — สลับมุมมองด้วยแท็บ
-  [{ path: '/ai/ask', label: '💬 ถาม LAMI' }, { path: '/ai/lami', label: '🧠 สมอง LAMI' }, { path: '/ai/insights', label: '🔮 ข้อสังเกต' },
+  [{ path: '/ai/ask', label: '💬 ถาม LAMI' }, { path: '/ai/insights', label: '🔮 ข้อสังเกต' },
     { path: '/ai/sales-coach', label: '🎯 โค้ชการขาย' }, { path: '/ai/lead-scoring', label: '📈 คะแนน Lead' },
     { path: '/ai/upsell', label: '➕ ขายเพิ่ม' }],
   // (2026-11-02) หมวดวิเคราะห์ข้อมูล 25 เมนู → 7 เมนู (เรื่องเดียวกันอยู่หน้าเดียว สลับด้วยแท็บ)

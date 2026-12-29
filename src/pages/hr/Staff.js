@@ -983,7 +983,6 @@ export default async function StaffPage(container) {
       ...(canViewPII ? { เลขบัตรประชาชน:s.nationalId||'', วันเกิด:s.birthDate||'', ที่อยู่:s.address||'', ผู้ติดต่อฉุกเฉิน:s.emergencyContactName||'', เบอร์ฉุกเฉิน:s.emergencyContactPhone||'', ธนาคาร:s.bankName||'', เลขบัญชี:s.bankAccount||'' } : {}),
       สถานะ:STATUS_EMP[s.status]||s.status,
     })), `staff-${todayBangkok()}.xlsx`, 'พนักงาน')
-    showToast('Export แล้ว', 'success')
   })
 
   if (container.__routerGen === myGen) await loadData()

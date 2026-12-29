@@ -238,7 +238,7 @@ export default async function LoanCalculatorPage(container) {
       const summary = `ค่างวดโดยประมาณ ${model}\nราคา ${formatCurrency(price)} · ดาวน์ ${downPct}% (${formatCurrency(price * downPct / 100)})\nผ่อน ${term} งวด ประมาณ ฿${pay.toLocaleString()}/เดือน (ดอกเบี้ย ${rate}% ต่อปี)\n*ตัวเลขเบื้องต้น อัตราจริงขึ้นกับการอนุมัติของไฟแนนซ์`
       // (v1.0.1378) ใส่เบอร์ลูกค้าที่ผูก LINE แล้ว = ส่งเข้า LINE ให้เลย · ไม่ใส่/ยังไม่ผูก = คัดลอกไปวางเอง (เหมือนเดิม)
       const copy = () => navigator.clipboard?.writeText(summary)
-        .then(() => showToast(`📤 Copy สรุปค่างวดแล้ว — วางใน LINE ได้เลย`, 'success'))
+        .then(() => showToast(`📋 คัดลอกค่างวดแล้ว — วางใน LINE ได้เลย`, 'success'))
         .catch(() => showToast('คัดลอกไม่สำเร็จ — จดตัวเลขจากหน้าจอแทน', 'warning'))
       openModal({
         title: '📤 ส่งสรุปค่างวดให้ลูกค้า', size: 'sm',

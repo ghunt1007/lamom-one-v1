@@ -168,7 +168,6 @@ export default async function BranchComparisonPage(container) {
         'Branch_Comparison.xlsx',
         'Branches'
       )
-      showToast('📥 Export รายงานสาขาแล้ว', 'success')
     })
   }
 

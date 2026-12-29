@@ -104,7 +104,6 @@ export default async function SuccessionPlanningPage(container) {
         }))
       })
       exportToExcel(rows, 'Succession_Plan_Report.xlsx', 'Succession')
-      showToast('📊 Export รายงาน Succession Plan แล้ว', 'success')
     })
   }
 

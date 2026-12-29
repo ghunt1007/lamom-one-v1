@@ -155,7 +155,6 @@ export default async function ConversionFunnelPage(container) {
         'Conversion_Funnel.xlsx',
         'Funnel'
       )
-      showToast('📥 Export Funnel Report แล้ว', 'success')
     })
   }
 

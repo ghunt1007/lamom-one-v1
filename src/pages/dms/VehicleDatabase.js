@@ -672,7 +672,7 @@ export default async function VehicleDatabasePage(container) {
         '📊 การเปลี่ยนแปลงที่บันทึกไว้: เพิ่ม <strong>' + adds + '</strong> คัน · ลบ/ซ่อน <strong>' + dels + '</strong> คัน · แก้ไข <strong>' + ovs + '</strong> คัน' +
       '</div>' +
       '<div style="display:flex;flex-direction:column;gap:8px">' +
-        '<button class="btn btn-primary" id="dm-export">⬇️ Export สำรองข้อมูล (.json)</button>' +
+        '<button class="btn btn-primary" id="dm-export">⬇️ สำรองข้อมูล (.json)</button>' +
         '<button class="btn btn-secondary" id="dm-import">⬆️ Import นำเข้าข้อมูล (.json)</button>' +
         '<input type="file" id="dm-file" accept="application/json,.json" style="display:none">' +
         (dels > 0 ? '<button class="btn btn-secondary" id="dm-restore">↩️ กู้คืนรถที่ลบ (' + dels + ' คัน)</button>' : '') +

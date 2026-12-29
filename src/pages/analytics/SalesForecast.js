@@ -281,7 +281,6 @@ export default async function SalesForecastPage(container) {
         ประเภท: d.isForecast ? 'คาดการณ์' : 'ยอดจริง',
         คัน: d.units, รายได้: d.revenue, Leads: d.leads
       })), `sales_forecast_${YEAR}`)
-      showToast('📥 Export แล้ว!', 'success')
     })
   }
 

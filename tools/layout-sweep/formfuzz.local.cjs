@@ -10,7 +10,7 @@ const ADD = /^\s*(?:[＋+➕]|เพิ่ม|สร้าง|บันทึก
   const N = 4, chunks = Array.from({ length: N }, (_, i) => routes.filter((_, j) => j % N === i))
   await Promise.all(chunks.map(async list => {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } })
-    await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-22-docs') } catch {}; window.open = () => null; window.print = () => {}; globalThis.__WRITES = [] })
+    await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-29-onestop') } catch {}; window.open = () => null; window.print = () => {}; globalThis.__WRITES = [] })
     const p = await ctx.newPage(); const errs = []
     p.on('pageerror', e => errs.push('PAGEERR ' + e.message.slice(0, 200)))
     p.on('console', m => { if (m.type() === 'error' && !/favicon|Failed to load resource|net::|worker|fetch/i.test(m.text())) errs.push('CONSOLE ' + m.text().slice(0, 200)) })

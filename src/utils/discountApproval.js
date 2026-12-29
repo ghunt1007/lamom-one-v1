@@ -18,7 +18,7 @@ export function discountNotice(n = {}) {
   return {
     type: 'approval', link,
     title: `💰 ขออนุมัติส่วนลด: ${what}`,
-    body: `จาก ${n.sales || 'เซลส์'} · ราคา List ${baht(n.listPrice)} → เสนอ ${baht(n.offerPrice)}${n.reason ? `\n📝 เหตุผล: ${n.reason}` : ''}`,
+    body: `จาก ${n.sales || 'เซลส์'} · ราคาป้าย ${baht(n.listPrice)} → เสนอ ${baht(n.offerPrice)}${n.reason ? `\n📝 เหตุผล: ${n.reason}` : ''}`,
     roles: ['manager'], names: [], uids: [],
   }
 }
@@ -83,7 +83,7 @@ export function parseDiscRequest(t = '') {
   if (!(amount > 0)) return null
   return { customer: m[1], modelText: String(m[2] || '').trim(), amount }
 }
-// สร้างเอกสารคำขอเหมือนหน้า ต่อราคา ในแอป (ราคา List จากแคตตาล็อก) · null = ใช้ไม่ได้ (ส่วนลดเกิน 30% ของราคา)
+// สร้างเอกสารคำขอเหมือนหน้า ต่อราคา ในแอป (ราคาป้าย จากแคตตาล็อก) · null = ใช้ไม่ได้ (ส่วนลดเกิน 30% ของราคา)
 export function discRequestRecord({ customer, model, listPrice, amount, sales, today, reason = '' }) {
   const list = Number(listPrice) || 0
   if (!list || amount >= list * 0.3) return null

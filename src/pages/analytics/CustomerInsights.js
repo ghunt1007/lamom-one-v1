@@ -100,7 +100,6 @@ export default async function CustomerInsightsPage(container) {
     container.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { tab = b.dataset.tab; renderPage() }))
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel((liveTopBuyers || []).map(c => ({ ชื่อ: c.name, ประเภท: c.type, ซื้อ: c.purchases, มูลค่ารวม: c.totalSpend, Tier: c.tier })), 'customer_insights')
-      showToast('📥 ส่งออกแล้ว', 'success')
     })
   }
 

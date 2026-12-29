@@ -188,7 +188,7 @@ export default async function WarrantyManagementPage(container) {
     document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; renderPage() }))
     ;['terms-btn', 'terms-warn'].forEach(i => document.getElementById(i)?.addEventListener('click', openTerms))
     document.getElementById('add-btn')?.addEventListener('click', () => openWarrantyForm(null))
-    document.getElementById('export-btn')?.addEventListener('click', () => { exportToExcel(list.map(w => ({ ID: w.id, ลูกค้า: w.customerName, ทะเบียน: w.vehiclePlate, รุ่น: w.model, ประเภท: WARRANTY_TYPES[w.type]?.label, วันหมด: w.endDate, สถานะ: WARRANTY_STATUS[getWarrantyStatus(w)]?.label })), 'warranty_report'); showToast('📥 Export แล้ว!', 'success') })
+    document.getElementById('export-btn')?.addEventListener('click', () => { exportToExcel(list.map(w => ({ ID: w.id, ลูกค้า: w.customerName, ทะเบียน: w.vehiclePlate, รุ่น: w.model, ประเภท: WARRANTY_TYPES[w.type]?.label, วันหมด: w.endDate, สถานะ: WARRANTY_STATUS[getWarrantyStatus(w)]?.label })), 'warranty_report') })
     document.getElementById('search-w')?.addEventListener('input', e => { searchQ = e.target.value; renderPage() })
     document.getElementById('status-filter')?.addEventListener('change', e => { statusFilter = e.target.value; renderPage() })
     document.getElementById('type-filter')?.addEventListener('change', e => { typeFilter = e.target.value; renderPage() })

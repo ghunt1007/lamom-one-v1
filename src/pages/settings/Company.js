@@ -108,7 +108,7 @@ export default async function CompanyPage(container) {
           <div class="card" style="padding:18px">
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:12px">🌐 ออนไลน์ & โซเชียล</div>
             <div style="display:flex;flex-direction:column;gap:10px">
-              <div class="input-group"><label class="input-label">Website</label><input class="input" id="co-web" value="${escHtml(data.website)}"></div>
+              <div class="input-group"><label class="input-label">เว็บไซต์</label><input class="input" id="co-web" value="${escHtml(data.website)}"></div>
               <div class="input-group"><label class="input-label">LINE OA</label><input class="input" id="co-line" value="${escHtml(data.lineOA)}"></div>
               <div class="input-group"><label class="input-label">Facebook Page</label><input class="input" id="co-fb" value="${escHtml(data.facebook)}"></div>
               <div class="input-group"><label class="input-label" for="co-review">ลิงก์รีวิว Google ของโชว์รูม</label><input class="input" id="co-review" inputmode="url" placeholder="https://g.page/r/…/review" value="${escHtml(data.reviewUrl || '')}"><div style="font-size:0.7rem;color:var(--text-muted);margin-top:3px">ลูกค้าที่ให้ 4–5 ดาวในหน้าติดตามรถ จะเห็นปุ่มรีวิวนี้ต่อทันที</div></div>
@@ -199,7 +199,7 @@ export default async function CompanyPage(container) {
                 <input class="input" id="logo-color-hex" value="${__escA(data.logoColor||'#2563eb')}" style="flex:1;font-family:monospace">
               </div>
             </div>
-            <div class="input-group"><label class="input-label">ข้อความท้ายเอกสาร (Footer Note)</label><input class="input" id="doc-footer" value="${escHtml(data.footerNote||'')}"></div>
+            <div class="input-group"><label class="input-label">ข้อความท้ายเอกสาร</label><input class="input" id="doc-footer" value="${escHtml(data.footerNote||'')}"></div>
           </div>
           ${canManage ? `<button class="btn btn-primary" id="save-header-btn" style="margin-top:14px">💾 บันทึกการตั้งค่า</button>` : ''}
         </div>

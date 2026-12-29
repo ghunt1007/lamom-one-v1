@@ -87,7 +87,7 @@ export function openLamiPanel({ navigate } = {}) {
     if (!ai) q = (await import('./lamiFollow.js')).followUpAsk(q, [...history].reverse().find(h => h.role === 'user')?.text) || q
     const qRaw = q
     if (!ai) q = (await import('./queryNormalize.js')).normalizeQuery(q)
-    const msgAsk = !ai && (await import('./draftTemplates.js')).isMsgAsk(q) // (v1.0.2949) ขอข้อความส่งลูกค้า → ให้ AI เขียนเลย
+    const msgAsk = !ai && ((await import('./lamiAnswer.js')).isWriting(qRaw) || (await import('./draftTemplates.js')).isMsgAsk(q)) // (v1.0.2949) ขอข้อความส่งลูกค้า → ให้ AI เขียนเลย
     if (msgAsk) ai = true
     try {
       // (v1.0.1034) "สั่งอะไรได้บ้าง" → ตัวอย่างคำสั่งจากชื่อลูกค้าจริง
@@ -132,13 +132,8 @@ export function openLamiPanel({ navigate } = {}) {
         }
         // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → สรุปงานวันนี้จากข้อมูลจริง + ปุ่มถามต่อเฉพาะหัวข้อที่มีงาน
         {
-          const card = await import('./lamiCommandCard.js')
-          const first = await card.askedOfCustomer(q, custPromise).catch(() => false) // (v1.0.2942)
-          // (v1.0.2993) "ซื้อสดใช้เอกสารอะไร" มีข้อความพร้อมส่งอยู่แล้ว เดิมถูกอ่านเป็นข้อมูลลูกค้าแล้วไปถาม AI
-          const howto = !first && (await import('./saleHowto.js')).howtoAsk(q)
-          const tb = first ? null : await card.loadShopAsk(q, qRaw).catch(() => null) || await card.loadShopFaq(q).catch(() => null) || (howto && await card.loadOpsAnswer(q, custPromise).catch(() => null)) || await card.loadBookingOpen(q, custPromise).catch(() => null) || await card.loadShareLinkAnswer(q).catch(() => null) || await card.loadHolidayAnswer(q).catch(() => null) || await card.loadOfficeAnswer(q).catch(() => null) || await card.loadRivalAnswer(q, custPromise).catch(() => null) || await card.loadRivalPromoAnswer(q).catch(() => null) || await card.loadQuoteViewsAnswer(q).catch(() => null) || await card.loadCallStatsAnswer(q, custPromise).catch(() => null) || await card.loadTodayBrief(q, custPromise).catch(() => null) || await card.loadAheadBrief(q, custPromise).catch(() => null) || await card.loadMonthBrief(q).catch(() => null) || await card.loadIncomeBrief(q).catch(() => null) || await card.loadTeamBrief(q, custPromise).catch(() => null) || await card.loadQuoteAnswer(q).catch(() => null) || await card.loadOpsAnswer(q, custPromise).catch(() => null) || await card.loadCarPick(q).catch(() => null) || await card.loadStockAnswer(q).catch(() => null) || await card.loadFinDocsAnswer(q, custPromise).catch(() => null) || await card.loadPayAnswer(q, custPromise).catch(() => null) || await card.loadPromoAnswer(q).catch(() => null) || await card.loadModelAnswer(q).catch(() => null) // (v1.0.1051) + ยอดเดือนนี้ (v1.0.1053) + สต็อก
+          const tb = await (await import('./lamiAnswer.js')).shopAnswer(q, qRaw, custPromise)
           if (tb) {
-            if (!Array.isArray(tb.next)) tb.next = [] // (v1.0.2565) คำตอบบางแบบไม่มีปุ่มถามต่อ (วันหยุด/คู่แข่ง/ใครเปิดใบเสนอ) — เดิม tb.next.length พัง
             history.push({ role: 'user', text: q }, { role: 'lami', text: tb.text })
             wait.outerHTML = `<div class="lp-a">${formatAiText(tb.text)}</div>${tb.next.length || tb.go || tb.copy ? `<div class="lp-asks lp-brief lp-today">${tb.show ? '<button class="lp-ask lp-copy2 lp-show2" type="button">📺 โชว์ลูกค้า</button>' : ''}${tb.copy ? '<button class="lp-ask lp-copy2 lp-copy3" type="button">📋 คัดลอกส่งลูกค้า</button>' : ''}${tb.next.map(x => `<button class="lp-ask" type="button" data-q="${esc(x)}">${esc(x)}</button>`).join('')}${tb.go ? `<button class="lp-ask lp-go2" type="button" data-path="${esc(tb.go.path)}">${esc(tb.go.label)} →</button>` : ''}${tb.go2 ? `<button class="lp-ask lp-go2" type="button" data-path="${esc(tb.go2.path)}">${esc(tb.go2.label)} →</button>` : ''}</div>` : ''}`
             const wrap = [...body.querySelectorAll('.lp-today')].pop()

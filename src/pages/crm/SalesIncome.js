@@ -252,7 +252,7 @@ export default async function SalesIncomePage(container) {
         เดือน: month, เซลส์: r.name, เป้า: targetFor(targets, r.name) || '', ลูกค้า: b.custName, รุ่น: carOf(b), เลขจอง: b.bookingNo,
         วันส่งมอบ: b.cutDate || b.actualDeliveryDate, มาร์จิ้นคงเหลือ: b.marginLeft || 0, คอมเซลส์: b.com70 || 0, คอมไฟแนนซ์: b.comFinance || 0, รายได้รวม: b.totalIncome || 0,
       })))
-      if (!out.length) { showToast('ไม่มีข้อมูลให้ Export', 'warning'); return }
+      if (!out.length) { showToast('ยังไม่มีข้อมูลให้ส่งออก', 'warning'); return }
       exportToExcel(out, `sales-income-${month}.xlsx`, 'รายได้รายเซลส์')
     })
     container.querySelectorAll('.si-row').forEach(tr => tr.addEventListener('click', () => {

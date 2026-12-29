@@ -131,7 +131,7 @@ export default async function PromotionEnginePage(container) {
         '<div class="grid-4 mb-6">' +
           kpi('🎪 กำลังใช้', activeCount + '/' + promos.length, 'success') +
           kpi('💸 งบแถมใช้ไป', formatCurrency(totalBudgetUsed), 'warning') +
-          kpi('💰 Revenue จากโปร', formatCurrency(totalRevenue), 'primary') +
+          kpi('💰 ยอดขายจากโปร', formatCurrency(totalRevenue), 'primary') +
           kpi('📈 ROI รวม', (overallRoi ? overallRoi + 'x' : '-'), overallRoi >= 5 ? 'success' : 'accent') +
         '</div>' +
 
@@ -180,7 +180,6 @@ export default async function PromotionEnginePage(container) {
         const m = calcPromoMetrics(p)
         return { ID: p.id, แบรนด์: p.brand, โปรโมชั่น: p.title, ประเภท: PROMO_TYPES[p.type]?.label, รุ่น: p.model, วันเริ่ม: p.startDate, วันสิ้นสุด: p.endDate, สถานะ: PROMO_STATUS[p.status]?.label, ใช้สิทธิ์: p.used, จำกัด: p.limit, มูลค่าต่อคัน: p.value, งบประมาณ: p.budget, งบใช้ไป: m.budgetUsed, Revenue: m.revenueGenerated, ROI: m.roi + 'x' }
       }), 'promotions_' + addDays(0))
-      showToast('📥 Export แล้ว', 'success')
     })
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))

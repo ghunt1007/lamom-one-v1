@@ -104,7 +104,8 @@ export default async function DeepalPortalPage(container) {
       try {
         const t = await navigator.clipboard.readText()
         container.querySelector('#dp-paste').value = t
-        if (t) runSync(t)
+        if (t.trim()) runSync(t)
+        else showToast('คลิปบอร์ดว่างอยู่ กดปุ่มบนเว็บดีลเลอร์ก่อน แล้วกลับมากดวางอีกครั้ง', 'info')
       } catch { showToast('อ่านคลิปบอร์ดไม่ได้ — คลิกในช่องแล้วกด Ctrl+V แทน', 'warning') }
     })
     container.querySelector('#dp-check').addEventListener('click', () => runSync(container.querySelector('#dp-paste').value))

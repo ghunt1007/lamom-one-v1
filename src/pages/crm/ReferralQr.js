@@ -82,7 +82,7 @@ export default async function ReferralQrPage(container) {
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('👥 ผู้แนะนำ', REFERRERS.length+' คน', 'var(--primary)')}
-          ${sc('🚗 ยอดขายจาก Ref', totalSales+' คัน', 'var(--success)')}
+          ${sc('🚗 ขายได้จากการแนะนำ', totalSales+' คัน', 'var(--success)')}
           ${sc('💰 Commission รวม', formatCurrency(totalComm), 'var(--text)')}
           ${sc('⏳ ค้างจ่าย', formatCurrency(unpaid), unpaid>0?'var(--danger)':'var(--success)')}
         </div>
@@ -152,7 +152,7 @@ export default async function ReferralQrPage(container) {
       const url = sel?.qrUrl || ''
       navigator.clipboard?.writeText(url)
         .then(() => showToast(`📋 คัดลอก ${url} แล้ว`, 'success'))
-        .catch(() => showToast(`📋 Copy: ${url}`, 'success'))
+        .catch(() => showToast(`ลิงก์: ${url}`, 'success'))
     })
     document.getElementById('print-qr')?.addEventListener('click', () => {
       if (!sel) { showToast('เลือก Referrer ก่อน', 'warning'); return }
@@ -190,7 +190,7 @@ export default async function ReferralQrPage(container) {
         <div style="display:flex;justify-content:space-between;align-items:flex-start">
           <div style="flex:1">
             <div style="font-weight:700;font-size:0.86rem">${escHtml(r.name)}</div>
-            <div style="font-size:0.7rem;color:var(--text-muted)">${callLink(r.phone, '', { icon: '' })} · Code: <code style="font-size:0.7rem">${escHtml(r.code)}</code></div>
+            <div style="font-size:0.7rem;color:var(--text-muted)">${callLink(r.phone, '', { icon: '' })} · รหัส <code style="font-size:0.7rem">${escHtml(r.code)}</code></div>
           </div>
           <div style="text-align:right">
             <div style="font-size:0.8rem;font-weight:700;color:var(--primary)">${formatCurrency(r.commission)}</div>
@@ -198,7 +198,7 @@ export default async function ReferralQrPage(container) {
           </div>
         </div>
         <div style="display:flex;gap:12px;margin-top:8px;font-size:0.72rem;color:var(--text-muted)">
-          <span>🧲 ${r.leads}</span><span>🚗 ${r.sales} คัน</span><span>🎯 Conv.${conv}%</span>
+          <span>🧲 ${r.leads}</span><span>🚗 ${r.sales} คัน</span><span>🎯 ปิดได้ ${conv}%</span>
         </div>
         <div style="margin-top:8px">
           <button class="btn btn-xs btn-secondary share-btn" data-id="${r.id}" style="font-size:0.7rem">📤 ส่งลิงก์ทาง SMS</button>
@@ -224,7 +224,7 @@ export default async function ReferralQrPage(container) {
         try {
           const newId = await createDoc('referrers', { name, phone, code, qrUrl: referralUrl(code), clicks:0, leads:0, sales:0, commission:0, paid:0, createdAt: todayBangkok(), companyId: myEffectiveCompanyId() })
           selId = newId
-          showToast(`🔗 สร้างลิงก์ของ ${name} แล้ว · Code: ${code}`, 'success')
+          showToast(`🔗 สร้างลิงก์ของ ${name} แล้ว · รหัส ${code}`, 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }

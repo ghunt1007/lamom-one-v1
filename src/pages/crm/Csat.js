@@ -22,9 +22,9 @@ const MONTH_ABBR = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.'
 // (ระบบไม่มีคะแนนแยกหมวดให้คำนวณ) — ตอนนี้กราฟรายเดือนใช้ 6 เดือนล่าสุดตามเวลาไทยเสมอ ไม่มีข้อมูล = 0
 
 export function npsType(score) {
-  if (score >= 9) return { label:'Promoter', c:'var(--success)' }
-  if (score >= 7) return { label:'Passive',  c:'var(--warning)' }
-  return { label:'Detractor', c:'var(--danger)' }
+  if (score >= 9) return { label:'อยากแนะนำ', c:'var(--success)' }
+  if (score >= 7) return { label:'เฉยๆ',  c:'var(--warning)' }
+  return { label:'ไม่พอใจ', c:'var(--danger)' }
 }
 
 // (v1.0.2599) คะแนนเฉลี่ยตามพนักงานขาย — ย้ายไป utils/csatStats.js (v1.0.2600) ใช้ร่วมกับ LAMI/LINE
@@ -102,7 +102,7 @@ export default async function CsatPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">⭐ ความพึงพอใจลูกค้า (CSAT / NPS)</div>
-            <div class="page-subtitle">ความพึงพอใจลูกค้า · Net Promoter Score · ปรับปรุงบริการ</div>
+            <div class="page-subtitle">ลูกค้าพอใจแค่ไหน และอยากแนะนำเราต่อไหม</div>
           </div>
           <div class="page-actions">
             <div style="display:flex;gap:4px">
@@ -118,8 +118,8 @@ export default async function CsatPage(container) {
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('⭐ CSAT', m.csat == null ? '-' : m.csat+'%', m.csat == null ? 'var(--text-muted)' : m.csat>=90?'var(--success)':m.csat>=75?'var(--warning)':'var(--danger)')}
           ${sc('📊 NPS', m.nps ?? '-', m.nps == null ? 'var(--text-muted)' : m.nps>=50?'var(--success)':m.nps>=30?'var(--warning)':'var(--danger)')}
-          ${sc('📋 Responses', m.responses+' คน', 'var(--primary)')}
-          ${sc('😊 Promoters', m.pro+' คน', 'var(--success)')}
+          ${sc('📋 คนตอบ', m.responses+' คน', 'var(--primary)')}
+          ${sc('😊 อยากแนะนำ', m.pro+' คน', 'var(--success)')}
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
@@ -152,14 +152,14 @@ export default async function CsatPage(container) {
             <div class="card" style="padding:14px">
               <div style="font-size:0.76rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">🎯 แยกคะแนน NPS</div>
               <div style="display:flex;gap:0;height:16px;border-radius:8px;overflow:hidden;margin-bottom:10px">
-                <div style="flex:${promoters};background:var(--success)" title="Promoters"></div>
-                <div style="flex:${liveRecent.filter(r=>r.nps>=7&&r.nps<=8).length};background:var(--warning)" title="Passive"></div>
-                <div style="flex:${detractors};background:var(--danger)" title="Detractors"></div>
+                <div style="flex:${promoters};background:var(--success)" title="อยากแนะนำ"></div>
+                <div style="flex:${liveRecent.filter(r=>r.nps>=7&&r.nps<=8).length};background:var(--warning)" title="เฉยๆ"></div>
+                <div style="flex:${detractors};background:var(--danger)" title="ไม่พอใจ"></div>
               </div>
               <div style="display:flex;gap:12px;font-size:0.72rem">
-                <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;background:var(--success);border-radius:50%"></span>Promoter ${promoters}</span>
-                <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;background:var(--warning);border-radius:50%"></span>Passive ${liveRecent.filter(r=>r.nps>=7&&r.nps<=8).length}</span>
-                <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;background:var(--danger);border-radius:50%"></span>Detractor ${detractors}</span>
+                <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;background:var(--success);border-radius:50%"></span>อยากแนะนำ ${promoters}</span>
+                <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;background:var(--warning);border-radius:50%"></span>เฉยๆ ${liveRecent.filter(r=>r.nps>=7&&r.nps<=8).length}</span>
+                <span style="display:flex;align-items:center;gap:4px"><span style="width:8px;height:8px;background:var(--danger);border-radius:50%"></span>ไม่พอใจ ${detractors}</span>
               </div>
             </div>
 

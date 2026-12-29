@@ -124,7 +124,8 @@ export default async function AiAssistantChatPage(container) {
         listDocs('appointments', companyScopeFilters(), 'date', 'desc', 200).catch(() => []),
         listDocs('service_appointments', companyScopeFilters(), 'date', 'desc', 200).catch(() => []),
       ])
-      const monthSales = sales.filter(s => (s.date || '').startsWith(thisMonth))
+      const monthSales = sales.filter(s => (s.soldDate || s.date || '').startsWith(thisMonth)) // เดือนตัดตัวเลข เหมือนหน้ายอดขายอื่น
+      const seesMoney = isManagerRole() || getState('user')?.role === 'finance'
       // totalIncome ต่อใบจอง = กำไรสุทธิจริง (แพทเทิร์นเดียวกับ Margin.js/Commission.js/MarketingROI.js
       // ที่ใช้ field นี้เป็นกำไรอยู่แล้ว) นับเฉพาะที่ส่งมอบแล้วเพราะตัวเลขจะนิ่ง/ครบถ้วนหลังส่งมอบจริงเท่านั้น
       // ปุ่ม "💰 กำไร" มีมาตั้งแต่ v1.0.428 แต่ businessContext ไม่เคยมี key นี้เลย ทำให้ AI ตอบคำถามนี้ไม่ได้
@@ -136,16 +137,16 @@ export default async function AiAssistantChatPage(container) {
       const overdueAmount = openDebts.reduce((sum, d) => sum + (d.amount || 0), 0)
       const npsScores = csat.filter(c => !c.deleted && typeof c.nps === 'number').map(c => c.nps)
       const avgNps = npsScores.length ? Math.round(npsScores.reduce((a, b) => a + b, 0) / npsScores.length * 10) / 10 : null
-      const activeStaff = staff.filter(s => !s.deleted).length
+      const activeStaff = staff.filter(s => !s.deleted && !['resigned', 'inactive', 'terminated'].includes(s.status)).length
       const todayJobs = jobs.filter(j => !j.deleted && toDateStr(j.createdAt) === today)
       const doneToday = todayJobs.filter(j => j.status === 'done' || j.status === 'delivered').length
       welcomeStats.hot = hotLeads
       businessContext = {
         'ยอดขายเดือนนี้': `${monthSales.length} คัน มูลค่ารวม ${formatCurrency(monthSales.reduce((s, x) => s + (x.salePrice || 0), 0))}`,
-        'กำไรเดือนนี้ (จากรถที่ส่งมอบแล้ว)': `${formatCurrency(monthProfit)} จาก ${monthSales.filter(s => s.delivered).length} คันที่ส่งมอบแล้ว`,
+        ...(seesMoney ? { 'กำไรจากการขายรถเดือนนี้ (ยังไม่หักค่าใช้จ่ายร้าน)': `${formatCurrency(monthProfit)} จาก ${monthSales.filter(s => s.delivered).length} คันที่ส่งมอบแล้ว` } : {}),
         'รถคงเหลือในสต็อก': `${activeStock} คัน`,
         'Hot Lead (คะแนน 80 ขึ้นไป)': `${hotLeads} ราย จาก Lead ทั้งหมด ${leads.length} ราย`,
-        'ยอดค้างชำระ': openDebts.length ? `${openDebts.length} รายการ รวม ${formatCurrency(overdueAmount)}` : 'ไม่มีรายการค้างชำระ',
+        ...(seesMoney ? { 'ยอดค้างชำระ': openDebts.length ? `${openDebts.length} รายการ รวม ${formatCurrency(overdueAmount)}` : 'ไม่มีรายการค้างชำระ' } : {}),
         'คะแนนความพึงพอใจลูกค้า (NPS เฉลี่ยล่าสุด)': avgNps !== null ? `${avgNps}/10 จาก ${npsScores.length} รายการ` : 'ยังไม่มีข้อมูลการประเมิน',
         'งานซ่อม/ศูนย์บริการวันนี้': `รับเข้า ${todayJobs.length} งาน (เสร็จ/ส่งมอบแล้ว ${doneToday} งาน)`,
         'พนักงานที่ยังทำงานอยู่': `${activeStaff} คน`,
@@ -387,13 +388,16 @@ export default async function AiAssistantChatPage(container) {
       // ต้องแปลง role 'ai' ในไฟล์นี้เป็น 'lami' ตามที่ askLami() คาดหวัง (ไม่กระทบ role ที่เก็บจริงใน Firestore)
       const history = messages.slice(0, -1).map(m => ({ role: m.role === 'ai' ? 'lami' : m.role, text: m.text }))
       // (v1.0.1518) คำอังกฤษปนไทย ("booking today") → ไทยก่อนเข้าตัวตอบทันที · AI ยังได้ข้อความเดิม
-      let qn = normalizeQuery(text), askText = text
+      // (v1.0.3321) "แล้วเดือนก่อนล่ะ" ต่อกับคำถามก่อนหน้า และขอข้อความส่งลูกค้า = ให้ AI เขียน เหมือนแผง 🤖
+      const prevAsk = messages.slice(0, -1).filter(m => m.role === 'user').pop()?.text || ''
+      const asking = await (await import('../../utils/lamiAnswer.js')).readAsk(text, prevAsk)
+      let qn = asking.q, askText = asking.raw
       // (v1.0.981) "X อยู่ตรงไหน / หาไม่เจอ" → ตอบจากเมนูจริงทันที พร้อมปุ่มเปิดหน้า (ไม่ต้องรอ AI และไม่เดาชื่อหน้าผิด)
       // (v1.0.1035) "วันนี้ควรโทรหาใคร" → รายชื่อจริงพร้อมปุ่มโทร ไม่ต้องรอ AI
       // (v1.0.1039) "นัดลูกค้า hot ทุกคนพรุ่งนี้ 10 โมง" → รายชื่อพร้อมปุ่ม ✅ ทำทั้งหมด
       {
         const card = await import('../../utils/lamiCommandCard.js')
-        const asked = await card.askedThrough(text, Promise.resolve(chatCustomers)).catch(() => null) // (v1.0.2957)
+        const asked = await card.askedThrough(askText, Promise.resolve(chatCustomers)).catch(() => null) // (v1.0.2957)
         if (asked?.tb) {
           pendingCmds = []
           try { await createDoc('chat_ai_assistant', { role:'ai', text: asked.tb.text, time:now(), uid }) } catch (e) {}
@@ -422,10 +426,8 @@ export default async function AiAssistantChatPage(container) {
       pendingMulti = false
       // (v1.0.1049) "วันนี้มีอะไรบ้าง / สรุปวันนี้" → สรุปงานวันนี้จากข้อมูลจริงทันที
       {
-        const card = await import('../../utils/lamiCommandCard.js')
-        const tb = await card.loadShopFaq(askText).catch(() => null) || await card.loadBookingOpen(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadShareLinkAnswer(qn).catch(() => null) || await card.loadHolidayAnswer(qn).catch(() => null) || await card.loadOfficeAnswer(qn).catch(() => null) || await card.loadRivalAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadRivalPromoAnswer(qn).catch(() => null) || await card.loadQuoteViewsAnswer(qn).catch(() => null) || await card.loadCallStatsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadTodayBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadAheadBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadMonthBrief(qn).catch(() => null) || await card.loadIncomeBrief(qn).catch(() => null) || await card.loadTeamBrief(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadQuoteAnswer(qn).catch(() => null) || await card.loadOpsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadCarPick(qn).catch(() => null) || await card.loadStockAnswer(qn).catch(() => null) || await card.loadFinDocsAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPayAnswer(qn, Promise.resolve(chatCustomers)).catch(() => null) || await card.loadPromoAnswer(qn).catch(() => null) || await card.loadModelAnswer(qn).catch(() => null) // (v1.0.1051) + ยอดเดือนนี้ (v1.0.1053) + สต็อก
+        const tb = await (await import('../../utils/lamiAnswer.js')).shopAnswer(qn, askText, Promise.resolve(chatCustomers))
         if (tb) {
-          if (!Array.isArray(tb.next)) tb.next = [] // (v1.0.2565) คำตอบบางแบบไม่มีปุ่มถามต่อ — กัน undefined ตอนบันทึกแชท
           pendingCmds = []
           try { await createDoc('chat_ai_assistant', { role:'ai', text: tb.text, next: tb.next, ...(tb.copy ? { copy: tb.copy } : {}), ...(tb.show ? { show: tb.show } : {}), ...(tb.go ? { links: [tb.go, tb.go2].filter(Boolean).map(g => ({ label: g.label, path: g.path })) } : {}), time:now(), uid }) } catch (e) {} // (v1.0.1055) ถามต่อเป็นปุ่มกดได้ ไม่ต้องพิมพ์เอง
           waiting = false

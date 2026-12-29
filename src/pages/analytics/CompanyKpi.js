@@ -85,7 +85,6 @@ export default async function CompanyKpiPage(container) {
     container.querySelector('#kpi-set').addEventListener('click', askTargets)
     container.querySelector('#kpi-export').addEventListener('click', () => {
       exportToExcel(groups.flatMap(g => g.rows.map(r => ({ แผนก: g.label, ตัวชี้วัด: r.k.name, หน่วย: r.k.unit, ผลจริง: r.actual ?? '', เป้าเต็มช่วง: r.t?.full ?? '', ควรได้ถึงวันนี้: r.t ? Math.round(r.t.now * 10) / 10 : '', 'ทำได้ %': r.score ?? '' }))), `ตัวชี้วัด_${period.label.replace(/[ /]+/g, '_')}`)
-      showToast('📥 ส่งออกแล้ว', 'success')
     })
   }
 

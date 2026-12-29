@@ -230,7 +230,7 @@ export default async function VatReportPage(container) {
         { 'รายการ': 'ตัวเลขจากใบจอง/ใบสั่งซื้อในระบบ — เทียบกับใบกำกับภาษีจริงก่อนยื่น', 'บาท': '' },
       ]
       exportMultiSheet([{ name: 'สรุป ภ.พ.30', data: summary }, { name: 'รายงานภาษีขาย', data: tot(outRows, 'ชื่อผู้ซื้อ') }, { name: 'รายงานภาษีซื้อ', data: tot(inRows, 'ชื่อผู้ขาย') }], `VAT_${viewMonth}.xlsx`)
-      showToast(`📥 Export VAT Report ${viewMonth} แล้ว`, 'success')
+      showToast(`📥 ส่งออกรายงานภาษีมูลค่าเพิ่มแล้ว`, 'success')
     })
   }
 

@@ -45,7 +45,7 @@ export default async function RolesPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🔐 บทบาทและสิทธิ์</div>
-            <div class="page-subtitle">กำหนดว่าแต่ละ Role เข้าถึงโมดูลใดได้บ้าง — มีผลกับเมนู Sidebar และการเข้าหน้าจริง</div>
+            <div class="page-subtitle">กำหนดว่าแต่ละตำแหน่งเห็นเมนูไหนได้บ้าง — มีผลกับเมนูด้านซ้าย และการเข้าหน้าจริง</div>
           </div>
           ${canManage ? `<div class="page-actions">
             <button class="btn btn-secondary" id="seed-defaults-btn">🔧 ตั้งค่าสิทธิ์เริ่มต้น</button>
@@ -85,7 +85,7 @@ export default async function RolesPage(container) {
         </div>
 
         <div class="card" style="padding:12px 16px;margin-top:14px;font-size:0.78rem;color:var(--text-muted)">
-          ℹ️ การเปลี่ยนแปลงที่นี่มีผลทันทีกับผู้ใช้ที่มี Role นั้นๆ — เมนู Sidebar จะถูกซ่อนสำหรับโมดูลที่ไม่มีสิทธิ์ และการเข้าหน้าโดยตรงจะถูกบล็อก
+          ℹ️ การเปลี่ยนแปลงที่นี่มีผลทันทีกับผู้ใช้ที่มี Role นั้นๆ — เมนูด้านซ้าย จะถูกซ่อนสำหรับโมดูลที่ไม่มีสิทธิ์ และการเข้าหน้าโดยตรงจะถูกบล็อก
         </div>
       </div>
     `

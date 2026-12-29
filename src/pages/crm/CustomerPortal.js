@@ -156,7 +156,7 @@ export default async function CustomerPortalPage(container) {
         <div class="card" style="padding:14px 16px;margin-bottom:18px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap">
             <div>
-              <div style="font-weight:700;font-size:0.95rem">👁 Customer Portal — มุมมองพนักงาน</div>
+              <div style="font-weight:700;font-size:0.95rem">👁 มุมมองพนักงาน</div>
               <div style="font-size:0.76rem;color:var(--text-muted)">ดูสิ่งที่ลูกค้าเห็นเมื่อเข้าพอร์ทัลของตัวเอง เลือกลูกค้าเพื่อดูข้อมูลจริงของเขา</div>
             </div>
             <div style="position:relative;flex:1;min-width:240px;max-width:360px">

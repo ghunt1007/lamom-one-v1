@@ -210,7 +210,6 @@ export default async function TaxReportPage(container) {
     document.getElementById('add-filing-btn')?.addEventListener('click', openFilingForm)
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(filings.map(f => ({ ID: f.id, ประเภท: TAX_TYPES[f.type]?.label, งวด: f.period, ครบกำหนด: f.dueDate, สถานะ: FILING_STATUS[f.status]?.label, 'ฐานภาษี': f.taxBase, 'ภาษี': f.vatAmount })), 'tax_report')
-      showToast('📥 Export แล้ว!', 'success')
     })
     container.querySelectorAll('.open-filing-btn').forEach(b => b.addEventListener('click', () => {
       const f = filings.find(x => x.id === b.dataset.id); if (f) openFilingDetail(f)

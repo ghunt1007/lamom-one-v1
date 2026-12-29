@@ -4,6 +4,7 @@ import { carOf } from './carLabel.js'
 import { partsAsOrders } from './vendorBook.js'
 import { isClosedJob, closedDay } from './serviceRev.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
+import { bayBoard } from './bayBoard.js'
 
 const day = v => ymdBangkok(v) || '', p9 = v => { const t = String(v || '').replace(/\D/g, ''); return t.length >= 9 ? t.slice(-9) : '' }, live = l => (l || []).filter(x => x && !x.deleted)
 const baht = n => '฿' + Math.round(n).toLocaleString('en-US'), flat = s => String(s || '').toLowerCase().replace(/[\s-]/g, '')
@@ -17,6 +18,7 @@ export function buyAsk(q) {
   if ((m = /ลูกค้า.{0,14}(?:ซื้อ|ใช้|ออก|ถือ)?.{0,3}รถ.{0,10}(?:เกิน|มากกว่า|ครบ|มาแล้ว)\s*(\d{1,2})\s*ปี/.exec(s))) return { kind: 'longown', years: +m[1] }
   if (/^ใคร.{0,4}(?:ยังไม่ปิดงาน|(?:มี)?งานค้าง|ค้างงาน|ยังไม่(?:ส่ง|เคลียร์)งาน)|งานค้าง.{0,8}(?:ใครเยอะ|ของใครเยอะ|แต่ละคน)/.test(s)) return { kind: 'openwork' }
   if (/(?:งานซ่อม|ซ่อมรถ|รถซ่อม|งานศูนย์).{0,8}(?:เฉลี่ย|ปกติ|โดยเฉลี่ย).{0,10}(?:กี่วัน|นาน)|(?:เฉลี่ย|ปกติ).{0,6}ซ่อม.{0,8}(?:กี่วัน|นานแค่ไหน|นานเท่าไหร่)/.test(s)) return { kind: 'repairdays' }
+  if (/(?:ช่องซ่อม|เบย์|bay).{0,8}(?:ว่าง|เต็ม)|ว่างกี่(?:ช่องซ่อม|เบย์)|คิวซ่อม(?:วันนี้|ตอนนี้)?(?:.{0,3}(?:กี่คัน|เป็นไง|ยาว(?:ไหม|แค่ไหน)))?$/i.test(s)) return { kind: 'bays' }
   if (/(?:ซื้อ|สั่ง|เติม)อะไหล่.{0,10}(?:เท่าไหร่|เท่าไร|กี่บาท)/.test(s)) return { kind: 'partsbuy', prev: /เดือน(?:ก่อน|ที่แล้ว)/.test(s) }
   return null
 }
@@ -67,6 +69,12 @@ export function openWorkText(tasks, today) {
   for (const t of l) { const k = t.assignedTo || 'ยังไม่มีคนรับ', x = by.get(k) || by.set(k, { n: 0, late: 0 }).get(k); x.n++; if (t.dueDate && String(t.dueDate).slice(0, 10) < today) x.late++ }
   if (!l.length) return '✅ ไม่มีงานที่มอบหมายค้างอยู่'
   return [`📋 งานที่มอบหมายยังไม่ปิด ${l.length} งาน`, ...[...by].sort((a, b) => b[1].late - a[1].late || b[1].n - a[1].n).slice(0, 12).map(([k, x]) => `• ${k} ${x.n} งาน${x.late ? ` · 🔴 เลยกำหนด ${x.late}` : ''}`)].join('\n')
+}
+
+export function baysText(defs, jobs) {
+  const b = bayBoard(defs, jobs), busy = b.bays.filter(x => x.jobs.length || x.old), who = j => [j.plate, j.customerName].filter(Boolean).join(' ') || j.jobNo || 'ใบสั่งซ่อม'
+  return [b.free.length ? `🔧 ช่องซ่อมว่าง ${b.free.length} จาก ${b.bays.length} ช่อง: ${b.free.map(x => x.id).join(', ')}` : `🔧 ช่องซ่อมเต็มทั้ง ${b.bays.length} ช่อง`,
+    ...busy.slice(0, 10).map(x => `• ${x.id} · ${x.jobs.length ? x.jobs.map(who).join(', ') : x.old.car || x.old.job}`), b.queue.length ? `⏳ รอเข้าช่อง ${b.queue.length} คัน: ${b.queue.slice(0, 5).map(who).join(', ')}` : '✅ ไม่มีรถรอเข้าช่อง'].join('\n')
 }
 
 /** parts = parts_orders (หน้าสั่งอะไหล่) · orders = purchase_orders ที่เป็นหมวดอะไหล่ */

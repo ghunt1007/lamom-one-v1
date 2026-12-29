@@ -673,7 +673,7 @@ export default async function BookingsPage(container) {
 
     const bulkBar = selectedIds.size ? `<div class="card" style="padding:8px 14px;margin-bottom:10px;display:flex;align-items:center;gap:10px;background:var(--primary-dim)">
       <span style="font-size:0.78rem;font-weight:700;color:var(--primary)">✅ เลือก ${selectedIds.size} รายการ</span>
-      <button class="btn btn-secondary btn-xs" id="bk-bulk-export">📥 Export ที่เลือก</button>
+      <button class="btn btn-secondary btn-xs" id="bk-bulk-export">📥 ส่งออกที่เลือก</button>
       <button class="btn btn-ghost btn-xs" id="bk-bulk-clear">✕ ยกเลิกการเลือก</button>
     </div>` : ''
 
@@ -802,7 +802,6 @@ export default async function BookingsPage(container) {
   function exportSheet(rows) {
     const cols = SHEET_COLUMNS.filter(c => !c.app && (c.t !== 'nid' || canViewNid))
     exportToExcel(sheetExportRows(rows, cols), 'DATA-Booking-' + todayBangkok() + '.xlsx', 'Booking')
-    showToast(`📥 ส่งออก ${rows.length} แถว ครบ ${cols.length} คอลัมน์แล้ว`, 'success')
   }
 
   function exportRows(rows, fileTag) {
@@ -814,7 +813,6 @@ export default async function BookingsPage(container) {
       ค่างวด: b.monthly, ต้นทุน: b.cost, กำไรขั้นต้น: b.margin, รายได้รวม: b.totalIncome,
       เลขเครื่องยนต์: b.engineNo, ป้ายแดง: b.redPlate, ป้ายขาว: b.whitePlate, หมายเหตุ: b.notes,
     })), fileTag + '-' + todayBangkok() + '.xlsx', 'ใบจอง')
-    showToast('📥 Export แล้ว', 'success')
   }
 
   // ── Table ─────────────────────────────────────────────────────────────────

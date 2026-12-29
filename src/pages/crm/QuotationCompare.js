@@ -142,7 +142,7 @@ export default async function QuotationComparePage(container) {
     document.getElementById('add-veh-btn')?.addEventListener('click', () => {
       const sel = document.getElementById('add-veh-select')
       const id = sel?.value
-      if (!id) return
+      if (!id) { showToast('เลือกรุ่นที่จะเพิ่มก่อน', 'info'); sel?.focus(); return }
       if (selected.length >= 4) { showToast('เปรียบเทียบได้สูงสุด 4 รุ่น', 'warning'); return }
       selected.push(id)
       renderPage()

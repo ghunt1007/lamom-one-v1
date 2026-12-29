@@ -142,7 +142,6 @@ export default async function SalesChannelComparisonPage(container) {
         { ช่องทาง: 'ทีมหน้าร้าน', ...flattenStats(showroomStats) },
         { ช่องทาง: 'ทีมออนไลน์', ...flattenStats(onlineStats) },
       ], 'sales-channel-comparison-' + todayBangkok() + '.xlsx', 'เปรียบเทียบช่องทาง')
-      showToast('📥 Export แล้ว', 'success')
     })
     document.getElementById('scc-setup').addEventListener('click', (e) => {
       e.preventDefault()

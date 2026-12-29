@@ -28,8 +28,21 @@ function sanitizeRow(row) {
 
 // ── EXPORT ──────────────────────────────────────────────────
 
-export async function exportToCSV(data, filename = 'export.csv') {
-  if (!data?.length) return
+// ทุกปุ่มส่งออกบอกผลจากที่นี่ที่เดียว: ไม่มีข้อมูล / ออกไฟล์แล้วกี่รายการ / ไม่สำเร็จ (เดิมไม่มีข้อมูลแล้วเงียบ หรือบอกว่าสำเร็จทั้งที่ไม่มีไฟล์)
+async function say(msg, type) {
+  try { (await import('../core/store.js')).showToast(msg, type) } catch { /* ไม่มีหน้าจอ */ }
+}
+async function saved(n, make) {
+  if (!n) { say('ยังไม่มีข้อมูลให้ส่งออก', 'info'); return 0 }
+  try { await make() } catch (e) { console.error('[export]', e); say('สร้างไฟล์ไม่สำเร็จ ลองใหม่อีกครั้ง', 'error'); return 0 }
+  say(`📥 ส่งออกแล้ว ${n.toLocaleString()} รายการ`, 'success')
+  return n
+}
+
+export const exportToCSV = (data, filename) => saved(data?.length || 0, () => makeCSV(data, filename))
+export const exportToExcel = (data, filename, sheetName) => saved(data?.length || 0, () => makeExcel(data, filename, sheetName))
+
+function makeCSV(data, filename = 'export.csv') {
   const headers = Object.keys(data[0])
   const rows    = [headers, ...data.map(row => headers.map(h => escapeCSV(row[h])))]
   const csv     = rows.map(r => r.join(',')).join('\n')
@@ -37,8 +50,7 @@ export async function exportToCSV(data, filename = 'export.csv') {
   downloadBlob(new Blob([bom + csv], { type: 'text/csv;charset=utf-8' }), filename)
 }
 
-export async function exportToExcel(data, filename = 'export.xlsx', sheetName = 'Data') {
-  if (!data?.length) return
+async function makeExcel(data, filename = 'export.xlsx', sheetName = 'Data') {
   const ExcelJS = await getXlsx()
   const wb = new ExcelJS.Workbook()
   wb.creator = 'LAMOM ONE'
@@ -57,6 +69,7 @@ export async function exportToExcel(data, filename = 'export.xlsx', sheetName = 
   downloadBlob(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename)
 }
 
+// ผู้เรียกบอกผลเอง และต้องโยน error ต่อ (หน้าซิงก์ Sheet ใช้เป็นไฟล์สำรอง สร้างไม่ได้ = ห้ามซิงก์)
 export async function exportMultiSheet(sheets, filename = 'export.xlsx') {
   const ExcelJS = await getXlsx()
   const wb = new ExcelJS.Workbook()

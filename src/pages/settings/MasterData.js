@@ -198,7 +198,6 @@ export default async function MasterDataPage(container) {
         ? items.map(it => ({ ชื่อ: it.name, ราคา: it.price }))
         : items.map(it => ({ รายการ: it }))
       exportToExcel(rows, `masterdata-${active}-${todayBangkok()}.xlsx`, m2.label)
-      showToast('📥 Export แล้ว', 'success')
     })
 
     document.getElementById('md-reset')?.addEventListener('click', async () => {

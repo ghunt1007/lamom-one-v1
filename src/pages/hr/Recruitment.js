@@ -110,7 +110,7 @@ export default async function RecruitmentPage(container) {
 
     document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { tab = b.dataset.t; renderPage() }))
     document.getElementById('add-job-btn')?.addEventListener('click', () => openJobForm(null))
-    document.getElementById('export-btn')?.addEventListener('click', () => { exportToExcel(applicants.map(a => ({ ID: a.id, ชื่อ: a.name, ตำแหน่ง: jobs.find(j=>j.id===a.jobId)?.title||'', วันที่สมัคร: a.appliedDate, สถานะ: APP_STATUS[a.status]?.label, คะแนน: a.score||'-' })), 'recruitment'); showToast('📥 Export แล้ว!', 'success') })
+    document.getElementById('export-btn')?.addEventListener('click', () => { exportToExcel(applicants.map(a => ({ ID: a.id, ชื่อ: a.name, ตำแหน่ง: jobs.find(j=>j.id===a.jobId)?.title||'', วันที่สมัคร: a.appliedDate, สถานะ: APP_STATUS[a.status]?.label, คะแนน: a.score||'-' })), 'recruitment') })
     document.getElementById('job-status-filter')?.addEventListener('change', e => { jobFilter = e.target.value; renderPage() })
     document.querySelectorAll('.open-job-btn').forEach(b => b.addEventListener('click', () => { const j = jobs.find(x => x.id === b.dataset.id); if (j) openJobDetail(j) }))
     bindEdit(container, APP_FORM, applicants, loadData)

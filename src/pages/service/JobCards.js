@@ -532,7 +532,6 @@ export default async function JobCardsPage(container) {
   document.getElementById('job-search').addEventListener('input', e => { search = e.target.value.toLowerCase(); applyFilter() })
   document.getElementById('job-export').addEventListener('click', () => {
     exportToExcel(jobs.map(j => ({ เลขงาน:j.jobNo, ลูกค้า:j.custName, โทร:j.phone, รถ:carOf(j), ทะเบียน:j.plate, ประเภท:JOB_TYPE[j.type]||j.type, สถานะ:JOB_STATUS[j.status]?.label||j.status, ช่าง:j.techName, เบย์:j.bay, ค่าแรง:j.labor, วันที่:formatDate(j.createdAt) })), `jobs-${todayBangkok()}.xlsx`, 'Job Cards')
-    showToast('Export แล้ว', 'success')
   })
   document.querySelectorAll('.jf-btn').forEach(btn => btn.addEventListener('click', () => {
     statusFilter = btn.dataset.sf

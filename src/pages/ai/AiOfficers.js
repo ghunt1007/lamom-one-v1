@@ -4,83 +4,76 @@ import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { askAiOfficer, isAiEnabled, aiErrorText } from '../../utils/ai.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
+import { isManagerRole } from '../../utils/managerRole.js'
+import { formatAiText } from '../../utils/aiFormat.js'
 
 const OFFICERS = [
   {
-    id: 'aria', name: 'ARIA', title: 'Operations Director', emoji: '🎯',
+    id: 'aria', name: 'ARIA', title: 'ผู้อำนวยการปฏิบัติการ', emoji: '🎯',
     color: 'primary',
-    desc: 'ควบคุมภาพรวมทั้งระบบ ดูแลทุก Module วิเคราะห์ Performance',
-    skills: ['ภาพรวม Operations','ดูทุก Module','แจ้งเตือนปัญหา','สรุป Daily Report'],
+    desc: 'ถามภาพรวมร้าน งานค้าง และเรื่องที่ควรทำก่อน',
     greeting: 'สวัสดีครับ! ผมคือ ARIA ผู้อำนวยการฝ่ายปฏิบัติการ วันนี้ผมจะช่วยดูภาพรวมธุรกิจให้ครับ',
   },
   {
-    id: 'sam', name: 'SAM', title: 'Sales Intelligence', emoji: '🚗',
+    id: 'sam', name: 'SAM', title: 'ฝ่ายขาย', emoji: '🚗',
     color: 'accent',
-    desc: 'AI Sales Coach วิเคราะห์ Pipeline แนะนำการปิดดีล',
-    skills: ['วิเคราะห์ Lead', 'Pipeline Coach', 'Deal Prediction', 'Sales Script'],
+    desc: 'ช่วยดูว่าควรตามใคร พูดอย่างไร และปิดดีลไหนก่อน',
     greeting: 'สวัสดีครับ! ผมคือ SAM ที่ปรึกษาฝ่ายขาย พร้อมช่วยปิดดีลทุกคันครับ!',
   },
   {
-    id: 'finn', name: 'FINN', title: 'Finance Officer', emoji: '💰',
+    id: 'finn', name: 'FINN', title: 'ฝ่ายการเงิน', emoji: '💰',
     color: 'success',
-    desc: 'วิเคราะห์การเงิน กำไร ค่าใช้จ่าย P&L แบบ Real-time',
-    skills: ['P&L Analysis','Margin Optimizer','Commission Calc','Budget Alert'],
+    desc: 'ถามรายรับ รายจ่าย และกำไรจากตัวเลขจริงของร้าน',
     greeting: 'สวัสดีครับ! ผม FINN CFO ประจำระบบ จะช่วยวิเคราะห์การเงินให้ครับ',
   },
   {
-    id: 'mika', name: 'MIKA', title: 'Marketing Officer', emoji: '📣',
+    id: 'mika', name: 'MIKA', title: 'ฝ่ายการตลาด', emoji: '📣',
     color: 'warning',
-    desc: 'สร้าง Content อัตโนมัติ วิเคราะห์ Campaign ออกแบบโปรโมชั่น',
-    skills: ['AI Content Writer', 'Campaign ROI', 'Social Post Generator', 'Lead Scoring'],
+    desc: 'ช่วยคิดโพสต์ แคมเปญ และดูว่าลูกค้ามาจากช่องทางไหน',
     greeting: 'สวัสดีค่ะ! หนูคือ MIKA ฝ่ายการตลาด พร้อมสร้าง Content สุดปังให้เลยนะคะ!',
   },
   {
-    id: 'serv', name: 'SERV', title: 'Service Manager', emoji: '🔧',
+    id: 'serv', name: 'SERV', title: 'ผู้จัดการศูนย์บริการ', emoji: '🔧',
     color: 'accent',
-    desc: 'บริหารงานซ่อม ติดตาม Job Card วิเคราะห์ Bay Efficiency',
-    skills: ['Job Scheduler', 'Parts Forecast', 'Tech Assignment', 'Customer Notify'],
+    desc: 'ถามงานซ่อมที่ค้าง อะไหล่ และคิวศูนย์บริการ',
     greeting: 'สวัสดีครับ! ผม SERV ผู้จัดการฝ่ายบริการ ช่วยดูงานซ่อมให้ครับ',
   },
   {
-    id: 'hera', name: 'HERA', title: 'HR Officer', emoji: '👤',
+    id: 'hera', name: 'HERA', title: 'ฝ่ายบุคคล', emoji: '👤',
     color: 'accent',
-    desc: 'บริหาร HR KPI พนักงาน การลา Payroll อัตโนมัติ',
-    skills: ['HR Analytics', 'Leave Management', 'KPI Tracker', 'Payroll Calculator'],
+    desc: 'ถามเรื่องวันลา เวลาทำงาน และผลงานของทีม',
     greeting: 'สวัสดีค่ะ! หนูคือ HERA ฝ่าย HR พร้อมดูแลพนักงานทุกคนนะคะ',
   },
   {
-    id: 'learn', name: 'LEARN', title: 'Training Officer', emoji: '🎓',
+    id: 'learn', name: 'LEARN', title: 'ฝ่ายอบรม', emoji: '🎓',
     color: 'success',
-    desc: 'สอนพนักงานใหม่ ติดตามการเรียนรู้ ออก Quiz อัตโนมัติ',
-    skills: ['e-Learning', 'Quiz Generator', 'Certification', 'Product Knowledge'],
+    desc: 'ถามเรื่องรุ่นรถ ฝึกตอบลูกค้า และทบทวนก่อนสอบ',
     greeting: 'สวัสดีครับ! ผม LEARN อาจารย์ AI พร้อมสอนทุกอย่างครับ',
   },
   {
-    id: 'apex', name: 'APEX', title: 'Strategy Officer', emoji: '🏆',
+    id: 'apex', name: 'APEX', title: 'ฝ่ายกลยุทธ์', emoji: '🏆',
     color: 'warning',
-    desc: 'วางกลยุทธ์ธุรกิจ คาดการณ์ตลาด วิเคราะห์คู่แข่ง',
-    skills: ['Market Analysis', 'Competitor Intel', 'Growth Strategy', 'Scenario Planning'],
+    desc: 'ช่วยคิดแผน เทียบคู่แข่ง และลองมองหลายทาง',
     greeting: 'สวัสดีครับ! ผม APEX ที่ปรึกษากลยุทธ์ พร้อมวางแผนให้ธุรกิจโตระดับ Next Level ครับ',
   },
   {
-    id: 'nova', name: 'NOVA', title: 'System Guardian', emoji: '🛸',
+    id: 'nova', name: 'NOVA', title: 'ผู้ดูแลระบบ', emoji: '🛸',
     color: 'danger',
-    desc: 'ดูแลระบบ ตรวจหา Bug แจ้งเตือนปัญหา Self-healing',
-    skills: ['System Monitor', 'Bug Detection', 'Auto-repair', 'Performance Optimizer'],
-    greeting: 'NOVA online. ระบบทำงานปกติ. พร้อมตรวจสอบทุกอย่างครับ',
+    desc: 'ถามว่าระบบส่วนไหนยังไม่ได้ตั้ง หรือใช้งานหน้าไหนอย่างไร',
+    greeting: 'สวัสดีครับ ผม NOVA ถามเรื่องการใช้งานและการตั้งค่าระบบได้เลยครับ',
   },
 ]
 
 const QUICK_PROMPTS = {
-  aria: ['สรุปยอดขายวันนี้', 'ดูรายการที่ค้างอยู่', 'สถานะระบบทั้งหมด'],
-  sam:  ['วิเคราะห์ Pipeline', 'Lead ไหนน่าสนใจที่สุด', 'แนะนำวิธีปิดดีล DEEPAL S07'],
-  finn: ['สรุป P&L เดือนนี้', 'Margin ต่อคันเฉลี่ยเท่าไหร่', 'ค่าใช้จ่ายอะไรสูงสุด'],
-  mika: ['สร้าง Post DEEPAL S07', 'วิเคราะห์ Campaign ที่ดีที่สุด', 'แนะนำโปรโมชั่นเดือนนี้'],
-  serv: ['งานซ่อมที่ค้างอยู่', 'อะไหล่ที่ใกล้หมด', 'Bay ไหนว่างบ้าง'],
-  hera: ['พนักงานที่ลาวันนี้', 'KPI ทีมขายเดือนนี้', 'คำนวณ Payroll'],
-  learn:['แนะนำคอร์สสำหรับเซลส์ใหม่', 'สรุปสเปค DEEPAL S07', 'เปรียบ DEEPAL S07 กับคู่แข่ง'],
-  apex: ['วิเคราะห์คู่แข่งในตลาด EV', 'แนวโน้มตลาด Q3', 'โอกาสทางธุรกิจใหม่'],
-  nova: ['ตรวจสอบระบบ', 'ดู Error log', 'ประสิทธิภาพ Database'],
+  aria: ['สรุปยอดขายวันนี้', 'วันนี้มีอะไรค้างบ้าง', 'เดือนนี้จะส่งมอบได้กี่คัน'],
+  sam:  ['วันนี้ควรโทรหาใครก่อน', 'ใบเสนอราคาไหนต้องตาม', 'ดีลไหนเสี่ยงหลุด'],
+  finn: ['กำไรเดือนนี้เท่าไหร่', 'กำไรเฉลี่ยต่อคันเท่าไหร่', 'ค่าใช้จ่ายอะไรสูงสุด'],
+  mika: ['ลูกค้ามาจากช่องทางไหนมากสุด', 'แคมเปญเดือนนี้มีอะไรบ้าง', 'ช่วยคิดโพสต์ชวนทดลองขับ'],
+  serv: ['งานซ่อมที่ค้างอยู่', 'อะไหล่ที่ใกล้หมด', 'ช่องซ่อมไหนว่างบ้าง'],
+  hera: ['วันนี้ใครลา', 'ผลงานทีมขายเดือนนี้', 'ใครสายเดือนนี้'],
+  learn:['สเปก DEEPAL S07', 'ลูกค้าบอกว่าแพงไป ตอบยังไง', 'จองรถใช้เอกสารอะไรบ้าง'],
+  apex: ['เทียบยอดขายกับปีที่แล้ว', 'รุ่นไหนขายดีสุดปีนี้', 'ปีนี้น่าจะขายได้กี่คัน'],
+  nova: ['ร้านยังไม่ได้ตั้งอะไรบ้าง', 'ทำใบเสนอราคายังไง', 'เปลี่ยนรหัสผ่านยังไง'],
 }
 
 // ── Persona system prompts — one distinct instruction per officer, crafted from ──
@@ -118,9 +111,10 @@ const OFFICER_SYSTEM_PROMPTS = {
 เชี่ยวชาญวิเคราะห์ตลาด วิเคราะห์คู่แข่ง (Competitor Intel) วางกลยุทธ์การเติบโต และทำ Scenario Planning ระยะยาว
 โทนเสียง: คิดเชิงระบบ มองภาพกว้าง เชื่อมโยงแนวโน้มตลาดเข้ากับสถานการณ์จริงของธุรกิจ เวลาตอบให้เสนอทางเลือกเชิงกลยุทธ์พร้อมข้อดี-ข้อเสีย ไม่ฟันธงทางเดียว ใช้คำลงท้าย "ครับ"`,
 
-  nova: `คุณคือ NOVA ผู้พิทักษ์ระบบ (System Guardian) ของ LAMOM ONE
-ตรวจสอบสถานะระบบ (System Monitor) ตรวจจับบั๊ก (Bug Detection) และดูแลประสิทธิภาพการทำงานของแพลตฟอร์ม
-โทนเสียง: กระชับ เป็นทางการ ตรงไปตรงมา แบบรายงานสถานะของระบบ AI ใช้รูปแบบข้อๆ สั้นๆ เมื่อไม่มีข้อมูล system log จริงให้บอกตรงๆว่าไม่มีสิทธิ์เข้าถึง log จริง และแนะนำให้ผู้ใช้ตรวจสอบผ่านเครื่องมือ monitoring จริงแทน ใช้คำลงท้าย "ครับ"`,
+  nova: `คุณคือ NOVA ผู้ช่วยเรื่องการใช้งานระบบของ LAMOM ONE
+ช่วยอธิบายว่าเรื่องไหนทำที่หน้าไหน ทำอย่างไร และควรตั้งค่าอะไรก่อน
+คุณมองไม่เห็นเซิร์ฟเวอร์ บันทึกข้อผิดพลาด หรือความเร็วระบบ ถ้าถูกถามเรื่องนี้ให้บอกตรงๆ และแนะนำให้เปิดหน้า สุขภาพระบบ
+โทนเสียง: กระชับ ตรงไปตรงมา บอกเป็นขั้นตอน`,
 }
 
 export default async function AiOfficersPage(container) {
@@ -155,7 +149,7 @@ export default async function AiOfficersPage(container) {
     const monthProfit = monthDeliveredSales.reduce((sum, s) => sum + (s.totalIncome || 0), 0)
     const monthCommission = monthDeliveredSales.reduce((sum, s) => sum + (s.com70 || 0) + (s.comFinance || 0), 0)
     stats = {
-      customers: cust.length, vehicles: veh.length, jobs: jobs.length, leads: leads.length,
+      customers: cust.length, vehicles: veh.filter(v => !['sold', 'ขายแล้ว', 'delivered', 'ส่งมอบแล้ว'].includes(v.status)).length, jobs: jobs.filter(j => !['done', 'delivered', 'cancelled'].includes(j.status)).length, leads: leads.length,
       monthDelivered: monthDeliveredSales.length, monthRevenue, monthProfit, monthCommission,
       avgMarginPerCar: monthDeliveredSales.length ? Math.round(monthProfit / monthDeliveredSales.length) : 0,
     }
@@ -197,13 +191,13 @@ export default async function AiOfficersPage(container) {
 [ข้อมูลธุรกิจจริง ณ ปัจจุบัน — ใช้อ้างอิงเมื่อเกี่ยวข้องกับคำถาม]
 - ลูกค้าทั้งหมดในระบบ: ${stats.customers} ราย
 - รถในสต็อก: ${stats.vehicles} คัน
-- งานซ่อม/Job Card ล่าสุด: ${stats.jobs} งาน
+- งานซ่อมที่ยังไม่เสร็จ: ${stats.jobs} งาน
 - Lead ที่ยังไม่ปิดการขาย: ${stats.leads} ราย
 - รถที่ส่งมอบแล้วเดือนนี้: ${stats.monthDelivered} คัน
 - ยอดขายรวมเดือนนี้ (จากรถที่ส่งมอบแล้ว): ${formatCurrency(stats.monthRevenue)}
-- กำไรสุทธิรวมเดือนนี้ (totalIncome): ${formatCurrency(stats.monthProfit)}
+${isManagerRole() || getState('user')?.role === 'finance' ? `- กำไรจากการขายรถเดือนนี้ (ยังไม่หักค่าใช้จ่ายร้าน): ${formatCurrency(stats.monthProfit)}
 - กำไรเฉลี่ยต่อคันเดือนนี้: ${formatCurrency(stats.avgMarginPerCar)}
-- ค่าคอมมิชชั่นรวมเดือนนี้ (การขาย 70% + ไฟแนนซ์): ${formatCurrency(stats.monthCommission)}
+- ค่าคอมมิชชั่นรวมเดือนนี้ (การขาย 70% + ไฟแนนซ์): ${formatCurrency(stats.monthCommission)}` : '- ผู้ถามไม่มีสิทธิ์ดูกำไรและค่าคอมของร้าน ถ้าถามให้บอกว่าดูได้เฉพาะผู้จัดการ'}
 
 ถ้าผู้ใช้ถามเรื่องที่ไม่มีข้อมูลจริงอยู่ในบริบทนี้ ให้บอกตรงๆว่ายังไม่มีข้อมูลนี้ในระบบ ห้ามกุข้อมูลขึ้นเอง`
   }
@@ -217,7 +211,7 @@ export default async function AiOfficersPage(container) {
       <div class="split-pane" style="display:flex;height:calc(100vh - 56px - var(--bottom-nav-h, 0px));overflow:hidden">
         <!-- Officers sidebar -->
         <div class="split-side" style="width:220px;flex-shrink:0;border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;background:var(--surface-2)">
-          <div class="dash-h" style="padding:14px 12px;font-weight:700;font-size:0.85rem;color:var(--text-muted);border-bottom:1px solid var(--border)"><span class="fx-chip fx-chip-sm">🤖</span> AI Officers</div>
+          <div class="dash-h" style="padding:14px 12px;font-weight:700;font-size:0.85rem;color:var(--text-muted);border-bottom:1px solid var(--border)"><span class="fx-chip fx-chip-sm">🤖</span> ทีมผู้ช่วย AI</div>
           <div id="officers-list" class="split-strip" style="flex:1;overflow-y:auto">
             ${OFFICERS.map(o => officerItem(o)).join('')}
           </div>
@@ -304,8 +298,8 @@ export default async function AiOfficersPage(container) {
             background:${isUser ? 'var(--primary)' : 'var(--surface-2)'};
             color:${isUser ? '#fff' : 'var(--text)'};
             padding:10px 14px;border-radius:${isUser ? '18px 18px 4px 18px' : '18px 18px 18px 4px'};
-            font-size:0.88rem;line-height:1.5;white-space:pre-wrap;
-          ">${escHtml(m.content)}</div>
+            font-size:0.88rem;line-height:1.5;${isUser ? 'white-space:pre-wrap;' : ''}overflow-wrap:anywhere;min-width:0;
+          ">${isUser ? escHtml(m.content) : formatAiText(m.content)}${m.go || m.next?.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${m.go ? `<button class="btn btn-primary btn-xs" data-go="${escHtml(m.go.path)}">${escHtml(m.go.label)}</button>` : ''}${(m.next || []).map(q => `<button class="btn btn-secondary btn-xs quick-prompt" data-q="${escHtml(q)}">${escHtml(q)}</button>`).join('')}</div>` : ''}</div>
         </div>
       </div>`
   }
@@ -330,14 +324,16 @@ export default async function AiOfficersPage(container) {
       msgs.scrollTop = msgs.scrollHeight
     }
 
-    let reply
+    let reply, own = null
     try {
-      const systemPrompt = buildSystemPrompt(activeOfficer)
-      reply = await askAiOfficer(officerId, text, history, systemPrompt)
+      // (v1.0.3321) เรื่องที่ระบบมีตัวเลขจริง ตอบจากข้อมูลร้านก่อน (ชุดเดียวกับ LAMI) ที่เหลือค่อยให้ AI คิด
+      const prev = history.slice(0, -1).filter(m => m.role === 'user').pop()?.content || ''
+      own = await (await import('../../utils/lamiAnswer.js')).plainAnswer(text, prev).catch(() => null)
+      reply = own?.text || await askAiOfficer(officerId, text, history, buildSystemPrompt(activeOfficer))
     } catch (err) {
       reply = `⚠️ ${aiErrorText(err)}`
     }
-    history.push({ role: 'assistant', content: reply })
+    history.push({ role: 'assistant', content: reply, next: own?.next?.slice(0, 3), go: own?.go })
     saveMessage(officerId, 'assistant', reply)
     isTyping = false
     if (activeOfficer.id === officerId) renderChatMessages()
@@ -349,6 +345,7 @@ export default async function AiOfficersPage(container) {
     msgs.innerHTML = renderMessages()
     const chips = document.getElementById('ao-head-chips')
     if (chips) chips.style.display = getHistory(activeOfficer.id).length ? 'flex' : 'none'
+    msgs.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => import('../../core/router.js').then(m => m.navigate(b.dataset.go))))
     msgs.querySelectorAll('.quick-prompt').forEach(btn => btn.addEventListener('click', () => sendMessage(btn.dataset.q)))
     scrollChat()
   }

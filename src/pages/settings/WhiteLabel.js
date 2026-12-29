@@ -69,7 +69,7 @@ export default async function WhiteLabelPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🎨 White-label Settings</div>
-            <div class="page-subtitle">ปรับแต่ง Brand และ Theme${canEdit ? '' : ' · 🔒 ดูได้อย่างเดียว (เฉพาะเจ้าของโปรแกรมเท่านั้นที่แก้ไขได้)'}</div>
+            <div class="page-subtitle">ชื่อ โลโก้ และสีของร้าน${canEdit ? '' : ' · 🔒 ดูได้อย่างเดียว (เฉพาะเจ้าของโปรแกรมเท่านั้นที่แก้ไขได้)'}</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="wl-preview">👁 ดูตัวอย่าง</button>
@@ -124,21 +124,21 @@ export default async function WhiteLabelPage(container) {
             <input class="input" id="brand-name" value="${escHtml(cfg.brandName)}" placeholder="ชื่อแบรนด์" ${dis}>
           </div>
           <div class="input-group">
-            <label class="input-label">Tagline / คำอธิบาย</label>
+            <label class="input-label">คำโปรยใต้ชื่อ</label>
             <input class="input" id="brand-tagline" value="${escHtml(cfg.tagline)}" placeholder="คำอธิบายสั้นๆ" ${dis}>
           </div>
           <div class="input-group">
-            <label class="input-label">Logo URL</label>
+            <label class="input-label">ลิงก์รูปโลโก้</label>
             <input class="input" id="brand-logo" value="${escHtml(cfg.logoUrl)}" placeholder="https://..." ${dis}>
-            <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px">ใส่ URL รูป Logo (แนะนำ PNG 200×60px)</div>
+            <div style="font-size:0.72rem;color:var(--text-muted);margin-top:4px">วางลิงก์รูปโลโก้ (แนะนำ PNG 200×60px)</div>
           </div>
           <div class="input-group">
-            <label class="input-label">Favicon URL</label>
+            <label class="input-label">ลิงก์ไอคอนบนแท็บ</label>
             <input class="input" id="brand-fav" value="${escHtml(cfg.favicon)}" placeholder="https://..." ${dis}>
           </div>
           <div class="input-group">
-            <label class="input-label">Footer Text</label>
-            <input class="input" id="brand-footer" value="${escHtml(cfg.footerText)}" placeholder="© 2025 Your Brand" ${dis}>
+            <label class="input-label">ข้อความท้ายหน้า</label>
+            <input class="input" id="brand-footer" value="${escHtml(cfg.footerText)}" placeholder="© 2569 ชื่อร้าน" ${dis}>
           </div>
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:0.85rem">
             <input type="checkbox" id="powered-by" ${cfg.showPoweredBy?'checked':''} style="width:16px;height:16px" ${dis}>
@@ -148,7 +148,7 @@ export default async function WhiteLabelPage(container) {
 
         <!-- Live preview card -->
         <div>
-          <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.05em">Preview</div>
+          <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.05em">ตัวอย่าง</div>
           <div style="border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden">
             <!-- Mock sidebar header -->
             <div style="background:var(--surface);padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px">
@@ -327,7 +327,7 @@ export default async function WhiteLabelPage(container) {
 
   function showPreview() {
     openModal({
-      title: '👁 Brand Preview', size: 'md',
+      title: '👁 ตัวอย่าง', size: 'md',
       body: `<div style="display:flex;flex-direction:column;gap:12px">
         <!-- Simulated header -->
         <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);padding:16px;display:flex;align-items:center;gap:12px">

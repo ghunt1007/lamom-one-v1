@@ -106,7 +106,7 @@ export default async function ModelProfitabilityPage(container) {
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:14px">
           ${sc('💰 กำไรรวม', rows.some(r => r.totalProfit != null) ? formatCurrency(totalProfit) : 'ยังไม่มีต้นทุน', 'var(--success)')}
-          ${sc('📈 Revenue รวม', totalSold ? '฿'+Math.round(totalRev/1000000*10)/10+'M' : '-', 'var(--primary)')}
+          ${sc('📈 รายได้รวม', totalSold ? '฿'+Math.round(totalRev/1000000*10)/10+'M' : '-', 'var(--primary)')}
           ${sc('📊 กำไรเฉลี่ยต่อคัน %', avgMargin == null ? 'ยังไม่มีต้นทุน' : avgMargin+'%', avgMargin>=12?'var(--success)':'var(--warning)')}
           ${sc('🏆 รุ่นกำไรสูงสุด', escHtml(topModel.model.split(' ').slice(0,2).join(' ')), 'var(--warning)')}
         </div>
@@ -119,7 +119,7 @@ export default async function ModelProfitabilityPage(container) {
               <tr style="border-bottom:2px solid var(--border);background:var(--surface-2)">
                 <th style="text-align:left;padding:10px 10px;font-weight:600;color:var(--text-muted)">รุ่น</th>
                 <th style="text-align:right;padding:10px 10px;font-weight:600;color:var(--text-muted)">ขาย</th>
-                <th style="text-align:right;padding:10px 10px;font-weight:600;color:var(--text-muted)">Gross/คัน</th>
+                <th style="text-align:right;padding:10px 10px;font-weight:600;color:var(--text-muted)">กำไรต่อคัน</th>
                 <th style="text-align:right;padding:10px 10px;font-weight:600;color:var(--primary)">+คอมไฟแนนซ์/คัน</th>
                 <th style="text-align:right;padding:10px 10px;font-weight:600;color:var(--text-muted)">กำไร%</th>
                 <th style="padding:10px 10px;font-weight:600;color:var(--text-muted)">กำไรรวม</th>
@@ -204,12 +204,10 @@ export default async function ModelProfitabilityPage(container) {
     })
     document.getElementById('mp-excel-btn')?.addEventListener('click', () => {
       exportToExcel(exportData, 'Model_Profitability.xlsx', 'Profitability')
-      showToast('📥 Export Excel กำไรรายรุ่น แล้ว', 'success')
       document.querySelector('.modal-overlay')?.remove()
     })
     document.getElementById('mp-csv-btn')?.addEventListener('click', () => {
       exportToCSV(exportData, 'Model_Profitability.csv')
-      showToast('📋 Export CSV กำไรรายรุ่น แล้ว', 'success')
       document.querySelector('.modal-overlay')?.remove()
     })
   }

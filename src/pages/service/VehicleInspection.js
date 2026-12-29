@@ -110,7 +110,7 @@ export default async function VehicleInspectionPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🔍 Vehicle Inspection</div>
-            <div class="page-subtitle">ตรวจสภาพรถยนต์ — Checklist ละเอียด</div>
+            <div class="page-subtitle">ตรวจสภาพรถทีละรายการ</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
@@ -149,7 +149,6 @@ export default async function VehicleInspectionPage(container) {
     document.getElementById('add-ins-btn')?.addEventListener('click', () => openInsForm())
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(inspections.map(i => ({ ID: i.id, ประเภท: INSPECTION_TYPES[i.type]?.label, รถ: `${i.brand} ${i.model}`, VIN: i.vin, ลูกค้า: i.customerName, ช่าง: i.techName, วันที่: i.date, เลขไมล์: i.mileage, สถานะ: INS_STATUS[i.status]?.label, ผล: i.overallResult === 'pass' ? 'ผ่าน' : i.overallResult === 'fail' ? 'ไม่ผ่าน' : '-' })), 'inspections')
-      showToast('📥 Export แล้ว!', 'success')
     })
     bindDel(container, { col: 'vehicle_inspections', nameOf: r => `${r.vehiclePlate} ${r.model || ''}`.trim() }, inspections, loadData)
     document.querySelectorAll('.open-ins-btn').forEach(b => b.addEventListener('click', () => { const ins = inspections.find(x => x.id === b.dataset.id); if (ins) openChecklist(ins) }))

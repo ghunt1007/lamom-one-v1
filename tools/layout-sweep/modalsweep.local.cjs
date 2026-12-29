@@ -10,7 +10,7 @@ const ADD = /^\s*(?:[＋+➕]|เพิ่ม|สร้าง|บันทึก
   const N = 4, chunks = Array.from({ length: N }, (_, i) => routes.filter((_, j) => j % N === i))
   await Promise.all(chunks.map(async list => {
     const ctx = await b.newContext({ ...devices['Galaxy S9+'], viewport: { width: 360, height: 740 } })
-    await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-22-docs') } catch {}; window.open = () => null; window.print = () => {} })
+    await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-29-onestop') } catch {}; window.open = () => null; window.print = () => {} })
     const p = await ctx.newPage()
     p.on('dialog', d => d.dismiss().catch(() => {}))
     await p.goto('http://localhost:5198/'); await p.waitForTimeout(4000)

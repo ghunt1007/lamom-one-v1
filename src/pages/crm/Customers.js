@@ -1972,7 +1972,7 @@ export default async function CustomersPage(container) {
   document.getElementById('sheet-reconcile-btn')?.addEventListener('click', () => openSheetReconcile({ onDone: () => loadData() }))
   document.getElementById('export-cust-btn').addEventListener('click', () => {
     // Export เฉพาะรายการที่เห็นบนหน้าจอ (ตามตัวกรอง + สิทธิ์การมองเห็น) — เซลส์ไม่ควรดึงลูกค้าของทีมอื่นออกไปได้
-    if (!filtered.length) { showToast('ไม่มีข้อมูลสำหรับ Export', 'warning'); return }
+    if (!filtered.length) { showToast('ยังไม่มีข้อมูลให้ส่งออก', 'warning'); return }
     const rows = filtered.map(c => ({
       'ชื่อ': c.firstName || '', 'นามสกุล': c.lastName || '',
       'โทรศัพท์': c.phone || '', 'LINE ID': c.lineId || '', 'Email': c.email || '',
@@ -1985,7 +1985,6 @@ export default async function CustomersPage(container) {
       'ติดต่อล่าสุด': c.lastContactAt ? formatDate(c.lastContactAt) : '',
     }))
     exportToExcel(rows, `customers-${todayBangkok()}.xlsx`, 'ลูกค้า')
-    showToast(`Export ${rows.length} รายการแล้ว`, 'success')
   })
 
   const IMPORT_COLS = ['ชื่อ', 'นามสกุล', 'โทรศัพท์', 'LINE ID', 'Email', 'รถที่สนใจ', 'ที่มา', 'ผู้ดูแล', 'หมายเหตุ']

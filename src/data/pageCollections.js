@@ -715,17 +715,6 @@ export const PAGE_COLLECTIONS = {
   "ev_diagnostic_scans",
   "notes"
  ],
- "/ai/lami": [
-  "chat_lami_brain",
-  "complaints",
-  "csat",
-  "customers",
-  "debt_settlements",
-  "debts",
-  "job_cards",
-  "staff",
-  "vehicles"
- ],
  "/documents/contracts": [
   "contracts"
  ],
@@ -864,8 +853,10 @@ export const PAGE_COLLECTIONS = {
  "/ai/insights": [
   "ai_insight_actions",
   "bookings",
+  "complaints",
   "customers",
   "followups",
+  "job_cards",
   "vehicles"
  ],
  "/training/certification": [

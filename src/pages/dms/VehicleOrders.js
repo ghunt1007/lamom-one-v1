@@ -423,7 +423,6 @@ export default async function VehicleOrdersPage(container) {
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
     // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
     exportToExcel(orders.map(o => ({ เลขที่:o.orderNo, ยี่ห้อ:o.brand, รุ่น:o.model, รุ่นย่อย:o.variant||"", สี:o.color, จำนวน:orderedQty(o), รับแล้ว:receivedQty(o), ต้นทุน:o.unitCost, มูลค่ารวม:(o.unitCost||0)*orderedQty(o), สถานะ:STATUS[o.status]?.label||o.status, วันรับคาด:formatDate(o.expectedDate), Supplier:o.supplier, หมายเหตุ:o.notes||"" })), `orders-${todayBangkok()}.xlsx`, 'คำสั่งซื้อ')
-    showToast('Export แล้ว', 'success')
   })
   document.querySelectorAll('.sf-ord').forEach(btn => btn.addEventListener('click', () => {
     statusFilter = btn.dataset.sf

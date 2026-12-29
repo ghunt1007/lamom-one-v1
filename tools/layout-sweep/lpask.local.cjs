@@ -3,7 +3,7 @@ const { chromium } = require('playwright'); const fs = require('fs')
 const qs = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'))
 ;(async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } })
-  await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-22-docs') } catch {} })
+  await ctx.addInitScript(() => { try { localStorage.setItem('lamom.whatsNewSeen', '2026-12-29-onestop') } catch {} })
   const p = await ctx.newPage(); const out = []
   p.on('dialog', d => d.dismiss().catch(() => {}))
   await p.goto('http://localhost:5198/'); await p.waitForTimeout(4000)

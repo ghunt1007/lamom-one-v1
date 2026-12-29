@@ -277,7 +277,6 @@ export default async function ExecutiveSummaryPage(container) {
         { 'หัวข้อ': 'กำไรขั้นต้น (บาท)', 'ข้อมูล': s.finance.grossProfit ?? '-' },
         { 'หัวข้อ': 'เซลส์อันดับ 1 เดือนนี้', 'ข้อมูล': s.people.topSales },
       ], `Executive_Summary_${s.month.replace(' ', '_')}.xlsx`, 'Summary')
-      showToast('📥 ส่งออกสรุปแล้ว', 'success')
     })
     document.getElementById('share-btn')?.addEventListener('click', () => {
       const text = `📊 สรุปร้าน ${s.month}\n\n🚗 ยอดขาย: ${s.sales.actual}${s.sales.target ? `/${s.sales.target} คัน (${Math.round(s.sales.actual/s.sales.target*100)}%)` : ' คัน'}\n💰 รายได้: ${formatCurrency(s.sales.revenue)}\n🔧 ใบงานบริการ: ${s.service.jobs ?? '-'} งาน${s.service.csat != null ? ` · คะแนนลูกค้า ⭐${s.service.csat}/5` : ''}\n📈 กำไรขั้นต้น: ${gpText(s)}\n👑 Top Sales: ${s.people.topSales}`

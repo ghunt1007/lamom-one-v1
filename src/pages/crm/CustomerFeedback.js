@@ -90,7 +90,6 @@ export default async function CustomerFeedbackPage(container) {
     document.getElementById('add-fb-btn')?.addEventListener('click', () => openFeedbackForm())
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(feedbacks.map(f => ({ ID: f.id, ลูกค้า: f.customerName, ประเภท: FEEDBACK_TYPES[f.type]?.label, แผนก: DEPARTMENTS[f.department]||f.department, ช่องทาง: f.channel, คะแนน: f.score ?? '', NPS: f.nps ?? '', ความเห็น: f.comment, วันที่: f.date })), 'customer_feedback')
-      showToast('📥 Export แล้ว!', 'success')
     })
     container.querySelectorAll('.open-fb-btn').forEach(b => b.addEventListener('click', () => {
       const f = feedbacks.find(x => x.id === b.dataset.id); if (f) openFeedbackDetail(f)

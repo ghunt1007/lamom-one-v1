@@ -224,7 +224,7 @@ export default async function EvRangePlannerPage(container) {
     document.getElementById('share-btn')?.addEventListener('click', () => {
       const summary = `${selVehicle.model} | SoC ${socPct}% | เที่ยว ${tripDist} km | ${acOn ? 'AC on' : 'AC off'} | ${highway ? 'ทางด่วน' : 'ในเมือง'}`
       navigator.clipboard?.writeText(summary)
-        .then(() => showToast(`📤 Copy แผนการเดินทาง ${selVehicle.model} ${tripDist} km แล้ว — วางใน LINE ได้เลย`, 'success'))
+        .then(() => showToast(`📋 คัดลอกแผนการเดินทาง ${selVehicle.model} ${tripDist} km แล้ว — วางใน LINE ได้เลย`, 'success'))
         .catch(() => showToast(`📤 แชร์แผนการเดินทาง ${selVehicle.model} ${tripDist} km แล้ว`, 'success'))
     })
     container.querySelectorAll('.preset-btn').forEach(b => b.addEventListener('click', () => {

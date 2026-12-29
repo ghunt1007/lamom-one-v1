@@ -157,7 +157,6 @@ export default async function MarginPage(container) {
       const m = hasCost(s.cost, s.salePrice) ? calcMargin(s) : null
       return { วันที่:s.date, ลูกค้า:s.custName, รถ:carOf(s), ราคาขาย:s.salePrice, ต้นทุน:s.cost, กำไรหยาบ:m ? m.gross : '', Finance:s.finance, ประกัน:s.insurance, อุปกรณ์:s.accessory, ส่วนลด:s.discount, กำไรสุทธิ:m ? m.net : '', Margin:m ? m.pct+'%' : '', เซลส์:s.salesName }
     }), `margin-${todayBangkok()}.xlsx`, 'Margin')
-    showToast('Export แล้ว', 'success')
   })
   document.querySelector('.mf-btn').addEventListener('click', () => { monthFilter = 'all'; refreshMonthBtns(); applyFilter() })
 
