@@ -5,7 +5,10 @@
  * - คำขอคืนเงินทั่วไป (workflow ขออนุมัติ → อนุมัติ → โอน)
  * Route: /finance/refund
  */
-import { okToDecide } from '../../utils/ownRequest.js'
+import { okToDecide, isOwnRequest } from '../../utils/ownRequest.js'
+import { BANKS, PAY_FIELDS, payBad, payLine, hasPay, payWarnings } from '../../utils/refundPay.js'
+import { openRecord, editBtn, bindEdit } from '../../utils/recordForm.js'
+import { copyText } from '../../utils/copyText.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { toMoney } from '../../utils/money.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
@@ -43,6 +46,16 @@ const STATUS_CFG = {
   rejected:    { label:'ปฏิเสธ',      bg:'var(--danger)',  icon:'❌' },
 }
 
+const TYPES = ['คืนมัดจำ', 'คืนมัดจำป้ายแดง', 'คืนส่วนเกิน', 'คืนค่าบริการ']
+// คนอื่นดูสถานะได้อย่างเดียว ตรงกับสิทธิ์แก้ในฐานข้อมูล
+const canAct = () => ['owner', 'admin', 'manager', 'finance'].includes(getState('role') || getState('user')?.role || '')
+const PAY_FORM = col => ({ icon: '🏦', editText: 'บัญชีรับเงินคืน', col, step: true, nameOf: r => r.custName || r.customer, fields: PAY_FIELDS, formValue: r => ({ ...r, refundAccName: r.refundAccName || r.custName || r.customer || '' }), check: payBad })
+const REQ_FORM = {
+  icon: '💸', editText: 'แก้คำขอคืนเงิน', col: 'refund_requests', nameOf: r => r.customer, keep: r => r.status === 'pending' ? '' : 'อนุมัติแล้ว ลบไม่ได้',
+  fields: [{ key: 'customer', label: 'ชื่อลูกค้า', required: true }, { key: 'type', label: 'ประเภทการคืน', type: 'select', required: true, options: Object.fromEntries(TYPES.map(t => [t, t])) }, { key: 'amount', label: 'ยอดเงิน (บาท)', type: 'number', required: true }, ...PAY_FIELDS.map(f => ({ ...f, required: false })), { key: 'reason', label: 'เหตุผล', type: 'textarea', required: true }],
+  check: payBad,
+}
+
 export default async function RefundPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -50,11 +63,12 @@ export default async function RefundPage(container) {
   let bookings = []
   let refunds = []
   let loading = true
+  let showAll = false
 
   async function loadData() {
     loading = true
     try {
-      bookings = await mineRows(listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 500), 'salesName')
+      bookings = await mineRows(listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000), 'salesName')
       refunds = await listLive('refund_requests', companyScopeFilters(), 'date', 'desc', 200)
     } catch (e) { /* keep whatever loaded */ }
     loading = false
@@ -70,6 +84,13 @@ export default async function RefundPage(container) {
   }
 
 
+  const allBack = () => [...bookings.filter(b => b.status === 'ถอนจอง'), ...refunds.filter(r => r.status !== 'rejected')]
+  // บัญชีรับเงินคืนบนการ์ด: กดคัดลอกเลขไปวางในแอปธนาคารได้เลย
+  const payHtml = (r, wait) => hasPay(r) ? `<div style="font-size:0.76rem;margin-top:4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span style="overflow-wrap:anywhere">🏦 ${escHtml(payLine(r))}</span><button class="btn btn-xs btn-secondary pay-copy" data-acc="${escHtml(String(r.refundAccNo).replace(/\D/g, ''))}">📋 คัดลอกเลข</button>${wait ? `<button class="btn btn-xs btn-ghost pay-edit" data-id="${escHtml(r.id)}">แก้</button>` : ''}</div>${wait ? payWarnings(r, allBack()).map(w => `<div style="font-size:0.72rem;color:var(--warning);margin-top:2px">⚠️ ${escHtml(w)}</div>`).join('') : ''}`
+    : wait ? `<button class="btn btn-xs btn-secondary pay-edit" data-id="${escHtml(r.id)}" style="margin-top:6px">🏦 ใส่บัญชีรับเงินคืน</button>` : ''
+  // ก่อนกดว่าโอนแล้ว: บอกว่าโอนเข้าบัญชีไหน และมีอะไรน่าสงสัย
+  const payAsk = (r, by, uid) => `${hasPay(r) ? `<br><br>เข้าบัญชี <b>${escHtml(payLine(r))}</b>` : ''}${[...payWarnings(r, allBack()), ...(isOwnRequest(by, uid) ? ['คุณเป็นคนยื่นเรื่องนี้เอง ควรให้อีกคนเป็นคนโอน'] : [])].map(w => `<br>⚠️ ${escHtml(w)}`).join('')}`
+
   function render() {
     if (loading) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
@@ -78,6 +99,9 @@ export default async function RefundPage(container) {
     // ── ข้อมูลลิงค์จากใบจองจริง ──
     const withdrawals = bookings.filter(b => b.status === 'ถอนจอง')
     const waitRefund = withdrawals.filter(b => refundStatusOf(b) === 'รอคืนเงิน')
+    // รอคืนขึ้นก่อนเสมอ ที่จบแล้วโชว์ 5 รายล่าสุด
+    const doneBack = withdrawals.filter(b => !waitRefund.includes(b)).sort((a, b) => String(b.refundedAt || b.cancelDate || '').localeCompare(String(a.refundedAt || a.cancelDate || '')))
+    const backList = [...waitRefund.sort((a, b) => String(a.cancelDate || '').localeCompare(String(b.cancelDate || ''))), ...(showAll ? doneBack : doneBack.slice(0, 5))]
     const verifyQueue = bookings.filter(b => b.paymentVerifyStatus === 'รอการเงินยืนยัน')
     const recentVerified = bookings.filter(b => b.paymentVerifyStatus === 'ยืนยันแล้ว').slice(0, 5)
     const pendingReq = refunds.filter(r => r.status === 'pending')
@@ -98,7 +122,7 @@ export default async function RefundPage(container) {
         </div>
         </section>
 
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:16px">
           ${sc('💸 รอคืนเงินจอง (ถอนจอง)', waitRefund.length + ' ราย', waitRefund.length ? 'var(--warning)' : 'var(--success)')}
           ${sc('💰 ยอดรอคืนรวม', formatCurrency(waitAmount), waitAmount ? 'var(--danger)' : 'var(--success)')}
           ${sc('🔍 รอยืนยันยอดโอนเข้า', verifyQueue.length + ' ราย', verifyQueue.length ? 'var(--warning)' : 'var(--success)')}
@@ -131,7 +155,7 @@ export default async function RefundPage(container) {
         <!-- Section 2: คืนเงินจองจากการถอนจอง -->
         <div style="font-size:0.82rem;font-weight:700;color:var(--primary);margin:14px 0 8px">❌ ถอนจอง — คืนเงินจองลูกค้า (ลิงค์จากใบจองจริง)</div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:8px">
-          ${withdrawals.map(b => {
+          ${backList.map(b => {
             const rs = refundStatusOf(b)
             const amt = refundDue(b)
             const rc = rs === 'คืนเงินแล้ว' ? 'var(--success)' : rs === 'รอคืนเงิน' ? 'var(--warning)' : 'var(--text-muted)'
@@ -145,6 +169,7 @@ export default async function RefundPage(container) {
                     <span style="font-size:0.64rem;font-weight:700;padding:1px 8px;border-radius:8px;background:${rc}22;color:${rc};border:1px solid ${rc}55">💸 ${escHtml(rs)}</span>
                   </div>
                   <div style="font-size:0.7rem;color:var(--text-muted)">ถอนเมื่อ ${formatDate(b.cancelDate) || '—'} · เหตุผล: ${b.cancelCategory ? escHtml(withdrawCategoryLabel(b.cancelCategory)) + ' — ' : ''}${escHtml(b.cancelReason || b.refundReason || '—')} · เซลส์ ${escHtml(b.salesName || '—')}${b.refundDeduct ? ' · หักค่าดำเนินการ ' + formatCurrency(b.refundDeduct) : ''}${b.refundedAt ? ' · โอนคืนแล้ว ' + formatDate(b.refundedAt) + (b.refundedBy ? ' โดย ' + escHtml(b.refundedBy) : '') : ''}${/^https:\/\//.test(b.refundSlipUrl || '') ? ` · <a href="${escHtml(b.refundSlipUrl)}" target="_blank" rel="noopener">📎 สลิป</a>` : ''}${amt > 0 ? (refundDocsSent(b) ? ' · 📄 ส่งเอกสารคืนจองแล้ว' + (b.refundDocsDate ? ' ' + formatDate(b.refundDocsDate) : '') : ' · 📄 ยังไม่ส่งเอกสารคืนจอง') : ''}</div>
+                  ${payHtml(b, rs === 'รอคืนเงิน')}
                 </div>
                 <div style="margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px">
                   <div style="font-size:0.95rem;font-weight:900;color:${amt > 0 ? 'var(--danger)' : 'var(--text-muted)'}">${amt > 0 ? '-' + formatCurrency(amt) : 'ไม่มียอดคืน'}</div>
@@ -158,6 +183,7 @@ export default async function RefundPage(container) {
               </div>
             </div>`
           }).join('')}
+          ${doneBack.length > 5 && !showAll ? `<button class="btn btn-sm btn-ghost" id="rf-all">ดูที่จบแล้วอีก ${doneBack.length - 5} ราย</button>` : ''}
           ${!withdrawals.length ? '<div style="font-size:0.76rem;color:var(--text-muted);padding:8px 4px">ไม่มีใบจองที่ถอน</div>' : ''}
         </div>
 
@@ -170,6 +196,11 @@ export default async function RefundPage(container) {
       </div>`
 
     document.getElementById('rf-refresh')?.addEventListener('click', () => loadData())
+    const backOf = id => bookings.find(x => x.id === id) ? ['bookings', bookings.find(x => x.id === id)] : ['refund_requests', refunds.find(x => x.id === id)]
+    container.querySelectorAll('.pay-edit').forEach(b => b.addEventListener('click', () => { const [col, r] = backOf(b.dataset.id); if (r) openRecord(PAY_FORM(col), r, { reload: loadData }) }))
+    container.querySelectorAll('.pay-copy').forEach(b => b.addEventListener('click', () => copyText(b.dataset.acc, '📋 คัดลอกเลขบัญชีแล้ว')))
+    document.getElementById('rf-all')?.addEventListener('click', () => { showAll = true; render() })
+    bindEdit(container, REQ_FORM, refunds, loadData)
     document.getElementById('new-refund-btn')?.addEventListener('click', () => openNewRefundModal())
 
     // (v1.0.2847) ตรวจแล้วเงินไม่เข้า → เดิมมีแต่ปุ่มยืนยัน เซลส์รอไปเรื่อยๆ โดยไม่รู้
@@ -246,7 +277,7 @@ export default async function RefundPage(container) {
       const b = bookings.find(x => x.id === btn.dataset.id)
       if (!b) return
       const amt = refundDue(b)
-      const ok = await confirmDialog({ title: '💸 ยืนยันโอนเงินคืนลูกค้า', message: `ยืนยันว่าโอนเงินจอง ${formatCurrency(amt)} คืนให้ "${escHtml(b.custName || b.bookingNo)}" แล้ว? ฝ่ายขายจะเห็นสถานะ "คืนเงินแล้ว" ทันที`, confirmText: 'โอนคืนแล้ว' })
+      const ok = await confirmDialog({ title: '💸 ยืนยันโอนเงินคืนลูกค้า', message: `ยืนยันว่าโอนเงินจอง ${formatCurrency(amt)} คืนให้ "${escHtml(b.custName || b.bookingNo)}" แล้ว? ฝ่ายขายจะเห็นสถานะ "คืนเงินแล้ว" ทันที${payAsk(b, b.cancelledBy)}`, confirmText: 'โอนคืนแล้ว' })
       if (!ok) return
       const today = todayBangkok()
       try {
@@ -267,10 +298,12 @@ export default async function RefundPage(container) {
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.reject-btn').forEach(b => b.addEventListener('click', async () => {
+      const why = await promptDialog({ title: '❌ ไม่อนุมัติคืนเงิน', label: 'บอกเหตุผลให้คนยื่นรู้ (เว้นว่างได้)', confirmText: 'ไม่อนุมัติ' })
+      if (why === null || why === undefined || why === false) return
       try {
-        await updateDocData('refund_requests', b.dataset.id, { status: 'rejected', approvedBy: myName() })
+        await updateDocData('refund_requests', b.dataset.id, { status: 'rejected', approvedBy: myName(), rejectReason: String(why).trim() })
         const rr = refunds.find(x => x.id === b.dataset.id)
-        if (rr) notifyTeam(requestNotice({ type: 'finance', what: `คืนเงิน ${formatCurrency(rr.amount || 0)}`, staff: rr.requestedBy || '', status: 'rejected', link: '/finance/refund', detail: `ลูกค้า ${rr.customer || '-'}`, byUid: rr.byUid })).catch(() => {})
+        if (rr) notifyTeam(requestNotice({ type: 'finance', what: `คืนเงิน ${formatCurrency(rr.amount || 0)}`, staff: rr.requestedBy || '', status: 'rejected', link: '/finance/refund', detail: `ลูกค้า ${rr.customer || '-'}${String(why).trim() ? ` · ${String(why).trim()}` : ''}`, byUid: rr.byUid })).catch(() => {})
         showToast('❌ ปฏิเสธคำขอคืนเงิน', 'warning'); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
@@ -279,11 +312,11 @@ export default async function RefundPage(container) {
       if (!r) return
       // เดิมปุ่มนี้กดแล้วโอนสถานะทันที ไม่มี confirmDialog ทั้งที่เป็นการยืนยันว่า "โอนเงินจริงแล้ว" — ต่างจาก
       // ปุ่ม verify-ok-btn/refund-done-btn ข้างบนในไฟล์นี้เองที่มี confirmDialog ทุกครั้ง เพิ่มให้ตรงกัน
-      const ok = await confirmDialog({ title: '💸 ยืนยันโอนเงินคืน', message: `ยืนยันว่าโอนเงินคืน ${formatCurrency(r.amount || 0)} ให้ "${escHtml(r.customer)}" แล้ว?`, confirmText: 'โอนเงินแล้ว' })
+      const ok = await confirmDialog({ title: '💸 ยืนยันโอนเงินคืน', message: `ยืนยันว่าโอนเงินคืน ${formatCurrency(r.amount || 0)} ให้ "${escHtml(r.customer)}" แล้ว?${payAsk(r, r.requestedBy, r.byUid)}`, confirmText: 'โอนเงินแล้ว' })
       if (!ok) return
       const today = todayBangkok()
       try {
-        await updateDocData('refund_requests', r.id, { status: 'transferred', txDate: today })
+        await updateDocData('refund_requests', r.id, { status: 'transferred', txDate: today, transferredBy: myName() })
         showToast('💸 โอนเงินคืน ' + formatCurrency(r.amount || 0) + ' เรียบร้อย', 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -292,8 +325,8 @@ export default async function RefundPage(container) {
 
   function refundRow(r) {
     const cfg        = STATUS_CFG[r.status] || UNKNOWN_STATUS
-    const txLine     = r.txDate ? ' · โอน ' + formatDate(r.txDate) : ''
-    const approvLine = r.approvedBy ? ' · อนุมัติโดย ' + escHtml(r.approvedBy) : ''
+    const txLine     = r.txDate ? ' · โอน ' + formatDate(r.txDate) + (r.transferredBy ? ' โดย ' + escHtml(r.transferredBy) : '') : ''
+    const approvLine = r.approvedBy ? (r.status === 'rejected' ? ' · ไม่อนุมัติโดย ' : ' · อนุมัติโดย ') + escHtml(r.approvedBy) + (r.rejectReason ? ' (' + escHtml(r.rejectReason) + ')' : '') : ''
     const actionBtns = r.status === 'pending'
       ? '<button class="btn btn-xs btn-primary approve-btn" data-id="' + r.id + '" style="font-size:0.66rem">✅ อนุมัติ</button><button class="btn btn-xs btn-secondary reject-btn" data-id="' + r.id + '" style="font-size:0.66rem;margin-left:4px">❌ ปฏิเสธ</button>'
       : r.status === 'approved'
@@ -309,10 +342,11 @@ export default async function RefundPage(container) {
             <span style="font-size:0.62rem;background:${cfg.bg};color:#fff;padding:1px 8px;border-radius:8px">${cfg.icon} ${cfg.label}</span>
           </div>
           <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(r.reason)} · ยื่น ${formatDate(r.date)}${approvLine}${txLine}</div>
+          ${payHtml(r, canAct() && ['pending', 'approved'].includes(r.status))}
         </div>
         <div style="text-align:right;flex-shrink:0">
           <div style="font-size:1rem;font-weight:900;color:var(--danger)">-${formatCurrency(r.amount)}</div>
-          <div style="margin-top:4px">${actionBtns}</div>
+          <div style="margin-top:4px">${canAct() ? actionBtns + (r.status === 'pending' ? ' ' + editBtn(r.id) : '') : ''}</div>
         </div>
       </div>
     </div>`
@@ -325,9 +359,10 @@ export default async function RefundPage(container) {
         <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อลูกค้า</label><input class="input" id="rf-cust" style="width:100%;margin-top:3px" placeholder="ชื่อลูกค้า..."></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">ประเภทการคืน</label>
           <select class="input" id="rf-type" style="width:100%;margin-top:3px">
-            <option>คืนมัดจำ</option><option>คืนมัดจำป้ายแดง</option><option>คืนส่วนเกิน</option><option>คืนค่าบริการ</option>
+            ${TYPES.map(t => `<option>${t}</option>`).join('')}
           </select></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">ยอดเงิน (บาท)</label><input class="input" id="rf-amount" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
+        ${PAY_FIELDS.map(f => `<div><label style="font-size:0.72rem;color:var(--text-muted)">${f.label} (ใส่ทีหลังได้)</label><input class="input" id="rf-${f.key}" ${f.suggest ? 'list="rf-banks" autocomplete="off"' : ''} style="width:100%;margin-top:3px"></div>`).join('')}<datalist id="rf-banks">${BANKS.map(b => `<option value="${escHtml(b)}">`).join('')}</datalist>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">เหตุผล</label><textarea class="input" id="rf-reason" style="width:100%;margin-top:3px;height:60px" placeholder="เหตุผลการคืนเงิน..."></textarea></div>
       </div>`,
       confirmText:'📤 ส่งขออนุมัติ',
@@ -336,11 +371,13 @@ export default async function RefundPage(container) {
         const amount=toMoney(document.getElementById('rf-amount')?.value)
         const reason=document.getElementById('rf-reason')?.value?.trim()
         if(!cust||!amount||!reason){showToast('กรุณากรอกข้อมูลให้ครบ','warning');return false}
+        const pay = Object.fromEntries(PAY_FIELDS.map(f => [f.key, document.getElementById('rf-' + f.key)?.value.trim() || '']))
+        if (payBad(pay)) { showToast('❗ ' + payBad(pay), 'warning'); return false }
         const type=document.getElementById('rf-type')?.value||'คืนมัดจำ'
         // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
         // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
         try {
-          const newId = await createDoc('refund_requests', { customer:cust, type, amount, reason, status:'pending', date:todayBangkok(), approvedBy:'', txDate:'', companyId: myEffectiveCompanyId(), requestedBy: myName(), byUid: getState('user')?.uid || '' })
+          const newId = await createDoc('refund_requests', { ...pay, customer:cust, type, amount, reason, status:'pending', date:todayBangkok(), approvedBy:'', txDate:'', companyId: myEffectiveCompanyId(), requestedBy: myName(), byUid: getState('user')?.uid || '' })
           notifyTeam({ ...requestNotice({ type: 'finance', roles: ['finance', 'manager'], what: `${type} ${formatCurrency(amount)}`, staff: myName(), link: '/finance/refund', detail: `ลูกค้า ${cust} · ${reason}` }), apprRef: newId ? 'refund_requests/' + newId : '' }).catch(() => {})
           showToast('📤 ยื่นขอคืนเงิน ' + formatCurrency(amount) + ' แล้ว','success')
           await loadData()

@@ -1,0 +1,37 @@
+// (v1.0.3351) จุดเสี่ยงที่ควรดูก่อนปิดเดือน ตามแนวตรวจภายในของโชว์รูม: อนุมัติเอง · ไม่มีใบเสร็จ · ใบสั่งซื้อไม่ครบ · คืนเงินไม่มีหลักฐาน · งานซ่อมค้างนาน
+// ชี้ให้ดูเท่านั้น ไม่ห้าม ไม่แก้ข้อมูล · ไฟล์ล้วน
+import { ymdBangkok, toDate } from './format.js'
+import { openJob } from './techBoard.js'
+import { refundStatusOf, refundDue } from './financeQueue.js'
+import { hasPay } from './refundPay.js'
+
+const n = v => Number(v) || 0
+const same = (a, b) => !!String(a || '').trim() && String(a).trim() === String(b || '').trim()
+const ymd = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : ymdBangkok(v)
+const OK = ['approved', 'paid', 'ordered', 'received', 'transferred']
+export const OLD_JOB_DAYS = 14
+
+/** → [{ key, icon, text, sub, link }] */
+export function controlPoints({ claims = [], petty = [], approvals = [], jobs = [], bookings = [], refunds = [], pos = [] } = {}, ym, today) {
+  const live = l => (l || []).filter(r => r && !r.deleted), inM = d => !!d && String(ymd(d) || '').startsWith(ym), sum = l => l.reduce((a, r) => a + n(r.amount), 0)
+  const c = live(claims).filter(r => OK.includes(r.status) && inM(r.date)), p = live(petty).filter(r => r.type === 'out' && OK.includes(r.status) && inM(r.time))
+  const a = live(approvals).filter(r => OK.includes(r.status) && inM(r.submitDate || r.createdAt)), o = live(pos).filter(r => inM(r.requestDate || r.date || r.createdAt) && !['rejected', 'cancelled'].includes(r.status))
+  const rf = live(refunds).filter(r => OK.includes(r.status) && inM(r.date))
+  const back = live(bookings).filter(b => b.status === 'ถอนจอง' && b.refundStatus === 'คืนเงินแล้ว' && refundStatusOf(b) === 'คืนเงินแล้ว' && refundDue(b) > 0 && inM(b.refundedAt))
+  const names = (l, f) => [...new Set(l.map(f).filter(Boolean))].slice(0, 3).join(', ')
+  const out = [], add = (key, icon, l, text, sub, link) => { if (l.length) out.push({ key, icon, n: l.length, text, sub, link }) }
+
+  const self = [[c, r => r.staffName, '/hr/expense'], [p, r => r.by, '/finance/petty-cash'], [a, r => r.submittedBy, '/finance/expenses'], [rf, r => r.requestedBy, '/finance/refund'], [o.filter(r => OK.includes(r.status)), r => r.requestedBy, '/finance/po']]
+    .flatMap(([l, f, link]) => l.filter(r => same(r.approvedBy, f(r))).map(r => ({ ...r, link })))
+  add('self', '👤', self, `คนยื่นกับคนอนุมัติเป็นคนเดียวกัน ${self.length} รายการ`, `รวม ${sum(self).toLocaleString('en-US')} บาท · ${names(self, r => r.approvedBy)}`, self[0]?.link)
+  const noc = c.filter(r => r.receipt === false), nop = p.filter(r => r.receipt === false), bare = [...noc, ...nop]
+  add('receipt', '🧾', bare, `จ่ายแล้วแต่ยังไม่มีใบเสร็จ ${bare.length} รายการ`, `รวม ${sum(bare).toLocaleString('en-US')} บาท · ${names(bare, r => r.staffName || r.by)}`, noc.length ? '/hr/expense' : '/finance/petty-cash')
+  const zero = o.filter(r => n(r.amount) <= 0 || !String(r.supplier || r.supplierName || r.vendor || '').trim())
+  add('po', '📦', zero, `ใบสั่งซื้อไม่มียอดเงินหรือชื่อผู้ขาย ${zero.length} ใบ`, names(zero, r => r.title || r.poNo || r.no), '/finance/po')
+  const nobody = [...back.filter(b => !hasPay(b) && !b.refundSlipUrl), ...rf.filter(r => r.status === 'transferred' && !hasPay(r) && !r.refundSlipUrl)]
+  add('refund', '💸', nobody, `คืนเงินแล้วแต่ไม่มีบัญชีผู้รับหรือสลิป ${nobody.length} ราย`, names(nobody, r => r.custName || r.customer), '/finance/refund')
+  const age = j => { const d = toDate(j.createdAt); return d ? Math.floor((Date.parse(today) - Date.parse(ymdBangkok(d))) / 864e5) : 0 }
+  const old = ym >= String(today).slice(0, 7) || new Date(Date.parse(today)).getUTCDate() <= 10 ? live(jobs).filter(j => openJob(j) && j.status !== 'done' && age(j) > OLD_JOB_DAYS).sort((x, y) => age(y) - age(x)) : []
+  add('jobs', '🔧', old, `งานซ่อมเปิดค้างเกิน ${OLD_JOB_DAYS} วัน ${old.length} งาน`, old.slice(0, 3).map(j => `${j.jobNo || j.plate || j.custName || 'งานซ่อม'} ${age(j)} วัน`).join(', '), '/service/jobs')
+  return out
+}

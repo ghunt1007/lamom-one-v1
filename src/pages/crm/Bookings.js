@@ -1,3 +1,4 @@
+import { BANKS, payBad, payLine } from '../../utils/refundPay.js'
 import { mountViews } from '../../utils/savedViews.js'
 import { seesCost, costRows } from '../../utils/costView.js'
 import { moveMoney, movedInto } from '../../utils/moveMoney.js'
@@ -1247,6 +1248,11 @@ export default async function BookingsPage(container) {
           </div>
           ${paidSlipsText(b) ? `<div style="font-size:0.72rem;color:var(--text-muted);margin:0 0 6px">การเงินยืนยัน: ${paidSlipsText(b)}</div>` : ''}
           <div id="wd-net" style="font-size:0.8rem;font-weight:700;margin:-4px 0 8px"></div>
+          <div id="wd-pay" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:8px">
+            <div class="input-group" style="margin:0"><label class="input-label">ธนาคารที่จะรับเงินคืน</label><input class="input" id="wd-bank" list="wd-banks" autocomplete="off" value="${escHtml(b.refundBank || '')}" placeholder="ใส่ทีหลังได้"><datalist id="wd-banks">${BANKS.map(x => `<option value="${escHtml(x)}">`).join('')}</datalist></div>
+            <div class="input-group" style="margin:0"><label class="input-label">เลขบัญชีหรือพร้อมเพย์</label><input class="input" id="wd-acc" inputmode="numeric" value="${escHtml(b.refundAccNo || '')}"></div>
+            <div class="input-group" style="margin:0"><label class="input-label">ชื่อบัญชี</label><input class="input" id="wd-accname" value="${escHtml(b.refundAccName || b.custName || '')}"></div>
+          </div>
           <div id="wd-refund-note" style="font-size:0.74rem;color:var(--warning);background:var(--surface-2);padding:8px 10px;border-radius:8px">
             💸 ระบบจะเปิดเรื่อง "รอคืนเงิน" และแจ้งฝ่ายการเงินอัตโนมัติ — ติดตามสถานะได้จนการเงินโอนคืนลูกค้าแล้ว
           </div>` : `
@@ -1263,7 +1269,7 @@ export default async function BookingsPage(container) {
       el.querySelector('#wd-comp-g').style.display = catEl.value === 'competitor' ? '' : 'none'
       el.querySelector('#wd-new-g').style.display = catEl.value === 'moved' ? '' : 'none'
       const c = carry()
-      for (const id of ['#wd-net', '#wd-refund-note', '#wd-money']) { const x = el.querySelector(id); if (x) x.style.display = c ? 'none' : id === '#wd-money' ? 'grid' : '' }
+      for (const id of ['#wd-net', '#wd-refund-note', '#wd-money', '#wd-pay']) { const x = el.querySelector(id); if (x) x.style.display = c ? 'none' : ['#wd-money', '#wd-pay'].includes(id) ? 'grid' : '' }
     }
     // (v1.0.2848) ย้ายไปใบใหม่ เงินตามไปด้วย — เดิมเปิดเรื่องคืนเงินทั้งที่ลูกค้าไม่ได้ขอคืน
     const carry = () => hasMoney && catEl.value === 'moved' && !!el.querySelector('#wd-carry')?.checked
@@ -1284,6 +1290,9 @@ export default async function BookingsPage(container) {
       const reason = reasonEl.value.trim().replace(/\s*[-–—:]$/, '').trim()
       if (!catEl.value) { showToast('⚠️ กรุณาเลือกหมวดเหตุผล', 'warning'); return }
       if (!reason) { showToast('⚠️ กรุณาระบุรายละเอียดเหตุผลที่ถอนจอง', 'warning'); return }
+      const wv = id => el.querySelector(id)?.value.trim() || '', pay = { refundBank: wv('#wd-bank'), refundAccNo: wv('#wd-acc'), refundAccName: wv('#wd-accname') }
+      const bad = hasMoney && !carry() ? payBad(pay) : ''
+      if (bad) { showToast('⚠️ ' + bad, 'warning'); return }
       const patch = withdrawPatch({
         cancelDate: el.querySelector('#wd-date').value || today, reason, category: catEl.value,
         competitor: el.querySelector('#wd-comp').value, newBookingNo: el.querySelector('#wd-new').value,
@@ -1291,6 +1300,7 @@ export default async function BookingsPage(container) {
         hasMoney: hasMoney && !carry(), by: myName(),
       })
       if (carry()) patch.moveMoney = true
+      if (patch.refundAmount > 0 && pay.refundAccNo) Object.assign(patch, pay)
       const refundAmount = patch.refundAmount
       const btn = el.querySelector('#wd-s'); btn.disabled = true
       const undo = isUndoDelivery(b.status, 'ถอนจอง')
@@ -1800,6 +1810,7 @@ export default async function BookingsPage(container) {
             (b.refundDeduct ? dRow('หักค่าดำเนินการ', formatCurrency(b.refundDeduct)) : '') +
             dRow(b.refundDeduct ? 'ยอดคืนสุทธิ' : 'ยอดคืนเงินจอง', formatCurrency(b.refundAmount || (b.refundDeduct ? 0 : depositAmt(b)) || 0)) +
             (b.cancelledBy ? dRow('ผู้บันทึกถอนจอง', b.cancelledBy) : '') +
+            (payLine(b) ? dRow('บัญชีรับเงินคืน', payLine(b)) : '') +
             (b.refundedBy ? dRow('ผู้โอนคืน', b.refundedBy) : '') +
             (/^https:\/\//.test(b.refundSlipUrl || '') ? '<div class="d-row" style="font-size:0.82rem;display:flex;gap:6px;padding:2px 0"><span style="color:var(--text-muted);min-width:110px;flex-shrink:0">สลิปโอนคืน</span><a href="' + escHtml(b.refundSlipUrl) + '" target="_blank" rel="noopener">📎 เปิดดู</a></div>' : '') +
             dRow('ส่งเอกสารคืนจอง', refundDocsSent(b) ? '✅ ส่งแล้ว' + (b.refundDocsDate ? ' ' + formatDate(b.refundDocsDate) : '') : '⏳ ยังไม่ส่ง') +

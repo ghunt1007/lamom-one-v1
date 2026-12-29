@@ -951,6 +951,7 @@ export const PAGE_COLLECTIONS = {
   "payroll_records",
   "petty_cash",
   "purchase_orders",
+  "refund_requests",
   "used_cars",
   "vehicles",
   "withholding_tax_certs"
