@@ -16,7 +16,8 @@ import { callLink } from '../../utils/callLink.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { navigate } from '../../core/router.js'
 import { newShareToken } from '../../utils/quoteShare.js'
-import { FREELANCE, isFreelancer, agentInviteText, isPendingJoin, openClaims, joinUrl, joinInviteText, joinWelcomeText, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError, whtSplit, withBookings } from '../../utils/freelance.js'
+import { FREELANCE, isFreelancer, agentInviteText, isPendingJoin, openClaims, joinUrl, joinInviteText, joinWelcomeText, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError, whtSplit, withBookings, freelancePromoText } from '../../utils/freelance.js'
+import { normalizeProgram } from '../../utils/salesPrograms.js'
 import { nextDocNo } from '../../utils/nextDocNo.js'
 import { printWithholdingTaxCert } from '../../utils/taxDocs.js'
 
@@ -84,6 +85,7 @@ export default async function FreelancePage(container) {
           <div><div class="page-title">🧑‍💼 ฟรีแลนซ์ / ตัวแทนหาลูกค้า</div>
             <div class="page-subtitle">คนนอกช่วยหาลูกค้า ได้ลิงก์และ QR ของตัวเอง ลูกค้าที่ฝากชื่อผ่านลิงก์เข้าระบบพร้อมชื่อฟรีแลนซ์ นับยอดและค่าตอบแทนให้เอง</div></div>
           <div class="page-actions">
+            <button class="btn btn-secondary" id="fl-promo" title="คัดลอกโปรที่บอกลูกค้าได้ ส่งกลุ่ม LINE ฟรีแลนซ์">📣 โปรส่งฟรีแลนซ์</button>
             <button class="btn btn-secondary" id="fl-join" title="ส่งให้คนที่อยากเป็นฟรีแลนซ์ กรอกสมัครเอง ร้านอนุมัติก่อนใช้งาน">📝 ลิงก์รับสมัคร</button>
             <button class="btn btn-secondary" id="fl-link">🔗 ผูกลูกค้าที่พามาเอง</button>
             <button class="btn btn-primary" id="fl-add">+ เพิ่มฟรีแลนซ์</button>
@@ -127,6 +129,14 @@ export default async function FreelancePage(container) {
       after: (_r, d) => showToast(`✅ เพิ่ม ${d.name} แล้ว · รหัส ${d.code} ส่งลิงก์ให้ได้เลย`, 'success'),
     }, null, { rows: all, reload }))
     container.querySelector('#fl-link')?.addEventListener('click', () => linkCustomer())
+    container.querySelector('#fl-promo')?.addEventListener('click', async () => {
+      try {
+        const progs = (await listLive('sales_programs', [], 'dateFrom', 'desc', 1000)).filter(p => p && !p.deleted).map(p => ({ ...normalizeProgram(p), id: p.id }))
+        const { customerPromoText } = await import('../../utils/docReader.js')
+        const t = freelancePromoText(customerPromoText(progs, { today: todayBangkok() }))
+        t ? copy(t, 'ข้อความโปร') : showToast('ยังไม่มีโปรที่บอกลูกค้าได้ (แบรนด์/โชว์รูม/ไฟแนนซ์) ที่ยังไม่หมดเขต', 'warning')
+      } catch { showToast('อ่านแคมเปญไม่ได้', 'error') }
+    })
     container.querySelector('#fl-join')?.addEventListener('click', () => copy(joinInviteText('', joinUrl(myEffectiveCompanyId())), 'ข้อความรับสมัครพร้อมลิงก์'))
     container.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', async () => {
       const c = claims.find(x => x.id === b.dataset.id)

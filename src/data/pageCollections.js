@@ -1854,6 +1854,7 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "customers",
   "referrers",
+  "sales_programs",
   "staff",
   "withholding_tax_certs"
  ],

@@ -166,3 +166,10 @@ export function referrerPayRows(referrers = []) {
     partner: `${r.kind === FREELANCE ? 'ฟรีแลนซ์' : 'ผู้แนะนำ'} ${String(r.name || r.code || '').trim()}`.trim(), fromReferrer: true,
   })))
 }
+
+/** (v1.0.3426) ข้อความโปรส่งทีมฟรีแลนซ์ — ใช้ข้อความโปรแบบที่บอกลูกค้าได้ (customerPromoText: ไม่มีมาร์จิ้น/ค่าคอม/งบเซลส์) */
+export function freelancePromoText(customerText = '') {
+  const body = String(customerText || '').split('\n').filter(l => l && !/^สวัสดี|^สนใจดูรถ/.test(l))
+  if (!body.length) return ''
+  return ['📣 อัปเดตโปรสำหรับทีมฟรีแลนซ์ ส่งต่อให้ลูกค้าได้เลย', ...body, '', 'ลูกค้าสนใจ ให้กรอกชื่อ-เบอร์ผ่านลิงก์ของคุณ ร้านจะโทรกลับและนับลูกค้าให้คุณ'].join('\n')
+}
