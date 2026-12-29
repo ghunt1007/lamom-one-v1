@@ -5,7 +5,7 @@ import { chequesWaiting } from './chequeIn.js'
 import { contractDecide } from './contractDates.js'
 import { payables, dueText, hasBill, partsBills } from './payables.js'
 import { formatDate, ymdBangkok } from './format.js'
-import { freelanceBoard } from './freelance.js'
+import { freelanceBoard, isPendingJoin, openClaims } from './freelance.js'
 import { onlineSummary, onlineMembers, waitingFirstContact, waitText } from './onlineTeam.js'
 
 const thb = n => `${Math.round(Number(n) || 0).toLocaleString('en-US')} บาท`
@@ -19,15 +19,18 @@ const more = (list, n) => list.length > n ? [`…และอีก ${list.lengt
 export const OFFICE_TOPICS = {
   // (v1.0.3412) ฟรีแลนซ์เดือนนี้: พาลูกค้ามากี่คน ส่งมอบกี่คัน ค้างจ่ายใคร
   freelance: {
-    re: /(?:ฟรีแลนซ์|freelance|ตัวแทน(?:ขาย|หาลูกค้า))\s*(?:คน)?\s*(?:ไหน|ใคร|กี่คน|เดือนนี้|ค้าง|ค่าตอบแทน|ยอด|ผลงาน|พา|หาลูกค้า|ขายได้|ทั้งหมด|มี|บ้าง|$)|(?:ค่าตอบแทน|ค้างจ่าย|ยอด|ผลงาน|จ่าย).*(?:ฟรีแลนซ์|ตัวแทนขาย)/i,
+    re: /(?:ฟรีแลนซ์|freelance|ตัวแทน(?:ขาย|หาลูกค้า))\s*(?:คน)?\s*(?:ไหน|ใคร|กี่คน|เดือนนี้|ค้าง|ค่าตอบแทน|ยอด|ผลงาน|พา|หาลูกค้า|ขายได้|ทั้งหมด|มี|บ้าง|ไหม|รอ|อนุมัติ|$)|(?:ค่าตอบแทน|ค้างจ่าย|ยอด|ผลงาน|จ่าย|สมัคร).*(?:ฟรีแลนซ์|ตัวแทนขาย)/i,
     not: /ลูกค้า\s*(?:ที่)?\s*(?:เป็น|อาชีพ|ทำ)|เป็นฟรีแลนซ์|อาชีพ|เอกสาร|ออกรถ|รายได้|ผ่อน|กู้|ไฟแนนซ์|ธนาคาร|เตรียม|อยู่(?:ตรง|ที่)?ไหน|เมนู/,
     cols: ['referrers', 'customers'], page: '/crm/freelance', label: '🧑‍💼 เปิดหน้าฟรีแลนซ์',
     answer({ referrers, customers }, { today }) {
       const b = freelanceBoard(referrers, customers, String(today).slice(0, 7))
-      if (!b.rows.length) return '🧑‍💼 ยังไม่มีฟรีแลนซ์ในระบบ — เพิ่มที่หน้า ฟรีแลนซ์ ระบบให้ลิงก์และ QR ส่งต่อได้ทันที'
+      // (v1.0.3420) ใบสมัครรออนุมัติ + ลูกค้าเดิมที่ส่งชื่อมา รอตัดสิน
+      const pend = (referrers || []).filter(isPendingJoin), cl = openClaims(customers)
+      const wait = [pend.length ? `📝 สมัครเข้ามารออนุมัติ ${pend.length} คน: ${pend.slice(0, 5).map(f => f.name || '-').join(', ')}` : '', cl.length ? `🤔 ส่งชื่อลูกค้าเดิมมา รอตัดสินว่าจะนับให้ไหม ${cl.length} คน` : ''].filter(Boolean)
+      if (!b.rows.length) return wait.length ? wait.join('\n') :  '🧑‍💼 ยังไม่มีฟรีแลนซ์ในระบบ — เพิ่มที่หน้า ฟรีแลนซ์ ระบบให้ลิงก์และ QR ส่งต่อได้ทันที'
       return [`🧑‍💼 ฟรีแลนซ์ ${b.active} คน · เดือนนี้ลูกค้าเข้า ${b.leadsMonth} คน · ส่งมอบ ${b.soldMonth} คัน${b.owed ? ` · ค้างจ่าย ${thb(b.owed)}` : ''}`,
         ...b.rows.filter(r => r.st.leads || r.st.owed).slice(0, 8).map(({ fl, st }) => `• ${fl.name || fl.code}: ลูกค้า ${st.leads} (คุยอยู่ ${st.open}) · จอง ${st.booked} · ส่งมอบ ${st.sold}${st.owed ? ` · ค้าง ${thb(st.owed)}` : ''}${st.noRate ? ' · ⚠️ ยังไม่ตั้งค่าตอบแทน' : ''}`),
-        ...(b.rows.every(r => !r.st.leads) ? ['ยังไม่มีลูกค้าเข้ามาจากลิงก์ของฟรีแลนซ์'] : [])].join('\n')
+        ...(b.rows.every(r => !r.st.leads) ? ['ยังไม่มีลูกค้าเข้ามาจากลิงก์ของฟรีแลนซ์'] : []), ...wait].join('\n')
     },
   },
   // (v1.0.3412) ทีมขายออนไลน์: ลีดเดือนนี้ ยังไม่มีคนดูแล รอโทรครั้งแรก ผลงานรายคน
