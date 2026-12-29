@@ -224,9 +224,9 @@ export default async function DeliveryForecastPage(container) {
           <li>ใบจองที่ยังค้างทุกใบได้ % โอกาสส่งมอบทันสิ้นเดือน จากขั้นงาน วันนัดส่งมอบ${fc.usedSupply ? ' รถว่างในสต็อก/รถที่กำลังมา' : ''} และ${fc.history.samples >= 5 ? `ประวัติจริงของร้าน (${fc.history.samples} คันใน 12 เดือน${fc.history.medianDays != null ? ` · จอง→ตัดตัวเลขกลางๆ ${fc.history.medianDays} วัน` : ''})` : 'ค่าตั้งต้นตามขั้นงาน (ประวัติร้านยังน้อย)'}</li>
           <li>${fc.history.cancelRate != null ? `หักโอกาสถอนจองตามอัตราจริง 6 เดือน (${Math.round(fc.history.cancelRate * 100)}%)` : 'ยังไม่หักอัตราถอนจอง (ข้อมูลปิดงาน 6 เดือนยังไม่ถึง 5 ใบ)'}</li>
           <li>คาดการณ์ = ส่งแล้ว + ผลรวม % ทุกใบ · แย่สุด/ดีสุด = ช่วงที่เป็นไปได้ราว 8 ใน 10 ครั้ง</li>
-          <li>เป้า: ${fc.target ? `${fc.target} คัน (${data.source === 'budget' ? 'จาก Sales Budget' : 'จากเป้าทีม'})` : 'ยังไม่ได้ตั้ง — ตั้งได้ที่ Sales Budget ช่อง "คัน" หรือเป้าทีม'}</li>
+          <li>เป้า: ${fc.target ? `${fc.target} คัน (${data.source === 'budget' ? 'จากเป้าทั้งปี' : 'จากเป้าทีม'})` : 'ยังไม่ได้ตั้ง — ตั้งได้ที่หน้าเป้าทั้งปี ช่อง "คัน" หรือเป้าทีม'}</li>
         </ul>
-        ${fc.target ? '' : '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-secondary" data-nav="/finance/sales-budget">🎯 ตั้งเป้าใน Sales Budget</button><button class="btn btn-sm btn-ghost" data-nav="/hr/targets">เป้าทีม →</button></div>'}
+        ${fc.target ? '' : '<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-secondary" data-nav="/finance/sales-budget">🎯 ตั้งเป้าในหน้าเป้าทั้งปี</button><button class="btn btn-sm btn-ghost" data-nav="/hr/targets">เป้าทีม →</button></div>'}
       </div>
     </div>`
   }

@@ -1584,7 +1584,7 @@ export default async function DashboardPage(container) {
       }).join('')
       const nDanger = top.filter(t => t.sev === 'danger').length
       const nWarn = top.length - nDanger
-      el.innerHTML = radarShell(top.length ? blips : `<text x="110" y="114" text-anchor="middle" font-size="11" fill="var(--success)" font-family="monospace" letter-spacing="1">ALL CLEAR</text>`) + `
+      el.innerHTML = radarShell(top.length ? blips : `<text x="110" y="114" text-anchor="middle" font-size="11" fill="var(--success)" >ไม่มีเรื่องด่วน</text>`) + `
         <div style="font-size:0.64rem;color:var(--text-muted);text-align:center;margin-top:6px">
           ${top.length
             ? `<span style="color:var(--danger)">● วิกฤต ${nDanger}</span> · <span style="color:var(--warning)">● เตือน ${nWarn}</span> — ยิ่งใกล้ศูนย์กลาง = ยิ่งด่วน · <b>คลิกจุดเพื่อไปจัดการ</b>`
