@@ -35,4 +35,8 @@ describe('จุดเสี่ยงก่อนปิดเดือน', () =
     expect(controlPoints({ jobs, warranty }, '2026-12', '2026-12-29').map(x => x.key)).toEqual(['noclaim', 'claimlate'])
     expect(controlPoints({ jobs }, '2026-12', '2026-12-29')).toEqual([])
   })
+  it('รถที่ขายต่ำกว่าทุน และยังไม่ลงค่าคอม', () => {
+    const b = { status: 'ส่งมอบแล้ว', cutDate: '2026-12-10', price: 800000, cost: 750000, com70: 3000, salesName: 'บี', custName: 'เอ' }
+    expect(keys({ bookings: [b, { ...b, cost: 820000 }, { ...b, com70: 0 }, { ...b, com70: 0, cutDate: '2026-11-10' }, { ...b, cost: 0 }] })).toEqual(['loss:1', 'nocom:1'])
+  })
 })
