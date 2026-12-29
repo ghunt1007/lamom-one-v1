@@ -33,6 +33,7 @@ export function salesRowsFromBookings(bookings = []) {
       finance: b.comFinance || 0, insurance: b.insuranceAmount || 0, accessory: b.accessoryAmount || 0, discount: 0,
       margin: b.margin || 0, marginLeft: b.marginLeft || 0, totalIncome: b.totalIncome || 0,
       com70: b.com70 || 0, comFinance: b.comFinance || 0, budgetUsed: b.budgetUsed || 0,
+      bookingDeposit: b.bookingDeposit || 0, finPaidAmount: b.finPaidAmount || 0, finPaidDate: b.finPaidDate || '', finStatus: b.finStatus || '', // (v1.0.3371) ใช้บอกว่าเงินเข้าวันไหนจริง
       ...(b.commPaidDate ? { commPaidDate: b.commPaidDate, commPaidAmount: b.commPaidAmount || 0, commWht: b.commWht || 0 } : {}), // (v1.0.3370) ค่าคอมไฟแนนซ์ที่ได้รับแล้ว
       financeCo: b.financeCo || '', salesName: b.salesName || '', status: b.status || '',
       // (v1.0.945) ช่องทางที่ลูกค้ามา — เดิมไม่ได้ส่งต่อ หน้า ROI การตลาด / ภาพรวมการตลาด / ข้อมูลเชิงลึกลูกค้า

@@ -5,6 +5,7 @@ import { ymdBangkok, todayBangkok } from './format.js'
 import { carOf } from './carLabel.js'
 import { saleCost, knowsCost } from './saleCost.js'
 import { opexEntries, payrollOpexEntries, otherIncome, consignIncome } from './opex.js'
+import { carCash, cancelledCash } from './carCash.js'
 import { commIncome, brandCash } from './partnerIncome.js'
 import { usedCash } from './usedCost.js'
 import { closedIn, serviceRevenue } from './serviceRev.js'
@@ -25,17 +26,18 @@ const deskCat = p => {
 const OPEX_CAT = { marketing: 'marketing', utility: 'utilities', payroll: 'salary' }
 
 /** ทุกแถวเงินเข้า-ออก · auto = ระบบดึงมา · est = ต้นทุนประมาณ */
-export function moneyRows({ sales = [], payments = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [], programs = [], warranty = [] } = {}, today = todayBangkok()) {
+export function moneyRows({ sales = [], payments = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [], programs = [], warranty = [], cancelled = [] } = {}, today = todayBangkok()) {
   const out = []
   // บิลที่รู้แค่เดือน ลงวันสิ้นเดือน ถ้ายังไม่ถึงให้นับวันนี้
   const add = (id, day, type, cat, desc, amount, from, x = {}) => { const date = day > today ? today : day; if (/^\d{4}-\d{2}-\d{2}$/.test(date) && n(amount) > 0) out.push({ id, date, type, cat, desc, amount: n(amount), from, auto: true, ...x }) }
   for (const s of sales) {
-    if (!s.delivered) continue
     const day = String(s.date || '').slice(0, 10), car = carOf(s)
-    add('CF-' + s.id, day, 'income', 'vehicle_sale', `ขาย ${car}${s.salesName ? ` — ${s.salesName}` : ''}`, s.salePrice, 'ใบจอง')
+    for (const c of carCash(s)) add('CF-' + c.key + s.id, c.date, 'income', 'vehicle_sale', `${c.what} ${car}${s.custName && c.key ? ` — ${s.custName}` : s.salesName ? ` — ${s.salesName}` : ''}`, c.amt, 'ใบจอง', { full: n(s.salePrice) })
+    if (!s.delivered) continue
     if (knowsCost(s)) add('CF-C-' + s.id, day, 'expense', 'cogs', `ต้นทุน ${car}${n(s.cost) > 0 ? '' : ' (ประมาณจากคันอื่นของร้าน)'}`, saleCost(s), 'ใบจอง', { est: !(n(s.cost) > 0) })
     else add('CF-C-' + s.id, day, 'expense', 'cogs', `ต้นทุน ${car} (ยังไม่กรอก ใส่เท่าราคาขายไว้ก่อน)`, s.salePrice, 'ใบจอง', { est: true })
   }
+  for (const c of cancelledCash(cancelled)) add('CF-' + c.id, c.date, c.type, c.type === 'income' ? 'vehicle_sale' : 'other_exp', `${c.what} ${carOf(c.b)} — ${c.b.custName || ''} (ถอนจอง)`, c.amt, 'ใบจอง')
   for (const p of payments) if (!p.deleted && !isCarMoney(p)) add('CF-P-' + p.id, ymdBangkok(p.time), 'income', deskCat(p), [p.desc !== '—' && p.desc, p.customer].filter(Boolean).join(' — ') || 'รับเงิน', p.amount, 'จุดรับเงิน')
   for (const e of consignIncome(consign)) add('CF-K-' + e.id, e.date, 'income', 'other_income', e.desc, e.amt, 'รถฝากขาย')
   for (const e of usedCash(used)) add('CF-U-' + e.id, e.date, e.type, e.cat, e.desc, e.amt, 'รถมือสอง', e.est ? { est: true } : {})
@@ -56,7 +58,7 @@ export const balanceAt = (rows, set, day) => typeof set?.startBalance === 'numbe
 /** รายการที่กรอกเองซึ่งน่าจะซ้ำกับที่ระบบดึงมา: ชนิดเดียวกัน ยอดเท่ากัน ห่างกันไม่เกิน 7 วัน */
 export function likelyDoubles(rows) {
   const auto = rows.filter(r => r.auto)
-  return rows.filter(m => m.manual && auto.some(a => a.type === m.type && a.amount === m.amount && Math.abs(Date.parse(a.date) - Date.parse(m.date)) <= 7 * 864e5))
+  return rows.filter(m => m.manual && auto.some(a => a.type === m.type && (a.amount === m.amount || a.full === m.amount) && Math.abs(Date.parse(a.date) - Date.parse(m.date)) <= 7 * 864e5))
 }
 
 /** ผลของเดือน (หรือปี) แบบเดียวกับหน้ากำไรขาดทุน · gross/net = null เมื่อยังไม่รู้ต้นทุนรถสักคัน */

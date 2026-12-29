@@ -7,7 +7,7 @@ const n = v => Number(v) || 0, sum = (l, f) => (l || []).reduce((a, x) => a + n(
 const live = l => (l || []).filter(x => x && !x.deleted)
 
 /** cash = ยอดคงเหลือวันนี้ (null = ยังไม่ตั้งยอดยกมา) · stock = stockAsOf · owed = owedToUs · open = openBalances · rights = rightStats */
-export function shopPosition({ cash = null, stock = null, parts = null, owed = null, debts = null, loans = null, assets = null, open = null, floor = null, payoffs = null, rights = null, extra = [], missing = [] } = {}, today = '') {
+export function shopPosition({ cash = null, stock = null, parts = null, owed = null, debts = null, loans = null, assets = null, open = null, floor = null, payoffs = null, rights = null, paid = null, bank = null, extra = [], missing = [] } = {}, today = '') {
   const have = [], owe = [], gaps = missing.length ? [`อ่านข้อมูลไม่ได้: ${missing.join(', ')}`] : []
   const add = (to, icon, label, amt, link, note = '', theirs = false) => { if (Math.round(amt)) to.push({ icon, label, amt: Math.round(amt), link, note, theirs }) }
   if (cash == null) gaps.push('ยังไม่ได้ตั้งยอดเงินยกมาในหน้ากระแสเงินสด จึงไม่รู้ว่ามีเงินเท่าไหร่')
@@ -16,6 +16,8 @@ export function shopPosition({ cash = null, stock = null, parts = null, owed = n
     add(have, '🚗', 'รถในสต็อก', stock.total, '/dms/stockvalue', `${stock.rows.length} คัน คิดตามต้นทุน`)
     if (stock.noCost) gaps.push(`รถในสต็อก ${stock.noCost} คันยังไม่ใส่ต้นทุน`)
   }
+  if (paid?.count) gaps.push(`รถที่เข้าสต็อกหลังตั้งยอดยกมา ${paid.count} คัน ต้นทุนรวม ${baht(paid.total)} ไม่ได้ลงว่ากู้มาซื้อ ถ้าร้านจ่ายไปแล้ว เงินจริงจะน้อยกว่าที่เห็น เพราะโปรแกรมหักต้นทุนตอนขาย`)
+  if (bank && Math.abs(bank.diff) >= 1) gaps.push(`ธนาคาร ณ ${dmy(bank.date)} มี ${baht(bank.bal)} แต่โปรแกรมคิดได้ ${baht(bank.calc)} ต่างกัน ${baht(Math.abs(bank.diff))} ตรวจเงินสดที่ยังไม่ฝากและรายการที่ยังไม่ลง`)
   if (parts) {
     const l = live(parts).filter(p => n(p.qty) > 0), blind = l.filter(p => !(n(p.unitCost) > 0)).length
     add(have, '🔩', 'อะไหล่ในคลัง', sum(l, p => n(p.qty) * n(p.unitCost)), '/service/parts')
@@ -48,6 +50,20 @@ export function shopPosition({ cash = null, stock = null, parts = null, owed = n
 }
 
 const baht = v => `${v < 0 ? '−' : ''}฿${Math.abs(Math.round(v)).toLocaleString('en-US')}`
+/** (v1.0.3371) รถที่เข้าหลังตั้งยอดยกมาและไม่อยู่ในวงเงินกู้ซื้อรถ: โปรแกรมยังไม่ได้หักเงินค่าซื้อ */
+export function paidStock(stock, floor, since) {
+  if (!stock || !floor || !since) return null
+  const key = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), lent = new Set(live(floor).filter(f => f.kind !== 'settings' && f.status === 'active').map(f => key(f.vin)).filter(Boolean))
+  const l = stock.rows.filter(r => r.cost > 0 && r.inDay >= since && !(r.kind === 'รถใหม่' && lent.has(key(r.vin))))
+  return { count: l.length, total: sum(l, r => r.cost) }
+}
+/** ยอดในรายการธนาคารล่าสุดเทียบกับที่โปรแกรมคิดได้ ณ วันเดียวกัน · หลายบัญชีที่ปิดคนละวัน = เทียบไม่ได้ ไม่เดา */
+export function bankCheck(chains, calcAt) {
+  const l = (chains || []).filter(c => c.to), date = l[0]?.to
+  if (!l.length || l.some(c => c.to !== date)) return null
+  const bal = sum(l, c => c.close), calc = calcAt(date)
+  return calc == null ? null : { date, bal, calc: Math.round(calc), diff: Math.round(bal - calc) }
+}
 /** คำตอบ LAMI */
 export const positionText = p => [
   p.net == null ? '🏦 ยังสรุปฐานะร้านไม่ได้ เพราะยังไม่ตั้งยอดเงินยกมา' : `🏦 ของร้านหักหนี้แล้วเหลือประมาณ ${baht(p.net)}`,
