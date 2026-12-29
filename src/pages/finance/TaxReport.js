@@ -131,7 +131,7 @@ export default async function TaxReportPage(container) {
     const autos = filings.filter(f => !f._custom)
     const payMonths = [...new Set(autos.flatMap(f => f.type === 'pnd1' ? [f.period] : f.type === 'pnd1a' ? Array.from({ length: 12 }, (_, i) => `${f.period}-${String(i + 1).padStart(2, '0')}`) : []))]
     const pay = {}
-    await Promise.all(payMonths.map(async m => { try { pay[m] = await listDocs('payroll_records', [['month', '==', m]], 'createdAt', 'asc', 500) } catch { pay[m] = null } }))
+    await Promise.all(payMonths.map(async m => { try { pay[m] = (await listDocs('payroll_records', [['month', '==', m]], 'createdAt', 'asc', 500)).filter(r => r.month === m) } catch { pay[m] = null } }))
     if (Object.values(pay).some(v => !v)) missing.push('เงินเดือน')
     for (const f of autos) {
       const year = f.type === 'pnd1a' ? payMonths.filter(m => m.startsWith(f.period)).map(m => pay[m]) : []
