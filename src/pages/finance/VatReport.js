@@ -7,14 +7,14 @@ import { monFull } from '../../utils/monthShort.js'
 import { formatCurrency, formatDate, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { getSalesData, listAllDocs } from '../../core/db.js'
-import { companyScopeFilters } from '../../core/companyScope.js'
+import { getSalesData, setDocData } from '../../core/db.js'
 import { exportMultiSheet } from '../../utils/importExport.js'
 import { dueDates } from '../../utils/payrollFiling.js'
 import { escHtml } from '../../utils/escape.js'
 import { vatStamp } from '../../utils/vatMonth.js'
+import { loadVatMore } from '../../utils/vatLoad.js'
+import { moreOf, VAT_MODES } from '../../utils/vatMore.js'
 import { vatRows, vatChecks, vatYm } from '../../utils/taxFigures.js'
-import { closedIn, serviceRevenue } from '../../utils/serviceRev.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
@@ -51,20 +51,19 @@ export default async function VatReportPage(container) {
   let allInvoicesOut = []
   let allInvoicesIn = []
   let dataSource = 'demo'
-  let missing = [], jobs = null, raw = { sales: [], pos: [] }
+  let missing = [], more = { cfg: {}, income: [], rows: [], used: [] }, raw = { sales: [], pos: [] }
 
   async function loadData() {
-    let sales = [], pos = [], every = [], used = []
+    let sales = [], pos = [], every = []
     missing = []
     await Promise.all([
       getSalesData().then(r => { every = r; sales = r.filter(s => s.delivered) }).catch(() => missing.push('รายการขาย')), // (v1.0.3257) ออกใบกำกับเมื่อส่งมอบ
       loadPurchases().then(r => { pos = r }).catch(() => missing.push('ใบสั่งซื้อ')),
-      listAllDocs('used_cars', [], 'date', 'desc').then(r => { used = r }).catch(() => {}),
-      listAllDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc').then(r => { jobs = r }).catch(() => { jobs = null }),
     ])
-    raw = { sales, pos, all: every, used }
+    more = await loadVatMore(sales); missing.push(...more.missing)
+    raw = { sales, pos, all: every, used: more.cfg.used ? [] : more.used }
     const vr = vatRows(sales, pos)
-    const out = vr.out.map(r => ({ ...r, customer: r.who })), inp = vr.inp.map(r => ({ ...r, supplier: r.who }))
+    const out = [...vr.out, ...more.rows].map(r => ({ ...r, customer: r.who })), inp = vr.inp.map(r => ({ ...r, supplier: r.who }))
 
     if (container.__routerGen !== myGen) return
     if (out.length || inp.length) {
@@ -88,8 +87,9 @@ export default async function VatReportPage(container) {
     // (v1.0.3028) ภ.พ.30 ยื่นภายในวันที่ 15 ของเดือนถัดไป (ออนไลน์ถึงวันที่ 23)
     const vatDue = (() => { const d = dueDates(viewMonth); return { paper: d.sso, online: d.sso.replace(/^15/, '23') } })()
 
-    const service = jobs ? serviceRevenue(closedIn(jobs, viewMonth)) : null
-    const notCounted = `${missing.length ? `⚠️ บัญชีนี้เปิดอ่าน${missing.join(' / ')}ไม่ได้ ยอดจึงยังไม่ครบ · ` : ''}ยังไม่รวมงานซ่อมที่ปิดเดือนนี้${service == null ? '' : ` ${formatCurrency(service)}`} และของแต่งที่ขายแยก เพราะใบงานไม่ได้ระบุว่าราคารวม VAT แล้วหรือยัง ให้บัญชีบวกเพิ่มก่อนยื่น`
+    // (v1.0.3375) งานซ่อม ของแต่ง รถมือสอง ค่าคอม: ร้านบอกครั้งเดียวว่าราคารวมภาษีแล้วหรือยัง
+    const others = moreOf(more.income, more.cfg, viewMonth), unset = others.filter(o => !o.mode)
+    const notCounted = `${missing.length ? `⚠️ บัญชีนี้เปิดอ่าน${missing.join(' / ')}ไม่ได้ ยอดจึงยังไม่ครบ · ` : ''}${unset.length ? `ยังไม่รวมภาษีขายของ${unset.map(o => `${o.label} ${formatCurrency(o.sum)}`).join(' ')} เพราะยังไม่ได้เลือกว่าราคารวมภาษีแล้วหรือยัง` : 'นับรายได้ครบทุกประเภทที่มีในระบบเดือนนี้'}`
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -137,6 +137,8 @@ export default async function VatReportPage(container) {
           </div>
         </div>
 
+        ${others.length ? `<div class="card" style="padding:14px;margin-bottom:14px${unset.length ? ';--tone:var(--warning)' : ''}"><b>🧾 รายได้อื่นของเดือนนี้ ราคารวมภาษีแล้วหรือยัง</b><div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px">เลือกครั้งเดียว ระบบนับภาษีขายให้ทุกเดือน ไม่แน่ใจให้ถามผู้ทำบัญชี</div>
+          ${others.map(o => `<label style="display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.85rem"><span style="flex:1 1 150px;min-width:0">${o.label}<br><b>${formatCurrency(o.sum)}</b></span><select class="input" data-vat-mode="${o.kind}" style="flex:1 1 190px;max-width:260px"><option value="">ยังไม่เลือก ไม่นับ</option>${Object.entries(VAT_MODES).map(([k, l]) => `<option value="${k}" ${o.mode === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`).join('')}</div>` : ''}
         <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:12px">ℹ️ ${notCounted}</div>
 
         <!-- Tabs -->
@@ -207,6 +209,12 @@ export default async function VatReportPage(container) {
       </div>
     `
 
+    container.querySelectorAll('[data-vat-mode]').forEach(sel => sel.addEventListener('change', async () => {
+      const modes = { ...more.cfg, [sel.dataset.vatMode]: sel.value }
+      sel.disabled = true
+      try { await setDocData('finance_settings', 'vat', { modes }) } catch { sel.disabled = false; sel.value = more.cfg[sel.dataset.vatMode] || ''; return showToast('บันทึกไม่สำเร็จ', 'error') }
+      showToast('บันทึกแล้ว', 'success'); await loadData(); if (container.__routerGen === myGen) renderPage()
+    }))
     container.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => { activeTab = b.dataset.t; renderPage() }))
     document.getElementById('prev-m-btn')?.addEventListener('click', () => { const d = new Date(viewMonth+'-01'); d.setUTCMonth(d.getUTCMonth()-1); viewMonth = d.toISOString().slice(0,7); renderPage() })
     document.getElementById('curr-m-btn')?.addEventListener('click', () => { viewMonth = addMonths(0); renderPage() })

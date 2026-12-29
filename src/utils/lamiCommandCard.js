@@ -952,7 +952,8 @@ export async function loadOpsAnswer(q, customersPromise) {
     else {
       const { getSalesData } = await import('../core/db.js')
       const [sales, pos] = await Promise.all([getSalesData().catch(() => []), import('./billLoad.js').then(m => m.loadPurchases()).catch(() => [])])
-      res = oq.vatAnswer({ sales, pos, today, prev: spec.prev })
+      const more = await import('./vatLoad.js').then(m => m.loadVatMore(sales)).catch(() => null)
+      res = oq.vatAnswer({ sales, pos, today, prev: spec.prev, more: more?.rows })
     }
   } else if (spec.kind === 'expense' || spec.kind === 'profit') {
     if (!(vis.unrestricted || vis.companyOnly)) res = { n: 0, locked: true, text: '🔒 ตัวเลขกำไร/ค่าใช้จ่ายของโชว์รูมดูได้เฉพาะผู้จัดการและเจ้าของ — ถามค่าคอมของตัวเองได้ เช่น "ค่าคอมเดือนนี้เท่าไหร่"' }

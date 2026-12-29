@@ -20,13 +20,14 @@ const clean = s => String(s || '').replace(/^[^\u0E00-\u0E7Fa-zA-Z0-9]+/, '')
 const withTotal = (rows, nameKey, sums) => rows.length ? [...rows, { ...Object.fromEntries(Object.keys(rows[0]).map(k => [k, ''])), [nameKey]: 'รวม', ...Object.fromEntries(sums.map(k => [k, rows.reduce((a, r) => a + n(r[k]), 0)])) }] : []
 
 /** raw = ผลจาก loadMoney ทุกชุด · → { sheets: [{ name, data }], todo: ['...'] } */
-export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank = [], items = [], missing = [], labels = {}, assets = [], stock = null, debts = [], open: left = null, codes = {} } = {}) {
+export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank = [], items = [], missing = [], labels = {}, assets = [], stock = null, debts = [], open: left = null, codes = {}, more = null } = {}) {
   const inMonth = d => String(d || '').startsWith(ym), p = profitOf(raw, ym), mine = items.filter(i => i && !i.deleted && i.period === ym)
   const extra = mine.reduce((a, i) => a + n(i.amount), 0), net = p.net == null ? null : p.net + extra
   const dep = depreciationOf(assets, ym), depSum = dep.reduce((a, x) => a + x.amt, 0)
   const gone = assets.filter(a => a && !a.deleted && isGone(a) && inMonth(a.disposeDate))
   const vr = vatRows((raw.sales || []).filter(s => s.delivered), pos), vat = l => l.filter(r => vatYm(r) === ym).sort((a, b) => a.date.localeCompare(b.date))
   const vatSheet = (l, who) => withTotal(vat(l).map((r, i) => ({ 'ลำดับ': i + 1, 'วันที่': dmy(r.date), 'อ้างอิง': r.id, [who]: r.who, 'รายการ': r.ym ? `${r.category} (${vatStamp(r.ym)})` : r.category, 'มูลค่าก่อนภาษี': r.amount, 'ภาษีมูลค่าเพิ่ม': r.vat })), who, ['มูลค่าก่อนภาษี', 'ภาษีมูลค่าเพิ่ม'])
+  vr.out.push(...(more?.rows || []))
   const out = vatSheet(vr.out, 'ชื่อผู้ซื้อ'), inp = vatSheet(vr.inp, 'ชื่อผู้ขาย')
   const money = moneyRows(raw, today).filter(r => inMonth(r.date))
   const pay = (raw.payroll || []).filter(r => r && !r.deleted && String(r.month || '').slice(0, 7) === ym), paid = pay.filter(r => r.status === 'paid')
@@ -36,7 +37,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
 
   const todo = [
     ...(missing.length ? [`อ่านข้อมูลไม่ได้: ${missing.join(', ')} ตัวเลขในไฟล์จึงไม่ครบ`] : []),
-    ...vatChecks({ sales: (raw.sales || []).filter(s => s.delivered), pos, all: raw.sales || [], used: raw.used || [] }, ym).map(x => x.text),
+    ...vatChecks({ sales: (raw.sales || []).filter(s => s.delivered), pos, all: raw.sales || [], used: more?.cfg?.used ? [] : raw.used || [] }, ym).map(x => x.text),
     ...(noReceipt.length ? [`รายจ่ายที่ไม่มีใบเสร็จ ${noReceipt.length} รายการ`] : []),
     ...(pay.length > paid.length ? [`เงินเดือนที่ยังไม่กดจ่าย ${pay.length - paid.length} คน`] : !pay.length ? ['ยังไม่มีรายการเงินเดือนของเดือนนี้'] : []),
     ...(wht.missingId.length ? [`หนังสือรับรองหัก ณ ที่จ่ายไม่มีเลขผู้เสียภาษี ${wht.missingId.length} ใบ`] : []),
@@ -49,7 +50,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
   const row = (a, b = '', c = '') => ({ 'รายการ': a, 'บาท': b, 'หมายเหตุ': c })
   const comms = commIncome(raw.sales, raw.policies).filter(c => c.month === ym) // (v1.0.3370) ภาษีที่ถูกหักไว้ใช้ลดภาษีสิ้นปี
   if (comms.length) todo.push(`รับค่าคอมจากไฟแนนซ์หรือประกัน ${comms.length} ก้อน ให้ผู้ทำบัญชีตรวจว่าออกใบกำกับภาษีขายครบแล้ว`)
-  const book = journalOf(raw, { ym, today, pos, assets, certs })
+  const book = journalOf(raw, { ym, today, pos, assets, certs, vat: more?.cfg })
   const sheets = [
     { name: 'สรุปและที่ยังขาด', data: [
       row(`ข้อมูลเดือน${monFull(ym)}`), row(`ขายรถ ${p.cars} คัน`, p.revenue, 'ราคารวมภาษีมูลค่าเพิ่ม นับเมื่อส่งมอบ'),

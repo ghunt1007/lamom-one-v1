@@ -1,4 +1,5 @@
 import { loadPurchases } from '../../utils/billLoad.js'
+import { loadVatMore } from '../../utils/vatLoad.js'
 import { monShort } from '../../utils/monthShort.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -115,7 +116,8 @@ export default async function TaxReportPage(container) {
   try {
     let pos = []
     try { pos = await loadPurchases() } catch { missing.push('ใบสั่งซื้อ') }
-    const vr = vatRows(sales, pos)
+    const vr = vatRows(sales, pos), more = await loadVatMore(sales).catch(() => ({ rows: [], missing: ['รายได้อื่น'] })) // (v1.0.3375) งานซ่อม ของแต่ง รถมือสอง ค่าคอม ตามที่ร้านเลือกไว้หน้าภาษีมูลค่าเพิ่ม
+    vr.out.push(...more.rows); missing.push(...more.missing)
     const inv = (r, type, pre) => ({ id: r.id, vendor: r.who, date: r.date, amount: r.amount, vat: r.vat, withheld: 0, type, taxInvNo: r.id.replace(/^(INV|PO)-/, pre) })
     const out = vr.out.map(r => inv(r, 'sale', 'TSV-')), inp = vr.inp.map(r => inv(r, 'purchase', 'TIV-'))
     const wht = []
@@ -200,7 +202,7 @@ export default async function TaxReportPage(container) {
         </div>
 
         ${missing.length ? `<div class="card" style="padding:10px 14px;margin-bottom:12px;font-size:0.82rem;color:var(--warning)">⚠️ บัญชีนี้เปิดอ่าน${missing.join(' / ')}ไม่ได้ ยอดที่เกี่ยวข้องจึงยังไม่ครบ</div>` : ''}
-        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:10px">ภ.พ.30 นับจากรถที่ส่งมอบแล้วและใบสั่งซื้อที่รับของแล้ว · ยังไม่รวมงานซ่อมและของแต่งที่ขายแยก ให้บัญชีบวกเพิ่มก่อนยื่น · — คือยังไม่มีรายการในระบบ</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:10px">ภ.พ.30 นับจากรถที่ส่งมอบแล้วและใบสั่งซื้อที่รับของแล้ว · งานซ่อม ของแต่ง รถมือสอง และค่าคอม นับตามที่เลือกไว้ในหน้าภาษีมูลค่าเพิ่ม · — คือยังไม่มีรายการในระบบ</div>
 
         ${tab === 'filings' ? renderFilings(filteredList) : tab === 'invoices' ? renderInvoices() : renderCalendar()}
       </div>
