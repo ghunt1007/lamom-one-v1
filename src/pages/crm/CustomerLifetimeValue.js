@@ -1,168 +1,57 @@
 /**
- * Customer Lifetime Value (CLV) — มูลค่าตลอดชีวิตลูกค้า
- * Route: /crm/clv
+ * มูลค่าลูกค้าตลอดอายุ — /crm/clv
+ * (v1.0.3319) ระดับลูกค้าใช้กติกาสมาชิกที่ร้านตั้งเอง (หน้าสมาชิก) เดิมหน้านี้มีเกณฑ์ Platinum/Gold/Silver ของตัวเอง ไม่ตรงกับหน้าสมาชิก
  */
-import { mineRows } from '../../utils/sellerView.js'
-import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
-import { showToast } from '../../core/store.js'
-import { getSoldData, listLive } from '../../core/db.js'
-import { openModal } from '../../utils/modal.js'
 import { escHtml } from '../../utils/escape.js'
-import { buyerValues } from '../../utils/buyerValue.js'
-import { companyScopeFilters } from '../../core/companyScope.js'
-import { copyText } from '../../utils/copyText.js'
-
-const SEGMENTS = {
-  platinum: { label: '💎 Platinum', color: 'var(--success)',  minClv: 5000000 },
-  gold:     { label: '🥇 Gold',     color: 'var(--warning)',  minClv: 2000000 },
-  silver:   { label: '🥈 Silver',   color: 'var(--primary)',  minClv: 800000  },
-  bronze:   { label: '🥉 Bronze',   color: 'var(--text-muted)', minClv: 0 },
-}
-
-function getSegment(clv) {
-  if (clv >= 5000000) return 'platinum'
-  if (clv >= 2000000) return 'gold'
-  if (clv >= 800000)  return 'silver'
-  return 'bronze'
-}
+import { kpi } from '../../utils/kpiCard.js'
+import { clubMembers } from '../../utils/club.js'
+import { loadClub } from '../../utils/clubLoad.js'
+import { callLink } from '../../utils/callLink.js'
 
 export default async function CustomerLifetimeValuePage(container) {
   const myGen = container.__routerGen
-  let customers = []
-  let dataSource = 'demo'
-  let sort = 'clv'
-
-  try {
-    // งานศูนย์/การแนะนำอ่านไม่ได้ (สิทธิ์ไม่ถึง) = null → หน้านี้แสดง "—" ไม่ใช่ 0
-    const [sales, jobs, refs] = await Promise.all([
-      mineRows(getSoldData().catch(() => []), 'salesName'),
-      listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => null),
-      listLive('referrals', companyScopeFilters(), 'submitDate', 'desc', 1000).catch(() => null),
-    ])
-    if (container.__routerGen !== myGen) return
-    customers = buyerValues(sales, jobs, refs).map((c, i) => ({ ...c, id: `LV${i + 1}` }))
-    if (customers.length) dataSource = 'live'
-  } catch {}
+  let rows = null, club = { tiers: [], ready: false }, sort = 'spend', tier = '', all = false
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  try { const d = await loadClub(); club = d.club; rows = clubMembers(d.values, d.ledger, d.care, club).filter(r => !r.manual) } catch { rows = null }
+  if (container.__routerGen !== myGen) return
 
   function render() {
-    const data = customers.map(c => ({ ...c, seg: getSegment(c.clv) }))
-      .sort((a, b) => sort === 'clv' ? b.clv - a.clv : (b.last || '').localeCompare(a.last || ''))
-
-    const totalClv = data.reduce((s, c) => s + c.clv, 0)
-    const avgClv   = data.length ? Math.round(totalClv / data.length) : 0
-    const platCount = data.filter(c => c.seg === 'platinum').length
-
+    const list = (rows || []).filter(r => !tier || r.tier?.name === tier).sort((a, b) => sort === 'spend' ? b.spend - a.spend : (b.last || '').localeCompare(a.last || '')), tiers = club.ready ? club.tiers : []
+    const total = (rows || []).reduce((s, r) => s + r.spend, 0), big = [...(rows || [])].sort((a, b) => b.spend - a.spend), topN = Math.ceil(big.length / 5), topPct = total ? Math.round(big.slice(0, topN).reduce((s, r) => s + r.spend, 0) / total * 100) : 0
+    const btn = (cls, k, on, t) => `<button class="btn btn-xs ${on ? 'btn-primary' : 'btn-secondary'} ${cls}" data-k="${escHtml(k)}">${escHtml(t)}</button>`
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">💎 มูลค่าลูกค้าตลอดอายุ</div>
-            <div class="page-subtitle">วิเคราะห์มูลค่าตลอดชีวิตลูกค้า · จัดลำดับความสำคัญ${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-secondary sort-btn" data-s="clv">เรียงตาม CLV</button>
-            <button class="btn btn-secondary sort-btn" data-s="last">เรียงตามซื้อล่าสุด</button>
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header"><div>
+          <div class="page-title">💎 มูลค่าลูกค้าตลอดอายุ</div>
+          <div class="page-subtitle">ค่ารถที่ซื้อบวกงานศูนย์ที่จ่ายจริง ใครคือลูกค้าที่ร้านควรดูแลที่สุด</div>
+        </div></div></section>
+        ${!rows ? '<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">อ่านข้อมูลไม่ได้ ลองเปิดใหม่อีกครั้ง</div></div>' : !rows.length ? '<div class="empty-state"><div class="empty-icon">💎</div><div class="empty-title">ยังไม่มีลูกค้าที่รับรถแล้ว</div><div class="empty-desc">ส่งมอบคันแรกเมื่อไหร่ ลูกค้าจะขึ้นที่นี่เอง</div></div>' : `
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+          ${kpi('💰 รวมทุกคน', formatCurrency(total), 'primary')}
+          ${kpi('📊 เฉลี่ยต่อคน', formatCurrency(Math.round(total / rows.length)), 'primary')}
+          ${kpi('🔁 ซื้อมากกว่า 1 คัน', rows.filter(r => r.cars > 1).length + ' คน', 'success')}
+          ${kpi(`⭐ ${topN} คนแรกซื้อรวม`, topPct + '% ของยอด', 'warning')}
         </div>
-        </section>
-
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
-          ${sc('💰 CLV รวมทั้งหมด', formatCurrency(totalClv), 'var(--primary)')}
-          ${sc('📊 CLV เฉลี่ย/คน', formatCurrency(avgClv), 'var(--primary)')}
-          ${sc('💎 Platinum', platCount + ' ราย', 'var(--success)')}
-          ${sc('🔁 ซื้อมากกว่า 1 คัน', data.filter(c => c.cars > 1).length + ' ราย', 'var(--warning)')}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+          ${btn('lv-sort', 'spend', sort === 'spend', 'มูลค่ามากสุด')}${btn('lv-sort', 'last', sort === 'last', 'ซื้อล่าสุด')}
+          ${tiers.length ? '<span style="width:10px"></span>' + btn('lv-tier', '', !tier, 'ทุกระดับ') + tiers.map(t => btn('lv-tier', t.name, tier === t.name, `${t.icon} ${t.name} ${rows.filter(r => r.tier?.name === t.name).length}`)).join('') : '<a class="btn btn-xs btn-ghost" href="/crm/loyalty">ตั้งระดับสมาชิก เพื่อแบ่งกลุ่มลูกค้า</a>'}
         </div>
-
-        <!-- Segment distribution -->
-        <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;gap:24px;flex-wrap:wrap">
-          ${Object.entries(SEGMENTS).map(([k, s]) => {
-            const cnt = data.filter(c => c.seg === k).length
-            return `<div style="display:flex;align-items:center;gap:8px;font-size:0.8rem">
-              <span style="width:10px;height:10px;background:${s.color};border-radius:50%;display:inline-block"></span>
-              <span>${s.label}</span><strong>${cnt} ราย</strong>
-            </div>`
-          }).join('')}
-          <div style="flex:1;min-width:200px;text-align:right;font-size:0.7rem;color:var(--text-muted)">
-            Platinum ≥ ฿5M · Gold ≥ ฿2M · Silver ≥ ฿800K
-          </div>
-        </div>
-
-        <div class="card tbl-cards-wrap" style="overflow-x:auto">
-          <table class="tbl-cards tbl-num1" style="width:100%;border-collapse:collapse;min-width:860px">
-            <thead><tr style="border-bottom:2px solid var(--border);font-size:0.72rem;color:var(--text-muted);text-align:left">
-              <th style="padding:10px 12px">#</th><th>ลูกค้า</th>
-              <th style="text-align:center">รถที่ซื้อ</th><th style="text-align:center">งานบริการ</th>
-              <th style="text-align:center">แนะนำ</th><th style="text-align:center">ซื้อล่าสุด</th>
-              <th style="text-align:right">CLV</th><th style="text-align:center">กลุ่ม</th><th></th>
-            </tr></thead>
-            <tbody>
-              ${data.map((c, i) => {
-                const s = SEGMENTS[c.seg] || UNKNOWN_STATUS
-                return `<tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
-                  <td style="padding:9px 12px;color:var(--text-muted);font-weight:700">${i+1}</td>
-                  <td style="font-weight:600">${escHtml(c.name)}</td>
-                  <td style="text-align:center" data-l="ซื้อ">${c.cars} คัน<div style="font-size:0.68rem;color:var(--text-muted)">${formatCurrency(c.carValue)}</div></td>
-                  <td style="text-align:center" data-l="บริการ">${c.jobs == null ? '—' : `${c.jobs} ครั้ง${c.service ? `<div style="font-size:0.68rem;color:var(--text-muted)">${formatCurrency(c.service)}</div>` : ''}`}</td>
-                  <td style="text-align:center" data-l="แนะนำ">${c.referrals == null ? '—' : c.referrals + ' คน'}</td>
-                  <td style="text-align:center" data-l="ล่าสุด">${c.last ? formatDate(c.last) : '—'}${c.lastModel ? `<div style="font-size:0.68rem;color:var(--text-muted)">${escHtml(c.lastModel)}</div>` : ''}</td>
-                  <td data-l="CLV" style="text-align:right;font-weight:900;font-size:0.9rem;color:${s.color}">${formatCurrency(c.clv)}</td>
-                  <td style="text-align:center">
-                    <span style="font-size:0.66rem;background:${s.color};color:#fff;padding:2px 8px;border-radius:10px">${s.label}</span>
-                  </td>
-                  <td style="padding-right:10px"><button class="btn btn-xs btn-secondary action-btn" data-id="${c.id}">กลยุทธ์</button></td>
-                </tr>`
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:8px;padding-left:4px">💡 CLV = ค่ารถที่ซื้อจริง + ค่างานศูนย์บริการจริง (ค่าแรง+อะไหล่) ไม่รวมการคาดการณ์</p>
-      </div>
-    `
-
-    container.querySelectorAll('.sort-btn').forEach(b => b.addEventListener('click', () => { sort = b.dataset.s; render() }))
-    container.querySelectorAll('.action-btn').forEach(b => b.addEventListener('click', () => {
-      // เดิมอ้าง CUSTOMERS (ตัวอย่างคงที่) เสมอแม้กำลังแสดงข้อมูลจริงอยู่ (customers) ทำให้เมื่อเป็นข้อมูลจริง
-      // id จะไม่ตรงกันเลย (LV1... vs id ตัวอย่าง) กดปุ่ม "กลยุทธ์" แล้วไม่มีอะไรเกิดขึ้น (บั๊กเดียวกับที่เจอใน
-      // ChurnPrediction.js) แก้ให้อ้างข้อมูลที่แสดงอยู่จริงเสมอ
-      const c = customers.find(x => x.id === b.dataset.id)
-      if (!c) return
-      const clv = c.clv; const seg = getSegment(clv)
-      const strategies = {
-        platinum: ['มอบของขวัญพิเศษ VIP ทุกปี','นำเสนอรุ่น Exclusive ก่อนใคร','Dedicated Sales Person','บริการรับ-ส่งรถฟรี'],
-        gold: ['เชิญ VIP Event','ส่วนลดพิเศษรอบต่ออายุ','โทรถามความพึงพอใจทุกไตรมาส','เสนอ Service Package ราคาพิเศษ'],
-        silver: ['ส่ง Newsletter โปรโมชั่น','Follow-up หลังบริการทุกครั้ง','เชิญทดลองรุ่นใหม่','แนะนำ Referral Program'],
-        bronze: ['SMS โปรโมชั่นรายเดือน','แนะนำโปรแกรม Loyalty','ติดตามหลัง 30/90 วัน','เสนอ Service ราคาพิเศษรอบแรก'],
-      }
-      const seg_label = SEGMENTS[seg].label
-      openModal({
-        title: '💡 กลยุทธ์ ' + seg_label + ' — ' + escHtml(c.name),
-        size: 'sm',
-        body: `<div style="font-size:0.8rem">
-          <div style="margin-bottom:10px;color:var(--text-muted)">CLV: ${formatCurrency(clv)} · Segment: ${seg_label}</div>
-          <div style="display:flex;flex-direction:column;gap:6px">
-            ${strategies[seg].map((s, i) => `
-              <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface-2);border-radius:6px">
-                <span style="font-size:0.7rem;font-weight:700;background:var(--primary);color:#fff;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0">${i+1}</span>
-                <span>${s}</span>
-              </div>`).join('')}
-          </div>
-        </div>`,
-        confirmText: '📋 คัดลอกกลยุทธ์',
-        onConfirm() {
-          c.strategiesSent = true
-          const text = `${c.name} (${seg_label})\n` + strategies[seg].map((s, i) => `${i+1}. ${s}`).join('\n')
-          copyText(text, `📋 คัดลอกกลยุทธ์ของ ${c.name} แล้ว — วางในกลุ่ม LINE ทีมขายได้เลย`)
-          render()
-        }
-      })
-    }))
+        <div class="card" style="padding:0;overflow-x:auto"><table class="tbl-cards" style="width:100%;border-collapse:collapse">
+          <thead><tr style="font-size:0.78rem;color:var(--text-muted);text-align:left"><th style="padding:10px 14px">ลูกค้า</th><th style="padding:10px 14px">รถ</th><th style="padding:10px 14px">งานศูนย์</th><th style="padding:10px 14px">แนะนำเพื่อน</th><th style="padding:10px 14px">ซื้อล่าสุด</th><th style="padding:10px 14px;text-align:right">มูลค่ารวม</th></tr></thead>
+          <tbody>${(all ? list : list.slice(0, 100)).map(r => `<tr style="border-top:1px solid var(--border);font-size:0.86rem">
+            <td style="padding:10px 14px"><b>${r.customerId ? `<a href="/crm/customers?id=${encodeURIComponent(r.customerId)}">${escHtml(r.name)}</a>` : escHtml(r.name)}</b>${r.tier ? ` <span class="badge badge-secondary">${r.tier.icon} ${escHtml(r.tier.name)}</span>` : ''}${r.phone ? `<div style="font-size:0.78rem">${callLink(r.phone)}</div>` : ''}</td>
+            <td data-l="รถ" style="padding:10px 14px">${r.cars} คัน <span style="color:var(--text-muted)">${formatCurrency(r.carValue)}</span></td>
+            <td data-l="งานศูนย์" style="padding:10px 14px">${r.jobs == null ? '—' : r.jobs ? `${r.jobs} ครั้ง <span style="color:var(--text-muted)">${formatCurrency(r.service)}</span>` : 'ยังไม่เคย'}</td>
+            <td data-l="แนะนำเพื่อน" style="padding:10px 14px">${r.referrals == null ? '—' : r.referrals ? r.referrals + ' คน' : '-'}</td>
+            <td data-l="ซื้อล่าสุด" style="padding:10px 14px">${r.last ? formatDate(r.last) : '—'}${r.lastModel ? ` <span style="color:var(--text-muted)">${escHtml(r.lastModel)}</span>` : ''}</td>
+            <td data-l="มูลค่ารวม" style="padding:10px 14px;text-align:right;font-weight:800">${formatCurrency(r.spend)}</td></tr>`).join('') || '<tr><td colspan="6" style="padding:20px;text-align:center;color:var(--text-muted)">ยังไม่มีลูกค้าในระดับนี้</td></tr>'}</tbody></table></div>
+        ${!all && list.length > 100 ? `<button class="btn btn-secondary" id="lv-more" style="margin-top:12px">ดูอีก ${list.length - 100} คน</button>` : ''}
+        ${rows.some(r => r.service == null) ? '<p style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">บัญชีนี้ดูงานศูนย์ไม่ได้ มูลค่าจึงนับเฉพาะค่ารถ</p>' : ''}`}
+      </div>`
+    container.querySelectorAll('.lv-sort').forEach(b => b.addEventListener('click', () => { sort = b.dataset.k; render() }))
+    container.querySelectorAll('.lv-tier').forEach(b => b.addEventListener('click', () => { tier = b.dataset.k; render() }))
+    container.querySelector('#lv-more')?.addEventListener('click', () => { all = true; render() })
   }
-
-  function sc(l, v, c) {
-    return `<div class="card" style="padding:14px 16px"><div style="font-size:0.72rem;color:var(--text-muted)">${l}</div><div class="kpi-num" style="font-size:1.3rem;font-weight:900;color:${c};margin-top:2px">${v}</div></div>`
-  }
-
   render()
 }

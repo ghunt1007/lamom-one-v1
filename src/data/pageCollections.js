@@ -723,7 +723,6 @@ export const PAGE_COLLECTIONS = {
   "debts",
   "job_cards",
   "staff",
-  "vehicle_models",
   "vehicles"
  ],
  "/documents/contracts": [
@@ -833,10 +832,12 @@ export const PAGE_COLLECTIONS = {
  "/settings/activity": [],
  "/service/charging": [
   "charging_sessions",
-  "charging_stations"
+  "charging_stations",
+  "ev_charging_stations"
  ],
  "/dms/pricelist": [
-  "price_history",
+  "bookings",
+  "sales_programs",
   "stock",
   "vehicle_models",
   "vehicles"
@@ -856,6 +857,7 @@ export const PAGE_COLLECTIONS = {
  "/b2b/quotes": [
   "corporate_quotes",
   "fleet_deals",
+  "fleet_quotes",
   "tasks"
  ],
  "/ai/insights": [
@@ -932,13 +934,8 @@ export const PAGE_COLLECTIONS = {
  "/hr/onboarding": [
   "onboarding_staff"
  ],
- "/ai/pricing": [
-  "bookings",
-  "price_history",
-  "vehicle_models",
-  "vehicles"
- ],
  "/service/ev-battery": [
+  "ev_battery_checks",
   "ev_battery_vehicles"
  ],
  "/marketing/reviews": [
@@ -957,15 +954,13 @@ export const PAGE_COLLECTIONS = {
   "monthly_campaign_goals",
   "promotions"
  ],
- "/b2b/fleet-quote": [
-  "fleet_quotes"
- ],
  "/finance/vat": [
   "purchase_orders",
   "vat_invoices"
  ],
  "/dms/reservation": [
-  "vehicle_reservations"
+  "vehicle_reservations",
+  "vehicles"
  ],
  "/analytics/monthly": [
   "job_cards"
@@ -1049,17 +1044,14 @@ export const PAGE_COLLECTIONS = {
   "insurance_policies",
   "insurance_renewals",
   "job_cards",
-  "policy_renewals"
+  "policy_renewals",
+  "vehicles"
  ],
  "/hr/overtime": [
   "holidays",
   "overtime_records",
   "staff",
   "staff_salaries"
- ],
- "/crm/winback": [
-  "bookings",
-  "winback_targets"
  ],
  "/crm/wake-leads": [
   "customer_notes",
@@ -1457,16 +1449,22 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/clv": [
   "job_cards",
-  "referrals"
+  "loyalty_ledger",
+  "loyalty_tier_ledger",
+  "referrals",
+  "service_settings",
+  "vip_care_log"
  ],
  "/crm/churn": [
+  "comm_logs",
   "complaints",
   "csat",
   "insurance_policies",
   "insurance_renewals",
   "job_cards",
   "service_appointments",
-  "service_reminders"
+  "service_reminders",
+  "winback_targets"
  ],
  "/dms/model-year": [
   "model_year_changeovers",
@@ -1548,10 +1546,6 @@ export const PAGE_COLLECTIONS = {
  "/finance/rate-sheets": [
   "finance_rate_sheets"
  ],
- "/crm/anniversary": [
-  "customers",
-  "greeting_sends"
- ],
  "/dms/reserve-lock": [
   "bookings",
   "reservations",
@@ -1591,18 +1585,11 @@ export const PAGE_COLLECTIONS = {
   "leasing_contracts"
  ],
  "/analytics/report-builder": [
+  "bookings",
   "custom_reports",
   "customers",
   "job_cards",
-  "leave_requests",
   "staff"
- ],
- "/dms/ev-station": [
-  "ev_battery_checks",
-  "ev_charging_stations"
- ],
- "/crm/deal-coach": [
-  "deals"
  ],
  "/dms/gov-docs": [
   "gov_docs"
@@ -1696,8 +1683,7 @@ export const PAGE_COLLECTIONS = {
   "settings"
  ],
  "/finance/multi-currency": [
-  "exchange_rates",
-  "vehicle_models"
+  "exchange_rates"
  ],
  "/service/reschedule-ai": [
   "reschedule_appointments",

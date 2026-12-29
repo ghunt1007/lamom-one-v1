@@ -1,281 +1,114 @@
 /**
- * Custom Report Builder — สร้าง Report เองแบบ Drag & Drop
- * Route: /analytics/report-builder
+ * สร้างรายงานเอง — /analytics/report-builder
+ * (v1.0.3319) เลือกแล้วเห็นกราฟกับตารางทันที ไม่ต้องกดรัน (utils/reportMaker.js)
  */
 import { showToast, getState } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, getSoldData } from '../../core/db.js'
-import { formatCurrency, formatDate } from '../../utils/format.js'
+import { getSoldData, listLive, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
-import { escHtml as esc } from '../../utils/escape.js'
-import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
+import { mineRows } from '../../utils/sellerView.js'
+import { todayBangkok, formatDate } from '../../utils/format.js'
+import { escHtml } from '../../utils/escape.js'
+import { exportToExcel } from '../../utils/importExport.js'
+import { openModal, confirmDialog } from '../../utils/modal.js'
+import { SUBJECTS, READY, subjectRows, makeReport, showNum, isUsable } from '../../utils/reportMaker.js'
 
-const SALARY_VIEW_ROLES = ['owner', 'admin', 'manager', 'hr']
-const STAGE_LABEL = { lead: '🧲 Lead', pp: '📇 Prospect', booking: '📝 จองแล้ว', delivered: '✅ ส่งมอบแล้ว' }
-const ROLE_LABEL = { owner:'เจ้าของ', admin:'แอดมิน', manager:'ผู้จัดการ', sales:'เซลส์', service:'ช่าง/บริการ', staff:'พนักงาน' }
-const NA = 'N/A (ไม่มีข้อมูลจริงในระบบ)'
-
-const FIELD_GROUPS = [
-  { group:'CRM', fields:['ชื่อลูกค้า','รุ่นที่สนใจ','สถานะดีล','วันที่ติดต่อ','พนักงานขาย','แหล่งที่มา Lead'] },
-  { group:'ยอดขาย', fields:['ยอดขาย (คัน)','รายได้','กำไร Gross','Margin %','ค่าคอม','ส่วนลด'] },
-  { group:'บริการ', fields:['จำนวนงาน','ชั่วโมงซ่อม','อะไหล่ที่ใช้','ค่าแรง','NPS Score'] },
-  { group:'HR', fields:['พนักงาน','แผนก','ตำแหน่ง','KPI','เงินเดือน','วันลา'] },
-]
-
-const PRESETS = [
-  { name:'Sales Performance รายเดือน', fields:['พนักงานขาย','ยอดขาย (คัน)','รายได้','กำไร Gross','Margin %'], chart:'bar' },
-  { name:'Lead Funnel Analysis', fields:['แหล่งที่มา Lead','สถานะดีล','พนักงานขาย','ยอดขาย (คัน)'], chart:'funnel' },
-  { name:'Service KPI รายช่าง', fields:['พนักงาน','จำนวนงาน','ชั่วโมงซ่อม','NPS Score'], chart:'table' },
-  { name:'P&L รายรุ่น', fields:['รุ่นที่สนใจ','ยอดขาย (คัน)','รายได้','กำไร Gross','Margin %'], chart:'bar' },
-]
-
-const CHART_TYPES = [
-  { key:'bar', icon:'📊', label:'กราฟแท่ง' },
-  { key:'line', icon:'📈', label:'กราฟเส้น' },
-  { key:'pie', icon:'🥧', label:'กราฟวงกลม' },
-  { key:'table', icon:'📋', label:'ตาราง' },
-  { key:'funnel', icon:'🔻', label:'กรวย' },
-]
+const SPANS = { month: 'เดือนนี้', last: 'เดือนก่อน', q: '3 เดือน', year: 'ปีนี้', all: 'ทั้งหมด', custom: 'กำหนดเอง' }
+const MONEY_ROLES = ['owner', 'admin', 'manager', 'finance', 'accounting']
 
 export default async function ReportBuilderPage(container) {
-  const myGen = container.__routerGen
-  let selectedFields = ['พนักงานขาย','ยอดขาย (คัน)','รายได้','Margin %']
-  let chartType = 'bar'
-  let reportName = 'My Custom Report'
-  let lastRun = null
-  let isRunning = false
-  let currentReportId = null
-  let savedReports = []
-  let loading = true
-  let reportRows = null // ผลลัพธ์จริงหลังกด Run — null = ยังไม่ Run
+  const myGen = container.__routerGen, today = todayBangkok(), cache = {}
+  const role = getState('role') || getState('user')?.role || 'staff', money = MONEY_ROLES.includes(role) || (getState('user')?.extraGrants || []).includes('finance')
+  const numsOf = s => Object.entries(SUBJECTS[s].num).filter(([k]) => money || !['profit', 'com'].includes(k))
+  let cur = { ...READY[0], span: 'month' }, saved = [], openId = '', first1 = true
 
-  const myRole = getState('role') || getState('user')?.role || 'staff'
-  // (v1.0.520) extraGrants — ผู้ได้สิทธิ์เสริม 'hr' ต้องเห็นเงินเดือนได้ด้วย (isHR() รับรู้ extraGrants แล้ว)
-  const canViewSalary = SALARY_VIEW_ROLES.includes(myRole) || (getState('user')?.extraGrants || []).includes('hr')
-
-  async function loadData() {
-    loading = true
-    try { savedReports = await listDocs('custom_reports', [], 'savedAt', 'desc', 100) } catch (e) { savedReports = [] }
-    loading = false
-    if (container.__routerGen === myGen) render()
+  const range = r => {
+    if (r.span === 'custom') return { from: r.from || '', to: r.to || '' }
+    const [y, m] = today.split('-').map(Number), ym = (a, b) => { const d = new Date(Date.UTC(a, b - 1, 1)); return d.toISOString().slice(0, 7) }
+    return r.span === 'last' ? { from: ym(y, m - 1) + '-01', to: new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10) } : r.span === 'q' ? { from: ym(y, m - 2) + '-01', to: today } : r.span === 'year' ? { from: `${y}-01-01`, to: today } : r.span === 'all' ? {} : { from: today.slice(0, 7) + '-01', to: today }
+  }
+  // โหลดเฉพาะเรื่องที่เปิดดู (เซลส์เห็นเฉพาะของตัวเอง)
+  function data(subject) {
+    const f = companyScopeFilters(), books = () => cache.books ||= mineRows(listLive('bookings', f, 'createdAt', 'desc', 10000), 'salesName')
+    return cache[subject] ||= (async () => subjectRows(subject, {
+      sold: subject === 'sold' ? await mineRows(getSoldData(), 'salesName') : [], bookings: ['booking', 'lead'].includes(subject) ? await books() : [],
+      customers: subject === 'lead' ? await mineRows(listLive('customers', f, 'createdAt', 'desc', 10000), 'assignedTo') : [], jobs: subject === 'service' ? await listLive('job_cards', f, 'createdAt', 'desc', 10000) : [],
+    }))().catch(e => { delete cache[subject]; delete cache.books; throw e })
   }
 
-  function fieldChip(f, selected) {
-    return '<span class="field-chip'+(selected?' chip-selected':'')+'" data-f="'+f+'" style="display:inline-flex;align-items:center;gap:4px;font-size:0.7rem;padding:4px 10px;border-radius:8px;cursor:pointer;margin:3px;background:'+(selected?'var(--primary)':'var(--surface-2)')+';color:'+(selected?'#fff':'var(--text)')+';border:1px solid '+(selected?'var(--primary)':'var(--border)')+'">' +
-      f + (selected?'<span style="font-size:0.8rem;margin-left:2px">×</span>':'') +
-    '</span>'
-  }
-
-  // (v1.0.329) เดิม "Run Report" โชว์ตารางปลอมชุดเดียวกันเสมอ (กิตติ/ปิยะ/สมพงษ์ + ตัวเลขตายตัว) ไม่สนใจ
-  // เลยว่าเลือก field อะไรไว้ (แค่ใส่ field name ไปเป็น header แต่ค่าในตารางเป็นเลขปลอมชุดเดิมทุกครั้ง) —
-  // แก้ให้คำนวณจากข้อมูลจริงตาม field ที่เลือกจริง โดยยึดกลุ่ม field ที่เลือกมากที่สุดเป็น "หน่วยของแถว"
-  // (ลูกค้าจริงสำหรับกลุ่ม CRM, พนักงานขายจริงสำหรับกลุ่มยอดขาย, ช่างจริงสำหรับกลุ่มบริการ, พนักงานจริง
-  // สำหรับกลุ่ม HR) field ที่ไม่มีข้อมูลจริงในระบบเลย (NPS Score, KPI, ชั่วโมงซ่อม) โชว่ N/A ตรงไปตรงมา
-  // ไม่ใช่เลขแต่งขึ้น และ field ข้ามกลุ่มที่คำนวณรวมกับหน่วยแถวไม่ได้จะโชว์ "—"
-  function fieldGroupOf(f) { return FIELD_GROUPS.find(g => g.fields.includes(f))?.group }
-
-  async function computeRealRows(fields) {
-    const counts = {}
-    fields.forEach(f => { const g = fieldGroupOf(f); if (g) counts[g] = (counts[g] || 0) + 1 })
-    const primaryGroup = Object.entries(counts).sort((a,b) => b[1]-a[1])[0]?.[0] || 'ยอดขาย'
-    const others = fields.filter(f => fieldGroupOf(f) !== primaryGroup)
-
-    let entities = []
-    if (primaryGroup === 'CRM') {
-      const customers = await listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 300)
-      entities = customers.filter(c => !c.deleted).map(c => ({ key: c.id, get: (f) => {
-        if (f === 'ชื่อลูกค้า') return `${c.firstName||''} ${c.lastName||''}`.trim() || '-'
-        if (f === 'รุ่นที่สนใจ') return c.interestedModel || '-'
-        if (f === 'สถานะดีล') return STAGE_LABEL[c.stage] || c.stage || '-'
-        if (f === 'วันที่ติดต่อ') return formatDate(c.stageChangedAt || c.createdAt)
-        if (f === 'พนักงานขาย') return c.assignedTo || '-'
-        if (f === 'แหล่งที่มา Lead') return c.source || '-'
-        return null
-      }}))
-    } else if (primaryGroup === 'ยอดขาย') {
-      const sales = await getSoldData()
-      const bySales = {}
-      sales.forEach(s => { const k = s.salesName || 'ไม่ระบุ'; (bySales[k] = bySales[k] || []).push(s) })
-      entities = Object.entries(bySales).map(([name, list]) => ({ key: name, get: (f) => {
-        const rev = list.reduce((a,s) => a + (s.salePrice||0), 0)
-        const margin = list.reduce((a,s) => a + (s.margin||0), 0)
-        if (f === 'พนักงานขาย') return name
-        if (f === 'ยอดขาย (คัน)') return list.length + ' คัน'
-        if (f === 'รายได้') return formatCurrency(rev)
-        if (f === 'กำไร Gross') return formatCurrency(margin)
-        if (f === 'Margin %') return rev > 0 ? Math.round(margin/rev*100) + '%' : '-'
-        if (f === 'ค่าคอม') return formatCurrency(list.reduce((a,s) => a + (s.com70||0) + (s.comFinance||0), 0))
-        if (f === 'ส่วนลด') return formatCurrency(list.reduce((a,s) => a + (s.discount||0), 0))
-        return null
-      }}))
-    } else if (primaryGroup === 'บริการ') {
-      const jobs = await listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500)
-      const byTech = {}
-      jobs.filter(j => !j.deleted).forEach(j => { const k = j.techName || 'ไม่ระบุ'; (byTech[k] = byTech[k] || []).push(j) })
-      entities = Object.entries(byTech).map(([name, list]) => ({ key: name, get: (f) => {
-        if (f === 'พนักงาน') return name
-        if (f === 'จำนวนงาน') return list.length + ' งาน'
-        if (f === 'ชั่วโมงซ่อม') return NA
-        if (f === 'อะไหล่ที่ใช้') return list.reduce((a,j) => a + (j.parts?.length||0), 0) + ' รายการ'
-        if (f === 'ค่าแรง') return formatCurrency(list.reduce((a,j) => a + (j.labor||0), 0))
-        if (f === 'NPS Score') return NA
-        return null
-      }}))
-    } else if (primaryGroup === 'HR') {
-      const staff = await listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500)
-      let leaves = []
-      try { leaves = await listDocs('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 500) } catch {}
-      entities = staff.filter(s => !s.deleted).map(s => ({ key: s.id, get: (f) => {
-        const name = `${s.firstName||''} ${s.lastName||''}`.trim() || '-'
-        if (f === 'พนักงาน') return name
-        if (f === 'แผนก') return s.dept || '-'
-        if (f === 'ตำแหน่ง') return ROLE_LABEL[s.role] || s.role || '-'
-        if (f === 'KPI') return NA
-        if (f === 'เงินเดือน') return canViewSalary ? formatCurrency(s.salary || 0) : '🔒 ไม่มีสิทธิ์ดู'
-        if (f === 'วันลา') return leaves.filter(l => l.staff === name && l.status === 'approved').reduce((a,l) => a + (l.days||0), 0) + ' วัน'
-        return null
-      }}))
-    }
-
-    const rows = entities.map(e => {
-      const row = {}
-      fields.forEach(f => { row[f] = others.includes(f) ? '—' : (e.get(f) ?? '-') })
-      return row
-    })
-    return { primaryGroup, others, rows }
-  }
-
-  function render() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const presetBtns = PRESETS.map(p=>'<button class="btn btn-sm btn-secondary preset-btn" data-name="'+p.name+'" data-fields="'+encodeURIComponent(JSON.stringify(p.fields))+'" data-chart="'+p.chart+'">'+p.name+'</button>').join('')
-    const chartBtns = CHART_TYPES.map(c=>'<button class="btn btn-sm '+(chartType===c.key?'btn-primary':'btn-secondary')+' chart-btn" data-c="'+c.key+'">'+c.icon+' '+c.label+'</button>').join('')
-    const allFields = FIELD_GROUPS.flatMap(g=>g.fields)
-    const fieldPicker = FIELD_GROUPS.map(g=>'<div style="margin-bottom:10px"><div style="font-size:0.68rem;font-weight:700;color:var(--text-muted);margin-bottom:4px">'+g.group+'</div><div>'+g.fields.map(f=>fieldChip(f,selectedFields.includes(f))).join('')+'</div></div>').join('')
-
-    const headers = selectedFields.slice(0,6)
-    const resultTable = reportRows && reportRows.rows.length
-      ? '<table style="width:100%;border-collapse:collapse;font-size:0.76rem"><thead><tr style="border-bottom:2px solid var(--border)">'+headers.map(h=>'<th style="text-align:left;padding:8px 10px;font-weight:600;color:var(--text-muted)">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
-        reportRows.rows.slice(0,50).map(row => '<tr style="border-bottom:1px solid var(--border-subtle)">'+headers.map(h=>'<td style="padding:8px 10px;font-size:0.76rem">'+esc(row[h] ?? '-')+'</td>').join('')+'</tr>').join('')+
-      '</tbody></table>'
-      : ''
-
+  async function show() {
+    let rows
+    try { rows = await data(cur.subject) } catch { rows = null }
+    if (container.__routerGen !== myGen) return
+    const S = SUBJECTS[cur.subject]
+    cur.nums = cur.nums.filter(n => numsOf(cur.subject).some(([k]) => k === n)); if (!cur.nums.length) cur.nums = ['n']
+    // เปิดครั้งแรกแล้วเดือนนี้ยังไม่มีข้อมูล = ขยายช่วงให้เอง
+    if (rows && first1) { first1 = false; for (const span of ['month', 'q', 'year', 'all']) { cur.span = span; if (makeReport(rows, { subject: cur.subject, by: cur.by, nums: ['n'], ...range(cur) }).n) break } }
+    const rep = rows && makeReport(rows, { subject: cur.subject, by: cur.by, nums: cur.nums, ...range(cur) }), first = S.num[cur.nums[0]]
+    const chip = (cls, k, on, t) => `<button class="btn btn-xs ${on ? 'btn-primary' : 'btn-secondary'} ${cls}" data-k="${escHtml(k)}" aria-pressed="${on}">${escHtml(t)}</button>`
+    const line = (label, html) => `<div style="display:flex;gap:6px 12px;flex-wrap:wrap;align-items:center"><span style="font-size:0.78rem;color:var(--text-muted);min-width:64px">${label}</span><div class="chip-scroll" style="display:flex;gap:6px;flex-wrap:wrap;flex:1 1 260px;min-width:0;overflow-x:auto">${html}</div></div>`
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🔧 สร้างรายงานเอง</div>
-            <div class="page-subtitle">สร้าง Report แบบ Drag & Drop ตามต้องการ</div>
-          </div>
-          <div class="page-actions">
-            <button class="btn btn-secondary" id="save-btn">💾 บันทึก</button>
-            <button class="btn btn-primary" id="run-btn">▶ สร้างรายงาน</button>
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header">
+          <div><div class="page-title">🔧 สร้างรายงานเอง</div><div class="page-subtitle">เลือกเรื่องที่อยากรู้ กราฟกับตารางขึ้นให้ทันที</div></div>
+          <div class="page-actions"><button class="btn btn-secondary" id="rp-xls">📤 ส่งออก</button><button class="btn btn-primary" id="rp-save">💾 บันทึก</button></div>
+        </div></section>
+        <div class="chip-scroll" style="display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px">${saved.map(r => `<button class="btn btn-sm ${openId === r.id ? 'btn-primary' : 'btn-secondary'} rp-mine" data-id="${escHtml(r.id)}" style="flex:none">⭐ ${escHtml(r.name)}</button>`).join('')}${READY.map((r, i) => `<button class="btn btn-sm ${!openId && cur.name === r.name ? 'btn-primary' : 'btn-secondary'} rp-ready" data-i="${i}" style="flex:none">${escHtml(r.name)}</button>`).join('')}</div>
+        <div class="card" style="padding:15px 16px;margin-bottom:14px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px">
+          ${line('เรื่อง', Object.entries(SUBJECTS).map(([k, s]) => chip('rp-sub', k, k === cur.subject, s.label)).join(''))}
+          ${line('แยกตาม', Object.entries(S.by).map(([k, b]) => chip('rp-by', k, k === cur.by, b[0])).join(''))}
+          ${line('ดูอะไร', numsOf(cur.subject).map(([k, n]) => chip('rp-num', k, cur.nums.includes(k), n[0])).join(''))}
+          ${line('ช่วงเวลา', Object.entries(SPANS).map(([k, t]) => chip('rp-span', k, k === cur.span, t)).join('') + (cur.span === 'custom' ? `<input class="input" type="date" id="rp-from" aria-label="ตั้งแต่วันที่" value="${escHtml(cur.from || '')}" style="width:auto"><input class="input" type="date" id="rp-to" aria-label="ถึงวันที่" value="${escHtml(cur.to || '')}" style="width:auto">` : ''))}
         </div>
-        </section>
-
-        <div style="display:grid;grid-template-columns:300px 1fr;gap:14px">
-          <div>
-            <div class="card" style="padding:14px;margin-bottom:10px">
-              <div style="font-size:0.8rem;font-weight:700;margin-bottom:8px">📋 Preset Templates</div>
-              <div style="display:flex;flex-direction:column;gap:6px">${presetBtns}</div>
-            </div>
-            <div class="card" style="padding:14px;margin-bottom:10px">
-              <div style="font-size:0.8rem;font-weight:700;margin-bottom:8px">📊 Chart Type</div>
-              <div style="display:flex;flex-wrap:wrap;gap:4px">${chartBtns}</div>
-            </div>
-            <div class="card" style="padding:14px;margin-bottom:10px">
-              <div style="font-size:0.8rem;font-weight:700;margin-bottom:8px">📌 เลือก Fields (${selectedFields.length})</div>
-              ${fieldPicker}
-            </div>
-            ${savedReports.length > 0 ? `<div class="card" style="padding:14px">
-              <div style="font-size:0.8rem;font-weight:700;margin-bottom:8px">📁 Report ที่บันทึกไว้ (${savedReports.length})</div>
-              <div style="display:flex;flex-direction:column;gap:6px">
-                ${savedReports.map(r => `<button class="btn btn-sm btn-secondary saved-report-btn" data-id="${r.id}" style="text-align:left;justify-content:flex-start">📄 ${esc(r.name)}</button>`).join('')}
-              </div>
-            </div>` : ''}
-          </div>
-          <div>
-            <div class="card" style="padding:14px;margin-bottom:10px">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                <input id="report-name" aria-label="ชื่อรายงาน" value="${esc(reportName)}" style="font-size:0.88rem;font-weight:700;background:transparent;border:none;border-bottom:1px solid var(--border);padding:4px;color:var(--text);width:300px">
-                <span style="font-size:0.7rem;color:var(--text-muted)">${selectedFields.length} fields · ${CHART_TYPES.find(c=>c.key===chartType)?.icon||'📊'} ${CHART_TYPES.find(c=>c.key===chartType)?.label||chartType}</span>
-              </div>
-              <div style="background:var(--surface-2);border-radius:8px;padding:16px;min-height:200px;display:flex;align-items:center;justify-content:center;margin-bottom:14px">
-                <div style="text-align:center;color:var(--text-muted)">
-                  <div style="font-size:2.5rem">${CHART_TYPES.find(c=>c.key===chartType)?.icon||'📊'}</div>
-                  <div style="font-size:0.8rem;margin-top:6px">${CHART_TYPES.find(c=>c.key===chartType)?.label||chartType} Preview</div>
-                  <div style="font-size:0.68rem;margin-top:4px">${selectedFields.length} fields selected</div>
-                </div>
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                <div style="font-size:0.76rem;font-weight:700">📋 ผลลัพธ์${lastRun ? ` (${reportRows?.rows.length||0} แถว จากข้อมูลจริง)` : ''}</div>
-                ${lastRun ? `<span style="font-size:0.66rem;color:var(--success)">● Run ล่าสุด: ${lastRun}</span>` : `<span style="font-size:0.66rem;color:var(--text-muted)">กด ▶ Run เพื่อดูผลจริง</span>`}
-              </div>
-              ${!lastRun ? `<div class="empty-state" style="padding:24px"><div class="empty-icon">📋</div><div class="empty-title">ยังไม่ได้ Run Report</div></div>`
-                : reportRows?.rows.length ? `
-                  ${reportRows.others.length ? `<div style="font-size:0.68rem;color:var(--warning);margin-bottom:6px">⚠️ field: ${reportRows.others.map(esc).join(', ')} อยู่คนละหมวดกับหน่วยของแถว (${esc(reportRows.primaryGroup)}) จึงคำนวณรวมไม่ได้ แนะนำเลือก field จากหมวดเดียวกัน</div>` : ''}
-                  <div style="overflow-x:auto">${resultTable}</div>
-                ` : `<div class="empty-state" style="padding:24px"><div class="empty-icon">📭</div><div class="empty-title">ไม่พบข้อมูลจริงสำหรับ field ที่เลือก</div></div>`}
-            </div>
-          </div>
-        </div>
+        ${!rep ? '<div class="empty-state"><div class="empty-icon">⚠️</div><div class="empty-title">อ่านข้อมูลไม่ได้ ลองอีกครั้ง</div></div>' : !rep.n ? `<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-title">ช่วงนี้ยังไม่มีข้อมูล</div><div class="empty-desc">ลองเลือกช่วงเวลาที่กว้างขึ้น</div></div>` : `
+        <div class="card" style="padding:16px;margin-bottom:14px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px"><b>${escHtml(first[0])} แยกตาม${escHtml(S.by[cur.by][0])}</b><b>${showNum(rep.total[cur.nums[0]], first[1])}</b></div>${cur.by === 'month' ? columns(rep, first) : bars(rep, first)}</div>
+        <div class="card" style="padding:0;overflow-x:auto"><table class="tbl-cards" style="width:100%;border-collapse:collapse"><thead><tr style="font-size:0.78rem;color:var(--text-muted)"><th style="text-align:left;padding:10px 14px">${escHtml(S.by[cur.by][0])}</th>${cur.nums.map(n => `<th style="text-align:right;padding:10px 14px">${escHtml(S.num[n][0])}</th>`).join('')}</tr></thead>
+          <tbody>${[...rep.groups.slice(0, 200), { name: 'รวม', vals: rep.total, sum: true }].map(g => `<tr style="border-top:1px solid var(--border);font-size:0.86rem;${g.sum ? 'font-weight:800' : ''}"><td style="padding:10px 14px;overflow-wrap:anywhere">${escHtml(g.name)}</td>${cur.nums.map(n => `<td data-l="${escHtml(S.num[n][0])}" style="text-align:right;padding:10px 14px;white-space:nowrap">${showNum(g.vals[n], S.num[n][1])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <div style="font-size:0.78rem;color:var(--text-muted);margin-top:10px">${escHtml(S.from)}${spanText()}${openId ? ' · <button class="btn btn-ghost btn-xs" id="rp-del" style="color:var(--danger)">ลบรายงานนี้</button>' : ''}</div>`}
       </div>`
+    const set = patch => { cur = { ...cur, name: '', ...patch }; show() }, on = (sel, fn) => container.querySelectorAll(sel).forEach(b => b.addEventListener('click', () => fn(b)))
+    on('.rp-ready', b => { openId = ''; cur = { span: 'month', ...READY[b.dataset.i], ...(READY[b.dataset.i].span ? {} : { span: cur.span, from: cur.from, to: cur.to }) }; show() })
+    on('.rp-mine', b => { const r = saved.find(x => x.id === b.dataset.id); openId = r.id; cur = { name: r.name, subject: r.subject, by: r.by, nums: [...r.nums], span: r.span || 'month', from: r.from || '', to: r.to || '' }; show() })
+    on('.rp-sub', b => { if (b.dataset.k !== cur.subject) set({ subject: b.dataset.k, by: Object.keys(SUBJECTS[b.dataset.k].by)[0], nums: Object.keys(SUBJECTS[b.dataset.k].num).slice(0, 2) }) })
+    on('.rp-by', b => set({ by: b.dataset.k }))
+    on('.rp-num', b => { const k = b.dataset.k, has = cur.nums.includes(k); if (has && cur.nums.length === 1) return showToast('เลือกไว้อย่างน้อย 1 อย่าง', 'warning'); set({ nums: has ? cur.nums.filter(x => x !== k) : [...cur.nums, k] }) })
+    on('.rp-span', b => set({ span: b.dataset.k }))
+    for (const k of ['from', 'to']) container.querySelector('#rp-' + k)?.addEventListener('change', e => set({ [k]: e.target.value }))
+    container.querySelector('#rp-xls').addEventListener('click', () => rep?.n ? exportToExcel(rep.groups.map(g => ({ [S.by[cur.by][0]]: g.name, ...Object.fromEntries(cur.nums.map(n => [`${S.num[n][0]} (${S.num[n][1] === '฿' ? 'บาท' : S.num[n][1]})`, g.vals[n] ?? ''])) })), cur.name || `${S.label.replace(/^\S+ /, '')}แยกตาม${S.by[cur.by][0]}`) : showToast('ช่วงนี้ยังไม่มีข้อมูลให้ส่งออก', 'warning'))
+    container.querySelector('#rp-save').addEventListener('click', save)
+    container.querySelector('#rp-del')?.addEventListener('click', remove)
+  }
+  const spanText = () => { const { from, to } = range(cur); return from || to ? ` · ${from ? formatDate(from) : 'เริ่มแรก'} ถึง ${to ? formatDate(to) : 'วันนี้'}` : ' · ทั้งหมด' }
 
-    container.querySelectorAll('.field-chip').forEach(c=>c.addEventListener('click',()=>{
-      const f = c.dataset.f
-      if(selectedFields.includes(f)) selectedFields = selectedFields.filter(x=>x!==f)
-      else selectedFields.push(f)
-      lastRun = null; reportRows = null
-      render()
-    }))
-    container.querySelectorAll('.chart-btn').forEach(b=>b.addEventListener('click',()=>{chartType=b.dataset.c;render()}))
-    container.querySelectorAll('.preset-btn').forEach(b=>b.addEventListener('click',()=>{
-      selectedFields = JSON.parse(decodeURIComponent(b.dataset.fields))
-      chartType = b.dataset.chart
-      lastRun = null; reportRows = null
-      render()
-    }))
-    document.getElementById('save-btn')?.addEventListener('click', async ()=>{
-      if (selectedFields.length === 0) { showToast('⚠️ เลือก Field อย่างน้อย 1 อย่าง', 'warning'); return }
-      try {
-        const entry = { name: reportName, fields: [...selectedFields], chart: chartType, savedAt: new Date().toISOString() }
-        const existing = currentReportId ? savedReports.find(r => r.id === currentReportId) : savedReports.find(r => r.name === reportName)
-        if (existing) { await updateDocData('custom_reports', existing.id, entry); currentReportId = existing.id }
-        else { currentReportId = await createDoc('custom_reports', entry) }
-        showToast(`💾 บันทึก "${reportName}" (${selectedFields.length} fields · ${CHART_TYPES.find(c=>c.key===chartType)?.label}) แล้ว`, 'success')
-        await loadData()
-      } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
-    container.querySelectorAll('.saved-report-btn').forEach(b=>b.addEventListener('click',()=>{
-      const r = savedReports.find(x => x.id === b.dataset.id)
-      if (!r) return
-      currentReportId = r.id
-      reportName = r.name
-      selectedFields = [...r.fields]
-      chartType = r.chart
-      lastRun = null
-      reportRows = null
-      showToast(`📂 โหลด "${r.name}" แล้ว`, 'success')
-      render()
-    }))
-    document.getElementById('run-btn')?.addEventListener('click', async ()=>{
-      if (isRunning) return
-      if (selectedFields.length === 0) { showToast('⚠️ เลือกอย่างน้อย 1 Field', 'warning'); return }
-      isRunning = true
-      const btn = document.getElementById('run-btn'); btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span> กำลัง Run...'
-      try {
-        reportRows = await computeRealRows(selectedFields)
-        lastRun = fmtHM(null, true)
-        showToast(`✅ Run Report สำเร็จ — พบ ${reportRows.rows.length} แถวจากข้อมูลจริง`, 'success')
-      } catch { showToast('❗ Run Report ไม่สำเร็จ', 'error') }
-      isRunning = false
-      render()
-    })
-    document.getElementById('report-name')?.addEventListener('change',(e)=>{ reportName=e.target.value })
+  function bars(rep, [, unit]) {
+    const max = Math.max(1, ...rep.groups.map(g => g.vals[cur.nums[0]] || 0)), top = rep.groups.slice(0, 12)
+    return `<div style="display:grid;gap:11px">${top.map(g => { const v = g.vals[cur.nums[0]]; return `<div><div style="display:flex;justify-content:space-between;gap:12px;font-size:0.84rem;margin-bottom:4px"><span style="min-width:0;overflow-wrap:anywhere">${escHtml(g.name)}</span><b style="flex:none">${showNum(v, unit)}</b></div><div style="height:10px;border-radius:5px;background:var(--surface-2);overflow:hidden"><div style="height:100%;border-radius:5px;background:var(--primary);width:${v > 0 ? Math.max(1.5, v / max * 100) : 0}%"></div></div></div>` }).join('')}</div>${rep.groups.length > 12 ? `<div style="font-size:0.78rem;color:var(--text-muted);margin-top:10px">แสดง 12 อันดับแรก อีก ${rep.groups.length - 12} รายการดูในตาราง</div>` : ''}`
+  }
+  function columns(rep, [, unit]) {
+    const g = rep.groups.slice(-18), max = Math.max(1, ...g.map(x => x.vals[cur.nums[0]] || 0))
+    return `<div style="overflow-x:auto"><div style="display:flex;align-items:flex-end;gap:10px;min-width:${g.length * 54}px">${g.map(x => { const v = x.vals[cur.nums[0]] || 0; return `<div title="${escHtml(x.name)} ${showNum(v, unit)}" style="flex:1;max-width:64px;text-align:center;font-size:0.76rem"><div style="font-weight:700;margin-bottom:4px;white-space:nowrap">${unit === '฿' ? (v >= 1e6 ? Math.round(v / 1e5) / 10 + ' ล้าน' : Math.round(v).toLocaleString('en-US')) : v.toLocaleString('en-US')}</div><div style="height:${Math.max(v > 0 ? 4 : 1, Math.round(v / max * 150))}px;border-radius:5px 5px 0 0;background:var(--primary)"></div><div style="color:var(--text-muted);margin-top:6px;white-space:nowrap">${escHtml(x.name)}</div></div>` }).join('')}</div></div>`
   }
 
-  await loadData()
+  function save() {
+    const mine = saved.find(r => r.id === openId)
+    openModal({
+      title: '💾 บันทึกรายงาน', size: 'sm', confirmText: '💾 บันทึก',
+      body: `<div class="input-group"><label class="input-label" for="rp-name">ชื่อรายงาน *</label><input class="input" id="rp-name" value="${escHtml(mine?.name || cur.name || '')}" placeholder="เช่น ยอดเซลส์รายไตรมาส"></div>`,
+      async onConfirm() {
+        const name = document.getElementById('rp-name').value.trim()
+        if (!name) { showToast('❗ ใส่ชื่อรายงาน', 'error'); return false }
+        const row = { name, subject: cur.subject, by: cur.by, nums: cur.nums, span: cur.span, from: cur.from || '', to: cur.to || '', savedAt: new Date().toISOString() }, same = saved.find(r => r.name === name) || mine
+        try { if (same) await updateDocData('custom_reports', same.id, row); openId = same ? same.id : await createDoc('custom_reports', row); cur.name = name; showToast('✅ บันทึกแล้ว', 'success'); await loadSaved(); show() } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+      },
+    })
+  }
+  async function remove() {
+    const r = saved.find(x => x.id === openId)
+    if (!r || !await confirmDialog({ title: 'ลบรายงาน', message: `ลบ "${escHtml(r.name)}"? ข้อมูลจริงในระบบไม่หายไป`, confirmText: 'ลบ', danger: true })) return
+    try { await softDelete('custom_reports', r.id); openId = ''; showToast('ลบแล้ว', 'success'); await loadSaved(); show() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+  }
+  const loadSaved = async () => { saved = (await listLive('custom_reports', [], 'savedAt', 'desc', 200).catch(() => [])).filter(isUsable) }
+
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  await loadSaved()
+  if (container.__routerGen === myGen) await show()
 }

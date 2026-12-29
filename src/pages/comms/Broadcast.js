@@ -78,6 +78,7 @@ export default async function BroadcastPage(container) {
         </div>
 
         <div style="display:flex;flex-direction:column;gap:12px">
+          ${broadcasts.length ? '' : '<div class="empty-state"><div class="empty-icon">📢</div><div class="empty-title">ยังไม่เคยส่งข้อความหากลุ่มลูกค้า</div><div class="empty-desc">กดปุ่มสร้างด้านบน เลือกกลุ่ม แล้วส่งหรือตั้งเวลาได้เลย</div></div>'}
           ${broadcasts.map(b => {
             const ch = CHANNELS[b.channel]
             const st = BCAST_STATUS[b.status]

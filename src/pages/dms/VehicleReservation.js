@@ -7,12 +7,14 @@ import { modelOptionsHtml } from '../../utils/modelOptions.js'
 import { formatDate, formatCurrency, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { watchDocs, listLive, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { confirmDialog } from '../../utils/modal.js'
+import { modelKey } from '../../utils/orderNeeds.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
 import { callLink } from '../../utils/callLink.js'
 
 const RESERVATION_STATUS = {
@@ -35,6 +37,10 @@ export default async function VehicleReservationPage(container) {
   let reservations = []
   let statusFilter = 'all'
   let loading = true
+  // (v1.0.3319) รถว่างในสต็อก: ถ้ามีรุ่นที่ลูกค้ารออยู่แล้ว บอกให้โทรได้เลย
+  let stock = []
+  listLive('vehicles', companyScopeFilters(), 'createdAt', 'desc', 3000).then(l => { stock = l.filter(v => v.status === 'available'); if (!loading && container.__routerGen === myGen) renderPage() }).catch(() => {})
+  const inStock = r => { const k = modelKey({ brand: '', model: r.model }); return live(r) && k ? stock.filter(v => modelKey(v) === k) : [] }
 
   // (v1.0.477) เปลี่ยนจาก listDocs เป็น watchDocs (real-time) — คนขายสองคนอาจแข่งกันจองรถรุ่นเดียวกันพร้อมกัน
   // เดิมไม่เห็นการจองของอีกฝ่ายจนกว่าจะรีเฟรชเอง
@@ -65,8 +71,8 @@ export default async function VehicleReservationPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📋 Vehicle Reservation</div>
-            <div class="page-subtitle">จองคิวรถ — ติดตามการจองและมัดจำ</div>
+            <div class="page-title">📋 จองคิวรถ</div>
+            <div class="page-subtitle">ลูกค้าที่รอรุ่นหรือสีที่ยังไม่มีในสต็อก</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="add-res-btn">+ สร้างการจอง</button>
@@ -89,7 +95,9 @@ export default async function VehicleReservationPage(container) {
 
         <!-- Reservations -->
         <div style="display:flex;flex-direction:column;gap:8px">
+          ${list.length ? '' : `<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">${reservations.length ? 'ไม่มีรายการในกลุ่มนี้' : 'ยังไม่มีใครรอคิว'}</div><div class="empty-desc">ลูกค้าอยากได้รุ่นที่ยังไม่มีรถ กด + สร้างการจอง ไว้ พอรถเข้าสต็อกจะมีป้ายบอก</div></div>`}
           ${list.map(r => {
+            const cars = inStock(r), same = r.color ? cars.filter(v => String(v.color || '').includes(r.color)).length : 0
             const rs = RESERVATION_STATUS[r.status]
             const isExpiring = live(r) && r.expiry && r.expiry <= addDays(3)
             return `<div class="card" style="padding:12px 14px;--tone:var(--${rs?.color ?? 'secondary'})${isExpiring?';background:var(--warning)08':''}">
@@ -97,7 +105,7 @@ export default async function VehicleReservationPage(container) {
                 <div>
                   <div style="font-weight:700;font-size:0.88rem">${escHtml(r.customer)} <span style="font-size:0.7rem;color:var(--text-muted)">${callLink(r.phone)}</span></div>
                   <div style="font-size:0.72rem;color:var(--text-muted)">🚗 ${escHtml(r.model)}${r.color ? ` · 🎨 ${escHtml(r.color)}` : ''}</div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">👤 ${escHtml(r.staff)} · จอง ${timeAgo(r.created)}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted)">👤 ${escHtml(r.staff || 'ไม่ระบุ')}${r.created ? ` · จอง ${timeAgo(r.created)}` : ''}</div>
                   <div style="font-size:0.72rem;color:var(--${isExpiring?'danger':'text-muted'})">⏰ หมดอายุ ${formatDate(r.expiry)}${isExpiring?' ⚠️':''}</div>
                 </div>
                 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
@@ -106,7 +114,8 @@ export default async function VehicleReservationPage(container) {
                   ${r.stockId ? `<span style="font-size:0.65rem;color:var(--text-muted)">${escHtml(r.stockId)}</span>` : ''}
                 </div>
               </div>
-              <div style="display:flex;gap:6px">
+              ${cars.length ? `<a href="/dms/stock?q=${encodeURIComponent(r.model)}" style="display:inline-block;font-size:0.78rem;font-weight:700;color:var(--success);margin-bottom:8px">🚗 มีรถว่างแล้ว ${cars.length} คัน${same ? ` สีตรง ${same} คัน` : ''} โทรบอกลูกค้าได้เลย</a>` : ''}
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
                 ${r.status === 'active' ? `<button class="btn btn-xs btn-warning deposit-btn" data-id="${escHtml(r.id)}">💰 รับมัดจำ</button>` : ''}
                 ${r.status === 'deposit' ? `<button class="btn btn-xs btn-success confirm-btn" data-id="${escHtml(r.id)}">✅ ยืนยัน</button>` : ''}
                 ${['active','deposit'].includes(r.status) ? `<button class="btn btn-xs btn-danger cancel-btn" data-id="${escHtml(r.id)}">❌ ยกเลิก</button>` : ''}

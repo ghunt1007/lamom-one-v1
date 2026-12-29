@@ -44,7 +44,7 @@ export default async function LandingPagesPage(container) {
   function pageRow(p) {
     const isActive  = p.status === 'active'
     const statusBg  = isActive ? 'var(--success)' : 'var(--text-muted)'
-    const statusLabel = isActive ? '🟢 Active' : '⬛ Ended'
+    const statusLabel = isActive ? '🟢 เปิดอยู่' : '⬛ จบแล้ว'
     const editBtn = isActive ? '<button class="btn btn-xs btn-secondary edit-btn" data-id="' + p.id + '" style="font-size:0.68rem">✏️ แก้ไข</button>' : ''
     return `<div class="card" style="padding:14px">
       <div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap">
@@ -100,7 +100,7 @@ export default async function LandingPagesPage(container) {
         <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:14px;line-height:1.6">แต่ละหน้าคือลิงก์ฟอร์มฝากชื่อ-เบอร์ของเราที่ติดชื่อแคมเปญไว้ เอาไปใส่โฆษณา/โพสต์ได้เลย ลีดที่กรอกเข้ามาจะนับให้หน้านั้นอัตโนมัติ (ฟอร์มต้องเปิดรับอยู่)</div>
 
         <div style="display:flex;gap:6px;margin-bottom:14px">
-          ${['all','active','ended'].map(s=>`<button class="btn btn-xs ${filterStatus===s?'btn-primary':'btn-secondary'} stat-btn" data-s="${s}">${s==='all'?'ทั้งหมด':s==='active'?'🟢 Active':'⬛ Ended'}</button>`).join('')}
+          ${['all','active','ended'].map(s=>`<button class="btn btn-xs ${filterStatus===s?'btn-primary':'btn-secondary'} stat-btn" data-s="${s}">${s==='all'?'ทั้งหมด':s==='active'?'🟢 เปิดอยู่':'⬛ จบแล้ว'}</button>`).join('')}
         </div>
 
         <div style="display:flex;flex-direction:column;gap:8px">
@@ -169,8 +169,8 @@ export default async function LandingPagesPage(container) {
             <input id="ep-camp" class="input" value="${esc(p.campaign)}"></div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">สถานะ</label>
             <select id="ep-status" class="input">
-              <option value="active" ${p.status==='active'?'selected':''}>🟢 Active</option>
-              <option value="ended" ${p.status==='ended'?'selected':''}>⬛ Ended</option>
+              <option value="active" ${p.status==='active'?'selected':''}>🟢 เปิดอยู่</option>
+              <option value="ended" ${p.status==='ended'?'selected':''}>⬛ จบแล้ว</option>
             </select>
           </div>
         </div>

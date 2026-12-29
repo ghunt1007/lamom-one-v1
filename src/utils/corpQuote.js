@@ -63,3 +63,9 @@ export function corpQuoteText(q = {}) {
     q.delivery ? `กำหนดส่งมอบ ${formatDate(q.delivery)}` : '', q.validUntil ? `ยืนราคาถึง ${formatDate(q.validUntil)}` : '', '',
     'หากต้องการปรับจำนวนหรือเงื่อนไข แจ้งได้เลยครับ'].filter((l, i, a) => l || a[i - 1]).join('\n').trim()
 }
+
+// (v1.0.3319) ใบเสนอราคาฟลีตชุดเดิม (fleet_quotes) แสดงและแก้ในหน้าเดียวกับใบเสนอราคาองค์กร
+const FLEET_STATUS_IN = { negotiate: 'reviewed', approved: 'won', rejected: 'lost' }
+export const FLEET_STATUS_OUT = { reviewed: 'negotiate', won: 'approved', lost: 'rejected' }
+export const fromFleetQuote = q => ({ ...q, _col: 'fleet_quotes', qty: Number(q.units) || 0, validUntil: q.expiry || '', createDate: q.created || '', status: FLEET_STATUS_IN[q.status] || q.status || 'draft' })
+export const toFleetQuote = ({ qty, validUntil, ...d }) => ({ ...d, units: qty, expiry: validUntil })

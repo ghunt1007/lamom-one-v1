@@ -14,8 +14,10 @@ import { heuristicScore } from './LeadScoring.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { getVehicles } from '../../data/vehicleDatabase.js'
+import { shopModels } from '../../utils/shopModels.js'
 import { inStockByModel } from '../../utils/stockAnalysis.js'
-import { modelKey as vModelKey } from '../../utils/orderNeeds.js'
+import { priceKey as vModelKey } from '../../utils/priceSignals.js'
 
 // (v1.0.341) เดิม status/accuracy ต่อ Skill เป็นตัวเลข hardcode ล้วน ไม่มีระบบวัดความแม่นยำจริงในระบบเลย
 // (ต้องมี ground-truth ผลจริงเทียบคำแนะนำ AI ถึงจะวัดได้ — งานสร้างระบบวัดผลใหม่ทั้งหมด ไม่ใช่ scope การแก้
@@ -23,7 +25,7 @@ import { modelKey as vModelKey } from '../../utils/orderNeeds.js'
 // ที่มีอยู่แล้วในระบบแทนเลขปลอม
 const LAMI_SKILLS = [
   { id: 'lead_scoring',  label: 'ให้คะแนนลูกค้า', icon: '🎯', desc: 'วิเคราะห์และให้คะแนน Lead จากข้อมูลจริง', nav: '/ai/lead-scoring' },
-  { id: 'price_suggest', label: 'ดูก่อนปรับราคา', icon: '💰', desc: 'ยอดจอง สต็อก ส่วนลด และราคาคู่แข่งต่อรุ่น', nav: '/ai/pricing' },
+  { id: 'price_suggest', label: 'ตารางราคารถ', icon: '💰', desc: 'ยอดจอง สต็อก ส่วนลด และราคาคู่แข่งต่อรุ่น', nav: '/dms/pricelist' },
   { id: 'follow_up',     label: 'ติดตามลูกค้า', icon: '📞', desc: 'ติดตามลูกค้าที่ต้องโทร/นัดต่อ', nav: '/crm/followup' },
   { id: 'complaint',     label: 'เรื่องร้องเรียน', icon: '😤', desc: 'บันทึกและจัดการเรื่องร้องเรียนลูกค้า', nav: '/crm/complaints' },
   { id: 'forecast',      label: 'พยากรณ์ยอดขาย', icon: '📈', desc: 'พยากรณ์ยอดขายจากข้อมูลขายจริง', nav: '/analytics/forecast' },
@@ -142,7 +144,7 @@ export default async function LamiBrainPage(container) {
     try {
       const [leadsRaw, vehicleModelsRaw, jobCards, complaintsList, salesRows, debts, csat, staff, vehicles] = await Promise.all([
         listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
-        listDocs('vehicle_models', [], 'brand', 'asc', 1000).catch(() => []),
+        Promise.resolve(shopModels(getVehicles())), // (v1.0.3319) รุ่นที่ร้านขายจากฐานข้อมูลรุ่นรถ
         listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
         listDocs('complaints', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
         getSoldData().catch(() => []),

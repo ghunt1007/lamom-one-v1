@@ -71,5 +71,5 @@ export const bindDel = (root, cfg, rows, reload) => root.querySelectorAll('.rec-
   if (!r) return
   if (locked) return showToast(locked, 'warning')
   if (!await confirmDialog({ title: 'ลบรายการ', message: `ลบ "${escHtml(cfg.nameOf(r))}"?`, confirmText: 'ลบ', danger: true })) return
-  try { await softDelete(cfg.col, r.id); await cfg.afterDelete?.(r); showToast('ลบแล้ว', 'success'); await reload?.() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+  try { await softDelete(r._col || cfg.col, r.id); await cfg.afterDelete?.(r); showToast('ลบแล้ว', 'success'); await reload?.() } catch { showToast('ลบไม่สำเร็จ', 'error') }
 }))

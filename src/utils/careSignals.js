@@ -17,7 +17,7 @@ const ORDER = Object.keys(SIGNALS)
 const ymd = v => ymdBangkok(v) || ''
 const key = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/\s+/g, '').toLowerCase()
 
-/** @param d { sold, jobs, reminders, policies, complaints, csat, appts } (jobs = null → อ่านงานศูนย์ไม่ได้ จึงไม่บอกว่าหายไปนาน) */
+/** @param d { sold, jobs, reminders, policies, complaints, csat, appts, logs, offers } (jobs = null → อ่านงานศูนย์ไม่ได้ จึงไม่บอกว่าหายไปนาน) */
 export function careSignals(d, today, fmt = s => s) {
   const buyers = buyerValues(d.sold || [], d.jobs || null), byId = new Map(), byTel = new Map(), byName = new Map(), dup = new Set()
   const seller = new Map()
@@ -46,6 +46,9 @@ export function careSignals(d, today, fmt = s => s) {
     const at = b.lastService > b.last ? b.lastService : b.last
     if (at && at < addYmd(today, -365) && !booked.has(b)) add(b, 'away', b.lastService ? `เข้าศูนย์ครั้งล่าสุด ${fmt(b.lastService)}` : `ซื้อรถ ${fmt(b.last)} แล้วยังไม่เคยเข้าศูนย์`, at)
   }
+  // คุยล่าสุด (ผลโทรที่ทีมบันทึก) และข้อเสนอที่เคยให้จากหน้าดึงลูกค้ากลับเดิม
+  each(d.logs, (r, b) => { const at = ymd(r.createdAt); if (at && r.note && !(b.talk?.at >= at)) b.talk = { at, note: String(r.note), by: r.createdBy || '' } })
+  each(d.offers, (r, b) => { if (r.offer) b.offer = String(r.offer) })
   for (const b of buyers) { b.signals.sort((x, y) => ORDER.indexOf(x.key) - ORDER.indexOf(y.key)); b.call = b.signals.some(s => SIGNALS[s.key].call) }
   const rank = b => (b.call ? 10 : 0) + b.signals.length
   return buyers.sort((a, b) => rank(b) - rank(a) || b.clv - a.clv)

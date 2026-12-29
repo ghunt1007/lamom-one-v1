@@ -2,6 +2,7 @@
  * Vehicle Database — ข้อมูลรถทุกยี่ห้อที่ขายในประเทศไทย
  * Route: /dms/vehicle-db
  */
+import { logCarPrice } from '../../utils/carPriceSave.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import {
   BRANDS, FUEL_TYPES, searchVehicles, getVehicles,
@@ -534,7 +535,7 @@ export default async function VehicleDatabasePage(container) {
         const by = new Map()
         for (const c of picked) { if (!by.has(c.v.id)) by.set(c.v.id, {}); by.get(c.v.id)[c.field] = c.now }
         try {
-          for (const [id, fields] of by) await saveOverride(id, fields, 'AI')
+          for (const [id, fields] of by) { const was = items.find(c => c.v.id === id).v; await saveOverride(id, fields, 'AI'); if (Number(fields.price) > 0) await logCarPrice(was, Number(fields.price), 'ปรับตามที่ AI ตรวจ') }
           refreshWV(); showToast('✅ อัปเดต ' + picked.length + ' จุดแล้ว', 'success'); render()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
       },
@@ -601,7 +602,7 @@ export default async function VehicleDatabasePage(container) {
             await saveAddition(nv); refreshWV()
             showToast('➕ เพิ่ม ' + nv.brand + ' ' + nv.model + ' แล้ว', 'success')
           } else {
-            await saveOverride(v.id, fields, 'admin'); refreshWV()
+            await saveOverride(v.id, fields, 'admin'); if (fields.price > 0) await logCarPrice(v, fields.price); refreshWV()
             showToast('💾 บันทึกข้อมูล (แอดมิน) แล้ว', 'success')
           }
           render()

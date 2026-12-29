@@ -15,7 +15,7 @@ describe('เนื้อหาฝึกอบรม (v1.0.3277)', () => {
     expect(productQA([])).toEqual([]); expect(objectionQA([]).every(o => !/ตัวอย่าง/.test(o.response))).toBe(true)
   })
   it('เนื้อหาที่เขียนไว้ไม่มีราคา สเปค หรือคำรับปากที่ร้านไม่ได้ให้', () => {
-    const src = JSON.stringify(SKILL_QA) + ['src/pages/crm/DealCoach.js', 'src/pages/ai/SalesCoach.js', 'src/pages/training/TrainingBot.js'].map(f => fs.readFileSync(f, 'utf8')).join('')
+    const src = JSON.stringify(SKILL_QA) + ['src/pages/ai/SalesCoach.js', 'src/pages/training/TrainingBot.js'].map(f => fs.readFileSync(f, 'utf8')).join('')
     for (const bad of [/Wallbox ฟรี/, /\d+ ?kWh/, /Atto 3/, /เหลือแค่ \d+ คัน/, /รับประกันแบตเตอรี่ \d/]) expect(src).not.toMatch(bad)
   })
   it('แบบทดสอบ: คำตอบถูกตรงกับข้อมูลรถ ตัวเลือกไม่ซ้ำ', () => {

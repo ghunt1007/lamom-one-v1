@@ -3,10 +3,12 @@
  * Route: /b2b/quotes
  */
 import { modelOptionsHtml, modelStartPrice } from '../../utils/modelOptions.js'
-import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listLive, createDoc, updateDocData } from '../../core/db.js'
+import { fromFleetQuote, toFleetQuote, FLEET_STATUS_OUT } from '../../utils/corpQuote.js'
+import { delBtn, bindDel } from '../../utils/recordForm.js'
 import { escHtml } from '../../utils/escape.js'
 import { callLink } from '../../utils/callLink.js'
 import { myName } from '../../utils/myName.js'
@@ -19,8 +21,8 @@ import { addDaysBangkok as addDays } from '../../utils/format.js'
 
 const QUOTE_STATUS = {
   draft:    { label: 'ร่าง', color: 'secondary' },
-  sent:     { label: 'บันทึกส่งแล้ว (ในระบบ)', color: 'primary' },
-  reviewed: { label: 'อยู่ระหว่างพิจารณา', color: 'warning' },
+  sent:     { label: 'ส่งแล้ว', color: 'primary' },
+  reviewed: { label: 'เจรจา', color: 'warning' },
   won:      { label: 'ได้งาน', color: 'success' },
   lost:     { label: 'เสียงาน', color: 'danger' },
 }
@@ -31,14 +33,15 @@ function calcTotal(q) {
 
 export default async function CorporateQuotePage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
   let quotes = []
   let statusFilter = 'all'
   let loading = true
 
   async function loadData() {
     loading = true
-    try { quotes = (await listDocs('corporate_quotes', [], 'createDate', 'desc', 2000)).filter(q => !q.deleted) } catch (e) { quotes = [] }
+    // (v1.0.3319) รวมหน้าใบเสนอราคาฟลีตเดิมมาไว้ที่นี่ ใบเก่าทั้งสองที่อยู่ในรายการเดียวกัน
+    const [a, b] = await Promise.all([listLive('corporate_quotes', [], 'createDate', 'desc', 2000).catch(() => []), listLive('fleet_quotes', [], 'created', 'desc', 1000).catch(() => [])])
+    quotes = [...a, ...b.map(fromFleetQuote)].sort((x, y) => String(y.createDate || '').localeCompare(String(x.createDate || '')))
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -79,49 +82,20 @@ export default async function CorporateQuotePage(container) {
           ${Object.entries(QUOTE_STATUS).map(([k,v]) => `<button class="btn btn-xs ${statusFilter===k?'btn-'+v.color:'btn-secondary'} sf-btn" data-s="${k}">${v.label}</button>`).join('')}
         </div>
 
-        <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse">
-            <thead>
-              <tr style="border-bottom:1px solid var(--border);font-size:0.75rem;color:var(--text-muted)">
-                <th style="padding:10px 14px;text-align:left">บริษัท</th>
-                <th style="padding:10px 10px;text-align:center">รุ่น/จำนวน</th>
-                <th style="padding:10px 10px;text-align:right">ส่วนลด</th>
-                <th style="padding:10px 10px;text-align:right">มูลค่ารวม</th>
-                <th style="padding:10px 14px;text-align:center">สถานะ</th>
-                <th style="padding:10px 14px;text-align:center">หมดอายุ</th>
-                <th style="padding:10px 14px;text-align:center">จัดการ</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${list.map(q => {
-                const st = QUOTE_STATUS[q.status]
-                const total = calcTotal(q)
-                const expired = !['won', 'lost'].includes(q.status) && !!q.validUntil && q.validUntil < todayBangkok()
-                return `<tr style="border-bottom:1px solid var(--border)">
-                  <td style="padding:10px 14px">
-                    <div style="font-weight:600;font-size:0.85rem">${escHtml(q.company)}</div>
-                    <div style="font-size:0.7rem;color:var(--text-muted)">${escHtml(q.quoteNo || q.id)} · ${escHtml(q.contact)}</div>
-                  </td>
-                  <td style="padding:10px 10px;text-align:center;font-size:0.8rem">🚗 ${escHtml(q.model)}<br><span style="font-size:0.72rem">${q.qty} คัน</span></td>
-                  <td style="padding:10px 10px;text-align:right;font-size:0.82rem;color:var(--danger)">${q.discount > 0 ? '-' + q.discount + '%' : '-'}</td>
-                  <td style="padding:10px 10px;text-align:right;font-weight:700;font-size:0.85rem;color:var(--success)">${formatCurrency(total)}</td>
-                  <td style="padding:10px 14px;text-align:center"><span class="badge badge-${st?.color ?? 'secondary'}" style="font-size:0.62rem">${st?.label ?? '-'}</span></td>
-                  <td style="padding:10px 14px;text-align:center;font-size:0.75rem;color:${expired?'var(--danger)':'var(--text-muted)'}">${formatDate(q.validUntil)}${expired?' ⚠️':''}</td>
-                  <td style="padding:10px 14px;text-align:center">
-                    <div style="display:flex;gap:4px;justify-content:center">
-                      <button class="btn btn-xs btn-secondary view-btn" data-id="${q.id}">ดู</button>
-                      ${q.status === 'draft' ? `<button class="btn btn-xs btn-primary send-btn" data-id="${q.id}" title="บันทึกสถานะในระบบเท่านั้น ไม่ได้ส่งอีเมล/เอกสารจริง">บันทึกส่ง</button>` : ''}
-                      ${q.status === 'sent' || q.status === 'reviewed' ? `<button class="btn btn-xs btn-success won-btn" data-id="${q.id}">ได้</button>` : ''}
-                    </div>
-                  </td>
-                </tr>`
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
+        ${list.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:12px">${list.map(q => {
+          const st = QUOTE_STATUS[q.status] || QUOTE_STATUS.draft, open = !['won', 'lost'].includes(q.status), late = open && !!q.validUntil && q.validUntil < todayBangkok()
+          return `<div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;justify-content:space-between;gap:10px"><b style="min-width:0;overflow-wrap:anywhere">${escHtml(q.company)}</b><span class="badge badge-${st.color}" style="flex:none">${st.label}</span></div>
+            <div style="font-size:0.8rem;color:var(--text-muted);overflow-wrap:anywhere">${[q.contact, q.quoteNo].filter(Boolean).map(escHtml).join(' · ')}</div>
+            <div style="display:flex;justify-content:space-between;gap:10px;font-size:0.86rem"><span style="min-width:0;overflow-wrap:anywhere">🚗 ${escHtml(q.model || 'ยังไม่ระบุรุ่น')} ${Number(q.qty) || 0} คัน</span><b style="flex:none">${formatCurrency(calcTotal(q))}</b></div>
+            <div style="font-size:0.8rem;color:var(--${late ? 'danger' : 'text-muted'})">${q.validUntil ? `ยืนราคาถึง ${formatDate(q.validUntil)}${late ? ' เลยแล้ว' : ''}` : 'ยังไม่ระบุวันยืนราคา'}${q.discount > 0 ? ` · ลด ${q.discount}%` : ''}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto"><button class="btn btn-sm btn-primary view-btn" data-id="${q.id}">เปิดใบ</button>
+              ${q.status === 'draft' ? `<button class="btn btn-sm btn-secondary send-btn" data-id="${q.id}">ส่งให้ลูกค้าแล้ว</button>` : open ? `<button class="btn btn-sm btn-secondary won-btn" data-id="${q.id}">🎉 ได้งาน</button>` : ''}${q.status === 'won' ? '' : delBtn(q.id)}</div>
+          </div>` }).join('')}</div>` : `<div class="empty-state"><div class="empty-icon">📄</div><div class="empty-title">${quotes.length ? 'ไม่มีใบในสถานะนี้' : 'ยังไม่มีใบเสนอราคาองค์กร'}</div>${quotes.length ? '' : '<div class="empty-desc">กด "+ สร้างใบ" หรือเริ่มจากดีลองค์กรก็ได้ ข้อมูลเติมให้เอง</div>'}</div>`}
       </div>
     `
 
+    bindDel(container, { col: 'corporate_quotes', nameOf: q => q.company || q.quoteNo || 'ใบเสนอราคา' }, quotes, loadData)
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     document.getElementById('create-quote-btn')?.addEventListener('click', () => openCreateForm())
     container.querySelectorAll('.view-btn').forEach(b => b.addEventListener('click', () => {
@@ -151,7 +125,7 @@ export default async function CorporateQuotePage(container) {
           <button class="btn btn-primary btn-sm" data-cq="print">🖨 พิมพ์ / PDF</button>
           <button class="btn btn-secondary btn-sm" data-cq="copy">📋 ข้อความส่งลูกค้า</button>
           ${['won', 'lost'].includes(q.status) ? '' : `<button class="btn btn-secondary btn-sm" data-cq="edit">✏️ แก้ใบนี้</button>
-          ${q.status === 'draft' ? '<button class="btn btn-secondary btn-sm" data-cq="sent">✅ ส่งให้ลูกค้าแล้ว</button>' : ''}
+          ${q.status === 'draft' ? '<button class="btn btn-secondary btn-sm" data-cq="sent">✅ ส่งให้ลูกค้าแล้ว</button>' : ''}${q.status === 'sent' ? '<button class="btn btn-secondary btn-sm" data-cq="reviewed">🤝 กำลังเจรจา</button>' : ''}
           <button class="btn btn-secondary btn-sm" data-cq="won">🎉 ได้งาน</button>
           <button class="btn btn-secondary btn-sm" data-cq="lost">❌ ไม่ได้งาน</button>`}
         </div>
@@ -196,7 +170,7 @@ export default async function CorporateQuotePage(container) {
         if (!d.unitPrice) { showToast('❗ รุ่นนี้ยังไม่มีราคาในระบบ — ใส่ราคาต่อคันก่อน', 'error'); return false }
         try {
           let id = edit?.id
-          if (edit) await updateDocData('corporate_quotes', id, d)
+          if (edit) await updateDocData(edit._col || 'corporate_quotes', id, edit._col ? toFleetQuote(d) : d)
           else id = await createDoc('corporate_quotes', { ...d, quoteNo: `CQ-${todayBangkok().replace(/-/g, '').slice(2)}-${String(Date.now()).slice(-4)}`, dealId: pre?.dealId || '', status: 'draft', createDate: new Date().toISOString() })
           showToast('✅ บันทึกใบเสนอราคาแล้ว', 'success')
           await loadData()
@@ -223,10 +197,10 @@ export default async function CorporateQuotePage(container) {
       if (status === 'sent') {
         const due = [addDays(3), q.validUntil].filter(Boolean).sort()[0]
         try { patch.followTaskId = await createDoc('tasks', { title: `📌 โทรตามใบเสนอราคา ${q.company} (${q.model} ${q.qty} คัน)`, desc: [q.contact, q.phone, `รวม ${formatCurrency(calcTotal(q))}`, q.validUntil && `ยืนราคาถึง ${formatDate(q.validUntil)}`].filter(Boolean).join(' · '), priority: 'high', status: 'todo', dueDate: due < todayBangkok() ? todayBangkok() : due, assignedTo: myName('') || '', department: '', originDept: '', createdAt: new Date().toISOString(), companyId: myEffectiveCompanyId() || null }) } catch { /* ใบยังบันทึกได้ */ }
-      } else if (q.followTaskId) { try { await updateDocData('tasks', q.followTaskId, { status: 'done' }) } catch { /* ปิดเองได้ */ } }
-      await updateDocData('corporate_quotes', q.id, patch)
-      if (q.dealId) { try { await updateDocData('fleet_deals', q.dealId, { status: { sent: 'proposal', won: 'won', lost: 'lost' }[status] }) } catch { /* ใบเสนอราคาบันทึกแล้ว */ } }
-      showToast({ sent: `✅ บันทึกว่าส่งแล้ว${patch.followTaskId ? ' · ลงปฏิทินให้โทรตามแล้ว' : ''}`, won: `🎉 ได้งาน ${q.company}! ${formatCurrency(calcTotal(q))}`, lost: 'บันทึกว่าไม่ได้งานแล้ว' }[status], 'success')
+      } else if (status !== 'reviewed' && q.followTaskId) { try { await updateDocData('tasks', q.followTaskId, { status: 'done' }) } catch { /* ปิดเองได้ */ } }
+      await updateDocData(q._col || 'corporate_quotes', q.id, q._col ? { ...patch, status: FLEET_STATUS_OUT[status] || status } : patch)
+      if (q.dealId && status !== 'reviewed') { try { await updateDocData('fleet_deals', q.dealId, { status: { sent: 'proposal', won: 'won', lost: 'lost' }[status] }) } catch { /* ใบเสนอราคาบันทึกแล้ว */ } }
+      showToast({ sent: `✅ บันทึกว่าส่งแล้ว${patch.followTaskId ? ' · ลงปฏิทินให้โทรตามแล้ว' : ''}`, won: `🎉 ได้งาน ${q.company}! ${formatCurrency(calcTotal(q))}`, reviewed: 'บันทึกว่ากำลังเจรจาแล้ว', lost: 'บันทึกว่าไม่ได้งานแล้ว' }[status], 'success')
       await loadData()
     } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
   }
