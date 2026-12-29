@@ -63,3 +63,15 @@ describe('freelance', () => {
     expect(referralOwed([fl], cust).total).toBe(3000)
   })
 })
+
+import { referrerPayRows } from './freelance.js'
+import { opexEntries } from './opex.js'
+describe('freelancer pays as expense', () => {
+  it('rows → opex partner category in pay month', () => {
+    const rows = referrerPayRows([{ id: 'f1', kind: 'freelance', name: 'สมชาย', payHistory: [{ at: '2026-12-05T03:00:00Z', amount: 3000 }, { at: '2026-11-30T20:00:00Z', amount: 2000 }] }, { id: 'x', deleted: true, payHistory: [{ at: '2026-12-01', amount: 9 }] }])
+    expect(rows).toHaveLength(2)
+    const e = opexEntries([], [], rows)
+    expect(e.map(x => [x.month, x.cat, x.amt])).toEqual([['2026-12', 'partner', 3000], ['2026-12', 'partner', 2000]])
+    expect(e[0].who).toBe('ฟรีแลนซ์ สมชาย')
+  })
+})
