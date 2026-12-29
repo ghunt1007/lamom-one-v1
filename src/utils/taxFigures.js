@@ -2,6 +2,7 @@
 // ราคา/ต้นทุนรถและมูลค่าใบสั่งซื้อเก็บเป็นราคารวม VAT แล้ว จึงถอด 7/107 · ไม่มีข้อมูล = null (หน้าโชว์ "—") ไม่ใช่ 0
 import { buildMonthlyFiling } from './payrollFiling.js'
 import { buildWhtFiling } from './whtFiling.js'
+import { vatStamp } from './vatMonth.js'
 
 export function extractVat(fullPrice) {
   const p = Number(fullPrice) || 0
@@ -24,14 +25,17 @@ export function vatRows(sales = [], pos = []) {
     // (v1.0.3334) ลงบิลแล้วใช้วันที่และยอดในใบกำกับ · ไม่มีใบกำกับ = ขอคืนไม่ได้ ไม่นับ
     const billed = Number(p?.billAmount) > 0, date = day((billed && p.billDate) || p?.requestDate), amt = billed ? p.billAmount : p?.amount
     if (!date || p.deleted || (billed ? p.status === 'cancelled' || p.billVat === 'no' : p.status !== 'received') || p.cat === 'vehicle' || !(Number(amt) > 0)) continue
-    inp.push({ id: billed && p.billNo ? p.billNo : 'PO-' + p.id, date, who: p.supplier || 'ผู้จัดหา', ...extractVat(amt), category: PO_CAT[p.cat] || 'อื่นๆ' })
+    // (v1.0.3364) ym = งวดที่ใช้สิทธิ์ ใบกำกับที่มาช้าอาจเป็นคนละเดือนกับวันที่ในใบ
+    inp.push({ id: billed && p.billNo ? p.billNo : 'PO-' + p.id, date, ...(billed && p.vatMonth && p.vatMonth !== date.slice(0, 7) ? { ym: p.vatMonth } : {}), who: p.supplier || 'ผู้จัดหา', ...extractVat(amt), category: PO_CAT[p.cat] || 'อื่นๆ' })
   }
   return { out, inp }
 }
 
 const sum = (rows, k) => rows.reduce((a, r) => a + r[k], 0)
+/** แถวนี้อยู่ในงวดไหน */
+export const vatYm = r => r.ym || r.date.slice(0, 7)
 export function pp30Figures({ out = [], inp = [] }, period) {
-  const o = out.filter(r => r.date.startsWith(period)), i = inp.filter(r => r.date.startsWith(period))
+  const o = out.filter(r => vatYm(r) === period), i = inp.filter(r => vatYm(r) === period)
   if (!o.length && !i.length) return null
   const vatOut = sum(o, 'vat'), vatIn = sum(i, 'vat')
   return { taxBase: sum(o, 'amount'), vatAmount: vatOut - vatIn, refundable: Math.max(0, vatIn - vatOut), notes: `ภาษีขาย ${vatOut.toLocaleString()} − ภาษีซื้อ ${vatIn.toLocaleString()} บาท` }
@@ -70,6 +74,8 @@ export function vatChecks({ sales = [], pos = [] }, ym) {
   }
   const noBill = pos.filter(p => p && !p.deleted && p.status === 'received' && p.cat !== 'vehicle' && !(Number(p.billAmount) > 0) && day(p.requestDate).startsWith(ym)).length
   if (noBill) out.push({ icon: '🧾', text: `รับของแล้วแต่ยังไม่ลงบิล ${noBill} ใบ`, sub: 'ตอนนี้นับภาษีซื้อจากยอดที่สั่งไว้ก่อน ลงบิลแล้วจะใช้วันที่และยอดในใบกำกับจริง', link: '/finance/po' })
+  const late = vatRows([], pos).inp.filter(r => r.ym === ym)
+  if (late.length) out.push({ icon: '🖊', text: `ใบกำกับของเดือนก่อนที่ใช้สิทธิ์เดือนนี้ ${late.length} ใบ`, sub: `เขียนบนใบว่า “${vatStamp(ym)}” · ${late.slice(0, 3).map(r => `${r.who} ${r.id}`).join(', ')}${late.length > 3 ? ` และอีก ${late.length - 3} ใบ` : ''}`, link: '/finance/po' })
   const blank = mine.filter(p => !p.who).length
   if (blank) out.push({ icon: '✏️', text: `ใบสั่งซื้อไม่มีชื่อผู้ขาย ${blank} ใบ`, sub: 'รายงานภาษีซื้อต้องมีชื่อผู้ขาย', link: '/finance/po' })
   return out

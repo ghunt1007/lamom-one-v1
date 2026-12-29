@@ -1,7 +1,8 @@
 // (v1.0.3332) 📦 ชุดส่งสำนักงานบัญชี: Excel ไฟล์เดียว ครบทั้งเดือน พร้อมบอกว่าอะไรยังขาด
 // ใช้ตัวเลขชุดเดียวกับหน้าปิดงบ ภาษีมูลค่าเพิ่ม เงินเดือน และหัก ณ ที่จ่าย · ไฟล์ล้วน ห้าม import ฐานข้อมูล
 import { profitOf, moneyRows } from './moneyBook.js'
-import { vatRows, vatChecks } from './taxFigures.js'
+import { vatRows, vatChecks, vatYm } from './taxFigures.js'
+import { vatStamp } from './vatMonth.js'
 import { buildWhtFiling } from './whtFiling.js'
 import { spendItems, doublesIn, missingRegular } from './moneyReview.js'
 import { monFull } from './monthShort.js'
@@ -20,8 +21,8 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
   const extra = mine.reduce((a, i) => a + n(i.amount), 0), net = p.net == null ? null : p.net + extra
   const dep = depreciationOf(assets, ym), depSum = dep.reduce((a, x) => a + x.amt, 0)
   const gone = assets.filter(a => a && !a.deleted && isGone(a) && inMonth(a.disposeDate))
-  const vr = vatRows((raw.sales || []).filter(s => s.delivered), pos), vat = l => l.filter(r => inMonth(r.date)).sort((a, b) => a.date.localeCompare(b.date))
-  const vatSheet = (l, who) => withTotal(vat(l).map((r, i) => ({ 'ลำดับ': i + 1, 'วันที่': dmy(r.date), 'อ้างอิง': r.id, [who]: r.who, 'รายการ': r.category, 'มูลค่าก่อนภาษี': r.amount, 'ภาษีมูลค่าเพิ่ม': r.vat })), who, ['มูลค่าก่อนภาษี', 'ภาษีมูลค่าเพิ่ม'])
+  const vr = vatRows((raw.sales || []).filter(s => s.delivered), pos), vat = l => l.filter(r => vatYm(r) === ym).sort((a, b) => a.date.localeCompare(b.date))
+  const vatSheet = (l, who) => withTotal(vat(l).map((r, i) => ({ 'ลำดับ': i + 1, 'วันที่': dmy(r.date), 'อ้างอิง': r.id, [who]: r.who, 'รายการ': r.ym ? `${r.category} (${vatStamp(r.ym)})` : r.category, 'มูลค่าก่อนภาษี': r.amount, 'ภาษีมูลค่าเพิ่ม': r.vat })), who, ['มูลค่าก่อนภาษี', 'ภาษีมูลค่าเพิ่ม'])
   const out = vatSheet(vr.out, 'ชื่อผู้ซื้อ'), inp = vatSheet(vr.inp, 'ชื่อผู้ขาย')
   const money = moneyRows(raw, today).filter(r => inMonth(r.date))
   const pay = (raw.payroll || []).filter(r => r && !r.deleted && String(r.month || '').slice(0, 7) === ym), paid = pay.filter(r => r.status === 'paid')
