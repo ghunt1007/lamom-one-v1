@@ -25,7 +25,7 @@ export function floorInterest(u, cfg, to, from = '') {
 /** วันที่ขายของรถแต่ละคัน จากใบจองที่ส่งมอบหรือตัดตัวเลขแล้ว จับด้วยเลขตัวถังเท่านั้น */
 export function soldDates(bookings = []) {
   const out = new Map()
-  for (const b of live(bookings)) if (isDelivered(b) && vin(b.vin).length >= 11) out.set(vin(b.vin), { date: ymd(b.actualDeliveryDate) || ymd(b.cutDate) || ymd(b.deliveryDate), who: b.custName || '' })
+  for (const b of live(bookings)) if (isDelivered(b) && vin(b.vin).length >= 11) out.set(vin(b.vin), { date: ymd(b.actualDeliveryDate) || ymd(b.cutDate) || ymd(b.deliveryDate), who: b.custName || '', id: b.id })
   return out
 }
 /** สิ่งที่ต้องจัดการ: soldOpen = ขายแล้วยังไม่ปิดยอด (เลยกำหนดขึ้นก่อน) · twice = เลขตัวถังเดียวเบิกซ้ำ */

@@ -956,6 +956,7 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/finance/monthly-close": [
+  "accessory_sales",
   "assets",
   "bank_transactions",
   "bookings",
@@ -969,6 +970,7 @@ export const PAGE_COLLECTIONS = {
   "expense_approvals",
   "expense_claims",
   "financial_closings",
+  "floor_plan",
   "job_cards",
   "monthly_close_items",
   "partner_commissions",

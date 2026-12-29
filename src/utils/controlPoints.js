@@ -14,7 +14,7 @@ const OK = ['approved', 'paid', 'ordered', 'received', 'transferred']
 export const OLD_JOB_DAYS = 14
 
 /** → [{ key, icon, text, sub, link }] */
-export function controlPoints({ claims = [], petty = [], approvals = [], jobs = [], bookings = [], refunds = [], pos = [], warranty = null, trades = [] } = {}, ym, today) {
+export function controlPoints({ claims = [], petty = [], approvals = [], jobs = [], bookings = [], refunds = [], pos = [], warranty = null, trades = [], removed = [] } = {}, ym, today) {
   const live = l => (l || []).filter(r => r && !r.deleted), inM = d => !!d && String(ymd(d) || '').startsWith(ym), sum = l => l.reduce((a, r) => a + n(r.amount), 0)
   const c = live(claims).filter(r => OK.includes(r.status) && inM(r.date)), p = live(petty).filter(r => r.type === 'out' && OK.includes(r.status) && inM(r.time))
   const a = live(approvals).filter(r => OK.includes(r.status) && inM(r.submitDate || r.createdAt)), o = live(pos).filter(r => inM(r.requestDate || r.date || r.createdAt) && !['rejected', 'cancelled'].includes(r.status))
@@ -26,6 +26,7 @@ export function controlPoints({ claims = [], petty = [], approvals = [], jobs = 
   const self = [[c, r => r.staffName, '/hr/expense'], [p, r => r.by, '/finance/petty-cash'], [a, r => r.submittedBy, '/finance/expenses'], [rf, r => r.requestedBy, '/finance/refund'], [o.filter(r => OK.includes(r.status)), r => r.requestedBy, '/finance/po']]
     .flatMap(([l, f, link]) => l.filter(r => same(r.approvedBy, f(r))).map(r => ({ ...r, link })))
   add('self', '👤', self, `คนยื่นกับคนอนุมัติเป็นคนเดียวกัน ${self.length} รายการ`, `รวม ${sum(self).toLocaleString('en-US')} บาท · ${names(self, r => r.approvedBy)}`, self[0]?.link)
+  add('removed', '🗑️', removed, `รายการเงินถูกลบหรือยกเลิก ${removed.length} รายการ`, `รวม ${sum(removed).toLocaleString('en-US')} บาท · ${removed.slice(0, 4).map(r => `${r.kind} ${r.text ? `${r.text} ` : ''}${n(r.amount).toLocaleString('en-US')} บาท (${r.by || 'ไม่ทราบคนลบ'})`).join(', ')}${removed.length > 4 ? ` และอีก ${removed.length - 4}` : ''}`, removed[0]?.link)
   const noc = c.filter(r => r.receipt === false), nop = p.filter(r => r.receipt === false), bare = [...noc, ...nop]
   add('receipt', '🧾', bare, `จ่ายแล้วแต่ยังไม่มีใบเสร็จ ${bare.length} รายการ`, `รวม ${sum(bare).toLocaleString('en-US')} บาท · ${names(bare, r => r.staffName || r.by)}`, noc.length ? '/hr/expense' : '/finance/petty-cash')
   const zero = o.filter(r => n(r.amount) <= 0 || !String(r.supplier || r.supplierName || r.vendor || '').trim())

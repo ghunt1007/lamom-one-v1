@@ -1,4 +1,4 @@
-import { okToDecide, canDecideFor } from '../../utils/ownRequest.js'
+import { okToDecide, canDecideFor, isOwnRequest } from '../../utils/ownRequest.js'
 import { leaveOverlap, overlapText } from '../../utils/leaveOverlap.js'
 import { ownOrTeam } from '../../utils/sellerView.js'
 import { showToast, getState } from '../../core/store.js'
@@ -119,6 +119,7 @@ export default async function LeavePage(container) {
           </div>
           <div class="page-actions">
             ${pending > 0 ? `<span class="badge badge-warning">⏳ รออนุมัติ ${pending}</span>` : ''}
+            ${clear().length > 1 ? `<button class="btn btn-success" id="lv-clear">✅ อนุมัติใบที่ไม่ติดอะไร (${clear().length})</button>` : ''}
             <button class="btn btn-secondary" id="lv-export">📥 ส่งออก</button>
             <button class="btn btn-primary" id="new-leave-btn">+ ยื่นลา</button>
           </div>
@@ -202,6 +203,9 @@ export default async function LeavePage(container) {
       </div>
     `
   }
+
+  // (v1.0.3368) ใบที่กดรวดเดียวได้: วันลายังพอ ไม่ชนกับคนฝ่ายเดียวกัน และไม่มีนัดค้างช่วงลา · ที่เหลือต้องดูทีละใบ
+  const clear = () => mine.filter(l => l.status === 'pending' && !isOwnRequest(l.staff) && canApprove(l.staff) && !pendingOverlap(l) && !/อนุมัติแล้วเกิน/.test(pendingBal(l)) && !/มีนัดช่วงลา/.test(workBtn(l)))
 
   // (v1.0.3071) ใบรออนุมัติ: คนฝ่ายเดียวกันที่ลาช่วงเดียวกันอยู่แล้ว
   function pendingOverlap(l) {
@@ -361,6 +365,14 @@ export default async function LeavePage(container) {
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       })
+    })
+    document.getElementById('lv-clear')?.addEventListener('click', async () => {
+      const list = clear()
+      if (!await confirmDialog({ title: `อนุมัติการลา ${list.length} ใบ`, message: list.map(l => `${escHtml(l.staff)} · ${LEAVE_TYPES[l.type]?.label || 'ลา'} ${formatDate(l.from)}${l.to && l.to !== l.from ? ` ถึง ${formatDate(l.to)}` : ''}`).join('<br>'), confirmText: 'อนุมัติทั้งหมด' })) return
+      const by = myName(), done = await Promise.all(list.map(l => updateDocData('leave_requests', l.id, { status: 'approved', approvedBy: by }).then(() => { notifyTeam(leaveNotice({ ...l, status: 'approved', approvedBy: by })).catch(() => {}); return true }, () => false)))
+      const ok = done.filter(Boolean).length
+      showToast(ok === list.length ? `อนุมัติแล้ว ${ok} ใบ` : `อนุมัติได้ ${ok} จาก ${list.length} ใบ ที่เหลือลองกดใหม่`, ok === list.length ? 'success' : 'warning')
+      await loadData()
     })
     document.querySelectorAll('.lv-work').forEach(b => b.addEventListener('click', () => { const l = leaves.find(x => x.id === b.dataset.id); if (l) openLeaveWork(l, { data: work, staffList, leaves, onSaved: renderPage }) }))
     document.querySelectorAll('.reject-btn').forEach(btn => {

@@ -114,12 +114,12 @@ export default async function CashierDeskPage(container) {
     if (!await confirmDialog({ title: 'ยกเลิกบิล', message: `ยกเลิกบิลของ ${escHtml(r.customer || '')} ${formatCurrency(r.amount)}?${r.doc.invoiceId ? ' ใบแจ้งหนี้ยังอยู่และยังรอเก็บเงิน' : ''}`, confirmText: 'ยกเลิกบิล', cancelText: 'ไม่ยกเลิก', danger: true })) return
     if (r.src === 'acc') {
       try {
-        await updateDocData('accessory_sales', r.id, { cancelled: true, cancelledBy: myName() })
+        await updateDocData('accessory_sales', r.id, { cancelled: true, cancelledBy: myName(), cancelledAt: new Date().toISOString() })
         for (const i of r.doc.items || []) if (i.cut) await incrementField('accessories', i.id, 'stock', i.qty) // คืนของเข้าสต็อก
       } catch { return showToast('ยกเลิกไม่สำเร็จ', 'error') }
       showToast('ยกเลิกและคืนของเข้าสต็อกแล้ว', 'success'); return load()
     }
-    try { r.src === 'txn' ? await updateDocData('payment_transactions', r.id, { status: 'failed' }) : await softDelete('cashier_pending_bills', r.id) } catch { return showToast('ยกเลิกไม่สำเร็จ', 'error') }
+    try { r.src === 'txn' ? await updateDocData('payment_transactions', r.id, { status: 'failed', cancelledBy: myName(), cancelledAt: new Date().toISOString() }) : await softDelete('cashier_pending_bills', r.id) } catch { return showToast('ยกเลิกไม่สำเร็จ', 'error') }
     showToast('ยกเลิกบิลแล้ว', 'success'); await load()
   }
 
