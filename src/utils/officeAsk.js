@@ -5,7 +5,7 @@ import { chequesWaiting } from './chequeIn.js'
 import { contractDecide } from './contractDates.js'
 import { payables, dueText, hasBill, partsBills } from './payables.js'
 import { formatDate, ymdBangkok } from './format.js'
-import { freelanceBoard, isPendingJoin, openClaims } from './freelance.js'
+import { freelanceBoard, isPendingJoin, openClaims, withBookings } from './freelance.js'
 import { onlineSummary, onlineMembers, waitingFirstContact, waitText } from './onlineTeam.js'
 
 const thb = n => `${Math.round(Number(n) || 0).toLocaleString('en-US')} บาท`
@@ -21,8 +21,9 @@ export const OFFICE_TOPICS = {
   freelance: {
     re: /(?:ฟรีแลนซ์|freelance|ตัวแทน(?:ขาย|หาลูกค้า))\s*(?:คน)?\s*(?:ไหน|ใคร|กี่คน|เดือนนี้|ค้าง|ค่าตอบแทน|ยอด|ผลงาน|พา|หาลูกค้า|ขายได้|ทั้งหมด|มี|บ้าง|ไหม|รอ|อนุมัติ|$)|(?:ค่าตอบแทน|ค้างจ่าย|ยอด|ผลงาน|จ่าย|สมัคร).*(?:ฟรีแลนซ์|ตัวแทนขาย)/i,
     not: /ลูกค้า\s*(?:ที่)?\s*(?:เป็น|อาชีพ|ทำ)|เป็นฟรีแลนซ์|อาชีพ|เอกสาร|ออกรถ|รายได้|ผ่อน|กู้|ไฟแนนซ์|ธนาคาร|เตรียม|อยู่(?:ตรง|ที่)?ไหน|เมนู/,
-    cols: ['referrers', 'customers'], page: '/crm/freelance', label: '🧑‍💼 เปิดหน้าฟรีแลนซ์',
-    answer({ referrers, customers }, { today }) {
+    cols: ['referrers', 'customers', 'bookings'], page: '/crm/freelance', label: '🧑‍💼 เปิดหน้าฟรีแลนซ์',
+    answer({ referrers, customers: raw, bookings }, { today }) {
+      const customers = withBookings(raw, bookings || []) // (v1.0.3423) ใบจองจริงยืนยันขั้น
       const b = freelanceBoard(referrers, customers, String(today).slice(0, 7))
       // (v1.0.3420) ใบสมัครรออนุมัติ + ลูกค้าเดิมที่ส่งชื่อมา รอตัดสิน
       const pend = (referrers || []).filter(isPendingJoin), cl = openClaims(customers)

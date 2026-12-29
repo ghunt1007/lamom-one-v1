@@ -15,7 +15,7 @@ import { referralUrl, newReferralCode, referralStats, referrerTotals, REFERRAL_R
 import { qrSvg, qrDownloadLink } from '../../utils/qr.js'
 import { callLink } from '../../utils/callLink.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
-import { isCustomerReferrer } from '../../utils/freelance.js'
+import { isCustomerReferrer, withBookings } from '../../utils/freelance.js'
 
 const COMMISSION_RATE = REFERRAL_RATE // บาทต่อคันที่ขายได้ (ค่าเดียวกับรายงาน 18:00)
 const PAY_ROLES = ['finance', 'manager', 'owner', 'admin']
@@ -47,7 +47,12 @@ export default async function ReferralQrPage(container) {
     // (v1.0.1172) ลิงก์จริงไปฟอร์มรับลีด (?ref=รหัส) — นับลีดที่เข้ามาจากลิงก์ของแต่ละคนจากลูกค้าจริง
     // (สิทธิ์อ่านลูกค้าไม่พอ = ไม่แสดงตัวเลข ไม่เดา)
     leadCounts = null
-    try { leadCounts = referralStats(await listLive('customers', [...companyScopeFilters(), ['source', '==', 'referral']], 'createdAt', 'desc', 1000)) } catch (e) { leadCounts = null }
+    try {
+      const cs = await listLive('customers', [...companyScopeFilters(), ['source', '==', 'referral']], 'createdAt', 'desc', 1000)
+      // (v1.0.3423) ใบจองจริงยืนยันว่าจอง/ส่งมอบแล้ว (ใบจองจาก Sheet มักไม่ได้ผูกแฟ้มลูกค้า)
+      const bk = cs.length ? await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []) : []
+      leadCounts = referralStats(withBookings(cs, bk))
+    } catch (e) { leadCounts = null }
     REFERRERS = REFERRERS.map(r => {
       const st = leadCounts ? (leadCounts[String(r.code || '').toUpperCase()] || { leads: 0, booked: 0, sold: 0 }) : null
       // ขายได้ = ลูกค้าที่มาจากลิงก์และส่งมอบแล้ว (ไม่ลดจากที่เคยบันทึก) — ค่าคอม = คันละ COMMISSION_RATE

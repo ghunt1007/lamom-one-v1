@@ -3,7 +3,7 @@
 // ส่งออกเฉพาะ: ชื่อเล่นลูกค้า (ชื่อต้น + อักษรแรกนามสกุล) รุ่น ขั้น วันที่ ยอดเงินของตัวเอง — ไม่มีเบอร์/ที่อยู่/โน้ตภายใน
 // deps: findAgent(t) → referrer|null, customersOf(code) → rows, shop() → { name, phone }, now (ms)
 import { validShareToken } from '../src/utils/quoteShare.js'
-import { freelanceStats, leadsOf, LEAD_STEP, payHistoryOf } from '../src/utils/freelance.js'
+import { freelanceStats, leadsOf, LEAD_STEP, payHistoryOf, withBookings } from '../src/utils/freelance.js'
 import { referralUrl } from '../src/utils/publicLinks.js'
 import { rateOk } from './quoteShare.js'
 import { ymdBangkok } from '../src/utils/format.js'
@@ -35,6 +35,8 @@ export async function handleAgentView(url, deps = {}, ip = '') {
   const fl = await deps.findAgent(t).catch(() => null)
   const shop = await (deps.shop ? deps.shop().catch(() => ({})) : {})
   if (!fl || fl.portalToken !== t || fl.deleted || fl.kind !== 'freelance' || fl.status === 'pending' || fl.status === 'rejected') return { status: 404, body: { ok: false, error: 'ไม่พบข้อมูล หรือลิงก์ถูกเปลี่ยนแล้ว — ขอลิงก์ใหม่จากร้าน', ...(shop?.phone ? { tel: shop.phone } : {}) } }
-  const rows = await (deps.customersOf ? deps.customersOf(fl.code).catch(() => []) : [])
+  let rows = await (deps.customersOf ? deps.customersOf(fl.code).catch(() => []) : [])
+  // (v1.0.3423) ใบจองจริงยืนยันขั้น (ใบจองจาก Sheet มักไม่ได้ผูกแฟ้มลูกค้า)
+  if (rows?.length && deps.bookingsFor) rows = withBookings(rows, await deps.bookingsFor(rows).catch(() => []))
   return { status: 200, body: { ok: true, a: publicAgent(fl, rows || [], { today: deps.today || '', shop }) } }
 }
