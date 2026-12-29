@@ -24,7 +24,7 @@ export async function recordBook(container, cfg) {
       <div class="page-content animate-slide fx-page">
         <section class="fx-hero fx-compact"><div class="page-header">
           <div><div class="page-title">${cfg.icon} ${cfg.title}</div><div class="page-subtitle">${cfg.sub}</div></div>
-          <div class="page-actions">${rows.length ? '<button class="btn btn-secondary" id="rb-xls">📥 ส่งออก</button>' : ''}<button class="btn btn-primary" id="rb-add">+ ${cfg.addText}</button></div>
+          <div class="page-actions">${rows.length ? '<button class="btn btn-secondary" id="rb-xls">📥 ส่งออก</button>' : ''}${cfg.readOnly ? '' : `<button class="btn btn-primary" id="rb-add">+ ${cfg.addText}</button>`}</div>
         </div></section>
         <div class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr));margin-bottom:14px">${cfg.kpis(rows).map(k => kpi(...k)).join('')}</div>
         ${rows.length > 5 || q ? `<input class="input" id="rb-q" type="search" placeholder="🔍 ค้นหา" value="${escHtml(q)}" style="max-width:360px;margin-bottom:10px">` : ''}
@@ -35,11 +35,11 @@ export async function recordBook(container, cfg) {
             ${c.lines.filter(Boolean).map(l => `<span style="display:block;font-size:0.82rem;color:var(--text-muted);margin-top:4px;overflow-wrap:anywhere">${l}</span>`).join('')}</button>` }).join('') || `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">${cfg.icon}</div><div class="empty-title">${rows.length ? 'ไม่พบรายการที่ค้นหา' : cfg.empty}</div></div>`}
         </div>
       </div>`)
-    container.querySelector('#rb-add').addEventListener('click', () => form())
+    container.querySelector('#rb-add')?.addEventListener('click', () => form())
     container.querySelector('#rb-xls')?.addEventListener('click', () => exportToExcel(list.map(cfg.excel || (r => Object.fromEntries(cfg.fields.map(f => [f.label, f.options?.[r[f.key]] || (Array.isArray(r[f.key]) ? r[f.key].join(', ') : r[f.key]) || ''])))), cfg.col))
     container.querySelector('#rb-q')?.addEventListener('input', e => { q = e.target.value; render() })
     container.querySelectorAll('.rb-g').forEach(b => b.addEventListener('click', () => { group = b.dataset.g; render() }))
-    container.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { const r = rows.find(x => x.id === b.dataset.id); if (!cfg.tap?.(r)) form(r) }))
+    container.querySelectorAll('[data-id]').forEach(b => b.addEventListener('click', () => { const r = rows.find(x => x.id === b.dataset.id); if (!cfg.tap?.(r) && !cfg.readOnly) form(r) }))
   }
 
   const form = r => openRecord(cfg, r || null, { rows, reload: load })

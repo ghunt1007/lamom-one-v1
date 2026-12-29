@@ -1,199 +1,43 @@
-// Action Plan — แผนปฏิบัติการขาย: กิจกรรมที่เซลส์ต้องทำเพื่อปิดเป้า
-import { keepOpt } from '../../utils/keepOpt.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
-import { formatDate, todayBangkok } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
-import { showToast } from '../../core/store.js'
+/**
+ * แผนงานขาย — งานที่ต้องทำเพื่อปิดเป้า · ถึงกำหนดแล้วขึ้นปฏิทินงานของเจ้าของงาน
+ * Route: /crm/action-plan
+ */
+import { recordBook } from '../../utils/recordBook.js'
+import { setTo } from '../../utils/recordForm.js'
+import { sellerView } from '../../utils/sellerView.js'
+import { listLive } from '../../core/db.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
 import { getSalesStaff } from '../../data/masterData.js'
-import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-import { escHtml as esc } from '../../utils/escape.js'
+import { dueText } from '../../utils/officeDates.js'
+import { sortPlans } from '../../utils/planBook.js'
+import { todayBangkok, dmy } from '../../utils/format.js'
+import { myName } from '../../utils/myName.js'
+import { escHtml } from '../../utils/escape.js'
 
-const TYPES = ['โทรติดตาม', 'นัดหมาย', 'ทดลองขับ', 'เสนอราคา', 'ติดตามไฟแนนซ์', 'ปิดการขาย', 'ดูแลหลังขาย', 'อื่นๆ']
-const STATUS = {
-  todo:  { label: 'รอทำ', color: 'secondary' },
-  doing: { label: 'กำลังทำ', color: 'primary' },
-  done:  { label: 'เสร็จ', color: 'success' },
-}
-const PRIORITY = { high: { label: 'สูง', color: 'danger' }, medium: { label: 'กลาง', color: 'warning' }, low: { label: 'ต่ำ', color: 'primary' } }
+const COL = 'action_plans', TYPES = ['โทรติดตาม', 'นัดหมาย', 'ทดลองขับ', 'เสนอราคา', 'ติดตามไฟแนนซ์', 'ปิดการขาย', 'ดูแลหลังขาย', 'อื่นๆ']
+const STATUS = { todo: 'รอทำ', doing: 'กำลังทำ', done: 'เสร็จ' }, PRI = { high: 'สำคัญมาก', medium: 'ปกติ', low: 'ไว้ทีหลังได้' }
+const ST = { overdue: ['เลยกำหนด', 'danger'], today: ['วันนี้', 'warning'], doing: ['กำลังทำ', 'primary'], todo: ['รอทำ', 'secondary'], done: ['เสร็จ', 'success'] }
 
-// เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
-// เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-function today() { return todayBangkok() }
-
-export default async function ActionPlanPage(container) {
-  const myGen = container.__routerGen
-  seedDemoData()
-
-  let plans = []
-  let salesFilter = 'all'
-  let statusFilter = 'all'
-
-  async function loadData() {
-    try { plans = (await listDocs('action_plans', companyScopeFilters(), 'createdAt', 'desc', 500)).filter(p => !p.deleted) } catch {}
-    render()
-  }
-
-  function overdue(p) { return p.status !== 'done' && p.dueDate && p.dueDate < today() }
-
-  function getFiltered() {
-    return plans.filter(p =>
-      (salesFilter === 'all' || p.salesName === salesFilter) &&
-      (statusFilter === 'all' || (statusFilter === 'overdue' ? overdue(p) : p.status === statusFilter))
-    )
-  }
-
-  function render() {
-    const total = plans.length
-    const done = plans.filter(p => p.status === 'done').length
-    const doing = plans.filter(p => p.status === 'doing').length
-    const od = plans.filter(overdue).length
-    const salesList = [...new Set(plans.map(p => p.salesName).filter(Boolean))]
-
-    container.innerHTML =
-      '<div class="page-content animate-slide fx-page">' +
-        '<section class="fx-hero fx-compact">' +
-        '<div class="page-header"><div>' +
-          '<div class="page-title">🗂️ แผนงานขาย</div>' +
-          '<div class="page-subtitle">กิจกรรมที่ต้องทำเพื่อปิดเป้า · ติดตามความคืบหน้ารายเซลส์</div>' +
-        '</div><div class="page-actions"><button class="btn btn-primary" id="ap-add">+ เพิ่มกิจกรรม</button></div></div>' +
-        '</section>' +
-        (!plans.length
-          // ยังไม่มีกิจกรรมเลย: การ์ด 0 สี่ใบ + แถวกรองไม่บอกอะไร → แสดงจุดเริ่มต้นจุดเดียวแทน
-          ? '<div class="card empty-state" style="padding:36px 20px;text-align:center"><div class="empty-icon">🗂️</div>' +
-              '<div class="empty-title">ยังไม่มีแผนกิจกรรม</div>' +
-              '<div class="empty-desc" style="margin:6px auto 14px;max-width:360px;line-height:1.6">จดสิ่งที่ต้องทำเพื่อปิดเป้า เช่น โทรตามลูกค้า Hot · จัดบูธ · นัดทดลองขับ แล้วติดตามว่าใครทำถึงไหน</div>' +
-              '<button class="btn btn-primary" id="ap-add-empty">+ เพิ่มกิจกรรมแรก</button></div>'
-          : '<div class="grid-4 mb-6">' +
-          card('📋 ทั้งหมด', total + ' รายการ', 'primary') +
-          card('🔄 กำลังทำ', doing + ' รายการ', 'accent') +
-          card('✅ เสร็จแล้ว', done + ' รายการ', 'success') +
-          card('⚠️ เลยกำหนด', od + ' รายการ', od ? 'danger' : 'secondary') +
-        '</div>' +
-        '<div class="card mb-4" style="padding:10px 16px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">' +
-          '<span style="font-size:0.82rem;color:var(--text-muted)">เซลส์:</span>' +
-          '<button class="btn btn-sm ap-sf btn-primary" data-s="all">ทั้งหมด</button>' +
-          salesList.map(s => '<button class="btn btn-sm ap-sf btn-secondary" data-s="' + esc(s) + '">' + esc(s) + '</button>').join('') +
-          '<span style="width:1px;height:20px;background:var(--border);margin:0 4px"></span>' +
-          '<span style="font-size:0.82rem;color:var(--text-muted)">สถานะ:</span>' +
-          '<button class="btn btn-sm ap-stf btn-primary" data-s="all">ทั้งหมด</button>' +
-          Object.entries(STATUS).map(([k, v]) => '<button class="btn btn-sm ap-stf btn-secondary" data-s="' + k + '">' + v.label + '</button>').join('') +
-          '<button class="btn btn-sm ap-stf btn-secondary" data-s="overdue">⚠️ เลยกำหนด</button>' +
-        '</div>') +
-        '<div id="ap-table"></div>' +
-      '</div>'
-
-    container.querySelector('#ap-add').addEventListener('click', () => openForm())
-    container.querySelector('#ap-add-empty')?.addEventListener('click', () => openForm())
-    if (!plans.length) return
-    renderTable()
-    container.querySelectorAll('.ap-sf').forEach(b => b.addEventListener('click', () => {
-      salesFilter = b.dataset.s
-      container.querySelectorAll('.ap-sf').forEach(x => x.className = 'btn btn-sm ap-sf ' + (x.dataset.s === salesFilter ? 'btn-primary' : 'btn-secondary'))
-      renderTable()
-    }))
-    container.querySelectorAll('.ap-stf').forEach(b => b.addEventListener('click', () => {
-      statusFilter = b.dataset.s
-      container.querySelectorAll('.ap-stf').forEach(x => x.className = 'btn btn-sm ap-stf ' + (x.dataset.s === statusFilter ? 'btn-primary' : 'btn-secondary'))
-      renderTable()
-    }))
-  }
-
-  function renderTable() {
-    const wrap = container.querySelector('#ap-table')
-    if (!wrap) return
-    const list = getFiltered()
-    if (!list.length) { wrap.innerHTML = '<div class="empty-state" style="padding:48px"><div class="empty-icon">🗂️</div><div class="empty-title">ไม่มีกิจกรรม</div></div>'; return }
-    wrap.innerHTML =
-      '<div class="table-wrap"><table><thead><tr>' +
-        '<th>กิจกรรม</th><th>ประเภท</th><th>ลูกค้า</th><th>เซลส์</th><th>กำหนด</th><th>ความสำคัญ</th><th>สถานะ</th><th></th>' +
-      '</tr></thead><tbody>' +
-      list.map(p => {
-        const st = STATUS[p.status] || STATUS.todo
-        const pr = PRIORITY[p.priority] || PRIORITY.medium
-        const od = overdue(p)
-        return '<tr>' +
-          '<td style="font-weight:600">' + esc(p.title) + (p.note ? '<div style="font-size:0.7rem;color:var(--text-muted)">' + esc(p.note) + '</div>' : '') + '</td>' +
-          '<td style="font-size:0.8rem">' + esc(p.type || '-') + '</td>' +
-          '<td style="font-size:0.82rem">' + esc(p.custName || '-') + '</td>' +
-          '<td style="font-size:0.8rem;color:var(--text-muted)">' + esc(p.salesName || '-') + '</td>' +
-          '<td style="font-size:0.8rem;color:' + (od ? 'var(--danger)' : 'var(--text-2)') + '">' + formatDate(p.dueDate) + (od ? ' ⚠️' : '') + '</td>' +
-          '<td><span class="badge badge-' + pr.color + '">' + pr.label + '</span></td>' +
-          '<td><span class="badge badge-' + st.color + '">' + st.label + '</span></td>' +
-          '<td style="white-space:nowrap">' +
-            (p.status !== 'done' ? '<button class="btn btn-success btn-sm ap-done" data-id="' + p.id + '">✓ เสร็จ</button> ' : '') +
-            '<button class="btn btn-ghost btn-sm ap-edit" data-id="' + p.id + '">✏️</button>' +
-          '</td>' +
-        '</tr>'
-      }).join('') +
-      '</tbody></table></div>'
-
-    wrap.querySelectorAll('.ap-done').forEach(b => b.addEventListener('click', async () => {
-      const p = plans.find(x => x.id === b.dataset.id); if (!p) return
-      try {
-        await updateDocData('action_plans', p.id, { status: 'done' })
-        p.status = 'done'
-        showToast('✅ ทำกิจกรรมเสร็จแล้ว', 'success'); render()
-      } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
-    }))
-    wrap.querySelectorAll('.ap-edit').forEach(b => b.addEventListener('click', () => openForm(plans.find(x => x.id === b.dataset.id))))
-  }
-
-  function openForm(existing) {
-    const e = existing || {}
-    const isEdit = !!existing
-    const inp = (id, label, val, type) => '<div class="input-group"><label class="input-label">' + label + '</label><input class="input" id="' + id + '" ' + (type ? 'type="' + type + '"' : '') + ' value="' + esc(val) + '"></div>'
-    const sel = (id, label, list, val) => '<div class="input-group"><label class="input-label">' + label + '</label><select class="input" id="' + id + '">' + keepOpt(val, list) + list.map(o => '<option ' + (o === val ? 'selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></div>'
-    const selKV = (id, label, obj, val) => '<div class="input-group"><label class="input-label">' + label + '</label><select class="input" id="' + id + '">' + keepOpt(val, Object.keys(obj)) + Object.entries(obj).map(([k, v]) => '<option value="' + k + '" ' + (k === val ? 'selected' : '') + '>' + v.label + '</option>').join('') + '</select></div>'
-
-    const { el, close } = openModal({
-      title: isEdit ? '✏️ แก้ไขกิจกรรม' : '➕ กิจกรรมใหม่', size: 'md',
-      body: '<div style="display:flex;flex-direction:column;gap:8px">' +
-        inp('af-title', 'กิจกรรม *', e.title) +
-        '<div class="grid-2">' + sel('af-type', 'ประเภท', TYPES, e.type) + inp('af-cust', 'ลูกค้า', e.custName) + '</div>' +
-        '<div class="grid-2">' + sel('af-sales', 'เซลส์', getSalesStaff().length ? getSalesStaff() : ['ยังไม่ระบุ'], e.salesName) + inp('af-due', 'กำหนดเสร็จ', e.dueDate || today(), 'date') + '</div>' +
-        '<div class="grid-2">' + selKV('af-priority', 'ความสำคัญ', PRIORITY, e.priority || 'medium') + selKV('af-status', 'สถานะ', STATUS, e.status || 'todo') + '</div>' +
-        inp('af-note', 'หมายเหตุ', e.note) +
-        '<span class="input-error" id="af-err"></span>' +
-        (isEdit ? '<button class="btn btn-danger btn-sm" id="af-del" style="align-self:flex-start;margin-top:4px">🗑 ลบกิจกรรมนี้</button>' : '') +
-      '</div>',
-      footer: '<button class="btn btn-secondary" id="af-cancel">ยกเลิก</button><button class="btn btn-primary" id="af-save">💾 บันทึก</button>'
-    })
-
-    el.querySelector('#af-cancel').addEventListener('click', close)
-    el.querySelector('#af-del')?.addEventListener('click', async () => {
-      const ok = await confirmDialog({ title:'🗑 ลบกิจกรรม', message:'ยืนยันลบกิจกรรมนี้?', confirmText:'ลบ', danger:true })
-      if (!ok) return
-      await softDelete('action_plans', existing.id).catch(() => {})
-      plans = plans.filter(x => x.id !== existing.id)
-      showToast('🗑 ลบแล้ว', 'success'); close()
-      if (container.__routerGen !== myGen) return
-      render()
-    })
-    el.querySelector('#af-save').addEventListener('click', async () => {
-      const title = el.querySelector('#af-title').value.trim()
-      if (!title) { el.querySelector('#af-err').textContent = '⚠️ ระบุชื่อกิจกรรม'; return }
-      const data = {
-        title, type: el.querySelector('#af-type').value, custName: el.querySelector('#af-cust').value.trim(),
-        salesName: el.querySelector('#af-sales').value, dueDate: el.querySelector('#af-due').value,
-        priority: el.querySelector('#af-priority').value, status: el.querySelector('#af-status').value,
-        note: el.querySelector('#af-note').value.trim(),
-        createdAt: existing?.createdAt || new Date().toISOString(),
-        ...(isEdit ? {} : { companyId: myEffectiveCompanyId() }),
-      }
-      try {
-        if (isEdit) { await updateDocData('action_plans', existing.id, data); Object.assign(existing, data) }
-        else { const id = await createDoc('action_plans', data); plans.unshift({ ...data, id }) }
-        showToast(isEdit ? '✏️ แก้ไขแล้ว' : '✅ เพิ่มกิจกรรมแล้ว', 'success'); close(); render()
-      } catch { showToast('บันทึกไม่สำเร็จ', 'error') }
-    })
-  }
-
-  if (container.__routerGen === myGen) await loadData()
-}
-
-function card(label, value, color) {
-  return '<div class="card" style="padding:16px 18px;--tone:var(--' + color + ')">' +
-    '<div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px">' + label + '</div>' +
-    '<div style="font-size:1.3rem;font-weight:800;color:var(--' + color + ')">' + value + '</div></div>'
-}
-
+export default container => recordBook(container, {
+  title: 'แผนงานขาย', sub: 'งานที่ต้องทำเพื่อปิดเป้า ถึงกำหนดแล้วขึ้นปฏิทินงาน', icon: '🗂️', addText: 'เพิ่มงาน', col: COL, scoped: true, empty: 'ยังไม่มีแผนงาน เช่น โทรตามลูกค้า จัดบูธ นัดทดลองขับ',
+  fields: [
+    { key: 'title', label: 'ต้องทำอะไร', required: true, wide: true }, { key: 'custName', label: 'ลูกค้า' }, { key: 'type', label: 'ประเภท', suggest: TYPES },
+    { key: 'salesName', label: 'ใครทำ', suggest: getSalesStaff() }, { key: 'dueDate', label: 'กำหนดเสร็จ', type: 'date', required: true },
+    { key: 'priority', label: 'ความสำคัญ', type: 'select', options: PRI, required: true }, { key: 'status', label: 'สถานะ', type: 'select', options: STATUS, required: true }, { key: 'note', label: 'หมายเหตุ', type: 'textarea' },
+  ],
+  defaults: () => ({ salesName: myName(), dueDate: todayBangkok(), priority: 'medium', status: 'todo' }),
+  formValue: r => ({ ...r, priority: r.priority || 'medium', status: r.status || 'todo' }),
+  toSave: (row, r) => ({ ...row, doneAt: row.status !== 'done' ? '' : r?.status === 'done' ? r.doneAt || '' : todayBangkok() }),
+  async load() { const [rows, see] = await Promise.all([listLive(COL, companyScopeFilters(), 'createdAt', 'desc', 1000), sellerView()]); return sortPlans(rows.filter(r => see(r.salesName, r)), todayBangkok()) },
+  groups: { key: '_st', labels: Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v[0]])) },
+  actions: (r, reload) => [
+    r.status !== 'done' && setTo(COL, r, '✅ เสร็จแล้ว', () => ({ status: 'done', doneAt: todayBangkok() }), reload, '✅ งานเสร็จแล้ว'),
+    r.status !== 'done' && r.status !== 'doing' && setTo(COL, r, '▶️ เริ่มทำ', { status: 'doing' }, reload),
+    r.status === 'done' && setTo(COL, r, '↩️ ยังไม่เสร็จ', { status: 'todo', doneAt: '' }, reload),
+  ].filter(Boolean),
+  kpis: rows => { const n = (...k) => rows.filter(r => k.includes(r._st)).length; return [['⚠️ เลยกำหนด', n('overdue'), n('overdue') ? 'danger' : 'success'], ['📅 วันนี้', n('today'), 'warning'], ['📋 ยังไม่เสร็จ', rows.length - n('done'), 'primary'], ['✅ เสร็จแล้ว', n('done'), 'success']] },
+  card: r => ({
+    title: r.title || '-', badge: ST[r._st],
+    lines: [[r.custName, r.type, r.priority === 'high' && '🔥 สำคัญมาก'].filter(Boolean).map(escHtml).join(' · '), [r.salesName && escHtml(r.salesName), r.dueDate && r._st !== 'done' && `กำหนด ${dmy(r.dueDate)} (${dueText(r.dueDate)})`, r._st === 'done' && r.doneAt && `เสร็จ ${dmy(r.doneAt)}`].filter(Boolean).join(' · '), r.note && escHtml(r.note)],
+  }),
+})

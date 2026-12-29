@@ -7,6 +7,7 @@ const open = (...done) => r => !done.includes(r.status)
 const on = (s, r) => ymdBangkok(typeof s.date === 'function' ? s.date(r) : r[s.date])
 export const OFFICE_SOURCES = [
   { col: 'gov_docs', scoped: true, date: 'dueDate', live: open('เสร็จสิ้น'), title: r => `${r.type || 'เอกสาร'} ${r.customer || ''}`, owner: r => r.officer, nav: '/dms/gov-docs' },
+  { col: 'action_plans', scoped: true, date: 'dueDate', live: open('done'), title: r => r.title || 'แผนงานขาย', sub: r => [r.custName, r.type], owner: r => r.salesName, nav: '/crm/action-plan' },
   { col: 'maintenance_equipment', date: 'nextService', live: r => r.status !== 'retired', title: r => `บำรุงรักษา ${r.name || 'อุปกรณ์'}`, owner: r => r.technician, nav: '/quality/maintenance' },
   { col: 'surveyor_appointments', date: 'date', time: 'time', live: open('done', 'cancelled'), title: r => `ช่างประกันตรวจรถ ${r.customer || ''}`, sub: r => [r.insurer, r.plate], owner: r => r.surveyor, nav: '/service/surveyor' },
   { col: 'loaner_loans', date: 'returnDate', live: r => r.status === 'active', title: r => `รับคืนรถสำรอง ${r.custName || ''}`, sub: r => [r.carModel, r.carPlate], nav: '/service/loaner' },

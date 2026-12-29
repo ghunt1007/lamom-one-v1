@@ -13,22 +13,30 @@ import { serviceCallQueue } from '../../utils/serviceCallQueue.js'
 import { openCallQueue } from '../../utils/callQueue.js'
 import { armAfterCall } from '../../utils/callLogger.js'
 import { myEffectiveCompanyId } from '../../core/companyScope.js'
+import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 
 const REMINDER_TYPES = {
-  mileage:  { label: 'ครบระยะ (km)', color: 'primary', icon: '🛣' },
+  mileage:  { label: 'ครบระยะทาง', color: 'primary', icon: '🛣' },
   time:     { label: 'ครบกำหนดเวลา', color: 'warning', icon: '📅' },
   warranty: { label: 'ใกล้หมดประกัน', color: 'danger', icon: '🛡' },
   battery:  { label: 'ตรวจแบตประจำปี', color: 'success', icon: '🔋' },
 }
+
+// เดิมพิมพ์วันหรือเบอร์ผิดแล้วต้องลบทำใหม่
+const FORM = {
+  icon: '🔔', editText: 'แก้ไขการแจ้งเตือน', col: 'service_reminders', nameOf: r => r.customer || r.plate,
+  fields: [{ key: 'customer', label: 'ชื่อลูกค้า', required: true }, { key: 'phone', label: 'เบอร์โทร', type: 'tel' }, { key: 'plate', label: 'ทะเบียนรถ' }, { key: 'model', label: 'รุ่นรถ' }, { key: 'type', label: 'ประเภท', type: 'select', options: Object.fromEntries(Object.entries(REMINDER_TYPES).map(([k, v]) => [k, v.label])), required: true }, { key: 'dueDate', label: 'วันครบกำหนด', type: 'date', required: true }, { key: 'detail', label: 'รายละเอียด', wide: true }],
+}
+const VIEWS = { todo: 'ต้องตาม', booked: 'จองคิวแล้ว', all: 'ทั้งหมด' }
 
 export default async function ServiceReminderPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
 
   let reminders = []
-  let typeFilter = 'all'
+  let typeFilter = 'all', view = 'todo'
   let loading = true
 
   async function loadData() {
@@ -43,10 +51,10 @@ export default async function ServiceReminderPage(container) {
       container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
       return
     }
-    const list = reminders.filter(r => typeFilter === 'all' || r.type === typeFilter)
+    const list = reminders.filter(r => (typeFilter === 'all' || r.type === typeFilter) && (view === 'all' || !!r.booked === (view === 'booked')))
       .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')))
     const overdue = reminders.filter(r => r.dueDate < addDays(0) && !r.booked).length
-    const pending = reminders.filter(r => !r.contacted).length
+    const pending = reminders.filter(r => !r.contacted && !r.booked).length
     const bookedCount = reminders.filter(r => r.booked).length
     const bookRate = Math.round(bookedCount / reminders.filter(r => r.contacted).length * 100) || 0
 
@@ -55,8 +63,8 @@ export default async function ServiceReminderPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🔔 Service Reminder</div>
-            <div class="page-subtitle">แจ้งเตือนเช็คระยะ — ดึงลูกค้ากลับเข้าศูนย์</div>
+            <div class="page-title">🔔 เตือนเช็กระยะ</div>
+            <div class="page-subtitle">โทรชวนลูกค้ากลับเข้าศูนย์ แล้วจองคิวให้เลย</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="add-reminder-btn">+ เพิ่มการแจ้งเตือน</button>
@@ -69,9 +77,10 @@ export default async function ServiceReminderPage(container) {
           ${kpi('🔔 รายการแจ้งเตือน', reminders.length, 'primary')}
           ${kpi('❗ เกินกำหนด', overdue, overdue > 0 ? 'danger' : 'success')}
           ${kpi('📞 ยังไม่ติดต่อ', pending, pending > 0 ? 'warning' : 'success')}
-          ${kpi('📊 อัตรานัดเข้า', bookRate + '%', bookRate >= 50 ? 'success' : 'warning')}
+          ${kpi('📊 อัตรานัดเข้า', reminders.some(r => r.contacted) ? bookRate + '%' : '—', bookRate >= 50 ? 'success' : 'warning')}
         </div>
 
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px">${Object.entries(VIEWS).map(([k, l]) => `<button class="btn btn-sm ${view === k ? 'btn-primary' : 'btn-secondary'} vw-btn" data-v="${k}" aria-pressed="${view === k}">${l} ${reminders.filter(r => k === 'all' || !!r.booked === (k === 'booked')).length}</button>`).join('')}</div>
         <!-- Type filter -->
         <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
           <button class="btn btn-xs ${typeFilter==='all'?'btn-primary':'btn-secondary'} tf-btn" data-t="all">ทั้งหมด</button>
@@ -103,7 +112,7 @@ export default async function ServiceReminderPage(container) {
               <div style="display:flex;gap:6px">
                 ${!r.contacted ? `<button class="btn btn-xs btn-primary contact-btn" data-id="${escHtml(r.id)}" title="กดหลังโทร/ทักลูกค้าแล้ว">✓ ติดต่อแล้ว</button><button class="btn btn-xs btn-success book-btn" data-id="${escHtml(r.id)}">📅 จองคิว</button>` : ''}
                 ${r.contacted && !r.booked ? `<button class="btn btn-xs btn-success book-btn" data-id="${escHtml(r.id)}">📅 จองคิว</button><button class="btn btn-xs btn-secondary recontact-btn" data-id="${escHtml(r.id)}">📞 ติดตามอีกครั้ง</button>` : ''}
-                <button class="btn btn-xs btn-ghost del-reminder-btn" data-id="${escHtml(r.id)}" style="margin-left:auto" title="ลบ">🗑️</button>
+                ${editBtn(r.id)}<button class="btn btn-xs btn-ghost del-reminder-btn" data-id="${escHtml(r.id)}" style="margin-left:auto" title="ลบ">🗑️</button>
               </div>
             </div>`
           }).join('')}
@@ -112,6 +121,8 @@ export default async function ServiceReminderPage(container) {
       </div>
     `
 
+    bindEdit(container, FORM, reminders, loadData)
+    container.querySelectorAll('.vw-btn').forEach(b => b.addEventListener('click', () => { view = b.dataset.v; renderPage() }))
     container.querySelectorAll('.tf-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
     container.querySelectorAll('.contact-btn').forEach(b => b.addEventListener('click', async () => {
       const r = reminders.find(x => x.id === b.dataset.id)

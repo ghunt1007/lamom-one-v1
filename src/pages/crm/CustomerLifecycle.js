@@ -2,6 +2,7 @@
  * Customer Lifecycle — วงจรชีวิตลูกค้า
  * Route: /crm/lifecycle
  */
+import { myName } from '../../utils/myName.js'
 import { addMonthsYmd } from '../../utils/nextService.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { mineRows } from '../../utils/sellerView.js'
@@ -288,7 +289,7 @@ export default async function CustomerLifecyclePage(container) {
         // ตอนนี้บันทึกจริงเป็น action_plans doc (schema เดียวกับ ActionPlan.js) และถ้าลูกค้าเป็น doc จริงใน
         // customers ก็อัปเดต stage ของลูกค้าจริงด้วย
         await createDoc('action_plans', {
-          title: action, type: 'ติดตามลูกค้า (Lifecycle)', custName: cust?.name || '',
+          title: action, type: 'ติดตามลูกค้า', custName: cust?.name || '', salesName: cust?.assignedTo || myName() || '',
           dueDate, status: 'todo', priority: 'medium', note,
           companyId: myEffectiveCompanyId(),
         })

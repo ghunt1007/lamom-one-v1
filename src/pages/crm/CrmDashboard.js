@@ -1,4 +1,5 @@
 import { listDocs, seedDemoData, getSalesData } from '../../core/db.js'
+import { crmBoard, hotQuiet } from '../../utils/crmBoard.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency, formatDate, toDate, todayBangkok } from '../../utils/format.js'
 import { crmSalesAlerts } from '../../utils/crmSalesAlerts.js'
@@ -102,17 +103,15 @@ export default async function CrmDashboard(container) {
 
   if (container.__routerGen !== myGen) return
 
-  const hot = customers.filter(c => c.temperature === 'hot' && !c.isLost).length
-  const activePipeline = customers.filter(c => ['lead', 'pp'].includes(c.stage) && !c.isLost).length
-  const bookingValue = sales.reduce((s, b) => s + (b.salePrice || 0), 0)
+  const n = crmBoard(customers, sales, todayBangkok())
 
   const kpiEl = document.getElementById('crm-kpis')
   if (kpiEl) kpiEl.innerHTML = `
-    ${kCard('👥', 'ลูกค้าทั้งหมด', customers.length, 'primary', '/crm/customers')}
-    ${kCard('🔥', 'ลูกค้า Hot', hot, 'danger', '/crm/customers')}
-    ${kCard('🧲', 'Lead ที่กำลังคุย', activePipeline, 'accent', '/crm/customers')}
-    ${kCard('📝', 'ใบจอง', sales.length, 'warning', '/crm/bookings')}
-    ${kCard('💰', 'ยอดขายรวม', formatCurrency(bookingValue), 'success', '/crm/bookings')}
+    ${kCard('🧲', 'กำลังคุย', n.active, 'accent', '/crm/customers')}
+    ${kCard('🔥', 'ลูกค้า Hot', n.hot, 'danger', '/crm/customers')}
+    ${kCard('📝', 'จองเดือนนี้', n.booked, 'warning', '/crm/bookings')}
+    ${kCard('🚗', 'ส่งมอบเดือนนี้', n.sold, 'primary', '/crm/bookings')}
+    ${kCard('💰', 'ยอดขายเดือนนี้', formatCurrency(n.value), 'success', '/crm/bookings')}
   `
 
   renderAlerts(customers, sales, salesAlerts)
@@ -134,7 +133,7 @@ function renderAlerts(customers, sales, salesAlerts = []) {
   if (staleLeads.length) alerts.push({ type: 'danger', icon: '🧲', nav: '/crm/customers', msg: `Lead ใหม่ยังไม่ติดตามเกิน 3 วัน: ${staleLeads.length} ราย` })
 
   // ลูกค้า Hot ที่ยังไม่ได้ติดต่อต่อเนื่องเกิน 3 วัน
-  const staleHot = customers.filter(c => c.temperature === 'hot' && !c.isLost && c.stage !== 'delivered' && c.stageChangedAt && daysSince(c.stageChangedAt) >= 3)
+  const staleHot = hotQuiet(customers, now)
   if (staleHot.length) alerts.push({ type: 'warning', icon: '🔥', nav: '/crm/customers', msg: `ลูกค้า Hot ยังไม่ได้ติดตามเกิน 3 วัน: ${staleHot.length} ราย` })
 
   // ใบจองค้างสถานะ (ยังไม่ส่งมอบ/ไม่ถอน) เกิน 14 วัน

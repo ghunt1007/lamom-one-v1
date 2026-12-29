@@ -158,7 +158,7 @@ export default async function ChecklistEnginePage(container) {
           ${sc('📋 ชุดตรวจ', checklists.length + ' ชุด', 'var(--primary)')}
           ${sc('🔢 รายการรวม', totalItems + ' รายการ', 'var(--warning)')}
           ${sc('📊 ใช้งานรวม', totalUsed + ' ครั้ง', 'var(--success)')}
-          ${sc('📂 หมวดหมู่', '4 หมวด', 'var(--primary)')}
+          ${sc('📂 หมวดหมู่', new Set(checklists.map(c => c.category).filter(Boolean)).size + ' หมวด', 'var(--primary)')}
         </div>
 
         ${checklists.map(cl => checklistCard(cl)).join('')}
