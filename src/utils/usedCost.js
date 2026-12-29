@@ -36,3 +36,21 @@ export const usedIncome = rows => sales(rows).filter(c => n(c.appraisal) > 0).ma
 /** เงินเข้าออกของรถมือสอง ลงวันขายแบบเดียวกับรถใหม่ */
 export const usedCash = rows => sales(rows).flatMap(c => [{ id: c.id, date: ymd(c.soldDate), type: 'income', cat: 'vehicle_sale', desc: `ขายรถมือสอง ${label(c)}`, amt: n(c.sold) },
   { id: 'C-' + c.id, date: ymd(c.soldDate), type: 'expense', cat: 'cogs', desc: `ต้นทุนรถมือสอง ${label(c)}${n(c.appraisal) > 0 ? '' : ' (ยังไม่กรอก ใส่เท่าราคาขายไว้ก่อน)'}`, amt: n(c.appraisal) > 0 ? own(c) : n(c.sold), est: !(n(c.appraisal) > 0) }])
+
+// (v1.0.3376) รถมือสองยิ่งจอดนานยิ่งเสียราคา ผู้ค้ารถทั่วโลกทบทวนราคาตั้งขายทุก 2 สัปดาห์
+export const PRICE_REVIEW = 14
+/** ราคาตั้งขายเปลี่ยน → ฟิลด์ที่ต้องบันทึกเพิ่ม (เก็บล่าสุด 20 ครั้ง) */
+export const askChange = (c, asking, today) => c && n(asking) > 0 && n(c.asking) > 0 && n(asking) !== n(c.asking) ? { askLog: [...(c.askLog || []), { at: today, from: n(c.asking), to: n(asking) }].slice(-20) } : {}
+/** ราคานี้ตั้งมากี่วัน และถึงเวลาทบทวนไหม → { days, due, was } · null = ไม่ได้ตั้งขายอยู่ */
+export function priceAge(c, today) {
+  const last = (c?.askLog || []).at(-1), from = ymd(last?.at) || ymd(c?.readyDate) || ymd(c?.date)
+  if (c?.status !== 'for_sale' || !from || !(n(c.asking) > 0)) return null
+  const days = gap(from, today)
+  return { days, due: days >= PRICE_REVIEW, was: last ? n(last.from) : 0 }
+}
+/** รถที่ยังไม่ขายแยกตามจำนวนวันที่อยู่กับร้าน → [ไม่เกิน 30, 31-60, เกิน 60] */
+export function usedAges(rows, today) {
+  const a = [0, 0, 0]
+  for (const c of rows || []) if (c && !c.deleted && c.status !== 'sold' && ymd(c.date)) { const d = gap(ymd(c.date), today); a[d <= 30 ? 0 : d <= 60 ? 1 : 2]++ }
+  return a
+}

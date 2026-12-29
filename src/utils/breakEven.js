@@ -26,3 +26,11 @@ export function breakEven({ fixed, gross, service, actual } = {}) {
   if (fixed == null || !(gross > 0)) return { units: null, profit: null }
   return { units: Math.ceil(Math.max(0, fixed - num(service)) / gross), profit: num(actual) * gross + num(service) - fixed }
 }
+
+/** (v1.0.3376) กำไรที่น่าจะจบเดือน = คาดส่งมอบทั้งเดือน (ต่ำสุดถึงสูงสุด) x กำไรต่อคัน + ศูนย์บริการ - ค่าใช้จ่ายคงที่ · null = ข้อมูลยังไม่พอ */
+export function monthEndProfit(v = {}, fc = null) {
+  const r = breakEven(v)
+  if (r.units == null || !fc) return null
+  const at = n => Math.round(breakEven({ ...v, actual: n }).profit)
+  return { cars: fc.expected, low: fc.worst, high: fc.best, profit: at(fc.expected), min: at(fc.worst), max: at(fc.best), short: Math.max(0, r.units - fc.expected) }
+}

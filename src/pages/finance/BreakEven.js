@@ -6,7 +6,8 @@ import { formatCurrency, todayBangkok, formatDate } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { confirmDialog } from '../../utils/modal.js'
 import { escHtml } from '../../utils/escape.js'
-import { breakEven } from '../../utils/breakEven.js'
+import { breakEven, monthEndProfit } from '../../utils/breakEven.js'
+import { loadDeliveryForecast } from '../../utils/deliveryForecastData.js'
 import { loadBreakEvenFacts } from '../../utils/breakEvenLoad.js'
 
 const KEY = 'lamom-breakeven-v2' // ชุดเดิม (lamom-breakeven) มีตัวเลขตัวอย่างปนอยู่ จึงไม่อ่านต่อ
@@ -26,6 +27,7 @@ export default async function BreakEvenPage(container) {
   }
   const saved = load(), mine = { ...(saved.mine || {}) } // mine = ค่าที่ผู้ใช้แก้เอง
   let scenarios = saved.scenarios || []
+  let fc = null // คาดส่งมอบเดือนนี้ โหลดตามหลัง หน้าไม่ต้องรอ
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ mine, scenarios })) } catch { /* เก็บไม่ได้ก็ยังใช้หน้าได้ */ } }
   const cur = () => Object.fromEntries(FIELDS.map(([k]) => [k, mine[k] ?? f[k]]))
   const money = v => `<span style="color:var(--${v >= 0 ? 'success' : 'danger'})">${v > 0 ? '+' : ''}${formatCurrency(v)}</span>`
@@ -42,11 +44,16 @@ export default async function BreakEvenPage(container) {
       <div class="card" style="padding:14px"><div style="font-weight:700;margin-bottom:6px">ถ้าค่าใช้จ่ายเปลี่ยน</div>
         ${[-20, -10, 10, 20].map(p => { const fx = Math.round(v.fixed * (1 + p / 100)), x = breakEven({ ...v, fixed: fx }); return `<div class="est-row" style="flex-wrap:nowrap;font-size:0.88rem"><span style="flex:1">${p > 0 ? 'เพิ่ม' : 'ลด'} ${Math.abs(p)}% <small style="color:var(--text-muted)">${formatCurrency(fx)}</small></span><span>${x.units} คัน</span><span style="min-width:96px;text-align:right">${money(x.profit)}</span></div>` }).join('')}</div>`
   }
+  function endHtml() {
+    const e = monthEndProfit(cur(), fc)
+    return e ? `<a class="card" data-link href="/analytics/delivery-forecast" style="display:block;padding:14px;color:inherit;text-decoration:none"><div style="font-weight:700">🔮 น่าจะจบเดือนนี้ที่ ${money(e.profit)}</div>
+      <div style="font-size:0.84rem;color:var(--text-muted);margin-top:4px;line-height:1.6">คาดว่าส่งมอบได้ ${e.cars} คัน${e.low !== e.high ? ` (ระหว่าง ${e.low} ถึง ${e.high} คัน กำไร ${formatCurrency(e.min)} ถึง ${formatCurrency(e.max)})` : ''}${e.short ? ` ยังขาดอีก ${e.short} คันถึงจะคุ้มทุน` : ' พอคุ้มทุน'} ดูรายคันที่น่าจะส่งทัน ›</div></a>` : ''
+  }
   function scenHtml() {
     return scenarios.length ? `<div class="card" style="padding:14px"><div style="display:flex;justify-content:space-between;align-items:center"><b>📌 ที่บันทึกไว้เทียบ</b><button class="btn btn-xs btn-ghost" id="be-clear">ล้าง</button></div>
       ${scenarios.map(s => `<div class="est-row" style="flex-wrap:nowrap;font-size:0.88rem"><span style="flex:1">${escHtml(s.name)}</span><span>คุ้มทุน ${s.units} คัน</span><span style="min-width:96px;text-align:right">${money(s.profit)}</span></div>`).join('')}</div>` : ''
   }
-  function draw() { container.querySelector('#be-out').innerHTML = results() + scenHtml(); container.querySelector('#be-clear')?.addEventListener('click', async () => {
+  function draw() { container.querySelector('#be-out').innerHTML = results() + endHtml() + scenHtml(); container.querySelector('#be-clear')?.addEventListener('click', async () => {
     if (!await confirmDialog({ title: 'ล้างรายการเทียบ', message: 'ลบที่บันทึกไว้ทั้งหมด?', confirmText: 'ล้าง', danger: true })) return
     scenarios = []; persist(); draw()
   }) }
@@ -75,4 +82,5 @@ export default async function BreakEvenPage(container) {
     persist(); draw(); showToast('📌 บันทึกไว้เทียบแล้ว', 'success')
   })
   hints(); draw()
+  loadDeliveryForecast().then(x => { fc = x.fc; if (container.__routerGen === myGen) draw() }).catch(() => {})
 }
