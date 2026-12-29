@@ -14,6 +14,7 @@ import { pickVehicle } from '../../utils/vehiclePicker.js'
 import { navigate } from '../../core/router.js'
 import { isProgramOwner } from '../../core/hierarchy.js'
 import { stockAgeDays, stockAgeTone } from '../../utils/stockAge.js'
+import { promoNote } from '../../utils/agePlan.js'
 import { isOldYearStock } from '../../utils/stockYear.js'
 import { bookingForVehicle, modelKey } from '../../utils/orderNeeds.js'
 import { leadsForCar, leadCountByModel } from '../../utils/stockLeads.js'
@@ -269,6 +270,7 @@ export default async function StockPage(container) {
         <td>
           <div style="font-weight:600">${escHtml(carOf(v))}</div>
           <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(v.variant || '')}</div>
+          ${promoNote(v) ? `<div style="font-size:0.75rem;color:var(--success)">${promoNote(v)}</div>` : ''}
           ${(() => { const n = v.status === 'available' ? (leadCounts.get(modelKey(v)) || 0) : 0
             return n ? `<button type="button" class="btn btn-ghost btn-xs stk-leads" data-id="${__escA(v.id)}" style="padding:1px 6px;margin-top:2px">🎯 สนใจ ${n} คน</button>` : '' })()}
         </td>
@@ -317,6 +319,7 @@ export default async function StockPage(container) {
         <div style="display:flex;justify-content:space-between;align-items:center">
           <div>
             ${v.price ? `<div style="font-size:1.1rem;font-weight:700;color:var(--accent)">${formatCurrency(v.price)}</div>` : '<div style="font-size:0.8rem;color:var(--text-muted)">ยังไม่ใส่ราคา</div>'}
+            ${promoNote(v) ? `<div style="font-size:0.78rem;color:var(--success)">${promoNote(v)}</div>` : ''}
             ${v.price && v.cost ? `<div class="cost-only" style="font-size:0.75rem;color:${margin > 0 ? 'var(--success)' : 'var(--danger)'}">กำไร ${margin > 0 ? '+' : ''}${formatCurrency(margin)}</div>` : ''}
           </div>
           <div style="display:flex;gap:4px">
@@ -388,6 +391,7 @@ export default async function StockPage(container) {
             ${dRow('🔢','VIN', escHtml(v.vin||'-'))}
             ${dRow('📅','ปีรถ',v.year||'-')}
             ${dRow('💰','ราคาขาย',formatCurrency(v.price))}
+            ${promoNote(v) ? dRow('🎁', 'ลดเพิ่ม', formatCurrency(v.promoDisc)) : ''}
             ${!seesCost() ? '' : dRow('📦','ต้นทุน',v.cost ? formatCurrency(v.cost) : 'ยังไม่ได้กรอก')}
             ${!seesCost() ? '' : dRow('📊','กำไร',!v.price || !v.cost ? '-' : `<span style="color:${margin>0?'var(--success)':'var(--danger)'}">${margin>0?'+':''}${formatCurrency(margin)}</span>`)}
             ${dRow('📍','ที่ตั้ง', escHtml(v.location||'-'))}

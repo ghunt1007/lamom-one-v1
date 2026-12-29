@@ -234,6 +234,7 @@ import { monthRecap, monthRecapLines } from '../src/utils/monthRecap.js'
 import { modelMatches } from '../src/utils/salesAi.js'
 import { csatOfCustomer, csatCustomerLine } from '../src/utils/csatStats.js'
 import { dmy, ymdBangkok } from '../src/utils/format.js'
+import { nextTask } from '../src/utils/repeatTask.js'
 import { rivalForCustomer, rivalLine, rivalGapText, rivalSummary, unsavedLineDocs, depositLine, customerDocsHad, isRivalPromoQuestion, rivalPromoBrand, rivalPromoNewLine } from '../src/utils/docReader.js'
 import { parseLastDocCmd, lineLastDoc, lineDocInfo, parseDocCmd, lineDocIncoming, lineDocCommand, parseBindCmd, lineDocBind, parsePasteDoc, lineDocPaste, isRecentDocsQuestion, lineRecentDocs, isRivalListQuestion, lineRivalList, parseDocAsk, lineDocAsk, lineRivalPromos, fsCreate, fsPatch, indexKb, lineFinBooking } from './lineDoc.js'
 
@@ -1765,12 +1766,18 @@ async function handleLineWebhook(request, env, cors) {
           reply = id ? `⏰ ตั้งเตือนแล้ว: ${cmd.title}\n📅 ${remindWhen(cmd)}\nจะขึ้นในข้อความเช้าวันนั้น และในหน้างานของแอป\n✅ ทำเสร็จพิมพ์ "งานเสร็จ ${cmd.title.slice(0, 30)}"` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
         } else {
           let rows = null
-          try { rows = await runQuery(env, accessToken, 'tasks', null, null, 1000, ['title', 'dueDate', 'assignedTo', 'status', 'deleted']) } catch {}
+          try { rows = await runQuery(env, accessToken, 'tasks', null, null, 1000, ['title', 'dueDate', 'assignedTo', 'status', 'deleted', 'repeat', 'repeatDay', 'steps', 'desc', 'department', 'originDept', 'priority', 'time', 'companyId', '_nextMade']) } catch {}
           const hit = rows ? openTasksLike(rows, cmd.q, me.name) : []
           if (!rows) reply = '⚠️ อ่านรายการงานไม่สำเร็จ ลองใหม่อีกครั้งครับ'
           else if (!hit.length) reply = `ไม่พบงานค้างของคุณที่ชื่อ "${cmd.q}" — พิมพ์ "งาน" เพื่อดูรายการ`
           else if (hit.length > 1) reply = [`มี ${hit.length} งานที่ชื่อคล้ายกัน พิมพ์ชื่อให้เต็มขึ้นอีกนิดครับ`, ...hit.slice(0, 6).map(x => `• ${x.title}`)].join('\n')
-          else reply = await fsPatch(env, accessToken, 'tasks', hit[0].id, { status: 'done' }, now) ? `✅ ปิดงาน "${hit[0].title}" แล้ว` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+          else {
+            // (v1.0.3344) งานประจำ: ขึ้นรอบถัดไปให้เหมือนปิดในแอป
+            const next = nextTask(hit[0], todayBangkok())
+            const ok = await fsPatch(env, accessToken, 'tasks', hit[0].id, { status: 'done' }, now), id = ok && next ? await fsCreate(env, accessToken, 'tasks', next, now) : ''
+            if (id) await fsPatch(env, accessToken, 'tasks', hit[0].id, { _nextMade: true }, now)
+            reply = ok ? `✅ ปิดงาน "${hit[0].title}" แล้ว${id ? `\n🔁 รอบถัดไป ${dmy(next.dueDate)}` : ''}` : '⚠️ บันทึกไม่สำเร็จ ลองใหม่อีกครั้งครับ'
+          }
         }
       } else if (owner && owner === userId) reply = 'ℹ️ งานเตือนบันทึกในชื่อของแต่ละคนครับ พิมพ์ "ลงทะเบียน ชื่อของคุณ" ก่อน 1 ครั้ง แล้วพิมพ์อีกที'
       else otherMessage = true

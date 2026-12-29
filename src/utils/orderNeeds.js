@@ -13,11 +13,13 @@ const alive = a => (a || []).filter(x => x && !x.deleted)
 const qty = o => Math.max(1, Number(o.qty) || 1)
 const NO_COLOR = 'ไม่ระบุสี'
 // คีย์รุ่น: ชื่อรุ่นตัดคำยี่ห้อออก — ใบจองจาก Sheet มักเขียนแค่ "S07" ส่วนสต็อกเขียน "DEEPAL S07"
+// (v1.0.3344) ตัดปีรุ่นออกด้วย: ฐานข้อมูลรุ่นเขียน "S07 (2026)" แต่ใบจองและสต็อกเขียน "S07" เดิมจับคู่กันไม่ได้ ใบเสนอราคาจึงบอกว่าไม่มีรถว่าง
 export function modelKey(rec) {
   const brandWords = new Set(String(rec?.brand || '').toLowerCase().split(/[^a-z0-9ก-๙]+/i).filter(Boolean))
-  const words = String(rec?.model || '').toLowerCase().split(/[^a-z0-9ก-๙+]+/i).filter(w => w && !brandWords.has(w) && !KNOWN_BRANDS.has(w))
+  const words = String(rec?.model || '').toLowerCase().split(/[^a-z0-9ก-๙+]+/i).filter(w => w && !brandWords.has(w) && !KNOWN_BRANDS.has(w) && !MODEL_YEAR.test(w))
   return words.join('')
 }
+const MODEL_YEAR = /^(my)?20[23]\d$/
 const KNOWN_BRANDS = new Set(['deepal', 'changan', 'aion', 'gac', 'byd', 'mg', 'neta', 'gwm', 'ora', 'zeekr', 'xpeng', 'omoda', 'jaecoo', 'chery', 'avatr', 'denza', 'leapmotor'])
 
 export const needsBooking = b => isOpenBooking(b) && !CAR_ARRIVED.includes(b.status) && !String(b.vin || '').trim()

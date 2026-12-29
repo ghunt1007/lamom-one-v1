@@ -8,6 +8,7 @@
  *   มา — หน้านี้จะอ่านค่า, ลบ key ทิ้งทันที (กันไม่ให้เผลอเด้งฟอร์มซ้ำตอนเข้าหน้านี้ครั้งต่อไป),
  *   แล้วเปิดฟอร์ม "สร้างใบเสนอราคา" อัตโนมัติพร้อมข้อมูลลูกค้า/รุ่นรถที่สนใจ (ถ้าตรงกับ catalog)
  */
+import { promoNote } from '../../utils/agePlan.js'
 import { pickShopRate, flatPay, rateVal, rateNoteText, NO_RATE } from '../../utils/shopRate.js'
 import { loadShopRates } from '../../utils/shopRateLoad.js'
 import { QUOTE_REG_FEE } from '../../utils/regFee.js'
@@ -55,7 +56,7 @@ import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { priceNext, quoteUntil } from '../../utils/priceNext.js'
 import { approvedDiscountFor } from '../../utils/quoteLineCmd.js'
 import { matchCustomers, uniqueByPhone, customerFullName } from '../../utils/customerPick.js'
-import { orderNeeds, stockForModel } from '../../utils/orderNeeds.js'
+import { orderNeeds, stockForModel, modelKey } from '../../utils/orderNeeds.js'
 import { programsForCar, carSummary, bestRates, CUSTOMER_TYPES, PROGRAM_TYPES, rangeLabel, normalizeProgram } from '../../utils/salesPrograms.js'
 
 // (v1.0.976) อ่านค่าตัวเลขจากช่อง — ช่องว่างใช้ค่าเริ่มต้น แต่ 0 คือ 0 จริง (เดิม 0% กลายเป็น 2.99%)
@@ -855,7 +856,7 @@ export default async function QuotationBuilderPage(container) {
     // ── wire up interactivity หลังจาก modal ถูกแทรกเข้า DOM แล้ว ──────────────────
     document.getElementById('qf-vehicle')?.addEventListener('change', () => { refreshAllAccRows(); updateSummary(); showStock() })
     // (v1.0.1243) รุ่นที่เลือกมีรถว่างให้ลูกค้าใหม่ไหม (หลังหักคนที่จองรอ) — แตะสีเพื่อใส่ในช่องสี
-    let stockRows = null
+    let stockRows = null, promoCars = [], freeCars = []
     const showStock = () => {
       const el = document.getElementById('qf-stock')
       if (!el || !stockRows) return
@@ -868,13 +869,19 @@ export default async function QuotationBuilderPage(container) {
       el.innerHTML = (nx ? `<div style="color:var(--${nx.diff > 0 ? 'warning' : 'success'});margin-bottom:4px">${nx.diff > 0 ? '⏫' : '⏬'} ราคาจะเป็น ${formatCurrency(nx.price)} ตั้งแต่ ${formatDate(nx.from)}${nx.diff > 0 ? ' ใบนี้จึงใช้ได้ถึงวันก่อนหน้า' : ''}</div>` : '') + (moved ? `<div style="color:var(--warning);margin-bottom:4px">💡 ราคารถวันนี้ ${formatCurrency(v.price)} (ใบเดิม ${formatCurrency(prefill.basePrice)}) — ใช้ราคาวันนี้</div>` : '') + (list.length
         ? `<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center"><span style="color:var(--text-muted)">🚗 สต็อกรุ่นนี้ (หักคนจองรอแล้ว):</span>${list.map(chip).join('')}</div>`
         : `<span style="color:var(--warning)">🚗 รุ่นนี้ไม่มีรถว่างหรือกำลังมาที่ยังไม่มีคนจอง — แจ้งลูกค้าว่าต้องรอสั่งรถ</span>`)
+      // (v1.0.3344) รถค้างสต็อกที่ผู้จัดการตั้งลดเพิ่มไว้เฉพาะคัน
+      // รถว่างที่ปีไม่ตรงกับรุ่นในใบเสนอราคา ต้องบอก ไม่ให้ลูกค้าเข้าใจผิด
+      const yr = Number(String(v.model).match(/20[23]\d/)?.[0]) || 0, odd = yr ? freeCars.filter(c => modelKey(c) === modelKey(v) && Number(c.year) && Number(c.year) !== yr) : []
+      if (odd.length) el.insertAdjacentHTML('beforeend', `<div style="color:var(--warning);margin-top:4px">⚠️ ในนี้เป็นรถปี ${[...new Set(odd.map(c => c.year))].sort().join(', ')} ${odd.length} คัน ไม่ใช่ปี ${yr}</div>`)
+      const cut = promoCars.filter(c => modelKey(c) === modelKey(v))
+      if (cut.length) el.insertAdjacentHTML('beforeend', cut.slice(0, 3).map(c => `<div style="color:var(--success);margin-top:4px">${promoNote(c)} ${escHtml([c.color, c.vin && `ตัวถัง ${String(c.vin).slice(-6)}`].filter(Boolean).join(' '))}</div>`).join(''))
       el.querySelectorAll('.qf-stock-c').forEach(b => b.addEventListener('click', () => { const c = document.getElementById('qf-color'); if (c) c.value = b.dataset.c === 'ไม่ระบุสี' ? '' : b.dataset.c }))
     }
     Promise.all([
       listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 1000),
       listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000),
       listDocs('vehicle_orders', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
-    ]).then(([vs, bks, ords]) => { stockRows = orderNeeds({ bookings: bks, vehicles: vs, orders: ords }); showStock() }).catch(() => {})
+    ]).then(([vs, bks, ords]) => { stockRows = orderNeeds({ bookings: bks, vehicles: vs, orders: ords }); freeCars = vs.filter(x => !x.deleted && (!x.status || x.status === 'available')); promoCars = freeCars.filter(promoNote); showStock() }).catch(() => {})
     // (v1.0.1906) ผู้จัดการอนุมัติส่วนลดให้ลูกค้าคนนี้/รุ่นนี้แล้ว (60 วัน) → แสดงยอด + ปุ่มใส่ให้ ไม่ต้องจำ/พิมพ์เอง
     let negs = []
     const showAppr = () => {
