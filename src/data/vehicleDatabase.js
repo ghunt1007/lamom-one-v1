@@ -16,6 +16,8 @@ export { VEHICLES, BRANDS, FUEL_TYPES, BODY_TYPES } from './vehicleList.js'
 // ═══════════════════════════════════════════════════════════════════════════
 import { listDocs, createDoc, updateDocData, softDelete } from '../core/db.js'
 import { todayBangkok } from '../utils/format.js'
+import { overrideMap, withOverride } from '../utils/vehicleOverrides.js'
+import { priceToday, clearDue } from '../utils/priceNext.js'
 
 let _overridesCache = {}
 let _additionsCache = []
@@ -34,7 +36,7 @@ export async function loadVehicleOverrides() {
       listDocs('vehicle_catalog_additions', [], 'createdAt', 'desc', 1000).catch(() => []),
       listDocs('vehicle_catalog_deletions', [], 'createdAt', 'desc', 1000).catch(() => []),
     ])
-    _overridesCache = Object.fromEntries(overrides.map(o => [o.vehicleId, o]))
+    _overridesCache = overrideMap(overrides)
     _additionsCache = additions
     _deletionsCache = deletions.map(d => d.vehicleId)
     _loaded = true
@@ -43,7 +45,7 @@ export async function loadVehicleOverrides() {
 export function isVehicleDataLoaded() { return _loaded }
 
 export async function saveOverride(id, fields, by) {
-  const payload = Object.assign({}, fields, { vehicleId: id, _verifiedBy: by, _verifiedAt: todayBangkok() })
+  const payload = Object.assign({}, clearDue(_overridesCache[id], fields, todayBangkok()), { vehicleId: id, _verifiedBy: by, _verifiedAt: todayBangkok() })
   const existing = _overridesCache[id]
   if (existing) await updateDocData('vehicle_catalog_overrides', existing.id, payload)
   else await createDoc('vehicle_catalog_overrides', payload)
@@ -51,7 +53,7 @@ export async function saveOverride(id, fields, by) {
 }
 export async function clearOverride(id) {
   const existing = _overridesCache[id]
-  if (existing) await softDelete('vehicle_catalog_overrides', existing.id)
+  if (existing) for (const d of existing._docs || [existing.id]) await softDelete('vehicle_catalog_overrides', d)
   await loadVehicleOverrides()
 }
 export async function saveAddition(v) {
@@ -90,10 +92,10 @@ export function exportUserData() { return { additions: _additionsCache, deletion
 export async function importUserData(d) {
   if (Array.isArray(d.additions)) for (const a of d.additions) await createDoc('vehicle_catalog_additions', a)
   if (Array.isArray(d.deletions)) for (const id of d.deletions) if (!_deletionsCache.includes(id)) await createDoc('vehicle_catalog_deletions', { vehicleId: id })
-  if (d.overrides && typeof d.overrides === 'object') for (const [id, fields] of Object.entries(d.overrides)) await saveOverride(id, fields, fields._verifiedBy || 'import')
+  if (d.overrides && typeof d.overrides === 'object') for (const [id, fields] of Object.entries(d.overrides)) await saveOverride(id, (({ _docs, id: _id, ...f }) => f)(fields), fields._verifiedBy || 'import')
   await loadVehicleOverrides()
 }
-function applyOverridesTo(list) { return list.map(v => _overridesCache[v.id] ? Object.assign({}, v, _overridesCache[v.id]) : v) }
+function applyOverridesTo(list) { const t = todayBangkok(); return list.map(v => _overridesCache[v.id] ? priceToday(withOverride(v, _overridesCache[v.id]), t) : v) }
 
 // รายการรถใช้งานจริง = (ฐาน + ที่เพิ่ม) − ที่ลบ + merge override
 // (v1.0.918) ยี่ห้อที่โชว์รูมขายจริงขึ้นก่อนทุกรายการเลือกรถ (ใบจอง ลองขับ ใบเสนอราคา ต่อรองราคา ฯลฯ)
@@ -109,7 +111,7 @@ export function getVehicles() {
   return list.map((v, i) => ({ v, i, r: dealerRank(v.brand) })).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.v)
 }
 export function getBrands() { return [...new Set(getVehicles().map(v => v.brand))].sort((a, b) => dealerRank(a) - dealerRank(b) || a.localeCompare(b)) }
-export function getVehicleById(id) { return getVehicles().find(v => v.id === id) || null }
+export function getVehicleById(id) { return getVehicles().find(v => v.id === id || v._aka?.includes(id)) || null }
 
 export function searchVehicles({ brand = '', fuelType = '', bodyType = '', query = '', maxPrice = 0, minPrice = 0 } = {}) {
   return getVehicles().filter(v => {

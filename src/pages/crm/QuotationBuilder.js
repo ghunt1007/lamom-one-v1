@@ -28,7 +28,7 @@ import { navigate } from '../../core/router.js'
 import { quoteFinHint, quoteFinPrefill, quoteNeedsFinApp, pickFinApp, finAppLine } from '../../utils/finDocList.js'
 import { tradeInForCustomer } from '../../utils/tradeInQuote.js'
 import { rivalForCustomer, rivalLine, rivalGapText, rivalGapAmount, giftValue, giftValueLine } from '../../utils/docReader.js'
-import { getVehicles } from '../../data/vehicleDatabase.js'
+import { getVehicles, getVehicleById } from '../../data/vehicleDatabase.js'
 import { needsVariantCheck } from '../../utils/variantCheck.js'
 import { getAccessories, getSalesStaff } from '../../data/masterData.js'
 import { isCashQuote } from '../../utils/installment.js'
@@ -52,6 +52,7 @@ import { copyText } from '../../utils/copyText.js'
 import { callLink } from '../../utils/callLink.js'
 import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { priceNext, quoteUntil } from '../../utils/priceNext.js'
 import { approvedDiscountFor } from '../../utils/quoteLineCmd.js'
 import { matchCustomers, uniqueByPhone, customerFullName } from '../../utils/customerPick.js'
 import { orderNeeds, stockForModel } from '../../utils/orderNeeds.js'
@@ -568,7 +569,7 @@ export default async function QuotationBuilderPage(container) {
     // (v1.0.1989) พิมพ์ชื่อ/เบอร์ → แนะนำลูกค้าเดิม กดเลือกแล้วผูกใบเสนอกับลูกค้า (customerId + เบอร์ + รุ่นที่สนใจ)
     let custList = null
     const loadCusts = () => custList ? Promise.resolve(custList) : listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 3000).then(r => (custList = r || [])).catch(() => (custList = []))
-    const matchedVehicle = (prefill?.vehicleId && getVehicles().find(v => v.id === prefill.vehicleId)) || matchVehicle(prefill?.interestedModel)
+    const matchedVehicle = (prefill?.vehicleId && getVehicleById(prefill.vehicleId)) || matchVehicle(prefill?.interestedModel)
     if (prefill?.editLatest) { // (v1.0.2897) "แก้ใบเสนอวิภา 84 งวด" จาก LAMI → เปิดใบล่าสุดมาแก้ทันที
       const last = earlierQuote({ ...prefill, interestedModel: '' }, quotes)
       prefill = last ? reuseQuote(last, prefill) : { ...prefill, editLatest: false }
@@ -825,7 +826,7 @@ export default async function QuotationBuilderPage(container) {
             downPayment, term, rate, accessories,
             discount, tradeIn, finalPrice, monthlyPayment: monthly,
             programIds: appliedIds, financeCo: cash ? '' : appliedFinanceCo, ...(cash ? { payType: 'cash' } : {}), promoUntil: (!appliedNew && prefill?.promoUntil) || promoUntilOf(programs.filter(p => appliedIds.includes(p.id))),
-            status: 'draft', createdDate: addDays(0), validUntil: addDays(30),
+            status: 'draft', createdDate: addDays(0), validUntil: quoteUntil(vehicle, addDays(0), addDays(30)),
             salesperson: document.getElementById('qf-sales')?.value || '',
             notes: document.getElementById('qf-notes')?.value || '', variantOk: true, // คนเลือกรถเองในฟอร์ม
             companyId: myEffectiveCompanyId()
@@ -863,7 +864,8 @@ export default async function QuotationBuilderPage(container) {
       const list = stockForModel(stockRows, v)
       const chip = r => `<button type="button" class="btn btn-xs btn-secondary qf-stock-c" data-c="${escHtml(r.color)}" style="white-space:nowrap">${escHtml(r.color)}${r.free ? ` ✅ ว่าง ${r.free}` : ''}${r.coming ? ` 🚢 มา ${r.coming}` : ''}</button>`
       const moved = v && prefill?.basePrice && v.id === matchedVehicle?.id && v.price !== prefill.basePrice
-      el.innerHTML = (moved ? `<div style="color:var(--warning);margin-bottom:4px">💡 ราคารถวันนี้ ${formatCurrency(v.price)} (ใบเดิม ${formatCurrency(prefill.basePrice)}) — ใช้ราคาวันนี้</div>` : '') + (list.length
+      const nx = priceNext(v, addDays(0))
+      el.innerHTML = (nx ? `<div style="color:var(--${nx.diff > 0 ? 'warning' : 'success'});margin-bottom:4px">${nx.diff > 0 ? '⏫' : '⏬'} ราคาจะเป็น ${formatCurrency(nx.price)} ตั้งแต่ ${formatDate(nx.from)}${nx.diff > 0 ? ' ใบนี้จึงใช้ได้ถึงวันก่อนหน้า' : ''}</div>` : '') + (moved ? `<div style="color:var(--warning);margin-bottom:4px">💡 ราคารถวันนี้ ${formatCurrency(v.price)} (ใบเดิม ${formatCurrency(prefill.basePrice)}) — ใช้ราคาวันนี้</div>` : '') + (list.length
         ? `<div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center"><span style="color:var(--text-muted)">🚗 สต็อกรุ่นนี้ (หักคนจองรอแล้ว):</span>${list.map(chip).join('')}</div>`
         : `<span style="color:var(--warning)">🚗 รุ่นนี้ไม่มีรถว่างหรือกำลังมาที่ยังไม่มีคนจอง — แจ้งลูกค้าว่าต้องรอสั่งรถ</span>`)
       el.querySelectorAll('.qf-stock-c').forEach(b => b.addEventListener('click', () => { const c = document.getElementById('qf-color'); if (c) c.value = b.dataset.c === 'ไม่ระบุสี' ? '' : b.dataset.c }))

@@ -15,6 +15,7 @@ import { todayBangkok, formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { escHtml } from '../../utils/escape.js'
 import { claimBook } from '../../utils/claimBook.js'
+import { mustReceive } from '../../utils/promoRisk.js'
 import { navigate } from '../../core/router.js'
 import { copyText } from '../../utils/copyText.js'
 import { myName } from '../../utils/myName.js'
@@ -431,6 +432,7 @@ export default async function SalesProgramsPage(container) {
         <div class="input-group sp-x" data-for="bonus margin mgmtfee"><label class="input-label">นับยอดจาก</label><select class="input" id="f-countby">${Object.entries(COUNT_BY).map(([k, l]) => `<option value="${k}"${k === (v.countBy || 'delivered') ? ' selected' : ''}>${l}ในช่วงแคมเปญ</option>`).join('')}</select></div>
         ${isManager ? `<div class="input-group sp-x" data-for="brand finance margin"><label class="input-label">ค่ายหรือไฟแนนซ์คืนร้าน (บาท/คัน)</label><input class="input" type="number" id="f-claim" value="${v.claimPer || ''}" placeholder="ใส่แล้วระบบตามเงินให้รายคัน"></div>` : ''}
         <div class="input-group sp-full"><label class="input-label">เงื่อนไข</label><textarea class="input" id="f-cond" rows="3" placeholder="เช่น เฉพาะจองและออกรถภายในเดือนนี้ · สีขาว/ดำ · จำกัด 10 คัน">${escHtml(v.conditions || '')}</textarea></div>
+        <label class="sp-full sp-check sp-x" data-for="finance brand showroom team sales"><input type="checkbox" id="f-recv"${mustReceive(v) ? ' checked' : ''}> ลูกค้าต้องรับรถภายในวันสิ้นสุด (ระบบเตือนคันที่จองแล้วแต่อาจรับไม่ทัน)</label>
         <label class="sp-full sp-check"><input type="checkbox" id="f-draft"${v.status === 'draft' ? ' checked' : ''}> เก็บเป็นร่าง (ยังไม่ประกาศใช้)</label>
       </div>`,
       footer: '<button class="btn btn-secondary" id="f-cancel">ยกเลิก</button><button class="btn btn-primary" id="f-save">💾 บันทึก</button>',
@@ -465,6 +467,7 @@ export default async function SalesProgramsPage(container) {
         owner: t === 'bonus' ? q('#f-bowner').value : q('#f-owner').value,
         bonusFor: q('#f-bfor').value, targetUnits: q('#f-target').value, sponsor: q('#f-sponsor').value,
         countBy: q('#f-countby').value, claimPer: q('#f-claim')?.value ?? v.claimPer,
+        receiveBy: q('#f-recv').checked === mustReceive({ conditions: q('#f-cond').value }) ? null : q('#f-recv').checked,
       })
       const err = validateProgram(data)
       if (err) { showToast('❗ ' + err, 'error'); return }

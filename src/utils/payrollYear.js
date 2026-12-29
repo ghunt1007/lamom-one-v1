@@ -31,7 +31,7 @@ export function payrollYearSummary(records, year) {
   return { rows, total, unpaid }
 }
 
-// ปีที่ควรเปิดก่อน: ม.ค.–ก.พ. = ปีก่อน (ช่วงยื่น ภ.ง.ด.1ก / แจก 50 ทวิ ภายในสิ้น ก.พ.) · นอกนั้น = ปีนี้
+// ปีที่ควรเปิดก่อน: ม.ค.–ก.พ. = ปีก่อน (ช่วงยื่น ภ.ง.ด.1ก / แจก 50 ทวิ ภายใน 15 ก.พ.) · นอกนั้น = ปีนี้
 export function payrollYearDefault(today) {
   const y = Number(String(today).slice(0, 4)), m = Number(String(today).slice(5, 7))
   return m <= 2 ? y - 1 : y
