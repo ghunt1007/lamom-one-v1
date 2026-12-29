@@ -1,127 +1,113 @@
 /**
- * Security Settings — ความปลอดภัยระบบ
+ * ความปลอดภัยระบบ
  * Route: /settings/security
+ * (v1.0.3312) เดิมมีสวิตช์ "นโยบาย" ที่ไม่มีส่วนไหนของระบบทำตาม แล้วเอาจำนวนสวิตช์ที่เปิดมาเป็นคะแนนความปลอดภัย
+ * และปุ่ม Logout แค่ลบรายการออกจากตาราง เครื่องนั้นยังใช้งานต่อได้
+ * ตอนนี้ตรวจจากบัญชีจริง และปุ่มให้ออกทำให้เครื่องนั้นออกจากระบบทันที (accountGuard + core/auth.js)
  */
 import { timeAgo } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { isProgramOwner } from '../../core/hierarchy.js'
+import { navigate } from '../../core/router.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
+import { leftButActive } from '../../utils/leftActive.js'
+import { liveSessions, withKicked, dormantUsers, securityChecks } from '../../utils/accountGuard.js'
 
-// (v1.0.350) เดิม RECENT_ALERTS เป็นข้อความ hardcode ตายตัว 3 รายการ (มีชื่อพนักงาน/บัญชีสมมติปนอยู่ด้วย)
-// ไม่เคยตรวจข้อมูลจริงเลย และ security_sessions ไม่มีจุดไหนในระบบเขียนจริงเลยแม้แต่จุดเดียว (ทั้งที่หน้านี้
-// อ่าน/ลบได้) ทำให้แสดง Sessions ว่างตลอด — แก้ให้ auth.js เขียน session จริงตอน login ทุกครั้ง (ดู
-// registerSecuritySession() ใน core/auth.js) และแจ้งเตือนจริงผ่าน security_alerts ถ้า login จาก IP ที่ไม่
-// อยู่ใน ip_whitelist (เตือนเท่านั้น ไม่บล็อกจริง — Firestore Rules มองไม่เห็น IP ผู้เรียกได้เลย)
 export default async function SecuritySettingsPage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
   const amOwner = isProgramOwner()
+  const mine = localStorage.getItem('lamom_session_id')
+  let users = [], sessions = [], checks = [], alerts = [], whitelist = [], readFail = false
 
-  let policies = []
-  let sessions = []
-  let alerts = []
-  let whitelist = []
-  let loading = true
-  const mySessionId = localStorage.getItem('lamom_session_id')
-
-  // security_sessions และ security_alerts อ่านได้เฉพาะเจ้าของโปรแกรมเท่านั้น (ดู firestore.rules) — เดิม
-  // bundle รวมกับ security_policies/ip_whitelist ใน Promise.all เดียว ทำให้ permission-denied จุดเดียว
-  // (sessions) ทำให้ catch ทั้งก้อนเงียบๆ policies/whitelist ที่ isStaff() ควรเห็นได้ก็หายไปด้วย — แยกเป็น
-  // 2 ก้อนอิสระ ไม่ยิง sessions/alerts เลยถ้าไม่ใช่เจ้าของโปรแกรม (กันขึ้น permission-denied ที่ console โดยรู้อยู่แล้วว่าไม่มีสิทธิ์)
   async function loadData() {
-    loading = true
-    try {
-      const [p, w] = await Promise.all([
-        listDocs('security_policies', [], 'id', 'asc', 50),
-        listDocs('ip_whitelist', [], 'createdAt', 'desc', 200).catch(() => []),
-      ])
-      policies = p; whitelist = w.filter(x => !x.deleted)
-    } catch (e) { policies = []; whitelist = [] }
+    const safe = p => p.catch(() => null)
+    // ประวัติเข้าระบบกับเหตุการณ์ อ่านได้เฉพาะเจ้าของโปรแกรม (firestore.rules)
+    const [w, u, st, s, a] = await Promise.all([
+      safe(listLive('ip_whitelist', [], 'createdAt', 'desc', 200)),
+      safe(listLive('users', [], 'createdAt', 'desc', 500)),
+      safe(listLive('staff', [], 'createdAt', 'desc', 500)),
+      amOwner ? safe(listDocs('security_sessions', [], 'lastActive', 'desc', 1000)) : [],
+      amOwner ? safe(listLive('security_alerts', [], 'createdAt', 'desc', 50)) : [],
+    ])
+    if (container.__routerGen !== myGen) return
+    whitelist = w || []; users = u || []; alerts = a || []
+    readFail = !u || !st || !s
+    sessions = liveSessions(s || [])
+    checks = u ? securityChecks({ users, left: st ? leftButActive(st, users) : null, dormant: amOwner && s?.length ? dormantUsers(users, s) : null }) : []
+    renderPage()
+  }
 
-    if (amOwner) {
+  async function kick(list) {
+    const by = new Map()
+    for (const s of list) by.set(s.uid, [...(by.get(s.uid) || []), ...s.ids])
+    let ok = 0, fail = 0
+    for (const [uid, ids] of by) {
+      const u = users.find(x => (x.uid || x.id) === uid)
       try {
-        const [s, a] = await Promise.all([
-          listDocs('security_sessions', [], 'lastActive', 'desc', 200),
-          listDocs('security_alerts', [], 'createdAt', 'desc', 50).catch(() => []),
-        ])
-        sessions = s; alerts = a
-      } catch (e) { sessions = []; alerts = [] }
-    } else {
-      sessions = []; alerts = []
+        if (u) await updateDocData('users', u.id, { kickedSessions: withKicked(u, ids) })
+        await Promise.all(ids.map(id => softDelete('security_sessions', id)))
+        ok++
+      } catch { fail++ }
     }
-    loading = false
-    if (container.__routerGen === myGen) renderPage()
+    showToast(fail ? `ให้ออกแล้ว ${ok} คน · ไม่สำเร็จ ${fail} คน (สิทธิ์ไม่พอ)` : '🚪 ให้ออกจากระบบแล้ว', fail ? 'warning' : 'success')
+    await loadData()
   }
 
   function renderPage() {
-    if (loading) {
-      container.innerHTML = `<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>`
-      return
-    }
-    const enabledCount = policies.filter(p => p.enabled).length
-    const criticalOff = policies.filter(p => p.critical && !p.enabled).length
-    const score = policies.length ? Math.round(enabledCount / policies.length * 100) : 0
-    const staleSessions = sessions.filter(s => new Date(s.lastActive) < new Date(Date.now() - 24*3600000))
-
+    const todo = checks.filter(c => c.bad).length
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🔐 Security Settings</div>
-            <div class="page-subtitle">ความปลอดภัยระบบ — นโยบาย / Sessions / การแจ้งเตือน</div>
+            <div class="page-title">🔐 ความปลอดภัย</div>
+            <div class="page-subtitle">ตรวจจากบัญชีและการเข้าระบบจริง</div>
           </div>
         </div>
         </section>
 
         <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
-          ${kpi('🛡 คะแนนความปลอดภัย', score + '%', score >= 80 ? 'success' : 'warning')}
-          ${kpi('⚠️ นโยบายสำคัญที่ปิดอยู่', criticalOff, criticalOff > 0 ? 'danger' : 'success')}
-          ${kpi('💻 กำลังใช้งาน', amOwner ? sessions.length : '—', staleSessions.length > 0 ? 'warning' : 'primary')}
+          ${kpi('ต้องจัดการ', checks.length ? todo + ' เรื่อง' : '—', todo ? 'danger' : 'success')}
+          ${kpi('บัญชีที่เข้าได้', users.length ? users.filter(u => u.active !== false && u.role !== 'pending').length : '—', 'primary')}
+          ${kpi('เครื่องที่เข้าอยู่', amOwner ? sessions.length : '—', 'primary')}
         </div>
+        ${readFail ? '<div class="card" style="padding:10px 14px;margin-bottom:12px;border:1px solid var(--warning);font-size:.8rem">⚠️ อ่านข้อมูลบางส่วนไม่ได้ ผลตรวจจึงอาจไม่ครบ ลองเปิดหน้านี้ใหม่</div>' : ''}
 
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
-          <!-- Policies -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-bottom:14px">
           <div class="card" style="padding:14px">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">🛡 นโยบายความปลอดภัย</div>
-            ${policies.map(p => `
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border)">
-                <span style="font-size:0.76rem">${p.critical?'⭐ ':''}${p.name}</span>
-                ${amOwner
-                  ? `<button class="btn btn-xs ${p.enabled?'btn-success':'btn-secondary'} pol-btn" data-id="${p.id}">${p.enabled?'✅ เปิด':'⏸ ปิด'}</button>`
-                  : `<span class="badge badge-${p.enabled?'success':'secondary'}" style="font-size:0.65rem">${p.enabled?'✅ เปิด':'⏸ ปิด'}</span>`}
-              </div>
-            `).join('')}
-            <p style="font-size:0.65rem;color:var(--text-muted);margin-top:8px">⭐ = นโยบายสำคัญ แนะนำเปิดเสมอ${!amOwner ? ' · 🔒 เปิด/ปิดได้เฉพาะเจ้าของโปรแกรม' : ''}</p>
+            <div style="font-size:0.85rem;font-weight:700;margin-bottom:6px">🛡 ผลตรวจบัญชี</div>
+            ${checks.map(c => `<div style="display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)">
+              <span>${c.bad ? '⚠️' : '✅'}</span>
+              <div style="flex:1;min-width:0"><div style="font-size:.82rem;font-weight:600">${escHtml(c.title)}</div>${c.detail ? `<div style="font-size:.74rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml(c.detail)}</div>` : ''}</div>
+              ${c.bad ? `<button class="btn btn-xs btn-secondary sec-go" data-go="${c.go}">จัดการ</button>` : ''}
+            </div>`).join('') || '<p style="font-size:.78rem;color:var(--text-muted)">ดูผลตรวจได้เฉพาะผู้จัดการขึ้นไป</p>'}
           </div>
 
-          <!-- Sessions -->
           <div class="card" style="padding:14px">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-              <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted)">💻 Sessions ที่ login อยู่</div>
-              ${amOwner && sessions.length > 1 ? '<button class="btn btn-xs btn-danger" id="logout-all-btn">🚪 Logout ทั้งหมด</button>' : ''}
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+              <div style="font-size:0.85rem;font-weight:700">💻 เครื่องที่เข้าระบบอยู่</div>
+              ${sessions.some(s => !s.ids.includes(mine)) ? '<button class="btn btn-xs btn-danger" id="logout-all-btn">ให้ออกทุกเครื่อง</button>' : ''}
             </div>
-            ${!amOwner ? `<p style="font-size:0.76rem;color:var(--text-muted)">🔒 ดู Session ที่กำลังใช้งานได้เฉพาะเจ้าของโปรแกรมเท่านั้น</p>` : sessions.length ? sessions.map(s => {
-              const current = s.id === mySessionId
-              const stale = s.lastActive && new Date(s.lastActive) < new Date(Date.now() - 24*3600000)
-              return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
-                <div>
-                  <div style="font-size:0.78rem;font-weight:600">${escHtml(s.user)} ${current?'<span class="badge badge-success" style="font-size:0.55rem">เครื่องนี้</span>':''}</div>
-                  <div style="font-size:0.66rem;color:var(--${stale?'warning':'text-muted'})">${escHtml(s.device)} · ${escHtml(s.ip)} · ${timeAgo(s.lastActive)}${stale?' ⚠️ ค้างนาน':''}</div>
+            ${!amOwner ? '<p style="font-size:0.76rem;color:var(--text-muted)">🔒 ดูได้เฉพาะเจ้าของโปรแกรม</p>' : sessions.slice(0, 40).map((s, i) => {
+              const cur = s.ids.includes(mine)
+              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)">
+                <div style="min-width:0">
+                  <div style="font-size:0.8rem;font-weight:600">${escHtml(s.user || '-')} ${cur ? '<span class="badge badge-success" style="font-size:0.62rem">เครื่องนี้</span>' : ''}</div>
+                  <div style="font-size:0.72rem;color:var(--text-muted);overflow-wrap:anywhere">${escHtml(s.device || '-')} · ${escHtml(s.ip || '-')} · เข้าเมื่อ ${timeAgo(s.lastActive)}</div>
                 </div>
-                ${!current ? `<button class="btn btn-xs btn-secondary kick-btn" data-id="${s.id}">🚪</button>` : ''}
-              </div>`
-            }).join('') : `<p style="font-size:0.76rem;color:var(--text-muted)">ยังไม่มี session ที่บันทึกไว้</p>`}
+                ${cur ? '' : `<button class="btn btn-xs btn-secondary kick-btn" data-i="${i}">ให้ออก</button>`}
+              </div>` }).join('') || '<p style="font-size:0.76rem;color:var(--text-muted)">ยังไม่มีประวัติเข้าระบบ</p>'}
+            ${sessions.length > 40 ? `<p style="font-size:.72rem;color:var(--text-muted);margin-top:8px">แสดง 40 เครื่องล่าสุด จาก ${sessions.length}</p>` : ''}
           </div>
         </div>
 
         <!-- IP Whitelist (v1.0.533 — บล็อกจริงได้แล้วที่ระดับ edge ถ้าเปิดใช้งาน) -->
         <div class="card" style="padding:14px;margin-bottom:14px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted)">🌐 IP Whitelist</div>
+            <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted)">🌐 อินเทอร์เน็ตที่ร้านรู้จัก (IP)</div>
             ${amOwner ? `<button class="btn btn-xs btn-primary" id="add-ip-btn">+ เพิ่ม IP</button>` : ''}
           </div>
           <p style="font-size:0.68rem;color:var(--text-muted);margin-bottom:8px">รายการนี้ยังคงใช้แจ้งเตือน (security_alerts) ที่นี่เสมอเมื่อ login จาก IP นอกรายการ${!amOwner ? ' · 🔒 เพิ่ม/ลบ IP ได้เฉพาะเจ้าของโปรแกรม' : ''}</p>
@@ -151,40 +137,15 @@ export default async function SecuritySettingsPage(container) {
         </div>
       </div>
     `
-
-    container.querySelectorAll('.pol-btn').forEach(b => b.addEventListener('click', () => {
-      const p = policies.find(x => x.id === b.dataset.id)
-      if (!p) return
-      if (p.enabled && p.critical) {
-        openModal({
-          title: '⚠️ ปิดนโยบายสำคัญ?',
-          size: 'sm',
-          body: `<p style="font-size:0.82rem">"${p.name}" เป็นนโยบายสำคัญ — การปิดจะลดความปลอดภัยของระบบ</p>`,
-          confirmText: '⚠️ ยืนยันปิด',
-          async onConfirm() {
-            try {
-              await updateDocData('security_policies', p.id, { enabled: false })
-              showToast('⚠️ ปิดนโยบายแล้ว — บันทึก log', 'warning')
-              await loadData()
-            } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
-          }
-        })
-      } else {
-        const enabled = !p.enabled
-        updateDocData('security_policies', p.id, { enabled })
-          .then(() => { showToast(enabled ? '✅ เปิดนโยบายแล้ว' : '⏸ ปิดนโยบายแล้ว', 'primary'); return loadData() })
-          .catch(() => showToast('บันทึกไม่สำเร็จ', 'error'))
-      }
-    }))
+    container.querySelectorAll('.sec-go').forEach(b => b.addEventListener('click', () => navigate(b.dataset.go)))
     container.querySelectorAll('.kick-btn').forEach(b => b.addEventListener('click', async () => {
-      const ok = await confirmDialog({ title: 'บังคับ Logout', message: 'ต้องการบังคับ Logout session นี้หรือไม่?', confirmText: 'Logout', danger: true })
-      if (!ok) return
-      try {
-        await softDelete('security_sessions', b.dataset.id)
-        showToast('🚪 Logout session แล้ว', 'warning')
-        await loadData()
-      } catch (e) { showToast('ไม่สำเร็จ', 'error') }
+      const s = sessions[+b.dataset.i]
+      if (await confirmDialog({ title: 'ให้เครื่องนี้ออกจากระบบ', message: `${s.user || ''} · ${s.device || ''} จะออกจากระบบทันทีถ้าเปิดแอปอยู่ หรือตอนเปิดครั้งถัดไป และเข้าใหม่ได้ด้วยรหัสผ่าน ถ้าไม่ให้เข้าอีกให้ระงับบัญชีที่หน้าผู้ใช้`, confirmText: 'ให้ออก', danger: true })) await kick([s])
     }))
+    document.getElementById('logout-all-btn')?.addEventListener('click', async () => {
+      const list = sessions.filter(s => !s.ids.includes(mine))
+      if (await confirmDialog({ title: 'ให้ออกทุกเครื่อง', message: `${list.length} เครื่องจะออกจากระบบ ยกเว้นเครื่องนี้ ทุกคนเข้าใหม่ได้ด้วยรหัสผ่าน`, confirmText: 'ให้ออกทั้งหมด', danger: true })) await kick(list)
+    })
     document.getElementById('add-ip-btn')?.addEventListener('click', () => {
       openModal({
         title: '+ เพิ่ม IP เข้า Whitelist',
@@ -214,18 +175,8 @@ export default async function SecuritySettingsPage(container) {
         await loadData()
       } catch (e) { showToast('ไม่สำเร็จ: ' + e.message, 'error') }
     }))
-    document.getElementById('logout-all-btn')?.addEventListener('click', async () => {
-      const targets = sessions.filter(s => s.id !== mySessionId)
-      const ok = await confirmDialog({ title: 'Logout ทุก Session', message: `ต้องการบังคับ Logout ทุก session ที่ใช้งานอยู่ (${targets.length} session) ยกเว้นเครื่องนี้หรือไม่? การกระทำนี้มีผลกับทุกอุปกรณ์ที่ล็อกอินอยู่`, confirmText: 'Logout ทั้งหมด', danger: true })
-      if (!ok) return
-      try {
-        await Promise.all(targets.map(s => softDelete('security_sessions', s.id)))
-        showToast('🚪 Logout ทุก session แล้ว (ยกเว้นเครื่องนี้)', 'warning')
-        await loadData()
-      } catch (e) { showToast('ไม่สำเร็จ', 'error') }
-    })
   }
 
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
   await loadData()
 }
-

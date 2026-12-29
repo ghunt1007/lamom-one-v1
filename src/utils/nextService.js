@@ -32,16 +32,18 @@ export function mileageRate(job, history = []) {
   return rate > 500 ? null : rate
 }
 
-export function nextServiceReminder(job, today, existing = [], history = []) {
+export function nextServiceReminder(job, today, existing = [], history = [], plan = null) {
   if (!job || job.type !== 'service' || !plateKey(job.plate) || job.nextReminderId) return null
   const key = plateKey(job.plate)
   const open = (existing || []).some(r => r && !r.deleted && plateKey(r.plate) === key && !r.booked && String(r.dueDate || '') >= today)
   if (open) return null
   const km = Number(job.mileage) || 0
-  const nextKm = km > 0 ? Math.ceil((km + 1) / NEXT_SERVICE_KM) * NEXT_SERVICE_KM : 0
+  // plan = ระยะถัดไปจากตารางเช็กระยะของรุ่นนี้ · ไม่มีตาราง = รอบกลาง
+  const months = plan?.months || NEXT_SERVICE_MONTHS
+  const nextKm = plan?.km ? plan.km : km > 0 ? Math.ceil((km + 1) / NEXT_SERVICE_KM) * NEXT_SERVICE_KM : 0
   // ถึงไมล์ถัดไปก่อนครบ 6 เดือน (ตามอัตราใช้รถจริง) → เตือนเร็วขึ้น แต่ไม่เร็วกว่า 1 เดือน
   const rate = nextKm ? mileageRate(job, history) : null
-  let dueDate = addMonthsYmd(today, NEXT_SERVICE_MONTHS)
+  let dueDate = addMonthsYmd(today, months)
   if (rate) {
     const daysToKm = Math.ceil((nextKm - km) / rate)
     const t = Date.parse(today) + Math.max(30, daysToKm) * 86400000
@@ -54,7 +56,7 @@ export function nextServiceReminder(job, today, existing = [], history = []) {
     plate: String(job.plate).trim(),
     model: [job.brand, job.model].filter(Boolean).join(' ').trim(),
     type: 'mileage',
-    detail: `เช็คระยะครั้งถัดไป${nextKm ? ` · ราว ${nextKm.toLocaleString('en-US')} km หรือครบ ${NEXT_SERVICE_MONTHS} เดือน แล้วแต่อย่างไหนถึงก่อน` : ` · ครบ ${NEXT_SERVICE_MONTHS} เดือน`}${rate ? ` · คันนี้ใช้รถเฉลี่ยราว ${Math.round(rate)} km/วัน` : ''}`,
+    detail: `เช็คระยะครั้งถัดไป${nextKm ? ` · ราว ${nextKm.toLocaleString('en-US')} km หรือครบ ${months} เดือน แล้วแต่อย่างไหนถึงก่อน` : ` · ครบ ${months} เดือน`}${rate ? ` · คันนี้ใช้รถเฉลี่ยราว ${Math.round(rate)} km/วัน` : ''}`,
     dueDate,
     contacted: false, booked: false, contactCount: 0,
     ...(job.customerId ? { customerId: job.customerId } : {}),

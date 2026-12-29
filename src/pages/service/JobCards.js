@@ -6,6 +6,7 @@ import { getVisibilityScope, scopeIncludesRecord, normName } from '../../core/hi
 import { formatDate, formatCurrency, timeAgo, todayBangkok, dmy } from '../../utils/format.js'
 import { statusStamp, jobTurnaround, slowJobs, daysText } from '../../utils/jobTurnaround.js'
 import { openLoanOfJob } from '../../utils/loanerFlow.js'
+import { stepsFor, dueStep, nextStep, stepLabel, fillFrom } from '../../utils/servicePlan.js'
 import { nextServiceReminder } from '../../utils/nextService.js'
 import { normJobStatus } from '../../utils/jobStatus.js'
 import { DEFAULT_BAYS, bayNames } from '../../utils/bayBoard.js'
@@ -16,7 +17,7 @@ import { escHtml } from '../../utils/escape.js'
 import { carOf } from '../../utils/carLabel.js'
 import { callLink } from '../../utils/callLink.js'
 import { nextDocNo } from '../../utils/nextDocNo.js'
-import { jobParts, jobTotal, partsSum, stockMoves, overdrawn } from '../../utils/partsFlow.js'
+import { jobParts, matchPart, jobTotal, partsSum, stockMoves, overdrawn } from '../../utils/partsFlow.js'
 import { mountJobParts } from '../../utils/jobPartsEditor.js'
 import { printJobCard } from '../../utils/jobCardDoc.js'
 import { jobReadyText } from '../../../workers/jobReadyLine.js'
@@ -227,13 +228,17 @@ export default async function JobCardsPage(container) {
       </tr>`
   }
 
+  let stepRows = null
+  const loadSteps = async () => { stepRows ||= await listDocs('maintenance_schedules', [], 'intervalKm', 'asc', 1000).then(r => r.filter(s => !s.deleted)).catch(() => null); return stepRows || [] }
+
   // (v1.0.1271) ส่งคืนรถงานเข้าศูนย์บริการ → ตั้งเตือนเช็คระยะครั้งถัดไป (6 เดือน) ให้เอง · ไม่ซ้ำถ้าคันนี้มีเตือนที่ยังไม่ถึงกำหนดอยู่แล้ว
   async function setNextServiceReminder(j) {
     try {
       const today = todayBangkok()
       if (!nextServiceReminder(j, today)) return
       const existing = await listDocs('service_reminders', [['plate', '==', String(j.plate).trim()]], 'dueDate', 'desc', 20).catch(() => [])
-      const doc = nextServiceReminder(j, today, existing, jobs)
+      const steps = stepsFor(await loadSteps(), j, true)
+      const doc = nextServiceReminder(j, today, existing, jobs, nextStep(steps, j.mileage))
       if (!doc) return
       const id = await createDoc('service_reminders', doc)
       if (id) { j.nextReminderId = id; await updateDocData('job_cards', j.id, { nextReminderId: id }).catch(() => {}) }
@@ -388,6 +393,7 @@ export default async function JobCardsPage(container) {
             <div class="input-group"><label class="input-label">ค่าแรง (บาท)</label><input class="input" type="number" id="jf-labor" value="${__escA(existing?.labor||prefill?.labor||0)}"></div>
           </div>
           <div class="input-group"><label class="input-label">รายละเอียดงาน *</label><textarea class="input" id="jf-desc" rows="3">${escHtml(existing?.desc||prefill?.desc||'')}</textarea><span class="input-error" id="jf-desc-e"></span></div>
+          <div id="jf-plan"></div>
           <div class="input-group" id="jf-parts"></div>
           <div class="input-group"><label class="input-label">สถานะ</label>
             <select class="input" id="jf-status">
@@ -407,6 +413,29 @@ export default async function JobCardsPage(container) {
       stock = rows.filter(p => !p.deleted)
       if (stock.length && el.isConnected) partsEd = mountJobParts(el.querySelector('#jf-parts'), { stock, initial: partsEd.value(), before: existing?.parts || [], labor: () => Number(laborEl.value) || 0 })
     }).catch(() => {})
+    // (v1.0.3312) งานเช็กระยะ: เติมอะไหล่ ค่าแรง และรายการตรวจจากตารางของรุ่นนี้ ไม่ต้องพิมพ์เอง
+    const planBox = el.querySelector('#jf-plan'), val = id => el.querySelector(id).value.trim()
+    let picked = '', filled = ''
+    const drawPlan = async () => {
+      const steps = val('#jf-type') === 'service' && val('#jf-model') ? stepsFor(await loadSteps(), { brand: val('#jf-brand'), model: val('#jf-model') }) : []
+      if (!el.isConnected) return
+      const cur = steps.find(s => s.id === picked) || dueStep(steps, Number(val('#jf-mileage'))) || steps[0]
+      const html = !steps.length ? '' : `<label class="input-label" for="jf-step">เช็กระยะเท่าไหร่ <span style="font-weight:400;color:var(--text-muted)">(ตาราง ${escHtml(carOf(cur))})</span></label><div style="display:flex;gap:8px;flex-wrap:wrap"><select class="input" id="jf-step" style="flex:1 1 180px;min-width:0">${steps.map(s => `<option value="${escHtml(s.id)}" ${s === cur ? 'selected' : ''}>${escHtml(stepLabel(s))}</option>`).join('')}</select><button type="button" class="btn btn-secondary" id="jf-fill" ${filled === cur.id ? 'disabled' : ''}>${filled === cur.id ? '✅ เติมแล้ว' : '✨ เติมรายการให้'}</button></div>`
+      if (html === drawPlan.last) return // ไม่เปลี่ยน = ไม่วาดใหม่ (ไม่งั้นปุ่มหายระหว่างที่กำลังกด)
+      drawPlan.last = html; planBox.innerHTML = html
+      planBox.querySelector('#jf-step')?.addEventListener('change', e => { picked = e.target.value; drawPlan() })
+      planBox.querySelector('#jf-fill')?.addEventListener('click', async () => {
+        await stockReady
+        const f = fillFrom(cur, name => matchPart({ name }, stock)), have = partsEd.value(), desc = el.querySelector('#jf-desc')
+        partsEd = mountJobParts(el.querySelector('#jf-parts'), { stock, initial: [...have, ...f.parts.filter(p => !have.some(h => p.partId ? h.partId === p.partId : h.name === p.name))], before: existing?.parts || [], labor: () => Number(laborEl.value) || 0 })
+        if (!(Number(laborEl.value) > 0) && f.labor) laborEl.value = f.labor
+        if (!desc.value.includes(f.desc)) desc.value = [desc.value.trim(), f.desc].filter(Boolean).join('\n')
+        partsEd.refresh(); filled = cur.id; drawPlan()
+        showToast('เติมรายการแล้ว ตรวจอีกครั้งก่อนบันทึก', 'success')
+      })
+    }
+    ;['#jf-type', '#jf-model', '#jf-brand', '#jf-mileage'].forEach(id => el.querySelector(id).addEventListener('change', drawPlan))
+    drawPlan()
     el.querySelector('#jfs').addEventListener('click', async () => {
       const cust = el.querySelector('#jf-cust').value.trim()
       const desc = el.querySelector('#jf-desc').value.trim()

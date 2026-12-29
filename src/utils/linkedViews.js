@@ -66,7 +66,6 @@ export const LINKED_VIEWS = [
   [{ path: '/settings/users-manage', label: '👥 ผู้ใช้' }, { path: '/settings/security', label: '🔒 ความปลอดภัย' }],
   [{ path: '/settings/backup', label: '💾 สำรอง/กู้คืน' }, { path: '/settings/data-retention', label: '🗃 ระยะเก็บข้อมูล' }, { path: '/settings/company-data-cleanup', label: '🧹 เติมข้อมูลย้อนหลัง' }],
   [{ path: '/settings/health', label: '🩺 สถานะระบบ' }, { path: '/settings/errors', label: '⚠️ ข้อผิดพลาด' }, { path: '/settings/audit', label: '📜 ประวัติการใช้งาน' }],
-  [{ path: '/integrations', label: '🔗 เชื่อมต่อ' }, { path: '/integrations/settings', label: '⚙️ ตั้งค่า' }],
   [{ path: '/migration', label: '📥 ย้ายข้อมูล' }, { path: '/migration/mapping', label: '🔀 จับคู่ข้อมูล' }, { path: '/migration/export', label: '📤 ส่งออก' }],
   // (2026-11-02) การตลาด 18→6 · คุณภาพ 10→5 · อบรม 9→3 · B2B 9→4 · สื่อสาร 8→4 · ประกัน 6→2 · เกม 6→2 · เอกสาร 6→3
   [{ path: '/marketing/campaigns', label: '📣 แคมเปญ' }, { path: '/marketing/monthly-goals', label: '🎯 เป้ารายเดือน' }, { path: '/marketing/promotions', label: '🏷 โปรโมชั่น' }, { path: '/marketing/lead-sources', label: '💹 ที่มาและความคุ้มค่า' }, { path: '/marketing/landing-pages', label: '🌐 หน้าเว็บแคมเปญ' }, { path: '/marketing/utm-tracker', label: '🔗 ติดตามลิงก์' }],

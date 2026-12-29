@@ -203,6 +203,7 @@ export const PAGE_COLLECTIONS = {
  "/service/jobs": [
   "job_cards",
   "loaner_loans",
+  "maintenance_schedules",
   "parts",
   "repair_estimates",
   "service_bays",
@@ -360,6 +361,7 @@ export const PAGE_COLLECTIONS = {
   "job_cards",
   "parts",
   "staff",
+  "v8_field_mappings",
   "vehicles"
  ],
  "/quality": [
@@ -728,9 +730,6 @@ export const PAGE_COLLECTIONS = {
  ],
  "/comms/broadcast": [
   "broadcasts"
- ],
- "/integrations/settings": [
-  "system_integrations"
  ],
  "/hr/orgchart": [
   "org_companies",
@@ -1353,7 +1352,8 @@ export const PAGE_COLLECTIONS = {
  "/settings/security": [
   "ip_whitelist",
   "security_alerts",
-  "security_policies"
+  "staff",
+  "users"
  ],
  "/settings/data-retention": [
   "data_retention_policies"

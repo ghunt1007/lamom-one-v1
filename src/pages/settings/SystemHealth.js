@@ -28,7 +28,6 @@ export default async function SystemHealthPage(container) {
     } catch (e) { firestoreOk = false }
     // (v1.0.1679) เอกสารใน system_integrations ที่ไม่ใช่การเชื่อมต่อ (สวิตช์/บันทึกภายใน ไม่มีชื่อ) ไม่ต้องขึ้นเป็นการ์ด Integration
     const lineUnknown = parseLineUnknown(integrations.find(i => i.id === 'line_unknown_questions'))
-    integrations = integrations.filter(i => i && i.name)
     const firestoreLatency = Math.round(performance.now() - t0)
     try { errors = await listDocs('error_log', [], 'createdAt', 'desc', 10) } catch (e) {}
     try { auditToday = await listDocs('audit_log', [], 'ts', 'desc', 500) } catch (e) {}
@@ -70,23 +69,17 @@ export default async function SystemHealthPage(container) {
       ready = readinessItems({ status, auto, lastBackupMs, sheet, reports, company, financeBanks, bookings, shop })
     }
 
-    return { firestoreOk, firestoreLatency, integrations, errors, todayAudit, activeUsersToday, errorsToday, ready, lineUnknown }
+    return { firestoreOk, firestoreLatency, errors, todayAudit, activeUsersToday, errorsToday, ready, lineUnknown }
   }
 
   async function renderPage() {
     container.innerHTML = `<div class="page-content"><div class="spinner"></div></div>`
     const data = await loadData()
-    const { firestoreOk, firestoreLatency, integrations, errors, todayAudit, activeUsersToday, errorsToday, ready, lineUnknown } = data
+    const { firestoreOk, firestoreLatency, errors, todayAudit, activeUsersToday, errorsToday, ready, lineUnknown } = data
 
-    const connected = integrations.filter(i => i.status === 'connected').length
-    const errored = integrations.filter(i => i.status === 'error')
-    const disconnected = integrations.filter(i => i.status === 'disconnected')
-    const allOk = firestoreOk && errored.length === 0
-    const degradedNote = !firestoreOk
-      ? 'เชื่อมต่อ Firestore ไม่สำเร็จ'
-      : errored.length
-        ? errored.map(i => i.name).join(', ') + ' — สถานะ Error'
-        : ''
+    const bad = (ready || []).filter(i => i.state === 'todo').length
+    const allOk = firestoreOk && !errorsToday
+    const degradedNote = !firestoreOk ? 'เชื่อมต่อฐานข้อมูลไม่สำเร็จ' : `มีข้อผิดพลาดวันนี้ ${errorsToday} ครั้ง ดูรายการด้านล่าง`
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -94,7 +87,7 @@ export default async function SystemHealthPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">💟 System Health</div>
-            <div class="page-subtitle">สถานะระบบจากข้อมูลจริง — Firestore / Integrations / Error Log / กิจกรรมวันนี้</div>
+            <div class="page-subtitle">ฐานข้อมูล การเชื่อมต่อ ข้อผิดพลาด และการใช้งานวันนี้</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="refresh-btn">🔄 รีเฟรช</button>
@@ -107,7 +100,7 @@ export default async function SystemHealthPage(container) {
           <span style="font-size:1.5rem">${allOk ? '✅' : '⚠️'}</span>
           <div>
             <div style="font-weight:700;font-size:0.9rem">${allOk ? 'ระบบทำงานปกติ' : 'พบสิ่งที่ควรตรวจสอบ'}</div>
-            <div style="font-size:0.72rem;color:var(--text-muted)">${allOk ? `Firestore ตอบสนอง ${firestoreLatency}ms · Integration เชื่อมต่ออยู่ ${connected}/${integrations.length}` : degradedNote}</div>
+            <div style="font-size:0.72rem;color:var(--text-muted)">${allOk ? `ฐานข้อมูลตอบสนอง ${firestoreLatency}ms · ไม่มีข้อผิดพลาดวันนี้${bad ? ` · ยังต้องตั้งค่า ${bad} เรื่อง` : ''}` : degradedNote}</div>
           </div>
         </div>
 
@@ -123,19 +116,6 @@ export default async function SystemHealthPage(container) {
             </div>
             <div style="font-size:0.7rem;color:var(--text-muted)">⚡ ${firestoreLatency}ms ${firestoreLatency > 800 ? '⚠️ ช้ากว่าปกติ' : ''} · วัดตอนโหลดหน้านี้</div>
           </div>
-          ${integrations.map(s => {
-            const color = s.status === 'connected' ? 'success' : s.status === 'error' ? 'danger' : 'secondary'
-            return `<div class="card" style="padding:12px 14px;--tone:var(--${color})">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-                <div style="font-weight:700;font-size:0.8rem">${s.icon || '🔌'} ${escHtml(s.name)}</div>
-                <span style="width:10px;height:10px;border-radius:50%;background:var(--${color});display:inline-block"></span>
-              </div>
-              <div style="font-size:0.7rem;color:var(--text-muted)">
-                ${s.status === 'connected' ? '✅ เชื่อมต่ออยู่' : s.status === 'error' ? '⚠️ มีปัญหา' : '⭕ ไม่ได้เชื่อมต่อ'} ${s.lastSync ? '· Sync ล่าสุด ' + timeAgo(s.lastSync) : ''}
-              </div>
-            </div>`
-          }).join('')}
-          ${!integrations.length ? `<div class="card" style="padding:12px 14px;grid-column:1/-1;text-align:center;color:var(--text-muted);font-size:0.8rem">ยังไม่มี Integration ตั้งค่าไว้ — ดูที่ /integrations/settings</div>` : ''}
         </div>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px">
