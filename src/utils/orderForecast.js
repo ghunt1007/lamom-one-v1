@@ -7,8 +7,12 @@ import { isCancelled } from './bookingStatus.js'
 import { toDateStr } from './format.js'
 
 export const FORECAST_LEAD_DAYS = [30, 45, 60, 90]
-export const HOT_CLOSE = 0.3   // ลีดร้อน 10 คน ≈ ปิดได้ 3 คัน (ประมาณการแบบระวัง)
-export const WARM_CLOSE = 0.1
+// (v1.0.3325) อัตราปิดของลีดร้อน/อุ่นจากลูกค้าจริงของร้าน (เข้ามา 30–365 วันก่อน อย่างน้อย 20 ราย) · ยังไม่พอ = null ไม่เดา (เดิมสมมติ 30% / 10%)
+export function leadCloseRate(customers, temp, today) {
+  const t = dayNum(today)
+  const l = alive(customers).filter(c => { if (c.temperature !== temp) return false; const d = toDateStr(c.createdAt), ago = d ? t - dayNum(d) : -1; return ago >= 30 && ago <= 365 })
+  return l.length >= 20 ? l.filter(c => c.bookingId || ['booking', 'booked', 'delivered', 'customer'].includes(c.stage)).length / l.length : null
+}
 const NO_COLOR = 'ไม่ระบุสี'
 export const OVERSTOCK_DAYS = 120
 const norm = s => String(s || '').toLowerCase().replace(/[\s\-_.()]+/g, '')
@@ -21,7 +25,7 @@ const r1 = n => Math.round(n * 10) / 10
  * models[i] = { mk, car, sold, perMonth, expected, hot, warm, leads, wait, have, spare, coverDays, suggest, unassigned, colors:[…] }
  * colors[j] = { color, sold, share, wait, have, short, expected, leads, suggest, waitNames }
  */
-export function orderForecast({ bookings = [], vehicles = [], orders = [], customers = [], today, leadDays = 45, lookbackDays = 90, hotClose = HOT_CLOSE, warmClose = WARM_CLOSE } = {}) {
+export function orderForecast({ bookings = [], vehicles = [], orders = [], customers = [], today, leadDays = 45, lookbackDays = 90, hotClose = leadCloseRate(customers, 'hot', today), warmClose = leadCloseRate(customers, 'warm', today) } = {}) {
   const t = dayNum(today)
   const models = new Map()
   const model = (rec, car) => {
@@ -77,7 +81,9 @@ export function orderForecast({ bookings = [], vehicles = [], orders = [], custo
   for (const m of models.values()) {
     const perDay = m.sold / lookbackDays
     const expected = perDay * leadDays
-    const leads = m.hot * hotClose + m.warm * warmClose
+    const leads = m.hot * (hotClose || 0) + m.warm * (warmClose || 0)
+    // ยอดจองที่ผ่านมาก็มาจากลีดเหมือนกัน → ใช้ตัวที่มากกว่า ไม่บวกซ้อน (เดิมบวกกัน แนะนำสั่งรถเกิน)
+    const more = Math.max(0, leads - expected)
     const cols = [...m.colors.values()]
     const soldCols = cols.reduce((a, c) => a + c.sold, 0)
     const wait = cols.reduce((a, c) => a + c.wait, 0)
@@ -86,11 +92,11 @@ export function orderForecast({ bookings = [], vehicles = [], orders = [], custo
       const share = soldCols ? c.sold / soldCols : 0
       const exp = expected * share, ld = leads * share
       // อย่างน้อยเท่าที่ขาดตอนนี้ (ลูกค้าจองรอแล้ว) + ส่วนที่คาดว่าจะจองเพิ่ม ถ้ารถสีนั้นไม่พอ
-      const suggest = Math.max(c.short, Math.round(c.wait + exp + ld - c.have))
+      const suggest = Math.max(c.short, Math.round(c.wait + exp + more * share - c.have))
       return { ...c, share, expected: r1(exp), leads: r1(ld), suggest }
     }).sort((a, b) => b.suggest - a.suggest || b.sold - a.sold || b.wait - a.wait || a.color.localeCompare(b.color))
     // ไม่มีประวัติสีเลย (เช่นรุ่นใหม่ มีแต่ลีด) → ยังแบ่งสีไม่ได้ แสดงเป็น "ยังไม่รู้สี"
-    const unassigned = soldCols ? 0 : Math.max(0, Math.round(expected + leads - Math.max(0, have - wait)))
+    const unassigned = soldCols ? 0 : Math.max(0, Math.round(expected + more - Math.max(0, have - wait)))
     const suggest = colors.reduce((a, c) => a + c.suggest, 0) + unassigned
     const spare = Math.max(0, have - wait)
     out.push({
@@ -104,7 +110,7 @@ export function orderForecast({ bookings = [], vehicles = [], orders = [], custo
   }
   const list = out.filter(m => m.sold || m.wait || m.have || m.hot || m.warm)
     .sort((a, b) => b.suggest - a.suggest || b.sold - a.sold || a.car.localeCompare(b.car))
-  return { models: list, total: list.reduce((a, m) => a + m.suggest, 0), leadDays, lookbackDays, sold: soldAll }
+  return { models: list, total: list.reduce((a, m) => a + m.suggest, 0), leadDays, lookbackDays, sold: soldAll, hotClose, warmClose }
 }
 
 // รายการร่างใบสั่งจากผลคาดการณ์ (หักร่างที่ทำไว้แล้ว) — ไม่รวม "ยังไม่รู้สี"
@@ -137,7 +143,7 @@ export function orderForecastText(fc, max = 8) {
   if (need.length > max) lines.push(`…และอีก ${need.length - max} รุ่น`)
   const over = fc.models.filter(m => m.overstock)
   if (over.length) lines.push(`⚠️ สต็อกเกิน ไม่ควรสั่งเพิ่ม: ${over.slice(0, 5).map(m => `${m.car} (ว่าง ${m.spare}${m.coverDays != null ? ` · พอขาย ~${m.coverDays} วัน` : ' · ไม่มีคนจองใน 90 วัน'})`).join(', ')}`)
-  lines.push('💡 เป็นการประมาณจากจังหวะจองย้อนหลัง 90 วัน + ลีดร้อน — ดู/ปรับช่วงรอรถ และทำร่างใบสั่งได้ที่ เมนูรถ › 🎨 ตารางสีรถ')
+  lines.push('💡 เป็นการประมาณจากจังหวะจองย้อนหลัง 90 วัน + ลีดของร้าน — ดู/ปรับช่วงรอรถ และทำร่างใบสั่งได้ที่ เมนูรถ › 🎨 ตารางสีรถ')
   return lines.join('\n')
 }
 

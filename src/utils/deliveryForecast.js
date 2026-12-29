@@ -33,6 +33,8 @@ export const STAGE_RULES = {
   'จัดไฟแนนซ์ก่อนจอง':   { base: 0.1,  floor: 0.02, cap: 0.35, group: 'finance' },
 }
 const OTHER_RULE = { base: 0.2, floor: 0.03, cap: 0.6, group: 'wait' }
+// จำนวนวันที่ขั้นนี้ใช้จนส่งมอบได้ตามปกติ
+const FULL_DAYS = { car: 7, release: 14, wait: 30, finance: 30 }
 export const GROUP_LABEL = { car: '🚗 รถมาแล้ว', release: '🏦 รอเบิกรถ', wait: '⏳ รอรถ/คงค้าง', finance: '📄 รอไฟแนนซ์' }
 
 export function monthBounds(today) {
@@ -93,7 +95,11 @@ export function bookingChance(b, { today, hist, eta, useSupply = false, fmt = dm
     const two = v => 1 - (1 - v) ** 2
     rule = { ...rule, base: two(rule.base), cap: Math.min(0.97, two(rule.cap)) }
   }
+  // (v1.0.3325) ค่าตามขั้นงานเป็นโอกาสเมื่อเหลือเวลาพอทำครบขั้น → เหลือไม่กี่วันต้องลดลงตามวันจริง (เดิมวันที่ 29 ยังนับรอรถใบละ 35%)
+  const share = Math.min(1, Math.max(0, daysLeft) / (FULL_DAYS[rule.group] || 30)), inTime = v => 1 - (1 - v) ** share
+  rule = { ...rule, base: inTime(rule.base), floor: inTime(rule.floor) }
   const why = []
+  if (share < 1) why.push(`เหลือ ${daysLeft} วันในเดือน`)
   const t = ms(today)
   const bd = ms(b.bookingDate)
   const age = bd != null && t != null ? Math.max(0, Math.round((t - bd) / DAY)) : null
@@ -108,7 +114,7 @@ export function bookingChance(b, { today, hist, eta, useSupply = false, fmt = dm
     else { p = Math.min(p, 0.12); later = true; why.push(`นัดส่งมอบ${horizon === 2 ? 'หลังเดือนหน้า' : 'เดือนหน้า'} (${fmt(dd)})`) }
   }
   if (useSupply && eta && (rule.group === 'wait' || rule.group === 'finance')) {
-    if (eta.kind === 'ready') { p = Math.max(p, rule.group === 'wait' ? 0.55 : p); why.push('มีรถว่างในสต็อกแล้ว') }
+    if (eta.kind === 'ready') { p = Math.max(p, rule.group === 'wait' ? 1 - 0.45 ** Math.min(1, daysLeft / FULL_DAYS.release) : p); why.push('มีรถว่างในสต็อกแล้ว') }
     else if ((eta.kind === 'transit' || eta.kind === 'order') && eta.date && eta.date > end) { p = Math.min(p, 0.1); why.push(`รถคาดว่าถึง ${fmt(eta.date)} (หลังสิ้นเดือน)`) }
     else if (eta.kind === 'none') { p = Math.min(p, 0.1); if (rule.group === 'wait') risk = risk || 'ยังไม่มีรถรุ่น/สีนี้'; why.push('ยังไม่มีรถรุ่น/สีนี้') }
   }

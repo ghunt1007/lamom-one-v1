@@ -7904,7 +7904,7 @@ async function buildForecastText(env, accessToken) {
     runQuery(env, accessToken, 'vehicles', null, null, 3000, WAITCAR_VEHICLE_FIELDS, ['status', 'available']),
     runQuery(env, accessToken, 'vehicles', null, null, 3000, WAITCAR_VEHICLE_FIELDS, ['status', 'transit']),
     runQuery(env, accessToken, 'vehicle_orders', null, null, 2000, WAITCAR_ORDER_FIELDS).catch(() => []),
-    runQuery(env, accessToken, 'customers', null, null, 5000, ['stage', 'isLost', 'temperature', 'interestedModel', 'interestedVariant', 'bookingId', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'customers', null, null, 5000, ['stage', 'isLost', 'temperature', 'interestedModel', 'interestedVariant', 'bookingId', 'createdAt', 'deleted']).catch(() => []),
   ])
   return forecastLineText({ vehicles: [...avail, ...transit], bookings, orders, customers, today: todayBangkok() })
 }

@@ -393,3 +393,8 @@ html[data-device="mobile"] .wk-cols #wk-lami-slot:empty { display: none; }
 html[data-device="mobile"] .wk-cols #wk-fu-list-panel { order: 6; }
 html[data-device="mobile"] .wk-cols .c360-info { order: 8; }
 html[data-device="mobile"] .wk-cols .wk-acts { order: 9; margin-top: 0 !important; }
+
+/* (v1.0.3325) งานของฉัน: ปุ่ม ⋯ อยู่แถวเดียวกับวันที่ ไม่กินบรรทัดเปล่าใต้ชื่อ */
+html[data-device="mobile"] .md-fx-hero .page-header { position: relative; }
+html[data-device="mobile"] .md-fx-hero .page-header > .page-actions { position: absolute; top: -4px; right: 0; width: auto; margin: 0; }
+html[data-device="mobile"] .md-fx-hero .fx-kicker { padding-right: 52px; }
