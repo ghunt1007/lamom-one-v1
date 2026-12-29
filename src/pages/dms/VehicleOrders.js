@@ -2,6 +2,8 @@ import { keepOpt } from '../../utils/keepOpt.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData, listDocs, listAllDocs } from '../../core/db.js'
 import { ORDER_IMPORT_COLS, planOrderImport } from '../../utils/orderImport.js'
 import { bookingsForOrder, ORDER_LIVE } from '../../utils/orderNeeds.js'
+import { orderedQty, receivedQty, remainQty, checkReceive, afterReceive } from '../../utils/orderReceive.js'
+import { receiveToStock } from '../../utils/stockIn.js'
 import { callLink } from '../../utils/callLink.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 // เดิมเลขที่คำสั่งซื้อ (orderNo) สร้างจาก counter ในหน่วยความจำ (orderCounter++) — ถ้ามี 2 คนสร้างคำสั่งซื้อ
@@ -60,9 +62,9 @@ export default async function VehicleOrdersPage(container) {
       const el = document.getElementById(`ostat-${k}`)
       if (el) el.textContent = orders.filter(o => o.status === k).length
     })
-    const totalCost = orders.filter(o => !['cancelled'].includes(o.status)).reduce((s, o) => s + (o.unitCost || 0) * (o.qty || 1), 0)
+    const totalCost = orders.filter(o => ORDER_LIVE.includes(o.status)).reduce((s, o) => s + (o.unitCost || 0) * remainQty(o), 0)
     const el = document.getElementById('order-value')
-    if (el) el.textContent = totalCost ? `มูลค่าคำสั่งซื้อรวม: ${formatCurrency(totalCost)}` : ''
+    if (el) el.textContent = totalCost ? `มูลค่ารถที่สั่งแล้วยังไม่ถึง ${formatCurrency(totalCost)}` : ''
     const totEl = document.getElementById('order-total')
     if (totEl) totEl.textContent = `${orders.length} รายการ`
   }
@@ -106,8 +108,8 @@ export default async function VehicleOrdersPage(container) {
 
   function tableRow(o) {
     const st = STATUS[o.status] || { label: escHtml(o.status), badge: 'primary' }
-    const total = (o.unitCost || 0) * (o.qty || 1)
-    const isLate = o.expectedDate && o.status !== 'arrived' && o.status !== 'cancelled' && new Date(o.expectedDate) < new Date()
+    const total = (o.unitCost || 0) * orderedQty(o)
+    const isLate = o.expectedDate && o.status !== 'arrived' && o.status !== 'cancelled' && String(o.expectedDate).slice(0, 10) < todayBangkok()
     return `
       <tr class="order-row" data-id="${o.id}" style="cursor:pointer">
         <td><span style="font-weight:600;color:var(--primary)">${escHtml(o.orderNo)}</span></td>
@@ -116,7 +118,7 @@ export default async function VehicleOrdersPage(container) {
           <div style="font-size:0.75rem;color:var(--text-muted)">${escHtml(o.variant || '')}</div>
         </td>
         <td>${o.color ? escHtml(o.color) : '<span class="tbl-empty">-</span>'}</td>
-        <td style="text-align:center;font-weight:700">${o.qty || 1} คัน</td>
+        <td style="text-align:center;font-weight:700">${orderedQty(o)} คัน${o.receivedQty && o.status !== 'arrived' ? `<div style="font-size:0.75rem;font-weight:400;color:var(--text-muted)">รับแล้ว ${receivedQty(o)}</div>` : ''}</td>
         <td style="color:var(--text-2)" data-l="ต้นทุน/คัน">${formatCurrency(o.unitCost)}</td>
         <td style="font-weight:600;color:var(--accent)" data-l="รวม">${formatCurrency(total)}</td>
         <td><span class="badge badge-${st.badge}">${st.label}</span></td>
@@ -159,8 +161,8 @@ export default async function VehicleOrdersPage(container) {
   function openDetail(o) {
     if (!o) return
     const st = STATUS[o.status] || { label: escHtml(o.status), badge: 'primary' }
-    const total = (o.unitCost || 0) * (o.qty || 1)
-    const nextSt = getNextStatus(o.status)
+    const total = (o.unitCost || 0) * orderedQty(o)
+    const nextSt = getNextStatus(o.status), canGet = ORDER_LIVE.includes(o.status)
     openModal({
       title: '🛒 ' + escHtml(o.orderNo), size: 'md',
       body: `
@@ -172,15 +174,15 @@ export default async function VehicleOrdersPage(container) {
           <div style="display:flex;flex-direction:column;gap:8px">
             ${dRow('🚗','ยี่ห้อ/รุ่น', escHtml(o.brand)+' '+escHtml(o.model)+' '+escHtml(o.variant||''))}
             ${dRow('🎨','สี', escHtml(o.color||'-'))}
-            ${dRow('🔢','จำนวน',`${o.qty || 0} คัน`)}
+            ${dRow('🔢','จำนวน',`${orderedQty(o)} คัน${o.receivedQty && o.status !== 'arrived' ? ` · รับแล้ว ${receivedQty(o)} · ค้างรับ ${remainQty(o)}` : ''}`)}
             ${dRow('💰','ต้นทุน/คัน',formatCurrency(o.unitCost))}
-            ${dRow('🏭','Supplier', escHtml(o.supplier||'-'))}
+            ${dRow('🏭','ผู้ขาย', escHtml(o.supplier||'-'))}
             ${dRow('📅','วันรับคาด',formatDate(o.expectedDate))}
             ${dRow('🗓','วันที่สั่ง',formatDate(o.createdAt))}
           </div>
           ${o.notes ? `<div style="background:var(--surface-2);padding:10px 12px;border-radius:var(--radius-md);font-size:0.85rem">📝 ${escHtml(o.notes)}</div>` : ''}
           ${ORDER_LIVE.includes(o.status) ? '<div id="o-waiters" style="font-size:0.83rem;color:var(--text-muted)">👥 กำลังดูลูกค้าที่รอรถจากใบสั่งนี้…</div>' : ''}
-          ${nextSt ? `<button class="btn btn-primary btn-sm" id="o-advance">→ ${STATUS[nextSt]?.label ?? '-'}</button>` : ''}
+          <div style="display:flex;gap:8px;flex-wrap:wrap">${canGet ? '<button class="btn btn-primary btn-sm" id="o-receive">📦 รับรถเข้าสต็อก</button>' : ''}${nextSt ? `<button class="btn btn-${canGet ? 'secondary' : 'primary'} btn-sm" id="o-advance">→ ${STATUS[nextSt]?.label ?? '-'}</button>` : ''}</div>
         </div>
       `,
       footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button>
@@ -189,42 +191,14 @@ export default async function VehicleOrdersPage(container) {
     document.getElementById('o-edit-btn')?.addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); openForm(o) })
     let waiters = []
     if (ORDER_LIVE.includes(o.status)) showWaiters(o).then(w => { waiters = w }).catch(() => document.getElementById('o-waiters')?.remove())
+    document.getElementById('o-receive')?.addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); openReceive(o) })
     document.getElementById('o-advance')?.addEventListener('click', async () => {
       if (!nextSt) return
       try {
         await updateDocData('vehicle_orders', o.id, { status: nextSt })
         o.status = nextSt
-        if (nextSt === 'arrived') {
-          // เดิมกดปุ่มนี้แค่ toast ว่า "เพิ่มเข้าสต็อกแล้ว" แล้วเด้งไปหน้าสต็อก แต่ไม่เคยสร้างเอกสารรถจริง
-          // ใน 'vehicles' เลย ทำให้รถที่สั่งมา "ถึงแล้ว" ไม่โผล่ในสต็อกจริงจนกว่าพนักงานจะไปเพิ่มเองซ้ำ —
-          // แก้ให้สร้างรถจริงเข้า 'vehicles' ตามจำนวน qty ที่สั่ง (สถานะ transit รอ PDI/กรอก VIN จริงต่อ)
-          const qty = o.qty || 1
-          let created = 0
-          for (let i = 0; i < qty; i++) {
-            try {
-              await createDoc('vehicles', {
-                brand: o.brand || '', model: o.model || '', variant: o.variant || '',
-                color: o.color || '', vin: '', year: new Date().getFullYear(),
-                price: 0, cost: o.unitCost || 0, status: 'transit',
-                // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
-                // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-                mileage: 0, location: 'โชว์รูมหลัก', arrivedAt: todayBangkok(),
-                // (v1.0.519) ไทม์ไลน์รถ — vehicle_orders ไม่มี field VIN เลย (สั่งเป็นล็อต qty คัน ไม่รู้ VIN
-                // จนกว่าจะถึงจริง) จึงเติม vin ให้ตรงไม่ได้ แต่ orderDate เติมได้จริงจากวันที่สร้างคำสั่งซื้อนี้เอง
-                orderDate: toDateStr(o.createdAt) || todayBangkok(),
-                notes: `รับจากคำสั่งซื้อ ${o.orderNo}`,
-                companyId: o.companyId || myEffectiveCompanyId(),
-              })
-              created++
-            } catch (e) {}
-          }
-          showToast(`📦 รถถึงแล้ว! สร้างรถเข้าสต็อกจริงแล้ว ${created}/${qty} คัน — ไปกรอก VIN/ราคาขาย/ส่ง PDI ต่อที่หน้าสต็อก${waiters.length ? ` · อย่าลืมโทรแจ้งลูกค้าที่รอ: ${waiters.map(b => String(b.custName || '').trim() || 'ลูกค้า').slice(0, 3).join(', ')}${waiters.length > 3 ? ` และอีก ${waiters.length - 3} คน` : ''}` : ''}`, 'success')
-          document.querySelector('.modal-overlay')?.remove()
-          setTimeout(() => navigate('/dms/stock'), 600)
-        } else {
-          showToast(`เปลี่ยนสถานะเป็น ${STATUS[nextSt]?.label ?? '-'}`, 'success')
-          document.querySelector('.modal-overlay')?.remove()
-        }
+        showToast(`เปลี่ยนสถานะเป็น ${STATUS[nextSt]?.label ?? '-'}`, 'success')
+        document.querySelector('.modal-overlay')?.remove()
         updateStats(); applyFilter()
       } catch { showToast('เกิดข้อผิดพลาด','error') }
     })
@@ -252,9 +226,55 @@ export default async function VehicleOrdersPage(container) {
   }
 
   function getNextStatus(s) {
-    const flow = ['draft','ordered','confirmed','production','shipped','arrived']
+    // "ถึงแล้ว" ไม่อยู่ในนี้ เพราะต้องผ่านปุ่มรับรถเข้าสต็อก ไม่งั้นรถไม่เข้าสต็อกจริง
+    const flow = ['draft','ordered','confirmed','production','shipped']
     const i = flow.indexOf(s)
     return i >= 0 && i < flow.length - 1 ? flow[i + 1] : null
+  }
+
+  // (v1.0.3315) รับทีละกี่คันก็ได้ ใส่เลขตัวถังได้เลย · สร้างรถก่อนแล้วค่อยปรับใบสั่งตามจำนวนที่เข้าจริง
+  async function openReceive(o) {
+    const left = remainQty(o)
+    const { el, close } = openModal({
+      title: '📦 รับรถเข้าสต็อก', size: 'md',
+      body: `<div style="display:flex;flex-direction:column;gap:12px">
+        <div style="font-weight:700">${escHtml([carOf(o), o.variant, o.color && 'สี' + o.color].filter(Boolean).join(' '))}<div style="font-weight:400;font-size:0.85rem;color:var(--text-muted)">${escHtml(o.orderNo || '')} · ค้างรับ ${left} จาก ${orderedQty(o)} คัน</div></div>
+        <div class="grid-2">
+          <div class="input-group"><label class="input-label" for="or-n">มาถึงกี่คัน</label><input class="input" type="number" id="or-n" min="1" max="${left}" value="${left}"></div>
+          <div class="input-group"><label class="input-label" for="or-d">วันที่มาถึง</label><input class="input" type="date" id="or-d" value="${todayBangkok()}" max="${todayBangkok()}"></div>
+        </div>
+        <div class="input-group"><label class="input-label" for="or-y">ปีรถ (ค.ศ.)</label><input class="input" type="number" id="or-y" value="${todayBangkok().slice(0, 4)}"></div>
+        <div class="input-group"><label class="input-label" for="or-v">เลขตัวถัง (บรรทัดละคัน เว้นไว้ก่อนได้)</label><textarea class="input" id="or-v" rows="${Math.min(6, Math.max(2, left))}" autocapitalize="characters" spellcheck="false"></textarea></div>
+        <div style="font-size:0.8rem;color:var(--text-muted)">รถที่รับเข้ายังไม่มีราคาขาย ใส่ต่อได้ที่หน้าสต็อก</div>
+        <div id="or-e" style="color:var(--danger);font-size:0.85rem"></div>
+      </div>`,
+      footer: '<button class="btn btn-secondary" id="or-c">ยกเลิก</button><button class="btn btn-primary" id="or-s">📦 รับเข้าสต็อก</button>',
+    })
+    el.querySelector('#or-c').addEventListener('click', close)
+    el.querySelector('#or-s').addEventListener('click', async () => {
+      const btn = el.querySelector('#or-s'), err = el.querySelector('#or-e'), live = orders.find(x => x.id === o.id) || o
+      btn.disabled = true
+      let stock
+      try { stock = await listDocs('vehicles', companyScopeFilters(), 'arrivedAt', 'desc', 3000) } catch { err.textContent = 'โหลดสต็อกไม่ได้ ลองใหม่อีกครั้ง'; btn.disabled = false; return }
+      const n = Math.floor(Number(el.querySelector('#or-n').value) || 0), { vins, error } = checkReceive(live, n, el.querySelector('#or-v').value, stock)
+      if (error || !ORDER_LIVE.includes(live.status)) { err.textContent = error || 'ใบนี้ถูกปิดไปแล้ว'; btn.disabled = false; return }
+      let ok = 0
+      try {
+        for (let i = 0; i < n; i++) {
+          await receiveToStock({ createDoc, updateDocData }, {
+            brand: live.brand, model: live.model, variant: live.variant, color: live.color, vin: vins[i] || '', year: Number(el.querySelector('#or-y').value) || '',
+            cost: live.unitCost || 0, arrivedDate: el.querySelector('#or-d').value || todayBangkok(), orderId: live.id, orderDate: toDateStr(live.createdAt), notes: `รับจากใบสั่ง ${live.orderNo || ''}`, companyId: live.companyId,
+          }, { stock, today: todayBangkok(), companyId: myEffectiveCompanyId() })
+          ok++
+        }
+      } catch { /* แจ้งด้านล่างตามจำนวนที่เข้าจริง */ }
+      if (!ok) { err.textContent = 'บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง'; btn.disabled = false; return }
+      const patch = afterReceive(live, ok)
+      try { await updateDocData('vehicle_orders', live.id, patch); Object.assign(live, patch) }
+      catch { close(); showToast(`รถเข้าสต็อกแล้ว ${ok} คัน แต่ใบสั่งยังไม่อัปเดต กรุณาแก้จำนวนในใบสั่ง`, 'warning'); return }
+      close(); updateStats(); applyFilter()
+      showToast(ok < n ? `รับเข้าได้ ${ok} จาก ${n} คัน กดรับส่วนที่เหลืออีกครั้ง` : `📦 รับเข้าสต็อกแล้ว ${ok} คัน${patch.status ? '' : ` ค้างรับอีก ${patch.qty} คัน`}`, ok < n ? 'warning' : 'success')
+    })
   }
 
   function openForm(existing = null) {
@@ -273,20 +293,20 @@ export default async function VehicleOrdersPage(container) {
             <div class="input-group"><label class="input-label">รุ่น *</label><input class="input" id="of-model" value="${escHtml(existing?.model||'')}"><span class="input-error" id="of-model-e"></span></div>
           </div>
           <div class="grid-2">
-            <div class="input-group"><label class="input-label">Variant</label><input class="input" id="of-variant" value="${escHtml(existing?.variant||'')}"></div>
+            <div class="input-group"><label class="input-label">รุ่นย่อย</label><input class="input" id="of-variant" value="${escHtml(existing?.variant||'')}"></div>
             <div class="input-group"><label class="input-label">สี</label><input class="input" id="of-color" value="${escHtml(existing?.color||'')}"></div>
           </div>
           <div class="grid-2">
-            <div class="input-group"><label class="input-label">จำนวน (คัน)</label><input class="input" type="number" id="of-qty" value="${__escA(existing?.qty||1)}" min="1"></div>
+            <div class="input-group"><label class="input-label">${existing?.receivedQty && existing.status !== 'arrived' ? `ค้างรับ (คัน) · รับแล้ว ${existing.receivedQty}` : 'จำนวน (คัน)'}</label><input class="input" type="number" id="of-qty" value="${__escA(existing?.qty||1)}" min="1"></div>
             <div class="input-group"><label class="input-label">ต้นทุน/คัน (บาท)</label><input class="input" type="number" id="of-cost" value="${__escA(existing?.unitCost||'')}"></div>
           </div>
           <div class="grid-2">
-            <div class="input-group"><label class="input-label">Supplier</label><input class="input" id="of-sup" value="${escHtml(existing?.supplier||'')}"></div>
+            <div class="input-group"><label class="input-label">ผู้ขาย</label><input class="input" id="of-sup" value="${escHtml(existing?.supplier||'')}"></div>
             <div class="input-group"><label class="input-label">วันรับคาด</label><input class="input" type="date" id="of-date" value="${escHtml(existing?.expectedDate||'')}"></div>
           </div>
           <div class="input-group"><label class="input-label">สถานะ</label>
             <select class="input" id="of-status">
-              ${keepOpt(existing?.status, Object.keys(STATUS))}${Object.entries(STATUS).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v.label}</option>`).join('')}
+              ${keepOpt(existing?.status, Object.keys(STATUS))}${Object.entries(STATUS).filter(([k]) => k !== 'arrived' || existing?.status === 'arrived').map(([k,v]) => `<option value="${__escA(k)}" ${existing?.status===k?'selected':''}>${v.label}</option>`).join('')}
             </select>
           </div>
           <div class="input-group"><label class="input-label">หมายเหตุ</label><input class="input" id="of-notes" value="${escHtml(existing?.notes||'')}"></div>
@@ -312,6 +332,7 @@ export default async function VehicleOrdersPage(container) {
         notes: el.querySelector('#of-notes').value.trim(),
         createdAt: existing?.createdAt || today,
       }
+      if (existing?.receivedQty) data.orderedQty = existing.status === 'arrived' ? data.qty : data.qty + existing.receivedQty
       try {
         if (isEdit) { await updateDocData('vehicle_orders', existing.id, data); Object.assign(existing, data) }
         else { const id = await createDoc('vehicle_orders', { ...data, companyId: myEffectiveCompanyId() }); orders.unshift({ ...data, id }) }
@@ -401,7 +422,7 @@ export default async function VehicleOrdersPage(container) {
   document.getElementById('order-export-btn').addEventListener('click', () => {
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
     // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-    exportToExcel(orders.map(o => ({ เลขที่:o.orderNo, ยี่ห้อ:o.brand, รุ่น:o.model, Variant:o.variant||"", สี:o.color, จำนวน:o.qty, ต้นทุน:o.unitCost, มูลค่ารวม:(o.unitCost||0)*(o.qty||1), สถานะ:STATUS[o.status]?.label||o.status, วันรับคาด:formatDate(o.expectedDate), Supplier:o.supplier, หมายเหตุ:o.notes||"" })), `orders-${todayBangkok()}.xlsx`, 'คำสั่งซื้อ')
+    exportToExcel(orders.map(o => ({ เลขที่:o.orderNo, ยี่ห้อ:o.brand, รุ่น:o.model, รุ่นย่อย:o.variant||"", สี:o.color, จำนวน:orderedQty(o), รับแล้ว:receivedQty(o), ต้นทุน:o.unitCost, มูลค่ารวม:(o.unitCost||0)*orderedQty(o), สถานะ:STATUS[o.status]?.label||o.status, วันรับคาด:formatDate(o.expectedDate), Supplier:o.supplier, หมายเหตุ:o.notes||"" })), `orders-${todayBangkok()}.xlsx`, 'คำสั่งซื้อ')
     showToast('Export แล้ว', 'success')
   })
   document.querySelectorAll('.sf-ord').forEach(btn => btn.addEventListener('click', () => {

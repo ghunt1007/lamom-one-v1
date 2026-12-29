@@ -21,6 +21,13 @@ import { condFinAnswer } from '../src/utils/finCond.js'
 import * as boss from '../src/utils/bossAsk.js'
 import * as look from '../src/utils/shopLook.js'
 import { giftPrepAnswer } from '../src/utils/giftPrep.js'
+import * as pa from '../src/utils/planAsk.js'
+import { leftButActive } from '../src/utils/leftActive.js'
+import { consentBook } from '../src/utils/pdpaBook.js'
+import { photoRows } from '../src/utils/carPhotos.js'
+import { byPerson, staffName } from '../src/utils/courseBook.js'
+import { isCancelled } from '../src/utils/bookingStatus.js'
+import { ymdBangkok } from '../src/utils/format.js'
 import { insOfferAnswer } from '../src/utils/insOffer.js'
 import { carQueueAnswer } from '../src/utils/carQueue.js'
 import { VEHICLES as CATALOG } from '../src/data/vehicleList.js'
@@ -208,6 +215,18 @@ export const LINE_OPS = {
   pdi: { cols: { pdi: null }, run: (d, o, today) => oq.pdiAnswer(d.pdi, { today }) },
   jobready: { cols: { job_cards: null }, run: (d, o, today) => oq.jobReadyAnswer(d.job_cards, { today }) },
   payday: { cols: { settings: null }, run: (d, o, today) => paydayAnswer((d.settings || []).find(x => x.id === 'payroll')?.payDay || 'last', today) }, // (v1.0.3127)
+  // (v1.0.3315) คำถามชุดเดียวกับ LAMI (planAsk) · ชื่อที่ถามอยู่ใน spec.nm
+  pa_svcplan: { cols: { maintenance_schedules: null }, run: (d, o) => ({ text: pa.svcPlanText(d.maintenance_schedules, o) }) },
+  pa_plans: { cols: { action_plans: 'salesName' }, run: (d, o, today) => ({ text: pa.plansText(d.action_plans, { today, week: o.week, day: o.today }) }) },
+  pa_welfare: { cols: { welfare_items: null }, run: d => ({ text: pa.welfareText(d.welfare_items) }) },
+  pa_svcnext: { cols: { service_reminders: null, customers: 'assignedTo' }, run: (d, o, today, { mine }) => { const all = mine({}, 'assignedTo'), own = new Set(d.customers.map(c => [c.firstName, c.lastName].filter(Boolean).join(' ')).filter(Boolean)); return { text: pa.nextServiceText(d.service_reminders.filter(r => all || own.has(String(r.customer || r.customerName || '').trim())), o.nm, today) } } },
+  pa_tasksof: { cols: { tasks: null }, ownerOnly: true, run: (d, o, today) => ({ text: pa.tasksOfText(d.tasks, o.nm, today) }) },
+  pa_nophoto: { cols: { vehicles: null, car_photos: null }, run: d => { const ready = new Set(d.vehicles.filter(v => (v.status || 'available') === 'available').map(v => v.id)); return { text: pa.photoText(photoRows(d.vehicles, d.car_photos).filter(r => ready.has(r.vehicleId))) } } },
+  pa_untrained: { cols: { training_courses: null, staff: null }, ownerOnly: true, run: (d, o, today) => ({ text: pa.untrainedText(d.staff.filter(x => !['inactive', 'resigned'].includes(x.status)).map(staffName).filter(Boolean), byPerson(d.training_courses, today)) }) },
+  pa_leftlogin: { cols: { staff: null, users: null }, ownerOnly: true, run: d => ({ text: pa.leftText(leftButActive(d.staff, d.users)) }) },
+  pa_noconsent: { cols: { customers: null, pdpa_consents: null }, ownerOnly: true, run: d => ({ text: pa.consentText(consentBook(d.customers, d.pdpa_consents).rows) }) },
+  pa_branch: { cols: { bookings: null, org_companies: null }, ownerOnly: true, run: (d, o, today) => { const ym = o.prev ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7) : today.slice(0, 7); return { text: pa.branchText(salesRowsFromBookings(d.bookings).filter(r => r.delivered && r.soldDate.startsWith(ym)), d.org_companies, o.prev ? 'เดือนก่อน' : 'เดือนนี้') } } },
+  pa_revisit: { cols: { walk_ins: 'staff', appointments: 'salesperson', bookings: null }, run: d => ({ text: pa.revisitText([...d.walk_ins.map(w => ({ name: w.name, phone: w.phone, at: ymdBangkok(w.visitTime), staff: w.staff })), ...d.appointments.filter(a => ['arrived', 'done', 'completed'].includes(a.status)).map(a => ({ name: a.custName, phone: a.phone, at: a.date, staff: a.salesperson }))], new Set(d.bookings.filter(b => !isCancelled(b)).map(b => String(b.phone || '').replace(/\D/g, '').slice(-9)))) }) },
   service: { cols: { job_cards: null, service_appointments: null }, run: (d, o, today) => oq.serviceAnswer(d.service_appointments, d.job_cards, { today, day: o.day || 'today', parts: !!o.parts, slow: !!o.slow, dom: o.dom, mon: o.mon }) }, // (v1.0.3126) เฉพาะที่ type service ไม่รับ (slow)
   servicetop: { cols: { job_cards: null }, run: (d, o, today) => oq.serviceTopAnswer(d.job_cards, { today, by: o.by, free: !!o.free }) },
   floorplan: { cols: { floor_plan: null }, ownerOnly: true, run: (d, o, today) => oq.floorPlanAnswer(d.floor_plan, { today }) },

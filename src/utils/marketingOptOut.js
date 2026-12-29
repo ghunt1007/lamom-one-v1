@@ -1,6 +1,7 @@
 // (v1.0.1281) PDPA: ลูกค้าที่ไม่ยินยอมรับข่าวสาร (marketingConsent 'no' จากฟอร์มลีด) ต้องไม่ได้รับ SMS การตลาด
 // (ลูกค้าเสี่ยงหนี / เสนอขายเพิ่ม / อวยพร) — หน้าพวกนี้สร้างรายชื่อจากใบจอง จึงเทียบด้วยเบอร์โทรกับเอกสารลูกค้า
-export const phoneKey = p => { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('66') && d.length === 11 ? '0' + d.slice(2) : d }
+import { phoneKey } from './phoneKey.js'
+export { phoneKey }
 
 export function optedOutPhones(customers = []) {
   const out = new Set()

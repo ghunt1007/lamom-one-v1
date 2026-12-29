@@ -1,5 +1,5 @@
 // (v1.0.3311) ความยินยอมรับข่าวสารอยู่ที่แฟ้มลูกค้าที่เดียว (เดิมหน้า PDPA มีทะเบียนแยก กดไม่ยินยอมแล้ว ระบบส่งข้อความยังส่งอยู่) · ไฟล์ล้วน
-import { phoneKey } from './marketingOptOut.js'
+import { phoneKey } from './phoneKey.js'
 export const DSR_DAYS = 30
 export const DSR_TYPES = ['ขอดูข้อมูล', 'ขอแก้ไขข้อมูล', 'ขอลบข้อมูล', 'ถอนความยินยอม', 'ขอไม่ให้ใช้ทำการตลาด']
 const plus = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10)
