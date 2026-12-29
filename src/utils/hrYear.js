@@ -15,6 +15,7 @@ export function hrYearSummary({ staff = [], offboarding = [], payroll = [], over
   const pay = (payroll || []).filter(r => r && !r.deleted && String(r.month || '').startsWith(y + '-') && r.status === 'paid').map(normPayroll)
   const wages = pay.reduce((a, r) => a + r.base + r.commission + r.bonus + r.ot - r.deductions, 0)
   const sso = pay.reduce((a, r) => a + r.sso, 0)
+  const ewf = pay.reduce((a, r) => a + r.ewf, 0)
   const tax = pay.reduce((a, r) => a + r.tax, 0)
   const months = new Set(pay.map(r => r.month)).size
   const ots = (overtime || []).filter(o => o && !o.deleted && ymd(o.date).startsWith(y + '-') && ['approved', 'paid'].includes(o.status))
@@ -25,5 +26,5 @@ export function hrYearSummary({ staff = [], offboarding = [], payroll = [], over
     if (ymd(l.from) > end || (ymd(l.to) || ymd(l.from)) < start) continue
     lv[l.type || 'other'] = (lv[l.type || 'other'] || 0) + n(l.days)
   }
-  return { headcount, joined: joined.length, left: lefts.length, leftNames: [...leftNames], wages, ssoEmployer: sso, tax, months, otHours, leave: lv, cost: wages + sso }
+  return { headcount, joined: joined.length, left: lefts.length, leftNames: [...leftNames], wages, ssoEmployer: sso, ewfEmployer: ewf, tax, months, otHours, leave: lv, cost: wages + sso + ewf }
 }

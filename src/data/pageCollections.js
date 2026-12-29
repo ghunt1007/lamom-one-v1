@@ -933,6 +933,7 @@ export const PAGE_COLLECTIONS = {
  "/finance/monthly-close": [
   "assets",
   "bank_transactions",
+  "bookings",
   "cash_flow",
   "cashier_payments",
   "compliance_events",

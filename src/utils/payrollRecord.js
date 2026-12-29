@@ -14,10 +14,11 @@ export function normPayroll(r = {}) {
     ot: n(r.ot),
     tax: n(r.tax ?? r.deduction),
     sso: n(r.sso ?? r.ssf),
+    ewf: n(r.ewf), // (v1.0.3338) กองทุนสงเคราะห์ลูกจ้าง
     deductions: n(r.deductions),
     loan: n(r.loan),
     reimburse: n(r.reimburse), // (v1.0.3019) เบิกค่าใช้จ่ายคืนพร้อมเงินเดือน (ไม่ใช่เงินได้)
     status: r.status || 'pending',
   }
 }
-export const netOf = s => s.base + s.commission + s.bonus + s.ot - s.tax - s.sso - s.deductions - (s.loan || 0) + (s.reimburse || 0)
+export const netOf = s => s.base + s.commission + s.bonus + s.ot - s.tax - s.sso - (s.ewf || 0) - s.deductions - (s.loan || 0) + (s.reimburse || 0)

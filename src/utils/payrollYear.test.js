@@ -12,13 +12,13 @@ describe('payrollYearSummary', () => {
   it('sums paid records of that year per person', () => {
     const r = payrollYearSummary(recs, 2026)
     expect(r.rows.map(x => x.name)).toEqual(['กมล', 'วิภา'])
-    expect(r.rows[0]).toMatchObject({ income: 46000, tax: 500, ssf: 1500, net: 44000, months: ['2026-01', '2026-02'] })
+    expect(r.rows[0]).toMatchObject({ income: 46000, tax: 500, ssf: 1500, ewf: 0, net: 44000, months: ['2026-01', '2026-02'] })
     expect(r.rows[1]).toMatchObject({ income: 15000, months: ['2026-02'] })
-    expect(r.total).toEqual({ income: 61000, tax: 500, ssf: 2250, net: 58250 })
+    expect(r.total).toEqual({ income: 61000, tax: 500, ssf: 2250, ewf: 0, net: 58250 })
     expect(r.unpaid).toBe(1)
   })
   it('empty when nothing recorded', () => {
-    expect(payrollYearSummary([], 2027)).toEqual({ rows: [], total: { income: 0, tax: 0, ssf: 0, net: 0 }, unpaid: 0 })
+    expect(payrollYearSummary([], 2027)).toEqual({ rows: [], total: { income: 0, tax: 0, ssf: 0, ewf: 0, net: 0 }, unpaid: 0 })
   })
   it('default year: Jan–Feb → last year', () => {
     expect(payrollYearDefault('2027-01-05')).toBe(2026)
