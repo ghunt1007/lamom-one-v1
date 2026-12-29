@@ -8,6 +8,8 @@ const bookings = Array.from({ length: 60 }, (_, k) => ({ id: 'b' + k, bookingNo:
 const customers = Array.from({ length: 40 }, (_, k) => ({ id: 'cu' + k, firstName: 'ลูกค้าทดสอบ' + k, lastName: 'นามสกุลยาวยาว', phone: '08200000' + String(k).padStart(2, '0'), stage: ['lead', 'pp', 'booking', 'delivered'][k % 4], interestedColor: k % 3 ? '' : 'ขาวมุกพิเศษ', budget: k % 2 ? 0 : 900000, assignedTo: k === 39 ? 'อดีต พนักงาน' : sales[k % 4], interestedModel: models[k % 5], temperature: ['hot', 'warm', 'cold'][k % 3], createdAt: d(-k) + 'T03:00:00Z', companyId: 'c1', source: 'Facebook', ...(k === 5 ? { firstName: 'มาลี', lastName: 'ใจงาม', bookingId: 'b5' } : {}), ...(k % 5 === 1 ? { fbAdName: k % 2 ? 'S07 ผ่อนสบาย' : 'L07 ทดลองขับฟรี', fbCampaignName: 'ธันวา' } : {}) }))
 for (const k of [3, 7, 11, 14, 22]) customers[k].referralCode = 'FTEST1'
 customers[19].referralCode = 'FTEST2'
+// (v1.0.3417) ลูกค้าเดิมที่ฟรีแลนซ์ส่งชื่อมาซ้ำ
+Object.assign(customers[5], { referralClaimCode: 'FTEST1', referralClaimName: 'ฟรีแลนซ์ทดสอบ', referralClaimAt: d(0) })
 // (v1.0.3410) ลีดออนไลน์วันนี้: ยังไม่มีคนดูแล 2 ราย, มีคนดูแลแต่ยังไม่โทร 1 ราย, โทรแล้ว 1 ราย
 const nowIso = m => new Date(Date.now() - m * 60000).toISOString()
 customers.push({ id: 'on1', firstName: 'ลีดเพจ', lastName: 'ยังไม่มีคนดูแล', phone: '0830000001', source: 'facebook', sourceAccountName: 'DEEPAL บางบัวทอง', interestedModel: 'DEEPAL S07', stage: 'lead', createdAt: nowIso(45), companyId: 'c1' },

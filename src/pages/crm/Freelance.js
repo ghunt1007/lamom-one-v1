@@ -16,7 +16,7 @@ import { callLink } from '../../utils/callLink.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { navigate } from '../../core/router.js'
 import { newShareToken } from '../../utils/quoteShare.js'
-import { FREELANCE, isFreelancer, agentInviteText, isPendingJoin, joinUrl, joinInviteText, joinWelcomeText, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError } from '../../utils/freelance.js'
+import { FREELANCE, isFreelancer, agentInviteText, isPendingJoin, openClaims, joinUrl, joinInviteText, joinWelcomeText, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError } from '../../utils/freelance.js'
 
 const PAY_ROLES = ['finance', 'manager', 'owner', 'admin']
 const STATUS = { active: 'ทำงานอยู่', paused: 'พักไว้' }
@@ -43,7 +43,7 @@ export default async function FreelancePage(container) {
   const me = getState('user') || {}
   const canPay = PAY_ROLES.includes(getState('role') || me.role || 'staff')
   const month = monthBangkok()
-  let all = [], customers = [], custOk = true, loading = true, q = ''
+  let all = [], customers = [], claims = [], custOk = true, loading = true, q = ''
 
   async function loadData() {
     loading = true
@@ -54,6 +54,11 @@ export default async function FreelancePage(container) {
     try {
       for (let i = 0; i < codes.length; i += 30) customers.push(...await listLive('customers', [...companyScopeFilters(), ['referralCode', 'in', codes.slice(i, i + 30)]], 'createdAt', 'desc', 2000))
     } catch { custOk = false; customers = [] }
+    claims = []
+    try {
+      for (let i = 0; i < codes.length; i += 30) claims.push(...await listLive('customers', [...companyScopeFilters(), ['referralClaimCode', 'in', codes.slice(i, i + 30)]], 'createdAt', 'desc', 200))
+      claims = openClaims(claims)
+    } catch { claims = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }
@@ -93,6 +98,14 @@ export default async function FreelancePage(container) {
               <div style="color:var(--text-muted);overflow-wrap:anywhere">${escHtml(f.note || '')}${f.joinedAt ? ' · สมัคร ' + dmy(f.joinedAt) : ''}</div></div>
             ${canPay ? `<div style="display:flex;gap:6px"><button class="btn btn-xs btn-primary" data-join="ok" data-id="${escHtml(f.id)}">✅ อนุมัติ</button><button class="btn btn-xs btn-ghost" data-join="no" data-id="${escHtml(f.id)}">✗ ไม่รับ</button></div>` : '<span style="font-size:0.72rem;color:var(--text-muted)">ผู้จัดการหรือการเงินเป็นคนอนุมัติ</span>'}
           </div>`).join('')}</div></div>` : ''}
+        ${claims.length ? `<div class="card" style="padding:12px;margin-bottom:14px;border:1.5px solid var(--info,#2563eb)">
+          <div style="font-weight:800">🤔 ฟรีแลนซ์ส่งชื่อลูกค้าที่มีในระบบอยู่แล้ว ${claims.length} คน</div>
+          <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px">ระบบไม่นับให้เอง ดูว่าใครดูแลอยู่และขั้นไหนแล้ว แล้วเลือกว่าจะนับให้ฟรีแลนซ์หรือไม่</div>
+          <div style="display:flex;flex-direction:column;gap:8px">${claims.map(c => { const stp = LEAD_STEP(c); return `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);padding-top:8px">
+            <div style="min-width:0;flex:1 1 200px;font-size:0.78rem"><b style="font-size:0.88rem">${escHtml(`${c.firstName || ''} ${c.lastName || ''}`.trim() || '-')}</b> <span class="badge badge-${stp.tone}">${stp.label}</span>
+              <div style="color:var(--text-muted);overflow-wrap:anywhere">ส่งโดย 🧑‍💼 ${escHtml(c.referralClaimName || c.referralClaimCode)} · ${dmy(c.referralClaimAt) || '-'} · อยู่ในระบบตั้งแต่ ${dmy(c.createdAt) || '-'}${c.assignedTo ? ' · เซลส์ ' + escHtml(c.assignedTo) : ''}${c.referralCode ? ' · มีรหัส ' + escHtml(c.referralCode) + ' อยู่แล้ว' : ''}</div></div>
+            ${canPay ? `<div style="display:flex;gap:6px"><button class="btn btn-xs btn-primary" data-claim="ok" data-id="${escHtml(c.id)}">🔗 นับให้</button><button class="btn btn-xs btn-ghost" data-claim="no" data-id="${escHtml(c.id)}">ไม่นับ</button></div>` : ''}
+          </div>` }).join('')}</div></div>` : ''}
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
           <input class="input" id="fl-q" placeholder="🔍 ค้นชื่อ เบอร์ รหัส พื้นที่" value="${escHtml(q)}" style="flex:1;min-width:200px">
         </div>
@@ -109,6 +122,14 @@ export default async function FreelancePage(container) {
     }, null, { rows: all, reload }))
     container.querySelector('#fl-link')?.addEventListener('click', () => linkCustomer())
     container.querySelector('#fl-join')?.addEventListener('click', () => copy(joinInviteText('', joinUrl(myEffectiveCompanyId())), 'ข้อความรับสมัครพร้อมลิงก์'))
+    container.querySelectorAll('[data-claim]').forEach(b => b.addEventListener('click', async () => {
+      const c = claims.find(x => x.id === b.dataset.id)
+      if (!c) return
+      b.disabled = true
+      const fl = all.find(f => String(f.code || '').toUpperCase() === String(c.referralClaimCode).toUpperCase())
+      const patch = b.dataset.claim === 'ok' ? { referralCode: c.referralClaimCode, referredByName: fl?.name || c.referralClaimName || '', referredByFreelance: true, referralClaimCode: '', referralClaimDecision: 'counted' } : { referralClaimCode: '', referralClaimDecision: 'not-counted' }
+      try { await updateDocData('customers', c.id, patch); showToast(b.dataset.claim === 'ok' ? `🔗 นับ ${c.firstName || 'ลูกค้า'} ให้ ${fl?.name || c.referralClaimName || ''} แล้ว` : 'บันทึกว่าไม่นับแล้ว', 'success'); await reload() } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
     container.querySelectorAll('[data-join]').forEach(b => b.addEventListener('click', () => {
       const f = pending.find(x => x.id === b.dataset.id)
       if (f) b.dataset.join === 'ok' ? approve(f) : reject(f)

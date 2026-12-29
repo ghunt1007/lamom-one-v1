@@ -17,6 +17,8 @@ export const isPendingJoin = r => isFreelancer(r) && r.status === 'pending'
 export const joinUrl = companyId => `${PUBLIC_ORIGIN}/join.html${companyId ? '?c=' + encodeURIComponent(companyId) : ''}`
 export const joinInviteText = (shop, url) => `🧑‍💼 รับสมัครฟรีแลนซ์ช่วยหาลูกค้าซื้อรถ${shop ? ' ' + shop : ''}\nแนะนำลูกค้าได้ค่าตอบแทนเมื่อลูกค้ารับรถ ไม่มีค่าสมัคร สมัครได้ที่ลิงก์นี้ ร้านจะติดต่อกลับ\n${url}`
 export const joinWelcomeText = fl => `ยินดีต้อนรับคุณ ${String(fl?.name || '').trim()} สู่ทีมฟรีแลนซ์ 🙏\nรหัสของคุณ ${fl?.code || ''}${Number(fl?.rate) > 0 ? `\nค่าตอบแทน ${Math.round(Number(fl.rate)).toLocaleString('th-TH')} บาท ต่อคันที่ลูกค้ารับรถ` : ''}\n\n📤 ลิงก์ส่งให้ลูกค้าฝากชื่อ:\n${referralUrl(fl?.code || '')}\n\n📱 ลิงก์ดูลูกค้าและค่าตอบแทนของคุณ (เก็บไว้ อย่าส่งต่อ):\n${agentUrl(fl?.portalToken || '')}`
+/** (v1.0.3417) ลูกค้าเดิมที่ฟรีแลนซ์ส่งชื่อมาซ้ำ รอผู้จัดการตัดสินว่าจะนับให้หรือไม่ */
+export const openClaims = (customers = []) => (customers || []).filter(c => c && !c.deleted && c.referralClaimCode && String(c.referralCode || '').toUpperCase() !== String(c.referralClaimCode).toUpperCase())
 export const isCustomerReferrer = r => !!r && !r.deleted && r.kind !== FREELANCE
 
 export function newFreelanceCode(rand = Math.random, taken = []) {
