@@ -14,6 +14,9 @@ import { exportToExcel } from '../../utils/importExport.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { callLink } from '../../utils/callLink.js'
+import { BANKS } from '../../utils/refundPay.js'
+import { accBad, accLog } from '../../utils/vendorPay.js'
+import { myName } from '../../utils/myName.js'
 import { VENDOR_CATS, vendorRows, allOrders, partsAsOrders, vendorKey } from '../../utils/vendorBook.js'
 
 const ST = { active: ['ใช้งาน', 'success'], inactive: ['หยุดใช้', 'secondary'], blacklist: ['ไม่ซื้ออีก', 'danger'] }
@@ -80,6 +83,9 @@ export default async function SupplierPage(container) {
         ${field('เครดิต (วัน)', `<input class="input" id="vf-terms" type="number" inputmode="numeric" min="0" value="${/\d+/.exec(v?.terms || '')?.[0] || ''}">`)}
         ${field('อีเมล', `<input class="input" id="vf-email" type="email" value="${val('email')}">`)}
         ${field('เลขผู้เสียภาษี', `<input class="input" id="vf-taxId" inputmode="numeric" value="${val('taxId')}">`)}
+        ${field('ธนาคารที่รับเงิน', `<input class="input" id="vf-payBank" list="vf-banks" value="${val('payBank')}"><datalist id="vf-banks">${BANKS.map(b => `<option value="${b}">`).join('')}</datalist>`)}
+        ${field('เลขบัญชีรับเงิน', `<input class="input" id="vf-payAccNo" inputmode="numeric" value="${val('payAccNo')}">`)}
+        <div style="grid-column:1/-1">${field('ชื่อบัญชี', `<input class="input" id="vf-payAccName" value="${val('payAccName')}">`)}</div>
         <div style="grid-column:1/-1">${field('ที่อยู่', `<input class="input" id="vf-address" value="${val('address')}">`)}</div>
         <div style="grid-column:1/-1">${field('หมายเหตุ', `<input class="input" id="vf-notes" value="${val('notes')}">`)}</div></div>
         ${v?.orders.length ? `<h3 style="font-size:0.85rem;margin:16px 0 6px">ใบสั่งซื้อล่าสุด (รวม ${formatCurrency(v.total)})</h3>${v.orders.slice(0, 6).map(o => `<div style="display:flex;gap:10px;font-size:0.82rem;padding:6px 0;border-bottom:1px solid var(--border)"><span style="flex:1;min-width:0;overflow-wrap:anywhere">${formatDate(o.requestDate)} ${escHtml(o.title)}</span><span style="flex:none">${formatCurrency(o.amount)} · ${PO_ST[o.status] || escHtml(o.status || '-')}</span></div>`).join('')}` : ''}`,
@@ -94,9 +100,13 @@ export default async function SupplierPage(container) {
       const g = k => el.querySelector('#vf-' + k).value.trim(), btn = e.currentTarget, name = g('name'), terms = g('terms')
       if (!vendorKey(name)) return showToast('❗ ใส่ชื่อผู้ขาย', 'error')
       if (rows.some(x => x !== v && x.refs.length && x.key === vendorKey(name))) return showToast('❗ มีผู้ขายชื่อนี้แล้ว', 'error')
+      const acc = { payBank: g('payBank'), payAccNo: g('payAccNo'), payAccName: g('payAccName') }, bad = accBad(acc)
+      if (bad) return showToast('❗ ' + bad, 'error')
+      acc.payLog = accLog(v, acc, myName(), new Date().toISOString())
+      if (v?.payAccNo && acc.payLog.length !== (v.payLog || []).length && !await confirmDialog({ title: '⚠️ เปลี่ยนเลขบัญชีผู้ขาย', message: `มิจฉาชีพชอบส่งข้อความหรืออีเมลมาแจ้งเปลี่ยนบัญชีก่อนวันจ่าย<br><br>โทรถามผู้ขายที่เบอร์เดิม${v.phone ? ` <b>${escHtml(v.phone)}</b>` : ''} ให้แน่ใจก่อน อย่าใช้เบอร์ที่มากับข้อความ`, confirmText: 'โทรถามแล้ว เปลี่ยนเลย' })) return
       btn.disabled = true
       const base = { name, category: g('cat'), status: g('status'), contact: g('contact'), phone: g('phone') }
-      const full = { ...base, paymentTerms: terms ? Number(terms) : null, email: g('email'), taxId: g('taxId'), address: g('address'), notes: g('notes') }
+      const full = { ...base, paymentTerms: terms ? Number(terms) : null, email: g('email'), taxId: g('taxId'), address: g('address'), notes: g('notes'), ...acc }
       // เปลี่ยนชื่อแล้วใบสั่งซื้อเก่ายังต้องนับเป็นรายเดิม
       if (v && v.key !== vendorKey(name)) full.aka = [...new Set([...(v.aka || []), v.name])]
       try {
