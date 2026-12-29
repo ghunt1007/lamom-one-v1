@@ -27,7 +27,7 @@ import { loadLaborRate, askLaborRate } from '../../utils/laborRate.js'
 export default async function RepairEstimatePage(container) {
   const myGen = container.__routerGen
   const alive = () => container.__routerGen === myGen
-  let rate = null, past = [], editor = null, picker = null
+  let rate = null, past = [], editor = null, picker = null, editing = null, stock = []
 
   container.innerHTML = `
     <div class="page-content animate-slide fx-page">
@@ -63,6 +63,7 @@ export default async function RepairEstimatePage(container) {
           </div>
           <label style="display:flex;gap:8px;align-items:center;font-size:0.85rem"><input type="checkbox" id="est-vat" checked> รวม VAT 7%</label>
           <div id="est-sum"></div>
+          <div id="est-editing" style="display:none;font-size:0.82rem;color:var(--warning)"></div>
           <button class="btn btn-primary" id="est-save" style="justify-content:center">💾 บันทึกใบประเมิน</button>
           <button class="btn btn-secondary" id="est-send" style="justify-content:center">📤 บันทึกและส่งราคาให้ลูกค้า</button>
         </div>
@@ -101,6 +102,7 @@ export default async function RepairEstimatePage(container) {
         <div style="display:flex;gap:6px;flex-wrap:nowrap">
           ${e.jobNo ? `<span class="badge badge-success">${escHtml(e.jobNo)}</span>` : `${(b => b ? `<span class="badge badge-${b[1]}" style="align-self:center">${b[0]}</span>` : '')(estBadge(e))}<button class="btn btn-sm btn-primary" data-job="${escHtml(e.id)}">🔧 เปิดใบงาน</button>${e.followDate ? `<span class="badge badge-warning" style="align-self:center">ตาม ${formatDate(e.followDate)}</span>` : `<button class="btn btn-sm btn-secondary" data-later="${escHtml(e.id)}">⏰ ยังไม่ทำ</button>`}`}
           ${estCanReply(e) ? `<button class="btn btn-sm btn-secondary" data-link="${escHtml(e.id)}" title="คัดลอกลิงก์ให้ลูกค้ากดตอบ">🔗 ลิงก์</button>` : ''}
+          ${e.jobNo || e.jobId ? '' : `<button class="btn btn-sm btn-secondary" data-edit="${escHtml(e.id)}" aria-label="แก้ไขใบประเมิน">✏️</button>`}
           <button class="btn btn-sm btn-secondary" data-print="${escHtml(e.id)}" aria-label="พิมพ์ใบประเมิน">🖨</button>
           <button class="btn btn-sm btn-ghost" data-del="${escHtml(e.id)}" aria-label="ลบใบประเมิน">🗑</button>
         </div></div>`).join('') || '<div style="text-align:center;color:var(--text-muted);padding:16px;font-size:0.85rem">ยังไม่มีใบประเมิน</div>'
@@ -109,6 +111,19 @@ export default async function RepairEstimatePage(container) {
     const rows = await listDocs('repair_estimates', [], 'createdAt', 'desc', 100).catch(() => [])
     past = rows.filter(e => !e.deleted)
     if (alive()) drawPast()
+  }
+
+  function startEdit(e) {
+    editing = e
+    for (const [id, k] of [['est-customer', 'customer'], ['est-phone', 'phone'], ['est-plate', 'plate'], ['est-model', 'model'], ['est-desc', 'desc']]) $(id).value = e[k] || ''
+    $('est-hours').value = e.laborHours || ''; $('est-disc').value = e.discount || ''; $('est-vat').checked = Number(e.vat) > 0
+    picker.use(e.customerId ? { id: e.customerId, name: e.customer, phone: e.phone } : null)
+    if (e.laborRate) rate = e.laborRate // คงค่าแรงที่เคยบอกลูกค้าไว้
+    mountParts(stock, e.items || []); drawSum()
+    const box = $('est-editing'); box.style.display = ''
+    box.innerHTML = `✏️ กำลังแก้ใบของ ${escHtml(e.customer || '-')} <button class="btn btn-xs btn-secondary" id="est-cancel">เลิกแก้</button>${e.custReply?.act ? '<br>ลูกค้าตอบราคาเดิมไว้แล้ว บันทึกแล้วต้องให้ลูกค้าตอบใหม่' : ''}`
+    $('est-cancel').addEventListener('click', () => RepairEstimatePage(container))
+    $('est-customer').scrollIntoView({ block: 'center', behavior: 'smooth' })
   }
 
   async function save(send) {
@@ -121,17 +136,19 @@ export default async function RepairEstimatePage(container) {
     if (bad) { showToast('❗ ' + bad, 'error'); return }
     const btns = [$('est-save'), $('est-send')]
     btns.forEach(b => { b.disabled = true })
-    const link = send ? { shareToken: newShareToken(), shareAt: new Date().toISOString() } : {}
+    // แก้ใบเดิม: ลิงก์ที่ลูกค้าถืออยู่ใช้ต่อได้และเห็นราคาใหม่ แต่คำตอบเดิมเป็นของราคาเก่า ต้องให้ตอบใหม่
+    const old = editing, link = send ? { shareToken: old?.shareToken || newShareToken(), shareAt: new Date().toISOString() } : {}
+    const write = d => old ? updateDocData('repair_estimates', old.id, { ...d, by: old.by || myName(), custReply: null, status: send || old.status === 'sent' ? 'sent' : 'draft', editedBy: myName(), editedAt: new Date().toISOString() }) : createDoc('repair_estimates', { companyId: myEffectiveCompanyId(), ...d })
     try {
-      await createDoc('repair_estimates', {
+      await write({
         by: myName(), ...link,
-        companyId: myEffectiveCompanyId(), customer, phone, customerId: picker.id || null, plate: val('est-plate'), model: val('est-model'), desc: val('est-desc'),
+        customer, phone, customerId: picker.id || null, plate: val('est-plate'), model: val('est-model'), desc: val('est-desc'),
         items, laborHours: hours, laborRate: hours ? rate : 0, discount: Number(val('est-disc')) || 0, ...t, status: send ? 'sent' : 'draft',
       })
       let sent = false
       if (send) { try { await sendToCustomer(phone, estMessage({ plate: val('est-plate'), ...t }, estShareUrl(link.shareToken)), await loadContactPrefs()); sent = true } catch { /* แจ้งด้านล่าง */ } }
       if (send && !sent) showToast('⚠️ บันทึกแล้ว แต่ส่งข้อความไม่สำเร็จ กรุณาโทรแจ้งลูกค้าเอง', 'error', 6000)
-      else showToast(send ? `📤 บันทึกและส่งราคาให้ ${customer} แล้ว` : '✅ บันทึกใบประเมินแล้ว', 'success')
+      else showToast(send ? `📤 บันทึกและส่งราคาให้ ${customer} แล้ว` : old ? '✅ แก้ใบประเมินแล้ว' : '✅ บันทึกใบประเมินแล้ว', 'success')
       if (alive()) RepairEstimatePage(container)
     } catch {
       showToast('บันทึกใบประเมินไม่สำเร็จ', 'error')
@@ -149,8 +166,9 @@ export default async function RepairEstimatePage(container) {
   $('est-save').addEventListener('click', () => save(false))
   $('est-send').addEventListener('click', () => save(true))
   $('est-past').addEventListener('click', async ev => {
-    const b = ev.target.closest('button'), id = b?.dataset.job || b?.dataset.link || b?.dataset.later || b?.dataset.print || b?.dataset.del, e = past.find(x => x.id === id)
+    const b = ev.target.closest('button'), id = b?.dataset.job || b?.dataset.link || b?.dataset.later || b?.dataset.edit || b?.dataset.print || b?.dataset.del, e = past.find(x => x.id === id)
     if (!e) return
+    if (b.dataset.edit) return startEdit(e)
     if (b.dataset.print) return printRepairEstimate(e)
     if (b.dataset.link) {
       // (v1.0.3332) ลูกค้าดูรายการและกด "ซ่อมเลย" ในมือถือได้ พนักงานรู้ทันที
@@ -168,7 +186,7 @@ export default async function RepairEstimatePage(container) {
 
   loadPast()
   loadLaborRate().then(r => { rate = r; if (alive()) { drawRate(); drawSum() } })
-  listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).then(rows => { if (alive() && rows.length) mountParts(rows, editor.value()) }).catch(() => {})
+  listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).then(rows => { stock = rows; if (alive() && rows.length) mountParts(rows, editor.value()) }).catch(() => {})
 }
 
 const sumRow = (l, v) => `<div style="display:flex;justify-content:space-between;align-items:center"><span style="color:var(--text-muted)">${l}</span><span>${v}</span></div>`

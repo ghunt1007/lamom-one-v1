@@ -10,6 +10,7 @@ import { listDocs, createDoc, updateDocData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
 import { myName } from '../../utils/myName.js'
 
 
@@ -41,6 +42,11 @@ export default async function StaffGrievancesPage(container) {
 
   let cases = []
   let filterStatus = 'all'
+  // แจ้งเฉพาะว่ามีเรื่อง ไม่บอกหัวข้อหรือชื่อคน เพราะแจ้งเตือนอาจโผล่บนหน้าจอให้คนอื่นเห็น
+  const LINK = '/hr/grievances', tellHr = () => notifyTeam({ type: 'hr', title: '📢 มีเรื่องร้องเรียนภายในเรื่องใหม่', body: 'เปิดดูรายละเอียดได้ในหน้าเรื่องร้องเรียน', link: LINK, roles: ['hr'] }).catch(() => {})
+  const tellSender = (c, body) => c.submittedBy && c.submittedBy !== me.uid && notifyTeam({ type: 'hr', title: '📢 เรื่องที่คุณยื่นไว้มีความคืบหน้า', body, link: LINK, uids: [c.submittedBy] }).catch(() => {})
+  // คนที่ถูกร้องเรียนหรือคนยื่นเอง ปิดเรื่องเองไม่ได้ (เจ้าของร้านทำได้ เพราะไม่มีใครอยู่เหนือ)
+  const partOf = c => !['owner', 'admin'].includes(myRole) && (c.submittedBy === me.uid || (myName('') && String(c.against || '').includes(myName(''))))
   let loading = true
 
   async function loadData() {
@@ -147,7 +153,7 @@ export default async function StaffGrievancesPage(container) {
           resolvedAt: null,
           companyId: myEffectiveCompanyId(),
         })
-        showToast('📤 ส่งเรื่องร้องเรียนแล้ว', 'success'); close(); await loadData()
+        tellHr(); showToast('📤 ส่งเรื่องร้องเรียนแล้ว ฝ่ายบุคคลได้รับแจ้งแล้ว', 'success'); close(); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
   }
@@ -155,6 +161,7 @@ export default async function StaffGrievancesPage(container) {
   function openCaseDetail(c) {
     const cat = CATEGORIES[c.category] || CATEGORIES.other
     const st = STATUS[c.status] || STATUS.pending
+    const open = !['resolved', 'rejected'].includes(c.status), can = isHandler && open && !partOf(c)
     const { el, close } = openModal({
       title: `${cat.label}`, size: 'md',
       body: `<div style="display:flex;flex-direction:column;gap:10px">
@@ -169,13 +176,14 @@ export default async function StaffGrievancesPage(container) {
           <div style="font-size:0.72rem;color:var(--text-muted);margin-bottom:2px">ผลการดำเนินการ (โดย ${escHtml(c.resolvedBy || '-')})</div>
           <div style="font-size:0.85rem;white-space:pre-wrap">${escHtml(c.resolution)}</div>
         </div>` : ''}
-        ${isHandler && c.status !== 'resolved' && c.status !== 'rejected' ? `
+        ${isHandler && open && !can ? '<div style="font-size:0.8rem;color:var(--warning)">คุณเกี่ยวข้องกับเรื่องนี้ ให้คนอื่นเป็นคนตรวจสอบ</div>' : ''}
+        ${can ? `
         <div class="input-group" style="margin-top:6px">
           <label class="input-label">บันทึกผลการดำเนินการ</label>
           <textarea class="input" id="gd-resolution" rows="3" placeholder="สิ่งที่ตรวจสอบ/ดำเนินการไปแล้ว">${escHtml(c.resolution || '')}</textarea>
         </div>` : ''}
       </div>`,
-      footer: isHandler && c.status !== 'resolved' && c.status !== 'rejected' ? `
+      footer: can ? `
         <button class="btn btn-secondary" id="gdc">ปิด</button>
         ${c.status === 'pending' ? `<button class="btn btn-primary" id="gd-review">🔍 เริ่มตรวจสอบ</button>` : ''}
         <button class="btn btn-danger" id="gd-reject">❌ ไม่ดำเนินการ</button>
@@ -184,14 +192,16 @@ export default async function StaffGrievancesPage(container) {
     })
     el.querySelector('#gdc').addEventListener('click', close)
     el.querySelector('#gd-review')?.addEventListener('click', async () => {
-      try { await updateDocData('staff_grievances', c.id, { status: 'in_review' }); showToast('🔍 เริ่มตรวจสอบแล้ว', 'success'); close(); await loadData() }
+      try { await updateDocData('staff_grievances', c.id, { status: 'in_review' }); tellSender(c, 'ฝ่ายบุคคลรับเรื่องแล้ว กำลังตรวจสอบ'); showToast('🔍 เริ่มตรวจสอบแล้ว', 'success'); close(); await loadData() }
       catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     el.querySelector('#gd-reject')?.addEventListener('click', async () => {
-      if (!await confirmDialog({ title: 'ไม่ดำเนินการ', message: 'ยืนยันปิดเรื่องนี้โดยไม่ดำเนินการ?', confirmText: 'ยืนยัน', danger: true })) return
       const resolution = el.querySelector('#gd-resolution')?.value.trim() || ''
+      if (!resolution) { showToast('❗ เขียนเหตุผลที่ไม่ดำเนินการก่อน คนยื่นจะได้เข้าใจ', 'warning'); return }
+      if (!await confirmDialog({ title: 'ไม่ดำเนินการ', message: 'ยืนยันปิดเรื่องนี้โดยไม่ดำเนินการ?', confirmText: 'ยืนยัน', danger: true })) return
       try {
         await updateDocData('staff_grievances', c.id, { status: 'rejected', resolution, resolvedBy: myName(), resolvedAt: new Date().toISOString() })
+        tellSender(c, 'เรื่องถูกปิดแล้ว เปิดดูเหตุผลได้')
         showToast('ปิดเรื่องแล้ว', 'warning'); close(); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
@@ -200,6 +210,7 @@ export default async function StaffGrievancesPage(container) {
       if (!resolution) { showToast('❗ บันทึกผลการดำเนินการก่อนปิดเรื่อง', 'warning'); return }
       try {
         await updateDocData('staff_grievances', c.id, { status: 'resolved', resolution, resolvedBy: myName(), resolvedAt: new Date().toISOString() })
+        tellSender(c, 'ดำเนินการแล้ว เปิดดูผลได้')
         showToast('✅ ดำเนินการเสร็จสิ้น', 'success'); close(); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })

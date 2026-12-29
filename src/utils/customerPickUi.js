@@ -33,5 +33,6 @@ export function attachCustomerPicker({ nameEl, phoneEl, box, load, onPick } = {}
   nameEl?.addEventListener('input', deb)
   phoneEl?.addEventListener('input', deb)
   hide()
-  return { get id() { return id }, list: () => cache || [] }
+  // use: เปิดฟอร์มแก้ของเดิมที่ผูกลูกค้าไว้แล้ว ให้ยังผูกคนเดิม
+  return { get id() { return id }, use: c => { id = c?.id || null; id ? linked(c) : hide() }, list: () => cache || [] }
 }

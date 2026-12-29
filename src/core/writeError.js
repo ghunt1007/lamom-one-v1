@@ -11,10 +11,14 @@ export function writeWhy(e) {
 }
 // ครอบการเขียนใน db.js: ติดป้ายว่าเป็น error จากการบันทึก แล้วโยนต่อเหมือนเดิม
 const QUIET = ['notifications', 'error_log', 'audit_log']
+const mark = { start: 0, fail: 0 }
+export const writeMark = () => mark // formKeep ใช้ดูว่าฟอร์มที่เพิ่งปิดบันทึกแล้วหรือยัง
 export function tagWrite(promise, col) {
+  if (!QUIET.includes(col)) mark.start = Date.now()
   if (!QUIET.includes(col)) watchWrite(promise)
   return promise.catch(e => {
     if (!QUIET.includes(col)) {
+      mark.fail = Date.now()
       last = { why: writeWhy(e), at: Date.now() }
       try { e.dbWrite = col } catch { /* error บางชนิดแก้ไม่ได้ */ }
     }

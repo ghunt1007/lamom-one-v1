@@ -426,6 +426,7 @@ export const PAGE_COLLECTIONS = {
   "loaner_loans"
  ],
  "/finance/cashflow": [
+  "bookings",
   "cash_flow",
   "cashier_payments",
   "consignments",
