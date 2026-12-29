@@ -118,6 +118,12 @@ export async function markReEnquiry(env, token, id, lead = {}, now = new Date().
   return call(fetchImpl, `${fsBase(env)}/customers/${encodeURIComponent(id)}?${mask}&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) })
 }
 
+export async function markReferralClaim(env, token, id, { code, name }, now = new Date().toISOString(), fetchImpl = fetch) {
+  const fields = fsFields({ referralClaimCode: clip(code, 20), referralClaimName: clip(name || '', 60), referralClaimAt: new Date(now) })
+  const mask = Object.keys(fields).map(k => `updateMask.fieldPaths=${encodeURIComponent(k)}`).join('&')
+  return call(fetchImpl, `${fsBase(env)}/customers/${encodeURIComponent(id)}?${mask}&currentDocument.exists=true`, { method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields }) })
+}
+
 /**
  * สร้างลูกค้าจากลีด — คืน { created, duplicate, id }
  * docId ตายตัว (เช่น fblead_<id>) กันสร้างซ้ำเมื่อช่องทางส่งซ้ำ · เบอร์/อีเมลซ้ำ = ไม่สร้าง แต่เพิ่มโน้ตให้ลูกค้าเดิม
@@ -706,6 +712,8 @@ export async function handleLeadForm(request, env, getToken, deps = {}) {
   // นัดทดลองขับลงตารางเดียวกับหน้า Test Drive (สถานะ "นัดแล้ว" พร้อมหมายเหตุให้โทรยืนยัน) — พลาดก็ยังมีข้อความในโน้ตลูกค้าและแจ้งเตือน
   if (td) await createTestDrive(env, token, { lead: r.duplicate && !r.created && r.owner ? { ...lead, assignedTo: r.owner } : lead, customerId: r.id, td, companyId: lead.companyId || env.LINE_LEAD_COMPANY_ID || null, now: new Date(deps.now || Date.now()).toISOString() }, fetchImpl).catch(() => false)
   if (ti) await createTradeIn(env, token, { lead, customerId: r.id, ti, companyId: lead.companyId || env.LINE_LEAD_COMPANY_ID || null, now: new Date(deps.now || Date.now()).toISOString() }, fetchImpl).catch(() => false)
+  // (v1.0.3417) ฟรีแลนซ์ส่งชื่อลูกค้าที่มีในระบบอยู่แล้ว → ไม่นับให้เอง แต่จดไว้ให้ผู้จัดการตัดสินที่หน้า 🧑‍💼 ฟรีแลนซ์
+  if (r.duplicate && !r.created && r.id && ref && referrer?.freelance) await markReferralClaim(env, token, r.id, { code: ref, name: referrer.name }, new Date(nowMs).toISOString(), fetchImpl).catch(() => null)
   await tell(deps, lead, r)
   // ไม่บอกคนกรอกว่าเบอร์นี้เคยมีในระบบหรือไม่ (กันเดาข้อมูลลูกค้า)
   const [line, tel] = await Promise.all([lineBasicId(env, fetchImpl, nowMs).catch(() => ''), shopPhone(env, token, fetchImpl, nowMs).catch(() => '')])
