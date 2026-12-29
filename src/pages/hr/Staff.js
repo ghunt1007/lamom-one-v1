@@ -1,3 +1,4 @@
+import { onlyChanged } from '../../utils/freshEdit.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { openHandover, customersHeldBy, renameSellerWork } from '../../utils/handoverModal.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData, setDocData, migrateStaffSalaries, hardDeleteDoc } from '../../core/db.js'
@@ -519,7 +520,7 @@ export default async function StaffPage(container) {
   }
 
   function openForm(existing = null) {
-    const isEdit = !!existing
+    const isEdit = !!existing, opened = { ...existing } // ค่าตอนเปิดฟอร์ม
     const { el, close } = openModal({
       title: isEdit ? '✏️ แก้ไขข้อมูล ' + escHtml(existing.firstName) : '➕ เพิ่มพนักงาน', size: 'lg',
       body: `
@@ -798,7 +799,7 @@ export default async function StaffPage(container) {
         let staffId = existing?.id
         const oldName = isEdit ? `${existing.firstName || ''} ${existing.lastName || ''}`.trim() : ''
         const justLeft = isEdit && data.status === 'inactive' && existing.status !== 'inactive'
-        if (isEdit) { await updateDocData('staff', existing.id, data); Object.assign(existing, data) }
+        if (isEdit) { const patch = onlyChanged(data, opened); if (Object.keys(patch).length) await updateDocData('staff', existing.id, patch); Object.assign(existing, patch) }
         else {
           // Phase 2 หลายบริษัท — ติด companyId ของบริษัทหลักที่พนักงานคนสร้างสังกัดอยู่ (ถ้ามี) พนักงานเดิม
           // ที่ไม่มี companyId ยังเห็นได้ทุกคนเหมือนเดิม (ไม่ถูกกรองออก)

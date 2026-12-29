@@ -4,6 +4,7 @@ import { showToast } from '../core/store.js'
 import { createDoc, updateDocData, softDelete } from '../core/db.js'
 import { myEffectiveCompanyId } from '../core/companyScope.js'
 import { escHtml } from './escape.js'
+import { onlyChanged } from './freshEdit.js'
 import { deletedToast } from './undoDelete.js'
 
 /** ตรวจค่าที่กรอกตามรายการช่อง → { row, bad } (bad = ข้อความแรกที่ต้องแก้) */
@@ -40,6 +41,7 @@ export function openRecord(cfg, r = null, { rows = [], reload } = {}) {
   })
   const name = () => cfg.nameOf ? cfg.nameOf(r) : cfg.card(r).title, col = r?._col || cfg.col
   cfg.more?.bind?.(el, r)
+  const opened = r && { ...r } // (v1.0.3342) ค่าตอนเปิด ใช้เขียนเฉพาะช่องที่ต่างจากที่บันทึกไว้
   el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => { close(); acts[b.dataset.act].run() }))
   el.querySelector('#rb-x').addEventListener('click', close)
   el.querySelector('#rb-del')?.addEventListener('click', async () => {
@@ -54,7 +56,8 @@ export function openRecord(cfg, r = null, { rows = [], reload } = {}) {
     try {
       if (cfg.more?.read) Object.assign(row, await cfg.more.read(el, r, row))
       const data = cfg.toSave?.(row, r) || row
-      r ? await updateDocData(col, r.id, data) : await createDoc(cfg.col, { ...(cfg.extra || {}), ...data, ...(cfg.scoped ? { companyId: myEffectiveCompanyId() } : {}) })
+      const patch = r && onlyChanged(data, opened)
+      r ? Object.keys(patch).length && await updateDocData(col, r.id, patch) : await createDoc(cfg.col, { ...(cfg.extra || {}), ...data, ...(cfg.scoped ? { companyId: myEffectiveCompanyId() } : {}) })
       await cfg.after?.(r, data)
       showToast('✅ บันทึกแล้ว', 'success'); close(); await reload?.()
     } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }

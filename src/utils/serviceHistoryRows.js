@@ -3,6 +3,7 @@
  * เดิมหน้านี้อ่านแต่ service_history_records งานที่ช่างเปิดใน Job Card จึงไม่เคยขึ้นในประวัติ
  */
 import { ymdBangkok } from './format.js'
+import { repairText } from './repairNotes.js'
 const num = v => Number(v) || 0
 const ST = { waiting: 'pending', open: 'pending', checkin: 'in_progress', diagnosing: 'in_progress', inprogress: 'in_progress', qc: 'in_progress', completed: 'done', closed: 'done', ready: 'done' }
 
@@ -12,7 +13,7 @@ export function jobToHistory(j) {
     id: j.id, _job: true, no: j.jobNo || j.id, customerId: j.customerId || '', customerName: j.custName || '', phone: j.phone || '', brand: j.brand || '', model: j.model || '',
     plate: j.plate || '', vin: j.vin || '', mileage: num(j.mileage), type: j.type || '', technicianName: j.techName || '',
     date: ymdBangkok(j.scheduledDate || j.createdAt) || '', completedDate: ymdBangkok(j.doneAt) || null, status: ST[j.status] || j.status || 'pending',
-    laborCost: num(j.labor), partsCost, totalCost: num(j.labor) + partsCost, services: String(j.desc || '').split('\n').map(s => s.trim()).filter(Boolean), notes: j.notes || '',
+    laborCost: num(j.labor), partsCost, totalCost: num(j.labor) + partsCost, services: String(j.desc || '').split('\n').map(s => s.trim()).filter(Boolean), notes: [j.notes, repairText(j)].filter(Boolean).join('\n'),
   }
 }
 

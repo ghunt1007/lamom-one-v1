@@ -1,6 +1,7 @@
 // (v1.0.1339) พิมพ์ใบรับรถ/ใบสั่งงานซ่อม (A4 หัวบริษัท) จากหน้าใบงานศูนย์บริการ — เดิมไม่มีปุ่มพิมพ์เลย
 // มีช่องเซ็นลูกค้า (ส่งรถ) / พนักงานรับรถ / ลูกค้ารับรถคืน · j = เอกสาร job_cards
 import { carLabel } from './carLabel.js'
+import { repairText } from './repairNotes.js'
 import { jobParts, partsSum, jobTotal } from './partsFlow.js'
 import { formatDate } from './format.js'
 import { docHeader, docFooter, esc, printDocument } from './print.js'
@@ -21,6 +22,7 @@ export function jobCardHtml(j = {}, { typeLabel = '', statusLabel = '' } = {}) {
       kv('ประเภทงาน', strip(typeLabel) || j.type) + kv('สถานะ', strip(statusLabel)) + kv('ช่างผู้รับผิดชอบ', j.techName) + kv('เบย์', j.bay) +
     '</tbody></table>' +
     '<div class="note-box" style="white-space:pre-wrap;min-height:60px">' + esc(j.desc || '-') + '</div>' +
+    (repairText(j) ? '<div class="note-box" style="white-space:pre-wrap">' + esc(repairText(j)) + '</div>' : '') +
     '<table class="grid"><thead><tr><th>อะไหล่ / ค่าบริการ</th><th class="num">จำนวนเงิน (บาท)</th></tr></thead><tbody>' +
       parts.map(p => '<tr><td>' + esc(p.name) + (p.qty > 1 ? ' × ' + esc(p.qty) : '') + '</td><td class="num">' + (p.price ? m0(p.price * p.qty) : '') + '</td></tr>').join('') +
       '<tr><td>ค่าแรง</td><td class="num">' + m0(j.labor) + '</td></tr>' +

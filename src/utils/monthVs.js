@@ -1,5 +1,5 @@
 // (v1.0.2984) "รถคันไหนมีรอย" · "เดือนนี้เทียบเดือนก่อน" / "ทำไมยอดเดือนนี้ตก" · "เดือนนี้รับมัดจำกี่ราย"
-import { dmy } from './format.js'
+import { dmy, ymdBangkok } from './format.js'
 import { isCancelled, deliveredMonth } from './bookingStatus.js'
 
 const alive = rows => (rows || []).filter(x => x && !x.deleted)
@@ -42,7 +42,7 @@ export function monthVsAnswer(bookings, customers = [], { today = '' } = {}) {
   const upTo = (d, m) => d.startsWith(m) && (m === ym || d.slice(8, 10) <= dd)
   const bk = alive(bookings), cnt = (rows, f) => [rows.filter(x => upTo(f(x), ym)).length, rows.filter(x => upTo(f(x), pm)).length]
   const live = bk.filter(b => !isCancelled(b)), booked = b => day(b.bookingDate)
-  const book = cnt(live, booked), lead = cnt(alive(customers), c => day(typeof c.createdAt === 'string' ? c.createdAt : c.createdAt?.toDate ? c.createdAt.toDate().toISOString() : ''))
+  const book = cnt(live, booked), lead = cnt(alive(customers), c => ymdBangkok(c.createdAt))
   const lost = [bk.filter(b => isCancelled(b) && upTo(booked(b), ym)).length, bk.filter(b => isCancelled(b) && upTo(booked(b), pm)).length]
   const out1 = b => { const m = deliveredMonth(b); return m ? day(b.cutDate) || day(b.actualDeliveryDate) || `${m}-01` : '' }, sent = cnt(live, out1)
   const line = (icon, name, [a, b], tail = '') => `${icon} ${name} ${a} · เดือนก่อน ${b}${a === b ? ' (เท่ากัน)' : a > b ? ` (📈 +${a - b})` : ` (📉 -${b - a})`}${tail}`

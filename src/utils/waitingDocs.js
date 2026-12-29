@@ -2,7 +2,7 @@
 // เดิมเก็บไว้ในแฟ้มเฉยๆ พอใบจองเข้ามา ต้องโยนซ้ำเอง → จำไว้ใน savedTo.waitBk แล้วลงใบจองให้ตอนใบจองเข้าแอป
 import { listDocs, readDoc, updateDocData } from '../core/db.js'
 import { companyScopeFilters } from '../core/companyScope.js'
-import { todayBangkok } from './format.js'
+import { todayBangkok, ymdBangkok } from './format.js'
 import { notifyTeam } from './teamNotify.js'
 import { waitingSlips, confirmedSlips, sameSlip } from './paySlips.js'
 import { syncFinBooking } from './finBookingSync.js'
@@ -12,7 +12,7 @@ const DAYS = 60
 /** เอกสารที่ยังรอใบจอง เก่าก่อน (ฟังก์ชันล้วน) */
 export function docsWaiting(docs = [], today = '') {
   const from = new Date(Date.parse(today + 'T00:00:00Z') - DAYS * 864e5).toISOString().slice(0, 10)
-  const day = d => String(typeof d.createdAt === 'string' ? d.createdAt : d.createdAt?.toDate?.()?.toISOString?.() || today).slice(0, 10)
+  const day = d => ymdBangkok(d.createdAt) || today
   return (docs || []).filter(d => d && !d.deleted && d.status === 'saved' && (d.savedTo?.waitBk?.slip || d.savedTo?.waitBk?.finance) && day(d) >= from)
     .sort((a, b) => day(a).localeCompare(day(b)))
 }

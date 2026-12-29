@@ -1,3 +1,4 @@
+import { onlyChanged } from '../../utils/freshEdit.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { attachSwipe } from '../../utils/swipeActions.js'
@@ -266,7 +267,7 @@ export default async function TasksPage(container) {
   }
 
   function openForm(existing = null) {
-    const isEdit = !!existing
+    const isEdit = !!existing, opened = { ...existing } // ค่าตอนเปิดฟอร์ม
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้/พรุ่งนี้" ผิดไป 1 วันทุกครั้งที่
     // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
     // เป็นจุดตั้งต้นเสมอ แล้วบวกวันด้วย UTC methods (ไม่ผูกกับ timezone ของเครื่อง/เบราว์เซอร์ผู้ใช้)
@@ -322,7 +323,7 @@ export default async function TasksPage(container) {
         createdAt: existing?.createdAt || new Date().toISOString(),
       }
       try {
-        if (isEdit) { await updateDocData('tasks', existing.id, data); Object.assign(existing, data) }
+        if (isEdit) { const patch = onlyChanged(data, opened); if (Object.keys(patch).length) await updateDocData('tasks', existing.id, patch); Object.assign(existing, patch) }
         else {
           // Phase 2 หลายบริษัท — ติด companyId ของบริษัทหลักที่พนักงานคนสร้างสังกัดอยู่ (ถ้ามี) งานเดิมที่ไม่มี
           // companyId ยังเห็นได้ทุกคนเหมือนเดิม (ไม่ถูกกรองออก)

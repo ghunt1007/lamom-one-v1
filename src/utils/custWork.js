@@ -1,6 +1,6 @@
 // (v1.0.2932) "เคลมมานะถึงไหน" / "PDI รถมานะผ่านไหม" / "รถมานะมีปัญหาอะไรไหม"
 // → เคลม · เรื่องร้องเรียน · นัดศูนย์ · งานซ่อม · PDI ของลูกค้าคนเดียว (รวมที่มาจากเอกสารที่โยนให้ AI) · ฟังก์ชันล้วน LINE + LAMI
-import { dmy } from './format.js'
+import { dmy, ymdBangkok } from './format.js'
 
 const N = '(?:คุณ\\s*)?([ก-๙A-Za-z.]{2,30}?)'
 const STATE = '(?:ถึงไหน|ไปถึงไหน|เป็นไง|เป็นยังไง|ว่าไง|เสร็จ(?:หรือ)?ยัง|ผ่าน(?:หรือ)?(?:ยัง|ไหม|มั้ย)|เรียบร้อย(?:หรือ)?(?:ยัง|ไหม)|มี(?:อะไร)?ไหม)(?:แล้ว|บ้าง)?'
@@ -33,7 +33,7 @@ const COMP = { open: '🔴 ยังไม่แก้', investigating: '🔍 �
 const tel = v => String(v || '').replace(/\D/g, '').slice(-9)
 const key = v => String(v || '').replace(/^(?:คุณ|นาย|นางสาว|นาง|น\.ส\.)\s*/, '').replace(/[\s\-.]/g, '').toUpperCase()
 const alive = l => (l || []).filter(x => x && !x.deleted)
-const ymd = v => { const s = v?.toDate ? v.toDate().toISOString() : String(v || ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : '' }
+const ymd = v => ymdBangkok(v)
 const isFit = x => /^ติดตั้ง/.test(x.note || '') || /^ติดตั้ง/.test(x.type || '')
 const full = c => [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
 

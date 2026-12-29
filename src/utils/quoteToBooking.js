@@ -1,3 +1,4 @@
+import { ymdBangkok } from './format.js'
 import { quoteRate, isCashQuote, CASH_BOOKING } from './installment.js'
 import { flatPay, rateVal } from './shopRate.js'
 // (2026-11-02) ใบเสนอราคา → ใบจอง โดยไม่ต้องพิมพ์ซ้ำ
@@ -49,7 +50,7 @@ export function quoteToWizard(q, vehicles = []) {
 
 // (v1.0.2759) จองลูกค้าที่มีใบเสนอราคาค้างอยู่ → ใบล่าสุดที่ยังไม่จอง/ไม่ปฏิเสธ (ภายใน 60 วัน) เอามาเติมให้เอง
 const digits = p => String(p || '').replace(/\D/g, '').slice(-9)
-const dayOf = q => String(q.createdDate || (typeof q.createdAt === 'string' ? q.createdAt : q.createdAt?.seconds ? new Date(q.createdAt.seconds * 1000).toISOString() : '')).slice(0, 10)
+const dayOf = q => ymdBangkok(q.createdDate || q.createdAt)
 export function openQuoteFor(quotes = [], { customerId = null, phone = '' } = {}, today = '', days = 60) {
   const k = digits(phone)
   const from = today ? new Date(Date.parse(today) - days * 86400000).toISOString().slice(0, 10) : ''

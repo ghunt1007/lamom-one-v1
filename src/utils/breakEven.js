@@ -1,4 +1,5 @@
 // (v1.0.3270) จุดคุ้มทุน — ตั้งต้นจากตัวเลขจริงในระบบ ไม่มีข้อมูล = null ให้กรอกเอง · ฟังก์ชันล้วน
+import { ymdBangkok } from './format.js'
 import { opexEntries, payrollOpexEntries } from './opex.js'
 import { hasCost } from './saleCost.js'
 import { jobParts } from './partsFlow.js'
@@ -11,7 +12,7 @@ export function breakEvenFacts({ sold = [], claims = [], petty = [], partners = 
   const ox = opexEntries(claims, petty, partners, bills, approvals, manual), px = payrollOpexEntries(pay)
   const costs = months.map(m => ({ op: sumBy(ox, m), pay: sumBy(px, m) })).filter(x => x.op + x.pay > 0)
   const costed = sold.filter(s => months.concat(ym).includes(String(s.date || '').slice(0, 7)) && hasCost(s.cost, s.salePrice))
-  const svc = months.map(m => jobs.filter(j => j && !j.deleted && ['done', 'delivered'].includes(j.status) && String(j.doneAt || j.createdAt || '').slice(0, 7) === m)
+  const svc = months.map(m => jobs.filter(j => j && !j.deleted && ['done', 'delivered'].includes(j.status) && ymdBangkok(j.doneAt || j.createdAt).slice(0, 7) === m)
     .reduce((a, j) => a + num(j.labor) + jobParts(j).reduce((s, p) => s + (p.price - p.cost) * p.qty, 0), 0)).filter(v => v > 0)
   return {
     fixed: avg(costs.map(x => x.op + x.pay)), fixedMonths: costs.length, noPayroll: costs.length > 0 && !costs.some(x => x.pay > 0),

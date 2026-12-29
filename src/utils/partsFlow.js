@@ -1,8 +1,9 @@
 // (v1.0.3265) อะไหล่ครบวงจร: รับของจาก PO → สต็อกเพิ่ม · ใช้ในใบงานซ่อม → สต็อกลด · วิเคราะห์จากการใช้จริง
 // ฟังก์ชันล้วน ไม่แตะฐานข้อมูล (หน้าเว็บเป็นคนเขียนด้วย incrementField แบบอะตอมมิก)
+import { ymdBangkok } from './format.js'
 const num = v => Number(v) || 0
 const key = s => String(s || '').replace(/\s+/g, '').toLowerCase()
-const ymd = v => String(typeof v?.toDate === 'function' ? v.toDate().toISOString() : v || '').slice(0, 10)
+const ymd = v => ymdBangkok(v)
 
 /** อะไหล่ในใบงาน → รูปเดียว (ของเก่าเป็นข้อความล้วน) */
 export const jobParts = j => (Array.isArray(j?.parts) ? j.parts : []).filter(Boolean).map(p => typeof p === 'string'

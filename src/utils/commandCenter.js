@@ -7,7 +7,7 @@ import { isCashBooking } from './finance.js'
 import { isCancelled, isDelivered, deliveredMonth } from './bookingStatus.js'
 import { PREP_STEPS, AFTER_STEPS, stepDone, usedSteps, lateSteps, applyStepDeadlines, PREP_DEFAULT_DUE, AFTER_DEFAULT_DUE } from './deliveryPrep.js'
 import { portalStatusLabel, isKeyedBooking } from './deepalPortal.js'
-import { dmy } from './format.js'
+import { dmy, ymdBangkok } from './format.js'
 
 export const DEPTS = {
   sales: { label: 'ขาย', icon: '🧑‍💼' },
@@ -66,7 +66,7 @@ const cashOf = b => isCashBooking(b) || /ซื้อสด/.test(String(b.statu
  * prepSteps/afterSteps = ขั้นที่ร้านใช้จริง (usedSteps) — ขั้นที่ไม่มีใครเคยกรอกไม่นับ
  */
 export function bookingStages(b, today, { prepSteps = PREP_STEPS, afterSteps = AFTER_STEPS, useBrand = true } = {}) {
-  const age = between(b.bookingDate || String(b.createdAt || '').slice(0, 10), today)
+  const age = between(b.bookingDate || ymdBangkok(b.createdAt), today)
   const toDelivery = between(today, b.deliveryDate)
   const delivered = isDelivered(b)
   const cash = cashOf(b)
@@ -137,7 +137,7 @@ export function commandRows(bookings = [], { today, afterDays = 60, isMine = () 
     rows.push({
       b, stages, current, dept: current.dept,
       late: lateList.length > 0, lateCount: lateList.length,
-      age: between(b.bookingDate || String(b.createdAt || '').slice(0, 10), today),
+      age: between(b.bookingDate || ymdBangkok(b.createdAt), today),
       stuck: between(stageSince(b, current.key), today),
     })
   }
