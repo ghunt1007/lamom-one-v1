@@ -12,7 +12,8 @@ import { companyScopeFilters } from '../../core/companyScope.js'
 import { exportMultiSheet } from '../../utils/importExport.js'
 import { dueDates } from '../../utils/payrollFiling.js'
 import { escHtml } from '../../utils/escape.js'
-import { vatRows, vatChecks } from '../../utils/taxFigures.js'
+import { vatStamp } from '../../utils/vatMonth.js'
+import { vatRows, vatChecks, vatYm } from '../../utils/taxFigures.js'
 import { closedIn, serviceRevenue } from '../../utils/serviceRev.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
@@ -77,7 +78,7 @@ export default async function VatReportPage(container) {
 
   function renderPage() {
     const invoicesOut = allInvoicesOut.filter(i => i.date.startsWith(viewMonth))
-    const invoicesIn = allInvoicesIn.filter(i => i.date.startsWith(viewMonth))
+    const invoicesIn = allInvoicesIn.filter(i => vatYm(i) === viewMonth)
     const vatOut = invoicesOut.reduce((a, i) => a + i.vat, 0)
     const vatIn = invoicesIn.reduce((a, i) => a + i.vat, 0)
     const netVat = vatOut - vatIn
@@ -188,7 +189,7 @@ export default async function VatReportPage(container) {
                 ${invoicesIn.map(i => `
                   <tr style="border-bottom:1px solid var(--border);font-size:0.8rem">
                     <td style="padding:8px 14px;font-size:0.74rem;color:var(--text-muted)">${formatDate(i.date)} · ${escHtml(i.id)}</td>
-                    <td style="padding:8px 10px">${escHtml(i.supplier)}</td>
+                    <td style="padding:8px 10px">${escHtml(i.supplier)}${i.ym ? `<div style="font-size:0.72rem;color:var(--warning)">🖊 เขียนบนใบ: ${vatStamp(i.ym)}</div>` : ''}</td>
                     <td style="padding:8px 10px;text-align:center"><span class="badge badge-secondary" style="font-size:0.6rem">${escHtml(i.category)}</span></td>
                     <td style="padding:8px 10px;text-align:right" data-l="ก่อน VAT">${formatCurrency(i.amount)}</td>
                     <td style="padding:8px 14px;text-align:right;font-weight:700;color:var(--primary)" data-l="VAT">${formatCurrency(i.vat)}</td>
@@ -214,7 +215,7 @@ export default async function VatReportPage(container) {
       const dmy = d => `${d.slice(8, 10)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
       const sorted = a => [...a].sort((x, y) => x.date.localeCompare(y.date))
       const outRows = sorted(invoicesOut).map((i, n) => ({ 'ลำดับ': n + 1, 'วันที่': dmy(i.date), 'อ้างอิง': i.id, 'ชื่อผู้ซื้อ': i.customer, 'รายการ': i.category, 'มูลค่าสินค้า/บริการ': i.amount, 'ภาษีมูลค่าเพิ่ม': i.vat }))
-      const inRows = sorted(invoicesIn).map((i, n) => ({ 'ลำดับ': n + 1, 'วันที่': dmy(i.date), 'อ้างอิง': i.id, 'ชื่อผู้ขาย': i.supplier, 'รายการ': i.category, 'มูลค่าสินค้า/บริการ': i.amount, 'ภาษีมูลค่าเพิ่ม': i.vat }))
+      const inRows = sorted(invoicesIn).map((i, n) => ({ 'ลำดับ': n + 1, 'วันที่': dmy(i.date), 'อ้างอิง': i.id, 'ชื่อผู้ขาย': i.supplier, 'รายการ': i.ym ? `${i.category} (${vatStamp(i.ym)})` : i.category, 'มูลค่าสินค้า/บริการ': i.amount, 'ภาษีมูลค่าเพิ่ม': i.vat }))
       const tot = (rows, nameKey) => rows.length ? [...rows, { 'ลำดับ': '', 'วันที่': '', 'อ้างอิง': '', [nameKey]: 'รวม', 'รายการ': '', 'มูลค่าสินค้า/บริการ': rows.reduce((a, r) => a + r['มูลค่าสินค้า/บริการ'], 0), 'ภาษีมูลค่าเพิ่ม': rows.reduce((a, r) => a + r['ภาษีมูลค่าเพิ่ม'], 0) }] : []
       const summary = [
         { 'รายการ': 'ยอดขาย (ก่อน VAT)', 'บาท': salesTotal }, { 'รายการ': 'ภาษีขาย', 'บาท': vatOut },

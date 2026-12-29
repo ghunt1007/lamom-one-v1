@@ -3,6 +3,7 @@
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
 import { normSource, sourceName } from './sourcePerformance.js'
+import { vatRows, vatYm } from './taxFigures.js'
 import { finName } from './bookingQuestions.js'
 import { modelOf } from './carLabel.js'
 import { isClosedJob, closedDay } from './serviceRev.js'
@@ -2163,8 +2164,8 @@ export function vatAnswer({ sales = [], pos = [], today, prev = false }) {
   if (!priced.length) return { n: 0, text: `🧾 ภาษีขาย${label}: ${inMonth.length ? `ขายไป ${inMonth.length} คัน แต่ยังไม่มีคันไหนกรอกราคาขาย` : 'ยังไม่มีรถที่ขายในเดือนนี้'} จึงยังคำนวณ VAT ไม่ได้\n💡 ใส่ราคาขายในใบจอง แล้วดูรายละเอียดได้ที่หน้ารายงาน VAT` }
   const out = priced.reduce((a, x) => a + vatOf(x.salePrice), 0)
   const costed = inMonth.filter(x => Number(x.cost) > 0)
-  const poIn = pos.filter(p => p && !p.deleted && p.status === 'received' && p.cat !== 'vehicle' && Number(p.amount) > 0 && String(p.requestDate || '').slice(0, 7) === ym)
-  const vin = costed.reduce((a, x) => a + vatOf(x.cost), 0) + poIn.reduce((a, p) => a + vatOf(p.amount), 0)
+  const poIn = vatRows([], pos).inp.filter(r => vatYm(r) === ym) // (v1.0.3364) ชุดเดียวกับหน้าภาษี: ใช้ยอดในบิลจริงและงวดที่ใช้สิทธิ์
+  const vin = costed.reduce((a, x) => a + vatOf(x.cost), 0) + poIn.reduce((a, r) => a + r.vat, 0)
   const net = out - vin
   const lines = [`🧾 VAT ${label}`, `• ภาษีขาย ${thb(out)} (${priced.length} คัน${inMonth.length > priced.length ? ` จาก ${inMonth.length} · ${inMonth.length - priced.length} คันยังไม่มีราคาขาย` : ''})`]
   lines.push(costed.length || poIn.length ? `• ภาษีซื้อ ${thb(vin)} (ต้นทุนรถ ${costed.length} คัน${poIn.length ? ` + ใบสั่งซื้อ ${poIn.length} ใบ` : ''})` : '• ภาษีซื้อ: ยังไม่มีคันไหนกรอกต้นทุนรถ / ใบสั่งซื้อที่รับของ')

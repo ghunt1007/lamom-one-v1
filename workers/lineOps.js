@@ -42,6 +42,7 @@ import * as more from '../src/utils/moreAsk.js'
 import { pickVehicle } from '../src/utils/quoteCopy.js'
 import { carWanted } from '../src/utils/carWanted.js'
 import { AFFORD_PCT } from '../src/utils/payQuestions.js'
+import { partsBills } from '../src/utils/payables.js'
 import * as oq from '../src/utils/opsQuestions.js'
 import * as hr from '../src/utils/hrAsk.js'
 import { custGroupAnswer } from '../src/utils/custGroupAsk.js'
@@ -242,7 +243,7 @@ export const LINE_OPS = {
   servicetop: { cols: { job_cards: null }, run: (d, o, today) => oq.serviceTopAnswer(d.job_cards, { today, by: o.by, free: !!o.free }) },
   floorplan: { cols: { floor_plan: null }, ownerOnly: true, run: (d, o, today) => oq.floorPlanAnswer(d.floor_plan, { today }) },
   petty: { cols: { petty_cash: null, finance_settings: null }, ownerOnly: true, run: (d, o, today) => oq.pettyAnswer(d.petty_cash, { today, float: (d.finance_settings || []).find(x => x.id === 'petty_cash')?.float }) },
-  vat: { cols: { bookings: null, purchase_orders: null }, ownerOnly: true, run: (d, o, today) => oq.vatAnswer({ sales: salesRowsFromBookings(d.bookings), pos: d.purchase_orders, today, prev: o.prev }) },
+  vat: { cols: { bookings: null, purchase_orders: null, parts_orders: null }, ownerOnly: true, run: (d, o, today) => oq.vatAnswer({ sales: salesRowsFromBookings(d.bookings), pos: [...(d.purchase_orders || []), ...partsBills(d.parts_orders)], today, prev: o.prev }) },
   schedposts: { cols: { broadcasts: null }, ownerOnly: true, run: d => oq.schedPostsAnswer({ posts: null, broadcasts: d.broadcasts }) },
   tdpending: { cols: { test_drives: 'staff' }, run: (d, o, today) => oq.tdPendingAnswer(d.test_drives, { today }) },
   tdnobook: { cols: { test_drives: 'staff', bookings: null, customers: null }, run: (d, o, today) => oq.tdNoBookAnswer(d.test_drives, d.bookings, { today, range: o.range, customers: d.customers }) },
