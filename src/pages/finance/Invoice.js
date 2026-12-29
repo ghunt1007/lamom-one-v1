@@ -4,6 +4,7 @@
  * (v1.0.3285) เดิมทุกใบบันทึกเป็น "ฉบับร่าง" และไม่มีทางเปลี่ยน ยอดรอชำระ/เกินกำหนดจึงเป็น 0 ตลอด
  * ตอนนี้ออกแล้ว = รอชำระทันที · หลายรายการต่อใบ · รับเงินที่จุดรับเงินที่เดียว · ยกเลิกและแก้ร่างได้
  */
+import { carBuyer } from '../../utils/taxFigures.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { formatCurrency, formatDate, todayBangkok, ymdBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -55,8 +56,9 @@ export default async function InvoicePage(container) {
       // เฉพาะรถที่ขายจบแล้ว และราคารถรวม VAT อยู่แล้ว จึงถอด VAT ออกจากราคา ไม่บวกซ้ำ
       carDocs = bookings.filter(b => b && !b.deleted && isDelivered(b)).map((b, i) => {
         const day = String(b.cutDate || b.actualDeliveryDate || b.bookingDate || '').slice(0, 10), gross = Number(b.salePrice || b.price) || 0
-        return { id: 'bk-' + b.id, type: 'invoice', no: 'INV-' + (b.bookingNo || `${day.slice(0, 4) || today.slice(0, 4)}-${String(b.id || i + 1).slice(-5).toUpperCase()}`), custName: b.custName || 'ลูกค้า', custTax: b.custTax || '', date: day, dueDate: day,
-          items: [{ desc: [b.brand, b.model, b.variant].filter(Boolean).join(' ') || 'รถยนต์', qty: 1, unit: 'คัน', price: gross / 1.07, vat: 7 }], status: 'paid', grossTotal: gross, paidDate: String(b.actualDeliveryDate || b.cutDate || '').slice(0, 10), note: b.note || '', _live: true }
+        const to = carBuyer(b)
+        return { id: 'bk-' + b.id, type: 'invoice', no: 'INV-' + (b.bookingNo || `${day.slice(0, 4) || today.slice(0, 4)}-${String(b.id || i + 1).slice(-5).toUpperCase()}`), custName: to.name, custTax: to.renter ? '' : b.custTax || '', renter: to.renter, date: day, dueDate: day,
+          items: [{ desc: [b.brand, b.model, b.variant].filter(Boolean).join(' ') || 'รถยนต์', qty: 1, unit: 'คัน', price: gross / 1.07, vat: 7 }], status: 'paid', grossTotal: gross, paidDate: String(b.actualDeliveryDate || b.cutDate || '').slice(0, 10), note: [to.renter && `ผู้เช่าซื้อ ${to.renter}`, b.note].filter(Boolean).join(' · '), _live: true }
       })
     } catch { docs = []; carDocs = [] }
     if (container.__routerGen === myGen) render()
@@ -69,7 +71,7 @@ export default async function InvoicePage(container) {
   function render() {
     const inv = docs.filter(d => d.type === 'invoice'), sum = st => inv.filter(d => invoiceStatus(d, today) === st).reduce((a, d) => a + (st === 'paid' ? calcDoc(d).total : invoiceLeft(d)), 0)
     const s = q.trim().toLowerCase()
-    const list = all().filter(d => (!type || (type === 'car' ? d._live : d.type === type && !d._live)) && (!status || invoiceStatus(d, today) === status) && (!s || `${d.custName} ${d.no} ${d.custPhone || ''}`.toLowerCase().includes(s))).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+    const list = all().filter(d => (!type || (type === 'car' ? d._live : d.type === type && !d._live)) && (!status || invoiceStatus(d, today) === status) && (!s || `${d.custName} ${d.note || ""} ${d.no} ${d.custPhone || ''}`.toLowerCase().includes(s))).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
     const chip = (on, attr, label) => `<button class="btn btn-sm ${on ? 'btn-primary' : 'btn-secondary'}" ${attr} aria-pressed="${on}">${label}</button>`
     renderKeepFocus(container, `
       <div class="page-content animate-slide fx-page">
@@ -93,7 +95,7 @@ export default async function InvoicePage(container) {
             const st = invoiceStatus(d, today), left = invoiceLeft(d), total = calcDoc(d).total
             return `<tr data-id="${escHtml(d.id)}" style="cursor:pointer">
               <td style="font-size:0.8rem">${escHtml(d.no)}<div style="font-size:0.7rem;color:var(--text-muted)">${DOC_TYPES[d.type]?.label || 'เอกสาร'}</div></td>
-              <td style="font-size:0.85rem;overflow-wrap:anywhere">${escHtml(d.custName)}</td>
+              <td style="font-size:0.85rem;overflow-wrap:anywhere">${escHtml(d.custName)}${d.renter ? `<div style="font-size:0.75rem;color:var(--text-muted)">ผู้เช่าซื้อ ${escHtml(d.renter)}</div>` : ""}</td>
               <td data-l="วันที่" style="font-size:0.8rem">${formatDate(d.date)}</td>
               <td data-l="ครบกำหนด" style="font-size:0.8rem${st === 'overdue' ? ';color:var(--danger)' : ''}">${d.type === 'invoice' && !d._live && d.dueDate ? formatDate(d.dueDate) : '-'}</td>
               <td class="text-right" style="font-weight:700">${formatCurrency(total)}${d.paidSoFar && left > 0 && st !== 'cancelled' ? `<div style="font-size:0.7rem;font-weight:400;color:var(--text-muted)">เหลือ ${formatCurrency(left)}</div>` : ''}</td>

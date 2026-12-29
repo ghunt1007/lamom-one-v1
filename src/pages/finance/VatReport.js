@@ -54,14 +54,15 @@ export default async function VatReportPage(container) {
   let missing = [], jobs = null, raw = { sales: [], pos: [] }
 
   async function loadData() {
-    let sales = [], pos = []
+    let sales = [], pos = [], every = [], used = []
     missing = []
     await Promise.all([
-      getSalesData().then(r => { sales = r.filter(s => s.delivered) }).catch(() => missing.push('รายการขาย')), // (v1.0.3257) ออกใบกำกับเมื่อส่งมอบ
+      getSalesData().then(r => { every = r; sales = r.filter(s => s.delivered) }).catch(() => missing.push('รายการขาย')), // (v1.0.3257) ออกใบกำกับเมื่อส่งมอบ
       loadPurchases().then(r => { pos = r }).catch(() => missing.push('ใบสั่งซื้อ')),
+      listAllDocs('used_cars', [], 'date', 'desc').then(r => { used = r }).catch(() => {}),
       listAllDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc').then(r => { jobs = r }).catch(() => { jobs = null }),
     ])
-    raw = { sales, pos }
+    raw = { sales, pos, all: every, used }
     const vr = vatRows(sales, pos)
     const out = vr.out.map(r => ({ ...r, customer: r.who })), inp = vr.inp.map(r => ({ ...r, supplier: r.who }))
 

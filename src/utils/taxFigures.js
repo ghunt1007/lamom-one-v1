@@ -1,16 +1,22 @@
 // (v1.0.3326) ตัวเลขภาษีของแต่ละงวด ใช้ร่วมกันทั้งหน้า Tax Report และ VAT Report — ฟังก์ชันล้วน มีเทสใน taxFigures.test.js
 // ราคา/ต้นทุนรถและมูลค่าใบสั่งซื้อเก็บเป็นราคารวม VAT แล้ว จึงถอด 7/107 · ไม่มีข้อมูล = null (หน้าโชว์ "—") ไม่ใช่ 0
+import { isCashBooking } from './finance.js'
 import { buildMonthlyFiling } from './payrollFiling.js'
 import { buildWhtFiling } from './whtFiling.js'
 import { vatStamp } from './vatMonth.js'
 
 export function extractVat(fullPrice) {
   const p = Number(fullPrice) || 0
-  const vat = Math.round(p * 7 / 107)
-  return { amount: p - vat, vat }
+  const vat = Math.round(p * 700 / 107) / 100 // (v1.0.3373) เก็บสตางค์ให้ตรงใบกำกับ เดิมปัดเป็นบาท รวมหลายใบแล้วเพี้ยน
+  return { amount: Math.round((p - vat) * 100) / 100, vat }
 }
 const day = v => String(v || '').slice(0, 10)
 const PO_CAT = { parts: 'อะไหล่', supplies: 'อุปกรณ์', service: 'บริการ' }
+
+/** (v1.0.3373) ชื่อในใบกำกับของรถ: ลูกค้าเช่าซื้อ = ร้านขายให้ไฟแนนซ์ทั้งคัน ต้องออกใบกำกับให้ไฟแนนซ์
+ *  ที่มา: คำสั่งกรมสรรพากรที่ ป.36/2536 ข้อ 5(4) */
+export const carBuyer = s => { const co = String(s?.financeCo || '').trim(), who = s?.custName || 'ลูกค้า'; return co && !isCashBooking(s) && Number(s.financeAmount) > 0 ? { name: co, renter: who } : { name: who, renter: '' } }
+const buyerText = s => { const b = carBuyer(s); return b.renter ? `${b.name} (ผู้เช่าซื้อ ${b.renter})` : b.name }
 
 /** ภาษีขาย (out) = รถที่ส่งมอบแล้ว · ภาษีซื้อ (inp) = ต้นทุนรถคันนั้น + ใบสั่งซื้อที่รับของแล้ว (ไม่ใช่รถ ไม่นับที่ลบ) */
 export function vatRows(sales = [], pos = []) {
@@ -18,7 +24,7 @@ export function vatRows(sales = [], pos = []) {
   for (const s of sales || []) {
     const date = day(s?.date)
     if (!date || s.delivered === false) continue
-    if (Number(s.salePrice) > 0) out.push({ id: 'INV-' + s.id, date, who: s.custName || 'ลูกค้า', ...extractVat(s.salePrice), category: 'รถยนต์' })
+    if (Number(s.salePrice) > 0) out.push({ id: 'INV-' + s.id, date, who: buyerText(s), ...extractVat(s.salePrice), category: 'รถยนต์' })
     if (Number(s.cost) > 0) inp.push({ id: 'PO-' + s.id, date, who: s.brand || 'ผู้จัดจำหน่ายรถ', ...extractVat(s.cost), category: 'ต้นทุนรถ' })
   }
   for (const p of pos || []) {
@@ -57,12 +63,17 @@ export function whtFigures(certs, month, type) {
 }
 
 /** (v1.0.3331) สิ่งที่ควรดูก่อนยื่น ภ.พ.30 ของเดือน ym · [{ icon, text, sub, link }] ว่าง = ไม่พบอะไรผิดสังเกต */
-export function vatChecks({ sales = [], pos = [] }, ym) {
+/** all = แถวขายทุกใบรวมที่ยังไม่ส่งมอบ · used = รถมือสอง (ไม่ส่ง = ไม่ตรวจข้อนั้น) */
+export function vatChecks({ sales = [], pos = [], all = [], used = [] }, ym) {
   const out = [], baht = v => Number(v).toLocaleString('en-US'), dm = d => `${d.slice(8)}/${d.slice(5, 7)}/${+d.slice(0, 4) + 543}`
   const cars = sales.filter(s => day(s?.date).startsWith(ym) && s.delivered !== false)
   const noCost = cars.filter(s => Number(s.salePrice) > 0 && !(Number(s.cost) > 0)), noPrice = cars.filter(s => !(Number(s.salePrice) > 0))
   if (noCost.length) out.push({ icon: '🚗', text: `ส่งมอบแล้วแต่ยังไม่ใส่ต้นทุนรถ ${noCost.length} คัน`, sub: 'ภาษีซื้อของรถเหล่านี้ยังไม่ถูกนับ ยอดที่ต้องจ่ายจึงสูงเกินจริง', link: '/finance/monthly-close' })
   if (noPrice.length) out.push({ icon: '❗', text: `ส่งมอบแล้วแต่ไม่มีราคาขาย ${noPrice.length} คัน`, sub: 'ภาษีขายจึงขาดไป', link: '/crm/bookings' })
+  const dep = all.filter(s => s && !(s.delivered && day(s.date).startsWith(ym)) && Number(s.bookingDeposit) > 0 && day(s.bookingDate).startsWith(ym))
+  if (dep.length) out.push({ icon: '🎫', text: `รับเงินจองเดือนนี้ ${dep.length} ใบ รวม ${baht(dep.reduce((a, s) => a + Number(s.bookingDeposit), 0))} บาท ของรถที่ยังไม่ส่งมอบ`, sub: 'ถ้าใบจองระบุว่าคืนเต็มจำนวนโดยไม่มีเงื่อนไขและทำตามนั้นจริง ยังไม่ต้องออกใบกำกับ ถ้ามีเงื่อนไขริบหรือหัก ต้องออกใบกำกับและยื่นภาษีขายตั้งแต่เดือนที่รับเงิน (คำสั่งกรมสรรพากร ป.36/2536 ข้อ 5)', link: '/finance/deposit' })
+  const old = used.filter(c => c && !c.deleted && c.status === 'sold' && Number(c.sold) > 0 && day(c.soldDate).startsWith(ym))
+  if (old.length) out.push({ icon: '🚙', text: `ขายรถมือสอง ${old.length} คัน รวม ${baht(old.reduce((a, c) => a + Number(c.sold), 0))} บาท ยังไม่รวมในภาษีขายของรายงานนี้`, sub: 'ถ้าร้านเป็นผู้ขายเอง ให้ผู้ทำบัญชีเพิ่มภาษีขายของรถเหล่านี้ก่อนยื่น', link: '/dms/used-car' })
   const live = pos.filter(p => p && !p.deleted && p.status === 'received' && p.cat !== 'vehicle' && Number(p.amount) > 0 && day(p.requestDate)).map(p => ({ who: String(p.supplier || '').trim(), amt: Number(p.billAmount) || Number(p.amount), date: day((Number(p.billAmount) > 0 && p.billDate) || p.requestDate) }))
   const mine = live.filter(p => p.date.startsWith(ym)), t = +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1
   const prev = [1, 2, 3].map(k => `${Math.floor((t - k) / 12)}-${String((t - k) % 12 + 1).padStart(2, '0')}`), names = new Set(live.map(p => p.who).filter(Boolean))

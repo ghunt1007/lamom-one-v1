@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { vatRows, pp30Figures, pnd1Figures, whtFigures } from './taxFigures.js'
+import { vatChecks, vatRows, pp30Figures, pnd1Figures, whtFigures } from './taxFigures.js'
 import { houseAsk } from './houseAsk.js'
 import { whtText } from './buyAsk.js'
 import { vatAnswer } from './opsQuestions.js'
@@ -50,5 +50,16 @@ describe('vatChecks ก่อนยื่น ภ.พ.30', async () => {
     const all = ['2026-10', '2026-11', '2026-12'].map(m => po('ก', m + '-02'))
     expect(vatChecks({ pos: all }, '2027-01')).toHaveLength(1)
     expect(vatChecks({ pos: [...all, po('ก', '2027-01-02')] }, '2027-01')).toEqual([])
+  })
+})
+describe('ผู้ซื้อในใบกำกับ และเงินจอง', () => {
+  it('เช่าซื้อออกให้ไฟแนนซ์ ซื้อสดออกให้ลูกค้า', () => {
+    const s = { id: '1', date: '2026-12-02', salePrice: 1070, custName: 'วิชัย', financeCo: 'กสิกร', financeAmount: 800 }
+    expect(vatRows([s]).out[0].who).toBe('กสิกร (ผู้เช่าซื้อ วิชัย)'); expect(vatRows([{ ...s, financeCo: 'ซื้อสด', financeAmount: 0 }]).out[0].who).toBe('วิชัย')
+    expect(vatRows([{ ...s, salePrice: 1000000 }]).out[0]).toMatchObject({ vat: 65420.56, amount: 934579.44 })
+  })
+  it('เตือนเงินจองของรถที่ยังไม่ส่งมอบ และรถมือสองที่ยังไม่รวม', () => {
+    const c = vatChecks({ all: [{ bookingDate: '2026-12-05', bookingDeposit: 5000 }, { bookingDate: '2026-11-05', bookingDeposit: 5000 }, { bookingDate: '2026-12-01', date: '2026-12-09', delivered: true, bookingDeposit: 9 }], used: [{ status: 'sold', sold: 300000, soldDate: '2026-12-03' }] }, '2026-12').map(x => x.text)
+    expect(c[0]).toContain('1 ใบ รวม 5,000'); expect(c[1]).toContain('รถมือสอง 1 คัน')
   })
 })

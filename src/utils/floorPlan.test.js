@@ -32,3 +32,12 @@ describe('v1.0.3367 สินเชื่อสต็อก', () => {
     expect(t).toContain('ขายแล้วยังไม่ปิดยอด 1 คัน'); expect(t).toContain('ถึงวันนี้ ฿1,000')
   })
 })
+import { monthInterest } from './floorPlan.js'
+describe('ดอกเบี้ยของเดือน', () => {
+  const cfg = { rate: 3.65, freeDays: 10 }, u = (o = {}) => ({ status: 'active', drawDate: '2026-11-01', principal: 1000000, ...o }) // วันละ 100 บาท
+  it('นับเฉพาะวันของเดือนนั้น หลังช่วงปลอดดอกเบี้ย และหยุดที่วันปิดยอด', () => {
+    expect(monthInterest([u()], cfg, '2026-11', '2026-12-29')).toBe(2000); expect(monthInterest([u()], cfg, '2026-12', '2026-12-29')).toBe(2800)
+    expect(monthInterest([u({ status: 'paid', paidDate: '2026-12-11' })], cfg, '2026-12', '2026-12-29')).toBe(1000); expect(monthInterest([u({ status: 'paid', paidDate: '2026-11-20' })], cfg, '2026-12', '2026-12-29')).toBe(0)
+    expect(monthInterest([u()], {}, '2026-12', '2026-12-29')).toBe(null)
+  })
+})

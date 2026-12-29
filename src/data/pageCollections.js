@@ -1031,6 +1031,7 @@ export const PAGE_COLLECTIONS = {
   "job_cards",
   "parts_orders",
   "purchase_orders",
+  "used_cars",
   "vat_invoices"
  ],
  "/dms/reservation": [
