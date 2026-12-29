@@ -1,4 +1,3 @@
-import { carOf } from '../../utils/carLabel.js'
 /**
  * Sales War Room — ศูนย์บัญชาการขาย
  * Route: /crm/warroom
@@ -17,7 +16,7 @@ import { getSalesData, watchDocs, seedDemoData, listDocs } from '../../core/db.j
 import { realFunnel, stepRate, repeatBuyers } from '../../utils/realFunnel.js'
 import { navigate } from '../../core/router.js'
 import { on } from '../../core/store.js'
-import { classifyLostReason } from '../../utils/lostReason.js'
+import { lostDealsOf, lostWithin } from '../../utils/lostDeals.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js'
 import { dealValue } from '../../utils/salesAi.js'
@@ -101,30 +100,7 @@ export default async function WarRoomPage(container) {
     const hot = customers.filter(l => l.temperature === 'hot' || l.stage === 'pp' || l.stage === 'booking' || l.stage === 'delivered').length
     ;[f.lead, hot, f.td, f.quote, f.booked, repeatBuyers(sales)].forEach((n, i) => { journeyStages[i].count = n })
 
-    // Win/Loss — same source blending as LostDealAnalysis.js
-    const fromBookings = bookings
-      .filter(b => b.status === 'ถอนจอง')
-      .map(b => ({
-        id: b.bookingNo || b.id,
-        custName: b.custName || '',
-        interestedIn: carOf(b),
-        budget: b.price || 0,
-        lostReason: classifyLostReason(b.cancelReason),
-        lostTo: b.cancelLostTo || null,
-      }))
-    const fromLeads = customers
-      .filter(l => l.isLost === true)
-      .map(l => ({
-        id: l.id,
-        custName: [l.firstName, l.lastName].filter(Boolean).join(' ') || l.custName || l.name || '',
-        interestedIn: l.interestedModel || carOf(l) || l.interest || '',
-        budget: l.budget || 0,
-        lostReason: classifyLostReason(l.lostReason),
-        lostTo: l.lostTo || null,
-      }))
-    const live = [...fromBookings, ...fromLeads]
-    // เดิมต่อข้อมูลตัวอย่างเข้ากับของจริงเสมอทุกครั้งที่มีข้อมูลจริงอย่างน้อย 1 รายการ (ไม่ใช่ fallback
-    // เฉพาะตอนไม่มีข้อมูลจริงเลย) ทำให้ดีลปลอมปนกับดีลจริงถาวรตั้งแต่มีข้อมูลจริงรายการแรก
+    const live = lostWithin(lostDealsOf({ bookings, leads: customers, quotes: quotations, sees: (who, r) => scopeIncludesRecord(visScope, who, r) }), 90)
     if (live.length) { lostDeals = live; lostDealsLive = true }
   }
 
@@ -171,7 +147,8 @@ export default async function WarRoomPage(container) {
 
   // ── Derived numbers for the top summary strip ──────────────────────────────
   function computeSummary() {
-    const activeCustomers = customers.filter(c => !c.isLost)
+    // (v1.0.3380) เฉพาะคนที่ยังคุยอยู่ ตรงกับหน้าดีลที่กำลังขาย · เดิมรวมรถที่จองและส่งมอบไปแล้วด้วย
+    const activeCustomers = customers.filter(c => !c.isLost && ['lead', 'pp'].includes(c.stage))
     const pipelineValue = activeCustomers.reduce((s, c) => s + val(c), 0)
 
     // เดิมไม่กันตัวหารเป็น 0 (ไม่มี Lead เลย) ทำให้โชว์ NaN%/Infinity% ให้ผู้ใช้เห็น
@@ -199,10 +176,10 @@ export default async function WarRoomPage(container) {
     const s = computeSummary()
     return `
       <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
-        ${kpi('💰 มูลค่า Pipeline รวม', formatCurrency(s.pipelineValue), 'primary')}
+        ${kpi('💰 ดีลที่กำลังคุย', formatCurrency(s.pipelineValue), 'primary')}
         ${kpi('📊 ปิดการขายรวม', s.overallConv + '%', s.overallConv >= 8 ? 'success' : 'warning')}
         ${kpi('⚠️ จุดรั่วใหญ่สุด', s.worstDropLabel, 'danger', true)}
-        ${kpi('❌ เหตุผลเสียดีลหลัก', s.topReasonLabel.replace(/^[^\s]+ /, ''), 'warning', true)}
+        ${kpi('❌ เหตุผลเสียดีลหลัก 90 วัน', s.topReasonLabel.replace(/^[^\s]+ /, ''), 'warning', true)}
       </div>
     `
   }
@@ -315,8 +292,8 @@ export default async function WarRoomPage(container) {
     return `
       <div style="font-size:0.72rem;color:${lostDealsLive?'var(--success)':'var(--text-muted)'};margin-bottom:8px">${lostDealsLive?'● ข้อมูลจริง':'● ยังไม่มีดีลที่เสียในระบบ'}</div>
       <div class="kpi-grid" style="grid-template-columns:repeat(2,1fr);margin-bottom:16px">
-        ${kpi('💸 มูลค่าดีลที่เสีย', formatCurrency(totalLost), 'danger')}
-        ${kpi('📋 จำนวนดีลที่เสีย', lostDeals.length + ' ดีล', 'warning')}
+        ${kpi('💸 มูลค่าดีลที่เสีย 90 วัน', formatCurrency(totalLost), 'danger')}
+        ${kpi('📋 จำนวนดีลที่เสีย 90 วัน', lostDeals.length + ' ดีล', 'warning')}
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
         <div class="card" style="padding:16px">

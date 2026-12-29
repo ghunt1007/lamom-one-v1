@@ -126,7 +126,7 @@ export default async function WarrantyExpiryPage(container) {
 
         <!-- Table -->
         <div class="card" style="overflow-x:auto">
-          <table style="width:100%;border-collapse:collapse;min-width:860px">
+          <table data-cards style="width:100%;border-collapse:collapse;min-width:860px">
             <thead><tr style="border-bottom:2px solid var(--border);font-size:0.72rem;color:var(--text-muted)">
               <th style="padding:10px 12px;text-align:left">รถ / ทะเบียน</th>
               <th>เจ้าของ</th>

@@ -84,7 +84,7 @@ export default async function InsurancePage(container) {
     }
 
     wrap.innerHTML = `<div class="table-wrap">
-      <table>
+      <table data-cards>
         <thead><tr>
           <th>เลขกรมธรรม์</th><th>ลูกค้า</th><th>รถ/ทะเบียน</th><th>บริษัทประกัน</th>
           <th>ประเภท</th><th>เบี้ยประกัน</th><th>ค่าคอม</th><th>สิ้นสุด</th><th>สถานะ</th><th></th>

@@ -2,6 +2,7 @@
 // ใช้ MutationObserver ตรวจจับตารางที่เพิ่งถูก render แล้วเสริมให้เลย (ไม่ต้องแก้ทุกหน้า)
 // ข้ามตารางที่ใส่ data-no-enhance="1" หรือไม่มี thead/tbody หรือแถวน้อยเกินไป
 
+import { autoCards } from './autoCards.js'
 const TH_MON = { 'ม.ค.': 1, 'ก.พ.': 2, 'มี.ค.': 3, 'เม.ย.': 4, 'พ.ค.': 5, 'มิ.ย.': 6, 'ก.ค.': 7, 'ส.ค.': 8, 'ก.ย.': 9, 'ต.ค.': 10, 'พ.ย.': 11, 'ธ.ค.': 12 }
 
 function thaiDateKey(s) {
@@ -246,6 +247,7 @@ function enhanceAllIn(root) {
     if (t.closest('#__lamom_print_frame')) return
     try { markWideTable(t) } catch (e) {}
     if (t.closest('.ai-tbl')) return // ตารางในคำตอบ AI สั้นอยู่แล้ว ไม่ต้องมีปุ่มกรอง
+    try { autoCards(t) } catch (e) {}
     try { enhanceTable(t) } catch (e) {}
   })
 }
@@ -263,7 +265,9 @@ export function initAutoTableTools() {
     pending = true
     requestAnimationFrame(() => {
       pending = false
-      pendingNodes.splice(0).forEach(n => enhanceAllIn(n))
+      const nodes = pendingNodes.splice(0)
+      nodes.forEach(n => enhanceAllIn(n))
+      new Set(nodes.map(n => n.tagName === 'TR' && n.closest('table')).filter(Boolean)).forEach(t => { try { autoCards(t) } catch (e) {} })
     })
   })
   observer.observe(document.body, { childList: true, subtree: true })
