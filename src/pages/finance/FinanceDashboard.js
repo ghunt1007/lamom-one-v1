@@ -1,5 +1,5 @@
 import { openModal } from '../../utils/modal.js'
-import { claimBook } from '../../utils/claimBook.js'
+import { claimBook, claimWarn } from '../../utils/claimBook.js'
 import { isManagerRole } from '../../utils/managerRole.js'
 import { seedDemoData, getSalesData, updateDocData, listLive } from '../../core/db.js'
 import { escHtml } from '../../utils/escape.js'
@@ -106,7 +106,7 @@ export default async function FinanceDashboard(container) {
   // (v1.0.3337) เงินที่ค่าย/ไฟแนนซ์ต้องคืนร้านตามแคมเปญ
   if (isManagerRole()) listLive('sales_programs', [], 'dateFrom', 'desc', 1000).then(ps => {
     const c = claimBook(ps, bookings, todayBangkok()), el = document.getElementById('fin-pay')
-    if (c.cars && el && container.__routerGen === myGen) el.insertAdjacentHTML('beforebegin', `<div class="card card-lift" data-nav="/crm/programs" style="padding:14px 16px;margin-bottom:16px;cursor:pointer"><b>🏭 รอเงินคืนจากแคมเปญ ${formatCurrency(c.amount)}</b><div style="font-size:0.8rem;color:var(--text-muted)">${c.cars} คัน ค้างนานสุด ${c.oldest} วัน แตะดูรายคัน</div></div>`)
+    if (c.cars && el && container.__routerGen === myGen) el.insertAdjacentHTML('beforebegin', `<div class="card card-lift" data-nav="/crm/programs" style="padding:14px 16px;margin-bottom:16px;cursor:pointer"><b>🏭 รอเงินคืนจากแคมเปญ ${formatCurrency(c.amount)}</b><div style="font-size:0.8rem;color:var(--text-muted)">${c.cars} คัน ค้างนานสุด ${c.oldest} วัน แตะดูรายคัน</div>${claimWarn(c) ? `<div style="font-size:0.8rem;color:var(--${c.late || c.soon ? 'danger' : 'warning'})">${claimWarn(c)}</div>` : ''}</div>`)
   }).catch(() => {})
 
   // (v1.0.2908) 💸 ส่งมอบแล้ว จัดไฟแนนซ์ แต่ยังไม่ได้ลงว่าไฟแนนซ์โอนค่ารถเข้าร้าน

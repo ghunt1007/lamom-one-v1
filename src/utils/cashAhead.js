@@ -4,6 +4,7 @@ import { payrollOpexEntries } from './opex.js'
 import { regularCosts, spendItems, addMonth } from './moneyReview.js'
 import { payDateOf } from './payDue.js'
 import { loanWaits } from './payrollAuto.js'
+import { chequesWaiting } from './chequeIn.js'
 import { refundStatusOf, refundDue } from './financeQueue.js'
 
 const DAY = 864e5
@@ -39,6 +40,7 @@ export function cashAhead(raw = {}, { today, days = 30, payDay = 'last', balance
   rows.sort((a, b) => a.date.localeCompare(b.date) || b.amt - a.amt)
   let left = balance, low = null
   for (const r of rows) if (left != null) { left -= r.amt; r.after = left; if (!low && left < 0) low = { date: r.date, after: left } }
-  const due = invoices.filter(i => i.left > 0 && i.due && i.due <= end)
+  // (v1.0.3402) เช็คที่รับมาแล้วรอเข้าบัญชี = เงินที่จะเข้า
+  const due = [...invoices, ...chequesWaiting(raw.payments, today).map(c => ({ due: c.date < today ? today : c.date, left: Number(c.p.amount) || 0 }))].filter(i => i.left > 0 && i.due && i.due <= end)
   return { rows, out: sum(rows, r => r.amt), end, left, low, coming: sum(due.filter(i => i.due >= today), i => i.left), late: sum(due.filter(i => i.due < today), i => i.left) }
 }

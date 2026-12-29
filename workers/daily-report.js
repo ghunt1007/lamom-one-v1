@@ -63,6 +63,7 @@ import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { referralOwed, referralUrl, newReferralCode } from '../src/utils/publicLinks.js'
 import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { taxDueLine } from '../src/utils/taxDeadlines.js'
+import { claimMorningLine } from '../src/utils/claimBook.js'
 import { ssoRegList, ssoDueLine } from '../src/utils/ssoReg.js'
 import { probationList, probationLine } from '../src/utils/probation.js'
 import { contractsDue, contractDueText } from '../src/utils/contractDue.js'
@@ -863,7 +864,7 @@ async function runMorningReminder(env, accessToken) {
       try {
         const u = (users || []).find(x => x && userNames(x, staff).includes(notifyNorm(t.name)))
         if (['finance', 'hr'].includes(u?.role)) { const pl = payDueText(data.payDue); if (pl) deptLines = [...deptLines, pl] }
-        if (u?.role === 'finance') { const tx = taxDueLine(today, new Set(data.complianceDone || [])); if (tx) deptLines = [...deptLines, tx]; if (data.debtLine) deptLines = [...deptLines, data.debtLine] }
+        if (u?.role === 'finance') { const tx = taxDueLine(today, new Set(data.complianceDone || [])); if (tx) deptLines = [...deptLines, tx]; const cl = claimMorningLine(data.programs, data.bookings, today); if (cl) deptLines = [...deptLines, cl]; if (data.debtLine) deptLines = [...deptLines, data.debtLine] }
       } catch {}
       // (v1.0.3056) นัดของคนนี้ 3 วันข้างหน้าที่ตรงวันโชว์รูมปิด → โทรเลื่อนก่อนลูกค้ามาเก้อ
       try {
@@ -4673,6 +4674,7 @@ export function buildMorningReminder(data, opts) {
   try { const ph = pendingHandoffLine(data.bookings, today); if (ph) cmdLine = cmdLine ? cmdLine + '\n' + ph : ph } catch {}
   try { const nh = nextYearHolidayLine(data.holidays, today); if (nh) cmdLine = cmdLine ? cmdLine + '\n' + nh : nh } catch {} // (v1.0.3083)
   try { const tx = taxDueLine(today, new Set(data.complianceDone || [])); if (tx) cmdLine = cmdLine ? cmdLine + '\n' + tx : tx } catch {} // (v1.0.3006)
+  try { const cl = claimMorningLine(data.programs, data.bookings, today); if (cl) cmdLine = cmdLine ? cmdLine + '\n' + cl : cl } catch {} // (v1.0.3402)
   try { const sl = ssoDueLine(data.ssoReg); if (sl) cmdLine = cmdLine ? cmdLine + '\n' + sl : sl } catch {} // (v1.0.3011)
   try { const pl = probationLine(data.probation); if (pl) cmdLine = cmdLine ? cmdLine + '\n' + pl : pl } catch {} // (v1.0.3015)
   try { const yl = payDueText(data.payDue); if (yl) cmdLine = cmdLine ? cmdLine + '\n' + yl : yl } catch {} // (v1.0.3025)

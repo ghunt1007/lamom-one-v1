@@ -15,7 +15,7 @@ import { getVisibilityScope, scopeIncludesRecord } from '../../core/hierarchy.js
 import { todayBangkok, formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { escHtml } from '../../utils/escape.js'
-import { claimBook } from '../../utils/claimBook.js'
+import { claimBook, claimWarn } from '../../utils/claimBook.js'
 import { mustReceive } from '../../utils/promoRisk.js'
 import { navigate } from '../../core/router.js'
 import { copyText } from '../../utils/copyText.js'
@@ -161,30 +161,30 @@ export default async function SalesProgramsPage(container) {
     if (!box || !isManager || !bookings) return
     const c = claimBook(programs, bookings, today)
     box.innerHTML = !c.cars ? '' : `<button type="button" class="card" id="sp-claim-open" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:14px 16px;margin-bottom:14px;--tone:var(--warning);display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center">
-      <span style="flex:1 1 200px;min-width:0"><b>🏭 รอเงินคืนจากแคมเปญ ${baht(c.amount)}</b><br><small style="color:var(--text-muted)">${c.cars} คัน จาก ${c.rows.length} แคมเปญ ค้างนานสุด ${c.oldest} วัน</small></span><span class="btn btn-sm btn-primary">ดูรายคัน</span></button>`
+      <span style="flex:1 1 200px;min-width:0"><b>🏭 รอเงินคืนจากแคมเปญ ${baht(c.amount)}</b><br><small style="color:var(--text-muted)">${c.cars} คัน จาก ${c.rows.length} แคมเปญ ค้างนานสุด ${c.oldest} วัน</small>${claimWarn(c) ? `<br><small style="color:var(--${c.late || c.soon ? 'danger' : 'warning'})">${claimWarn(c)}</small>` : ''}</span><span class="btn btn-sm btn-primary">ดูรายคัน</span></button>`
   }
   function openClaims() {
     const { el, close } = openModal({ title: '🏭 เงินคืนจากแคมเปญ', size: 'md', body: '<div id="cl-body"></div>', footer: '<button class="btn btn-secondary" id="cl-x">ปิด</button>' })
     const body = el.querySelector('#cl-body'), last = []
     const draw = () => {
       const c = claimBook(programs, bookings, today)
-      body.innerHTML = (last.length ? `<div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;font-size:0.84rem"><span style="flex:1;min-width:0">✅ ลงว่าได้เงินแล้ว ${last.at(-1).ids.length} คัน</span><button class="btn btn-ghost btn-sm" id="cl-undo">↩ ยกเลิก</button></div>` : '') +
+      body.innerHTML = (last.length ? `<div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;font-size:0.84rem"><span style="flex:1;min-width:0">✅ ลงว่า${last.at(-1).key === 'sent' ? 'ส่งเบิก' : 'ได้เงิน'}แล้ว ${last.at(-1).ids.length} คัน</span><button class="btn btn-ghost btn-sm" id="cl-undo">↩ ยกเลิก</button></div>` : '') +
         (c.rows.map(({ p, wait, got, amount }) => `<div style="margin-bottom:18px"><div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center"><div style="flex:1 1 180px;min-width:0"><b>${escHtml(p.title)}</b><div style="font-size:0.78rem;color:var(--text-muted)">คันละ ${baht(p.claimPer)} · ค้าง ${wait.length} คัน ${baht(amount)}${got ? ` · ได้แล้ว ${got} คัน` : ''}</div></div>
-          ${wait.length > 1 ? `<button class="btn btn-sm btn-secondary" data-cl="${escHtml(p.id)}">ได้ครบ ${wait.length} คัน</button>` : ''}</div>
-          ${wait.slice(0, 40).map(({ b, day, days }) => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.84rem"><div style="flex:1;min-width:0;overflow-wrap:anywhere">${escHtml(b.custName || b.bookingNo || '-')}<div style="font-size:0.76rem;color:var(--${days > 60 ? 'danger' : 'text-muted'})">${escHtml(b.model || '')} · ${day ? `${shortDateTh(day)} (${days} วัน)` : ''}</div></div><button class="btn btn-sm btn-success" data-cl="${escHtml(p.id)}" data-b="${escHtml(b.id)}">ได้แล้ว</button></div>`).join('')}${wait.length > 40 ? `<div class="sp-f-hint">อีก ${wait.length - 40} คัน</div>` : ''}</div>`).join('') || '<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-title">ได้เงินคืนครบทุกคันแล้ว</div></div>')
+          ${(n => n > 1 ? `<button class="btn btn-sm btn-primary" data-cl="${escHtml(p.id)}" data-k="sent">ส่งเบิกครบ ${n} คัน</button>` : '')(wait.filter(w => !w.sent).length)}${wait.length > 1 ? `<button class="btn btn-sm btn-secondary" data-cl="${escHtml(p.id)}">ได้ครบ ${wait.length} คัน</button>` : ''}</div>
+          ${wait.slice(0, 40).map(({ b, day, days, sent, left }) => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.84rem"><div style="flex:1;min-width:0;overflow-wrap:anywhere">${escHtml(b.custName || b.bookingNo || '-')}<div style="font-size:0.76rem;color:var(--${days > 60 ? 'danger' : 'text-muted'})">${escHtml(b.model || '')} · ${day ? `${shortDateTh(day)} (${days} วัน)` : ''}${sent ? ` · ส่งเบิก ${shortDateTh(sent)}` : ''}</div>${left != null && left <= 7 ? `<div style="font-size:0.76rem;color:var(--danger)">${left < 0 ? `เลยกำหนดส่งเบิก ${-left} วัน` : left ? `ต้องส่งเบิกใน ${left} วัน` : 'ต้องส่งเบิกวันนี้'}</div>` : ''}</div>${sent ? '' : `<button class="btn btn-sm btn-primary" data-cl="${escHtml(p.id)}" data-b="${escHtml(b.id)}" data-k="sent">ส่งเบิกแล้ว</button>`}<button class="btn btn-sm btn-success" data-cl="${escHtml(p.id)}" data-b="${escHtml(b.id)}">ได้แล้ว</button></div>`).join('')}${wait.length > 40 ? `<div class="sp-f-hint">อีก ${wait.length - 40} คัน</div>` : ''}</div>`).join('') || '<div class="empty-state"><div class="empty-icon">✅</div><div class="empty-title">ได้เงินคืนครบทุกคันแล้ว</div></div>')
     }
-    const save = async (p, claimed) => { await updateDocData(COL, p.id, { claimed }); p.claimed = claimed; const live = programs.find(x => x.id === p.id); if (live) live.claimed = claimed; renderClaim(); draw() }
+    const save = async (p, key, map) => { await updateDocData(COL, p.id, { [key]: map }); p[key] = map; const live = programs.find(x => x.id === p.id); if (live) live[key] = map; renderClaim(); draw() }
     body.addEventListener('click', async e => {
       const btn = e.target.closest('[data-cl],#cl-undo'); if (!btn) return
       btn.disabled = true
       try {
         if (btn.id === 'cl-undo') {
           const u = last.at(-1), p = programs.find(x => x.id === u.pid)
-          await save(p, Object.fromEntries(Object.entries(p.claimed || {}).filter(([k]) => !u.ids.includes(k)))); last.pop(); draw(); return
+          await save(p, u.key, Object.fromEntries(Object.entries(p[u.key] || {}).filter(([k]) => !u.ids.includes(k)))); last.pop(); draw(); return
         }
-        const row = claimBook(programs, bookings, today).rows.find(x => x.p.id === btn.dataset.cl), ids = btn.dataset.b ? [btn.dataset.b] : row.wait.map(x => x.b.id)
-        last.push({ pid: row.p.id, ids })
-        try { await save(row.p, { ...(row.p.claimed || {}), ...Object.fromEntries(ids.map(i => [i, today])) }) } catch (err) { last.pop(); throw err }
+        const row = claimBook(programs, bookings, today).rows.find(x => x.p.id === btn.dataset.cl), key = btn.dataset.k || 'claimed', ids = btn.dataset.b ? [btn.dataset.b] : row.wait.filter(x => key !== 'sent' || !x.sent).map(x => x.b.id)
+        last.push({ pid: row.p.id, ids, key })
+        try { await save(row.p, key, { ...(row.p[key] || {}), ...Object.fromEntries(ids.map(i => [i, today])) }) } catch (err) { last.pop(); throw err }
       } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ ลองใหม่', 'error') }
     })
     el.querySelector('#cl-x').addEventListener('click', close)
@@ -433,7 +433,7 @@ export default async function SalesProgramsPage(container) {
         <div class="input-group sp-x" data-for="bonus"><label class="input-label">ให้ใคร</label><select class="input" id="f-bfor">${keepOpt(v.bonusFor, Object.keys(BONUS_FOR))}${Object.entries(BONUS_FOR).map(([k, l]) => `<option value="${k}"${k === v.bonusFor ? ' selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="input-group sp-x" data-for="bonus"><label class="input-label">ชื่อ (ถ้าเฉพาะคน/ทีม) · ผู้ให้รางวัล</label><div class="sp-form-2"><input class="input" id="f-bowner" list="f-staff-dl" value="${escHtml(v.type === 'bonus' ? v.owner || '' : '')}" placeholder="ชื่อ"><input class="input" id="f-sponsor" value="${escHtml(v.sponsor || '')}" placeholder="เช่น แบรนด์ / โชว์รูม"></div></div>
         <div class="input-group sp-x" data-for="bonus margin mgmtfee"><label class="input-label">นับยอดจาก</label><select class="input" id="f-countby">${Object.entries(COUNT_BY).map(([k, l]) => `<option value="${k}"${k === (v.countBy || 'delivered') ? ' selected' : ''}>${l}ในช่วงแคมเปญ</option>`).join('')}</select></div>
-        ${isManager ? `<div class="input-group sp-x" data-for="brand finance margin"><label class="input-label">ค่ายหรือไฟแนนซ์คืนร้าน (บาท/คัน)</label><input class="input" type="number" id="f-claim" value="${v.claimPer || ''}" placeholder="ใส่แล้วระบบตามเงินให้รายคัน"></div>` : ''}
+        ${isManager ? `<div class="input-group sp-x" data-for="brand finance margin"><label class="input-label">ค่ายหรือไฟแนนซ์คืนร้าน (บาท/คัน)</label><input class="input" type="number" id="f-claim" value="${v.claimPer || ''}" placeholder="ใส่แล้วระบบตามเงินให้รายคัน"></div><div class="input-group sp-x" data-for="brand finance margin"><label class="input-label">ต้องส่งเบิกภายใน (วันหลังส่งมอบ)</label><input class="input" type="number" id="f-cdays" value="${v.claimDays || ''}" placeholder="ว่างไว้ถ้าไม่กำหนด"></div>` : ''}
         <div class="input-group sp-full"><label class="input-label">เงื่อนไข</label><textarea class="input" id="f-cond" rows="3" placeholder="เช่น เฉพาะจองและออกรถภายในเดือนนี้ · สีขาว/ดำ · จำกัด 10 คัน">${escHtml(v.conditions || '')}</textarea></div>
         <label class="sp-full sp-check sp-x" data-for="finance brand showroom team sales"><input type="checkbox" id="f-recv"${mustReceive(v) ? ' checked' : ''}> ลูกค้าต้องรับรถภายในวันสิ้นสุด (ระบบเตือนคันที่จองแล้วแต่อาจรับไม่ทัน)</label>
         <label class="sp-full sp-check"><input type="checkbox" id="f-draft"${v.status === 'draft' ? ' checked' : ''}> เก็บเป็นร่าง (ยังไม่ประกาศใช้)</label>
@@ -469,7 +469,7 @@ export default async function SalesProgramsPage(container) {
         percent: q('#f-pct').value, role: q('#f-role').value,
         owner: t === 'bonus' ? q('#f-bowner').value : q('#f-owner').value,
         bonusFor: q('#f-bfor').value, targetUnits: q('#f-target').value, sponsor: q('#f-sponsor').value,
-        countBy: q('#f-countby').value, claimPer: q('#f-claim')?.value ?? v.claimPer,
+        countBy: q('#f-countby').value, claimPer: q('#f-claim')?.value ?? v.claimPer, claimDays: q('#f-cdays')?.value ?? v.claimDays,
         receiveBy: q('#f-recv').checked === mustReceive({ conditions: q('#f-cond').value }) ? null : q('#f-recv').checked,
       })
       const err = validateProgram(data)
