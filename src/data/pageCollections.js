@@ -408,7 +408,13 @@ export const PAGE_COLLECTIONS = {
   "expense_receipts"
  ],
  "/service/appointment": [
+  "holidays",
+  "leave_requests",
+  "maintenance_schedules",
+  "parts",
+  "parts_orders",
   "service_appointments",
+  "shift_schedules",
   "staff"
  ],
  "/service/loaner": [

@@ -2,7 +2,7 @@ import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, todayBangkok, weekDatesOf } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, listLive, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
@@ -11,6 +11,9 @@ import { callLink } from '../../utils/callLink.js'
 import { serviceApptText, addDaysYmd } from '../../utils/apptConfirmText.js'
 import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { JOB_HOURS, hoursOf, endTime, slotCheck, nextFree, techLoad } from '../../utils/serviceSlots.js'
+import { apptParts, AHEAD_DAYS } from '../../utils/apptParts.js'
+import { techBoard } from '../../utils/techBoard.js'
+import { navigate } from '../../core/router.js'
 import { sendToCustomer, lineUidFor } from '../../utils/customerSend.js'
 
 const APPT_STATUS = {
@@ -35,7 +38,8 @@ export default async function ServiceAppointmentPage(container) {
   // (v1.0.538) เดิม TECHS hardcode รายชื่อช่างปลอม 4 คนเสมอ ไม่ผูกกับพนักงานจริงเลย — ทั้งดึงมาเป็นตัวเลือก
   // ใน dropdown มอบหมายช่าง และใช้ TECHS.length เป็น "จำนวนช่างทั้งหมด" ตอนเช็ค capacity (v1.0.526) ด้วย
   // ทำให้ระบบเข้าใจผิดว่ามีช่างพอดี 4 คนเสมอไม่ว่าความจริงจะมีกี่คน — ดึงช่างจริงจาก staff (แผนกบริการ) แทน
-  let TECHS = []
+  let roster = {}
+  let TECHS = [], prep = null // prep = อะไหล่ที่นัด 7 วันนี้ต้องใช้ (อ่านไม่ได้ = null ไม่บอกว่าครบ)
   const qDate = new URLSearchParams(location.search).get('date') || ''
   let viewDate = /^\d{4}-\d{2}-\d{2}$/.test(qDate) ? qDate : todayBangkok() // ?date= = เปิดตรงวันที่นัด (จากโยนเอกสาร)
   let viewMode = 'day' // day | week | list
@@ -46,10 +50,16 @@ export default async function ServiceAppointmentPage(container) {
     loading = true
     try { appts = await listDocs('service_appointments', companyScopeFilters(), 'date', 'desc', 500) } catch (e) { appts = [] }
     try {
-      const staff = await listDocs('staff', companyScopeFilters(), 'createdAt', 'desc', 500)
+      const f = companyScopeFilters(), soft = p => p.catch(() => [])
+      const [staff, shifts, leaves, holidays] = await Promise.all([listDocs('staff', f, 'createdAt', 'desc', 500), soft(listLive('shift_schedules', [...f, ['date', '>=', todayBangkok()]], 'date', 'asc', 3000)), soft(listLive('leave_requests', f, 'createdAt', 'desc', 500)), soft(listLive('holidays', [], 'date', 'asc', 500))])
+      roster = { staff, shifts, leaves, holidays }
       TECHS = staff.filter(s => !s.deleted && s.status !== 'inactive' && s.dept === 'ฝ่ายบริการ')
         .map(s => ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.name || 'พนักงาน')
     } catch { TECHS = [] }
+    try {
+      const f = companyScopeFilters(), [schedules, stock, orders] = await Promise.all([listDocs('maintenance_schedules', [], 'intervalKm', 'asc', 1000).then(r => r.filter(x => !x.deleted)), listLive('parts', f, 'name', 'asc', 1000), listLive('parts_orders', [], 'createdDate', 'desc', 500)])
+      prep = apptParts({ appts, schedules, stock, orders, today: todayBangkok() })
+    } catch { prep = null }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -120,6 +130,7 @@ export default async function ServiceAppointmentPage(container) {
         </div>
 
         ${viewMode === 'day' && techLoad(appts, viewDate).length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;font-size:0.8rem">${techLoad(appts, viewDate).map(x => `<span class="badge badge-${x.tech ? 'secondary' : 'warning'}">${x.tech ? `🔧 ${escHtml(x.tech)}` : 'ยังไม่มอบหมาย'} ${x.jobs} งาน ${x.hours} ชม.</span>`).join('')}</div>` : ''}
+        ${buyBar()}
         <!-- Appointment cards / table -->
         ${filtered.length ? `
           <div style="display:flex;flex-direction:column;gap:10px">
@@ -132,6 +143,7 @@ export default async function ServiceAppointmentPage(container) {
     `
 
     document.getElementById('new-appt-btn')?.addEventListener('click', () => openApptForm())
+    document.getElementById('ap-buy')?.addEventListener('click', () => navigate('/service/parts-order?need=' + prep.buy.filter(b => b.order > 0).map(b => `${b.part.id}:${b.order}`).join(',')))
     document.querySelectorAll('.vm-btn').forEach(b => b.addEventListener('click', () => { viewMode = b.dataset.m; renderPage() }))
     document.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     document.getElementById('view-date')?.addEventListener('change', e => { viewDate = e.target.value; renderPage() })
@@ -154,6 +166,20 @@ export default async function ServiceAppointmentPage(container) {
         if (a) openApptDetail(a)
       })
     })
+  }
+
+  function partsLine(a) {
+    const p = prep?.byAppt.get(a.id)
+    if (!p) return ''
+    const [tone, text] = p.short.length ? ['danger', `อะไหล่ขาด: ${p.short.join(', ')}`] : p.unknown.length ? ['text-muted', `ยังไม่มีในคลังอะไหล่: ${p.unknown.join(', ')}`] : ['success', 'อะไหล่พร้อม']
+    return `<div style="font-size:0.75rem;color:var(--${tone});margin-top:2px">📦 ${escHtml(text)}</div>`
+  }
+  function buyBar() {
+    if (!prep?.buy.length) return ''
+    const order = prep.buy.filter(b => b.order > 0)
+    return `<div class="card" style="padding:12px 16px;margin-bottom:12px;--tone:var(--warning);display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:0.84rem">
+      <div style="flex:1 1 200px;min-width:0"><b>อะไหล่ไม่พอสำหรับนัดใน ${AHEAD_DAYS} วันนี้</b><div style="color:var(--text-muted);font-size:0.78rem">${prep.buy.map(b => `${escHtml(b.part.name)} ต้องใช้ ${b.need} มี ${b.qty}${b.coming ? ` กำลังมา ${b.coming}` : ''}`).join(' · ')}</div></div>
+      ${order.length ? '<button class="btn btn-sm btn-primary" id="ap-buy">🛒 สั่งให้พอ</button>' : '<span class="badge badge-secondary">สั่งไว้แล้ว</span>'}</div>`
   }
 
   function renderApptCard(a) {
@@ -180,6 +206,7 @@ export default async function ServiceAppointmentPage(container) {
           </div>
           <div style="font-size:0.8rem;color:var(--text-muted)">${[a.model, a.plate, a.type].filter(Boolean).map(escHtml).join(' · ')}</div>
           <div style="font-size:0.75rem;color:var(--text-muted)">🔧 ${escHtml(a.tech || 'ยังไม่ได้มอบหมาย')}</div>
+          ${partsLine(a)}
           ${a.note ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px">📝 ${escHtml(a.note)}</div>` : ''}
         </div>
         <!-- Quick status -->
@@ -231,11 +258,16 @@ export default async function ServiceAppointmentPage(container) {
     })
     const val = id => el.querySelector(id).value
     const want = () => ({ id: appt?.id, date: val('#ap-date'), time: val('#ap-time'), hours: +val('#ap-hours'), tech: val('#ap-tech') })
+    // (v1.0.3336) ช่างที่ลาหรือหยุดวันนั้นไม่นับเป็นคนว่าง
+    const crew = date => { const off = new Set(techBoard({ ...roster, day: date }).list.filter(p => p.away).map(p => p.name)), away = TECHS.filter(t => off.has(t)); return { n: TECHS.length - away.length, away } }
     const showSlot = () => {
-      const w = want(), { clash, full, peak } = slotCheck(appts, w, TECHS.length), box = el.querySelector('#ap-slot')
-      if (!clash && !full) { box.innerHTML = TECHS.length && w.time ? `<span style="color:var(--success)">✓ ช่างว่าง ${TECHS.length - peak} จาก ${TECHS.length} คน งานเสร็จราว ${endTime(w)} น.</span>` : ''; return }
-      const free = nextFree(appts, w, TECHS.length)
-      box.innerHTML = `<span style="color:var(--warning)">⚠️ ${clash ? `ช่างติดงานของ ${escHtml(clash.custName)} ถึง ${endTime(clash)} น.` : `ช่างติดงานครบ ${TECHS.length} คน`}</span> ${free ? `<button type="button" class="btn btn-sm btn-secondary" id="ap-free">ใช้เวลา ${free} น. แทน</button>` : 'วันนี้ไม่มีช่วงว่างก่อน 17:00 น. แล้ว'}`
+      const w = want(), { n, away } = crew(w.date), { clash, full, peak } = slotCheck(appts, w, n), box = el.querySelector('#ap-slot')
+      const gone = away.length ? `<div style="color:var(--text-muted)">วันนั้นหยุดหรือลา: ${away.map(escHtml).join(', ')}</div>` : ''
+      if (w.tech && away.includes(w.tech)) { box.innerHTML = `<span style="color:var(--warning)">⚠️ ${escHtml(w.tech)} หยุดหรือลาวันนั้น เลือกช่างคนอื่นหรือเปลี่ยนวัน</span>`; return }
+      if (TECHS.length && !n) { box.innerHTML = '<span style="color:var(--warning)">⚠️ วันนั้นช่างหยุดทุกคน เลือกวันอื่น</span>'; return }
+      if (!clash && !full) { box.innerHTML = n && w.time ? `<span style="color:var(--success)">✓ ช่างว่าง ${n - peak} จาก ${n} คน งานเสร็จราว ${endTime(w)} น.</span>${gone}` : gone; return }
+      const free = nextFree(appts, w, n)
+      box.innerHTML = `<span style="color:var(--warning)">⚠️ ${clash ? `ช่างติดงานของ ${escHtml(clash.custName)} ถึง ${endTime(clash)} น.` : `ช่างติดงานครบ ${n} คน`}</span> ${free ? `<button type="button" class="btn btn-sm btn-secondary" id="ap-free">ใช้เวลา ${free} น. แทน</button>` : 'วันนี้ไม่มีช่วงว่างก่อน 17:00 น. แล้ว'}${gone}`
       box.querySelector('#ap-free')?.addEventListener('click', () => { el.querySelector('#ap-time').value = free; showSlot() })
     }
     ;['#ap-date', '#ap-time', '#ap-hours', '#ap-tech'].forEach(q => el.querySelector(q).addEventListener('change', showSlot))
@@ -248,9 +280,11 @@ export default async function ServiceAppointmentPage(container) {
       if (!custName || !date || !time) return showToast('❗ กรุณากรอกข้อมูลที่จำเป็น', 'warning')
       const tech = el.querySelector('#ap-tech').value
       // (v1.0.538) ยังไม่มีช่างในแผนกบริการเลย = ไม่เช็กจำนวนช่าง (v1.0.3333) เช็กตามเวลาที่งานใช้จริง
-      const { clash, full } = slotCheck(appts, want(), TECHS.length)
+      const { n, away } = crew(date), { clash, full } = slotCheck(appts, want(), n)
+      if (tech && away.includes(tech) && (appt?.tech !== tech || appt?.date !== date)) { showToast(`❗ ${tech} หยุดหรือลาวันนั้น เลือกช่างคนอื่นหรือเปลี่ยนวัน`, 'error'); return }
+      if (TECHS.length && !n && appt?.date !== date) { showToast('❗ วันนั้นช่างหยุดทุกคน กรุณาเลือกวันอื่น', 'error'); return }
       if (clash) { showToast(`❗ ช่าง${tech} ทำงานของ ${clash.custName} อยู่ ${clash.time} ถึง ${endTime(clash)} น.`, 'error'); return }
-      if (full) { showToast(`❗ เวลา ${time} ช่างติดงานครบ ${TECHS.length} คนแล้ว กรุณาเลือกเวลาอื่น`, 'error'); return }
+      if (full) { showToast(`❗ เวลา ${time} ช่างติดงานครบ ${n} คนแล้ว กรุณาเลือกเวลาอื่น`, 'error'); return }
       const data = { custName, date, time, phone: el.querySelector('#ap-phone').value, model: el.querySelector('#ap-model').value, plate: el.querySelector('#ap-plate').value, type: el.querySelector('#ap-type').value, tech, hours: +el.querySelector('#ap-hours').value || 1, km: +el.querySelector('#ap-km').value||0, note: el.querySelector('#ap-note').value }
       // เดิมปุ่มนี้ไม่ disable ระหว่างรอบันทึก กดซ้ำเร็วๆตอนสร้างนัดใหม่จะสร้างนัดหมายซ้ำ 2 รายการ
       const btn = e.currentTarget

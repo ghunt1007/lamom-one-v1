@@ -324,6 +324,13 @@ export default async function PartsOrderPage(container) {
   }
 
   await loadData()
+  // (v1.0.3336) มาจากนัดเข้าศูนย์: ?need=รหัส:จำนวน,...
+  const ask = new URLSearchParams(location.search).get('need')
+  if (ask && container.__routerGen === myGen) {
+    window.history.replaceState(window.history.state, '', location.pathname)
+    const lines = ask.split(',').map(x => x.split(':')).map(([id, n]) => ({ part: stock.find(p => p.id === id), n: Number(n) })).filter(x => x.part && x.n > 0).map(x => ({ ...x.part, order: x.n }))
+    if (lines.length) openPOForm(lines)
+  }
   // มาจากปุ่ม "เปิดใบสั่งซื้อ" ในคลังอะไหล่ = ใส่ของที่ควรสั่งไว้ให้ครบ
   if (new URLSearchParams(location.search).get('low') && container.__routerGen === myGen) {
     window.history.replaceState(window.history.state, '', location.pathname)
