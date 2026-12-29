@@ -1,10 +1,11 @@
+import { plateKey } from '../../utils/nextService.js'
 import { onlyChanged } from '../../utils/freshEdit.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData, listDocs, incrementField } from '../../core/db.js'
 import { showToast, getState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { getVisibilityScope, scopeIncludesRecord, normName } from '../../core/hierarchy.js'
-import { formatDate, formatCurrency, timeAgo, todayBangkok, dmy } from '../../utils/format.js'
+import { formatDate, formatCurrency, timeAgo, todayBangkok, dmy, toDate } from '../../utils/format.js'
 import { statusStamp, jobTurnaround, slowJobs, daysText } from '../../utils/jobTurnaround.js'
 import { openLoanOfJob } from '../../utils/loanerFlow.js'
 import { stepsFor, dueStep, nextStep, stepLabel, fillFrom } from '../../utils/servicePlan.js'
@@ -412,6 +413,10 @@ export default async function JobCardsPage(container) {
           ${prefill?.customerId ? `<div style="font-size:0.76rem;color:var(--primary);background:var(--primary-dim);padding:6px 10px;border-radius:8px">🔗 เชื่อมกับลูกค้า: ${escHtml(prefill.custName||'')}</div>` : ''}
           ${prefill?.vehicleId ? `<div style="font-size:0.76rem;color:var(--primary);background:var(--primary-dim);padding:6px 10px;border-radius:8px">🔗 เชื่อมกับรถในสต็อก: ${escHtml(`${prefill.brand||''} ${prefill.model||''}`.trim())} (VIN ${escHtml(prefill.vin||'')})</div>` : ''}
           <div class="grid-2">
+            <div class="input-group"><label class="input-label">ทะเบียน</label><input class="input" id="jf-plate" placeholder="เคยเข้าศูนย์แล้ว ใส่ทะเบียนช่องเดียวพอ" value="${escHtml(existing?.plate||prefill?.plate||'')}"></div>
+            <div class="input-group"><label class="input-label">VIN</label><input class="input" id="jf-vin" value="${escHtml(existing?.vin||prefill?.vin||'')}"></div>
+          </div>
+          <div class="grid-2">
             <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="jf-cust" value="${escHtml(existing?.custName||prefill?.custName||'')}"><span class="input-error" id="jf-cust-e"></span></div>
             <div class="input-group"><label class="input-label">โทร</label><input class="input" id="jf-phone" value="${escHtml(existing?.phone||prefill?.phone||'')}"></div>
           </div>
@@ -419,15 +424,11 @@ export default async function JobCardsPage(container) {
             <div class="input-group"><label class="input-label">ยี่ห้อ</label><input class="input" id="jf-brand" value="${escHtml(existing?.brand||prefill?.brand||'')}"></div>
             <div class="input-group"><label class="input-label">รุ่น</label><input class="input" id="jf-model" value="${escHtml(existing?.model||prefill?.model||'')}"></div>
           </div>
-          <div class="grid-2">
-            <div class="input-group"><label class="input-label">ทะเบียน</label><input class="input" id="jf-plate" value="${escHtml(existing?.plate||prefill?.plate||'')}"></div>
-            <div class="input-group"><label class="input-label">VIN</label><input class="input" id="jf-vin" value="${escHtml(existing?.vin||prefill?.vin||'')}"></div>
-          </div>
-          <div class="input-group"><label class="input-label">เลขไมล์</label><input class="input" type="number" id="jf-mileage" value="${__escA(existing?.mileage||0)}"></div>
+          <div class="input-group"><label class="input-label">เลขไมล์</label><input class="input" type="number" id="jf-mileage" inputmode="numeric" placeholder="กม." value="${__escA(existing?.mileage || prefill?.mileage || '')}"></div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">ประเภทงาน</label>
               <select class="input" id="jf-type">
-                ${keepOpt(existing?.type, Object.keys(JOB_TYPE))}${Object.entries(JOB_TYPE).map(([k,v]) => `<option value="${__escA(k)}" ${existing?.type===k?'selected':''}>${v}</option>`).join('')}
+                ${keepOpt(existing?.type, Object.keys(JOB_TYPE))}${Object.entries(JOB_TYPE).map(([k,v]) => `<option value="${__escA(k)}" ${(existing ? existing.type : JOB_TYPE[prefill?.type] ? prefill.type : 'service')===k?'selected':''}>${v}</option>`).join('')}
               </select>
             </div>
             <div class="input-group"><label class="input-label">เบย์</label>
@@ -486,7 +487,18 @@ export default async function JobCardsPage(container) {
     }
     ;['#jf-type', '#jf-model', '#jf-brand', '#jf-mileage'].forEach(id => el.querySelector(id).addEventListener('change', drawPlan))
     drawPlan()
+    let oldJob = null
     if (!isEdit) {
+      // (v1.0.3399) รถที่เคยเข้าศูนย์แล้ว ใส่ทะเบียนช่องเดียว ที่เหลือเติมจากใบงานล่าสุด
+      el.querySelector('#jf-plate').addEventListener('change', () => {
+        const p = plateKey(val('#jf-plate')), last = p ? jobs.filter(j => plateKey(j.plate) === p).sort((a, b) => Number(toDate(b.createdAt)) - Number(toDate(a.createdAt)))[0] : null
+        const empty = last && Object.entries({ '#jf-cust': last.custName, '#jf-phone': last.phone, '#jf-brand': last.brand, '#jf-model': last.model, '#jf-vin': last.vin }).filter(([id, v]) => v && !val(id))
+        oldJob = last && (!val('#jf-cust') || val('#jf-cust') === last.custName) ? last : null
+        if (!oldJob || !empty.length) return
+        empty.forEach(([id, v]) => { el.querySelector(id).value = v })
+        ;['#jf-phone', '#jf-model'].forEach(id => el.querySelector(id).dispatchEvent(new Event('change')))
+        showToast(`เติมจากใบงาน ${last.jobNo} ให้แล้ว`, 'success')
+      })
       const tell = async () => {
         const rows = val('#jf-plate') || val('#jf-phone') ? (await loadRights({ plate: val('#jf-plate'), phone: val('#jf-phone') })).filter(r => rightLive(r, today)) : []
         if (el.isConnected) el.querySelector('#jf-rights').innerHTML = rows.length ? `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-md);font-size:0.85rem">${rows.map(rightLine).join('<br>')}<br><small style="color:var(--text-muted)">บันทึกแล้วเปิดใบงานนี้เพื่อกดใช้สิทธิ์</small></div>` : ''
@@ -499,6 +511,8 @@ export default async function JobCardsPage(container) {
       const desc = el.querySelector('#jf-desc').value.trim()
       if (!cust) { el.querySelector('#jf-cust-e').textContent = 'กรุณาระบุ'; return }
       if (!desc) { el.querySelector('#jf-desc-e').textContent = 'กรุณาระบุ'; return }
+      const km = Number(val('#jf-mileage')) || 0, was = Number(oldJob?.mileage) || 0
+      if (km && was > km && !await confirmDialog({ title: 'เลขไมล์น้อยกว่าครั้งก่อน', message: `ครั้งก่อน ${was.toLocaleString('en-US')} กม. ครั้งนี้ ${km.toLocaleString('en-US')} กม. ถูกแล้วใช่ไหม`, confirmText: 'ถูกแล้ว', cancelText: 'กลับไปแก้' })) return
       const btn = el.querySelector('#jfs'); btn.disabled = true
       await Promise.race([stockReady, new Promise(r => setTimeout(r, 5000))])
       const newParts = partsEd.value(), moves = stockMoves(existing?.parts, newParts), over = overdrawn(moves, stock)
@@ -519,8 +533,8 @@ export default async function JobCardsPage(container) {
         desc, status: el.querySelector('#jf-status').value,
         ...(el.querySelector('#jf-cause') ? { cause: val('#jf-cause'), fix: val('#jf-fix') } : {}),
         parts: newParts, partsCost: newParts.reduce((s, p) => s + p.price * p.qty, 0), createdAt: existing?.createdAt || new Date().toISOString(),
-        customerId: existing?.customerId || prefill?.customerId || null,
-        vehicleId: existing?.vehicleId || prefill?.vehicleId || null,
+        customerId: existing?.customerId || prefill?.customerId || [...el.querySelectorAll('[data-cp-done]')].at(-1)?.dataset.cpDone || (oldJob?.custName === cust && oldJob.customerId) || null,
+        vehicleId: existing?.vehicleId || prefill?.vehicleId || oldJob?.vehicleId || null,
         ...(prefill?.estimateId ? { estimateId: prefill.estimateId } : {}),
       }
       // (v1.0.1433) เปลี่ยนเป็นเสร็จ/ส่งคืนจากฟอร์ม → บันทึกเวลาเสร็จด้วย (ใช้คำนวณ "ปกติเสร็จในกี่วัน")
