@@ -15,7 +15,8 @@ import { qrSvg, qrDownloadLink } from '../../utils/qr.js'
 import { callLink } from '../../utils/callLink.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { navigate } from '../../core/router.js'
-import { FREELANCE, isFreelancer, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError } from '../../utils/freelance.js'
+import { newShareToken } from '../../utils/quoteShare.js'
+import { FREELANCE, isFreelancer, agentInviteText, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError } from '../../utils/freelance.js'
 
 const PAY_ROLES = ['finance', 'manager', 'owner', 'admin']
 const STATUS = { active: 'ทำงานอยู่', paused: 'พักไว้' }
@@ -93,7 +94,7 @@ export default async function FreelancePage(container) {
       ...FL_FORM,
       toSave: row => {
         const code = newFreelanceCode(Math.random, all.map(f => f.code))
-        return { ...row, kind: FREELANCE, code, qrUrl: referralUrl(code), leads: 0, sales: 0, commission: 0, paid: 0, createdAt: todayBangkok(), companyId: myEffectiveCompanyId() }
+        return { ...row, kind: FREELANCE, code, portalToken: newShareToken(), qrUrl: referralUrl(code), leads: 0, sales: 0, commission: 0, paid: 0, createdAt: todayBangkok(), companyId: myEffectiveCompanyId() }
       },
       after: (_r, d) => showToast(`✅ เพิ่ม ${d.name} แล้ว · รหัส ${d.code} ส่งลิงก์ให้ได้เลย`, 'success'),
     }, null, { rows: all, reload }))
@@ -112,6 +113,7 @@ export default async function FreelancePage(container) {
       else if (act === 'pay') pay(r)
       else if (act === 'edit') openRecord(FL_FORM, r.fl, { rows: all, reload })
       else if (act === 'hist') showHistory(r.fl)
+      else if (act === 'portal') portal(r.fl)
     }))
   }
 
@@ -132,6 +134,7 @@ export default async function FreelancePage(container) {
         <button class="btn btn-xs btn-secondary" data-act="copy" data-id="${escHtml(fl.id)}">📋 ลิงก์</button>
         <button class="btn btn-xs btn-secondary" data-act="msg" data-id="${escHtml(fl.id)}">💬 ข้อความชวน</button>
         <button class="btn btn-xs btn-secondary" data-act="qr" data-id="${escHtml(fl.id)}">🔳 QR</button>
+        <button class="btn btn-xs btn-secondary" data-act="portal" data-id="${escHtml(fl.id)}" title="ส่งให้ฟรีแลนซ์ไว้ดูผลงานตัวเอง">📱 ลิงก์ดูผลงาน</button>
         ${custOk ? `<button class="btn btn-xs btn-secondary" data-act="leads" data-id="${escHtml(fl.id)}">👥 ลูกค้า ${st.leads}</button>` : ''}
         ${payHistoryOf(fl).length ? `<button class="btn btn-xs btn-secondary" data-act="hist" data-id="${escHtml(fl.id)}">🧾 ประวัติจ่าย</button>` : ''}
         ${canPay && st.owed > 0 ? `<button class="btn btn-xs btn-primary" data-act="pay" data-id="${escHtml(fl.id)}">💸 จ่าย ${fmt(st.owed)}</button>` : ''}
@@ -163,6 +166,17 @@ export default async function FreelancePage(container) {
         <span class="badge badge-${stp.tone}" style="flex-shrink:0;align-self:center">${stp.label}</span></button>`
     }).join('')}</div>` : '<div class="empty-state"><div class="empty-title">ยังไม่มีลูกค้าจากคนนี้</div><div class="empty-desc">ส่งลิงก์/QR ให้เขา หรือกด "🔗 ผูกลูกค้าที่พามาเอง" ถ้าเขาพาลูกค้ามาที่โชว์รูม</div></div>' })
     el.querySelectorAll('.fl-cust').forEach(b => b.addEventListener('click', () => { close(); navigate('/crm/customers?id=' + encodeURIComponent(b.dataset.id)) }))
+  }
+
+  // (v1.0.3409) ลิงก์ให้ฟรีแลนซ์ดูผลงานตัวเอง — คนที่ยังไม่มีรหัส ผู้จัดการ/การเงินกดสร้างได้ (สิทธิ์แก้ referrers)
+  async function portal(fl) {
+    let token = fl.portalToken
+    if (!token) {
+      if (!canPay) return showToast('ยังไม่มีลิงก์ดูผลงาน ให้ผู้จัดการหรือการเงินกดสร้างครั้งแรก', 'warning')
+      token = newShareToken()
+      try { await updateDocData('referrers', fl.id, { portalToken: token }); fl.portalToken = token } catch { return showToast('สร้างลิงก์ไม่สำเร็จ', 'error') }
+    }
+    copy(agentInviteText(fl, token), 'ข้อความพร้อมลิงก์ดูผลงาน')
   }
 
   function showHistory(fl) {

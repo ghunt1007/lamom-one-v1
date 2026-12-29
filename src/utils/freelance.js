@@ -4,6 +4,11 @@
 // อัตราค่าตอบแทน: ร้านตั้งเองต่อคน (rate บาท/คัน) — ยังไม่ตั้ง = ไม่คิดเงินให้ ไม่เดาตัวเลข
 import { ymdBangkok } from './format.js'
 import { phoneKey } from './phoneKey.js'
+import { PUBLIC_ORIGIN } from './publicLinks.js'
+
+// (v1.0.3409) ลิงก์ให้ฟรีแลนซ์เปิดดูผลงานตัวเอง (public/agent.html) — รหัสสุ่มเก็บใน referrers.portalToken
+export const agentUrl = token => `${PUBLIC_ORIGIN}/agent.html?t=${encodeURIComponent(token)}`
+export const agentInviteText = (fl, token) => `สวัสดีคุณ ${String(fl?.name || '').trim()} 🙏\nลิงก์นี้ไว้ดูลูกค้าที่คุณพามา ขั้นไหนแล้ว และค่าตอบแทนที่ได้ (เก็บไว้ อย่าส่งต่อ)\n${agentUrl(token)}`
 
 export const FREELANCE = 'freelance'
 export const isFreelancer = r => !!r && !r.deleted && r.kind === FREELANCE
