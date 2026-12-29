@@ -1859,6 +1859,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/crm/online-team": [
   "appointments",
+  "bookings",
   "customers",
   "followups",
   "social_threads",

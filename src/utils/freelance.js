@@ -47,7 +47,7 @@ export const freelanceRate = r => { const n = Number(r?.rate); return Number.isF
  */
 const ph9 = p => String(p || '').replace(/\D/g, '').slice(-9)
 const DONE = ['ส่งมอบแล้ว', 'ตัดตัวเลขรอส่งมอบ'], VOID = ['ถอนจอง', 'ยกเลิก']
-export function withBookings(customers = [], bookings = []) {
+export function withBookings(customers = [], bookings = [], { all = false } = {}) {
   if (!bookings?.length) return customers || []
   const best = new Map()
   const put = (k, b) => { const o = best.get(k); if (!o || (DONE.includes(b.status) && !DONE.includes(o.status))) best.set(k, b) }
@@ -57,7 +57,7 @@ export function withBookings(customers = [], bookings = []) {
     if (ph9(b.phone).length === 9) put('ph:' + ph9(b.phone), b)
   }
   return (customers || []).map(c => {
-    if (!c || !String(c.referralCode || '').trim() || c.stage === 'delivered') return c
+    if (!c || (!all && !String(c.referralCode || '').trim()) || c.stage === 'delivered' || c.deleted) return c
     const b = [best.get('id:' + c.id), ph9(c.phone).length === 9 ? best.get('ph:' + ph9(c.phone)) : null].filter(Boolean).sort((x, y) => DONE.includes(y.status) - DONE.includes(x.status))[0]
     if (!b) return c
     if (DONE.includes(b.status)) return { ...c, stage: 'delivered', isLost: false, deliveredAt: c.deliveredAt || b.cutDate || b.actualDeliveryDate || '', viaBooking: b.bookingNo || b.id || true }
