@@ -2,6 +2,7 @@
  * ค่าชาร์จรถในศูนย์ — รายได้ ค่าไฟ และการใช้งาน
  * Route: /finance/charging-revenue และ /finance/charging-cost (v1.0.3268 รวมเป็นหน้าเดียว)
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { formatCurrency, formatDate, monthBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -86,7 +87,7 @@ export default async function ChargingRevenuePage(container) {
     container.querySelectorAll('[data-ym]').forEach(b => b.addEventListener('click', () => { sel = b.dataset.ym; render() }))
     container.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
       if (!await confirmDialog({ title: 'ลบรายการชาร์จ', message: 'ยืนยันลบรายการนี้?', confirmText: 'ลบ', danger: true })) return
-      try { await softDelete('charging_sessions', b.dataset.del); docs = docs.filter(d => d.id !== b.dataset.del); showToast('ลบแล้ว', 'success'); render() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+      try { await softDelete('charging_sessions', b.dataset.del); docs = docs.filter(d => d.id !== b.dataset.del); deletedToast('charging_sessions', b.dataset.del, load); render() } catch { showToast('ลบไม่สำเร็จ', 'error') }
     }))
   }
   await load()

@@ -1,4 +1,5 @@
 import { onlyChanged } from '../../utils/freshEdit.js'
+import { deletedToast } from '../../utils/undoDelete.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { attachSwipe } from '../../utils/swipeActions.js'
@@ -166,7 +167,7 @@ export default async function TasksPage(container) {
       try {
         await softDelete('tasks', btn.dataset.id)
         tasks = tasks.filter(x => x.id !== btn.dataset.id)
-        showToast('ลบแล้ว', 'success'); renderBoard()
+        deletedToast('tasks', btn.dataset.id, () => { if (t && !tasks.some(x => x.id === t.id)) tasks.push(t); renderBoard() }); renderBoard()
       } catch { showToast('เกิดข้อผิดพลาด','error') }
     }))
     document.querySelectorAll('.task-edit').forEach(btn => btn.addEventListener('click', e => {

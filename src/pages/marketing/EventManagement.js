@@ -2,6 +2,7 @@
 // วางแผนงาน (วัน เวลา สถานที่ ทีมที่ไป รุ่นที่เอาไป งบ เป้า Lead/ใบจอง) → ขึ้นปฏิทินงานอัตโนมัติ (วันละ 1 รายการ)
 // วัดผลจากข้อมูลจริง: ลูกค้าที่เพิ่มผ่าน "➕ Lead" ระหว่างงานติดป้ายงานให้เอง → นับ Lead / ทดลองขับ / ใบจอง / ส่งมอบ
 // ต้นทุนต่อ Lead และต่อใบจอง · ROI จากราคาในใบจองจริง (เดิมนับยอดขายทั้งโชว์รูมช่วงวันงานเป็นของงาน = เกินจริง)
+import { deletedToast } from '../../utils/undoDelete.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { posterFooter, prefetchCompanyLine } from '../../utils/companyFooter.js'
 import './events.css'
@@ -241,7 +242,7 @@ export default async function EventManagementPage(container) {
     el.querySelector('#evd-qr')?.addEventListener('click', () => openBoothQr(e))
     el.querySelector('#evd-del').addEventListener('click', async () => {
       if (!(await confirmDialog({ title: 'ลบงานนี้?', message: `“${e.title}” จะหายจากตารางและปฏิทิน (ลูกค้าที่ติดป้ายงานยังอยู่ครบ)`, confirmText: '🗑 ลบ', danger: true }))) return
-      try { await softDelete(COL, e.id); showToast('ลบแล้ว', 'success'); close() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+      try { await softDelete(COL, e.id); deletedToast(COL, e.id); close() } catch { showToast('ลบไม่สำเร็จ', 'error') }
     })
     el.querySelectorAll('[data-cust]').forEach(b => b.addEventListener('click', () => { close(); navigate('/crm/customers?id=' + b.dataset.cust) }))
   }

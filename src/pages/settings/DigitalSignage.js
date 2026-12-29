@@ -4,6 +4,7 @@
  * (v1.0.3286) เดิมบันทึก "Playlist ไปยังจอ" แต่ไม่มีอะไรเอาไปแสดง ตอนนี้เล่นเต็มจอได้จริง
  * แคมเปญที่ลูกค้าได้และยังไม่หมดเขตขึ้นจอเอง หมดเขตแล้วหายเอง
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listLive, watchDocs, createDoc, updateDocData, softDelete, readDoc, setDocData } from '../../core/db.js'
@@ -116,7 +117,7 @@ export default async function DigitalSignagePage(container) {
     container.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
       if (!await confirmDialog({ title: 'ลบป้าย', message: 'ลบป้ายนี้ออกจากจอ?', confirmText: 'ลบ', danger: true })) return
       try { await softDelete('signage_slides', b.dataset.del) } catch { return showToast('ลบไม่สำเร็จ', 'error') }
-      refresh()
+      deletedToast('signage_slides', b.dataset.del, refresh); refresh()
     }))
     container.querySelectorAll('[data-on]').forEach(b => b.addEventListener('click', async () => {
       const s = rows.find(x => x.id === b.dataset.on)

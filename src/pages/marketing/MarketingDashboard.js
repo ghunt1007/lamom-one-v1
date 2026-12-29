@@ -1,4 +1,5 @@
 import { navigate } from '../../core/router.js'
+import { sourceName } from '../../utils/sourcePerformance.js'
 import { getSalesData } from '../../core/db.js'
 import { formatCurrency } from '../../utils/format.js'
 import { escHtml } from '../../utils/escape.js'
@@ -42,7 +43,7 @@ export default async function MarketingDashboard(container) {
     campaigns = camps
     if (container.__routerGen !== myGen) return
     actualSales.forEach(s => {
-      const src = s.leadSource || s.source || s.channel || 'อื่นๆ'
+      const src = sourceName(s.leadSource || s.source || s.channel)
       if (!sourceBreakdown[src]) sourceBreakdown[src] = { count: 0, value: 0 }
       sourceBreakdown[src].count++
       sourceBreakdown[src].value += s.salePrice || 0

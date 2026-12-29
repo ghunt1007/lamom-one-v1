@@ -1,6 +1,7 @@
 import { carOf, modelOf } from './carLabel.js'
 // ตัวเลขธุรกิจจากใบจอง/ลูกค้าจริง สำหรับให้ LAMI ตอบคำถามผู้จัดการ เช่น "ใครขายเก่งสุดเดือนนี้" "Lead จากไหนปิดได้ดีสุด"
 // ฟังก์ชันล้วน ไม่แตะฐานข้อมูล · ไม่มีเบอร์/นามสกุลลูกค้า (นัดส่งมอบรายคันใช้แค่ชื่อต้น)
+import { sourceName } from './sourcePerformance.js'
 import { DELIVERED_STATUSES } from './deliveryIncome.js'
 import { bangkokDate, STALE_LEAD_DAYS } from './myDay.js'
 import { classifyLostReason, LOST_REASON_LABELS } from './lostReason.js'
@@ -11,7 +12,6 @@ import { deepalPortalFacts } from './deepalPortal.js'
 import { commandMorningLine, stageDurationText, ackSpeedText } from './commandCenter.js'
 
 import { CANCELLED_STATUSES as CANCELLED, cancelledMonth, deliveredMonth } from './bookingStatus.js'
-const SOURCE_TH = { facebook: 'Facebook', line: 'LINE', tiktok: 'TikTok', 'walk-in': 'Walk-in', referral: 'แนะนำ', google: 'Google', website: 'เว็บไซต์', phone: 'โทรเข้า', event: 'บูธ/อีเวนต์', other: 'อื่นๆ' }
 
 const prevMonth = ym => { const [y, m] = ym.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}` }
 
@@ -34,7 +34,7 @@ export function businessFacts({ customers = [], bookings = [] }, today) {
   const since = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10) - 90)).toISOString().slice(0, 10)
   const src = {}
   cs.filter(c => bangkokDate(c.createdAt) >= since).forEach(c => {
-    const k = SOURCE_TH[c.source] || c.source || 'ไม่ระบุ'
+    const k = sourceName(c.source)
     const o = (src[k] ||= { n: 0, won: 0 }); o.n++
     if (['booking', 'delivered'].includes(c.stage)) o.won++
   })
@@ -75,7 +75,7 @@ export function businessFacts({ customers = [], bookings = [] }, today) {
   const bySrc = {}
   bk.filter(b => !CANCELLED.includes(b.status) && String(b.bookingDate || bangkokDate(b.createdAt)).slice(0, 10) >= since).forEach(b => {
     const raw = String(b.source || '').trim(); if (!raw) return
-    const k = SOURCE_TH[raw.toLowerCase()] || raw
+    const k = sourceName(raw)
     bySrc[k] = (bySrc[k] || 0) + 1
   })
   const bkSrcLine = Object.entries(bySrc).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, n]) => `${k} ${n}`).join(' · ')

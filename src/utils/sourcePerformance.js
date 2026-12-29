@@ -17,9 +17,15 @@ export const normSource = s => {
   const k = String(s || '').trim().toLowerCase()
   if (!k) return 'other'
   if (SOURCE_INFO[k]) return k
-  if (k === 'walkin' || k === 'walk in') return 'walk-in'
-  return k
+  return SAME[k.replace(/[\s\-_./()]+/g, '')] || k
 }
+// (v1.0.3346) คำที่เขียนต่างกันแต่เป็นช่องทางเดียวกัน (ใบจองจาก Sheet พิมพ์เอง แอปเลือกจากรายการ) · คำที่ไม่แน่ใจปล่อยไว้ตามเดิม
+const SAME = Object.fromEntries(Object.entries({
+  facebook: 'facebook fb เฟส เฟซ เฟสบุ๊ค เฟซบุ๊ก เฟสบุ๊ก เฟซบุ๊ค เพจ เพจเฟส facebookpage', line: 'lineoa ไลน์ line@ ไลน์oa', tiktok: 'ติ๊กต็อก ติ๊กตอก ติ๊กต๊อก', instagram: 'ig ไอจี',
+  'walk-in': 'walkin วอล์คอิน วอล์กอิน วอคอิน หน้าร้าน หน้าโชว์รูม', referral: 'refer แนะนำ เพื่อนแนะนำ ลูกค้าแนะนำ บอกต่อ', google: 'กูเกิล', website: 'web เว็บ เว็บไซต์', phone: 'โทรเข้า โทรศัพท์ โทร call callin', event: 'บูธ อีเวนต์ booth บูธอีเวนต์ ออกบูธ', other: 'อื่นๆ อื่น others',
+}).flatMap(([k, l]) => l.split(' ').map(w => [w, k])))
+/** ชื่อช่องทางสำหรับแสดงและรวมยอด */
+export const sourceName = (v, none = 'ไม่ระบุ') => String(v || '').trim() ? SOURCE_INFO[normSource(v)]?.[1] || String(v).trim() : none
 
 // period: { from: 'YYYY-MM-DD', to: 'YYYY-MM-DD' } (รวมปลายทั้งสองฝั่ง) — from/to ว่าง = ไม่จำกัด
 export function inPeriod(date, { from = '', to = '' } = {}) {

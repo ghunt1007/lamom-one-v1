@@ -2,6 +2,7 @@
  * Vehicle Reservation — จองคิวรถ
  * Route: /dms/reservation
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { toMoney } from '../../utils/money.js'
 import { modelOptionsHtml } from '../../utils/modelOptions.js'
 import { formatDate, formatCurrency, timeAgo, todayBangkok } from '../../utils/format.js'
@@ -158,7 +159,7 @@ export default async function VehicleReservationPage(container) {
     container.querySelectorAll('.del-btn').forEach(b => b.addEventListener('click', async () => {
       const r = reservations.find(x => x.id === b.dataset.id)
       if (!r || !await confirmDialog({ title: 'ลบการจองคิว', message: `ลบการจองของ ${escHtml(r.customer)}?`, confirmText: 'ลบ', danger: true })) return
-      try { await softDelete('vehicle_reservations', r.id); showToast('ลบแล้ว', 'success') } catch { showToast('ลบไม่สำเร็จ', 'error') }
+      try { await softDelete('vehicle_reservations', r.id); deletedToast('vehicle_reservations', r.id) } catch { showToast('ลบไม่สำเร็จ', 'error') }
     }))
     document.getElementById('add-res-btn')?.addEventListener('click', () => openAddForm())
     container.querySelectorAll('.edit-btn').forEach(b => b.addEventListener('click', () => {

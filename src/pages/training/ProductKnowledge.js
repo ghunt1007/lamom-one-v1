@@ -2,6 +2,7 @@
  * Product Knowledge DB — ฐานข้อมูลความรู้รถ Spec / จุดขาย / คู่แข่ง
  * Route: /training/product-knowledge
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
@@ -152,7 +153,7 @@ export default async function ProductKnowledgePage(container) {
         if (!ok) return
         try {
           await softDelete('product_knowledge', p.id)
-          showToast('🗑 ลบ ' + p.brand + ' ' + p.model + ' แล้ว', 'success')
+          deletedToast('product_knowledge', p.id, loadData, '🗑 ลบ ' + p.brand + ' ' + p.model + ' แล้ว')
           if (selectedId === p.id) selectedId = null
           await loadData()
         } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }
