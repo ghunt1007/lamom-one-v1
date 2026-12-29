@@ -47,9 +47,36 @@ export function upcomingDeadlines(today, days = 45, done = new Set()) {
     .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title))
 }
 
+// (v1.0.3400) เลยกำหนดแล้วแต่ยังไม่มีใครกดว่ายื่น · เดิมพอพ้นวันรายการหายไปจากปฏิทินเฉย ๆ
+export function lateDeadlines(today, done = new Set(), back = 45) {
+  const [y, m] = today.split('-').map(Number), from = new Date(Date.parse(today) - back * 864e5).toISOString().slice(0, 10), out = []
+  for (let i = -2; i <= 0; i++) { const t = y * 12 + m - 1 + i; out.push(...monthItems(Math.floor(t / 12), t % 12 + 1)) }
+  out.push(...yearItems(y - 1), ...yearItems(y))
+  return out.filter(x => (x.online || x.date) < today && (x.online || x.date) >= from && !done.has(x.key))
+    .map(x => ({ ...x, daysLeft: Math.round((Date.parse(x.online || x.date) - Date.parse(today)) / 864e5), late: true })).sort((a, b) => a.date.localeCompare(b.date))
+}
+
+/** เงินเพิ่มของกรมสรรพากร 1.5% ต่อเดือน เศษของเดือนนับเป็นหนึ่งเดือน ไม่เกินตัวภาษี (มาตรา 27 และ 89/1)
+ *  ยังไม่รวมเบี้ยปรับและค่าปรับ ซึ่งเจ้าหน้าที่เป็นคนคิด · due = วันสุดท้ายที่ยื่นทัน */
+export function lateFee(key, due, paid, tax) {
+  if (!/^(?:pp30|pnd)/.test(String(key || '')) || !due || !(paid > due) || !(Number(tax) > 0)) return null
+  const [a, b] = [due, paid].map(d => d.split('-').map(Number)), last = new Date(Date.UTC(b[0], b[1], 0)).getUTCDate()
+  const gap = (b[0] - a[0]) * 12 + b[1] - a[1], months = gap + (b[2] > Math.min(a[2], last) ? 1 : 0)
+  return { months, fee: Math.min(Number(tax), Math.round(Number(tax) * 1.5 * months) / 100) }
+}
+
 // บรรทัดสำหรับข้อความ 09:00 ของเจ้าของ: ครบกำหนดภายใน 3 วัน (หรือเลยวันยื่นกระดาษแต่ยังทันออนไลน์)
 export function taxDueLine(today, done = new Set()) {
   const soon = upcomingDeadlines(today, 3, done)
-  if (!soon.length) return ''
-  return '🧾 ใกล้กำหนดยื่น: ' + soon.map(x => `${x.title} ${x.daysLeft < 0 ? `(เลยวันยื่นกระดาษ ออนไลน์ได้ถึง ${dmyTh(x.online)})` : x.daysLeft === 0 ? 'วันนี้' : `${dmyTh(x.date)}`}`).join(' · ')
+  // ร้านที่ใช้ปุ่มยื่นแล้วอยู่เท่านั้น จะได้ไม่เตือนซ้ำทุกเช้าทั้งที่ยื่นไปแล้ว
+  const late = done.size ? lateDeadlines(today, done, 14) : [], lateText = late.length ? `🧾 เลยกำหนดแล้วยังไม่ได้กดว่ายื่น: ${late.map(x => x.title).join(' · ')}` : ''
+  if (!soon.length) return lateText
+  return (lateText ? lateText + '\n' : '') + '🧾 ใกล้กำหนดยื่น: ' + soon.map(x => `${x.title} ${x.daysLeft < 0 ? `(เลยวันยื่นกระดาษ ออนไลน์ได้ถึง ${dmyTh(x.online)})` : x.daysLeft === 0 ? 'วันนี้' : `${dmyTh(x.date)}`}`).join(' · ')
+}
+
+/** วันสุดท้ายที่ยื่นออนไลน์ทันของรายการนี้ (หน้าที่ส่งมาแค่ key ก็รู้ได้) */
+export function onlineOf(x) {
+  if (x?.online) return x.online
+  const [y, m] = String(x?.date || '').split('-').map(Number)
+  return y && m ? [...monthItems(y, m), ...yearItems(y)].find(i => i.key === x.key)?.online || '' : ''
 }
