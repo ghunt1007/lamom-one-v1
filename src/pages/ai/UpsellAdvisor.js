@@ -114,8 +114,8 @@ export default async function UpsellAdvisorPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🤖 Upsell / Cross-sell AI</div>
-            <div class="page-subtitle">วิเคราะห์โอกาส Upsell จากข้อมูลจริง · ${customers.length} คน · ${allOpps.length} โอกาส</div>
+            <div class="page-title">🤖 แนะนำขายเพิ่ม</div>
+            <div class="page-subtitle">วิเคราะห์โอกาสขายเพิ่ม จากข้อมูลจริง · ${customers.length} คน · ${allOpps.length} โอกาส</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="campaign-btn" ${highCount ? '' : 'disabled'}>📤 ส่ง SMS หาคนที่ควรติดต่อก่อน</button>

@@ -70,7 +70,7 @@ export default async function WithholdingTaxPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🧾 หนังสือรับรองหัก ณ ที่จ่าย</div>
-            <div class="page-subtitle">Withholding Tax Certificate (ใบ 50 ทวิ) — ตามมาตรา 50 ทวิ ประมวลรัษฎากร</div>
+            <div class="page-subtitle">หนังสือรับรองหักภาษี ณ ที่จ่าย (ใบ 50 ทวิ) ตามมาตรา 50 ทวิ ประมวลรัษฎากร</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="wt-filing-btn">🧾 ยื่น ภ.ง.ด.3/53</button>

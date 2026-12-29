@@ -77,7 +77,7 @@ export default async function InsuranceComparePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">⚖️ Insurance Compare</div>
+            <div class="page-title">⚖️ เทียบประกันภัย</div>
             <div class="page-subtitle">เปรียบเทียบเบี้ยประกันชั้น 1 — ${INSURERS.length} บริษัท (${configured.length} บริษัทตั้งค่าอัตราแล้ว)</div>
           </div>
         </div>

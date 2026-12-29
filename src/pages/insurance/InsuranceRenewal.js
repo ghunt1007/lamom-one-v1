@@ -1,5 +1,5 @@
 /**
- * Insurance Renewal — ต่ออายุประกันภัย
+ * ต่ออายุประกันภัย
  * Route: /insurance/renewal
  */
 import { listInsurance, updateInsurance } from '../../utils/insuranceLoad.js'

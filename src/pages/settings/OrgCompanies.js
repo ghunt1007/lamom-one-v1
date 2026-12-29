@@ -43,7 +43,7 @@ export default async function OrgCompaniesPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🏢 Manage Companies</div>
+            <div class="page-title">🏢 บริษัทในเครือ</div>
             <div class="page-subtitle">จัดการรายชื่อบริษัทในเครือ — ใช้ผูกกับพนักงานที่หน้า User Management (รองรับ 1 คนทำงานหลายบริษัท)</div>
           </div>
           <div class="page-actions">

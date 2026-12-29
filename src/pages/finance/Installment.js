@@ -139,7 +139,7 @@ export default async function InstallmentPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💳 Installment Tracking</div>
+            <div class="page-title">💳 ผ่อนชำระ</div>
             <div class="page-subtitle">ติดตามงวดผ่อนลูกค้าที่ซื้อตรง · ${plans.length} สัญญา</div>
           </div>
           <div class="page-actions">

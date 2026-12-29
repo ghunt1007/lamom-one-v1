@@ -108,7 +108,7 @@ export default async function KnowledgeBasePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📚 Knowledge Base</div>
+            <div class="page-title">📚 คลังความรู้</div>
             <div class="page-subtitle">คลังความรู้ภายใน — ค้นหาคำตอบได้เอง</div>
           </div>
           <div class="page-actions">

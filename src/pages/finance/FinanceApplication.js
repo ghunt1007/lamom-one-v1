@@ -124,7 +124,7 @@ export default async function FinanceApplicationPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🏦 Finance Application</div>
+            <div class="page-title">🏦 ยื่นไฟแนนซ์</div>
             <div class="page-subtitle">ยื่นขอสินเชื่อและติดตามสถานะ</div>
           </div>
           <div class="page-actions">

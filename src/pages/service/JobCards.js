@@ -483,7 +483,7 @@ export default async function JobCardsPage(container) {
       <section class="fx-hero fx-compact">
       <div class="page-header">
         <div>
-          <div class="page-title">🗂️ Job Card</div>
+          <div class="page-title">🗂️ งานซ่อม</div>
           <div style="display:flex;gap:12px;align-items:center">
             <span class="page-subtitle" id="job-total">กำลังโหลด...</span>
             <span style="font-size:0.8rem;color:var(--accent)" id="job-revenue"></span>

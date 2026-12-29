@@ -123,7 +123,17 @@ export const PAGE_COLLECTIONS = {
  "/crm/command": [
   "appointments",
   "bookings",
+  "cash_flow",
+  "cashier_payments",
+  "consignments",
   "delivery_forecast_log",
+  "energy_readings",
+  "expense_approvals",
+  "expense_claims",
+  "job_cards",
+  "partner_commissions",
+  "payroll_records",
+  "petty_cash",
   "service_appointments",
   "stock",
   "test_drives",
@@ -911,6 +921,7 @@ export const PAGE_COLLECTIONS = {
   "vehicles"
  ],
  "/finance/monthly-close": [
+  "bank_transactions",
   "cash_flow",
   "cashier_payments",
   "compliance_events",
@@ -923,7 +934,9 @@ export const PAGE_COLLECTIONS = {
   "monthly_close_items",
   "partner_commissions",
   "payroll_records",
-  "petty_cash"
+  "petty_cash",
+  "purchase_orders",
+  "withholding_tax_certs"
  ],
  "/quality/audit-schedule": [
   "quality_audits"
@@ -1295,9 +1308,14 @@ export const PAGE_COLLECTIONS = {
   "stock"
  ],
  "/hr/offboarding": [
+  "customers",
+  "expense_claims",
+  "keys",
   "leave_requests",
   "offboarding_staff",
+  "petty_cash",
   "staff",
+  "staff_loans",
   "staff_salaries",
   "users"
  ],

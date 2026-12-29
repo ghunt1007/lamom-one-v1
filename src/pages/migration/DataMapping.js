@@ -40,7 +40,7 @@ export default async function DataMappingPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🗺️ Data Mapping</div>
+            <div class="page-title">🗺️ จับคู่ข้อมูล</div>
             <div class="page-subtitle">ตั้งค่าจับคู่ชื่อ field จาก LAMOM CRM V8 → LAMOM ONE V1 (ใช้เตรียมไฟล์ก่อนนำเข้าที่หน้า V8 Data Import)</div>
           </div>
         </div>

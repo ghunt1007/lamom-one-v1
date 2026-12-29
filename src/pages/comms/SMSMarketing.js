@@ -57,7 +57,7 @@ export default async function SMSMarketingPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📱 SMS Marketing</div>
+            <div class="page-title">📱 SMS การตลาด</div>
             <div class="page-subtitle">ส่ง SMS — แจ้งเตือน โปรโมชั่น ติดตาม</div>
           </div>
           <div class="page-actions">

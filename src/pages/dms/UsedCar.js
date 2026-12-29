@@ -107,7 +107,7 @@ export default async function UsedCarPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🚗 Used Car Management</div>
+            <div class="page-title">🚗 รถมือสอง</div>
             <div class="page-subtitle">ซื้อ-ขายรถมือสอง ประเมิน ตั้งราคา · ${usedCars.length} คัน</div>
           </div>
           <div class="page-actions">

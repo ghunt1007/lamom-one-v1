@@ -188,7 +188,7 @@ export default async function CommissionRulesPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">⚙️ Commission Rules</div>
+            <div class="page-title">⚙️ กฎค่าคอม</div>
             <div class="page-subtitle">ตั้งค่ากติกาคอมมิชชั่น + จำลองการคำนวณ${dataSource === 'live' ? ' <span style="color:var(--success);font-size:0.75rem">● ข้อมูลจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

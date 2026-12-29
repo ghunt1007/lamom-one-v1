@@ -131,7 +131,7 @@ export default async function FinanceTrackerPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🏦 Finance Tracker</div>
+            <div class="page-title">🏦 ติดตามไฟแนนซ์</div>
             <div class="page-subtitle">ติดตามสถานะการยื่นไฟแนนซ์รายคัน</div>
           </div>
           <div class="page-actions">

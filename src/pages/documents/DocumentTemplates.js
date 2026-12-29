@@ -56,7 +56,7 @@ export default async function DocumentTemplatesPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📑 Document Templates</div>
+            <div class="page-title">📑 แม่แบบเอกสาร</div>
             <div class="page-subtitle">แม่แบบเอกสาร — สร้างเอกสารได้ในคลิกเดียว</div>
           </div>
           <div class="page-actions">

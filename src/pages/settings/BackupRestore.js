@@ -88,7 +88,7 @@ export default async function BackupRestorePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💾 Backup & Restore</div>
+            <div class="page-title">💾 สำรองและกู้คืนข้อมูล</div>
             <div class="page-subtitle">สำรองข้อมูลจริงทั้งระบบ (${ALL_COLLECTIONS.length} collection) เป็นไฟล์ดาวน์โหลด + กู้คืนจากไฟล์</div>
           </div>
           <div class="page-actions">

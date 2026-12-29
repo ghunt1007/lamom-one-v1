@@ -67,7 +67,7 @@ export default async function AuditLogPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📋 Audit Log</div>
+            <div class="page-title">📋 ประวัติการใช้งาน</div>
             <div class="page-subtitle">บันทึกการใช้งานระบบ — ตรวจสอบย้อนหลัง</div>
           </div>
           <div class="page-actions">

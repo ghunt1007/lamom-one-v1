@@ -266,7 +266,7 @@ export default async function PayrollPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💳 Payroll</div>
+            <div class="page-title">💳 เงินเดือน</div>
             <div class="page-subtitle">รอบเงินเดือน ${monthLabel} · <span title="ใช้เตือนเมื่อใกล้วันจ่ายแต่ยังไม่กดจ่าย">วันจ่าย ${(d => `${d.slice(8, 10)}/${d.slice(5, 7)}`)(payDateOf(selectedMonth, payDay))}</span>${isProgramOwner() ? ' <button class="btn btn-ghost btn-xs" id="pay-day" title="ตั้งวันจ่ายเงินเดือน">✏️</button>' : ''}${usingDemoStaff ? ' <span style="color:var(--warning);font-size:0.72rem;margin-left:8px">⚠️ ข้อมูลตัวอย่าง — ยังไม่มีพนักงานจริงในระบบ (ปิดปุ่มจ่ายเงินไว้)</span>' : ''}</div>
           </div>
           <div class="page-actions">

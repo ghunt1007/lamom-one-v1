@@ -55,8 +55,8 @@ export default async function AccessoryShopPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🛍 Accessory Shop</div>
-            <div class="page-subtitle">ขายอุปกรณ์เสริม — Upsell ตอนส่งมอบรถ</div>
+            <div class="page-title">🛍 ของแต่ง</div>
+            <div class="page-subtitle">ขายอุปกรณ์เสริมตอนส่งมอบรถ</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="add-acc-btn">+ เพิ่มสินค้า</button>

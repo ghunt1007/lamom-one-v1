@@ -175,7 +175,7 @@ export default async function TaxReportPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🧾 Tax Report</div>
+            <div class="page-title">🧾 ภาษี</div>
             <div class="page-subtitle">ภาษีมูลค่าเพิ่ม (VAT) และภาษีหัก ณ ที่จ่าย${liveVatBase ? ' <span style="color:var(--success);font-size:0.75rem">● VAT จากยอดขายจริง</span>' : ''}</div>
           </div>
           <div class="page-actions">

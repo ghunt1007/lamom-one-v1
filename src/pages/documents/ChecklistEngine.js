@@ -145,7 +145,7 @@ export default async function ChecklistEnginePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">✅ Checklist Engine</div>
+            <div class="page-title">✅ เช็กลิสต์</div>
             <div class="page-subtitle">ตรวจทีละข้อ เก็บประวัติว่าใครตรวจอะไร ขาดข้อไหน</div>
           </div>
           <div class="page-actions">

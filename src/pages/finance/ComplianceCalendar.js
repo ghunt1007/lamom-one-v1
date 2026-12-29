@@ -129,7 +129,7 @@ export default async function ComplianceCalendarPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📅 Compliance Calendar</div>
+            <div class="page-title">📅 ปฏิทินยื่นภาษีและกฎหมาย</div>
             <div class="page-subtitle">ใบอนุญาต · ภาษี · กฎหมาย · สัญญา — ครบกำหนด</div>
           </div>
           <div class="page-actions">

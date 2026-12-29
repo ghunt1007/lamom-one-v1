@@ -89,7 +89,7 @@ export default async function ServiceAppointmentPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📅 Service Appointment</div>
+            <div class="page-title">📅 นัดเข้าศูนย์</div>
             <div class="page-subtitle">การนัดหมายงานซ่อม</div>
           </div>
           <div class="page-actions">

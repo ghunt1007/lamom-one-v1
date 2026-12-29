@@ -194,7 +194,7 @@ export default async function AttendancePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🕐 Attendance</div>
+            <div class="page-title">🕐 ลงเวลาทำงาน</div>
             <div class="page-subtitle">ลงเวลาเข้า-ออกงาน</div>
           </div>
           <div class="page-actions">

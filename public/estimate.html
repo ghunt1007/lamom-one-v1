@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>ใบประเมินราคาซ่อม</title>
+<link rel="icon" href="/favicon.svg">
+<meta property="og:title" content="🔧 ใบประเมินราคาซ่อมของคุณ">
+<meta property="og:description" content="ดูรายการและราคา แล้วกดตอบศูนย์บริการได้ทันที">
+<meta property="og:type" content="website">
+<!-- (v1.0.3332) ข้อมูลจาก GET /est/view?t= (workers/estimateShare.js) -->
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --text:#16202e; --muted:#5b6778; --line:#d6dce6; --pri:#2563eb; --pri-text:#fff; --ok:#15803d; --bad:#b91c1c; --soft:#eef3ff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1420; --card:#172033; --text:#eef2f8; --muted:#a3afc2; --line:#2c3a52; --pri:#4f8cff; --pri-text:#07101f; --ok:#4ade80; --bad:#fca5a5; --soft:#1d2a44; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai","Leelawadee UI",sans-serif; font-size:16px; line-height:1.6; display:flex; align-items:flex-start; justify-content:center; padding:20px 12px; }
+  main { width:100%; max-width:480px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 18px; margin-top:2vh; }
+  .shop { margin:0 0 4px; font-weight:700; color:var(--pri); font-size:0.9rem; overflow-wrap:anywhere; }
+  h1 { font-size:1.3rem; line-height:1.35; margin:0 0 2px; text-wrap:balance; overflow-wrap:anywhere; }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:0.9rem; overflow-wrap:anywhere; }
+  .when { padding:12px 14px; border-radius:12px; background:var(--soft); font-weight:700; font-size:1.1rem; overflow-wrap:anywhere; }
+  .when small { display:block; font-weight:400; color:var(--muted); font-size:0.88rem; margin-top:2px; }
+  .when.ok { border:2px solid var(--ok); }
+  .acts { margin-top:14px; display:grid; gap:10px; }
+  .acts button, a.call { display:block; width:100%; font:inherit; font-weight:700; font-size:1rem; border-radius:12px; padding:12px; cursor:pointer; text-align:center; text-decoration:none; min-height:48px; }
+  .acts button { color:var(--pri-text); background:var(--pri); border:0; }
+  .acts button.sec { color:var(--pri); background:transparent; border:2px solid var(--pri); }
+  .acts button:disabled { opacity:.6; cursor:default; }
+  a.call { color:var(--pri); border:2px solid var(--pri); }
+  [hidden] { display:none !important; }
+  .pick { margin-top:14px; padding:12px 14px; border:1.5px solid var(--line); border-radius:12px; }
+  .pick .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:8px; }
+  .pick .row2 > div { min-width:0; }
+  @media (max-width:360px) { .pick .row2 { grid-template-columns:1fr; } }
+  .pick label { display:block; font-weight:600; font-size:0.9rem; margin:0 0 4px; }
+  .pick input, .pick select { width:100%; min-height:46px; font:inherit; color:inherit; background:var(--card); border:1.5px solid var(--line); border-radius:10px; padding:8px 10px; }
+  .pick .hint { margin:8px 0 0; color:var(--muted); font-size:0.85rem; }
+  .pick .hint.bad { color:var(--bad); }
+  .bring { margin-top:12px; padding:12px 14px; border-radius:12px; border:1.5px dashed var(--pri); overflow-wrap:anywhere; }
+  .bring ul { margin:4px 0 0; padding-left:20px; }
+  .msg { margin-top:12px; font-size:0.95rem; min-height:1.4em; }
+  .msg.ok { color:var(--ok); font-weight:600; }
+  .msg.bad { color:var(--bad); }
+  .cal { display:block; margin-top:8px; padding:10px 12px; border-radius:12px; border:1.5px solid var(--line); text-align:center; font-weight:600; color:var(--pri); text-decoration:none; min-height:44px; }
+  .fine { margin-top:16px; color:var(--muted); font-size:0.8rem; }
+  .err { text-align:center; padding:18px 0 6px; }
+  .err .big { font-size:2.6rem; line-height:1; }
+  .it { display:flex; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
+  .it span:first-child { min-width:0; overflow-wrap:anywhere; }
+  .it span:last-child { white-space:nowrap; }
+  .it small { display:block; color:var(--muted); }
+  .it.sum { font-weight:800; font-size:1.2rem; border-bottom:0; }
+</style>
+</head>
+<body>
+<main>
+  <div id="wrap" hidden>
+    <p id="shop" class="shop" hidden></p>
+    <h1 id="title">ใบประเมินราคาซ่อม</h1>
+    <p id="sub" class="sub"></p>
+    <div id="items"></div>
+    <div id="state" class="when" hidden></div>
+    <div id="acts" class="acts" hidden>
+      <button type="button" data-act="ok">✅ ตกลง ซ่อมเลย</button>
+      <button type="button" data-act="later" class="sec">⏰ ยังไม่ทำตอนนี้</button>
+      <button type="button" data-act="call" class="sec">📞 ให้ศูนย์บริการโทรกลับ</button>
+    </div>
+    <div id="msg" class="msg" role="status"></div>
+    <a id="map" class="cal" hidden target="_blank" rel="noopener">📍 เปิดแผนที่ศูนย์บริการ</a>
+    <div class="acts"><a id="call" class="call" hidden></a></div>
+    <p class="fine">ราคานี้ใช้ได้ 30 วัน ถ้าพบงานเพิ่มระหว่างซ่อม ศูนย์บริการจะแจ้งราคาก่อนทำทุกครั้ง · <a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a></p>
+  </div>
+  <div id="err" class="err">
+    <div class="big">🔧</div>
+    <p id="err-text">กำลังเปิดใบประเมิน…</p>
+    <a id="call-err" class="call" hidden></a>
+  </div>
+</main>
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search)
+  var API = (location.hostname === 'localhost' && qs.get('api')) || 'https://lamom-daily-report.ghunt1007.workers.dev'
+  var t = (qs.get('t') || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 40), preview = qs.get('p') === '1'
+  var $ = function (id) { return document.getElementById(id) }
+  var DONE = { ok: '✅ คุณตกลงให้ซ่อมแล้ว ศูนย์บริการจะติดต่อเรื่องวันเข้ารับบริการ', later: '⏰ รับทราบแล้ว พร้อมเมื่อไหร่กดตกลงได้ภายใน 30 วัน', call: '📞 แจ้งศูนย์บริการแล้ว จะโทรกลับโดยเร็ว' }
+  function money(v) { return Number(v || 0).toLocaleString('en-US') + ' บาท' }
+  function tel(a, n) { if (!/^0\d{8,9}$/.test(n || '')) return; a.href = 'tel:' + n; a.textContent = '📞 โทร ' + (n.length === 10 ? n.slice(0, 3) + '-' + n.slice(3, 6) + '-' + n.slice(6) : n.slice(0, 2) + '-' + n.slice(2, 5) + '-' + n.slice(5)); a.hidden = false }
+  function fail(text, n) { $('wrap').hidden = true; $('err').hidden = false; $('err-text').textContent = text; tel($('call-err'), n) }
+  function say(text, ok) { $('msg').textContent = text; $('msg').className = 'msg ' + (ok ? 'ok' : 'bad') }
+  function line(name, value, small, cls) {
+    var r = document.createElement('div'), a = document.createElement('span'), b = document.createElement('span')
+    r.className = 'it ' + (cls || ''); a.textContent = name; b.textContent = value
+    if (small) { var s = document.createElement('small'); s.textContent = small; a.appendChild(s) }
+    r.appendChild(a); r.appendChild(b); $('items').appendChild(r)
+  }
+  function state(act) { $('state').hidden = false; $('state').textContent = DONE[act]; $('state').className = 'when' + (act === 'ok' ? ' ok' : '') }
+  if (!t) { fail('ลิงก์ไม่ครบ ขอลิงก์ใหม่จากศูนย์บริการได้เลย'); return }
+  fetch(API + '/est/view?t=' + encodeURIComponent(t) + (preview ? '&p=1' : ''))
+    .then(function (r) { return r.json().catch(function () { return {} }) })
+    .then(function (r) {
+      if (!r || !r.ok || !r.e) { fail((r && r.error) || 'เปิดข้อมูลไม่ได้ ลองใหม่อีกครั้ง', r && r.tel); return }
+      var v = r.e
+      $('err').hidden = true; $('wrap').hidden = false
+      if (v.shop && v.shop.name) { $('shop').textContent = v.shop.name; $('shop').hidden = false }
+      $('title').textContent = (v.first ? 'คุณ' + v.first + ' ' : '') + 'ใบประเมินราคาซ่อม'
+      $('sub').textContent = [v.car, v.desc].filter(Boolean).join(' · ')
+      v.items.forEach(function (i) { line(i.name, money(i.total), i.qty > 1 ? i.qty + ' ' + (i.unit || 'ชิ้น') : '') })
+      if (v.labor) line('ค่าแรง', money(v.labor))
+      if (v.discount) line('ส่วนลด', '−' + money(v.discount))
+      if (v.vat) line('ภาษีมูลค่าเพิ่ม 7%', money(v.vat))
+      line('รวมทั้งหมด', money(v.grand), '', 'sum')
+      tel($('call'), v.shop && v.shop.tel)
+      if (/^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=[^\s<>"']+$/.test(r.map || '')) { $('map').href = r.map; $('map').hidden = false }
+      if (v.started) { $('state').hidden = false; $('state').textContent = '🔧 เปิดงานซ่อมให้แล้ว' }
+      else if (v.replied) state(v.replied)
+      if (!v.open) { if (!v.started && !v.replied) { $('state').hidden = false; $('state').textContent = 'ใบประเมินนี้เกิน 30 วันแล้ว ราคาอาจเปลี่ยน ขอใบใหม่ได้เลย' } return }
+      $('acts').hidden = false
+      var bs = [].slice.call($('acts').querySelectorAll('button'))
+      function lock(on, act) { bs.forEach(function (b) { b.disabled = on; if (!on) b.hidden = b.getAttribute('data-act') === act }) }
+      if (v.replied) lock(false, v.replied)
+      bs.forEach(function (b) { b.addEventListener('click', function () {
+        var act = b.getAttribute('data-act')
+        if (preview) { say('ตัวอย่างสำหรับพนักงาน ลูกค้ากดแล้วจะมีแจ้งเตือนถึงคุณ', true); return }
+        bs.forEach(function (x) { x.disabled = true }); say('กำลังส่ง…', true)
+        fetch(API + '/est/reply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t: t, act: act }) })
+          .then(function (x) { return x.json().catch(function () { return {} }) })
+          .then(function (x) { bs.forEach(function (y) { y.disabled = false }); if (x && x.ok) { say('', true); state(act); lock(false, act) } else say((x && x.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง', false) })
+          .catch(function () { bs.forEach(function (y) { y.disabled = false }); say('ส่งไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', false) })
+      }) })
+    })
+    .catch(function () { fail('เปิดข้อมูลไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่') })
+})()
+</script>
+</body>
+</html>

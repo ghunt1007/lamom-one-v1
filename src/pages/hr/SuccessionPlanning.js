@@ -54,7 +54,7 @@ export default async function SuccessionPlanningPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🎯 Succession Planning</div>
+            <div class="page-title">🎯 แผนสืบทอดตำแหน่ง</div>
             <div class="page-subtitle">วางแผนสืบทอดตำแหน่งสำคัญ · ระบุผู้สืบทอดและช่องว่างความสามารถ</div>
           </div>
           <div class="page-actions">

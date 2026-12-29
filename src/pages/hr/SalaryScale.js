@@ -86,8 +86,8 @@ export default async function SalaryScalePage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💼 Salary Scale</div>
-            <div class="page-subtitle">โครงสร้างเงินเดือน — Grade และ Market Comparison</div>
+            <div class="page-title">💼 โครงสร้างเงินเดือน</div>
+            <div class="page-subtitle">โครงสร้างเงินเดือน — แยกตามระดับและเทียบตลาด</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="add-staff-btn">+ เพิ่มพนักงาน</button>

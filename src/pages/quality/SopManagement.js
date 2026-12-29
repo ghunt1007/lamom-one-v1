@@ -81,7 +81,7 @@ export default async function SopManagementPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📋 SOP Management</div>
+            <div class="page-title">📋 ขั้นตอนการทำงานมาตรฐาน</div>
             <div class="page-subtitle">คู่มือขั้นตอนการปฏิบัติงาน — มาตรฐานองค์กร</div>
           </div>
           <div class="page-actions">

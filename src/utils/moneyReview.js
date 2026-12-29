@@ -53,6 +53,16 @@ export function doublesIn(all, ym) {
   return out.sort((x, y) => y.a.amt - x.a.amt)
 }
 
+/** (v1.0.3332) ใบที่รออนุมัติซึ่งยอดซ้ำกับรายจ่ายอื่น → { 'expense_claims/id': 'อาจซ้ำกับเงินสดย่อย วิภา 03/12/2569' } */
+export function pendingDoubles(raw = {}) {
+  const all = spendItems(raw), wait = new Set([...(raw.claims || []), ...(raw.petty || []), ...(raw.approvals || [])].filter(r => r?.status === 'pending').map(r => r.id)), out = {}
+  for (const i of all) {
+    const d = wait.has(i.id) && doublesOf(i, all)[0]
+    if (d) out[`${i.col}/${i.id}`] = `อาจซ้ำกับ${d.from}${d.who ? ` ${d.who}` : ''} ${d.date.slice(8)}/${d.date.slice(5, 7)}/${+d.date.slice(0, 4) + 543}`
+  }
+  return out
+}
+
 const entriesOf = r => opexEntries(r.claims, r.petty, r.partners, r.bills, r.approvals, r.manual)
 const monthSum = (list, ym, cat) => list.filter(e => e.month === ym && e.cat === cat).reduce((a, e) => a + e.amt, 0)
 

@@ -63,7 +63,7 @@ export default async function GovBiddingPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🏛 Government Bidding</div>
+            <div class="page-title">🏛 ประมูลงานราชการ</div>
             <div class="page-subtitle">งานประมูลภาครัฐ — e-bidding / e-GP</div>
           </div>
           <div class="page-actions">

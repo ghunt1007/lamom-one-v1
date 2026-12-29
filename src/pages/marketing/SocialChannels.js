@@ -182,13 +182,15 @@ export default async function SocialChannelsPage(container) {
       return { key: `${c.kind}:${c.id}`, kind: c.kind, id: c.id, name: c.withName, snippet: last?.text || '', at: ms(c.at), unread: c.unread > 0, needsReply: last ? !last.mine : false, sub: c.pageName, conv: c }
     })
     let all = [...line, ...meta].sort((a, b) => b.at - a.at)
-    if (filter === 'reply') all = all.filter(i => i.needsReply)
+    if (filter === 'reply') all = all.filter(i => i.needsReply).sort((a, b) => a.at - b.at) // รอนานสุดขึ้นก่อน
     else if (filter.startsWith('oa:')) all = all.filter(i => i.kind === 'line' && i.chan === filter.slice(3))
     else if (filter !== 'all') all = all.filter(i => i.kind === filter)
     const qq = q.trim().toLowerCase()
     if (qq) all = all.filter(i => `${i.name} ${i.snippet} ${i.sub}`.toLowerCase().includes(qq))
     return all
   }
+  // (v1.0.3332) บอกว่ารอมานานเท่าไหร่ เกิน 15 นาทีเหลือง เกิน 1 ชม.แดง
+  const waitTag = at => { const m = Math.max(0, Math.floor((Date.now() - at) / 6e4)); return at ? `<span class="badge badge-${m >= 60 ? 'danger' : m >= 15 ? 'warning' : 'secondary'}" style="flex:none;font-size:0.68rem;white-space:nowrap" title="ลูกค้ารอคำตอบ">รอ ${m < 60 ? `${m} นาที` : m < 1440 ? `${Math.floor(m / 60)} ชม.` : `${Math.floor(m / 1440)} วัน`}</span>` : '<span class="ch-dot" title="รอตอบ"></span>' }
   function inboxHtml() {
     const list = items()
     const cur = list.find(i => i.key === openKey) || (openKey ? findItem(openKey) : null)
@@ -211,7 +213,7 @@ export default async function SocialChannelsPage(container) {
             <button type="button" class="ch-item ${i.key === openKey ? 'on' : ''}" data-open="${esc(i.key)}">
               <span class="ch-av">${KIND[i.kind].icon}</span>
               <span class="ch-item-main"><b>${i.human ? '🙋 ' : ''}${esc(i.name)}${i.ai && !i.human ? ' <span class="ch-ai-tag">🤖</span>' : ''}</b><small>${esc(i.snippet.slice(0, 70)) || '—'}</small><em>${esc(i.sub)} · ${i.at ? esc(timeAgo(new Date(i.at).toISOString())) : ''}</em></span>
-              ${i.needsReply ? '<span class="ch-dot" title="รอตอบ"></span>' : ''}
+              ${i.needsReply ? waitTag(i.at) : ''}
             </button>`).join('') : `<div class="ch-empty">${counts.all ? 'ไม่พบแชตที่ตรงกับตัวกรอง' : 'ยังไม่มีแชตเข้ามา<br><small>ข้อความลูกค้าที่ทัก LINE OA จะเข้ามาที่นี่อัตโนมัติ</small>'}</div>`}
         </div>
         <div class="ch-thread">${cur ? threadHtml(cur) : '<div class="ch-empty">เลือกแชตทางซ้ายเพื่ออ่านและตอบ</div>'}</div>

@@ -57,7 +57,7 @@ export default async function V8MigrationPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🔄 V8 Data Import Tool</div>
+            <div class="page-title">🔄 ย้ายข้อมูลจาก V8</div>
             <div class="page-subtitle">นำเข้าข้อมูลจากไฟล์ Export ของ LAMOM CRM V8 → LAMOM ONE V1</div>
           </div>
         </div>

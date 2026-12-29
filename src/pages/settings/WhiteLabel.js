@@ -68,7 +68,7 @@ export default async function WhiteLabelPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🎨 White-label Settings</div>
+            <div class="page-title">🎨 แบรนด์และโลโก้</div>
             <div class="page-subtitle">ชื่อ โลโก้ และสีของร้าน${canEdit ? '' : ' · 🔒 ดูได้อย่างเดียว (เฉพาะเจ้าของโปรแกรมเท่านั้นที่แก้ไขได้)'}</div>
           </div>
           <div class="page-actions">

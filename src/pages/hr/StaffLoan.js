@@ -82,7 +82,7 @@ export default async function StaffLoanPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">💸 Staff Loan</div>
+            <div class="page-title">💸 เงินกู้พนักงาน</div>
             <div class="page-subtitle">เงินกู้/เบิกล่วงหน้าพนักงาน — สวัสดิการไม่มีดอกเบี้ย</div>
           </div>
           <div class="page-actions">

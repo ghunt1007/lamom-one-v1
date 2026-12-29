@@ -99,7 +99,7 @@ export default async function WarrantyExpiryPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🛡 Warranty Expiry Tracker</div>
+            <div class="page-title">🛡 ประกันใกล้หมด</div>
             <div class="page-subtitle">ติดตามประกันหมดอายุ · แจ้งลูกค้าล่วงหน้า · ${VEHICLES.length} คัน</div>
           </div>
           <div class="page-actions">

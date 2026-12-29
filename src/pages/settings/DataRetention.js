@@ -60,7 +60,7 @@ export default async function DataRetentionPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🗑 Data Retention Policy</div>
+            <div class="page-title">🗑 ระยะเก็บข้อมูล</div>
             <div class="page-subtitle">กำหนดอายุการเก็บข้อมูล log/ประวัติเก่า — ตรวจสอบก่อนลบทุกครั้ง ไม่มีการลบอัตโนมัติ</div>
           </div>
           <div class="page-actions">
