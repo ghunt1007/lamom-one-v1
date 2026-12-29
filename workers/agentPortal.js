@@ -21,7 +21,7 @@ export function publicAgent(fl, customers = [], { today = '', shop = {} } = {}) 
     link: referralUrl(fl.code),
     stats: { leads: st.leads, open: st.open, booked: st.booked, sold: st.sold, leadsMonth: st.leadsMonth, soldMonth: st.soldMonth },
     money: { rate: st.rate, earned: st.earned, paid: st.paid, owed: st.owed },
-    pays: payHistoryOf(fl).slice(0, 12).map(p => ({ date: ymdBangkok(p.at), amount: Math.round(Number(p.amount) || 0) })),
+    pays: payHistoryOf(fl).slice(0, 12).map(p => ({ date: ymdBangkok(p.at), amount: Math.round(Number(p.amount) || 0), ...(Number(p.wht) > 0 ? { wht: Math.round(Number(p.wht)) } : {}) })),
     leads: leadsOf(fl, customers).slice(0, 60).map(c => { const s = LEAD_STEP(c); return { name: shortName(c), model: String(c.interestedModel || '').slice(0, 40), step: s.k, label: s.label, date: ymdBangkok(c.createdAt) } }),
     shop: { name: String(shop?.name || '').slice(0, 80), tel: String(shop?.phone || '').slice(0, 20) },
   }
