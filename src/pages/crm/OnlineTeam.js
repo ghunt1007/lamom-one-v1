@@ -6,7 +6,7 @@
 import { monthBangkok, dmy, hm } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
-import { listLive } from '../../core/db.js'
+import { listLive, readDoc, setDocData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -25,18 +25,21 @@ export default async function OnlineTeamPage(container) {
   const role = getState('role') || (getState('user') || {}).role || 'staff'
   const isMgr = MANAGER_ROLES.includes(role)
   const month = monthBangkok()
-  let customers = [], staff = [], followups = [], loading = true, custOk = true
+  let customers = [], staff = [], followups = [], loading = true, custOk = true, autoOn = null // null = อ่านค่าไม่ได้
+  const isOwner = ['owner', 'admin'].includes(role)
 
   const isOnline = s => getSalesChannel(s.name) === 'online' || (s.nickname && getSalesChannel(s.nickname) === 'online')
   const team = () => staff.filter(isOnline).map(s => s.name)
 
   async function loadData() {
     loading = true
-    const [c, s, f] = await Promise.allSettled([
+    const [c, s, f, a] = await Promise.allSettled([
       listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
       listLive('staff', companyScopeFilters(), 'firstName', 'asc', 1000),
       listLive('followups', [...companyScopeFilters(), ['status', '==', 'pending']], 'dueDate', 'asc', 2000),
+      readDoc('system_integrations', 'inbox_auto'),
     ])
+    autoOn = a.status === 'fulfilled' ? a.value?.onlineAssign === true : null
     custOk = c.status === 'fulfilled'
     customers = custOk ? c.value : []
     staff = s.status === 'fulfilled' ? staffChoices(s.value) : []
@@ -66,6 +69,11 @@ export default async function OnlineTeamPage(container) {
         </div></section>
         ${!custOk ? '<div class="alert alert-warning" style="margin-bottom:12px">อ่านข้อมูลลูกค้าไม่ได้ในสิทธิ์นี้</div>' : ''}
         ${!names.length ? `<div class="alert alert-warning" style="margin-bottom:12px">ยังไม่ได้เลือกว่าใครอยู่ทีมออนไลน์ กด "👥 สมาชิกทีม" แล้วติ๊กชื่อ${isMgr ? '' : ' (ผู้จัดการเป็นคนตั้ง)'}</div>` : ''}
+        <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <div style="flex:1 1 240px"><b>⚡ แจกลีดใหม่ให้ทีมออนไลน์อัตโนมัติ: ${autoOn === true ? '<span style="color:var(--success)">เปิดอยู่</span>' : autoOn === false ? '<span style="color:var(--text-muted)">ปิดอยู่</span>' : '-'}</b>
+            <div style="font-size:0.75rem;color:var(--text-muted)">ลีดใหม่จากฟอร์ม เพจ IG TikTok LINE ที่ยังไม่มีเจ้าของ ส่งให้สมาชิกทีมคนถัดไปทันที พร้อมแจ้งเตือน${isOwner ? '' : ' (เจ้าของโปรแกรมเป็นคนเปิด/ปิด)'}</div></div>
+          ${isOwner && autoOn !== null ? `<button class="btn btn-sm ${autoOn ? 'btn-secondary' : 'btn-primary'}" id="ot-switch" ${!names.length && !autoOn ? 'disabled title="เลือกสมาชิกทีมก่อน"' : ''}>${autoOn ? 'ปิด' : 'เปิด'}</button>` : ''}
+        </div>
         <div class="kpi-grid" style="margin-bottom:14px">
           ${kpi('🧲 ลีดออนไลน์เดือนนี้', sum.leads, 'primary')}
           ${kpi('📥 ยังไม่มีคนดูแล', free.length, free.length ? 'danger' : 'success')}
@@ -104,6 +112,11 @@ export default async function OnlineTeamPage(container) {
     container.querySelectorAll('[data-nav]').forEach(a => a.addEventListener('click', e => { e.preventDefault(); navigate(a.dataset.nav) }))
     container.querySelectorAll('.ot-open').forEach(b => b.addEventListener('click', () => navigate('/crm/customers?id=' + encodeURIComponent(b.dataset.id))))
     container.querySelector('#ot-team')?.addEventListener('click', editTeam)
+    container.querySelector('#ot-switch')?.addEventListener('click', async e => {
+      e.currentTarget.disabled = true
+      try { await setDocData('system_integrations', 'inbox_auto', { onlineAssign: !autoOn }); autoOn = !autoOn; showToast(autoOn ? '✅ เปิดแจกอัตโนมัติแล้ว ลีดใหม่จะเริ่มแจกภายใน 1 นาที' : 'ปิดแจกอัตโนมัติแล้ว', 'success'); render() }
+      catch { e.currentTarget.disabled = false; showToast('บันทึกไม่สำเร็จ (เฉพาะเจ้าของโปรแกรม)', 'error') }
+    })
     container.querySelector('#ot-auto')?.addEventListener('click', () => autoAssign(free, names))
     container.querySelectorAll('.ot-to').forEach(sel => sel.addEventListener('change', async () => {
       const c = customers.find(x => x.id === sel.dataset.id), to = sel.value

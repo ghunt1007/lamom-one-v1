@@ -11,6 +11,7 @@
 //    ต้องมี secret: META_APP_SECRET (ตรวจลายเซ็น) + META_VERIFY_TOKEN (ข้อความลับที่พิมพ์ตอนตั้ง webhook) + META_SYSTEM_USER_TOKEN
 import { metaPages } from './social.js'
 import { readInboxAuto, aiAutoReply } from './inboxAuto.js'
+import { pickOnlineSeller, ONLINE_LEAD_SOURCES } from './onlineAssign.js'
 
 const GRAPH = 'https://graph.facebook.com/v21.0'
 const fsBase = env => `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`
@@ -130,6 +131,14 @@ export async function createLead(env, token, lead, { docId = '', tags = [], extr
     // (v1.0.1208) ติดป้าย "ทักกลับมา" ให้หน้างานวันนี้/รายงาน 09:00 ยกขึ้นมาให้เซลส์โทรกลับ — พังก็ไม่กระทบการรับลีด
     await markReEnquiry(env, token, dupId, lead, now, fetchImpl).catch(() => null)
     return { created: false, duplicate: true, id: dupId, owner: dup.owner || '' }
+  }
+  // (v1.0.3411) ลีดออนไลน์ใหม่ที่ยังไม่มีผู้ดูแล → แจกวนคิวให้ทีมขายออนไลน์ (ถ้าเจ้าของเปิดไว้) · แจ้งเตือนจะไปหาคนนั้น
+  if (!String(lead.assignedTo || '').trim() && ONLINE_LEAD_SOURCES.includes(lead.source)) {
+    const inbox = await readInboxAuto(env, token, fetchImpl).catch(() => null)
+    if (inbox?.onlineAssign) {
+      const s = await pickOnlineSeller(env, token, fetchImpl, now).catch(() => null)
+      if (s?.name) { lead.assignedTo = s.name; if (!lead.companyId && s.companyId) lead.companyId = s.companyId; lead.autoOnline = true }
+    }
   }
   const fields = buildLeadFields(lead, { now, tags, companyId: lead.companyId || env.LINE_LEAD_COMPANY_ID || null, extra })
   const url = `${fsBase(env)}/customers${docId ? `?documentId=${encodeURIComponent(docId)}` : ''}`

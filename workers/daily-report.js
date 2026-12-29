@@ -61,6 +61,7 @@ import { fetchLineQuota, lineQuotaLine, quotaReserved } from './lineQuota.js'
 import { bookingDataIssues } from '../src/utils/bookingDataCheck.js'
 import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { handleAgentView } from './agentPortal.js'
+import { pickOnlineSeller } from './onlineAssign.js'
 import { referralOwed, referralUrl, newReferralCode } from '../src/utils/publicLinks.js'
 import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { taxDueLine } from '../src/utils/taxDeadlines.js'
@@ -8204,7 +8205,7 @@ async function afterCustomerLine(env, accessToken, ev, chan) {
     if (!userId || !accessToken || ev.type !== 'message' || (ev.source.type && ev.source.type !== 'user')) return
     const inbox = await readInboxAuto(env, accessToken)
     const text = ev.message?.type === 'text' ? ev.message.text : ''
-    if (inbox.autoLead) await captureLineLead(env, accessToken, userId, text, { autoAssign: inbox.autoAssign, chan }).catch(() => {})
+    if (inbox.autoLead) await captureLineLead(env, accessToken, userId, text, { autoAssign: inbox.autoAssign, onlineAssign: inbox.onlineAssign, chan }).catch(() => {})
     // (v1.0.1139) ลูกค้าพิมพ์เบอร์มา → ใส่เบอร์ให้ลูกค้าที่ผูก LINE นี้ (ถ้ายังไม่มีเบอร์)
     if (text) await fillPhoneFromChat(env, accessToken, { field: 'lineUserId', value: userId, text, channelLabel: chan?.name ? `LINE ${chan.name}` : 'LINE OA' }).catch(() => null)
     const token = chan?.token || env.LINE_CHANNEL_ACCESS_TOKEN
@@ -8245,7 +8246,17 @@ async function captureLineLead(env, accessToken, userId, firstText, opts = {}) {
 
   let assignee = null
   let companyId = env.LINE_LEAD_COMPANY_ID || null
-  if (autoAssign) {
+  // (v1.0.3411) เปิด "แจกลีดออนไลน์ให้ทีมออนไลน์" → ใช้คิวทีมออนไลน์ก่อน (แจ้ง LINE ถ้าคนนั้นลงทะเบียน LINE ไว้)
+  if (opts.onlineAssign) {
+    const s = await pickOnlineSeller(env, accessToken, fetch).catch(() => null)
+    if (s?.name) {
+      const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
+      const t = (targets || []).find(x => x && x.userId && normSalesName(x.name) === normSalesName(s.name))
+      assignee = { name: s.name, userId: t?.userId || '' }
+      if (!companyId && s.companyId) companyId = s.companyId
+    }
+  }
+  if (autoAssign && !assignee) {
     const targets = await runQuery(env, accessToken, 'line_sales_targets', null, null, 500, ['name', 'userId']).catch(() => [])
     const rr = await fetch(`${base}/system_integrations/line_lead_rr`, { headers }).then(r => (r.ok ? r.json() : {})).catch(() => ({}))
     assignee = pickNextSales(targets, rr.fields?.lastName?.stringValue || '')
@@ -8273,7 +8284,7 @@ async function captureLineLead(env, accessToken, userId, firstText, opts = {}) {
   for (const f of buildLineFollowupFields({ customerId, customerName, salesperson: assignee.name, companyId, today: todayBangkok(), now })) {
     await fetch(`${base}/followups`, { method: 'POST', headers, body: JSON.stringify({ fields: f }) }).catch(() => {})
   }
-  await pushLine(env, assignee.userId, buildNewLineLeadNotice({ customerName, firstText, customerId, appUrl: env.ALLOWED_ORIGIN }))
+  if (assignee.userId) await pushLine(env, assignee.userId, buildNewLineLeadNotice({ customerName, firstText, customerId, appUrl: env.ALLOWED_ORIGIN }))
   return true
 }
 
