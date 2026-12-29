@@ -501,7 +501,7 @@ export async function readReferrer(env, token, code, fetchImpl) {
   if (!f || f.deleted?.booleanValue) return null
   // (v1.0.3415) ใบสมัครฟรีแลนซ์ที่ร้านยังไม่อนุมัติ/ไม่รับ — ยังไม่นับเป็นผู้แนะนำ
   if (['pending', 'rejected'].includes(f.status?.stringValue)) return null
-  return { name: clip(String(f.name?.stringValue || '').replace(/[<>\u0000-\u001f]/g, ' ').trim(), 60), companyId: f.companyId?.stringValue || '', freelance: f.kind?.stringValue === 'freelance' }
+  return { name: clip(String(f.name?.stringValue || '').replace(/[<>\u0000-\u001f]/g, ' ').trim(), 60), companyId: f.companyId?.stringValue || '', freelance: f.kind?.stringValue === 'freelance', paused: f.kind?.stringValue === 'freelance' && f.status?.stringValue === 'paused' }
 }
 
 // (v1.0.1188) QR นามบัตรเซลส์ (?s=uid) — อ่าน users/{uid} ต้องเป็นผู้ใช้ที่ยังใช้งานอยู่ (ไม่ถูกระงับ/ไม่ใช่สมัครใหม่รออนุมัติ) ถึงจะมอบลีดให้
@@ -699,7 +699,7 @@ export async function handleLeadForm(request, env, getToken, deps = {}) {
   let lead = { first: parts[0], last: parts.slice(1).join(' '), phone, email: '', lineId: clean(b.line, 60), model: clean(b.model, 80), note: [td ? `ขอนัดทดลองขับ ${td.label}` : '', tradeInNote(ti), clean(b.note, 300)].filter(Boolean).join(' · '),
     source: acc?.source || (ref ? 'referral' : ev ? 'event' : (utm?.source && normSource(utm.source) !== 'other' ? normSource(utm.source) : 'website')), account: acc?.id || '', assignedTo: acc?.assignedTo || seller?.name || '', companyId: acc?.companyId || seller?.companyId || ev?.companyId || referrer?.companyId || '' }
   // (v1.0.3408) ฟรีแลนซ์ → บอกเซลส์ชัดๆ ว่าลูกค้ามาจากฟรีแลนซ์ (มีค่าตอบแทน)
-  if (ref) lead.note = [referrer?.name ? (referrer.freelance ? `🧑‍💼 ฟรีแลนซ์ ${referrer.name} พามา (รหัส ${ref})` : `แนะนำโดย ${referrer.name} (รหัส ${ref})`) : `แนะนำโดยรหัส ${ref}`, lead.note].filter(Boolean).join(' · ')
+  if (ref) lead.note = [referrer?.name ? (referrer.freelance ? `🧑‍💼 ฟรีแลนซ์ ${referrer.name} พามา (รหัส ${ref}${referrer.paused ? ' — รหัสนี้ร้านพักไว้ ไม่นับค่าตอบแทน' : ''})` : `แนะนำโดย ${referrer.name} (รหัส ${ref})`) : `แนะนำโดยรหัส ${ref}`, lead.note].filter(Boolean).join(' · ')
   // (v1.0.1182) สแกน QR หน้างาน = ลูกค้าอาจยังยืนอยู่ตรงนั้น — บอกเซลส์ในแจ้งเตือนให้รีบเดินไปหา/โทรทันที
   const where = ev ? `📍 สแกน QR ที่บูธ ${ev.title || ''}`.trim() : (utm?.source === 'walk-in' && utm?.medium === 'qr' ? `📍 สแกน QR ที่รถโชว์${utm.campaign ? ' ' + utm.campaign : ''} — ลูกค้าอาจอยู่ในโชว์รูมตอนนี้` : '')
   if (where) lead.note = [where, lead.note].filter(Boolean).join(' · ')
@@ -707,14 +707,14 @@ export async function handleLeadForm(request, env, getToken, deps = {}) {
   lead = boothRouting(lead, ev)
   // (v1.0.1230) PDPA: ส่งฟอร์ม = ยินยอมให้ติดต่อกลับเรื่องที่สอบถาม · ข่าวสาร/โปร = เฉพาะที่ติ๊ก (marketingConsent yes/no)
   const consentAt = new Date(nowMs).toISOString()
-  const extra = { pdpaContactAt: consentAt, marketingConsent: b.mkt === true ? 'yes' : 'no', ...(b.mkt === true ? { marketingConsentAt: consentAt } : {}), ...(acc ? { sourceAccountName: acc.name, sourceAccountLevel: acc.level } : {}), ...(ref ? { referralCode: ref, ...(referrer?.name ? { referredByName: referrer.name, ...(referrer.freelance ? { referredByFreelance: true } : {}) } : {}) } : {}), ...(utm ? { utmSource: utm.source, utmMedium: utm.medium, utmCampaign: utm.campaign } : {}), ...(ev ? { eventId: ev.id, eventName: ev.title } : {}) }
+  const extra = { pdpaContactAt: consentAt, marketingConsent: b.mkt === true ? 'yes' : 'no', ...(b.mkt === true ? { marketingConsentAt: consentAt } : {}), ...(acc ? { sourceAccountName: acc.name, sourceAccountLevel: acc.level } : {}), ...(ref && referrer?.paused ? { referralPausedCode: ref } : {}), ...(ref && !referrer?.paused ? { referralCode: ref, ...(referrer?.name ? { referredByName: referrer.name, ...(referrer.freelance ? { referredByFreelance: true } : {}) } : {}) } : {}), ...(utm ? { utmSource: utm.source, utmMedium: utm.medium, utmCampaign: utm.campaign } : {}), ...(ev ? { eventId: ev.id, eventName: ev.title } : {}) }
   const r = await createLead(env, token, lead, { tags: ['ฟอร์มรับลีด', ...(acc?.name ? [acc.name] : []), ...(ref ? [`แนะนำ ${ref}`] : []), ...(ev ? [`บูธ ${ev.title}`.trim()] : [])], extra, fetchImpl })
   if (r.error) { const tel = await shopPhone(env, token, fetchImpl, nowMs).catch(() => ''); return { status: 500, body: { ok: false, error: tel ? 'บันทึกไม่สำเร็จ กรุณาลองใหม่ หรือโทรหาโชว์รูม' : 'บันทึกไม่สำเร็จ กรุณาลองใหม่', ...(tel ? { tel } : {}) } } }
   // นัดทดลองขับลงตารางเดียวกับหน้า Test Drive (สถานะ "นัดแล้ว" พร้อมหมายเหตุให้โทรยืนยัน) — พลาดก็ยังมีข้อความในโน้ตลูกค้าและแจ้งเตือน
   if (td) await createTestDrive(env, token, { lead: r.duplicate && !r.created && r.owner ? { ...lead, assignedTo: r.owner } : lead, customerId: r.id, td, companyId: lead.companyId || env.LINE_LEAD_COMPANY_ID || null, now: new Date(deps.now || Date.now()).toISOString() }, fetchImpl).catch(() => false)
   if (ti) await createTradeIn(env, token, { lead, customerId: r.id, ti, companyId: lead.companyId || env.LINE_LEAD_COMPANY_ID || null, now: new Date(deps.now || Date.now()).toISOString() }, fetchImpl).catch(() => false)
   // (v1.0.3417) ฟรีแลนซ์ส่งชื่อลูกค้าที่มีในระบบอยู่แล้ว → ไม่นับให้เอง แต่จดไว้ให้ผู้จัดการตัดสินที่หน้า 🧑‍💼 ฟรีแลนซ์
-  if (r.duplicate && !r.created && r.id && ref && referrer?.freelance) await markReferralClaim(env, token, r.id, { code: ref, name: referrer.name }, new Date(nowMs).toISOString(), fetchImpl).catch(() => null)
+  if (r.duplicate && !r.created && r.id && ref && referrer?.freelance && !referrer.paused) await markReferralClaim(env, token, r.id, { code: ref, name: referrer.name }, new Date(nowMs).toISOString(), fetchImpl).catch(() => null)
   await tell(deps, lead, r)
   // ไม่บอกคนกรอกว่าเบอร์นี้เคยมีในระบบหรือไม่ (กันเดาข้อมูลลูกค้า)
   const [line, tel] = await Promise.all([lineBasicId(env, fetchImpl, nowMs).catch(() => ''), shopPhone(env, token, fetchImpl, nowMs).catch(() => '')])
