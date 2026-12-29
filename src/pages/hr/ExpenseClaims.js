@@ -1,3 +1,4 @@
+import { deciderLine, okToDecide, canDecideFor } from '../../utils/ownRequest.js'
 import { deletedToast } from '../../utils/undoDelete.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { ownOrTeam } from '../../utils/sellerView.js'
@@ -30,7 +31,7 @@ const CLAIM_CATS = {
 
 // (v1.0.1849) อนุมัติ/ปฏิเสธได้เฉพาะ HR/ผู้จัดการ/เจ้าของ/แอดมิน (ตามกฎฐานข้อมูล) และไม่ใช่ใบของตัวเอง
 const APPROVER_ROLES = ['hr', 'manager', 'owner', 'admin']
-const canApprove = staffName => APPROVER_ROLES.includes(getState('role') || getState('user')?.role || '') && String(staffName || '').trim() !== String(myName() || '').trim()
+const canApprove = staffName => canDecideFor(APPROVER_ROLES, staffName)
 const CLAIM_STATUS = {
   pending:  { label: 'รออนุมัติ', color: 'warning' },
   approved: { label: 'อนุมัติแล้ว', color: 'success' },
@@ -137,7 +138,7 @@ export default async function ExpenseClaimsPage(container) {
     document.querySelectorAll('.approve-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         const c = claims.find(x => x.id === btn.dataset.id)
-        if (!c || !await okToSpend(item(c), { all: spend, action: 'อนุมัติ' })) return
+        if (!c || !await okToDecide(c.staffName, c.createdByUid) || !await okToSpend(item(c), { all: spend, action: 'อนุมัติ' })) return
         try { await updateDocData('expense_claims', c.id, { status: 'approved', approvedBy: myName() }) } catch { return showToast('บันทึกไม่สำเร็จ', 'error') }
         await notify(c, 'อนุมัติคำขอเบิกค่าใช้จ่ายแล้ว')
         showToast('✅ อนุมัติแล้ว', 'success'); await loadData()
@@ -205,7 +206,7 @@ export default async function ExpenseClaimsPage(container) {
                 <td style="font-size:0.82rem">${escHtml(c.desc)}${c.rejectReason?`<br><span style="color:var(--danger);font-size:0.72rem">${escHtml(c.rejectReason)}</span>`:''}${['pending', 'approved'].includes(c.status) ? doubleBadge(item(c), spend) : ''}</td>
                 <td class="text-right" style="font-weight:700" data-l="จำนวน">${formatCurrency(c.amount)}</td>
                 <td style="text-align:center"${c.receipt ? ' data-l="ใบเสร็จ"' : ''}>${c.receipt?'✅':'<span class="tbl-empty"></span>'}</td>
-                <td><span class="badge badge-${st.color}">${st.label}</span>${c.status === 'paid' && c.payrollMonth ? `<div style="font-size:0.66rem;color:var(--text-muted)">คืนพร้อมเงินเดือน ${escHtml(c.payrollMonth.slice(5, 7) + '/' + (+c.payrollMonth.slice(0, 4) + 543))}</div>` : c.status === 'approved' ? '<div style="font-size:0.66rem;color:var(--text-muted)">ยังไม่จ่าย = คืนพร้อมเงินเดือนรอบถัดไป</div>' : ''}</td>
+                <td><span class="badge badge-${st.color}">${st.label}</span>${deciderLine(c)}${c.status === 'paid' && c.payrollMonth ? `<div style="font-size:0.66rem;color:var(--text-muted)">คืนพร้อมเงินเดือน ${escHtml(c.payrollMonth.slice(5, 7) + '/' + (+c.payrollMonth.slice(0, 4) + 543))}</div>` : c.status === 'approved' ? '<div style="font-size:0.66rem;color:var(--text-muted)">ยังไม่จ่าย = คืนพร้อมเงินเดือนรอบถัดไป</div>' : ''}</td>
                 <td>
                   <div style="display:flex;gap:4px">
                     ${c.status === 'pending' && canApprove(c.staffName) ? `<button class="btn btn-xs btn-success approve-btn" data-id="${c.id}">อนุมัติ</button><button class="btn btn-xs btn-danger reject-btn" data-id="${c.id}">ปฏิเสธ</button>` : ''}
@@ -287,7 +288,7 @@ export default async function ExpenseClaimsPage(container) {
           staffName, dept: 'other',
           cat: el.querySelector('#ex-cat').value,
           desc, amount, date: el.querySelector('#ex-date').value,
-          status: 'pending', approvedBy: null, paidDate: null,
+          status: 'pending', approvedBy: null, paidDate: null, createdByUid: getState('user')?.uid || '',
           receipt: el.querySelector('#ex-receipt').value === '1',
           companyId: myEffectiveCompanyId(),
         })

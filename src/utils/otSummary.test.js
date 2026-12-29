@@ -16,7 +16,8 @@ describe('OT summary (v1.0.1856)', () => {
       { staff: 'บี', hours: 2, hourlyRate: 0, date: '2026-12-04', status: 'paid' }, { staff: 'ซี', hours: 5, date: '2026-12-04', status: 'rejected' }, { staff: 'ดี', hours: 5, date: '2026-11-04', status: 'approved' }]
     const t = otSummaryText(rows, '2026-12')
     expect(t.split('\n')[0]).toBe('⏱ OT เดือนนี้: 42 ชม. · 2 คน · ค่า OT ประมาณ ฿6,000 (รออนุมัติ 10 ชม.)')
-    expect(t).toContain('1. เอ — 40 ชม. · ฿6,000 · ⏳ 10 ⚠️ เกิน 36 ชม.')
+    expect(t).toContain('1. เอ — 40 ชม. · ฿6,000 · ⏳ 10 ⚠️ มีสัปดาห์ที่ทำ 40 ชม. เกินกฎหมาย 36 ชม.')
+    expect(otSummaryText([{ staff: 'เอ', hours: 20, date: '2026-12-02', status: 'approved' }, { staff: 'เอ', hours: 20, date: '2026-12-09', status: 'approved' }], '2026-12')).not.toContain('เกินกฎหมาย')
     expect(otSummaryText([], '2026-12')).toBe('⏱ OT เดือนนี้: ยังไม่มีรายการ')
   })
 })

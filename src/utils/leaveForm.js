@@ -1,5 +1,6 @@
 // (v1.0.2997) ฟอร์มยื่นลา ใช้ร่วมกัน: หน้าวันลา (/hr/leave) และปุ่ม ＋ ในปฏิทินงาน (/calendar)
 // โชว์สิทธิ์ใช้แล้ว/คงเหลือของคนที่เลือกทันที · นับวันลาไม่รวมวันหยุดของฝ่ายนั้น · แจ้ง HR/ผู้จัดการตอนยื่น
+import { canDecideFor } from './ownRequest.js'
 import { openModal } from './modal.js'
 import { showToast, getState } from '../core/store.js'
 import { createDoc, readDoc } from '../core/db.js'
@@ -118,7 +119,7 @@ export async function openLeaveRequestForm({ staffList = [], leaves = [], holida
 // สิทธิ์ตามกฎฐานข้อมูล: HR/ผู้จัดการ/เจ้าของ/แอดมิน และไม่ใช่ใบของตัวเอง
 const APPROVER_ROLES = ['hr', 'manager', 'owner', 'admin']
 export function canApproveLeave(staff) {
-  return APPROVER_ROLES.includes(getState('role') || getState('user')?.role || '') && String(staff || '').trim() !== String(myName() || '').trim()
+  return canDecideFor(APPROVER_ROLES, staff)
 }
 export async function decideLeave(l, approve) {
   const { updateDocData } = await import('../core/db.js')

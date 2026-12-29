@@ -38,7 +38,7 @@ describe('ลูกหนี้ที่เดียว', () => {
     expect(editPatch(rows[1], { customer: 'x', amount: 7, note: 'n' })).toMatchObject({ used: 7, notes: 'n' })
   })
   it('ข้อความแจ้งยอดสุภาพ มียอดกับวันที่', () => {
-    expect(debtMessage(rows[0])).toContain('เรียน คุณมาลี\nทางร้านขอแจ้งยอดค้างชำระค่าซ่อม 10,000 บาท ครบกำหนดเมื่อ 01/10/2026')
+    expect(debtMessage(rows[0])).toContain('เรียน คุณมาลี\nทางร้านขอแจ้งยอดค้างชำระค่าซ่อม 10,000 บาท ครบกำหนดเมื่อ 01/10/2569')
     expect(debtMessage(rows[1])).toContain('เรียน บริษัท ก')
   })
   it('LAMI/LINE รวมสองชุด', () => {
@@ -49,7 +49,7 @@ describe('ลูกหนี้ที่เดียว', () => {
   })
 })
 describe('จองรถใหม่', () => {
-  it('คอมเซลส์เริ่มที่ 0 ไม่คิด % ให้เอง (เจ้าของเลือก 29/12/2026)', () => {
+  it('คอมเซลส์เริ่มที่ 0 ไม่คิด % ให้เอง (เจ้าของเลือก 29/12/2569)', () => {
     const s = readFileSync('src/pages/crm/Bookings.js', 'utf8')
     expect(s).toContain('com70: 0, comFinance: 0, marginLeft: 0, totalIncome: 0,')
     expect(s).not.toMatch(/\* 0\.03\b/)

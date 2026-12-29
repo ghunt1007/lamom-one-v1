@@ -1,3 +1,4 @@
+import { otWeekHours, OT_WEEK_MAX } from './otWeek.js'
 import { discountNotice } from './discountApproval.js'
 import { leaveNotice } from './leaveNotice.js'
 import { handoffDetail } from './docHandoff.js'
@@ -191,12 +192,13 @@ export function otSummaryText(rows = [], month = '', { label = 'เดือน�
     if (o.status === 'pending') r.pend += h
     by.set(k, r)
   }
+  for (const o of ok) { const r = by.get(String(o.staff || '').trim() || 'ไม่ระบุชื่อ'), w = otWeekHours(rows, o.staff, o.date); if (w.over) r.over = Math.max(r.over || 0, w.hours) }
   const rows_ = [...by.entries()].sort((a, b) => b[1].h - a[1].h)
   const tot = rows_.reduce((a, [, r]) => ({ h: a.h + r.h, pay: a.pay + r.pay, pend: a.pend + r.pend }), { h: 0, pay: 0, pend: 0 })
   const n = x => Math.round(x * 10) / 10
   const baht_ = x => '฿' + Math.round(x).toLocaleString('en-US')
   return [`⏱ OT ${label}: ${n(tot.h)} ชม. · ${rows_.length} คน · ค่า OT ประมาณ ${baht_(tot.pay)}${tot.pend ? ` (รออนุมัติ ${n(tot.pend)} ชม.)` : ''}`,
-    ...rows_.slice(0, max).map(([k, r], i) => `${i + 1}. ${k} — ${n(r.h)} ชม.${r.pay ? ` · ${baht_(r.pay)}` : ''}${r.pend ? ` · ⏳ ${n(r.pend)}` : ''}${r.h > 36 ? ' ⚠️ เกิน 36 ชม.' : ''}`),
+    ...rows_.slice(0, max).map(([k, r], i) => `${i + 1}. ${k} — ${n(r.h)} ชม.${r.pay ? ` · ${baht_(r.pay)}` : ''}${r.pend ? ` · ⏳ ${n(r.pend)}` : ''}${r.over ? ` ⚠️ มีสัปดาห์ที่ทำ ${n(r.over)} ชม. เกินกฎหมาย ${OT_WEEK_MAX} ชม.` : ''}`),
     ...(rows_.length > max ? [`… อีก ${rows_.length - max} คน`] : [])].join('\n')
 }
 // (v1.0.1839) "ยกเลิกคำขอ abcde" — คนยื่นถอนคำขอที่ยังรออนุมัติของตัวเอง (รหัส = 5 ตัวแรกของ id เหมือนฝั่งอนุมัติ)

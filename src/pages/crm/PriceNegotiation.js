@@ -2,6 +2,7 @@
  * Price Negotiation Log — บันทึกประวัติการต่อราคา / อนุมัติส่วนลด
  * Route: /crm/price-negotiation
  */
+import { okToDecide } from '../../utils/ownRequest.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
 import { openModal } from '../../utils/modal.js'
 import { navigate } from '../../core/router.js'
@@ -142,7 +143,7 @@ export default async function PriceNegotiationPage(container) {
     container.querySelectorAll('.stat-btn').forEach(b=>b.addEventListener('click',()=>{filterStatus=b.dataset.s;render()}))
     container.querySelectorAll('.appr-btn').forEach(b=>b.addEventListener('click', async ()=>{
       const n=NEGOTIATIONS.find(x=>x.id===b.dataset.id)
-      if (!n) return
+      if (!n || !await okToDecide(n.sales, n.byUid)) return
       try {
         await updateDocData('price_negotiations', n.id, { status:'approved', approver: myName() })
         notifyTeam(discountNotice({ ...n, status: 'approved', approver: myName() })).catch(() => {})

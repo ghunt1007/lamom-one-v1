@@ -2,6 +2,7 @@
  * Purchase Order — ใบสั่งซื้อ
  * Route: /finance/po
  */
+import { okToDecide } from '../../utils/ownRequest.js'
 import { formatCurrency, formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
@@ -164,7 +165,7 @@ export default async function PurchaseOrderPage(container) {
       if (!o) return
       if (!canApprove) { showToast('⛔ ไม่มีสิทธิ์อนุมัติ PO', 'error'); return }
       const ok = await confirmDialog({ title: '✓ อนุมัติ PO', message: `ยืนยันอนุมัติ ${escHtml(o.title)} มูลค่า ${formatCurrency(o.amount)}?`, confirmText: 'อนุมัติ' })
-      if (!ok) return
+      if (!ok || !await okToDecide(o.requestedBy, o.byUid)) return
       try {
         await updateDocData(o._col, o.id, { status: 'approved', approvedBy: myName() })
         showToast(`✅ อนุมัติแล้ว`, 'success')
@@ -219,6 +220,7 @@ export default async function PurchaseOrderPage(container) {
         ${row('มูลค่า', formatCurrency(o.amount))}
         ${row('วันที่ขอ', timeAgo(o.requestDate))}
         ${row('กำหนดรับ', formatDate(o.expectedDate))}
+        ${o.requestedBy ? row('ขอซื้อโดย', escHtml(o.requestedBy)) : ''}
         ${o.approvedBy ? row('อนุมัติโดย', escHtml(o.approvedBy)) : ''}
       `
     })
@@ -250,7 +252,7 @@ export default async function PurchaseOrderPage(container) {
           await createDoc('purchase_orders', {
             title,
             cat: document.getElementById('po-cat')?.value||'supplies', supplier, amount,
-            status: 'pending', requestDate: new Date().toISOString(), approvedBy: null,
+            status: 'pending', requestDate: new Date().toISOString(), approvedBy: null, requestedBy: myName(), byUid: getState('user')?.uid || '',
             expectedDate: document.getElementById('po-date')?.value||addDays(14),
             companyId: myEffectiveCompanyId(),
           })

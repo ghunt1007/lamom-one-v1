@@ -1,3 +1,4 @@
+import { okToDecide, canDecideFor } from '../../utils/ownRequest.js'
 import { leaveOverlap, overlapText } from '../../utils/leaveOverlap.js'
 import { ownOrTeam } from '../../utils/sellerView.js'
 import { showToast, getState } from '../../core/store.js'
@@ -25,7 +26,7 @@ import { isProgramOwner } from '../../core/hierarchy.js'
 // (v1.0.1849) ปุ่ม ✅/❌ เฉพาะคนที่กฎฐานข้อมูลให้อนุมัติได้ (HR/ผู้จัดการ/เจ้าของ/แอดมิน) และไม่ใช่ใบของตัวเอง
 // เดิมพนักงานทุกคนเห็นปุ่ม กดแล้วขึ้น "บันทึกไม่สำเร็จ" · HR อนุมัติใบลาของตัวเองได้
 const APPROVER_ROLES = ['hr', 'manager', 'owner', 'admin']
-const canApprove = staffName => APPROVER_ROLES.includes(getState('role') || getState('user')?.role || '') && String(staffName || '').trim() !== String(myName() || '').trim()
+const canApprove = staffName => canDecideFor(APPROVER_ROLES, staffName)
 const LEAVE_STATUS = {
   pending:  { label: '⏳ รอพิจารณา', badge: 'warning' },
   approved: { label: '✅ อนุมัติ', badge: 'success' },
@@ -343,7 +344,7 @@ export default async function LeavePage(container) {
     document.querySelectorAll('.approve-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         const l = leaves.find(x => x.id === btn.dataset.id)
-        if (!l) return
+        if (!l || !await okToDecide(l.staff)) return
         try {
           await updateDocData('leave_requests', l.id, { status: 'approved', approvedBy: myName() })
           notifyTeam(leaveNotice({ ...l, status: 'approved', approvedBy: myName() })).catch(() => {})
