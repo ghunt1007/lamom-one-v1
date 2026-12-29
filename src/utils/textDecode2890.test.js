@@ -13,7 +13,7 @@ describe('v1.0.2890 ภาษาไทยในไฟล์ CSV/ข้อคว�
   })
   it('CSV ธนาคาร', () => {
     expect(bankRows(parseCSV('Date,Description,Amount\n01/02/2026,โอนเข้า,"1,500.00"\n2026-02-03,จ่าย,-200\n'))).toEqual([{ date: '2026-02-01', desc: 'โอนเข้า', amount: 1500 }, { date: '2026-02-03', desc: 'จ่าย', amount: -200 }])
-    expect(bankRows(parseCSV('บัญชี xxx\nวันที่,รายการ,ถอนเงิน,ฝากเงิน,ยอดคงเหลือ\n5/12/2569,ค่าน้ำ,"1,000.00",,5000\n6/12/2569,รับโอน,,300,5300\nรวม,,1000,300,\n'))).toEqual([{ date: '2026-12-05', desc: 'ค่าน้ำ', amount: -1000 }, { date: '2026-12-06', desc: 'รับโอน', amount: 300 }])
+    expect(bankRows(parseCSV('บัญชี xxx\nวันที่,รายการ,ถอนเงิน,ฝากเงิน,ยอดคงเหลือ\n5/12/2569,ค่าน้ำ,"1,000.00",,5000\n6/12/2569,รับโอน,,300,5300\nรวม,,1000,300,\n'))).toEqual([{ date: '2026-12-05', desc: 'ค่าน้ำ', amount: -1000, balance: 5000 }, { date: '2026-12-06', desc: 'รับโอน', amount: 300, balance: 5300 }])
     expect(bankRows([['2026-02-03', 'x', '5']])).toHaveLength(1); expect(bankRows([])).toEqual([])
   })
 })
