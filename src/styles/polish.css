@@ -711,3 +711,5 @@ html:not([data-mode="light"]) :is(.ch-chip.on, .field-chip.chip-selected, .tt-bt
 [data-no-cost] .cost-only { display: none !important; }
 /* ปุ่มที่กฎให้เฉพาะผู้จัดการบันทึกได้ คนอื่นไม่ต้องเห็น (กดแล้วบันทึกไม่สำเร็จ) */
 [data-no-mgr] .mgr-only { display: none !important; }
+/* ปุ่มที่พาไปหน้าของฝ่ายบริการ */
+[data-no-service] .service-only { display: none !important; }

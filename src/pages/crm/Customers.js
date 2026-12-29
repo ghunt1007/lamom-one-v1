@@ -748,7 +748,7 @@ export default async function CustomersPage(container) {
             <div style="display:flex;gap:6px;flex-wrap:wrap">
               <button class="btn btn-primary btn-sm" id="wk-quote-btn">🧾 สร้างใบเสนอราคา</button>
               ${/* ลูกค้า walk-in จองเลยได้ตั้งแต่เป็น Lead ไม่ต้องย้ายเป็น Prospect ก่อน */ ''}${!c.bookingId && !c.isLost ? `<button class="btn btn-primary btn-sm" id="wk-booking-btn">📝 สร้างใบจอง</button>` : ''}
-              <button class="btn btn-secondary btn-sm" id="wk-jobcard-btn">🔧 เปิด Job Card</button>
+              <button class="btn btn-secondary btn-sm service-only" id="wk-jobcard-btn">🔧 เปิด Job Card</button>
               <button class="btn btn-secondary btn-sm" id="wk-docai-btn" title="ถ่ายรูป/โยนไฟล์เอกสารของลูกค้าคนนี้ ให้ AI อ่านแล้วบันทึกในแฟ้ม + ติ๊กเอกสารไฟแนนซ์">📎 ให้ AI อ่านเอกสาร</button>
               ${typeof MediaRecorder !== 'undefined' ? '<button class="btn btn-secondary btn-sm" id="wk-rec-btn" title="อัดเสียงคุยกับลูกค้าคนนี้ (แจ้งลูกค้าก่อน) AI สรุปความต้องการเข้าแฟ้ม + ร่างข้อความตาม">🎙 อัดเสียงคุย</button>' : ''}
             </div>
@@ -1514,7 +1514,7 @@ export default async function CustomersPage(container) {
         `).join('')}
         ${matched.length > 5 ? `<div style="font-size:0.72rem;color:var(--text-muted)">และอีก ${matched.length - 5} รายการ</div>` : ''}
       </div>
-      <button class="btn btn-secondary btn-sm" id="wk-view-jobcards" style="margin-top:8px;width:100%;justify-content:center">🔗 ดู Job Card ทั้งหมด</button>
+      <button class="btn btn-secondary btn-sm service-only" id="wk-view-jobcards" style="margin-top:8px;width:100%;justify-content:center">🔗 ดู Job Card ทั้งหมด</button>
     `
     document.getElementById('wk-view-jobcards')?.addEventListener('click', () => { document.querySelectorAll('.modal-overlay').forEach(m => m.remove()); navigate('/service/jobs') })
   }

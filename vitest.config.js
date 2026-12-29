@@ -8,5 +8,6 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.js', 'workers/**/*.test.js'],
     setupFiles: ['./vitest.setup.js'],
+    testTimeout: 15000, // ไฟล์ workers โหลดครั้งแรกเกิน 5 วิได้เมื่อรันหลายชุดพร้อมกัน
   },
 })

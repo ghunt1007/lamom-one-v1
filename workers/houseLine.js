@@ -25,6 +25,7 @@ export const HOUSE_OPS = {
   hs_carvin: { cols: { vehicles: null }, run: (d, o) => ({ text: ca.carVinText(d.vehicles, o.vin) }) },
   hs_waitcar: { cols: { vehicle_reservations: null, vehicles: null }, run: (d, o, today) => ({ text: ca.waitCarText(d.vehicle_reservations, d.vehicles, today) }) },
   hs_pushcar: { cols: { vehicles: null, bookings: null }, run: (d, o, today) => ({ text: ca.pushCarText(d.vehicles, d.bookings, today) }) },
+  hs_acctop: { cols: { accessory_sales: null }, run: (d, o, today) => { const ym = o.prev ? new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 2, 1)).toISOString().slice(0, 7) : today.slice(0, 7); return { text: ca.accTopText(d.accessory_sales, ym, o.prev ? 'เดือนที่แล้ว' : 'เดือนนี้', o.item) } } },
   hs_battery: { cols: { ev_battery_checks: null, ev_battery_vehicles: null }, run: (d, o, today) => ({ text: ca.batteryText(d.ev_battery_checks, d.ev_battery_vehicles, today) }) },
   hs_buyincome: { cols: { customers: 'assignedTo', bookings: 'salesName' }, run: (d, o) => ({ text: bk.buyIncomeText(d.customers, d.bookings, o.car) }) },
   hs_closedays: { cols: { customers: 'assignedTo', bookings: 'salesName' }, run: (d, o, today) => ({ text: bk.closeDaysText(d.customers, d.bookings, today) }) },

@@ -1147,6 +1147,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/training/knowledge": [
   "kb_articles",
+  "kb_reads",
   "system_integrations"
  ],
  "/finance/loan-calc": [
