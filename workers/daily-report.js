@@ -77,6 +77,7 @@ import { lineUnknownReply } from './lineSuggest.js'
 import { clashWho } from '../src/utils/tradeInOwner.js'
 import { LINE_OPS, lineOpsAnswer } from './lineOps.js'
 import { planAsk } from '../src/utils/planAsk.js'
+import { serviceVisitsForSales, serviceVisitLine, serviceVisitTip } from '../src/utils/serviceVisitSales.js'
 import { houseLine, HOUSE_FIRST } from './houseLine.js'
 import { leaveNotice, leaveCode, pendingLeaveText, parseLeaveRequest, isMyLeaveQuestion, myLeaveText, parseOtRequest, requestNotice, parseClaimRequest, CLAIM_LABEL } from '../src/utils/leaveNotice.js'
 import { pendingDiscountText, myDiscountText, parseDiscDecision, findByDiscCode, discountNotice, parseDiscRequest, discRequestRecord, discCode } from '../src/utils/discountApproval.js'
@@ -4097,7 +4098,7 @@ async function buildMorningData(env, accessToken) {
     runQuery(env, accessToken, 'sales_programs', null, null, 1000).catch(() => []),
     runQuery(env, accessToken, 'marketing_events', null, null, 300).catch(() => []),
     runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'salesperson', 'custName', 'interestedIn', 'purpose', 'deleted', 'customerId', 'phone', 'quoteAskAt']).catch(() => []),
-    runQuery(env, accessToken, 'service_appointments', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'custName', 'model', 'plate', 'type', 'tech', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'service_appointments', 'date', 'DESCENDING', 500, ['date', 'time', 'status', 'custName', 'model', 'plate', 'type', 'tech', 'deleted', 'phone', 'customerId']).catch(() => []),
     runQuery(env, accessToken, 'social_threads', 'lastAt', 'DESCENDING', 300, ['platform', 'userId', 'unread', 'lastDirection', 'lastText', 'deleted', 'needsHuman', 'aiPaused', 'name', 'channelName']).catch(() => []),
     // (v1.0.1133) งานแผนกหลังบ้านให้ทีม AI สรุปท้ายข้อความเจ้าของ
     runQuery(env, accessToken, 'pdi', 'startDate', 'DESCENDING', 300, ['status', 'startDate', 'brand', 'model', 'color', 'vin', 'inspector', 'deleted']).catch(() => []),
@@ -4232,7 +4233,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   const alive = rows => (rows || []).filter(r => r && !r.deleted)
   const dayNum = d => { const [y, m, dd] = d.split('-').map(Number); return Date.UTC(y, m - 1, dd) / 86400000 }
   const people = {}
-  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fready: [], fdocs: [], tiw: [], tip: [], rivq: [], docq: [], qview: [], dwish: [], tqask: [], tdqa: [], bday: [], fnew: [], dbook: [] })
+  const person = n => (people[(n || '').trim() || '(ยังไม่มีผู้ดูแล)'] ||= { deliver: [], unsched: [], td: [], appt: [], fin: [], stale: [], fu: [], income: [], stuck: [], promo: [], booth: [], line: [], fresh: [], back: [], tdres: [], quote: [], tdq: [], hotq: [], disc: [], finok: [], fready: [], fdocs: [], tiw: [], tip: [], rivq: [], docq: [], qview: [], dwish: [], tqask: [], tdqa: [], bday: [], fnew: [], dbook: [], svc: [] })
 
   alive(data.customers)
     .filter(c => (c.stage === 'lead' || c.stage === 'pp') && !c.isLost)
@@ -4360,6 +4361,8 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
   try {
     birthdaysToday(alive(data.customers), today).forEach(({ assignedTo, firstName, lastName, age }) => person(assignedTo).bday.push({ name: [firstName, lastName].filter(Boolean).join(' ').trim() || 'ลูกค้า', age }))
   } catch (e) { console.error('bday', e) }
+  // 🔧 (v1.0.3329) ลูกค้าที่ซื้อกับเราเอารถเข้าศูนย์วันนี้/พรุ่งนี้ → เซลส์ที่ขายคันนั้นแวะไปทัก (Service to Sales)
+  try { serviceVisitsForSales({ appts: alive(data.serviceAppts), bookings: alive(data.bookings), today }).forEach(v => person(v.seller).svc.push(v)) } catch (e) { console.error('svc visits', e) }
   // (v1.0.2632) ใบยื่นฉบับร่างที่เอกสารครบแล้ว → ส่งธนาคารวันนี้
   try {
     const custs = alive(data.customers)
@@ -4436,7 +4439,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
     return shown
   }
   return Object.entries(people)
-    .map(([n, p]) => ({ n, p, total: (p.dbook || []).length + p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + (p.hotq || []).length + p.disc.length + p.finok.length + (p.fready || []).length + p.fdocs.length + (p.tip || []).length + p.tiw.length + (p.rivq || []).length + (p.docq || []).length + (p.qview || []).length + (p.dwish || []).length + (p.tqask || []).length + (p.tdqa || []).length + (p.bday || []).length + (p.fnew || []).length }))
+    .map(([n, p]) => ({ n, p, total: (p.dbook || []).length + p.deliver.length + p.unsched.length + p.td.length + p.appt.length + p.fin.length + p.stale.length + p.fu.length + p.income.length + p.stuck.length + p.promo.length + p.booth.length + p.line.length + p.fresh.length + p.back.length + p.tdres.length + p.quote.length + p.tdq.length + (p.hotq || []).length + p.disc.length + p.finok.length + (p.fready || []).length + p.fdocs.length + (p.tip || []).length + p.tiw.length + (p.rivq || []).length + (p.docq || []).length + (p.qview || []).length + (p.dwish || []).length + (p.tqask || []).length + (p.tdqa || []).length + (p.bday || []).length + (p.fnew || []).length + (p.svc || []).length }))
     .filter(x => x.total)
     .sort((a, b) => b.total - a.total || a.n.localeCompare(b.n))
     .map(({ n, p }) => {
@@ -4470,6 +4473,7 @@ export function buildMorningSections(data, { today, staleDays = STALE_LEAD_DAYS,
       }
       if (p.tip?.length) out.push(`  🏦 ยอดปิดบัญชีรถเก่าใกล้หมดอายุ: ${p.tip.length} ราย · ขอยอดใหม่จากไฟแนนซ์เดิม`, ...list(p.tip.map(x => `${x.name} · ${payoffLeftText(x.left)}`)))
       if (p.tiw.length) out.push(`  🚘 รถเทิร์นยังไม่ได้ให้ราคา: ${p.tiw.length} ราย · ได้ราคาแล้วพิมพ์: รถเทิร์น<ชื่อ> 3 แสน`, ...list(p.tiw.map(x => `${x.name}${x.car ? ` (${x.car})` : ''} · รอ ${x.days} วัน`)))
+      if ((p.svc || []).length) out.push(`  🔧 ลูกค้าของคุณเข้าศูนย์: ${p.svc.length} ราย · แวะไปทักที่ศูนย์`, ...list(p.svc.map(serviceVisitLine)))
       if ((p.bday || []).length) out.push(`  🎂 วันเกิดลูกค้าวันนี้: ${p.bday.length} ราย · ส่งคำอวยพรสั้นๆ ทางไลน์/โทรหา`, ...list(p.bday.map(x => `${x.name}${x.age ? ` (${x.age} ปี)` : ''}`)))
       if ((p.dbook || []).length) out.push(`  📝 ส่งสลิปหรือไฟแนนซ์ผ่านแล้ว ยังไม่มีใบจอง: ${p.dbook.length} ราย · พิมพ์: ทำใบจองให้ <ชื่อ>`, ...list(p.dbook.map(r => `${r.name} · ${r.slip ? `สลิป ฿${Math.round(r.slip.amount || 0).toLocaleString('en-US')}` : 'ไฟแนนซ์ผ่าน'}`)))
       if ((p.fnew || []).length) out.push(`  🏦 เอกสารครบแล้ว (ส่งให้ AI อ่าน) ยังไม่เปิดใบยื่นไฟแนนซ์: ${p.fnew.length} ราย · พิมพ์: ยื่นไฟแนนซ์ <ชื่อ> <ธนาคาร>`, ...list(p.fnew.map(x => x.name)))
@@ -4547,6 +4551,7 @@ export function focusLines(p, limit = 3) {
   ;(p.tip || []).forEach(x => push(57, `ขอยอดปิดบัญชีรถเก่าใหม่ ${x.name} (${payoffLeftText(x.left)})`, x.name))
   ;(p.tiw || []).forEach(x => push(58, `ให้ราคารถเทิร์น ${x.name} (รอ ${x.days} วัน)`, x.name))
   ;(p.bday || []).forEach(x => push(40, `อวยพรวันเกิด ${x.name}`, x.name))
+  ;(p.svc || []).filter(v => v.when === 'today').forEach(v => push(v.upgrade ? 72 : 55, `แวะทัก ${v.name} ที่ศูนย์${v.time ? ` ${v.time}` : ''} (${serviceVisitTip(v)})`, v.name))
   ;(p.dbook || []).forEach(r => push(92, `ทำใบจอง ${r.name} — ${r.slip ? 'ส่งสลิปแล้ว' : 'ไฟแนนซ์ผ่านแล้ว'}`, r.name))
   ;(p.fnew || []).forEach(x => push(84, `เปิดใบยื่นไฟแนนซ์ ${x.name} — เอกสารครบแล้ว`, x.name))
   ;(p.fready || []).forEach(x => push(x.days >= 2 ? 88 : 82, `ส่งไฟแนนซ์ ${x.name}${x.bank ? ` (${x.bank})` : ''} — เอกสารครบแล้ว`, x.name))

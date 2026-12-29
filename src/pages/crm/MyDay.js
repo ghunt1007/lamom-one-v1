@@ -59,6 +59,7 @@ import { stripTitle } from '../../../workers/greetName.js'
 import { buildCallQueue, openCallQueue } from '../../utils/callQueue.js'
 import { callStats, callStatsLine, isMyLog, getCallGoal, setCallGoal, callGoalProgress, CALL_GOAL_OPTIONS } from '../../utils/callStats.js'
 import { myName } from '../../utils/myName.js'
+import { serviceVisitsForSales, serviceVisitTip } from '../../utils/serviceVisitSales.js'
 import { canReopenDoc } from '../../utils/docReader.js'
 
 const NUDGE_MAX = 8
@@ -87,6 +88,7 @@ export default async function MyDayPage(container) {
   let bookDocs = [], bookWork = []
   let aiCustDocs = [] // (v1.0.2707) เอกสารลูกค้าที่ AI อ่านเข้าแฟ้มแล้ว → ครบแต่ยังไม่มีใบยื่นไฟแนนซ์
   let rivalDocs = [] // (v1.0.2521) ใบเสนอราคาคู่แข่งที่โยนให้ AI อ่าน
+  let svcAppts = [] // (v1.0.3329) นัดเข้าศูนย์ → ลูกค้าที่เราขายมาศูนย์วันนี้/พรุ่งนี้
   let tradeIns = [] // (v1.0.2114) รถเทิร์นที่ยังไม่ได้ให้ราคา
   let finApps = [] // (v1.0.2088) ใบยื่นไฟแนนซ์ — หาเอกสารที่ลูกค้ายังไม่ส่ง
   let speedHint = ''
@@ -121,6 +123,7 @@ export default async function MyDayPage(container) {
       ti: listLive('trade_ins', f, 'date', 'desc', 300).then(v => ({ v }), e => ({ e })),
       staff: listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 1000).then(v => ({ v }), e => ({ e })),
       regs: listDocs('line_sales_targets', [], 'registeredAt', 'desc', 500).then(v => ({ v }), e => ({ e })),
+      svc: listDocs('service_appointments', f, 'date', 'desc', 300).then(v => ({ v }), e => ({ e })),
     }
     const got = async k => { const r = await P[k]; if (r.e) throw r.e; return r.v }
     const [customers, followups, bookings, testDrives, appointments, lineThreads] = await Promise.all([
@@ -155,6 +158,7 @@ export default async function MyDayPage(container) {
     try { readyCars = await got('cars') } catch { readyCars = null }
     try { finApps = (await got('fin')).filter(x => !x.deleted) } catch { finApps = [] }
     try { tradeIns = (await got('ti')).filter(x => !x.deleted) } catch { tradeIns = [] }
+    try { svcAppts = (await got('svc')).filter(x => x && !x.deleted) } catch { svcAppts = [] }
     try { const myN = myName(''); unsavedDocs = myN ? (await got('unsaved')).filter(d => d && d.byName === myN && canReopenDoc(d)) : [] } catch { unsavedDocs = [] }
     try { bookDocs = (await got('bookdocs')).filter(x => x && !x.deleted) } catch { bookDocs = [] }
     try { aiCustDocs = (await got('custdocs')).filter(x => x && !x.deleted) } catch { aiCustDocs = [] }
@@ -649,6 +653,14 @@ export default async function MyDayPage(container) {
           `${escHtml(d.title || d.fileName || 'เอกสาร')}`,
           `${escHtml([d.customerName ? `ลูกค้า ${d.customerName}` : '', d.lineUserId ? 'ส่งทาง LINE' : '', formatDateTime(d.createdAt)].filter(Boolean).join(' · '))}`,
           `<button class="btn btn-primary btn-xs md-docopen" data-id="${escHtml(d.id)}">✅ เปิดมาบันทึก</button>`), 'info') : ''}
+        ${(() => {
+          // (v1.0.3329) ลูกค้าที่เราขายเอารถเข้าศูนย์วันนี้/พรุ่งนี้ → แวะไปทัก (แบบ Service to Sales ของโปรแกรมดีลเลอร์ต่างประเทศ)
+          let sv = []
+          try { sv = serviceVisitsForSales({ appts: svcAppts, bookings: data.bookings, today }).filter(v => mine(v.seller, { salesName: v.seller })).slice(0, 10) } catch { sv = [] }
+          return sv.length ? section('🔧', 'ลูกค้าของคุณเข้าศูนย์', 'แวะไปทักตอนลูกค้ารอรถ — ถามความพอใจ ขอแนะนำเพื่อน · ใช้รถมานานชวนดูรุ่นใหม่', sv, v => line(
+          `${escHtml(v.name)} <span class="badge badge-${v.when === 'today' ? 'warning' : 'info'}" style="font-size:0.62rem">${v.when === 'today' ? 'วันนี้' : 'พรุ่งนี้'}${v.time ? ' ' + escHtml(v.time) : ''}</span>${v.upgrade ? ` <span class="badge badge-success" style="font-size:0.62rem">ใช้มา ${v.years} ปี</span>` : ''}`,
+          `${escHtml([v.model, v.plate, v.type].filter(Boolean).join(' · ') || 'นัดเข้าศูนย์')} · ${escHtml(serviceVisitTip(v))}${ownerTag(v.seller)}`,
+          `${callBtn(v.phone, v.customerId || "")}`), "info") : "" })()}
         ${(() => {
           // (v1.0.2641) วันเกิดลูกค้าวันนี้ (จากบัตรประชาชนที่โยนให้ AI / แฟ้มลูกค้า) → อวยพร
           const md = today.slice(5, 10)

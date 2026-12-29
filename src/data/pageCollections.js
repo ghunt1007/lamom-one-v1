@@ -156,6 +156,7 @@ export const PAGE_COLLECTIONS = {
   "price_negotiations",
   "quotations",
   "sales_programs",
+  "service_appointments",
   "service_reminders",
   "social_threads",
   "staff",

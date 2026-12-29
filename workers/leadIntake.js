@@ -407,6 +407,39 @@ export function cleanTestDrive(b = {}, nowMs = Date.now()) {
   if (time < '08:00' || time > '19:00') return { error: 'เลือกเวลาได้ระหว่าง 08:00 ถึง 19:00' }
   return { date, time, label: `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)} ${time}` }
 }
+// (v1.0.3329) รถเก่าที่ลูกค้าจะเทิร์น กรอกเองในฟอร์มออนไลน์ (แบบ Carvana/CarMax/Tekion Digital Retail ที่ให้ลูกค้าใส่รถเก่าได้ตั้งแต่แรก)
+// ไม่ติ๊ก = null · ติ๊กแต่ไม่ใส่รุ่น = error · ปี/ไมล์ไม่ถูก = ไม่เก็บ (ไม่เดา) · เซลส์ได้รายการรอประเมินในหน้ารถเทิร์นทันที
+export function cleanTradeIn(b = {}, nowMs = Date.now()) {
+  if (b.ti !== true && b.ti !== 'true' && b.ti !== 1) return null
+  const car = clip(String(b.tiCar || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim(), 80)
+  if (car.length < 2) return { error: 'กรุณาใส่ยี่ห้อและรุ่นรถคันเก่า' }
+  const maxYear = new Date(nowMs + 7 * 3600 * 1000).getUTCFullYear() + 1
+  let year = Number(String(b.tiYear || '').replace(/\D/g, '')) || 0
+  if (year > 2400) year -= 543 // ลูกค้าใส่ปี พ.ศ.
+  if (year < 1980 || year > maxYear) year = 0
+  const km = Number(String(b.tiKm ?? '').replace(/[^\d]/g, '')) || 0
+  return { car, year, km: km > 0 && km < 2000000 ? km : 0, owing: b.tiLoan === true || b.tiLoan === 'true' || b.tiLoan === 1 }
+}
+export function tradeInNote(ti) {
+  if (!ti || ti.error) return ''
+  return `มีรถเทิร์น ${ti.car}${ti.year ? ` ปี ${ti.year}` : ''}${ti.km ? ` ${ti.km.toLocaleString('en-US')} กม.` : ''}${ti.owing ? ' (ยังผ่อนไม่หมด)' : ''}`
+}
+export function tradeInFields({ lead, customerId, ti, companyId, now }) {
+  const str = v => ({ stringValue: String(v ?? '') }), int = n => ({ integerValue: String(Math.round(Number(n) || 0)) })
+  const day = new Date(Date.parse(now) + 7 * 3600 * 1000).toISOString().slice(0, 10)
+  return {
+    customer: str(`${lead.first || ''} ${lead.last || ''}`.trim()), customerId: str(customerId || ''), phone: str(lead.phone || ''),
+    oldCar: str(`${ti.car}${ti.year ? ` ${ti.year}` : ''}`), year: ti.year ? int(ti.year) : { nullValue: null }, plate: str('—'), mileage: int(ti.km), grade: str('-'),
+    marketPrice: int(0), offerPrice: int(0), outstandingLoan: int(0), stillFinanced: { booleanValue: !!ti.owing }, accidentHistory: { booleanValue: false },
+    status: str('appraisal'), newCar: str(lead.model || '—'), date: str(day), createdBy: str(''), via: str('lead-form'),
+    note: str(`ลูกค้ากรอกเองผ่านฟอร์มออนไลน์${ti.owing ? ' · บอกว่ายังผ่อนไม่หมด ถามยอดปิดบัญชี' : ''} — ขอรูปรถแล้วประเมินราคา`),
+    companyId: companyId ? str(companyId) : { nullValue: null }, createdAt: { timestampValue: now }, updatedAt: { timestampValue: now },
+  }
+}
+async function createTradeIn(env, token, args, fetchImpl) {
+  const r = await call(fetchImpl, `${fsBase(env)}/trade_ins`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: tradeInFields(args) }) })
+  return !!r?.ok
+}
 async function createTestDrive(env, token, { lead, customerId, td, companyId, now }, fetchImpl) {
   const str = v => ({ stringValue: String(v ?? '') })
   const fields = {
@@ -617,6 +650,8 @@ export async function handleLeadForm(request, env, getToken, deps = {}) {
   if (!/^0[689]\d{8}$/.test(phone)) return { status: 400, body: { ok: false, error: 'กรุณาใส่เบอร์มือถือ 10 หลัก' } }
   const td = cleanTestDrive(b, deps.now || Date.now())
   if (td?.error) return { status: 400, body: { ok: false, error: td.error } }
+  const ti = cleanTradeIn(b, deps.now || Date.now())
+  if (ti?.error) return { status: 400, body: { ok: false, error: ti.error } }
   const ip = request.headers.get('CF-Connecting-IP') || ''
   const nowMs = deps.now || Date.now()
   const tooMany = { status: 429, body: { ok: false, error: 'ส่งถี่เกินไป กรุณาลองใหม่ภายหลัง' } }
@@ -643,7 +678,7 @@ export async function handleLeadForm(request, env, getToken, deps = {}) {
   }
   const parts = name.split(' ')
   const clean = (v, n) => clip(String(v || '').replace(/[<>\u0000-\u001f]/g, ' ').trim(), n)
-  let lead = { first: parts[0], last: parts.slice(1).join(' '), phone, email: '', lineId: clean(b.line, 60), model: clean(b.model, 80), note: [td ? `ขอนัดทดลองขับ ${td.label}` : '', clean(b.note, 300)].filter(Boolean).join(' · '),
+  let lead = { first: parts[0], last: parts.slice(1).join(' '), phone, email: '', lineId: clean(b.line, 60), model: clean(b.model, 80), note: [td ? `ขอนัดทดลองขับ ${td.label}` : '', tradeInNote(ti), clean(b.note, 300)].filter(Boolean).join(' · '),
     source: acc?.source || (ref ? 'referral' : ev ? 'event' : (utm?.source && normSource(utm.source) !== 'other' ? normSource(utm.source) : 'website')), account: acc?.id || '', assignedTo: acc?.assignedTo || seller?.name || '', companyId: acc?.companyId || seller?.companyId || ev?.companyId || referrer?.companyId || '' }
   if (ref) lead.note = [referrer?.name ? `แนะนำโดย ${referrer.name} (รหัส ${ref})` : `แนะนำโดยรหัส ${ref}`, lead.note].filter(Boolean).join(' · ')
   // (v1.0.1182) สแกน QR หน้างาน = ลูกค้าอาจยังยืนอยู่ตรงนั้น — บอกเซลส์ในแจ้งเตือนให้รีบเดินไปหา/โทรทันที
@@ -658,6 +693,7 @@ export async function handleLeadForm(request, env, getToken, deps = {}) {
   if (r.error) { const tel = await shopPhone(env, token, fetchImpl, nowMs).catch(() => ''); return { status: 500, body: { ok: false, error: tel ? 'บันทึกไม่สำเร็จ กรุณาลองใหม่ หรือโทรหาโชว์รูม' : 'บันทึกไม่สำเร็จ กรุณาลองใหม่', ...(tel ? { tel } : {}) } } }
   // นัดทดลองขับลงตารางเดียวกับหน้า Test Drive (สถานะ "นัดแล้ว" พร้อมหมายเหตุให้โทรยืนยัน) — พลาดก็ยังมีข้อความในโน้ตลูกค้าและแจ้งเตือน
   if (td) await createTestDrive(env, token, { lead: r.duplicate && !r.created && r.owner ? { ...lead, assignedTo: r.owner } : lead, customerId: r.id, td, companyId: lead.companyId || env.LINE_LEAD_COMPANY_ID || null, now: new Date(deps.now || Date.now()).toISOString() }, fetchImpl).catch(() => false)
+  if (ti) await createTradeIn(env, token, { lead, customerId: r.id, ti, companyId: lead.companyId || env.LINE_LEAD_COMPANY_ID || null, now: new Date(deps.now || Date.now()).toISOString() }, fetchImpl).catch(() => false)
   await tell(deps, lead, r)
   // ไม่บอกคนกรอกว่าเบอร์นี้เคยมีในระบบหรือไม่ (กันเดาข้อมูลลูกค้า)
   const [line, tel] = await Promise.all([lineBasicId(env, fetchImpl, nowMs).catch(() => ''), shopPhone(env, token, fetchImpl, nowMs).catch(() => '')])
