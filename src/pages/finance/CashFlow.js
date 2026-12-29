@@ -4,6 +4,7 @@ import { loadPurchases } from '../../utils/billLoad.js'
  * Route: /finance/cashflow
  * (v1.0.3300) เดิมดึงมาแค่ค่ารถ ที่เหลือต้องกรอกเอง ตอนนี้ดึงจากจุดรับเงิน ใบเบิก เงินสดย่อย ค่าน้ำค่าไฟ พาร์ทเนอร์ และเงินเดือนให้เอง (utils/moneyBook.js)
  */
+import { navigate } from '../../core/router.js'
 import { payables } from '../../utils/payables.js'
 import { formatCurrency, formatDate, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -20,6 +21,7 @@ import { openRecord } from '../../utils/recordForm.js'
 import { CASH_LABEL as LABEL, CASH_FORM as FORM } from '../../utils/cashForm.js'
 import { monthChipValues, monthChipLabel } from '../../utils/monthChips.js'
 import { toMoney } from '../../utils/money.js'
+import { finPayWaiting } from '../../utils/finPayDoc.js'
 import { cashAhead } from '../../utils/cashAhead.js'
 import { isOpenInvoice, invoiceLeft } from '../../utils/cashierFlow.js'
 
@@ -29,12 +31,13 @@ export default async function CashFlowPage(container) {
   const myGen = container.__routerGen
   const canManage = ['owner', 'admin', 'manager', 'finance'].includes(getState('role') || getState('user')?.role || 'staff')
   let rows = [], raw = { missing: [] }, start = null, loading = true
-  let period = '', type = 'all', limit = PAGE, ahead = 30, payDay = 'last', invoices = [], owe = []
+  let period = '', type = 'all', limit = PAGE, ahead = 30, payDay = 'last', invoices = [], owe = [], bank = []
 
   async function load() {
-    const [d, s, pr, inv, po] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []), loadPurchases().catch(() => [])])
+    const [d, s, pr, inv, po, bk] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []), loadPurchases().catch(() => []), listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => [])])
     if (container.__routerGen !== myGen) return
     payDay = pr?.payDay || 'last'; invoices = inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) }))
+    bank = finPayWaiting(bk, todayBangkok())
     owe = payables(po, todayBangkok()).rows; raw = d; rows = moneyRows(d); loading = false
     start = typeof s?.startBalance === 'number' ? { amount: s.startBalance, date: s.startDate || '' } : null
     const months = [...new Set(rows.map(r => r.date.slice(0, 7)))], now = monthBangkok()
@@ -108,6 +111,7 @@ export default async function CashFlowPage(container) {
           ${kpi('🏦 ยอดคงเหลือ', bal == null ? '—' : formatCurrency(bal), bal == null || bal >= 0 ? 'primary' : 'danger')}
         </div>
         ${bal == null ? `<div style="font-size:0.8rem;color:var(--text-muted);margin:-6px 0 14px">${start?.date ? `เริ่มนับยอดตั้งแต่ ${formatDate(start.date)} ช่วงก่อนหน้านั้นจึงไม่มียอดคงเหลือ` : `ยังไม่ตั้งยอดยกมา จึงยังบอกยอดคงเหลือไม่ได้${canManage ? ' กด ✏️ ยอดยกมา ใส่เงินในบัญชีวันที่เริ่มนับ' : ''}`}</div>` : ''}
+        ${bank.length ? `<div class="card card-lift" data-nav="/finance" role="link" tabindex="0" style="padding:10px 14px;margin-bottom:14px;cursor:pointer;--tone:var(--warning);font-size:0.82rem;line-height:1.6">🏦 ไฟแนนซ์ยังไม่โอนค่ารถ ${bank.length} คัน รวม <b>${formatCurrency(bank.reduce((a, x) => a + Number(x.b.financeAmount), 0))}</b> รอนานสุด ${bank[0].days} วัน${bal != null ? '<br>ยอดคงเหลือข้างบนนับเงินก้อนนี้เป็นเงินเข้าแล้ว เผื่อไว้ก่อนใช้จ่าย' : ''} ›</div>` : ''}
         ${nDouble ? `<div class="card" style="padding:10px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.82rem">⚠️ มี ${nDouble} รายการที่กรอกเองยอดตรงกับที่ระบบดึงมา อาจนับซ้ำ ดูที่ป้าย "อาจซ้ำ" ถ้าซ้ำกดแก้แล้วลบได้</div>` : ''}
         ${aheadHtml(today)}
         ${bars(list)}
@@ -128,6 +132,7 @@ export default async function CashFlowPage(container) {
     container.querySelectorAll('[data-ahead]').forEach(b => b.addEventListener('click', () => { ahead = +b.dataset.ahead; render() }))
     container.querySelectorAll('[data-type]').forEach(b => b.addEventListener('click', () => { type = b.dataset.type; limit = PAGE; render() }))
     container.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openRecord(FORM, raw.manual.find(x => x.id === b.dataset.edit), { reload: load })))
+    container.querySelector('[data-nav="/finance"]')?.addEventListener('click', () => navigate('/finance'))
     container.querySelector('#cf-more')?.addEventListener('click', () => { limit += PAGE; render() })
     container.querySelector('#cf-new')?.addEventListener('click', () => openRecord(FORM, null, { reload: load }))
     container.querySelector('#cf-start')?.addEventListener('click', askStart)

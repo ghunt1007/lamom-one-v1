@@ -6,8 +6,9 @@ import { companyScopeFilters } from '../../core/companyScope.js'
 import { financeQueue } from '../../utils/financeQueue.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+import { mountCommOwed } from '../../utils/commOwedUi.js'
 import { finPayWaiting } from '../../utils/finPayDoc.js'
-import { showToast } from '../../core/store.js'
+import { showToast, getState } from '../../core/store.js'
 
 const QUICK_LINKS = [
   { icon:'↩️', label:'ยืนยันยอดโอน & คืนเงินจอง', sub:'งานจากเซลส์', path:'/finance/refund', color:'danger' },
@@ -48,6 +49,7 @@ export default async function FinanceDashboard(container) {
       <!-- (v1.0.1010) งานที่รอการเงินอยู่ — ขึ้นบนสุดเฉพาะเมื่อมีค้าง -->
       <div id="fin-queue"></div>
       <div id="fin-pay"></div>
+      <div id="fin-comm"></div>
 
       <!-- KPI skeleton -->
       <div class="kpi-grid" id="fin-kpis" style="margin-bottom:16px">
@@ -125,6 +127,8 @@ export default async function FinanceDashboard(container) {
     </div>`)
   }
   drawPay()
+  // (v1.0.3353) ค่าคอมที่กรอกไว้ แต่บริษัทยังไม่จ่าย
+  if (isManagerRole() || getState('role') === 'finance') mountCommOwed(document.getElementById('fin-comm'), bookings, () => container.__routerGen === myGen).catch(() => {})
   document.getElementById('fin-pay')?.addEventListener('click', async e => {
     if (e.target.closest('[data-finpaid-undo]') && lastPaid) {
       const back = { finPaidAmount: 0, finPaidDate: '', finPaidRef: '' }, u = lastPaid

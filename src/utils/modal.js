@@ -1,3 +1,4 @@
+import { keepForm } from './formKeep.js'
 import { enhanceMics } from './micInput.js'
 import { validationToastCount, showToast } from '../core/store.js'
 import { unhandledWriteText } from '../core/writeError.js'
@@ -53,11 +54,13 @@ export function openModal({ title, body, footer = '', size = 'md', onClose, onCo
   const opener = document.activeElement
   document.body.appendChild(div)
   enhanceMics(div)
+  const kept = size === 'sm' || typeof MutationObserver === 'undefined' ? null : keepForm(div, title)
   try { div.querySelector('.modal')?.focus({ preventScroll: true }) } catch { /* เบราว์เซอร์เก่า */ }
   if (typeof MutationObserver !== 'undefined') {
     const mo = new MutationObserver(() => {
       if (document.body.contains(div)) return
       mo.disconnect()
+      kept?.()
       if (opener && opener !== document.body && document.body.contains(opener) && !document.querySelector('.modal-overlay')) { try { opener.focus({ preventScroll: true }) } catch { /* ข้าม */ } }
     })
     mo.observe(document.body, { childList: true })

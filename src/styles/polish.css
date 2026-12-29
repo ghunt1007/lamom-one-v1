@@ -718,3 +718,7 @@ html:not([data-mode="light"]) :is(.ch-chip.on, .field-chip.chip-selected, .tt-bt
 [data-no-mgr] .mgr-only { display: none !important; }
 /* ปุ่มที่พาไปหน้าของฝ่ายบริการ */
 [data-no-service] .service-only { display: none !important; }
+
+/* (v1.0.3353) แถบเอาที่พิมพ์ค้างไว้กลับมา */
+.form-keep { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; margin-bottom: 12px; border: 1px solid var(--primary); border-radius: var(--radius-sm); background: var(--surface-2); font-size: 0.85rem }
+.form-keep span { flex: 1 1 170px }
