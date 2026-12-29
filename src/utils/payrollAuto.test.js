@@ -76,6 +76,10 @@ describe('payrollYearSummary กับหักวันลา', () => {
 
 import { loansForMonth, loanInstallment } from './payrollAuto.js'
 describe('loansForMonth', () => {
+  it('(v1.0.3387) อนุมัติแล้วยังไม่โอนไม่หัก โอนแล้วเริ่มหักเดือนถัดไป', () => {
+    const N = L({ date: '2026-12-29', installments: 1 }), at = (o, month) => loansForMonth({ name: 'เอ บี', month, loans: [{ ...N, ...o }] }).deduct
+    expect([at({}, '2026-12'), at({}, '2027-01'), at({ paidOutAt: '2026-12-30' }, '2026-12'), at({ paidOutAt: '2026-12-30' }, '2027-01')]).toEqual([0, 0, 0, 10000])
+  })
   const L = (o) => ({ id: 'l1', staff: 'เอ บี', amount: 10000, installments: 3, paidInstallments: 0, status: 'approved', date: '2026-11-20', ...o })
   it('งวดละเท่ากัน งวดสุดท้ายเก็บเศษ', () => {
     expect(loanInstallment(L())).toBe(3333)

@@ -15,7 +15,7 @@ const day = v => ymdBangkok(v)
 const by = (d, D) => !!d && d <= D // เกิดขึ้นแล้ว ณ วันตัดยอด
 
 /** → { rows: [{ kind, who, what, date, amt, note }], sums: { kind: บาท } } */
-export function openBalances({ bookings = [], orders = [], claims = [], payroll = [] } = {}, D) {
+export function openBalances({ bookings = [], orders = [], claims = [], payroll = [], deposits = [] } = {}, D) {
   const rows = [], add = (kind, who, what, date, amt, note = '') => rows.push({ kind, who, what, date, amt: n(amt), note })
   for (const b of bookings) {
     if (!b || b.deleted) continue
@@ -31,6 +31,7 @@ export function openBalances({ bookings = [], orders = [], claims = [], payroll 
       if (st === 'รอคืนเงิน' || (st === 'คืนเงินแล้ว' && at && at > D)) add('เงินจองรอคืนลูกค้า', b.custName || '', `ใบจอง ${no}`, off || booked, refundDue(b), off ? '' : 'ไม่มีวันที่ถอนจอง')
     } else if (!(isDelivered(b) && (!sold || by(sold, D))) && n(b.bookingDeposit) && !b.rightsOnly) add('เงินจองรับล่วงหน้า', b.custName || '', `${carOf(b)} ${no}`.trim(), booked, b.bookingDeposit)
   }
+  for (const d of deposits || []) if (d && !d.deleted && d.status !== 'applied' && by(day(d.date), D) && !(d.status === 'refunded' && by(day(d.refundDate) || D, D))) add('เงินจองรับล่วงหน้า', d.customer || '', `มัดจำ ${d.model || ''}`.trim(), day(d.date), d.amount)
   for (const p of orders) {
     if (!p || p.deleted || p.status === 'cancelled') continue
     const paid = day(p.paidDate), at = day(p.billDate) || day(p.requestDate || p.createdDate)

@@ -26,7 +26,7 @@ export const ACCOUNTS = {
   wait: 'พักรอตรวจ',
 }
 const EXP = { fuel: 'fuel', transport: 'travel', accom: 'travel', phone: 'phone', marketing: 'marketing', office: 'office', supplies: 'office', postage: 'office', meals: 'guest', refresh: 'guest', repair: 'repair', utility: 'utility', partner: 'refer', rent: 'rent' }
-const MAN = { cogs: 'cogs', salary: 'wage', rent: 'rent', marketing: 'marketing', parts_purch: 'parts', utilities: 'utility' }
+const MAN = { cogs: 'cogs', salary: 'wage', rent: 'rent', marketing: 'marketing', parts_purch: 'parts', utilities: 'utility', staff_loan: 'loan' }
 const INC = { service: 'service', parts: 'service', insurance: 'comm', finance_comm: 'comm' }
 
 /** raw = loadMoney ทุกชุด · → { docs: [{ ref, date, desc, lines: [{ acc, dr, cr }] }], notes: ['...'], used: [acc] } */
@@ -74,6 +74,7 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
     doc('RV', day(d.date), `รับมัดจำ ${d.model || ''} ${d.customer || ''}`, [[d.method === 'เงินสด' ? 'cash' : 'bank', n(d.amount)], ['adv', -n(d.amount)]])
     if (d.status === 'refunded') doc('PV', day(d.refundDate), `คืนมัดจำ ${d.customer || ''}`, [['adv', n(d.amount)], ['bank', -n(d.amount)]])
   }
+  for (const l of raw.loans || []) if (l && !l.deleted && l.paidOutAt) doc('PV', day(l.paidOutAt), `ให้พนักงานเบิก ${l.staff || ''}`, [['loan', n(l.amount)], [l.paidOutBy === 'cash' ? 'cash' : 'bank', -n(l.amount)]])
   for (const e of consignIncome(raw.consign)) doc('RV', e.date, e.desc, [['bank', e.amt], ['comm', -e.amt]])
   for (const e of usedCash(raw.used)) doc(e.type === 'income' ? 'SV' : 'JV', e.date, e.desc, e.type === 'income' ? [['bank', e.amt], ...income('usedcar', e.amt, 'used')] : [['cogs', e.amt], ['stock', -e.amt]])
   const comms = commIncome(raw.sales, raw.policies)

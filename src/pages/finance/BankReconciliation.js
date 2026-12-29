@@ -24,7 +24,7 @@ import { confirmBankSlips } from '../../utils/bankSlipConfirm.js'
 
 const OTHER = 'MISC'
 const gapText = g => `${g.from === g.to ? `วันที่ ${formatDate(g.from)}` : `ระหว่าง ${formatDate(g.from)} ถึง ${formatDate(g.to)}`} ขาดไปสุทธิ ${g.diff > 0 ? '+' : '-'}${formatCurrency(Math.abs(g.diff))}`
-const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', po: '📦 ใบสั่งซื้อ', drop: '🏦 นำเงินสดฝาก', fin: '🚗 ค่ารถจากไฟแนนซ์', finwait: '🚗 ค่ารถที่รอไฟแนนซ์โอน', refund: '↩️ คืนเงินจอง', wage: '👥 เงินเดือน', comm: '🤝 ค่าคอมที่รับ', brand: '🏭 เงินจากค่าย', dep: '💵 มัดจำ', depout: '↩️ คืนมัดจำ', manual: '✍️ กรอกเอง' }
+const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', po: '📦 ใบสั่งซื้อ', drop: '🏦 นำเงินสดฝาก', fin: '🚗 ค่ารถจากไฟแนนซ์', finwait: '🚗 ค่ารถที่รอไฟแนนซ์โอน', refund: '↩️ คืนเงินจอง', wage: '👥 เงินเดือน', loan: '💸 พนักงานเบิก', comm: '🤝 ค่าคอมที่รับ', brand: '🏭 เงินจากค่าย', dep: '💵 มัดจำ', depout: '↩️ คืนมัดจำ', manual: '✍️ กรอกเอง' }
 
 // สิ่งที่ควรเห็นในบัญชีธนาคาร: เงินโอนที่จุดรับเงิน ใบแจ้งหนี้ค้าง ใบเบิกที่จ่ายแล้ว ใบสั่งซื้อที่รับของแล้ว
 async function loadBooks() {
@@ -33,7 +33,7 @@ async function loadBooks() {
   const [pays, invoices, claims, pos, drops, bookings, more] = await Promise.all([
     get('จุดรับเงิน', 'cashier_payments', f, 'time', 'desc', 2000), get('ใบแจ้งหนี้', 'invoices', f, 'date', 'desc', 1000),
     get('ใบเบิก', 'expense_claims', f, 'date', 'desc', 1000), loadPurchases().catch(() => { missing.push('ใบสั่งซื้อ'); return [] }), get('นำเงินสดฝาก', 'cash_deposits', f, 'savedAt', 'desc', 1000),
-    get('ใบจอง', 'bookings', f, 'createdAt', 'desc', 5000), loadMoney(['policies', 'programs', 'warranty', 'payroll', 'deposits', 'manual']),
+    get('ใบจอง', 'bookings', f, 'createdAt', 'desc', 5000), loadMoney(['policies', 'programs', 'warranty', 'payroll', 'deposits', 'loans', 'manual']),
   ])
   missing.push(...more.missing)
   return { missing, books: [

@@ -35,7 +35,7 @@ describe('สมุดรายวัน', () => {
   it('เงินเข้าออกตรงกับกระแสเงินสด ยกเว้นต้นทุนรถและส่วนที่หักนำส่งไว้', () => {
     const cash = moneyRows(raw, T).filter(r => r.cat !== 'cogs').reduce((a, r) => a + (r.type === 'income' ? r.amount : -r.amount), 0)
     // กระแสเงินสดนับเงินเดือนเต็มรวมประกันสังคมบริษัท ส่วนสมุดรายวันนับเงินที่โอนจริง · ภาษีหัก ณ ที่จ่ายยังไม่นำส่ง
-    expect(net('bank') + net('cash')).toBe(cash + 1750 + 100 + 1000 + 30); expect(profitOf(raw, '2026-12').revenue).toBe(2140000)
+    expect(net('bank') + net('cash')).toBe(cash + 1750 + 100 + 30); expect(profitOf(raw, '2026-12').revenue).toBe(2140000)
   })
   it('แผ่น Excel ใส่รหัสบัญชี แบ่งแผ่นไม่ตัดกลางใบ', () => {
     const s = journalSheets(j, { bank: '1112' }, 12), t = s.at(-1).data.find(r => r['ผังบัญชี'] === 'รวม')
