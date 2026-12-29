@@ -30,7 +30,7 @@ export function canSchedulePosts() {
   return isManagerRole() || (getState('role') || getState('user')?.role) === 'marketing'
 }
 
-export function createPostSched({ getDraft, getPages, rerender }) {
+export function createPostSched({ getDraft, getPages, rerender, onSaved }) {
   let data = null, loading = false, err = '', busy = ''
   const allowed = canSchedulePosts()
 
@@ -104,6 +104,7 @@ export function createPostSched({ getDraft, getPages, rerender }) {
           const r = await metaPostSchedule({ ...d, pageNames: pages.map(p => p.name), imageUrl: d.imageUrl || undefined, link: d.link || undefined, at })
           if (r.configured === false) { showToast(r.error || 'ยังไม่ได้เชื่อม Facebook', 'error'); return false }
           showToast(`✅ ตั้งเวลาแล้ว — จะโพสต์ ${formatDateTime(at)}`, 'success', 6000)
+          onSaved?.(at)
           load(true)
         } catch (e) { showToast(e.message || 'ตั้งเวลาไม่สำเร็จ', 'error'); return false }
       },

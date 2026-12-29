@@ -138,7 +138,7 @@ export const DOC_LINKS = {
     line: x => join(`${typeOf(x.type).icon} ${x.title}`, `${dmy(x.startDate)}${x.endDate && x.endDate !== x.startDate ? ` – ${dmy(x.endDate)}` : ''}`, x.venue, x.budget > 0 && `งบ ${baht(x.budget)}`, x.staff.length && `ทีม ${x.staff.join(', ')}`),
     col: () => 'marketing_events', page: () => '/marketing/events',
     data: x => ({ ...normalizeEvent(x) }),
-    next: rows => ({ label: '✍️ เขียนโพสต์ชวนมางาน', social: eventInvite(rows[0]), go: '/marketing/social' }),
+    next: rows => ({ label: '✍️ เขียนโพสต์ชวนมางาน', social: eventInvite(rows[0]), go: '/marketing/channels?tab=post' }),
     copy: rows => eventInvite(rows[0]), copyLabel: '📋 คัดลอกข้อความชวนลูกค้า',
     tasks: (x, c) => { const d = addDays(x.startDate, -3); return (x.endDate || x.startDate) < c.today ? [] : [task(`เตรียมงาน ${x.title} (รถโชว์ ป้าย โบรชัวร์ QR ลีด)`, d > c.today ? d : c.today, c.by, join(x.venue, x.models && `รถ ${x.models}`, x.staff.length && `ทีม ${x.staff.join(', ')}`))] },
     upd: (x, o) => ['done', 'cancelled'].includes(o.status) ? {} : { ...onlyNew({ endDate: x.endDate, startTime: x.startTime, endTime: x.endTime, venue: x.venue, budget: x.budget, models: x.models }, o), ...(x.staff.some(n => !(o.staff || []).includes(n)) ? { staff: [...new Set([...(o.staff || []), ...x.staff])] } : {}) },

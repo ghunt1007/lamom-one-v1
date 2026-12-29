@@ -1,95 +1,60 @@
-import { version as APP_VERSION } from '../../../package.json'
+/**
+ * ตั้งค่า — รวมทุกหน้าตั้งค่าที่บัญชีนี้เปิดได้ ค้นหาได้ และบอกว่าร้านยังไม่ได้ตั้งอะไร
+ * Route: /settings
+ */
 import { navigate } from '../../core/router.js'
-import { getState, setState } from '../../core/store.js'
+import { getState } from '../../core/store.js'
+import { logout } from '../../core/auth.js'
 import { escHtml } from '../../utils/escape.js'
+import { NAV } from '../../data/navMenu.js'
+import { canOpen } from '../../components/layout/MobileMenu.js'
+import { isProgramOwner } from '../../core/hierarchy.js'
+import { menuMatches } from '../../utils/menuSearch.js'
+import { isManagerRole } from '../../utils/managerRole.js'
 
-// (v1.0.532) เดิมรายการ Theme ตรงนี้ (default/blue/green/red/orange/teal) เป็นรายการปลอม — ไม่ตรงกับ
-// data-theme ตัวไหนใน src/styles/themes.css เลยสักตัว (ธีมจริงมี 33 แบบ คนละชุดกับตรงนี้) และ handler เดิม
-// เขียน localStorage key ผิดด้วย ('lamom-theme' ขีดกลาง ทั้งที่ตัวจริงที่ main.js อ่านตอนบูตคือ 'lamom_theme'
-// ขีดล่าง) พูดง่ายๆคือปุ่มเลือก Theme ในหน้านี้กดไปก็ไม่มีอะไรเกิดขึ้นจริงมาตั้งแต่สร้าง ส่วนตัวเลือกธีมจริงที่
-// ใช้งานได้จริงอยู่ที่ปุ่ม 🎨 บน Topbar (Topbar.js openThemePicker) — แทนที่จะซ้ำรายการ 33 ธีมอีกรอบที่นี่
-// เปลี่ยนเป็นปุ่มลิงก์ไปเปิดตัวเลือกจริงแทน ลดจุดที่ต้องดูแลให้ตรงกันเหลือจุดเดียว
-
-const NAV_ITEMS = [
-  { icon:'🏢', label:'ข้อมูลบริษัท', sub:'ชื่อ ที่อยู่ เบอร์โชว์รูม โลโก้', path:'/settings/company', c:'var(--primary)' },
-  { icon:'👥', label:'จัดการผู้ใช้', sub:'เพิ่มพนักงาน ตั้งบทบาท', path:'/settings/users-manage', c:'var(--accent)' },
-  { icon:'🔐', label:'Role & Permissions', sub:'ใครเห็น/แก้เมนูไหนได้', path:'/settings/roles', c:'var(--warning)' },
+const GROUPS = [
+  ['🏢 ร้านและบริษัท', ['/settings/company', '/settings/org-companies', '/settings/branches', '/settings/master-data', '/settings/holidays', '/settings/whitelabel', '/settings/digital-signage', '/tv']],
+  ['👥 คนและสิทธิ์', ['/settings/users-manage', '/settings/roles', '/settings/security', '/settings/audit']],
+  ['🔔 แจ้งเตือนและการเชื่อมต่อ', ['/settings/notifications', '/settings/daily-report', '/integrations']],
+  ['💾 ข้อมูลและระบบ', ['/settings/health', '/settings/backup', '/settings/data-retention', '/settings/company-data-cleanup', '/migration', '/migration/mapping', '/migration/export', '/settings/errors', '/settings/page-usage']],
+  ['👤 ของฉันและวิธีใช้', ['/settings/my-account', '/help', '/settings/about']],
 ]
+const EXTRA = [{ icon: '🔐', label: 'สิทธิ์ตามตำแหน่ง', path: '/settings/roles' }]
+
+export function settingGroups(nav, can, owner) {
+  const all = [...nav.flatMap(g => g.items), ...EXTRA], used = new Set(['/settings'])
+  const pick = p => { const i = all.find(x => x.path === p); if (!i || used.has(p) || !can(p) || (i.programOwnerOnly && !owner)) return null; used.add(p); return i }
+  const out = GROUPS.map(([t, ps]) => [t, ps.map(pick).filter(Boolean)])
+  const rest = (nav.find(g => g.group === 'ระบบ')?.items || []).map(i => pick(i.path)).filter(Boolean)
+  if (rest.length) out.push(['⚙️ อื่น ๆ', rest])
+  return out.filter(g => g[1].length)
+}
 
 export default function SettingsPage(container) {
-  const user = getState('user')
-
-  container.innerHTML = `
-    <div class="page-content animate-slide fx-page">
-      <section class="fx-hero fx-compact">
-      <div class="page-header">
-        <div>
-          <div class="page-title">⚙️ ตั้งค่า</div>
-          <div class="page-subtitle">การตั้งค่าระบบ LAMOM ONE</div>
-        </div>
-      </div>
-      </section>
-
-      <!-- Quick Nav -->
-      <div class="st-nav" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;margin-bottom:24px">
-        ${NAV_ITEMS.map(n => `
-          <button type="button" class="card card-lift st-tile" data-nav="${n.path}" style="--c:${n.c}">
-            <span class="fx-chip">${n.icon}</span>
-            <span style="min-width:0"><b>${n.label}</b><small>${n.sub}</small></span>
-            <span class="st-go" aria-hidden="true">›</span>
-          </button>
-        `).join('')}
-      </div>
-
-      <!-- Appearance -->
-      <div class="card mb-4" style="padding:20px">
-        <div class="dash-h" style="--c:var(--primary);margin-bottom:12px"><span class="fx-chip fx-chip-sm">🎨</span>หน้าตา</div>
-        <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:10px">ชุดหน้าตาสำเร็จรูป 1 คลิก · สีธีม + เลือกสีเอง · โหมด มืด/สว่าง/ตามเครื่อง · สไตล์การ์ด · ตัวอักษร · ระยะห่าง</div>
-        <button class="btn btn-primary btn-sm" id="open-theme-picker-btn">🎨 ปรับหน้าตาโปรแกรม</button>
-      </div>
-
-      <!-- Profile -->
-      <div class="card mb-4" style="padding:20px">
-        <div class="dash-h" style="--c:var(--accent);margin-bottom:12px"><span class="fx-chip fx-chip-sm">👤</span>โปรไฟล์ของฉัน</div>
-        <div style="display:flex;align-items:center;gap:16px;margin-bottom:14px">
-          <div class="avatar" style="width:56px;height:56px;font-size:1.2rem;background:var(--primary-dim);color:var(--primary)">
-            ${(user?.displayName||user?.email||'U').slice(0,2).toUpperCase()}
-          </div>
-          <div>
-            <div style="font-weight:700">${escHtml(user?.displayName || user?.email) || 'ผู้ใช้'}</div>
-            <div style="font-size:0.82rem;color:var(--text-muted)">${escHtml(user?.email)}</div>
-            <div style="font-size:0.78rem;color:var(--accent);margin-top:2px">${user?.role || 'Staff'}</div>
-          </div>
-        </div>
-        <button class="btn btn-secondary btn-sm" id="logout-btn">🚪 ออกจากระบบ</button>
-      </div>
-
-      <!-- System Info -->
-      <div class="card" style="padding:20px">
-        <div class="dash-h" style="--c:var(--text-muted);margin-bottom:12px"><span class="fx-chip fx-chip-sm">ℹ️</span>ข้อมูลระบบ</div>
-        <div style="display:flex;flex-direction:column;gap:6px;font-size:0.82rem">
-          <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">ระบบ</span><span>LAMOM ONE V1</span></div>
-          <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">Tech Stack</span><span>Vite + ES6 + Firebase</span></div>
-          <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">เจ้าของ</span><span style="color:var(--primary)">ทวีศักดิ์ สุขสมบัติเสถียร</span></div>
-          <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">พัฒนาโดย</span><span>LAMI AI + Claude</span></div>
-          <div style="display:flex;justify-content:space-between"><span style="color:var(--text-muted)">Version</span><span style="color:var(--success)">v${APP_VERSION}</span></div>
-        </div>
-      </div>
-    </div>
-  `
-
-  container.addEventListener('click', e => {
-    const nav = e.target.closest('[data-nav]')
-    if (nav) navigate(nav.dataset.nav)
-  })
-
-  document.getElementById('logout-btn')?.addEventListener('click', () => {
-    import('../../core/auth.js').catch(() => {})
-    setState('user', null)
-    navigate('/login')
-  })
-
-  document.getElementById('open-theme-picker-btn')?.addEventListener('click', () => {
-    import('../../components/ThemeStudio.js').then(m => m.openThemeStudio())
-  })
+  const myGen = container.__routerGen, u = getState('user') || {}
+  let q = ''
+  const groups = settingGroups(NAV, canOpen, isProgramOwner())
+  const tile = i => `<button type="button" class="card card-lift st-tile" data-nav="${i.path}" style="--c:var(--primary)"><span class="fx-chip">${i.icon}</span><span style="min-width:0"><b>${escHtml(i.label)}</b></span><span class="st-go" aria-hidden="true">›</span></button>`
+  function list() {
+    const l = groups.map(([t, items]) => [t, items.filter(i => !q || menuMatches(i, q))]).filter(g => g[1].length)
+    container.querySelector('#st-l').innerHTML = l.map(([t, items]) => `<div style="font-weight:700;margin:18px 0 8px">${t}</div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:10px">${items.map(tile).join('')}</div>`).join('') || '<div class="card empty-state" style="padding:28px;margin-top:14px"><div class="empty-title">ไม่เจอหน้าตั้งค่านี้</div></div>'
+  }
+  container.innerHTML = `<div class="page-content animate-slide fx-page">
+    <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">⚙️ ตั้งค่า</div><div class="page-subtitle">${escHtml(u.displayName || u.email || '')}</div></div><div class="page-actions"><button class="btn btn-secondary" id="st-out">🚪 ออกจากระบบ</button><button class="btn btn-primary" id="st-look">🎨 ปรับหน้าตา</button></div></div></section>
+    <div id="st-todo"></div>
+    <input class="input" type="search" id="st-q" placeholder="🔍 หาหน้าตั้งค่า" aria-label="หาหน้าตั้งค่า">
+    <div id="st-l"></div></div>`
+  list()
+  const at = (s, e, f) => container.querySelector(s).addEventListener(e, f)
+  at('#st-q', 'input', e => { q = e.target.value.trim(); list() })
+  at('#st-look', 'click', () => import('../../components/ThemeStudio.js').then(m => m.openThemeStudio()))
+  // (v1.0.3316) เดิมปุ่มนี้แค่พาไปหน้าเข้าสู่ระบบ บัญชียังค้างอยู่ในเครื่อง เปิดใหม่ก็เข้าได้เลย
+  at('#st-out', 'click', async () => { try { await logout() } catch { navigate('/login') } })
+  container.querySelector('.page-content').addEventListener('click', e => { const n = e.target.closest('[data-nav]'); if (n) navigate(n.dataset.nav) })
+  if (isManagerRole()) Promise.all([import('../../utils/shopAsk.js'), import('../../utils/shopSetupLoad.js')]).then(async ([{ shopSetup }, { loadShopSetup }]) => {
+    const todo = shopSetup(await loadShopSetup()).filter(r => r.state === 'todo')
+    const box = container.querySelector('#st-todo')
+    if (container.__routerGen !== myGen || !box || !todo.length) return
+    box.innerHTML = `<div class="card" style="padding:14px 16px;margin-bottom:14px;--tone:var(--warning)"><b>ร้านยังไม่ได้ตั้ง ${todo.length} อย่าง</b><div style="font-size:0.84rem;color:var(--text-muted);margin:2px 0 10px">ตั้งครบแล้วตัวเลขและคำตอบของ LAMI จะครบตาม</div><div style="display:flex;gap:7px;flex-wrap:wrap">${todo.map(r => `<button type="button" class="btn btn-sm btn-secondary" data-nav="${r.path}">${escHtml(r.what)}</button>`).join('')}</div></div>`
+  }).catch(() => {})
 }
