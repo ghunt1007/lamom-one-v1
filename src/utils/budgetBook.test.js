@@ -13,7 +13,7 @@ describe('งบประมาณเทียบของจริง', () => {
     const v = budgetView(budgetRows(doc), budgetActuals(data, 2026), 1, 12, 2), row = n => v.cats.flatMap(c => c.rows).find(r => r.name === n)
     expect(row('ยอดขายรถยนต์').actual).toBe(900000); expect(row('รายได้บริการซ่อม').actual).toBe(1000); expect(row('รายได้อะไหล่').actual).toBe(400)
     expect(row('ค่าเช่าสำนักงาน')).toMatchObject({ actual: 25000, budget: 120000, due: 20000 }); expect(row('ค่าใช้จ่ายอื่นๆ').actual).toBe(700); expect(row('ค่าเสื่อมราคา').actual).toBe(500)
-    expect(v.net).toBe(900000 + 1400 - 800000 - 25000 - 700 - 500)
+    expect(v.net).toBe(900000 + 1000 - 800000 - 25000 - 700 - 500)
     expect(budgetText(v, 2026)).toContain('ค่าเช่าสำนักงาน เกิน ฿5,000')
   })
   it('ไม่รู้ต้นทุนรถ ไม่บอกกำไร · เดือนที่เลือกนับเฉพาะเดือนนั้น', () => {

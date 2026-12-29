@@ -206,7 +206,7 @@ export default async function AccessoryShopPage(container) {
         const customerName = document.getElementById('cart-customer')?.value.trim() || ''
         try {
           // (v1.0.3322) บันทึกการขายใบเดียวแล้วจุดรับเงินเห็นเอง — เดิมต้องเปิดบิลซึ่งเซลส์ไม่มีสิทธิ์ เซลส์เลยขายของแต่งไม่ได้เลย
-          const saleId = await createDoc('accessory_sales', { customerName, items: cart.map(c => ({ id: c.id, name: c.name, qty: c.qty, price: c.price, cut: (items.find(x => x.id === c.id)?.stock ?? 99) < 99 })), total, awaitPay: true, soldBy: myName(), companyId: myEffectiveCompanyId() })
+          const saleId = await createDoc('accessory_sales', { customerName, items: cart.map(c => ({ id: c.id, name: c.name, qty: c.qty, price: c.price, ...(Number(items.find(x => x.id === c.id)?.cost) > 0 ? { cost: Number(items.find(x => x.id === c.id).cost) } : {}), cut: (items.find(x => x.id === c.id)?.stock ?? 99) < 99 })), total, awaitPay: true, soldBy: myName(), companyId: myEffectiveCompanyId() })
           for (const c of cart) {
             const a = items.find(x => x.id === c.id)
             if (a) await updateDocData('accessories', a.id, { stock: a.stock < 99 ? Math.max(0, a.stock - c.qty) : a.stock, sold30: (a.sold30 || 0) + c.qty })

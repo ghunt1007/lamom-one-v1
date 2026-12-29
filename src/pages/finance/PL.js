@@ -97,7 +97,7 @@ export default async function PLPage(container) {
           ${pct ? `<div style="background:var(--surface-3);border-radius:99px;height:6px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${pct}%;background:var(--success);border-radius:99px"></div></div>` : ''}
           <div style="font-size:0.75rem;color:var(--text-muted)">รายได้ ${formatCurrency(rev)}${pct ? ` · ${pct}% ของกำไรขั้นต้นทุกแผนก` : ''}${note ? ` · ${note}` : ''}</div></div>` }).join('')}
       ${(c => c ? `<div style="padding:12px 0;border-top:1px solid var(--border);font-size:0.88rem"><div style="display:flex;justify-content:space-between;gap:12px"><b>🛡 งานซ่อมจ่ายค่าใช้จ่ายร้านได้</b><b style="white-space:nowrap">${c.atLeast ? 'อย่างน้อย ' : ''}${c.pct}%</b></div><div style="background:var(--surface-3);border-radius:99px;height:6px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${Math.min(100, c.pct)}%;background:var(--primary);border-radius:99px"></div></div><div style="font-size:0.75rem;color:var(--text-muted)">${formatCurrency(c.got)} จากค่าใช้จ่าย ${formatCurrency(c.opex)} · ยิ่งใกล้ 100% ร้านยิ่งอยู่ได้แม้เดือนที่ขายรถได้น้อย</div></div>` : '')(serviceCover(svc, totals.opex))}
-      <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">งานซ่อมยังไม่รวมในกำไรสุทธิด้านบน จนกว่าอะไหล่จะมีต้นทุนครบ</div></div>`
+      <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">รวมในกำไรสุทธิด้านบนแล้ว อะไหล่ที่ยังไม่ใส่ต้นทุนไม่นับเป็นกำไร</div></div>`
   }
 
   // (v1.0.3362) ฐานะร้านวันนี้: มีอะไร เป็นหนี้อะไร
@@ -150,7 +150,7 @@ export default async function PLPage(container) {
             <div class="page-title">📉 กำไร-ขาดทุน (P&L)</div>
             <div class="pl-years" role="group" aria-label="เลือกปี" style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 6px">${[String(+thisYear - 1), thisYear].map(y => `<button class="btn btn-sm ${y === selectedYear ? 'btn-primary' : 'btn-secondary'}" data-ply="${y}">ปี ${+y + 543}</button>`).join('')}</div>
             <div class="page-subtitle">ปี ${Number(selectedYear) + 543}
-              <span style="font-size:0.72rem;color:var(--text-muted);margin-left:6px">· รายได้/ต้นทุนจากใบจองจริง · ค่าใช้จ่ายจากใบเบิก เงินสดย่อย และเงินเดือนที่กดจ่ายแล้ว · ยังไม่รวมรายได้ศูนย์บริการ</span>
+              <span style="font-size:0.72rem;color:var(--text-muted);margin-left:6px">· รายได้/ต้นทุนจากใบจองจริง · ค่าใช้จ่ายจากใบเบิก เงินสดย่อย และเงินเดือนที่กดจ่ายแล้ว · รวมกำไรงานซ่อมและรายได้อื่น</span>
             </div>${costNote}
           </div>
           <div class="page-actions">
@@ -173,7 +173,7 @@ export default async function PLPage(container) {
           ${kpiCard('🏆 กำไรสุทธิ', tc.blind ? 'รอต้นทุน' : formatCurrency(tc.net), tc.blind?'text-muted':tc.net>=0?'success':'danger', part(tc.netPct))}
         </div>
 
-        ${totals.other ? `<div class="card" style="padding:12px 16px;margin-bottom:16px;font-size:0.85rem">💰 กำไรสุทธิรวมรายได้อื่น <b>${formatCurrency(totals.other)}</b> (ค่าคอมไฟแนนซ์และประกันที่รับแล้ว กำไรรถมือสอง ค่าคอมรถฝากขาย และที่กรอกในหน้า <a href="/finance/cashflow">กระแสเงินสด</a>) แล้ว</div>` : ''}
+        ${totals.other ? `<div class="card" style="padding:12px 16px;margin-bottom:16px;font-size:0.85rem">💰 กำไรสุทธิรวมรายได้อื่น <b>${formatCurrency(totals.other)}</b> (ค่าคอมไฟแนนซ์และประกันที่รับแล้ว กำไรงานซ่อม ของแต่ง รถมือสอง ค่าคอมรถฝากขาย และที่กรอกในหน้า <a href="/finance/cashflow">กระแสเงินสด</a>) แล้ว</div>` : ''}
         ${svc && svc.labor + svc.parts > 0 ? deptCard(totals, tc) : ''}
         <!-- Chart + OPEX breakdown -->
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:20px">
@@ -315,7 +315,7 @@ export default async function PLPage(container) {
   // เงินเดือนต่อเดือนที่ดึงมารวมได้ตรงๆ) จึงติดป้าย "✓ บางส่วน" ไม่ใช่ "✓ จริง" เหมือน revenue/cogs — กัน
   // เข้าใจผิดว่าเป็นต้นทุนดำเนินงานที่ครบถ้วนแล้ว
   try {
-    const [claims, petty, partners, bills, approvals, manual, consign, used, policies] = await (opexP ||= Promise.all([
+    const [claims, petty, partners, bills, approvals, manual, consign, used, policies, shop] = await (opexP ||= Promise.all([
       listLive('expense_claims', companyScopeFilters(), 'date', 'desc', 2000),
       listDocs('petty_cash', companyScopeFilters(), 'time', 'desc', 2000),
       listLive('partner_commissions', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []),
@@ -325,6 +325,7 @@ export default async function PLPage(container) {
       listLive('consignments', companyScopeFilters(), 'start', 'desc', 1000).catch(() => []),
       listLive('used_cars', [], 'date', 'desc', 2000).catch(() => []),
       listInsurance({ withOld: true }).catch(() => []),
+      listLive('accessory_sales', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []),
     ]))
     if (container.__routerGen !== myGen) return
     const opexByMonth = {}
@@ -345,7 +346,7 @@ export default async function PLPage(container) {
     const catTotal = Object.values(byCat).reduce((a, v) => a + v, 0)
     opexCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([label, amt]) => ({ label, amt, pct: catTotal ? Math.round(amt / catTotal * 100) : 0 }))
     let opexChanged = false
-    for (const e of otherIncome(manual, consign, used, commIncome(await (salesP ||= getSalesData()), policies))) { const r = plData.find(x => x.month === e.month); if (r) { r.other = (r.other || 0) + e.amt; opexChanged = true } }
+    for (const e of otherIncome(manual, consign, used, commIncome(await (salesP ||= getSalesData()), policies), await (jobsP ||= listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => [])), shop)) { const r = plData.find(x => x.month === e.month); if (r) { r.other = (r.other || 0) + e.amt; opexChanged = true } }
     plData = plData.map(r => {
       if (opexByMonth[r.month] > 0) { opexChanged = true; return { ...r, opex: opexByMonth[r.month], opexActual: true } }
       return r

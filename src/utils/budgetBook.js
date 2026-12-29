@@ -3,7 +3,7 @@
 import { commIncome } from './partnerIncome.js'
 import { saleCost, knowsCost } from './saleCost.js'
 import { opexEntries, payrollOpexEntries, otherIncome } from './opex.js'
-import { isClosedJob, closedDay } from './serviceRev.js'
+import { isClosedJob, closedDay, serviceSplit } from './serviceRev.js'
 import { partsSum } from './partsFlow.js'
 
 const num = v => Number(v) || 0
@@ -14,7 +14,7 @@ export const BUDGET_CATS = { revenue: ['💰', 'รายได้', 'success'],
 // ชื่อแถวตรงกับที่บันทึกไว้เดิม · key = ระบบดึงของจริงให้ · ไม่มี key = กรอกยอดจริงเอง
 const ROWS = [
   ['revenue', 'ยอดขายรถยนต์', 'car'], ['revenue', 'รายได้บริการซ่อม', 'labor'], ['revenue', 'รายได้อะไหล่', 'parts'], ['revenue', 'รายได้ประกันภัย'], ['revenue', 'Commission ไฟแนนซ์', '', 'ค่าคอมไฟแนนซ์'], ['revenue', 'รายได้อื่นๆ', 'other'],
-  ['cogs', 'ต้นทุนรถยนต์', 'carCost'], ['cogs', 'ต้นทุนอะไหล่'], ['cogs', 'ต้นทุนงานซ่อม'], ['cogs', 'Commission พนักงานขาย', '', 'ค่าคอมเซลส์ (ที่ไม่ได้จ่ายรวมในเงินเดือน)'],
+  ['cogs', 'ต้นทุนรถยนต์', 'carCost'], ['cogs', 'ต้นทุนอะไหล่', 'partsCost'], ['cogs', 'ต้นทุนงานซ่อม'], ['cogs', 'Commission พนักงานขาย', '', 'ค่าคอมเซลส์ (ที่ไม่ได้จ่ายรวมในเงินเดือน)'],
   ['opex', 'เงินเดือนพนักงาน', 'payroll'], ['opex', 'ค่าเช่าสำนักงาน', 'rent'], ['opex', 'ค่าสาธารณูปโภค', 'utility', 'ค่าน้ำ ค่าไฟ เน็ต'], ['opex', 'ค่าการตลาดโฆษณา', 'marketing'], ['opex', 'ค่าเสื่อมราคา'], ['opex', 'ค่าประกันภัยทรัพย์สิน'], ['opex', 'ค่าใช้จ่ายอื่นๆ', 'opexOther'],
 ]
 
@@ -29,17 +29,17 @@ export function budgetRows(doc, carTarget = null) {
   return out
 }
 /** กลับเป็นรูปเอกสารเดิม · แถวที่ระบบดึงให้ไม่เก็บยอดจริง (คำนวณสดทุกครั้ง) */
-export const budgetDoc = rows => Object.fromEntries(Object.keys(BUDGET_CATS).map(cat => [cat, rows.filter(r => r.cat === cat).map(r => ({ name: r.name, budgets: r.fromTarget ? zeros() : r.budgets, actuals: r.key ? zeros() : r.typed }))]))
+export const budgetDoc = rows => Object.fromEntries(Object.keys(BUDGET_CATS).map(cat => [cat, rows.filter(r => r.cat === cat).map(r => ({ name: r.name, budgets: r.fromTarget ? zeros() : r.budgets, actuals: r.key && r.key !== 'partsCost' ? zeros() : r.typed }))]))
 
 /** ของจริงรายเดือนของปี → { car: [12], ..., cars: [12], gap: [12] } */
-export function budgetActuals({ sales = [], jobs = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [] } = {}, year) {
-  const y = String(year), a = Object.fromEntries(['car', 'carCost', 'labor', 'parts', 'other', 'payroll', 'rent', 'utility', 'marketing', 'opexOther', 'cars', 'gap'].map(k => [k, zeros()]))
+export function budgetActuals({ sales = [], jobs = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [], shop = [] } = {}, year) {
+  const y = String(year), a = Object.fromEntries(['car', 'carCost', 'labor', 'parts', 'partsCost', 'other', 'payroll', 'rent', 'utility', 'marketing', 'opexOther', 'cars', 'gap'].map(k => [k, zeros()]))
   const put = (k, day, v) => { const s = String(day || ''); if (s.startsWith(y + '-')) a[k][+s.slice(5, 7) - 1] += num(v) }
   for (const s of sales) if (s.delivered) { put('car', s.date, s.salePrice); put('carCost', s.date, saleCost(s)); put('cars', s.date, 1); if (!knowsCost(s)) put('gap', s.date, 1) }
-  for (const j of jobs) if (isClosedJob(j)) { const d = closedDay(j); put('labor', d, j.labor); put('parts', d, partsSum(j)) }
+  for (const j of jobs) if (isClosedJob(j)) { const d = closedDay(j); put('labor', d, j.labor); put('parts', d, partsSum(j)); put('partsCost', d, partsSum(j) - serviceSplit([j]).partsGross) } // ไม่รู้ต้นทุน = ใส่เท่าราคาขาย ไม่นับเป็นกำไร
   for (const e of opexEntries(claims, petty, partners, bills, approvals, manual)) put(['rent', 'utility', 'marketing'].includes(e.cat) ? e.cat : 'opexOther', e.month + '-01', e.amt)
   for (const e of payrollOpexEntries(payroll)) put('payroll', e.month + '-01', e.amt)
-  for (const e of otherIncome(manual, consign, used, commIncome(sales, policies))) put('other', e.month + '-01', e.amt)
+  for (const e of otherIncome(manual, consign, used, commIncome(sales, policies), jobs, shop)) if (e.kind !== 'service') put('other', e.month + '-01', e.amt)
   return a
 }
 

@@ -8,6 +8,7 @@ const SETS = {
   cancelled: ['ใบที่ถอนจอง', f => listLive('bookings', [...f, ['status', '==', 'ถอนจอง']], 'createdAt', 'desc', 3000)],
   payments: ['จุดรับเงิน', f => listLive('cashier_payments', f, 'time', 'desc', 5000)],
   jobs: ['งานซ่อม', f => listLive('job_cards', f, 'createdAt', 'desc', 3000)],
+  shop: ['ขายของแต่ง', f => listLive('accessory_sales', f, 'createdAt', 'desc', 3000)],
   claims: ['ใบเบิก', f => listLive('expense_claims', f, 'date', 'desc', 2000)],
   petty: ['เงินสดย่อย', f => listLive('petty_cash', f, 'time', 'desc', 2000)],
   partners: ['ค่าแนะนำพาร์ทเนอร์', f => listLive('partner_commissions', f, 'date', 'desc', 1000)],
