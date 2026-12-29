@@ -32,15 +32,35 @@ export function matchPart(item, stock = []) {
   const same = live.filter(p => key(p.name) === key(item.name))
   return same.length === 1 ? same[0] : null
 }
-/** รับของ: got = จำนวนที่รับรอบนี้ต่อบรรทัด → { adds: [{ part, qty, cost }], creates: [{ item, qty }] } */
-export function receiveMoves(items = [], got = [], stock = []) {
-  const adds = [], creates = []
+const r2 = v => Math.round(v * 100) / 100
+/** (v1.0.3390) ต้นทุนถัวเฉลี่ย: ของเดิมที่เหลือ + ของที่เข้าใหม่ · ไม่รู้ทุนของใหม่ = คงเดิม · ของเดิมหมดหรือไม่มีทุน = ใช้ทุนใหม่ */
+export const averageCost = (p, qty, cost) => {
+  const have = Math.max(0, num(p?.qty)), was = num(p?.unitCost)
+  return !(cost > 0) ? was : !(have > 0) || !(was > 0) ? r2(cost) : r2((have * was + qty * cost) / (have + qty))
+}
+/** ราคาขายที่ได้กำไรเป็นสัดส่วนเท่าเดิม ปัดขึ้นเป็นหลักสิบ (ของต่ำกว่า 100 บาทปัดเป็นบาท) */
+export const samePrice = (price, was, now) => { const x = num(price) * now / was, step = x < 100 ? 1 : 10; return Math.ceil(Math.round(x * 100) / 100 / step) * step }
+/** ทุนเปลี่ยนตั้งแต่ 3% ขึ้นไป และทำให้กำไรต่อชิ้นลดลง → ให้คนดูราคาขาย */
+export const costJumps = adds => adds.filter(x => !x.more && x.was > 0 && num(x.part.unitPrice) > 0 && x.newCost >= x.was * 1.03)
+  .map(x => { const price = num(x.part.unitPrice), pct = c => Math.round((price - c) / price * 100); return { id: x.part.id, name: x.part.name, was: x.was, now: x.newCost, price, before: pct(x.was), after: pct(x.newCost), suggest: samePrice(price, x.was, x.newCost) } })
+
+/** รับของ: got = จำนวนที่รับรอบนี้ต่อบรรทัด · freight = ค่าส่งของรอบนี้ เฉลี่ยเข้าทุนตามมูลค่า
+ *  → { adds: [{ part, qty, cost, was, newCost }], creates: [{ item, qty, cost }] } */
+export function receiveMoves(items = [], got = [], stock = [], freight = 0) {
+  const adds = [], creates = [], n = items.map((it, i) => Math.max(0, Math.min(num(got[i]), num(it.qty) - num(it.received))))
+  const worth = items.reduce((a, it, i) => a + n[i] * num(it.unitCost), 0)
+  // บรรทัดที่ไม่มีราคาซื้อ ไม่ใส่ค่าส่ง เพราะจะกลายเป็นว่าทุนมีแค่ค่าส่ง
+  const landed = it => worth > 0 && num(it.unitCost) > 0 ? r2(num(it.unitCost) * (1 + Math.max(0, num(freight)) / worth)) : num(it.unitCost)
   items.forEach((it, i) => {
-    const qty = Math.max(0, Math.min(num(got[i]), num(it.qty) - num(it.received)))
+    const qty = n[i]
     if (!qty) return
     const part = matchPart(it, stock)
-    if (part) adds.push({ part, qty, cost: num(it.unitCost) })
-    else creates.push({ item: it, qty })
+    if (part) {
+      const prev = adds.filter(x => x.part.id === part.id).pop(), base = prev ? { qty: prev.after, unitCost: prev.newCost } : part // อะไหล่ตัวเดียวกันสองบรรทัด คิดต่อกัน
+      if (prev) prev.more = true
+      adds.push({ part, qty, cost: landed(it), was: num(part.unitCost), newCost: averageCost(base, qty, landed(it)), after: Math.max(0, num(base.qty)) + qty })
+    }
+    else creates.push({ item: it, qty, cost: landed(it) })
   })
   return { adds, creates }
 }

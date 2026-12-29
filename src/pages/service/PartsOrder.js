@@ -5,7 +5,7 @@ import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { listLive, listDocs, createDoc, updateDocData, seedDemoData, incrementField } from '../../core/db.js'
-import { matchPart, receiveMoves } from '../../utils/partsFlow.js'
+import { matchPart, receiveMoves, costJumps } from '../../utils/partsFlow.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml as esc } from '../../utils/escape.js'
 import { nextDocNo } from '../../utils/nextDocNo.js'
@@ -243,23 +243,24 @@ export default async function PartsOrderPage(container) {
             <input type="number" class="input recv-qty" data-idx="${idx}" value="${i.qty - i.received}" min="0" max="${i.qty - i.received}" style="width:80px;text-align:center">
           </div>
         `).join('')}
+        <div class="input-group" style="margin-top:14px"><label class="input-label" for="recv-freight">ค่าส่งของรอบนี้ (บาท) ถ้ามี</label><input type="number" class="input" id="recv-freight" min="0" step="any" inputmode="decimal"><div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">ระบบเฉลี่ยเข้าทุนอะไหล่ให้ ถ้าเบิกค่าส่งเป็นใบเบิกแยกแล้วไม่ต้องใส่ จะได้ไม่นับสองที่</div></div>
       `,
       confirmText: '✅ ยืนยันรับสินค้า',
       async onConfirm() {
-        const items = o.items.map(i => ({ ...i })), got = items.map(() => 0)
+        const items = o.items.map(i => ({ ...i })), got = items.map(() => 0), freight = Math.max(0, +document.getElementById('recv-freight')?.value || 0)
         document.querySelectorAll('.modal .recv-qty').forEach(inp => { if (items[+inp.dataset.idx]) got[+inp.dataset.idx] = +inp.value || 0 })
-        const { adds, creates } = receiveMoves(items, got, stock)
+        const { adds, creates } = receiveMoves(items, got, stock, freight)
         if (!adds.length && !creates.length) { showToast('❗ กรอกจำนวนที่รับอย่างน้อย 1 รายการ', 'error'); return false }
         items.forEach((it, i) => { it.received = Math.min((+it.received || 0) + Math.max(0, got[i]), it.qty) })
         const allReceived = items.every(i => i.received >= i.qty)
         try {
-          await updateDocData('parts_orders', o.id, { items, status: allReceived ? 'received' : 'partial', receivedDate: allReceived ? today : (o.receivedDate || null) })
+          await updateDocData('parts_orders', o.id, { items, status: allReceived ? 'received' : 'partial', receivedDate: allReceived ? today : (o.receivedDate || null), ...(freight ? { freight: Math.round(((Number(o.freight) || 0) + freight) * 100) / 100 } : {}) })
           // (v1.0.3265) รับของแล้วสต็อกในคลังเพิ่มเอง — ไม่มีในคลังก็เปิดรายการใหม่ให้ (เดิมต้องไปแก้จำนวนเองอีกรอบ)
           const r = await Promise.allSettled([
-            ...adds.map(async x => { await incrementField('parts', x.part.id, 'qty', x.qty); await updateDocData('parts', x.part.id, { lastReceivedAt: today, ...(!Number(x.part.unitCost) && x.cost ? { unitCost: x.cost } : {}) }) }),
+            ...adds.map(async x => { await incrementField('parts', x.part.id, 'qty', x.qty); await updateDocData('parts', x.part.id, { lastReceivedAt: today, ...(!x.more && x.newCost > 0 && x.newCost !== x.was ? { unitCost: x.newCost } : {}) }) }),
             ...creates.map(async x => {
               const sku = x.item.partNo && !/^NEW-/i.test(x.item.partNo) ? x.item.partNo : ''
-              const id = await createDoc('parts', { sku, name: x.item.name, category: 'อื่นๆ', brand: '', qty: x.qty, minQty: 0, unitCost: Number(x.item.unitCost) || 0, unitPrice: 0, unit: x.item.unit || 'ชิ้น', location: '', lastReceivedAt: today, companyId: myEffectiveCompanyId() })
+              const id = await createDoc('parts', { sku, name: x.item.name, category: 'อื่นๆ', brand: '', qty: x.qty, minQty: 0, unitCost: x.cost || 0, unitPrice: 0, unit: x.item.unit || 'ชิ้น', location: '', lastReceivedAt: today, companyId: myEffectiveCompanyId() })
               const it = items.find(i => i.name === x.item.name && !i.partId); if (id && it) it.partId = id
             }),
           ])
@@ -267,9 +268,23 @@ export default async function PartsOrderPage(container) {
           const bad = r.filter(x => x.status === 'rejected').length
           showToast(bad ? `รับของแล้ว แต่เพิ่มสต็อกไม่สำเร็จ ${bad} รายการ — เช็กที่หน้าคลังอะไหล่` : `✅ รับของ${allReceived ? 'ครบ' : 'บางส่วน'}แล้ว เพิ่มสต็อก ${adds.length + creates.length} รายการ${creates.length ? ` (เปิดรายการใหม่ ${creates.length} — อย่าลืมใส่ราคาขาย)` : ''}`, bad ? 'error' : 'success', bad ? 7000 : 5000)
           await loadData()
+          const up = costJumps(adds)
+          if (up.length && !document.documentElement.hasAttribute('data-no-cost')) setTimeout(() => openCostUp(up), 300)
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
     })
+  }
+
+  // (v1.0.3390) ทุนขึ้นแล้วกำไรหด บอกตอนรับของเลย ปรับราคาขายได้ในที่เดียว
+  function openCostUp(up) {
+    const { el } = openModal({ title: '📈 ทุนอะไหล่ขึ้น ดูราคาขายหน่อย', size: 'sm', cancelText: 'ปิด',
+      body: `<div style="display:grid;gap:10px">${up.map((x, i) => `<div style="padding:10px;border-radius:10px;background:var(--surface-2)"><b style="overflow-wrap:anywhere">${esc(x.name)}</b>
+        <div style="font-size:0.82rem;margin:4px 0 8px">ทุน ${formatCurrency(x.was)} เป็น <b>${formatCurrency(x.now)}</b><br>ขาย ${formatCurrency(x.price)} กำไรเหลือ <b style="color:var(--${x.after < 10 ? 'danger' : 'warning'})">${x.after}%</b> จากเดิม ${x.before}%</div>
+        <button class="btn btn-sm btn-primary" data-reprice="${i}">ขึ้นราคาเป็น ${formatCurrency(x.suggest)}</button></div>`).join('')}</div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:10px">ราคาที่แนะนำทำให้กำไรเป็นเปอร์เซ็นต์เท่าเดิม อะไหล่ศูนย์ให้ยึดราคาของค่าย</div>` })
+    el.querySelectorAll('[data-reprice]').forEach(b => b.addEventListener('click', async () => {
+      const x = up[b.dataset.reprice]; b.disabled = true
+      try { await updateDocData('parts', x.id, { unitPrice: x.suggest }); b.textContent = `✅ ขาย ${formatCurrency(x.suggest)} แล้ว`; const p = stock.find(s => s.id === x.id); if (p) p.unitPrice = x.suggest } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
   }
 
   // บรรทัดอะไหล่ในใบสั่งซื้อ · เลือกของในคลัง = เติมราคาทุนล่าสุดให้

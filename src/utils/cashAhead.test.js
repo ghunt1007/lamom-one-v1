@@ -14,6 +14,10 @@ describe('cashAhead', () => {
   it('จ่ายเงินเดือนเดือนนี้แล้วไม่นับซ้ำ', () => expect(cashAhead({ payroll: [pay('2026-11'), pay('2026-12')] }, { today: '2026-12-29', days: 30 }).rows).toEqual([]))
   it('เดือนก่อนยังไม่จ่าย ขึ้นวันนี้ และรอบเดือนนี้ตามมา', () => expect(cashAhead({ payroll: [pay('2026-10')] }, { today: '2026-12-05', days: 30, payDay: 25 }).rows.map(x => x.date)).toEqual(['2026-12-05', '2026-12-25']))
   it('ไม่ตั้งยอดยกมา บอกแค่ยอดที่ต้องจ่าย', () => { const r = cashAhead(raw, { today: '2026-12-20' }); expect(r.left).toBe(null); expect(r.low).toBe(null) })
+  it('(v1.0.3390) เงินที่ต้องคืนลูกค้าและที่พนักงานเบิก ขึ้นวันนี้', () => {
+    const r = cashAhead({ cancelled: [{ id: 'b', status: 'ถอนจอง', bookingDeposit: 5000 }, { id: 'c', status: 'ถอนจอง', bookingDeposit: 5000, refundStatus: 'คืนเงินแล้ว' }], refunds: [{ status: 'approved', amount: 1200 }, { status: 'transferred', amount: 9 }], loans: [{ status: 'approved', date: '2026-12-29', amount: 3000 }] }, { today: '2026-12-29' })
+    expect(r.rows.map(x => x.amt)).toEqual([6200, 3000])
+  })
   it('60 วันมีค่าเช่าสองรอบ', () => expect(cashAhead({ manual: raw.manual }, { today: '2026-12-20', days: 60 }).rows).toHaveLength(2))
   it('ใบแจ้งหนี้แยกเลยกำหนดกับยังไม่ถึง และไม่เอามาบวกยอด', () => {
     const r = cashAhead({}, { today: '2026-12-20', balance: 0, invoices: [{ due: '2026-12-01', left: 5 }, { due: '2026-12-25', left: 7 }, { due: '2027-05-01', left: 9 }] })
