@@ -9,6 +9,7 @@ import { openBalances } from './openBalances.js'
 import { loadPurchases } from './billLoad.js'
 import { loadOwed } from './owedLoad.js'
 import { loadDebts } from './debtLoad.js'
+import { openDebts } from './debtRows.js'
 import { payoffBills } from './tradeClear.js'
 import { rightStats } from './serviceRights.js'
 import { shopPosition } from './shopPosition.js'
@@ -28,6 +29,6 @@ export async function loadPosition() {
     stock: vehicles && bookings && used ? stockAsOf({ vehicles, bookings, used }, today) : null,
     open: bookings && orders ? openBalances({ bookings, orders, claims: raw.claims, payroll: raw.payroll }, today) : null,
     payoffs: trades && payoffBills(trades.filter(t => t.receivedDate), today), rights: rights && rightStats(rights, today),
-    parts, owed, debts: debts?.filter(d => d.status !== 'paid'), loans, assets, floor, extra: more, missing: [...new Set(missing)],
+    parts, owed, debts: debts && openDebts(debts), loans, assets, floor, extra: more, missing: [...new Set(missing)],
   }, today) }
 }

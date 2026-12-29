@@ -13,6 +13,7 @@ export const DEBT_STATUS = {
   overdue30: { label: 'ค้าง 1-30 วัน', color: 'warning', icon: '⏰' },
   current: { label: 'ยังไม่ถึงกำหนด', color: 'secondary', icon: '📅' },
   paid: { label: 'ชำระแล้ว', color: 'success', icon: '✅' },
+  written: { label: 'ตัดหนี้สูญแล้ว', color: 'secondary', icon: '🗂' },
 }
 const OLD_STATUS = { overdue_7: 'overdue30', overdue_30: 'overdue30', overdue_60: 'overdue60', bad_debt: 'overdue90' }
 const OLD_TYPE = { retail: 'รายย่อย', b2b: 'บริษัท', gov: 'ราชการ' }
@@ -25,13 +26,13 @@ export function normDebt(d, today) {
   const old = d.used != null || d.status === 'settled'
   const amount = num(old ? d.used : d.amount), dueDate = iso(d.dueDate) || (old ? iso(d.oldest) : '')
   const days = debtDays(dueDate, today)
-  const status = d.status === 'paid' || d.status === 'settled' || !amount ? 'paid'
+  const status = d.status === 'written' ? 'written' : d.status === 'paid' || d.status === 'settled' || !amount ? 'paid'
     : dueDate ? (days > 60 ? 'overdue90' : days > 30 ? 'overdue60' : days > 0 ? 'overdue30' : 'current')
       : OLD_STATUS[d.status] || (DEBT_STATUS[d.status] ? d.status : 'current')
   return { ...d, col: old ? 'debt_settlements' : 'debts', amount, dueDate, days, status, late: status.startsWith('overdue'), type: OLD_TYPE[d.type] || d.type || '', note: d.note || d.notes || '', phone: d.phone || '', promise: iso(d.promiseDate), creditLimit: num(d.creditLimit) }
 }
 export const debtRows = (raw, today) => (raw || []).filter(d => d && !d.deleted).map(d => normDebt(d, today))
-export const openDebts = rows => rows.filter(d => d.status !== 'paid')
+export const openDebts = rows => rows.filter(d => d.status !== 'paid' && d.status !== 'written')
 const sum = rows => rows.reduce((a, d) => a + d.amount, 0)
 
 /** เงินที่เก็บได้ในเดือน ym */
