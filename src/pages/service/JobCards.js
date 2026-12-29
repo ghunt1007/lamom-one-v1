@@ -59,6 +59,7 @@ let BAYS = DEFAULT_BAYS
 // (v1.0.459) หน้าลูกค้า (Customers.js) เขียน sessionStorage key นี้เป็น JSON {customerId, custName, phone}
 // แล้ว navigate('/service/jobs') มา — หน้านี้จะอ่านค่า, ลบ key ทิ้งทันที, แล้วเปิดฟอร์ม "เปิด Job Card ใหม่"
 // อัตโนมัติพร้อมข้อมูลลูกค้า (แพทเทิร์นเดียวกับ lamom_quote_prefill ใน QuotationBuilder.js)
+import { waitList, waitRows, waitText } from '../../utils/partsWait.js'
 import { needsNote, repairText, similarFixes } from '../../utils/repairNotes.js'
 const PREFILL_KEY = 'lamom_jobcard_prefill'
 
@@ -73,6 +74,7 @@ export default async function JobCardsPage(container) {
   } catch { prefillData = null }
 
   let jobs = []
+  let wait = null // (v1.0.3403) อะไหล่กับใบสั่งซื้อ อ่านเมื่อมีงานที่รอ
   let turnaround = null, slowIds = new Set()
   let filtered = []
   let statusFilter = 'all'
@@ -99,12 +101,20 @@ export default async function JobCardsPage(container) {
       if (container.__routerGen !== myGen) { unsubJobs(); return }
       jobs = rows.filter(j => !j.deleted).map(j => { const st = normJobStatus(j.status); return st === j.status ? j : { ...j, status: st } })
       updateStats(); applyFilter()
+      if (!wait && jobs.some(j => j.status === 'waiting_parts')) loadWait().then(() => { if (container.__routerGen === myGen) applyFilter() })
     })
   }
   startWatchJobs()
   // (v1.0.3288) รายชื่อช่องซ่อมตรงกับหน้าช่องซ่อม
   listDocs('service_bays', [], 'id', 'asc', 200).then(r => { BAYS = bayNames(r) }).catch(() => {})
   const offCompanyFilter = on('activeCompanyFilter', startWatchJobs)
+
+  async function loadWait() {
+    const [stock, orders] = await Promise.all([listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).catch(() => []), listDocs('parts_orders', [], 'createdDate', 'desc', 500).catch(() => null)])
+    wait = { stock: stock.filter(p => !p.deleted), orders }
+  }
+  const waitOf = j => wait?.orders && waitRows(jobs, wait.stock, wait.orders, todayBangkok()).find(r => r.job.id === j.id)
+  const waitHtml = j => { const r = j.status === 'waiting_parts' && waitOf(j); return !r ? '' : r.items.map(i => `<div style="font-size:0.78rem;white-space:normal;overflow-wrap:anywhere;color:var(--${{ here: 'success', coming: 'text-muted', late: 'danger', none: 'warning' }[i.st]})">${escHtml(i.name)}${i.qty > 1 ? ` ${i.qty} ชิ้น` : ''} ${waitText(i, formatDate)}</div>`).join('') + (r.ready ? '<b style="font-size:0.78rem;color:var(--success)">ซ่อมต่อได้แล้ว</b>' : '') }
 
   function updateStats() {
     // ตัวเลขสรุปด้านบนต้องสอดคล้องกับตารางด้านล่าง — ถ้ากำลังกรองเฉพาะงานตัวเองอยู่ (ownScopeActive) ต้องนับ
@@ -225,7 +235,7 @@ export default async function JobCardsPage(container) {
         </td>
         <td style="font-size:0.78rem">${JOB_TYPE[j.type] || escHtml(j.type)}</td>
         <td style="font-size:0.8rem;max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${escHtml(j.desc||'')}">${j.desc ? escHtml(j.desc) : '<span class="tbl-empty">-</span>'}</td>
-        <td><span class="badge badge-${st.badge}">${st.label}</span></td>
+        <td><span class="badge badge-${st.badge}">${st.label}</span>${waitHtml(j)}</td>
         <td style="font-size:0.8rem;color:var(--text-2)"${j.bay ? ' data-l="เบย์"' : ''}>${j.bay ? escHtml(j.bay) : '<span class="tbl-empty">-</span>'}</td>
         <td style="font-size:0.8rem;color:var(--text-muted)"${j.techName ? ' data-l="ช่าง"' : ''}>${j.techName ? escHtml(j.techName) : '<span class="tbl-empty">-</span>'}</td>
         <td style="font-size:0.75rem;color:var(--text-muted)" data-l="เปิด">${timeAgo(j.createdAt)}${slowIds.has(j.id) ? ' <span class="badge badge-warning" title="เปิดงานนานกว่างานส่วนใหญ่ของร้าน">⚠️ นานกว่าปกติ</span>' : ''}</td>
@@ -300,7 +310,7 @@ export default async function JobCardsPage(container) {
             </div>
             ${partsSum(j) > 0 ? `<div style="display:flex;justify-content:space-between;align-items:center"><span style="font-weight:600">รวมทั้งใบ</span><span style="font-size:1.1rem;font-weight:800;color:var(--success)">${formatCurrency(jobTotal(j))}</span></div>` : ''}
             ${next ? `<button class="btn btn-primary" id="j-advance">→ ${JOB_STATUS[next]?.label ?? '-'}</button>` : ''}
-            ${j.status === 'inprogress' ? '<button class="btn btn-secondary" id="j-wait">⏳ รออะไหล่</button>' : ''}
+            ${['inprogress', 'waiting_parts'].includes(j.status) ? `<button class="btn btn-secondary" id="j-wait">⏳ ${j.status === 'inprogress' ? 'รออะไหล่' : 'แก้ชิ้นที่รอ'}</button>` : ''}${waitHtml(j)}
           </div>
         </div>
       `,
@@ -329,7 +339,20 @@ export default async function JobCardsPage(container) {
     }).catch(() => {})
     drawRights(j)
     document.getElementById('j-wait')?.addEventListener('click', async () => {
-      try { await updateDocData('job_cards', j.id, { status: 'waiting_parts' }); j.status = 'waiting_parts'; showToast('⏳ รออะไหล่', 'success'); document.querySelector('.modal-overlay')?.remove(); updateStats(); applyFilter() } catch { showToast('เกิดข้อผิดพลาด', 'error') }
+      if (!wait) await loadWait()
+      const line = (x = {}) => `<div class="jw-line" style="display:flex;gap:8px;margin-bottom:8px;overflow-x:visible"><input class="input jw-name" style="flex:1;min-width:0" list="jw-list" autocomplete="off" placeholder="ชื่ออะไหล่" aria-label="ชื่ออะไหล่" value="${escHtml(x.name || '')}"><input class="input jw-qty" type="number" min="1" inputmode="numeric" aria-label="จำนวน" style="width:76px;flex:none" value="${x.qty || 1}"></div>`
+      const { el } = openModal({ title: '📦 รออะไหล่ชิ้นไหน', size: 'sm', confirmText: 'บันทึก', body: `<div id="jw-lines">${(j.waitParts?.length ? j.waitParts : [{}]).map(line).join('')}</div><button type="button" class="btn btn-sm btn-ghost" id="jw-add">+ เพิ่มอีกชิ้น</button>
+        <datalist id="jw-list">${wait.stock.map(p => `<option value="${escHtml(p.name || '')}">เหลือ ${Number(p.qty) || 0}</option>`).join('')}</datalist><div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">ระบบบอกให้ว่าสั่งหรือยัง และเมื่อไหร่ซ่อมต่อได้</div>`,
+        async onConfirm() {
+          const parts = waitList([...el.querySelectorAll('.jw-line')].map(l => ({ name: l.querySelector('.jw-name').value, qty: l.querySelector('.jw-qty').value })), wait.stock)
+          if (!parts.length) { showToast('ใส่ชื่ออะไหล่ที่รอ', 'warning'); return false }
+          const patch = { status: 'waiting_parts', waitParts: parts, waitSince: j.status === 'waiting_parts' && j.waitSince || todayBangkok() }
+          try { await updateDocData('job_cards', j.id, patch) } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
+          Object.assign(j, patch); updateStats(); applyFilter(); document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
+          const none = waitOf(j)?.items.filter(i => i.st === 'none').length
+          showToast(none ? `⏳ รออะไหล่ ยังไม่ได้สั่ง ${none} รายการ ไปสั่งที่หน้าสั่งอะไหล่` : '⏳ รออะไหล่', none ? 'warning' : 'success', 6000)
+        } })
+      el.querySelector('#jw-add').addEventListener('click', () => el.querySelector('#jw-lines').insertAdjacentHTML('beforeend', line()))
     })
     document.getElementById('j-advance')?.addEventListener('click', async () => {
       if (!next) return

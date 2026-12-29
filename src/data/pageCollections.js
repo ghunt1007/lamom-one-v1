@@ -230,6 +230,7 @@ export const PAGE_COLLECTIONS = {
   "loaner_loans",
   "maintenance_schedules",
   "parts",
+  "parts_orders",
   "repair_estimates",
   "service_bays",
   "service_reminders",
