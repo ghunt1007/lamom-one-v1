@@ -197,6 +197,7 @@ a:hover { text-decoration: underline; }
   width: 100%; outline: none;
 }
 .input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-dim); }
+.input[aria-invalid="true"], .input.input[aria-invalid="true"]:focus { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
 .input::placeholder { color: var(--text-muted); }
 .input.error { border-color: var(--danger); }
 .input.success { border-color: var(--success); }

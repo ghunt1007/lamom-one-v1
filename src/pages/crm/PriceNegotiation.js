@@ -177,15 +177,15 @@ export default async function PriceNegotiationPage(container) {
     openModal({
       title:'💬 ขอส่วนลดพิเศษ', size:'sm',
       body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ลูกค้า</label><input class="input" id="pn-cust" style="width:100%;margin-top:3px" placeholder="ชื่อลูกค้า..."></div>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">ลูกค้า *</label><input class="input" id="pn-cust" style="width:100%;margin-top:3px" placeholder="ชื่อลูกค้า..."></div>
         <div id="pn-cust-sug" class="cp-box"></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">รุ่นรถ</label>
           <select class="input" id="pn-model" style="width:100%;margin-top:3px">
             ${[...new Set(getVehicles().map(v => `${v.brand} ${v.model}${v.variant ? ' ' + v.variant : ''}`.trim()))].map(m => `<option>${escHtml(m)}</option>`).join('')}
           </select></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาป้าย (บ.)</label><input class="input" id="pn-list" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาที่เสนอ (บ.)</label><input class="input" id="pn-offer" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
+          <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาป้าย (บ.) *</label><input class="input" id="pn-list" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
+          <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาที่เสนอ (บ.) *</label><input class="input" id="pn-offer" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
         </div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">เหตุผล (ผู้จัดการเห็นตอนอนุมัติ)</label><input class="input" id="pn-why" maxlength="200" style="width:100%;margin-top:3px" placeholder="เช่น ลูกค้าเทียบราคาอีกร้าน" value="${escHtml(pre?.reason || '')}"></div>
       </div>`,

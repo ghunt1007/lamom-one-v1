@@ -126,8 +126,8 @@ export default async function UtmTrackerPage(container) {
     openModal({
       title:'🔗 สร้างลิงก์วัดผล', size:'sm',
       body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อลิงก์</label><input class="input" id="utm-name" style="width:100%;margin-top:3px" placeholder="เช่น โพสต์โปรสิ้นปีในเฟซ"></div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">พาไปหน้าไหน</label><input class="input" id="utm-url" style="width:100%;margin-top:3px" placeholder="https://..." value="${esc(leadFormUrl())}"><div style="font-size:0.66rem;color:var(--text-muted);margin-top:3px">ค่าเริ่มต้น = ฟอร์มฝากชื่อ-เบอร์ของเรา (นับลีดให้อัตโนมัติ)</div></div>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อลิงก์ *</label><input class="input" id="utm-name" style="width:100%;margin-top:3px" placeholder="เช่น โพสต์โปรสิ้นปีในเฟซ"></div>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">พาไปหน้าไหน *</label><input class="input" id="utm-url" style="width:100%;margin-top:3px" placeholder="https://..." value="${esc(leadFormUrl())}"><div style="font-size:0.66rem;color:var(--text-muted);margin-top:3px">ค่าเริ่มต้น = ฟอร์มฝากชื่อ-เบอร์ของเรา (นับลีดให้อัตโนมัติ)</div></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <div><label style="font-size:0.72rem;color:var(--text-muted)">ลงที่ไหน</label>
             <select class="input" id="utm-src" style="width:100%;margin-top:3px">
@@ -138,7 +138,7 @@ export default async function UtmTrackerPage(container) {
               <option>paid</option><option>cpc</option><option>social</option><option>video</option><option>email</option><option>organic</option>
             </select></div>
         </div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">รหัสแคมเปญ (ภาษาอังกฤษ)</label><input class="input" id="utm-camp" style="width:100%;margin-top:3px" placeholder="year_end_sale"></div>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">รหัสแคมเปญ (ภาษาอังกฤษ) *</label><input class="input" id="utm-camp" style="width:100%;margin-top:3px" placeholder="year_end_sale"></div>
       </div>`,
       confirmText:'🔗 สร้างลิงก์',
       async onConfirm() {

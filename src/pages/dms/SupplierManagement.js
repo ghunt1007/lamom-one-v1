@@ -18,6 +18,7 @@ import { BANKS } from '../../utils/refundPay.js'
 import { accBad, accLog } from '../../utils/vendorPay.js'
 import { myName } from '../../utils/myName.js'
 import { VENDOR_CATS, vendorRows, allOrders, partsAsOrders, vendorKey } from '../../utils/vendorBook.js'
+import { readStatement, checkStatement } from '../../utils/vendorStatement.js'
 
 const ST = { active: ['ใช้งาน', 'success'], inactive: ['หยุดใช้', 'secondary'], blacklist: ['ไม่ซื้ออีก', 'danger'] }
 const PO_ST = { draft: 'ร่าง', pending: 'รออนุมัติ', approved: 'อนุมัติแล้ว', ordered: 'สั่งแล้ว', received: 'รับแล้ว', cancelled: 'ยกเลิก' }
@@ -34,6 +35,44 @@ export default async function SupplierPage(container) {
       listLive('purchase_orders', f, 'requestDate', 'desc', 1000).catch(() => []), listLive('supplier_pos', [], 'date', 'desc', 500).catch(() => []), listLive('parts_orders', [], 'createdDate', 'desc', 2000).catch(() => [])])
     rows = vendorRows({ suppliers, vendors, orders: [...allOrders(pos, old), ...partsAsOrders(parts)].sort((a, b) => String(b.requestDate || '').localeCompare(String(a.requestDate || ''))), year })
     if (container.__routerGen === myGen) render()
+  }
+
+  // (v1.0.3383) ก่อนจ่ายตามใบวางบิล: เทียบกับบิลที่ลงไว้ให้เห็นว่าอะไรจ่ายได้ อะไรต้องถามผู้ขาย
+  function statement(v) {
+    const { el, close } = openModal({ title: `🧾 เทียบใบวางบิล ${escHtml(v.name)}`, width: 'min(560px,96vw)', body: `
+      <p style="font-size:0.84rem;color:var(--text-secondary);margin:0 0 10px">วางรายการจากใบวางบิล บรรทัดละบิล มีเลขบิลกับยอดเงิน หรือถ่ายรูปให้ AI อ่านแล้วตรวจอีกที</p>
+      <label class="btn btn-secondary" style="cursor:pointer;margin-bottom:10px"><span id="vs-pt">📷 ถ่ายหรือเลือกรูป</span><input type="file" id="vs-p" accept="image/*" hidden></label>
+      <textarea class="input" id="vs-t" rows="6" placeholder="IV-6901 1,070.00&#10;IV-6902 2,500.00" aria-label="รายการในใบวางบิล"></textarea>
+      <div id="vs-r" style="margin-top:12px"></div>`, footer: '<button class="btn btn-secondary" id="vs-x">ปิด</button><button class="btn btn-primary" id="vs-ok">เทียบ</button>' })
+    const $ = s => el.querySelector(s), list = (title, tone, l, line) => l.length ? `<div class="card" style="padding:10px 12px;margin-bottom:8px;--tone:var(--${tone})"><b style="font-size:0.86rem;color:var(--${tone})">${title} ${l.length} ใบ</b>${l.map(r => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:0.82rem;margin-top:4px"><span style="min-width:0;overflow-wrap:anywhere">${line(r)}</span><span style="white-space:nowrap">${formatCurrency(r.amt ?? r.billAmount)}</span></div>`).join('')}</div>` : ''
+    const run = () => {
+      const { rows: l, bad } = readStatement($('#vs-t').value)
+      if (!l.length) return showToast('ยังไม่พบเลขบิลกับยอดเงินในรายการ', 'warning')
+      const s = checkStatement(l, v.orders)
+      $('#vs-r').innerHTML = `<div style="font-weight:700;margin-bottom:8px">จ่ายได้เลย ${formatCurrency(s.pay)} จากที่เรียกเก็บ ${formatCurrency(l.reduce((a, r) => a + r.amt, 0))}</div>`
+        + list('จ่ายไปแล้ว อย่าจ่ายซ้ำ', 'danger', s.paid, r => `${escHtml(r.no)} จ่ายเมื่อ ${formatDate(r.po.paidDate)}`)
+        + list('ซ้ำกันในใบวางบิล', 'danger', s.twice, r => escHtml(r.no))
+        + list('ยอดไม่ตรงกับที่ลงไว้', 'warning', s.diff, r => `${escHtml(r.no)} ในระบบ ${formatCurrency(r.po.billAmount)}`)
+        + list('ยังไม่มีในระบบ', 'warning', s.unknown, r => `${escHtml(r.no)}${r.guess ? ` ยอดเท่ากับใบสั่ง "${escHtml(r.guess.title || '')}" ที่ยังไม่ลงบิล` : ''}`)
+        + list('ตรงกัน จ่ายได้', 'success', s.ok, r => escHtml(r.no))
+        + list('เราค้างจ่ายแต่ไม่อยู่ในใบนี้', 'info', s.ours, r => escHtml(r.billNo || r.title || ''))
+        + (bad.length ? `<div style="font-size:0.8rem;color:var(--text-muted)">อ่านไม่ออก ${bad.length} บรรทัด: ${escHtml(bad.slice(0, 3).join(' / '))}</div>` : '')
+    }
+    $('#vs-x').addEventListener('click', close); $('#vs-ok').addEventListener('click', run)
+    $('#vs-p').addEventListener('change', async e => {
+      const f = e.target.files?.[0]; if (!f) return
+      $('#vs-pt').textContent = '⏳ AI กำลังอ่าน...'
+      const ai = await import('../../utils/ai.js')
+      try {
+        const [{ imageToJpegBase64 }, { tablePrompt, parseTables }] = await Promise.all([import('../../utils/idCardScan.js'), import('../../utils/docTable.js')])
+        const { sheets } = parseTables(await ai.readDocumentAi({ file: { data: await imageToJpegBase64(f), mimeType: 'image/jpeg' }, prompt: tablePrompt() }))
+        const text = sheets.flatMap(s => s.data.map(r => Object.values(r).join(' '))).join('\n')
+        if (!el.isConnected) return
+        if (!text) showToast('ไม่พบรายการบิลในรูป ลองถ่ายใหม่ให้เห็นทั้งใบ', 'warning')
+        else { $('#vs-t').value = text; run() }
+      } catch (err) { showToast(ai.aiErrorText(err), 'error') }
+      if (el.isConnected) { $('#vs-pt').textContent = '📷 ถ่ายหรือเลือกรูป'; e.target.value = '' }
+    })
   }
 
   function render() {
@@ -57,7 +96,7 @@ export default async function SupplierPage(container) {
             <div style="display:flex;gap:10px;align-items:flex-start"><b style="flex:1;min-width:0;overflow-wrap:anywhere">${escHtml(v.name)}</b>${v.status !== 'active' ? `<span class="badge badge-${(ST[v.status] || ST.inactive)[1]}" style="flex:none">${(ST[v.status] || [v.status])[0]}</span>` : ''}</div>
             <div style="font-size:0.8rem;color:var(--text-muted);margin:4px 0;overflow-wrap:anywhere">${[escHtml(catOf(v)), escHtml(v.contact), v.phone && callLink(v.phone), v.terms && `เครดิต ${escHtml(v.terms)}`].filter(Boolean).join(' · ')}</div>
             <div style="font-size:0.82rem">${v.orders.length ? `ปีนี้ซื้อ <b>${formatCurrency(v.yearTotal)}</b>${v.open ? ` · ค้าง ${v.open} ใบ` : ''}${v.last ? ` · ล่าสุด ${formatDate(v.last)}` : ''}` : '<span style="color:var(--text-muted)">ยังไม่เคยสั่งซื้อ</span>'}</div>
-            <div style="display:flex;gap:6px;margin-top:10px">${v.status === 'blacklist' ? '' : `<button class="btn btn-sm btn-primary" data-po="${escHtml(v.key)}">📄 สั่งซื้อ</button>`}<button class="btn btn-sm btn-secondary" data-open="${escHtml(v.key)}">ดูและแก้ไข</button></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">${v.status === 'blacklist' ? '' : `<button class="btn btn-sm btn-primary" data-po="${escHtml(v.key)}">📄 สั่งซื้อ</button>`}<button class="btn btn-sm btn-secondary" data-open="${escHtml(v.key)}">ดูและแก้ไข</button>${v.orders.length ? `<button class="btn btn-sm btn-secondary" data-stm="${escHtml(v.key)}">🧾 เทียบใบวางบิล</button>` : ''}</div>
           </div>`).join('') || `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">🤝</div><div class="empty-title">${rows.length ? 'ไม่พบผู้ขายที่ค้นหา' : 'ยังไม่มีผู้ขาย'}</div></div>`}
         </div>
       </div>`)
@@ -67,6 +106,7 @@ export default async function SupplierPage(container) {
     container.querySelector('#vd-add').addEventListener('click', () => form())
     container.querySelector('#vd-xls').addEventListener('click', () => exportToExcel(list.map(v => ({ ชื่อ: v.name, หมวด: catOf(v), ผู้ติดต่อ: v.contact, โทร: v.phone, เครดิต: v.terms, ยอดซื้อปีนี้: v.yearTotal, ยอดซื้อรวม: v.total, สั่งล่าสุด: formatDate(v.last) })), 'suppliers'))
     container.querySelectorAll('[data-po]').forEach(b => b.addEventListener('click', () => navigate('/finance/po?supplier=' + encodeURIComponent(find(b.dataset.po).name))))
+    container.querySelectorAll('[data-stm]').forEach(b => b.addEventListener('click', () => statement(find(b.dataset.stm))))
     container.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => form(find(b.dataset.open))))
   }
 
