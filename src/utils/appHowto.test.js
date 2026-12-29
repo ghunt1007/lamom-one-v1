@@ -7,7 +7,7 @@ import { howtoAsk, howtoText } from './saleHowto.js'
 const root = path.resolve(__dirname, '../..'), router = fs.readFileSync(path.join(root, 'src/core/router.js'), 'utf8')
 describe('ถามวิธีทำงานในแอป', () => {
   it('จับคำถามที่พนักงานถามจริง', () => {
-    const t = { ออกใบแจ้งหนี้ยังไง: 'invoice', เปิดจอโชว์รูมยังไง: 'tv', ทำใบลดหนี้ยังไง: 'credit', รับรถเข้าสต็อกยังไง: 'receive', เปิดใบงานซ่อมยังไง: 'job', จ่ายเงินเดือนยังไง: 'payroll', เพิ่มแคมเปญยังไง: 'promo', 'ส่งออก excel ยังไง': 'excel', เชื่อมไลน์ยังไง: 'line', วิธีเปิดใบจอง: 'booking', 'บันทึก OT ยังไง': 'ot', เพิ่มลูกค้าตรงไหน: 'custadd' }
+    const t = { ออกใบแจ้งหนี้ยังไง: 'invoice', ส่งเอกสารให้สำนักงานบัญชียังไง: 'acctpack', ปิดบัญชีเดือนยังไง: 'close', เปิดจอโชว์รูมยังไง: 'tv', ทำใบลดหนี้ยังไง: 'credit', รับรถเข้าสต็อกยังไง: 'receive', เปิดใบงานซ่อมยังไง: 'job', จ่ายเงินเดือนยังไง: 'payroll', เพิ่มแคมเปญยังไง: 'promo', 'ส่งออก excel ยังไง': 'excel', เชื่อมไลน์ยังไง: 'line', วิธีเปิดใบจอง: 'booking', 'บันทึก OT ยังไง': 'ot', เพิ่มลูกค้าตรงไหน: 'custadd' }
     for (const [q, k] of Object.entries(t)) expect(howtoAsk(q), q).toBe('app:' + k)
   })
   it('ไม่แย่งคำถามอื่น', () => {

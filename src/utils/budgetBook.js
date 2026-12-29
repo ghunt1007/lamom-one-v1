@@ -51,6 +51,17 @@ export function budgetView(rows, act, m1, m2, upto = m2) {
   return { cats, cars, gap, blind, set: list.some(r => r.budget > 0), budgetNet: rev.budget - cogs.budget - opex.budget, net: blind ? null : rev.actual - cogs.actual - opex.actual, service: sum(act.labor) + sum(act.parts) }
 }
 
+/** (v1.0.3333) ถ้าอนุมัติรายจ่ายนี้ งบของหมวดเดือนนั้นจะเกินไหม · item = จาก spendItems · raw = loadMoney
+ *  → { label, budget, spent, over } หรือ null (ไม่เกิน หรือหมวดนี้ยังไม่ตั้งงบ) */
+export function budgetOver(doc, raw = {}, item = {}) {
+  const day = String(item.date || ''), m = +day.slice(5, 7)
+  if (!doc || !m || !(num(item.amt) > 0)) return null
+  const key = ['rent', 'utility', 'marketing'].includes(item.cat) ? item.cat : 'opexOther', row = budgetRows(doc).find(r => r.key === key), budget = row?.budgets[m - 1] || 0
+  if (!(budget > 0)) return null
+  const spent = budgetActuals(raw, day.slice(0, 4))[key][m - 1], over = spent + num(item.amt) - budget
+  return over > 0 ? { label: row.label, budget, spent, over } : null
+}
+
 const baht = v => `฿${Math.round(num(v)).toLocaleString('en-US')}`
 /** LAMI: งบเหลือเท่าไหร่ */
 export function budgetText(v, year) {

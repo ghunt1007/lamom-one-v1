@@ -143,8 +143,8 @@ function renderAlerts(customers, sales, salesAlerts = []) {
   alerts.push(...salesAlerts)
   el.innerHTML = alerts.length
     ? alerts.map(a => `
-      <div data-nav="${a.nav}" style="display:flex;align-items:center;gap:8px;padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">
-        <span style="min-width:0">${a.icon} ${a.msg}</span><span aria-hidden="true" style="margin-left:auto;flex:none;color:var(--text-muted);font-size:1rem">›</span>
+      <div data-nav="${a.nav}" style="display:flex;overflow-x:hidden;align-items:center;gap:8px;padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">
+        <span style="min-width:0;flex:1">${a.icon} ${a.msg}</span><span aria-hidden="true" style="margin-left:auto;flex:none;color:var(--text-muted);font-size:1rem">›</span>
       </div>`).join('')
     : `<div style="padding:9px 13px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`
 }

@@ -25,3 +25,12 @@ describe('งบประมาณเทียบของจริง', () => {
     expect(budgetDoc(rows).revenue[0].budgets[0]).toBe(0); expect(budgetText(budgetView(rows, budgetActuals({}, 2026), 1, 12), 2026)).toContain('ยังไม่ได้ตั้งงบ')
   })
 })
+
+it('budgetOver เตือนเฉพาะเมื่อรวมใบนี้แล้วเกินงบเดือนนั้น', async () => {
+  const { budgetOver } = await import('./budgetBook.js')
+  const doc = { opex: [{ name: 'ค่าการตลาดโฆษณา', budgets: Array(12).fill(1000) }] }, raw = { claims: [{ status: 'approved', date: '2026-12-02', cat: 'marketing', amount: 800 }] }
+  expect(budgetOver(doc, raw, { date: '2026-12-10', cat: 'marketing', amt: 500 })).toMatchObject({ spent: 800, over: 300 })
+  expect(budgetOver(doc, raw, { date: '2026-12-10', cat: 'marketing', amt: 200 })).toBeNull()
+  expect(budgetOver(doc, raw, { date: '2026-12-10', cat: 'fuel', amt: 9999 })).toBeNull()
+  expect(budgetOver(null, raw, { date: '2026-12-10', cat: 'marketing', amt: 5000 })).toBeNull()
+})

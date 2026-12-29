@@ -334,8 +334,15 @@ export default async function CommandCenterPage(container) {
       onClose: () => { if (changed) load().then(render) },
     })
     // (v1.0.3332) ใบเบิกที่ยอดซ้ำกับที่จ่ายไปแล้ว ขึ้นเตือนก่อนกดอนุมัติ
-    if (items.some(x => ['expense_claims', 'petty_cash', 'expense_approvals'].includes(x.col))) Promise.all([import('../../utils/moneyLoad.js'), import('../../utils/moneyReview.js')])
-      .then(async ([{ loadMoney }, { pendingDoubles }]) => { const w = pendingDoubles(await loadMoney(['claims', 'petty', 'approvals', 'manual'])); el.querySelectorAll('.cc-ap-dup').forEach(n => { if (w[n.dataset.k]) { n.textContent = '⚠️ ' + w[n.dataset.k]; n.style.cssText = 'font-size:0.75rem;color:var(--warning);overflow-wrap:anywhere' } }) }).catch(() => {})
+    if (items.some(x => ['expense_claims', 'petty_cash', 'expense_approvals'].includes(x.col))) Promise.all([import('../../utils/moneyLoad.js'), import('../../utils/moneyReview.js'), import('../../utils/moneyGuard.js')])
+      .then(async ([{ loadMoney }, { pendingDoubles, spendItems }, { budgetGuard }]) => {
+        const raw = await loadMoney(['claims', 'petty', 'approvals', 'manual']), w = pendingDoubles(raw), all = spendItems(raw), years = {}
+        for (const n of el.querySelectorAll('.cc-ap-dup')) {
+          const it = all.find(x => `${x.col}/${x.id}` === n.dataset.k), y = it?.date.slice(0, 4), o = it ? (await (years[y] ||= budgetGuard(y).catch(() => () => null)))(it) : null
+          const t = [w[n.dataset.k], o && `จะเกินงบ${o.label}ของเดือน ${Math.round(o.over).toLocaleString('en-US')} บาท`].filter(Boolean)
+          if (t.length) { n.textContent = '⚠️ ' + t.join(' · '); n.style.cssText = 'font-size:0.75rem;color:var(--warning);overflow-wrap:anywhere' }
+        }
+      }).catch(() => {})
     const decide = async (btn, ok) => {
       const x = items[+btn.dataset.i]; if (!x) return
       btn.disabled = true

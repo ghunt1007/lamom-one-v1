@@ -63,9 +63,9 @@ export default async function MonthlyClosePage(container) {
   // (v1.0.3332) 📦 ไฟล์เดียวให้สำนักงานบัญชี บอกก่อนว่าอะไรยังขาด
   async function openPack() {
     const f = companyScopeFilters(), miss = [...raw.missing], get = (c, by, name) => listLive(c, f, by, 'desc', 2000).catch(() => { miss.push(name); return [] })
-    const [{ accountantPack }, { exportMultiSheet }, pos, certs, bank] = await Promise.all([import('../../utils/accountantPack.js'), import('../../utils/importExport.js'), get('purchase_orders', 'requestDate', 'ใบสั่งซื้อ'), get('withholding_tax_certs', 'paymentDate', 'หัก ณ ที่จ่าย'), get('bank_transactions', 'date', 'รายการธนาคาร')])
+    const [{ accountantPack }, { exportMultiSheet }, pos, certs, bank, assets] = await Promise.all([import('../../utils/accountantPack.js'), import('../../utils/importExport.js'), get('purchase_orders', 'requestDate', 'ใบสั่งซื้อ'), get('withholding_tax_certs', 'paymentDate', 'หัก ณ ที่จ่าย'), get('bank_transactions', 'date', 'รายการธนาคาร'), get('assets', 'purchaseDate', 'สินทรัพย์')])
     if (container.__routerGen !== myGen) return
-    const { sheets, todo } = accountantPack(raw, { ym: month, today: todayBangkok(), pos, certs, bank, items, missing: miss, labels: CASH_LABEL })
+    const { sheets, todo } = accountantPack(raw, { ym: month, today: todayBangkok(), pos, certs, bank, items, missing: miss, labels: CASH_LABEL, assets })
     openModal({
       title: `📦 ชุดส่งสำนักงานบัญชี ${monFull(month)}`, size: 'sm', confirmText: '📥 ดาวน์โหลด Excel',
       body: `<div style="font-size:0.85rem">ไฟล์เดียว ${sheets.length} แผ่น<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px">${sheets.map(s => `<span class="badge badge-secondary">${escHtml(s.name)}</span>`).join('')}</div>${todo.length ? `<b>⚠️ ยังขาดหรือควรตรวจ</b>${todo.map(t => `<div style="padding:7px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere">${escHtml(t)}</div>`).join('')}<div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px">ดาวน์โหลดได้เลย รายการนี้อยู่ในแผ่นแรกให้ผู้ทำบัญชีเห็นด้วย</div>` : '✅ ไม่พบเรื่องที่ขาด'}</div>`,

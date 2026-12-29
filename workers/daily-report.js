@@ -1795,7 +1795,7 @@ async function handleLineWebhook(request, env, cors) {
       if (me?.name || (owner && owner === userId)) {
         try {
           const [ap, jobs] = await Promise.all([
-            cmd.parts ? Promise.resolve([]) : runQuery(env, accessToken, 'service_appointments', null, null, 3000, ['date', 'time', 'status', 'custName', 'model', 'plate', 'type', 'deleted']),
+            cmd.parts ? Promise.resolve([]) : runQuery(env, accessToken, 'service_appointments', null, null, 3000, ['date', 'time', 'status', 'custName', 'model', 'plate', 'type', 'tech', 'deleted']),
             runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'custName', 'plate', 'model', 'createdAt', 'techName', 'deleted']),
           ])
           reply = clipLine(serviceAnswer(ap, jobs, { today: todayBangkok(), day: cmd.day, parts: !!cmd.parts }).text)
