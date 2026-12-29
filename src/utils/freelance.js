@@ -118,3 +118,14 @@ export function payError(amount, owed) {
   if (n > owed) return `ยอดค้างจ่ายมีแค่ ${owed.toLocaleString('th-TH')} บาท`
   return ''
 }
+
+/**
+ * (v1.0.3414) เงินที่จ่ายฟรีแลนซ์ (payHistory) → แถวรูปเดียวกับค่าแนะนำพาร์ทเนอร์ที่จ่ายแล้ว (partner_commissions)
+ * ให้ขึ้นเป็นค่าใช้จ่าย "ค่าแนะนำ" ในกำไรขาดทุน สมุดเงิน และจุดคุ้มทุน โดยไม่ต้องแก้สูตรเดิม (dealValue × rate% = ยอดจ่าย)
+ */
+export function referrerPayRows(referrers = []) {
+  return (referrers || []).filter(r => r && !r.deleted).flatMap(r => payHistoryOf(r).map((p, i) => ({
+    id: `ref-${r.id || r.code}-${i}`, status: 'paid', paidAt: p.at, date: String(p.at || '').slice(0, 10), dealValue: Math.round(Number(p.amount) || 0), rate: 100,
+    partner: `${r.kind === FREELANCE ? 'ฟรีแลนซ์' : 'ผู้แนะนำ'} ${String(r.name || r.code || '').trim()}`.trim(), fromReferrer: true,
+  })))
+}

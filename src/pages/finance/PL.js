@@ -1,3 +1,4 @@
+import { loadPartnerPays } from '../../utils/partnerPays.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { assetCosts, assetGains } from '../../utils/bookValue.js'
 import { listDocs, seedDemoData, getSalesData, listLive } from '../../core/db.js'
@@ -319,7 +320,7 @@ export default async function PLPage(container) {
     const [claims, petty, partners, bills, approvals, manual, consign, used, policies, shop, assets] = await (opexP ||= Promise.all([
       listLive('expense_claims', companyScopeFilters(), 'date', 'desc', 2000),
       listDocs('petty_cash', companyScopeFilters(), 'time', 'desc', 2000),
-      listLive('partner_commissions', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []),
+      loadPartnerPays(companyScopeFilters()).catch(() => []),
       listLive('energy_readings', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
       listLive('expense_approvals', companyScopeFilters(), 'submitDate', 'desc', 1000).catch(() => []),
       listLive('cash_flow', companyScopeFilters(), 'date', 'desc', 2000).catch(() => []),

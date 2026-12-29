@@ -2,6 +2,7 @@
 import { getSalesData, listLive, listDocs } from '../core/db.js'
 import { listInsurance } from './insuranceLoad.js'
 import { companyScopeFilters } from '../core/companyScope.js'
+import { loadPartnerPays } from './partnerPays.js'
 
 const SETS = {
   sales: ['ใบจอง', () => getSalesData()],
@@ -16,7 +17,7 @@ const SETS = {
   shop: ['ขายของแต่ง', f => listLive('accessory_sales', f, 'createdAt', 'desc', 3000)],
   claims: ['ใบเบิก', f => listLive('expense_claims', f, 'date', 'desc', 2000)],
   petty: ['เงินสดย่อย', f => listLive('petty_cash', f, 'time', 'desc', 2000)],
-  partners: ['ค่าแนะนำพาร์ทเนอร์', f => listLive('partner_commissions', f, 'date', 'desc', 1000)],
+  partners: ['ค่าแนะนำพาร์ทเนอร์', f => loadPartnerPays(f)], // (v1.0.3414) + เงินที่จ่ายฟรีแลนซ์
   approvals: ['อนุมัติค่าใช้จ่าย', f => listLive('expense_approvals', f, 'submitDate', 'desc', 1000)],
   bills: ['ค่าน้ำค่าไฟ', f => listLive('energy_readings', f, 'createdAt', 'desc', 500)],
   consign: ['รถฝากขาย', f => listLive('consignments', f, 'start', 'desc', 1000)],
