@@ -183,7 +183,7 @@ export default async function LeavePage(container) {
               const st = LEAVE_STATUS[l.status]
               return `<tr>
                 <td style="font-weight:600">${escHtml(l.staff)}${l.via === 'line' ? ' <span title="ยื่นทาง LINE" style="font-size:0.66rem;font-weight:600;color:#06c755">📱LINE</span>' : ''}</td>
-                <td><span class="badge badge-${tp?.badge}">${tp?.label ?? '-'}</span>${l.status === 'pending' && canApprove(l.staff) ? pendingBal(l) + pendingOverlap(l) : ''}${workBtn(l)}</td>
+                <td><span class="badge badge-${tp?.badge}">${tp?.label ?? '-'}</span>${l.status === 'pending' && canApprove(l.staff) ? pendingBal(l) + pendingOverlap(l) : ''}${workBtn(l)}${certBtn(l)}</td>
                 <td style="font-size:0.82rem" data-l="📅">${l.from ? formatDate(l.from) : '-'}${l.to && l.from !== l.to ? ` → ${formatDate(l.to)}` : ''}</td>
                 <td class="text-center" style="font-weight:700">${Number(l.days) > 0 ? daysLabel(l) : (l.from && l.to ? calcDays(l.from, l.to) + ' วัน' : '-')}</td>
                 <td style="font-size:0.82rem;color:var(--text-muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${l.reason ? escHtml(l.reason) : '<span class="tbl-empty">-</span>'}</td>
@@ -203,6 +203,10 @@ export default async function LeavePage(container) {
       </div>
     `
   }
+
+  // (v1.0.3369) ลาป่วย 3 วันทำงานขึ้นไป ร้านขอใบรับรองแพทย์ได้ (ม.32 พ.ร.บ. คุ้มครองแรงงาน) · จดแค่ว่าได้รับแล้ว ไม่เก็บรูปในใบลาเพราะทั้งร้านเปิดอ่านได้
+  const certBtn = l => l.type === 'sick' && Number(l.days) >= 3 && ['pending', 'approved'].includes(l.status) && canApprove(l.staff)
+    ? l.certOk ? '<div style="font-size:0.7rem;margin-top:4px;color:var(--success)">🏥 ได้ใบรับรองแพทย์แล้ว</div>' : `<div style="margin-top:6px"><button class="btn btn-xs btn-secondary lv-cert" data-id="${l.id}">🏥 ได้ใบรับรองแพทย์แล้ว</button></div>` : ''
 
   // (v1.0.3368) ใบที่กดรวดเดียวได้: วันลายังพอ ไม่ชนกับคนฝ่ายเดียวกัน และไม่มีนัดค้างช่วงลา · ที่เหลือต้องดูทีละใบ
   const clear = () => mine.filter(l => l.status === 'pending' && !isOwnRequest(l.staff) && canApprove(l.staff) && !pendingOverlap(l) && !/อนุมัติแล้วเกิน/.test(pendingBal(l)) && !/มีนัดช่วงลา/.test(workBtn(l)))
@@ -366,6 +370,11 @@ export default async function LeavePage(container) {
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       })
     })
+    document.querySelectorAll('.lv-cert').forEach(b => b.addEventListener('click', async () => {
+      const l = leaves.find(x => x.id === b.dataset.id); if (!l) return
+      try { await updateDocData('leave_requests', l.id, { certOk: true, certBy: myName(), certAt: todayBangkok() }) } catch { return showToast('บันทึกไม่สำเร็จ', 'error') }
+      l.certOk = true; showToast('จดแล้วว่าได้ใบรับรองแพทย์', 'success'); renderPage()
+    }))
     document.getElementById('lv-clear')?.addEventListener('click', async () => {
       const list = clear()
       if (!await confirmDialog({ title: `อนุมัติการลา ${list.length} ใบ`, message: list.map(l => `${escHtml(l.staff)} · ${LEAVE_TYPES[l.type]?.label || 'ลา'} ${formatDate(l.from)}${l.to && l.to !== l.from ? ` ถึง ${formatDate(l.to)}` : ''}`).join('<br>'), confirmText: 'อนุมัติทั้งหมด' })) return

@@ -27,13 +27,13 @@ function todayStr() {
 
 // รายเป้าต่อเดือนที่โหลดจาก Firestore 'sales_budgets' ครั้งเดียวตอนเปิดหน้า (เดิมอ่านจาก localStorage
 // key ผูกปีตายตัว 'lamom_sales_budget_2025' เดียวกับหน้า Sales Budget/Target vs Actual — คนละเครื่องเห็นเป้าคนละชุด)
-let _monthlyTargets = null
+let _monthlyTargets = {} // { ปี: { targets, units } } ดูย้อนข้ามปีต้องใช้เป้าของปีนั้น
 
 function getMonthTarget(month) {
-  if (!_monthlyTargets) return DEFAULT_TARGET
   const idx = parseInt(month.slice(5, 7)) - 1
-  return _monthlyTargets[idx] || DEFAULT_TARGET
+  return _monthlyTargets[month.slice(0, 4)]?.targets?.[idx] || DEFAULT_TARGET
 }
+const unitTargetOf = month => _monthlyTargets[month.slice(0, 4)]?.units?.[parseInt(month.slice(5, 7)) - 1] || 0
 
 function buildWeek(sales, endDate) {
   return Array.from({ length: 7 }, (_, i) => {
@@ -67,6 +67,8 @@ function buildAlerts(dayUnits, monthRevenue, monthTarget) {
   return alerts
 }
 
+const GONE = ['cancelled', 'no_show', 'noshow']
+
 export default async function DailyReportPage(container) {
   const myGen = container.__routerGen
   let viewDate = todayStr()
@@ -74,7 +76,7 @@ export default async function DailyReportPage(container) {
   let dataSource = 'demo'
   // (v1.0.xxx) เดิม Walk-In/Test Drive/นัดหมาย และตาราง "งานบริการวันนี้" (DEMO_SERVICE) เป็นตัวเลข/ข้อมูล
   // hardcode ตายตัวแม้หน้านี้จะขึ้น badge "● Live" — คอลเลกชันจริงมีอยู่แล้ว (job_cards ใช้ที่ JobCards.js,
-  // walk_ins ใช้ที่ WalkIn.js, test_drive_records ใช้ที่ TestDrive.js, appointments ใช้ที่ ShowroomAppointment.js)
+  // walk_ins ใช้ที่ WalkIn.js, test_drives ใช้ที่ TestDrive.js (test_drive_records เลิกเขียนตั้งแต่ v1.0.523), appointments ใช้ที่ ShowroomAppointment.js)
   // จึงดึงมาใช้จริงทั้งหมดแทน ไม่มี fallback ข้อมูลปลอมอีกต่อไปสำหรับส่วนนี้
   let allJobs = []
   let allWalkIns = []
@@ -86,15 +88,15 @@ export default async function DailyReportPage(container) {
   try {
     const [sales, budgetDocs, jobs, walkins, testdrives, appts] = await Promise.all([
       getSoldData().catch(() => []),
-      loadSalesBudget(new Date().getFullYear()),
+      Promise.all([0, 1].map(k => Number(todayStr().slice(0, 4)) - k).map(async y => [y, await loadSalesBudget(y)])),
       listDocs('job_cards', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
-      listLive('walk_ins', [], 'visitTime', 'desc', 500).catch(() => []),
-      listDocs('test_drive_records', [], 'date', 'desc', 500).catch(() => []),
-      listDocs('appointments', companyScopeFilters(), 'date', 'desc', 500).catch(() => []),
+      listLive('walk_ins', [], 'visitTime', 'desc', 3000).catch(() => []),
+      listLive('test_drives', companyScopeFilters(), 'date', 'desc', 3000).catch(() => []),
+      listLive('appointments', companyScopeFilters(), 'date', 'desc', 3000).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
     allSales = sales; dataSource = 'live' // ไม่มียอดก็แสดง 0 (เดิมโชว์ตัวเลข/ชื่อเซลส์ตัวอย่าง)
-    _monthlyTargets = budgetDocs.targets
+    _monthlyTargets = Object.fromEntries(budgetDocs)
     // softDelete() ไม่ลบเอกสารจริง แค่ตั้ง deleted:true — กรองออกกันงานซ่อมที่ลบไปแล้วปนในรายงาน
     allJobs = jobs.filter(x => !x.deleted)
     allWalkIns = walkins
@@ -117,8 +119,8 @@ export default async function DailyReportPage(container) {
 
     const monthSales = allSales.filter(s => (s.date || '').slice(0, 7) === month)
     const monthRevenue = monthSales.reduce((a, s) => a + (s.salePrice || 0), 0)
-    const monthPct = monthTarget ? Math.min(100, Math.round(monthRevenue / monthTarget * 100)) : 0
-    const monthUnits = monthSales.length
+    const monthUnits = monthSales.length, unitTarget = unitTargetOf(month)
+    const monthPct = monthTarget ? Math.min(100, Math.round(monthRevenue / monthTarget * 100)) : unitTarget ? Math.min(100, Math.round(monthUnits / unitTarget * 100)) : 0
 
     const topPerformers = buildTop(allSales, viewDate)
 
@@ -129,9 +131,9 @@ export default async function DailyReportPage(container) {
     const maxRev = Math.max(...weekData.map(d => d.revenue), 1)
 
     const dayJobs = allJobs.filter(j => toDateStr(j.createdAt) === viewDate)
-    const dayWalkIns = allWalkIns.filter(w => (w.visitTime || '').slice(0, 10) === viewDate)
-    const dayTestDrives = allTestDrives.filter(t => (t.date || '').slice(0, 10) === viewDate)
-    const dayAppointments = allAppointments.filter(a => (a.date || '').slice(0, 10) === viewDate)
+    const dayWalkIns = allWalkIns.filter(w => toDateStr(w.visitTime) === viewDate)
+    const dayTestDrives = allTestDrives.filter(t => (t.date || '').slice(0, 10) === viewDate && !GONE.includes(t.status)), drove = dayTestDrives.filter(t => ['done', 'completed'].includes(t.status)).length
+    const dayAppointments = allAppointments.filter(a => (a.date || '').slice(0, 10) === viewDate && !GONE.includes(a.status))
 
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
@@ -159,14 +161,14 @@ export default async function DailyReportPage(container) {
         <div class="card" style="padding:12px 16px;margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
             <div style="font-size:0.78rem;font-weight:700;color:var(--text-muted)">📅 ยอดสะสมเดือน ${monFull(month)} (${monthUnits} คัน)</div>
-            <div style="font-size:0.8rem;font-weight:800;color:var(--${!monthTarget ? 'text-muted' : monthPct >= 80 ? 'success' : monthPct >= 50 ? 'warning' : 'danger'})">${monthTarget ? monthPct + '%' : '—'}</div>
+            <div style="font-size:0.8rem;font-weight:800;color:var(--${!monthTarget && !unitTarget ? 'text-muted' : monthPct >= 80 ? 'success' : monthPct >= 50 ? 'warning' : 'danger'})">${monthTarget || unitTarget ? monthPct + '%' : '—'}</div>
           </div>
           <div style="background:var(--surface-2);border-radius:4px;height:8px;margin-bottom:6px">
             <div style="background:var(--${monthPct >= 80 ? 'success' : monthPct >= 50 ? 'warning' : 'danger'});width:${monthPct}%;height:8px;border-radius:4px;transition:width 0.5s"></div>
           </div>
           <div style="display:flex;justify-content:space-between;font-size:0.71rem;color:var(--text-muted)">
             <span>${formatCurrency(monthRevenue)}</span>
-            <span>${monthTarget ? 'เป้า ' + formatCurrency(monthTarget) : 'ยังไม่ได้ตั้งเป้า'}</span>
+            <span>${[unitTarget && `เป้า ${unitTarget} คัน`, monthTarget && `เป้า ${formatCurrency(monthTarget)}`].filter(Boolean).join(' · ') || 'ยังไม่ได้ตั้งเป้า'}</span>
           </div>
         </div>
 
@@ -174,8 +176,8 @@ export default async function DailyReportPage(container) {
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
           ${kpi('🚗 ขายได้วันนี้', dayUnits + ' คัน', dayUnits ? 'success' : 'text-muted')}
           ${kpi('💰 รายได้วันนี้', formatCurrency(dayRevenue), 'primary')}
-          ${kpi('🚶 Walk-In', dayWalkIns.length + ' คน', 'secondary')}
-          ${kpi('📅 คันเดือนนี้', monthUnits + ' คัน', 'accent')}
+          ${kpi('🚶 ลูกค้าเดินเข้าร้าน', dayWalkIns.length + ' คน', 'secondary')}
+          ${kpi('📅 เดือนนี้ขายได้', monthUnits + ' คัน', 'accent')}
         </div>
 
         <div style="display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px">
@@ -200,10 +202,10 @@ export default async function DailyReportPage(container) {
             <div style="font-size:0.8rem;font-weight:700;color:var(--text-muted);margin-bottom:10px">📋 สถิติวัน</div>
             ${row('ยอดขาย', dayUnits + ' คัน')}
             ${row('รายได้', formatCurrency(dayRevenue))}
-            ${row('Avg Deal', dayUnits > 0 ? formatCurrency(Math.round(dayRevenue / dayUnits)) : '—')}
-            ${row('ทดลองขับ', dayTestDrives.length + ' คัน')}
+            ${row('เฉลี่ยต่อคัน', dayUnits > 0 ? formatCurrency(Math.round(dayRevenue / dayUnits)) : '—')}
+            ${row('ทดลองขับ', dayTestDrives.length ? `ขับแล้ว ${drove} จาก ${dayTestDrives.length} นัด` : 'ไม่มี')}
             ${row('นัดหมาย', dayAppointments.length + ' รายการ')}
-            ${row('Service', dayJobs.length + ' งาน')}
+            ${row('งานซ่อม', dayJobs.length + ' งาน')}
           </div>
         </div>
 

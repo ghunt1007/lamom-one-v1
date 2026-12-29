@@ -935,7 +935,7 @@ export const PAGE_COLLECTIONS = {
   "appointments",
   "job_cards",
   "sales_budgets",
-  "test_drive_records",
+  "test_drives",
   "walk_ins"
  ],
  "/settings/backup": [
