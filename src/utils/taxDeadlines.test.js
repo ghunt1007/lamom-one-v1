@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { upcomingDeadlines, taxDueLine } from './taxDeadlines.js'
+import { lateDeadlines, lateFee, onlineOf, upcomingDeadlines, taxDueLine } from './taxDeadlines.js'
 
 describe('upcomingDeadlines', () => {
   it('ปลายธันวา: ของเดือนธันวายื่นมกราคม และ ภ.ง.ด.1ก ยังไม่เข้า 30 วัน', () => {
@@ -31,7 +31,29 @@ describe('ข้อความ 09:00', () => {
   it('ใส่บรรทัดใกล้กำหนดยื่น และไม่ใส่ที่ยื่นแล้ว', () => {
     const t = buildMorningReminder({ bookings: [], customers: [], followups: [] }, { today: '2027-01-05' })
     expect(t).toContain('🧾 ใกล้กำหนดยื่น: ภ.ง.ด.1 เงินเดือน ธ.ค. 2569')
-    const t2 = buildMorningReminder({ bookings: [], customers: [], followups: [], complianceDone: ['pnd1-2026-12', 'pnd3-2026-12'] }, { today: '2027-01-05' })
+    const t2 = buildMorningReminder({ bookings: [], customers: [], followups: [], complianceDone: ['pnd1-2026-12', 'pnd3-2026-12', 'pp30-2026-11'] }, { today: '2027-01-05' })
     expect(t2).not.toContain('🧾')
+  })
+})
+
+describe('v1.0.3400 เลยกำหนดแล้วไม่หาย', () => {
+  it('งวดที่พ้นวันยื่นออนไลน์ยังขึ้น จนกว่าจะกดว่ายื่น', () => {
+    const l = lateDeadlines('2026-12-29').map(x => x.key)
+    expect(l).toContain('pp30-2026-11'); expect(l).toContain('sso-2026-11'); expect(l).not.toContain('pp30-2026-12')
+    expect(lateDeadlines('2026-12-23').map(x => x.key)).not.toContain('pp30-2026-11')
+    expect(lateDeadlines('2026-12-29', new Set(['pp30-2026-11'])).map(x => x.key)).not.toContain('pp30-2026-11')
+    expect(lateDeadlines('2027-01-02').map(x => x.key)).toContain('pp30-2026-11')
+  })
+  it('LINE เตือนเฉพาะร้านที่ใช้ปุ่มยื่นแล้ว', () => {
+    expect(taxDueLine('2026-12-29')).toBe('')
+    expect(taxDueLine('2026-12-29', new Set(['pnd1-2026-11', 'pnd3-2026-11', 'sso-2026-11', 'ewf-2026-11']))).toBe('🧾 เลยกำหนดแล้วยังไม่ได้กดว่ายื่น: ' + lateDeadlines('2026-12-29').find(x => x.key === 'pp30-2026-11').title)
+  })
+  it('เงินเพิ่ม 1.5% ต่อเดือน เศษของเดือนนับเต็ม ไม่เกินตัวภาษี', () => {
+    expect(lateFee('pp30-2026-11', '2026-12-23', '2026-12-24', 10000)).toEqual({ months: 1, fee: 150 })
+    expect(lateFee('pp30-2026-11', '2026-12-23', '2027-01-23', 10000).months).toBe(1)
+    expect(lateFee('pnd50-2025', '2026-05-30', '2026-07-31', 100000)).toEqual({ months: 3, fee: 4500 })
+    expect(lateFee('pp30-2015-01', '2015-02-15', '2026-02-15', 1000).fee).toBe(1000)
+    expect(lateFee('pp30-2026-11', '2026-12-23', '2026-12-23', 10000)).toBe(null); expect(lateFee('sso-2026-11', '2026-12-15', '2026-12-20', 10000)).toBe(null)
+    expect(onlineOf({ key: 'pp30-2026-11', date: '2026-12-15' })).toBe('2026-12-23')
   })
 })

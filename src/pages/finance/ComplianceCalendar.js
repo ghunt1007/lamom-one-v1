@@ -8,7 +8,7 @@ import { openRecord, setTo } from '../../utils/recordForm.js'
 import { listDocs, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
-import { upcomingDeadlines, dmyTh } from '../../utils/taxDeadlines.js'
+import { upcomingDeadlines, lateDeadlines, dmyTh } from '../../utils/taxDeadlines.js'
 import { openFiled, undoFiled } from '../../utils/taxFiledForm.js'
 import { navigate } from '../../core/router.js'
 import { ssoRegList } from '../../utils/ssoReg.js'
@@ -91,7 +91,7 @@ export default async function ComplianceCalendarPage(container) {
   // (v1.0.3006) กำหนดยื่นภาษี/ประกันสังคมประจำ 45 วันข้างหน้า (คิดให้เอง) · กด ✓ ยื่นแล้ว = เก็บเป็นรายการเสร็จ ไม่เตือนซ้ำ
   function autoCard() {
     const done = new Set(EVENTS.filter(e => e.key && !e.deleted && e.status === 'done').map(e => e.key))
-    const list = upcomingDeadlines(todayBangkok(), 45, done)
+    const list = [...lateDeadlines(todayBangkok(), done), ...upcomingDeadlines(todayBangkok(), 45, done)]
     if (!list.length && !SSO.length) return ''
     return `<div class="card" id="cc-auto" style="padding:12px 14px;margin-bottom:14px">
       <div style="font-weight:700;margin-bottom:2px">🧾 กำหนดยื่นประจำ (คิดให้เอง)</div>
@@ -102,8 +102,8 @@ export default async function ComplianceCalendarPage(container) {
         <span style="font-size:0.78rem;font-weight:700;color:${x.daysLeft < 0 ? 'var(--danger)' : x.daysLeft <= 3 ? 'var(--warning)' : 'var(--text-muted)'}">${x.daysLeft < 0 ? 'เลย ' + (-x.daysLeft) + ' วัน' : x.daysLeft === 0 ? 'วันนี้' : 'อีก ' + x.daysLeft + ' วัน'}</span></div>`).join('')}
       ${list.map(x => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--border)">
         <span style="flex:1;min-width:180px;font-size:0.84rem"><a href="${x.link}" class="cc-go" data-go="${x.link}" style="color:inherit;font-weight:600">${escHtml(x.title)}</a>
-          <div style="font-size:0.72rem;color:var(--text-muted)">${dmyTh(x.date)}${x.online ? ` · ออนไลน์ถึง ${dmyTh(x.online)}` : ''}</div></span>
-        <span style="font-size:0.78rem;font-weight:700;color:${x.daysLeft < 0 ? 'var(--danger)' : x.daysLeft <= 3 ? 'var(--warning)' : 'var(--text-muted)'}">${x.daysLeft < 0 ? 'เลยวันยื่นกระดาษ' : x.daysLeft === 0 ? 'วันนี้' : 'อีก ' + x.daysLeft + ' วัน'}</span>
+          <div style="font-size:0.72rem;color:var(--text-muted)">${dmyTh(x.date)}${x.online ? ` · ออนไลน์ถึง ${dmyTh(x.online)}` : ''}${x.late ? ' · ยื่นไปแล้วกดบอกได้เลย ถ้ายังให้รีบยื่น' : ''}</div></span>
+        <span style="font-size:0.78rem;font-weight:700;color:${x.daysLeft < 0 ? 'var(--danger)' : x.daysLeft <= 3 ? 'var(--warning)' : 'var(--text-muted)'}">${x.late ? `เลย ${-x.daysLeft} วัน` : x.daysLeft < 0 ? 'เลยวันยื่นกระดาษ' : x.daysLeft === 0 ? 'วันนี้' : 'อีก ' + x.daysLeft + ' วัน'}</span>
         <button class="btn btn-xs btn-secondary auto-done" data-k="${x.key}">✓ ยื่นแล้ว</button></div>`).join('')}
     </div>`
   }
@@ -169,7 +169,7 @@ export default async function ComplianceCalendarPage(container) {
 
     container.querySelectorAll('.cc-go').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); navigate(a.dataset.go) }))
     container.querySelectorAll('.auto-done').forEach(b => b.addEventListener('click', () => {
-      const x = upcomingDeadlines(todayBangkok(), 60).find(i => i.key === b.dataset.k)
+      const x = [...lateDeadlines(todayBangkok()), ...upcomingDeadlines(todayBangkok(), 60)].find(i => i.key === b.dataset.k)
       if (!x) return
       openFiled(x, { old: EVENTS.find(e => e.key === x.key && !e.deleted) || null, reload: loadData })
     }))
