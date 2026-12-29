@@ -286,7 +286,7 @@ export default async function FreelancePage(container) {
       if (pick.referralCode && pick.referralCode !== fl.code && !await confirmDialog({ title: 'เปลี่ยนผู้พามา?', message: `ลูกค้านี้ติดรหัส ${escHtml(pick.referralCode)} อยู่แล้ว เปลี่ยนเป็นของ ${escHtml(fl.name)}?` })) return
       ok.disabled = true
       try {
-        await updateDocData('customers', pick.id, { referralCode: fl.code, referredByName: fl.name })
+        await updateDocData('customers', pick.id, { referralCode: fl.code, referredByName: fl.name, referredByFreelance: true })
         close(); showToast(`🔗 ผูก ${pick.firstName || 'ลูกค้า'} กับ ${fl.name} แล้ว`, 'success'); await reload()
       } catch { ok.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
