@@ -1,7 +1,10 @@
-import { listDocs, createDoc, updateDocData, seedDemoData, getCommissionData, getSalesData } from '../../core/db.js'
+import { listDocs, setDocData, seedDemoData, getCommissionData, getSalesData } from '../../core/db.js'
 import { monShort } from '../../utils/monthShort.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
-import { openModal } from '../../utils/modal.js'
+import { confirmDialog } from '../../utils/modal.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
+import { myName } from '../../utils/myName.js'
+import { payId, payState, carsOf } from '../../utils/commissionPay.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { printCommissionSlip } from '../../utils/payrollDocs.js'
@@ -16,13 +19,14 @@ export default async function CommissionPage(container) {
   let comms = []
   let monthFilter = 'all'
   let rules = []       // กติกาจริงจาก commission_rules (ตั้งค่าได้ที่หน้า Commission Rules)
+  let paysKnown = false, paidDocs = [], records = []
   let salesRows = []    // ใบจองจริงทั้งหมด — ใช้หา premiumUnits/overFloor ต่อเซลส์+เดือน (กติกา bonus/percent-over-floor ต้องใช้ระดับรายคัน ไม่ใช่ยอดรวมเดือน)
 
   // เดิมหน้านี้จ่ายค่าคอมจริงด้วยอัตราคงที่ในไฟล์นี้เอง (0.5%/2%/5%/10%) แยกขาดจากกติกาที่ตั้งค่าได้จริงใน
   // CommissionRules.js โดยสิ้นเชิง — เจ้าของระบบยืนยันให้เปลี่ยนมาใช้กติกาจาก CommissionRules.js เป็นทางการ
   // (v1.0.358) เพราะแต่ละบริษัทมีสูตรจ่ายจริงต่างกัน (ค่ารายคัน/ขั้นบันได/โบนัส Premium/% กำไรส่วนเกิน floor/
   // %ไฟแนนซ์/%ประกัน/%อุปกรณ์) — ดูฟังก์ชัน calcCommission() ที่ CommissionRules.js สำหรับตรรกะเต็ม
-  function calcComm(c) {
+  function nowComm(c) {
     const [name, month] = [c.salesName, c.month]
     let premiumUnits = 0, overFloor = 0
     salesRows.forEach(s => {
@@ -38,12 +42,16 @@ export default async function CommissionPage(container) {
     }, rules)
     return { total, breakdown: breakdownRows }
   }
+  // (v1.0.3347) จ่ายแล้ว = ใช้ยอด ณ วันที่จ่าย ไม่คิดใหม่ตามกติกาวันนี้
+  const calcComm = c => payState(c, nowComm(c), { docs: paidDocs, records, sales: salesRows })
 
   async function loadData() {
     try {
       const [c, r, s] = await Promise.all([getCommissionData(), loadOrSeedRules(), getSalesData()])
+      ;[paidDocs, records] = await Promise.all([listDocs('commissions', [], 'month', 'desc', 3000), listDocs('payroll_records', companyScopeFilters(), 'month', 'desc', 3000)])
+      paysKnown = true
       comms = c; rules = r; salesRows = s
-    } catch {}
+    } catch { showToast('โหลดค่าคอมไม่ครบ กดโหลดใหม่', 'error') }
     applyFilter()
   }
 
@@ -67,7 +75,7 @@ export default async function CommissionPage(container) {
   function renderSummary() {
     const filtered = getFiltered()
     const total = filtered.reduce((s, c) => s + calcComm(c).total, 0)
-    const paid = filtered.filter(c => c.status === 'paid').reduce((s, c) => s + calcComm(c).total, 0)
+    const paid = filtered.map(calcComm).filter(x => x.paid).reduce((s, x) => s + x.total, 0)
     const pending = total - paid
 
     const el = document.getElementById('comm-summary')
@@ -80,7 +88,7 @@ export default async function CommissionPage(container) {
       const comm = calcComm(c)
       bySales[c.salesName].total += comm.total
       bySales[c.salesName].cars += c.carsSold || 0
-      if (c.status === 'paid') bySales[c.salesName].paid += comm.total
+      if (comm.paid) bySales[c.salesName].paid += comm.total
     })
 
     el.innerHTML = `
@@ -134,16 +142,17 @@ export default async function CommissionPage(container) {
           </tr></thead>
           <tbody>${filtered.map(c => {
             const comm = calcComm(c)
-            const isPaid = c.status === 'paid'
+            const isPaid = comm.paid
+            const notes = [isPaid && comm.by === 'payroll' && 'รวมอยู่ในเงินเดือนแล้ว', comm.diff && `คิดใหม่วันนี้ได้ ${formatCurrency(comm.total + comm.diff)}`, comm.gone.length && `จ่ายไปแล้วแต่ไม่อยู่ในยอด: ${comm.gone.map(x => x.name).join(', ')}`, comm.added.length && `เพิ่มหลังจ่าย: ${comm.added.map(x => x.name).join(', ')}`, !isPaid && comm.slip !== comm.total && `ในเงินเดือนคิด ${formatCurrency(comm.slip)} (ค่าคอมที่กรอกในใบจอง)`].filter(Boolean)
             return `
               <tr>
                 <td style="font-weight:600;color:var(--primary);white-space:nowrap">${escHtml(monShort(c.month))}</td>
                 <td style="font-weight:600">${escHtml(c.salesName)}</td>
                 <td style="text-align:center" data-l="ขาย">${c.carsSold || 0} คัน</td>
-                <td style="font-weight:700;font-size:1rem;color:var(--accent)" data-l="รวม">${formatCurrency(comm.total)}</td>
+                <td style="font-weight:700;font-size:1rem;color:var(--accent)" data-l="รวม">${formatCurrency(comm.total)}${notes.map(x => `<div style="font-size:0.72rem;font-weight:400;color:var(--warning);white-space:normal;overflow-wrap:anywhere">${escHtml(x)}</div>`).join('')}</td>
                 <td>
                   <span class="badge badge-${isPaid ? 'success' : 'warning'}">${isPaid ? '✅ จ่ายแล้ว' : '⏳ รอจ่าย'}</span>
-                  ${isPaid ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatDate(c.paidAt)}</div>` : ''}
+                  ${isPaid ? `<div style="font-size:0.7rem;color:var(--text-muted);margin-top:2px">${formatDate(comm.paidAt)}</div>` : ''}
                 </td>
                 <td style="white-space:nowrap">
                   <button class="btn btn-secondary btn-sm slip-btn" data-id="${escHtml(c.id)}">🖨 สลิป</button>
@@ -157,25 +166,25 @@ export default async function CommissionPage(container) {
 
     document.querySelectorAll('.pay-btn').forEach(btn => btn.addEventListener('click', async () => {
       const c = comms.find(x => x.id === btn.dataset.id)
-      if (!c) return
-      btn.disabled = true; btn.textContent = '...'
-      // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
-      // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-      const paidAt = todayBangkok()
+      if (!c || !paysKnown) return
+      const x = calcComm(c), name = c.salesName || 'ไม่ระบุเซลส์'
+      if (!await confirmDialog({ title: `จ่ายค่าคอม ${escHtml(name)}`, message: `${escHtml(monShort(c.month))} · ${formatCurrency(x.total)}${x.slip ? `<br><br>หน้าเงินเดือนใส่ค่าคอม ${formatCurrency(x.slip)} ของเดือนนี้ให้อัตโนมัติ ถ้าจ่ายตรงนี้แล้ว อย่าจ่ายซ้ำในเงินเดือน` : ''}`, confirmText: 'บันทึกว่าจ่ายแล้ว' })) return
+      btn.disabled = true; btn.textContent = 'กำลังบันทึก'
+      const row = { id: payId(c), salesName: c.salesName || '', month: c.month, status: 'paid', paidAt: todayBangkok(), paidBy: myName() || '', paidTotal: x.total, lines: x.breakdown.map(b => ({ label: b.label || '', base: b.base ?? null, rate: b.rate ?? null, amount: Number(b.amount) || 0 })), cars: carsOf(c, salesRows) }
       try {
-        await updateDocData('commissions', c.id, { status: 'paid', paidAt })
-        c.status = 'paid'; c.paidAt = paidAt
-        showToast(`✅ จ่ายค่าคอม ${c.salesName} แล้ว`, 'success'); applyFilter()
-      } catch { btn.disabled=false; btn.textContent='💰 จ่าย'; showToast('เกิดข้อผิดพลาด','error') }
+        await setDocData('commissions', row.id, row)
+        paidDocs = [row, ...paidDocs.filter(d => d.id !== row.id)]
+        showToast(`✅ บันทึกจ่ายค่าคอม ${name} แล้ว`, 'success'); applyFilter()
+      } catch { btn.disabled = false; btn.textContent = '💳 จ่าย'; showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     document.querySelectorAll('.slip-btn').forEach(btn => btn.addEventListener('click', () => {
       const c = comms.find(x => x.id === btn.dataset.id)
       if (!c) return
       const comm = calcComm(c)
       printCommissionSlip({
-        salesName: c.salesName, month: c.month, carsSold: c.carsSold, status: c.status, paidAt: c.paidAt,
+        salesName: c.salesName, month: c.month, carsSold: c.carsSold, status: comm.paid ? 'paid' : 'pending', paidAt: comm.paidAt,
         breakdown: comm.breakdown.length ? comm.breakdown : [{ label: 'ไม่มีกติกาคอมมิชชั่นที่ใช้งานอยู่ (ตั้งค่าได้ที่หน้า Commission Rules)', amount: 0 }],
-        total: comm.total,
+        total: comm.total, cars: carsOf(c, salesRows).map(x => x.name),
       })
     }))
   }
@@ -252,7 +261,7 @@ export default async function CommissionPage(container) {
     // จำนวนหมวดแล้ว จึง export ยอดรวมสุทธิ + ตัวเลขฐานคำนวณจริงแทน (ดูรายละเอียดต่อรายการได้จากใบสลิป)
     exportToExcel(filtered.map(c => {
       const comm = calcComm(c)
-      return { เดือน:c.month, เซลส์:c.salesName, รถที่ขาย:c.carsSold, ยอดขายรถ:c.salePriceTotal, ยอดจัดไฟแนนซ์:c.financeTotal, ยอดขายประกัน:c.insuranceTotal, ยอดขายอุปกรณ์:c.accessoryTotal, ค่าคอมรวมสุทธิ:comm.total, สถานะ:c.status === 'paid' ? 'จ่ายแล้ว' : 'รอจ่าย', วันที่จ่าย:formatDate(c.paidAt) }
+      return { เดือน:c.month, เซลส์:c.salesName, รถที่ขาย:c.carsSold, ยอดขายรถ:c.salePriceTotal, ยอดจัดไฟแนนซ์:c.financeTotal, ยอดขายประกัน:c.insuranceTotal, ยอดขายอุปกรณ์:c.accessoryTotal, ค่าคอมรวมสุทธิ:comm.total, สถานะ: !comm.paid ? 'รอจ่าย' : comm.by === 'payroll' ? 'จ่ายพร้อมเงินเดือน' : 'จ่ายแล้ว', วันที่จ่าย: formatDate(comm.paidAt) }
     }), `commission-${todayBangkok()}.xlsx`, 'Commission')
   })
   document.getElementById('comm-goto-rules')?.addEventListener('click', () => navigate('/finance/commission-rules'))

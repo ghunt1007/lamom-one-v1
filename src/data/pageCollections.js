@@ -236,7 +236,8 @@ export const PAGE_COLLECTIONS = {
  "/finance/margin": [],
  "/finance/gp-foc": [],
  "/finance/commission": [
-  "commissions"
+  "commissions",
+  "payroll_records"
  ],
  "/hr": [
   "holidays",
@@ -345,6 +346,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/payroll": [
   "bonus_pool_staff",
+  "commissions",
   "expense_claims",
   "holidays",
   "leave_requests",
