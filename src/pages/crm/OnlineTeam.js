@@ -25,7 +25,7 @@ export default async function OnlineTeamPage(container) {
   const role = getState('role') || (getState('user') || {}).role || 'staff'
   const isMgr = MANAGER_ROLES.includes(role)
   const month = monthBangkok()
-  let customers = [], staff = [], followups = [], loading = true, custOk = true, autoOn = null, moveOn = false // null = อ่านค่าไม่ได้
+  let customers = [], staff = [], followups = [], appts = null, loading = true, custOk = true, autoOn = null, moveOn = false // null = อ่านค่าไม่ได้
   const isOwner = ['owner', 'admin'].includes(role)
 
   const isOnline = s => getSalesChannel(s.name) === 'online' || (s.nickname && getSalesChannel(s.nickname) === 'online')
@@ -33,12 +33,14 @@ export default async function OnlineTeamPage(container) {
 
   async function loadData() {
     loading = true
-    const [c, s, f, a] = await Promise.allSettled([
+    const [c, s, f, a, ap] = await Promise.allSettled([
       listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
       listLive('staff', companyScopeFilters(), 'firstName', 'asc', 1000),
       listLive('followups', [...companyScopeFilters(), ['status', '==', 'pending']], 'dueDate', 'asc', 2000),
       readDoc('system_integrations', 'inbox_auto'),
+      listLive('appointments', companyScopeFilters(), 'date', 'desc', 2000),
     ])
+    appts = ap.status === 'fulfilled' ? ap.value : null
     autoOn = a.status === 'fulfilled' ? a.value?.onlineAssign === true : null
     moveOn = a.status === 'fulfilled' && a.value?.onlineReassign === true
     custOk = c.status === 'fulfilled'
@@ -55,7 +57,7 @@ export default async function OnlineTeamPage(container) {
     const sum = onlineSummary(customers, names, month, now)
     const free = unassignedOnline(customers)
     const wait = waitingFirstContact(customers, names, now)
-    const stats = memberStats(names, customers, month, now)
+    const stats = memberStats(names, customers, month, now, { appts })
     const src = bySource(customers, month)
     const fastAll = stats.reduce((s, r) => s + r.fast, 0), leadsTeam = stats.reduce((s, r) => s + r.leads, 0)
     container.innerHTML = `
@@ -103,8 +105,8 @@ export default async function OnlineTeamPage(container) {
 
         <div class="card" style="padding:14px;margin-bottom:14px">
           <div style="font-weight:800;margin-bottom:8px">📊 ผลงานรายคน (ลีดออนไลน์ที่เข้าเดือนนี้)</div>
-          ${stats.length ? `<div class="table-wrap" style="overflow-x:auto"><table class="table" style="width:100%;font-size:0.8rem;min-width:560px"><thead><tr><th>ชื่อ</th><th style="text-align:right">ลีด</th><th style="text-align:right">ติดต่อใน 1 ชม.</th><th style="text-align:right">เฉลี่ยถึงโทรแรก</th><th style="text-align:right">ยังไม่ติดต่อ</th><th style="text-align:right">จอง</th><th style="text-align:right">ส่งมอบ</th><th style="text-align:right">จอง/ลีด</th></tr></thead><tbody>
-            ${stats.map(r => `<tr><td>${escHtml(r.name)}</td><td style="text-align:right">${r.leads}</td><td style="text-align:right">${r.leads ? `${r.fast} (${r.fastRate}%)` : '-'}</td><td style="text-align:right">${r.avgMins == null ? '-' : waitText(r.avgMins)}</td><td style="text-align:right;${r.none ? 'color:var(--danger);font-weight:700' : ''}">${r.none}</td><td style="text-align:right">${r.booked}</td><td style="text-align:right">${r.sold}</td><td style="text-align:right">${r.leads ? r.closeRate + '%' : '-'}</td></tr>`).join('')}
+          ${stats.length ? `<div class="table-wrap" style="overflow-x:auto"><table class="table" style="width:100%;font-size:0.8rem;min-width:560px"><thead><tr><th>ชื่อ</th><th style="text-align:right">ลีด</th><th style="text-align:right">ติดต่อใน 1 ชม.</th><th style="text-align:right">เฉลี่ยถึงโทรแรก</th><th style="text-align:right">ยังไม่ติดต่อ</th>${appts ? '<th style="text-align:right">นัดโชว์รูม</th><th style="text-align:right">มาจริง</th>' : ''}<th style="text-align:right">จอง</th><th style="text-align:right">ส่งมอบ</th><th style="text-align:right">จอง/ลีด</th></tr></thead><tbody>
+            ${stats.map(r => `<tr><td>${escHtml(r.name)}</td><td style="text-align:right">${r.leads}</td><td style="text-align:right">${r.leads ? `${r.fast} (${r.fastRate}%)` : '-'}</td><td style="text-align:right">${r.avgMins == null ? '-' : waitText(r.avgMins)}</td><td style="text-align:right;${r.none ? 'color:var(--danger);font-weight:700' : ''}">${r.none}</td>${appts ? `<td style="text-align:right">${r.appt}</td><td style="text-align:right">${r.came}</td>` : ''}<td style="text-align:right">${r.booked}</td><td style="text-align:right">${r.sold}</td><td style="text-align:right">${r.leads ? r.closeRate + '%' : '-'}</td></tr>`).join('')}
           </tbody></table></div>` : '<div style="color:var(--text-muted);font-size:0.85rem">เลือกสมาชิกทีมก่อน</div>'}
         </div>
 

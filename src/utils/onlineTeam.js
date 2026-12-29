@@ -54,8 +54,21 @@ export const waitText = mins => mins < 60 ? `${mins} นาที` : mins < 1440
  * ผลงานรายคนของลีดออนไลน์ที่เข้าในเดือน month ('YYYY-MM')
  * fast = ติดต่อครั้งแรกภายใน 1 ชม. · avgMins = เวลาเฉลี่ยถึงติดต่อครั้งแรก (เฉพาะที่ติดต่อแล้ว)
  */
-export function memberStats(team = [], customers = [], month = '', now = Date.now()) {
-  const rows = new Map((team || []).map(n => [normName(n), { name: String(n).trim(), leads: 0, contacted: 0, fast: 0, none: 0, sumMins: 0, booked: 0, sold: 0 }]))
+// (v1.0.3420) นัดเข้าโชว์รูมของลีด — จับคู่ด้วยรหัสลูกค้า หรือเบอร์ 9 ตัวท้าย · มาจริง = arrived/done
+const ph9 = p => String(p || '').replace(/\D/g, '').slice(-9)
+function apptIndex(appts = []) {
+  const by = new Map()
+  for (const a of appts || []) {
+    if (!a || a.deleted || a.status === 'cancelled') continue
+    const came = a.status === 'arrived' || a.status === 'done'
+    for (const k of [a.customerId ? 'id:' + a.customerId : '', ph9(a.phone).length === 9 ? 'ph:' + ph9(a.phone) : ''].filter(Boolean)) by.set(k, (by.get(k) || false) || came)
+  }
+  return c => { const ks = ['id:' + c.id, ph9(c.phone).length === 9 ? 'ph:' + ph9(c.phone) : ''].filter(k => k && by.has(k)); return ks.length ? { came: ks.some(k => by.get(k)) } : null }
+}
+
+export function memberStats(team = [], customers = [], month = '', now = Date.now(), { appts = null } = {}) {
+  const apptOf = appts ? apptIndex(appts) : () => null
+  const rows = new Map((team || []).map(n => [normName(n), { name: String(n).trim(), leads: 0, contacted: 0, fast: 0, none: 0, sumMins: 0, booked: 0, sold: 0, appt: 0, came: 0 }]))
   for (const c of customers || []) {
     if (!alive(c) || !isOnlineLead(c)) continue
     if (month && !String(ymdBangkok(c.createdAt) || '').startsWith(month)) continue
@@ -67,6 +80,8 @@ export function memberStats(team = [], customers = [], month = '', now = Date.no
     else if (cr && now - cr > 3600e3) r.none++
     if (c.stage === 'booking' || c.stage === 'delivered') r.booked++
     if (c.stage === 'delivered') r.sold++
+    const ap = apptOf(c)
+    if (ap) { r.appt++; if (ap.came) r.came++ }
   }
   return [...rows.values()].map(r => ({ ...r, avgMins: r.contacted ? Math.round(r.sumMins / r.contacted) : null, fastRate: r.leads ? Math.round(r.fast / r.leads * 100) : 0, closeRate: r.leads ? Math.round(r.booked / r.leads * 100) : 0 }))
     .sort((a, b) => b.booked - a.booked || b.leads - a.leads || a.name.localeCompare(b.name, 'th'))

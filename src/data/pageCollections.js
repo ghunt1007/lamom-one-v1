@@ -1856,6 +1856,7 @@ export const PAGE_COLLECTIONS = {
   "withholding_tax_certs"
  ],
  "/crm/online-team": [
+  "appointments",
   "customers",
   "followups",
   "staff",
