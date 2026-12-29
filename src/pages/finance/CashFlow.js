@@ -35,7 +35,7 @@ export default async function CashFlowPage(container) {
   let period = '', type = 'all', limit = PAGE, ahead = 30, payDay = 'last', invoices = [], owe = [], bank = []
 
   async function load() {
-    const [d, s, pr, inv, po, bk, tr] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used', 'policies', 'programs', 'warranty']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []), loadPurchases().catch(() => []), listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []), listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 2000).catch(() => [])])
+    const [d, s, pr, inv, po, bk, tr] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used', 'policies', 'programs', 'warranty', 'cancelled']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []), loadPurchases().catch(() => []), listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []), listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 2000).catch(() => [])])
     if (container.__routerGen !== myGen) return
     payDay = pr?.payDay || 'last'; invoices = inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) }))
     bank = finPayWaiting(bk, todayBangkok())
@@ -112,7 +112,7 @@ export default async function CashFlowPage(container) {
           ${kpi('🏦 ยอดคงเหลือ', bal == null ? '—' : formatCurrency(bal), bal == null || bal >= 0 ? 'primary' : 'danger')}
         </div>
         ${bal == null ? `<div style="font-size:0.8rem;color:var(--text-muted);margin:-6px 0 14px">${start?.date ? `เริ่มนับยอดตั้งแต่ ${formatDate(start.date)} ช่วงก่อนหน้านั้นจึงไม่มียอดคงเหลือ` : `ยังไม่ตั้งยอดยกมา จึงยังบอกยอดคงเหลือไม่ได้${canManage ? ' กด ✏️ ยอดยกมา ใส่เงินในบัญชีวันที่เริ่มนับ' : ''}`}</div>` : ''}
-        ${bank.length ? `<div class="card card-lift" data-nav="/finance" role="link" tabindex="0" style="padding:10px 14px;margin-bottom:14px;cursor:pointer;--tone:var(--warning);font-size:0.82rem;line-height:1.6">🏦 ไฟแนนซ์ยังไม่โอนค่ารถ ${bank.length} คัน รวม <b>${formatCurrency(bank.reduce((a, x) => a + Number(x.b.financeAmount), 0))}</b> รอนานสุด ${bank[0].days} วัน${bal != null ? '<br>ยอดคงเหลือข้างบนนับเงินก้อนนี้เป็นเงินเข้าแล้ว เผื่อไว้ก่อนใช้จ่าย' : ''} ›</div>` : ''}
+        ${bank.length ? `<div class="card card-lift" data-nav="/finance" role="link" tabindex="0" style="padding:10px 14px;margin-bottom:14px;cursor:pointer;--tone:var(--warning);font-size:0.82rem;line-height:1.6">🏦 ไฟแนนซ์ยังไม่โอนค่ารถ ${bank.length} คัน รวม <b>${formatCurrency(bank.reduce((a, x) => a + Number(x.b.financeAmount), 0))}</b> รอนานสุด ${bank[0].days} วัน${bal != null ? '<br>ยอดคงเหลือข้างบนยังไม่นับเงินก้อนนี้ พอกดรับโอนแล้วจะนับให้เอง' : ''} ›</div>` : ''}
         ${nDouble ? `<div class="card" style="padding:10px 14px;margin-bottom:14px;--tone:var(--warning);font-size:0.82rem">⚠️ มี ${nDouble} รายการที่กรอกเองยอดตรงกับที่ระบบดึงมา อาจนับซ้ำ ดูที่ป้าย "อาจซ้ำ" ถ้าซ้ำกดแก้แล้วลบได้</div>` : ''}
         ${aheadHtml(today)}
         ${bars(list)}

@@ -28,3 +28,16 @@ describe('รายการกรอกเองและคำถาม', () =
     for (const q of ['เงินในบัญชีเหลือเท่าไหร่', 'ใครค้างเงินร้านบ้าง', 'ลูกค้าเป็นหนี้ร้านเท่าไหร่']) expect(moneyAsk(q)?.kind).not.toBe('position')
   })
 })
+import { paidStock, bankCheck } from './shopPosition.js'
+describe('เงินในบัญชีที่อาจไม่ตรงของจริง', () => {
+  it('รถที่ไม่ได้กู้มาซื้อ นับเฉพาะที่เข้าหลังตั้งยอดยกมา', () => {
+    const r = (vin, inDay, cost, kind = 'รถใหม่') => ({ vin, inDay, cost, kind }), stock = { rows: [r('A1', '2026-12-10', 5), r('B2', '2026-12-11', 7), r('C3', '2026-11-01', 9), r('กก 1', '2026-12-12', 3, 'รถมือสอง'), r('D4', '', 8)], total: 32 }
+    const p = paidStock(stock, [{ status: 'active', vin: 'a-1' }, { status: 'paid', vin: 'B2' }], '2026-12-01')
+    expect(p).toEqual({ count: 2, total: 10 }); expect(shopPosition({ cash: 1, paid: p }, T).gaps[0]).toContain('2 คัน'); expect(paidStock(stock, [], '')).toBe(null)
+  })
+  it('เทียบกับธนาคารวันเดียวกัน บัญชีที่ปิดคนละวันไม่เดา', () => {
+    expect(bankCheck([{ to: '2026-12-28', close: 100 }, { to: '2026-12-28', close: 50 }], () => 120)).toEqual({ date: '2026-12-28', bal: 150, calc: 120, diff: 30 })
+    expect(bankCheck([{ to: '2026-12-28', close: 100 }, { to: '2026-12-20', close: 50 }], () => 120)).toBe(null); expect(bankCheck([], () => 1)).toBe(null)
+    expect(shopPosition({ cash: 1, bank: { date: '2026-12-28', bal: 150, calc: 120, diff: 30 } }, T).gaps[0]).toContain('฿30')
+  })
+})

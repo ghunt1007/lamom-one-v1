@@ -5,6 +5,7 @@ import { companyScopeFilters } from '../core/companyScope.js'
 
 const SETS = {
   sales: ['ใบจอง', () => getSalesData()],
+  cancelled: ['ใบที่ถอนจอง', f => listLive('bookings', [...f, ['status', '==', 'ถอนจอง']], 'createdAt', 'desc', 3000)],
   payments: ['จุดรับเงิน', f => listLive('cashier_payments', f, 'time', 'desc', 5000)],
   jobs: ['งานซ่อม', f => listLive('job_cards', f, 'createdAt', 'desc', 3000)],
   claims: ['ใบเบิก', f => listLive('expense_claims', f, 'date', 'desc', 2000)],

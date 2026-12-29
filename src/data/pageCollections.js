@@ -343,6 +343,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/pl": [
   "assets",
+  "bank_transactions",
   "bookings",
   "cash_flow",
   "consignments",
@@ -601,6 +602,7 @@ export const PAGE_COLLECTIONS = {
   "vehicle_inspections"
  ],
  "/finance/budget": [
+  "bookings",
   "budget_planning",
   "cash_flow",
   "cashier_payments",
