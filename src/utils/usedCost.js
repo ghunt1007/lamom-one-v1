@@ -1,0 +1,38 @@
+// (v1.0.3357) ทุนจริงของรถมือสอง = ราคารับซื้อ + ค่าปรับสภาพ · เดิมกำไรไม่หักค่าซ่อม และกำไรรถมือสองไม่เข้ากำไรขาดทุนของร้านเลย
+// fixes: [{ what, cost, date, shop, booked }] · booked = 'yes' ลงเป็นรายจ่ายในระบบแล้ว (ใบเบิก เงินสดย่อย ใบสั่งซื้อ) จึงไม่หักซ้ำในกำไรของร้าน · ไฟล์ล้วน
+const n = v => Number(v) || 0
+const ymd = v => /^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : ''
+const gap = (a, b) => Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 864e5))
+export const SLOW_PREP = 7, SLOW_SALE = 60
+
+export const fixCost = (c, day = '') => (c?.fixes || []).filter(x => !day || !ymd(x.date) || ymd(x.date) <= day).reduce((a, x) => a + n(x.cost), 0)
+/** ทุนรวม · null = ยังไม่รู้ราคารับซื้อ */
+export const usedCost = c => n(c?.appraisal) > 0 ? n(c.appraisal) + fixCost(c) : null
+/** กำไร (ขายแล้วใช้ราคาจริง ยังไม่ขายใช้ราคาตั้ง) · null = ยังบอกไม่ได้ */
+export function usedProfit(c) {
+  const cost = usedCost(c), price = c?.status === 'sold' ? n(c.sold) : n(c?.asking)
+  return cost == null || !price ? null : price - cost
+}
+/** อยู่กับร้านกี่วัน และช้ากว่าที่ควรไหม → { days, prep, late, text } */
+export function usedDays(c, today) {
+  const start = ymd(c?.date), ready = ymd(c?.readyDate)
+  if (!start) return null
+  const days = gap(start, ymd(c.soldDate) || today), prep = ready ? gap(start, ready) : null
+  if (c.status === 'sold') return ymd(c.soldDate) ? { days, prep, late: false, text: `ขายได้ใน ${days} วัน` } : null
+  if (c.status === 'inspection') return { days, prep, late: days > SLOW_PREP, text: `รอทำพร้อมขายมา ${days} วัน` }
+  return { days, prep, late: days > SLOW_SALE, text: `อยู่กับร้าน ${days} วัน${prep != null ? ` (ใช้เวลาทำพร้อมขาย ${prep} วัน)` : ''}` }
+}
+/** สรุปทั้งหน้า · ขายแล้วที่ไม่รู้ทุนไม่นับในกำไร บอกจำนวนแทน */
+export function usedSummary(rows) {
+  const sold = (rows || []).filter(c => c?.status === 'sold'), p = sold.map(usedProfit), prep = (rows || []).filter(c => ymd(c?.date) && ymd(c?.readyDate)).map(c => gap(ymd(c.date), ymd(c.readyDate)))
+  return { profit: p.reduce((a, x) => a + (x || 0), 0), blind: p.filter(x => x == null).length, prep: prep.length ? Math.round(prep.reduce((a, x) => a + x, 0) / prep.length * 10) / 10 : null }
+}
+
+const sales = rows => (rows || []).filter(c => c && !c.deleted && c.status === 'sold' && ymd(c.soldDate) && n(c.sold) > 0)
+const own = c => n(c.appraisal) + (c.fixes || []).filter(x => x.booked !== 'yes').reduce((a, x) => a + n(x.cost), 0)
+const label = c => [c.brand, c.model !== c.brand && c.model, c.plate !== '-' && c.plate].filter(Boolean).join(' ')
+/** กำไรรถมือสองที่เข้ากำไรขาดทุนของร้าน (ติดลบได้) · ไม่รู้ทุน = ไม่นับ */
+export const usedIncome = rows => sales(rows).filter(c => n(c.appraisal) > 0).map(c => ({ id: c.id, date: ymd(c.soldDate), month: ymd(c.soldDate).slice(0, 7), amt: n(c.sold) - own(c), desc: `กำไรรถมือสอง ${label(c)}`.trim() }))
+/** เงินเข้าออกของรถมือสอง ลงวันขายแบบเดียวกับรถใหม่ */
+export const usedCash = rows => sales(rows).flatMap(c => [{ id: c.id, date: ymd(c.soldDate), type: 'income', cat: 'vehicle_sale', desc: `ขายรถมือสอง ${label(c)}`, amt: n(c.sold) },
+  { id: 'C-' + c.id, date: ymd(c.soldDate), type: 'expense', cat: 'cogs', desc: `ต้นทุนรถมือสอง ${label(c)}${n(c.appraisal) > 0 ? '' : ' (ยังไม่กรอก ใส่เท่าราคาขายไว้ก่อน)'}`, amt: n(c.appraisal) > 0 ? own(c) : n(c.sold), est: !(n(c.appraisal) > 0) }])

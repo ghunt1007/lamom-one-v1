@@ -1,4 +1,5 @@
 // (v1.0.3340) 📅 รถคงเหลือ ณ วันที่ใดก็ได้ (ปิดงบสิ้นเดือน/สิ้นปี) ย้อนจากวันรับเข้าและวันส่งมอบจริง · ไฟล์ล้วน
+import { fixCost } from './usedCost.js'
 import { ymdBangkok } from './format.js'
 import { vinKey } from './orderReceive.js'
 import { isCancelled } from './bookingStatus.js'
@@ -31,8 +32,8 @@ export function stockAsOf({ vehicles = [], bookings = [], used = [] } = {}, date
   }
   for (const u of used) {
     const inDay = ymd(u?.date), gone = ymd(u?.soldDate)
-    if (!u || u.deleted || u.status === 'inspection' || (inDay && inDay > date)) continue
-    const row = { kind: 'รถมือสอง', name: nameOf(u), vin: u.plate || '', color: u.color || '', inDay, cost: n(u.cost || u.appraisal), price: n(u.asking), note: u.cost ? '' : 'ทุนใช้ราคาประเมินรับซื้อ' }
+    if (!u || u.deleted || (u.status === 'inspection' && !u.tradeInId) || (inDay && inDay > date)) continue
+    const row = { kind: 'รถมือสอง', name: nameOf(u), vin: u.plate || '', color: u.color || '', inDay, cost: n(u.cost || u.appraisal) + fixCost(u, date), price: n(u.asking), note: u.cost ? '' : `ทุนใช้ราคาประเมินรับซื้อ${fixCost(u, date) ? 'รวมค่าปรับสภาพ' : ''}` }
     if (u.status === 'sold') {
       if (!gone) { check.push({ ...row, why: 'ขายแล้ว แต่ไม่มีวันขาย' }); continue }
       if (gone <= date) continue

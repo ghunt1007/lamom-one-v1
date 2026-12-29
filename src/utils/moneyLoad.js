@@ -12,6 +12,7 @@ const SETS = {
   approvals: ['อนุมัติค่าใช้จ่าย', f => listLive('expense_approvals', f, 'submitDate', 'desc', 1000)],
   bills: ['ค่าน้ำค่าไฟ', f => listLive('energy_readings', f, 'createdAt', 'desc', 500)],
   consign: ['รถฝากขาย', f => listLive('consignments', f, 'start', 'desc', 1000)],
+  used: ['รถมือสอง', () => listLive('used_cars', [], 'date', 'desc', 2000)],
   payroll: ['เงินเดือน', () => listDocs('payroll_records', [], 'month', 'desc', 3000)],
   manual: ['รายการที่กรอกเอง', f => listLive('cash_flow', f, 'date', 'desc', 2000)],
 }
