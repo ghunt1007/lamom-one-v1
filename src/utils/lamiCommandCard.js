@@ -992,6 +992,9 @@ export async function loadOpsAnswer(q, customersPromise) {
     else {
       const [payments, txns] = await Promise.all([listDocs('cashier_payments', f, 'time', 'desc', 1000).catch(() => []), listDocs('payment_transactions', f, 'date', 'desc', 500).catch(() => [])])
       res = oq.cashDayAnswer({ payments, txns }, { day: spec.prev ? oq.addDaysIso(today, -1) : today, label: spec.prev ? 'เมื่อวาน' : 'วันนี้' })
+      // (v1.0.3320) สลิปที่โยนให้ AI อ่านวันนั้น บอกแยกไว้ ไม่บวกรวม (อาจเป็นก้อนเดียวกัน)
+      const { ymdBangkok } = await import('./format.js'), slips = (await listDocs('ai_documents', [...f, ['category', '==', 'payment_slip']], 'createdAt', 'desc', 200).catch(() => [])).filter(d => !d.deleted && ymdBangkok(d.createdAt) === (spec.prev ? oq.addDaysIso(today, -1) : today)).length
+      if (slips) res.text += `\n🧾 มีสลิปที่ให้ AI อ่านไว้ ${slips} ใบ ถ้ายังไม่ได้ลงจุดรับเงิน ยอดนี้ยังไม่รวม`
     }
   } else if (spec.kind === 'chattopics') {
     const { chatTopicsAnswer } = await import('./chatTopics.js'), { ymdBangkok } = await import('./format.js')
@@ -1767,11 +1770,12 @@ export async function visibleCustomersForCommands() {
 // (v1.0.2424) "วันหยุด" / "พรุ่งนี้ธนาคารหยุดไหม" → รายการวันหยุด 60 วัน (สูตรเดียวกับ LINE)
 export async function loadHolidayAnswer(q) {
   const h = await import('../../workers/holidayHeadsUp.js')
-  if (!h.isHolidayQuestion(q)) return null
   const [{ listDocs }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('./format.js')])
+  const on = h.holidayDateAsk(q, todayBangkok()) // (v1.0.3320) "1/1 ร้านหยุดไหม" เหมือนในไลน์
+  if (!on && !h.isHolidayQuestion(q)) return null
   const rows = await listDocs('holidays', [], 'date', 'asc', 500).catch(() => [])
   const yr = h.holidayYearOf(q, todayBangkok()) // (v1.0.3082) ถามเป็นปี → ทั้งปี + นับครบ 13 วัน
-  return { text: yr ? h.holidayYearText(rows, yr) : h.holidayListText(rows, todayBangkok()), go: { path: '/settings/holidays', label: '📅 เปิดปฏิทินวันหยุด' } }
+  return { text: on ? h.holidayDateText(rows, on) : yr ? h.holidayYearText(rows, yr) : h.holidayListText(rows, todayBangkok()), go: { path: '/settings/holidays', label: '📅 เปิดปฏิทินวันหยุด' } }
 }
 
 // (v1.0.2904) 🗂 บิลรอจ่าย / สัญญาใกล้หมด / ดีลองค์กร / รีวิวรอตอบ / ประชุมล่าสุด / Recall / ผลโฆษณา / ผู้สมัครงาน
@@ -1838,7 +1842,9 @@ export async function loadQuoteViewsAnswer(q) {
 // เซลส์: ของตัวเอง · ผู้จัดการ: ทุกใบ — เหมือนคำสั่งใน LINE
 // (v1.0.2916) 🧠 คำตอบของร้าน: "สอน: คำถาม = คำตอบ" · คำถามที่ร้านตอบไว้แล้ว → ตอบตามนั้นก่อนเรื่องอื่น
 // (v1.0.3272) ค่าที่ร้านตั้งเอง · ราคาล้างรถ · จุดคุ้มทุน · สัดส่วนรถไฟฟ้า · สมาชิกและแต้ม
-export async function loadShopAsk(q) {
+export async function loadShopAsk(q, raw = q) {
+  const ra = await import('./reportAsk.js'), rep = ra.reportAsk(raw) || ra.reportAsk(q) // ตัวแปลงคำถามย่อ "แยกตามรุ่น" เป็นคำถามอื่น จึงดูคำเดิมก่อน
+  if (rep) return (await import('./reportLoad.js')).reportAnswer(rep) // (v1.0.3320) "ยอดขายแยกตามรุ่นปีนี้"
   const sa = await import('./shopAsk.js')
   const a = sa.shopAsk(q)
   const go = (path, label) => ({ path, label })

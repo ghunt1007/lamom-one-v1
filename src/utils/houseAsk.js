@@ -2,6 +2,8 @@
 // ส่วนล้วน (โหลดข้อมูลใน houseLoad.js)
 import { dmy } from './format.js'
 import { planAsk } from './planAsk.js'
+import { carAsk } from './carAsk.js'
+import { buyAsk } from './buyAsk.js'
 
 const baht = n => `฿${Math.round(Number(n) || 0).toLocaleString('en-US')}`, alive = r => (r || []).filter(x => x && !x.deleted), num = v => Number(v) || 0
 
@@ -18,9 +20,9 @@ export function houseAsk(q) {
   if (/(?:ความ)?(?:พอใจ|พึงพอใจ).{0,14}(?:กี่|คะแนน|เท่าไหร่|เป็นไง)|คะแนน(?:ความ)?พึงพอใจ|\bnps\b/i.test(s) && !/ช่าง|เซลส์/.test(s)) return { kind: 'voice' }
   if (/(?:แข่ง|ชาเลนจ์|ภารกิจ).{0,14}(?:ใครนำ|ใครชนะ|ถึงไหน|ใครที่ ?1)|ใครนำ.{0,8}แข่ง/.test(s)) return { kind: 'contest' }
   if (/^โบนัส(?:พนักงาน|ทีม)?\s*(?:ปีนี้|เดือนนี้)\s*(?:จ่าย|รวม)?(?:ไป)?(?:แล้ว)?\s*(?:เท่าไหร่|เท่าไร|กี่บาท|ใครบ้าง)|^จ่ายโบนัส(?:ไป)?(?:แล้ว)?เท่าไหร่/.test(s)) return { kind: 'bonus', month: /เดือนนี้/.test(s) }
-  return planAsk(s)
+  return carAsk(s) || buyAsk(s) || planAsk(s)
 }
-export const MANAGER_KINDS = new Set(['docsn', 'ottop', 'leftlogin', 'accexp', 'reportok', 'noconsent', 'branch', 'budget', 'partsvalue', 'partnertop', 'lease', 'kpi', 'bonus'])
+export const MANAGER_KINDS = new Set(['openwork', 'partsbuy', 'docsn', 'ottop', 'leftlogin', 'accexp', 'reportok', 'noconsent', 'branch', 'budget', 'partsvalue', 'partnertop', 'lease', 'kpi', 'bonus'])
 
 export function partsValueText(parts) {
   const has = alive(parts).filter(p => num(p.qty) > 0), known = has.filter(p => num(p.unitCost) > 0), sum = known.reduce((a, p) => a + p.qty * p.unitCost, 0), no = has.length - known.length

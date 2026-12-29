@@ -8,7 +8,8 @@ const p = q => parseOpsSpec(normalizeQuery(q))
 
 describe('v1.0.3145', () => {
   it('routes', () => {
-    for (const q of ['เงินสดเข้าวันนี้', 'วันนี้มีเงินเข้าเท่าไหร่', 'ยอดโอนวันนี้', 'รายรับวันนี้'])
+    for (const q of ['เงินสดเข้าวันนี้', 'วันนี้มีเงินเข้าเท่าไหร่', 'รายรับวันนี้']) expect(p(q), q).toMatchObject({ kind: 'cashday' }) // (v1.0.3320) จุดรับเงินจริง + สลิปที่ AI อ่าน
+    for (const q of ['ยอดโอนวันนี้'])
       expect(p(q)).toMatchObject({ kind: 'docask', cat: 'payment_slip', day: 'today' })
     expect(p('คาดว่าเดือนนี้จะได้กี่คัน')).toEqual({ kind: 'dlvfc' })
     expect(p('เดือนนี้น่าจะขายได้กี่คัน')).toEqual({ kind: 'dlvfc' })

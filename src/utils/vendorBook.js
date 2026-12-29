@@ -17,6 +17,10 @@ export function allOrders(orders, old) {
     .filter(o => !o.deleted).sort((a, b) => String(b.requestDate || '').localeCompare(String(a.requestDate || '')))
 }
 
+/** (v1.0.3320) ใบสั่งอะไหล่ (หน้าสั่งอะไหล่) นับเป็นยอดซื้อของผู้ขายด้วย เดิมผู้ขายอะไหล่ขึ้นยอดซื้อ 0 */
+export const partsAsOrders = (parts = []) => parts.filter(o => o && !o.deleted && o.status !== 'draft').map(o => ({ id: o.id, _col: 'parts_orders', cat: 'parts', status: o.status === 'partial' ? 'ordered' : o.status, supplier: o.supplier || '',
+  amount: Number(o.total) || (o.items || []).reduce((a, i) => a + (Number(i.qty) || 0) * (Number(i.unitCost) || 0), 0), requestDate: o.createdDate || o.createdAt, title: (o.items || []).map(i => i.name).filter(Boolean).slice(0, 2).join(', ') || o.poNo || 'ใบสั่งอะไหล่' }))
+
 export function vendorRows({ suppliers = [], vendors = [], orders = [], year }) {
   const by = new Map(), alias = new Map()
   const put = (d, col, x) => {

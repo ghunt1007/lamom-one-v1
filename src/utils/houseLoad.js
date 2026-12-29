@@ -56,6 +56,24 @@ export async function houseAnswer(m) {
     const [{ consentBook }, cs, reg] = await Promise.all([import('./pdpaBook.js'), listLive('customers', f, 'createdAt', 'desc', 10000), listLive('pdpa_consents', f, 'updatedAt', 'desc', 5000).catch(() => [])])
     return { text: pa.consentText(consentBook(cs, reg).rows), next: [], go: go('/quality/pdpa', '🛡 เปิดหน้า PDPA') }
   }
+  if (['buyincome', 'closedays', 'longown'].includes(m.kind)) {
+    const [bk, { mineRows }] = await Promise.all([import('./buyAsk.js'), import('./sellerView.js')])
+    const [bs, cs] = await Promise.all([mineRows(listLive('bookings', f, 'createdAt', 'desc', 10000), 'salesName'), m.kind === 'longown' ? [] : mineRows(listLive('customers', f, 'createdAt', 'desc', 10000), 'assignedTo')])
+    if (m.kind === 'longown') return { text: bk.longOwnText(bs, m.years, today), next: ['ลูกค้าเก่าคนไหนควรโทรหา'], go: go('/crm/churn', '🤝 เปิดลูกค้าที่ควรดูแล') }
+    return { text: m.kind === 'buyincome' ? bk.buyIncomeText(cs, bs, m.car) : bk.closeDaysText(cs, bs, today), next: ['ลูกค้ามาจากช่องทางไหนมากสุด'], go: m.kind === 'buyincome' ? go('/analytics/customers', '👥 เปิดรู้จักลูกค้า') : go('/analytics/funnel', '🔽 เปิดเส้นทางการขาย') }
+  }
+  if (m.kind === 'repairdays') return { text: (await import('./buyAsk.js')).repairDaysText(await listLive('job_cards', f, 'createdAt', 'desc', 5000), today), next: ['ผลงานช่างเดือนนี้'], go: go('/service/tech-kpi', '🛠 เปิดผลงานช่าง') }
+  if (m.kind === 'openwork') return { text: (await import('./buyAsk.js')).openWorkText(await listLive('tasks', f, 'dueDate', 'asc', 3000), today), next: [], go: go('/tasks', '📋 เปิดหน้างาน') }
+  if (m.kind === 'partsbuy') { const [{ monthBangkok }, bk, a, b] = await Promise.all([import('./format.js'), import('./buyAsk.js'), listLive('parts_orders', [], 'createdDate', 'desc', 3000), listLive('purchase_orders', f, 'requestDate', 'desc', 3000).catch(() => [])]); return { text: bk.partsBuyText(a, b, monthBangkok(m.prev ? -1 : 0), m.prev ? 'เดือนก่อน' : 'เดือนนี้'), next: ['อะไหล่ตัวไหนใกล้หมด'], go: go('/service/parts-order', '🛒 เปิดใบสั่งอะไหล่') } }
+  // (v1.0.3320) รถจากเลขตัวถัง · คิวรอรถ · แบตที่ควรดู
+  if (['carvin', 'waitcar', 'battery', 'pushcar'].includes(m.kind)) {
+    const ca = await import('./carAsk.js'), cars = m.kind === 'battery' ? [] : await listLive('vehicles', f, 'arrivedAt', 'desc', 3000)
+    if (m.kind === 'carvin') return { text: ca.carVinText(cars, m.vin), next: [`เลขตัวถัง ${m.vin} ของใคร`], go: go('/dms/vin-lookup', '🔎 ค้นรถ') }
+    if (m.kind === 'pushcar') return { text: ca.pushCarText(cars, await listLive('bookings', f, 'createdAt', 'desc', 5000), today), next: ['รถค้างสต็อกนานมีคันไหน', 'โปรเดือนนี้มีอะไรบ้าง'], go: go('/dms/aging', '⏳ เปิดรถค้างสต็อก') }
+    if (m.kind === 'waitcar') return { text: ca.waitCarText(await listLive('vehicle_reservations', [], 'created', 'desc', 1000), cars, today), next: ['ต้องสั่งรถรุ่นไหนเพิ่ม'], go: go('/dms/reservation', '📋 เปิดคิวรถ') }
+    const [a, b] = await Promise.all([listLive('ev_battery_checks', [], 'checkDate', 'desc', 3000), listLive('ev_battery_vehicles', [], 'plate', 'asc', 1000).catch(() => [])])
+    return { text: ca.batteryText(a, b, today), next: [], go: go('/service/ev-battery', '🔋 เปิดสุขภาพแบต') }
+  }
   if (['clash', 'ottop', 'webreview', 'posts', 'jobsdone', 'docsn'].includes(m.kind)) {
     const da = await import('./dayAsk.js')
     if (m.kind === 'clash') {
