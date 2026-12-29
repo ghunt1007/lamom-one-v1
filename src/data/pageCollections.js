@@ -1399,6 +1399,8 @@ export const PAGE_COLLECTIONS = {
   "charging_stations"
  ],
  "/dms/floorplan": [
+  "bookings",
+  "cash_flow",
   "floor_plan",
   "settings",
   "vehicles"

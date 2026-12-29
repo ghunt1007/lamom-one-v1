@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitFloorPlanDocs } from './FloorPlanFinance.js'
+import { splitFloorPlanDocs } from '../../utils/floorPlan.js'
 
 describe('FloorPlanFinance settings doc', () => {
   it('keeps the settings doc out of the unit list', () => {
