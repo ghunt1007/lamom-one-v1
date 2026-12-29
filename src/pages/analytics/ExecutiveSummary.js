@@ -2,6 +2,7 @@
  * Executive Summary — สรุปผู้บริหารหน้าเดียว
  * Route: /analytics/executive
  */
+import { openJob } from '../../utils/techBoard.js'
 import { modelOf } from '../../utils/carLabel.js'
 import { loadDebts } from '../../utils/debtLoad.js'
 import { listInsurance } from '../../utils/insuranceLoad.js'
@@ -72,7 +73,7 @@ async function computeRealSignals(currSales, growth) {
     // j.createdAt คือ Firestore serverTimestamp() object — new Date() ตรงๆ ได้ Invalid Date เงียบๆ (ไม่ throw)
     // ทำให้เงื่อนไขนี้เป็น false เสมอ (เทียบกับ NaN ได้ false ทุกครั้ง) งานค้างนานแค่ไหนก็ไม่เคยถูกนับว่า "เกิน 5 วัน"
     const overdue = jobs.filter(j => {
-      if (j.status === 'done' || j.status === 'closed') return false
+      if (!openJob(j) || j.status === 'done') return false
       const d = toDate(j.createdAt)
       return d && (now - d) / 86400000 > 5
     })
