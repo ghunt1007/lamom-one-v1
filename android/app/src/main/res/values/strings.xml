@@ -4,4 +4,6 @@
     <string name="title_activity_main">LAMOM ONE</string>
     <string name="package_name">com.lamom.one</string>
     <string name="custom_url_scheme">com.lamom.one</string>
+    <string name="widget_executive_name">LAMOM Executive</string>
+    <string name="widget_executive_description">สรุป Lead งานติดตาม นัดส่งมอบ และรายการรอบันทึกรายได้ แตะเพื่อเปิดงานวันนี้</string>
 </resources>
