@@ -1,4 +1,4 @@
-import { carOf } from './carLabel.js'
+import { carOf, modelOf } from './carLabel.js'
 // ตัวเลขธุรกิจจากใบจอง/ลูกค้าจริง สำหรับให้ LAMI ตอบคำถามผู้จัดการ เช่น "ใครขายเก่งสุดเดือนนี้" "Lead จากไหนปิดได้ดีสุด"
 // ฟังก์ชันล้วน ไม่แตะฐานข้อมูล · ไม่มีเบอร์/นามสกุลลูกค้า (นัดส่งมอบรายคันใช้แค่ชื่อต้น)
 import { DELIVERED_STATUSES } from './deliveryIncome.js'
@@ -68,7 +68,7 @@ export function businessFacts({ customers = [], bookings = [] }, today) {
   const byModel = {}
   bk.filter(b => !CANCELLED.includes(b.status) && String(b.bookingDate || bangkokDate(b.createdAt)).slice(0, 10) >= since).forEach(b => {
     const m = String(b.model || '').trim(); if (!m) return
-    const k = carOf(b)
+    const k = modelOf(b)
     byModel[k] = (byModel[k] || 0) + 1
   })
   // ใบจอง 90 วันล่าสุดแยกช่องทางที่ลูกค้ามา (ช่อง "ที่มา" ในใบจอง) — ให้ตอบ "ช่องทางไหนได้ลูกค้าจริงมากสุด ควรลงงบที่ไหน"

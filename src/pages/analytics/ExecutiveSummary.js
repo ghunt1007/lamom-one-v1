@@ -2,6 +2,7 @@
  * Executive Summary — สรุปผู้บริหารหน้าเดียว
  * Route: /analytics/executive
  */
+import { modelOf } from '../../utils/carLabel.js'
 import { loadDebts } from '../../utils/debtLoad.js'
 import { listInsurance } from '../../utils/insuranceLoad.js'
 import { formatCurrency, formatDate, toDateStr, toDate, todayBangkok, monthBangkok } from '../../utils/format.js'
@@ -41,7 +42,7 @@ async function computeRealSignals(currSales, growth) {
   if (growth > 0) highlights.push({ icon: '📈', text: `ยอดขายเดือนนี้โต ${growth}% จากช่วงเดียวกันเดือนก่อน` })
   if (currSales.length) {
     const byModel = {}
-    currSales.forEach(s => { const k = ((s.brand||'')+' '+(s.model||'')).trim() || '-'; byModel[k] = (byModel[k]||0) + 1 })
+    currSales.forEach(s => { const k = modelOf(s) || '-'; byModel[k] = (byModel[k]||0) + 1 })
     const [topModel, topUnits] = Object.entries(byModel).sort((a,b) => b[1]-a[1])[0] || []
     if (topModel && topUnits >= 2) highlights.push({ icon: '🏆', text: `${escHtml(topModel)} ขายดีสุดเดือนนี้ (${topUnits} คัน)` })
   }

@@ -1,5 +1,7 @@
 // (v1.0.3319) สร้างรายงานเอง: เลือกเรื่อง → แยกตาม → ตัวเลขที่อยากดู → ช่วงเวลา ได้กราฟกับตารางจากข้อมูลจริง
 // เดิมหน้านี้ "กราฟ" เป็นแค่รูปไอคอน และช่องที่ไม่มีข้อมูลขึ้น N/A
+import { finName } from './bookingQuestions.js'
+import { modelOf } from './carLabel.js'
 import { isCancelled, isDelivered } from './bookingStatus.js'
 import { isClosedJob, closedDay } from './serviceRev.js'
 import { knownGross } from './saleCost.js'
@@ -21,7 +23,7 @@ const jobMonth = { month: ['เดือน', r => r.at.slice(0, 7) || 'ไม�
 export const SUBJECTS = {
   sold: {
     label: '🚗 ยอดขาย', from: 'รถที่ส่งมอบหรือตัดตัวเลขแล้ว',
-    by: { salesName: ['เซลส์', r => text(r.salesName)], car: ['รุ่นรถ', r => text(carLabel(r.brand, r.model))], brand: ['ยี่ห้อ', r => text(r.brand)], ...jobMonth, financeCo: ['ไฟแนนซ์', r => text(r.financeCo)], source: ['ที่มาลูกค้า', r => src(r.source)] },
+    by: { salesName: ['เซลส์', r => text(r.salesName)], car: ['รุ่นรถ', r => text(modelOf(r))], brand: ['ยี่ห้อ', r => text(r.brand)], ...jobMonth, financeCo: ['ไฟแนนซ์', r => text(finName(r.financeCo))], source: ['ที่มาลูกค้า', r => src(r.source)] },
     num: {
       n: ['จำนวน', 'คัน', r => r.length], sale: ['ยอดขาย', '฿', sum(r => r.salePrice)], avg: ['ราคาเฉลี่ย/คัน', '฿', rows => rows.length ? Math.round(sum(r => r.salePrice)(rows) / rows.length) : null],
       fin: ['ยอดจัดไฟแนนซ์', '฿', sum(r => r.financeAmount)], ins: ['ประกัน', '฿', sum(r => r.insurance)], acc: ['ของแต่ง', '฿', sum(r => r.accessory)],
@@ -30,7 +32,7 @@ export const SUBJECTS = {
   },
   booking: {
     label: '📝 ใบจอง', from: 'ใบจองทุกใบ นับตามวันจอง',
-    by: { salesName: ['เซลส์', r => text(r.salesName)], car: ['รุ่นรถ', r => text(carLabel(r.brand, r.model))], color: ['สี', r => text(r.colorOut || r.color)], ...jobMonth, status: ['สถานะ', r => text(r.status)], financeCo: ['ไฟแนนซ์', r => text(r.financeCo)], source: ['ที่มาลูกค้า', r => src(r.source || r.leadSource || r.channel)] },
+    by: { salesName: ['เซลส์', r => text(r.salesName)], car: ['รุ่นรถ', r => text(modelOf(r))], color: ['สี', r => text(r.colorOut || r.color)], ...jobMonth, status: ['สถานะ', r => text(r.status)], financeCo: ['ไฟแนนซ์', r => text(finName(r.financeCo))], source: ['ที่มาลูกค้า', r => src(r.source || r.leadSource || r.channel)] },
     num: {
       n: ['จองทั้งหมด', 'ใบ', r => r.length], got: ['ส่งมอบแล้ว', 'ใบ', count(isDelivered)], gone: ['ถอนจอง', 'ใบ', count(isCancelled)], wait: ['ยังรอ', 'ใบ', count(r => !isCancelled(r) && !isDelivered(r))],
       gonePct: ['อัตราถอนจอง', '%', pct(count(isCancelled), r => r.length)], value: ['มูลค่า (ไม่รวมถอนจอง)', '฿', sum(r => isCancelled(r) ? 0 : r.price)],
@@ -43,7 +45,7 @@ export const SUBJECTS = {
   },
   service: {
     label: '🔧 งานซ่อม', from: 'ใบงานที่ปิดแล้ว นับตามวันที่เสร็จ',
-    by: { techName: ['ช่าง', r => text(r.techName)], car: ['รุ่นรถ', r => text(carLabel(r.brand, r.model))], type: ['ประเภทงาน', r => text(r.type)], ...jobMonth },
+    by: { techName: ['ช่าง', r => text(r.techName)], car: ['รุ่นรถ', r => text(modelOf(r))], type: ['ประเภทงาน', r => text(r.type)], ...jobMonth },
     num: { n: ['งาน', 'งาน', r => r.length], money: ['รายได้', '฿', sum(jobTotal)], labor: ['ค่าแรง', '฿', sum(r => r.labor)], avg: ['เฉลี่ยต่องาน', '฿', rows => rows.length ? Math.round(sum(jobTotal)(rows) / rows.length) : null] },
   },
 }

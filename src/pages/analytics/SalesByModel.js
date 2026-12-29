@@ -2,6 +2,7 @@
  * Sales By Model — ยอดขายแยกตามรุ่นรถ
  * Route: /analytics/by-model
  */
+import { modelOf } from '../../utils/carLabel.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { getSoldData } from '../../core/db.js'
@@ -46,7 +47,7 @@ export default async function SalesByModelPage(container) {
         const mo = parseInt((s.date || s.bookingDate || '').slice(5, 7)) - 1
         if (mo < 0 || mo > 11 || isNaN(mo)) return
         const brand = s.brand || '', model = s.model || ''
-        const key = (brand + ' ' + model).trim().toLowerCase()
+        const key = modelOf(s) || '-'
         if (!realMonthly[key]) realMonthly[key] = { brand, model, units: Array(12).fill(0), revenue: Array(12).fill(0), sales: [] }
         realMonthly[key].units[mo]++
         realMonthly[key].revenue[mo] += s.salePrice || 0
@@ -59,9 +60,9 @@ export default async function SalesByModelPage(container) {
       MODELS = Object.entries(realMonthly).map(([key, r], i) => {
         const units = r.units.reduce((a, v) => a + v, 0) || 1
         const revenue = r.revenue.reduce((a, v) => a + v, 0)
-        const cat = catalog.find(v => (v.brand + ' ' + v.model).toLowerCase() === key)
+        const cat = catalog.find(v => modelOf(v) === key)
         return {
-          model: (r.brand + ' ' + r.model).trim() || key, brand: r.brand || '-', type: cat?.fuel === 'BEV' ? 'EV' : (cat?.fuel || '-'),
+          key, model: key, brand: r.brand || '-', type: cat?.fuel === 'BEV' ? 'EV' : (cat?.fuel || '-'),
           color: PALETTE[i % PALETTE.length], icon: ICONS[i % ICONS.length],
           price: Math.round(revenue / units), monthly: r.units, colors: cat?.colors || [],
           margin: knownGross(r.sales).pct, // นับเฉพาะคันที่รู้ต้นทุน · null = ยังไม่มีคันไหนกรอก
@@ -72,8 +73,7 @@ export default async function SalesByModelPage(container) {
 
   // Find real data for a model
   function findReal(m) {
-    const key = (m.brand + ' ' + m.model).toLowerCase()
-    return realMonthly[key] || null
+    return realMonthly[m.key] || null
   }
 
   // Get units for model at period (real or demo)

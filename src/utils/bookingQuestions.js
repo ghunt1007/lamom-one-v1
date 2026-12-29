@@ -19,16 +19,18 @@ import { bookingYnColumn } from './bookingYn.js'
 export { bookingYnColumn }
 // (v1.0.3146) "ลูกค้าที่ผ่อนกับกรุงศรี" / "ใบจองกสิกร" → ใบจองที่ยังเปิดของไฟแนนซ์นั้น (ช่อง ไฟแนนซ์ ในใบจอง)
 const FIN_COS = [
-  ['กรุงศรี', /กรุงศรี|krungsri|\bbay\b/i, ['กรุงศรี', 'krungsri', 'bay']],
+  ['กรุงศรี', /กรุงศรี|krungsri|ayudhya|\bbay\b/i, ['กรุงศรี', 'krungsri', 'bay']],
   ['กสิกร', /กสิกร|kbank|k-?leasing|เคลีสซิ่ง/i, ['กสิกร', 'kbank', 'kleasing', 'kl']],
   ['ทีทีบี', /ทีทีบี|\bttb\b|ธนชาต/i, ['ทีทีบี', 'ttb', 'ธนชาต']],
   ['ไทยพาณิชย์', /ไทยพาณิชย์|\bscb\b/i, ['ไทยพาณิชย์', 'scb']],
   ['เกียรตินาคิน', /เกียรตินาคิน|\bkkp\b/i, ['เกียรตินาคิน', 'kkp']],
   ['ทิสโก้', /ทิสโก้|tisco/i, ['ทิสโก้', 'tisco']],
-  ['กรุงไทย', /กรุงไทย|\bktb\b/i, ['กรุงไทย', 'ktb']],
+  ['กรุงไทย', /กรุงไทย|krungthai|\bktb\b/i, ['กรุงไทย', 'ktb']],
   ['ออมสิน', /ออมสิน|\bgsb\b/i, ['ออมสิน', 'gsb']],
   ['ICBC', /icbc/i, ['icbc']],
 ]
+/** (v1.0.3345) ชื่อเดียวสำหรับรวมยอด: "BAY" จาก Sheet กับ "ธนาคารกรุงศรี (Krungsri Auto)" ในแอป = กรุงศรี */
+export const finName = v => { const s = String(v || '').trim(); return FIN_COS.find(([, re]) => re.test(s))?.[0] || s }
 export function finCoOf(s) {
   const t = String(s || '')
   if (!/ผ่อน|ไฟแนนซ์|ใบจอง|ลูกค้า|ใคร|จัด|ยื่น|กู้/.test(t) || /ดอก|เรท|ค่างวด|งวดละ|เดือนละ|อนุมัติ\s*(?:เร็ว|ง่าย|เยอะ)|ไหน\s*(?:ดี|ถูก)/.test(t)) return null

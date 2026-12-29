@@ -42,3 +42,12 @@ export function countDue(rows = [], today = '') {
     return { ...p, abc: abc.get(p.id), counted, over: days - EVERY[abc.get(p.id)] }
   }).filter(p => p.over >= 0 && (p.qty > 0 || p.abc !== 'C')).sort((a, b) => a.abc.localeCompare(b.abc) || (b.over > a.over ? 1 : b.over < a.over ? -1 : 0))
 }
+
+// (v1.0.3345) อะไหล่ที่เงินจม: มีของแต่ไม่ถูกใช้หรือรับเข้าเกิน 180 วัน เงินที่จมมากขึ้นก่อน · ไม่รู้วันเริ่ม = ไม่เดา
+export const IDLE_DAYS = 180
+export function idleParts(rows = [], today = '') {
+  return rows.map(p => {
+    const last = [iso(p.lastUsed), iso(p.createdAt), ...(p.log || []).filter(l => l?.why !== COUNT_WHY).map(l => iso(l.at))].map(x => x.slice(0, 10)).filter(Boolean).sort().pop()
+    return { ...p, idle: last ? Math.floor((Date.parse(today) - Date.parse(last)) / 864e5) : null, tied: num(p.qty) * num(p.unitCost) }
+  }).filter(p => p.qty > 0 && p.idle >= IDLE_DAYS).sort((a, b) => b.tied - a.tied || b.idle - a.idle)
+}

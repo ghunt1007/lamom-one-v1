@@ -14,3 +14,18 @@ it('S07 (2026) ในฐานข้อมูลรุ่น กับ S07 ใ�
   expect(modelKey({ brand: 'Deepal', model: 'S07 (2026)' })).toBe(modelKey({ brand: 'DEEPAL', model: 'S07' }))
   expect(modelKey({ model: 'MG4 (MY2026)' })).toBe('mg4'); expect(modelKey({ model: 'S05' })).not.toBe('s07')
 })
+import { modelOf } from './carLabel.js'
+it('รวมยอดรุ่นเดียวกันที่เขียนต่างกัน', () => {
+  const k = new Set([{ brand: 'Deepal', model: 'S07 (2026)' }, { brand: 'DEEPAL', model: 'DEEPAL S07' }, { model: 'Deepal S07' }].map(modelOf))
+  expect([...k]).toEqual(['DEEPAL S07']); expect(modelOf({ brand: 'MG', model: 'MG4 (MY2026)' })).toBe('MG MG4'); expect(modelOf({})).toBe('')
+})
+import { idleParts } from './partsPlan.js'
+it('อะไหล่นิ่งเกิน 180 วัน ไม่นับการนับสต็อกเป็นความเคลื่อนไหว', () => {
+  const T = '2026-12-29', p = { qty: 2, unitCost: 100, createdAt: '2026-01-01' }
+  expect(idleParts([{ id: 'a', ...p }, { id: 'b', ...p, lastUsed: '2026-12-01' }, { id: 'c', ...p, unitCost: 900, log: [{ why: 'นับสต็อกจริง', at: '2026-12-20' }] }, { id: 'd', ...p, qty: 0 }, { id: 'e', qty: 1 }], T).map(x => x.id)).toEqual(['c', 'a'])
+})
+import { finName } from './bookingQuestions.js'
+it('ชื่อไฟแนนซ์ที่เขียนต่างกันรวมเป็นแถวเดียว', () => {
+  expect(['BAY', 'ธนาคารกรุงศรี (Krungsri Auto)', 'BAY Auto'].map(finName)).toEqual(['กรุงศรี', 'กรุงศรี', 'กรุงศรี'])
+  expect(['KBANK', 'KBank Leasing', 'TTB', 'ttb (ธนชาต)', 'ORIX', '', 'ซื้อสด'].map(finName)).toEqual(['กสิกร', 'กสิกร', 'ทีทีบี', 'ทีทีบี', 'ORIX', '', 'ซื้อสด'])
+})

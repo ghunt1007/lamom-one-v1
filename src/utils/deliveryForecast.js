@@ -10,6 +10,7 @@
 //     · รถ (ถ้ามีข้อมูลสต็อก/ใบสั่งรถ): มีรถว่างแล้ว ดันขึ้น รถจะมาหลังสิ้นเดือน/ยังไม่มีรถ ลดลง
 //     · อัตราถอนจองจริงของร้าน 6 เดือนล่าสุด
 //  3) คาดการณ์ = ส่งมอบแล้ว + ผลรวมโอกาส · ช่วงแย่–ดี = ±1.28 ส่วนเบี่ยงเบน (ประมาณช่วง 80%)
+import { modelOf } from './carLabel.js'
 import { isCancelled, isDelivered, isOpenBooking } from './bookingStatus.js'
 import { carOf } from './carLabel.js'
 
@@ -158,8 +159,8 @@ export function deliveryForecast({ bookings = [], vehicles = [], orders = [], et
   const group = (key) => {
     const m = new Map()
     const row = k => { if (!m.has(k)) m.set(k, { key: k, delivered: 0, expected: 0, open: 0 }); return m.get(k) }
-    deliveredRows.forEach(b => { const r = row(key === 'car' ? (carOf(b) || String(b.model || '').trim() || 'ไม่ระบุรุ่น') : (String(b.salesName || '').trim() || 'ไม่ระบุ')); r.delivered++; r.expected++ })
-    items.forEach(i => { const r = row(i[key]); r.expected += i.p; r.open++ })
+    deliveredRows.forEach(b => { const r = row(key === 'car' ? (modelOf(b) || 'ไม่ระบุรุ่น') : (String(b.salesName || '').trim() || 'ไม่ระบุ')); r.delivered++; r.expected++ })
+    items.forEach(i => { const r = row(key === 'car' ? modelOf({ model: i.car }) || i.car : i[key]); r.expected += i.p; r.open++ })
     return [...m.values()].map(r => ({ ...r, expected: Math.round(r.expected * 10) / 10 })).sort((a, b) => b.expected - a.expected || b.delivered - a.delivered)
   }
   const byGroup = Object.keys(GROUP_LABEL).map(g => {
