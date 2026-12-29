@@ -300,7 +300,6 @@ export default async function TargetActualPage(container) {
         return { เดือน: m.label, เป้าคัน: m.unitsTarget, จริงคัน: m.unitsActual, 'Achievement%': sp+'%', เป้ารายได้: m.revenueTarget, รายได้จริง: m.revenueActual, 'Revenue%': rp+'%' }
       })
       exportToExcel(rows, 'target_vs_actual')
-      showToast('✅ Export สำเร็จ', 'success')
     })
   }
 

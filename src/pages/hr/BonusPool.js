@@ -87,7 +87,7 @@ export default async function BonusPoolPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🎁 Staff Bonus Pool</div>
-            <div class="page-subtitle">คำนวณ Bonus ตาม KPI · ${POOL_BUDGET ? 'งบประมาณ ' + formatCurrency(POOL_BUDGET) : 'ยังไม่ได้ตั้งงบ'} · ${staff.length} คน</div>
+            <div class="page-subtitle">คำนวณโบนัสตาม KPI · ${POOL_BUDGET ? 'งบประมาณ ' + formatCurrency(POOL_BUDGET) : 'ยังไม่ได้ตั้งงบ'} · ${staff.length} คน</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="add-staff-btn">+ เพิ่มพนักงาน</button>
@@ -137,7 +137,7 @@ export default async function BonusPoolPage(container) {
                   </div>
                   <div style="display:flex;gap:12px;margin-top:5px">
                     <div>
-                      <div style="font-size:0.62rem;color:var(--text-muted)">KPI Score</div>
+                      <div style="font-size:0.62rem;color:var(--text-muted)">คะแนน KPI</div>
                       <div style="font-weight:700;color:${kpiColor(s.kpi)};font-size:0.86rem">${s.kpi}%</div>
                     </div>
                     <div>
@@ -145,7 +145,7 @@ export default async function BonusPoolPage(container) {
                       <div style="font-size:0.82rem">${formatCurrency(s.base)}</div>
                     </div>
                     <div>
-                      <div style="font-size:0.62rem;color:var(--text-muted)">Multiplier</div>
+                      <div style="font-size:0.62rem;color:var(--text-muted)">ตัวคูณ</div>
                       <div style="font-size:0.82rem">${s.multiplier}x</div>
                     </div>
                     <div>
@@ -229,8 +229,8 @@ export default async function BonusPoolPage(container) {
         <div class="input-group"><label class="input-label">ตำแหน่ง</label><input class="input" id="ns-role"></div>
         <div class="input-group"><label class="input-label">แผนก</label><input class="input" id="ns-dept"></div>
         <div class="input-group"><label class="input-label">เงินเดือนฐาน (บาท) *</label><input class="input" type="number" inputmode="numeric" id="ns-base"></div>
-        <div class="input-group"><label class="input-label">Multiplier</label><input class="input" type="number" step="0.5" id="ns-mult" value="1"></div>
-        <div class="input-group"><label class="input-label">KPI Score (%) *</label><input class="input" type="number" id="ns-kpi" min="0" max="100"></div>
+        <div class="input-group"><label class="input-label">ตัวคูณ</label><input class="input" type="number" step="0.5" id="ns-mult" value="1"></div>
+        <div class="input-group"><label class="input-label">คะแนน KPI (%) *</label><input class="input" type="number" id="ns-kpi" min="0" max="100"></div>
       </div>`,
       async onConfirm() {
         const name = document.getElementById('ns-name')?.value?.trim()
@@ -259,9 +259,9 @@ export default async function BonusPoolPage(container) {
     openModal({
       title:`✏️ ปรับ Bonus — ${escHtml(s.name)}`, size:'xs',
       body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:8px">
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">KPI Score (%)</label>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">คะแนน KPI (%)</label>
           <input class="input" id="kpi-val" type="number" value="${__escA(s.kpi)}" min="0" max="100" style="width:100%;margin-top:4px"></div>
-        <div><label style="font-size:0.72rem;color:var(--text-muted)">Multiplier</label>
+        <div><label style="font-size:0.72rem;color:var(--text-muted)">ตัวคูณ</label>
           <input class="input" id="mult-val" type="number" value="${__escA(s.multiplier)}" min="0" max="5" step="0.5" style="width:100%;margin-top:4px"></div>
         <div style="font-size:0.72rem;color:var(--text-muted)">Bonus จะถูกคำนวณใหม่อัตโนมัติ</div>
       </div>`,

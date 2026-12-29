@@ -87,7 +87,7 @@ export default async function EmployeeKpiPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📋 ประเมินผลงานพนักงานรายบุคคล</div>
-            <div class="page-subtitle">Employee KPI — ประเมินได้ทั้งรายวัน/รายสัปดาห์/รายเดือน/รายปี</div>
+            <div class="page-subtitle">ประเมินได้ทั้งรายวัน/รายสัปดาห์/รายเดือน/รายปี</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="new-eval-btn">+ ประเมินผลงาน</button>

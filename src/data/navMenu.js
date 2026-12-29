@@ -316,7 +316,6 @@ export const NAV = [
       { icon: '🤖', label: 'ทีม AI ทำงานให้', labelEn: 'AI Agent Team', labelZh: 'AI 团队', path: '/ai/team' },
       { icon: '💫', label: 'ผู้ช่วยส่วนตัว', labelEn: 'Personal Assistant', labelZh: '个人助理', path: '/ai/personal' },
       { icon: '🤖', label: 'ทีมผู้ช่วย AI', labelEn: 'AI Officers', path: '/ai' },
-      { icon: '🧠', label: 'สมอง LAMI', labelEn: 'LAMI Brain', path: '/ai/lami' },
       { icon: '🎯', label: 'โค้ชการขาย (AI)', labelEn: 'Sales Coach', path: '/ai/sales-coach' },
       { icon: '🔮', label: 'ข้อสังเกตจาก AI', labelEn: 'AI Insights', path: '/ai/insights' },
       { icon: '🧠', label: 'ให้คะแนน Lead', labelEn: 'Lead Scoring', path: '/ai/lead-scoring' },

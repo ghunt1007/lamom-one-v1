@@ -137,7 +137,6 @@ export default async function FinanceRateSheetsPage(container) {
       วันที่เริ่ม: formatDate(s.dateFrom), วันที่สิ้นสุด: formatDate(s.dateTo), เงื่อนไข: s.conditions,
       คอมไฟแนนซ์: s.financeCommission, Extra: s.extraPayment, Subsidy: s.subsidy, สถานะ: STATUS_MAP[s.status]?.label || s.status,
     })), 'finance-rate-sheets-' + todayBangkok() + '.xlsx', 'ดอกเบี้ยไฟแนนซ์')
-    showToast('📥 Export แล้ว', 'success')
   }
 
   // ── Table ─────────────────────────────────────────────────────────────────

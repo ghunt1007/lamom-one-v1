@@ -175,9 +175,9 @@ export default async function AnalyticsDashboard(container) {
         <div style="display:flex;gap:4px;margin-bottom:16px">
           ${[
             ['overview','📊 ภาพรวม'],
-            ['forecast','🔮 Forecast'],
-            ['staffperf','🏆 Staff KPI'],
-            ['report','📋 Report Builder'],
+            ['forecast','🔮 คาดการณ์'],
+            ['staffperf','🏆 ผลงานทีม'],
+            ['report','📋 สร้างรายงาน'],
           ].map(([t,l]) => `<button class="btn btn-sm ${activeTab===t?'btn-primary':'btn-secondary'} a-tab" data-t="${t}">${l}</button>`).join('')}
         </div>
 
@@ -261,7 +261,7 @@ export default async function AnalyticsDashboard(container) {
           </div>
 
           <div class="card" style="padding:20px">
-            <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">🔽</span> Sales Funnel${FUNNEL ? ' (สถานะปัจจุบัน)' : ''}</div>
+            <div class="dash-h" style="font-weight:700;margin-bottom:14px"><span class="fx-chip fx-chip-sm">🔽</span> ลูกค้าแต่ละขั้น${FUNNEL ? ' (สถานะปัจจุบัน)' : ''}</div>
             ${funnelSteps.map(f => {
               const pct = Math.round(f.value / maxFunnel * 100)
               return `
@@ -384,7 +384,7 @@ export default async function AnalyticsDashboard(container) {
       <div style="display:flex;flex-direction:column;gap:16px">
         <div class="card" style="padding:20px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-            <div style="font-weight:700">📋 Report Builder</div>
+            <div style="font-weight:700">📋 สร้างรายงาน</div>
             <div style="display:flex;gap:6px">
               ${Object.keys(metrics).map(k => `
                 <button class="btn btn-sm ${reportMetric===k?'btn-primary':'btn-secondary'} rb-btn" data-k="${k}">

@@ -170,7 +170,6 @@ export default async function InsuranceRenewalPage(container) {
     document.getElementById('add-ins-btn')?.addEventListener('click', openAddForm)
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(policies.map(p => ({ ID: p.id, ลูกค้า: p.customerName, รถ: p.vehicleModel, ทะเบียน: p.vehiclePlate, บริษัท: p.insurer, ประเภท: INS_TYPE[p.type]?.label, เบี้ย: p.premium, หมดอายุ: p.expiryDate, สถานะ: RENEWAL_STATUS[p.status]?.label })), 'insurance_renewals')
-      showToast('📥 Export แล้ว!', 'success')
     })
     bindEdit(container, POLICY_FORM, policies, loadData)
     container.querySelectorAll('.open-ins-btn').forEach(b => b.addEventListener('click', () => {

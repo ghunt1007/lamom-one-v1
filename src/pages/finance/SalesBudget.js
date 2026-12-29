@@ -295,7 +295,6 @@ export default async function SalesBudgetPage(container) {
         เดือน: `${mo} ${be(year)}`, 'เป้า (คัน)': plan.units[m], 'ส่งมอบจริง (คัน)': a.units[m],
         เป้ายอดเงิน: plan.targets[m], ยอดจริง: a.revenue[m], งบแถม: plan.focBudget[m], แถมใช้จริง: a.foc[m],
       })), 'sales_budget_' + be(year))
-      showToast('📥 ส่งออกแล้ว', 'success')
     })
   }
 

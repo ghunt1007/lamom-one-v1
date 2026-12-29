@@ -141,7 +141,7 @@ export default async function DocumentStudioPage(container) {
           <div class="page-subtitle" id="doc-count">กำลังโหลด...</div>
         </div>
         <div class="page-actions">
-          <button class="btn btn-secondary btn-sm" id="doc-export-btn">📥 Export รายการ</button>
+          <button class="btn btn-secondary btn-sm" id="doc-export-btn">📥 ส่งออกรายการ</button>
           <button class="btn btn-primary" id="doc-new-btn">+ สร้างเอกสาร</button>
         </div>
       </div>
@@ -201,7 +201,6 @@ export default async function DocumentStudioPage(container) {
   document.getElementById('doc-export-btn').addEventListener('click', () => {
     if (!docs.length) return
     exportToExcel(docs.map(d => ({ ชื่อเอกสาร: d.title, ประเภท: DOC_TYPES[d.type]?.label||d.type, สถานะ: STATUS_INFO[d.status]?.label||d.status, วันที่สร้าง: formatDate(d.createdAt) })), 'documents.xlsx', 'เอกสาร')
-    showToast('Export แล้ว','success')
   })
   document.getElementById('see-all-templates').addEventListener('click', () => {
     const { el: tmplEl, close: tmplClose } = openModal({
@@ -386,8 +385,8 @@ function openDocEditor(doc) {
       `
     })
     document.getElementById('share-copy-btn')?.addEventListener('click', () => {
-      navigator.clipboard?.writeText(shareUrl).then(() => showToast('📋 Copy Link แล้ว (อ้างอิงภายในเท่านั้น)', 'success'))
-        .catch(() => showToast('📋 Copy: ' + shareUrl, 'success'))
+      navigator.clipboard?.writeText(shareUrl).then(() => showToast('📋 คัดลอกลิงก์แล้ว (อ้างอิงภายในเท่านั้น)', 'success'))
+        .catch(() => showToast('ลิงก์: ' + shareUrl, 'success'))
     })
   })
 }

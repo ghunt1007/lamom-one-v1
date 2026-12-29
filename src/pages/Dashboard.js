@@ -1317,7 +1317,7 @@ export default async function DashboardPage(container) {
         const bookedInM = bookings.filter(b => (b.bookingDate || '').startsWith(selectedMonth)).length
         const dlvInM = bookings.filter(b => ['ส่งมอบแล้ว', 'ตัดตัวเลขรอส่งมอบ'].includes(b.status) && (b.cutDate || b.actualDeliveryDate || '').startsWith(selectedMonth)).length
         const stages = [
-          { label: '🧲 Leads เข้าใหม่', count: leadsInM, color: 'info' },
+          { label: '🧲 ลูกค้าเข้าใหม่', count: leadsInM, color: 'info' },
           { label: '📝 เปิดใบจอง', count: bookedInM, color: 'primary' },
           { label: '✅ ส่งมอบสำเร็จ', count: dlvInM, color: 'success' },
         ]

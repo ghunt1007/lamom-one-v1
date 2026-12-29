@@ -328,7 +328,6 @@ export default async function QuotationBuilderPage(container) {
         วันที่ออก: formatDate(q.createdDate), เซลส์: q.salesperson || '', เบอร์: q.phone || '', หมดอายุ: formatDate(q.validUntil),
         เหตุผลที่ไม่เอา: q.rejectReason || '', ใบจอง: q.bookingId ? 'มีแล้ว' : sheetBooked.has(q.id) ? 'จองแล้ว (Sheet)' : '', นัดโทรถัดไป: nextCall.get(q.id) ? formatDate(nextCall.get(q.id)) : ''
       })), 'quotations')
-      showToast('📥 Export แล้ว!', 'success')
     })
     tapToOpen(container, '.qt-doc', '.open-qt-btn') // (v1.0.2356) แตะทั้งการ์ดเพื่อเปิดใบเสนอ
     container.querySelectorAll('.open-qt-btn').forEach(b => b.addEventListener('click', () => {

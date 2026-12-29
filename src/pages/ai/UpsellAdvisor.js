@@ -27,7 +27,7 @@ import { stripTitle } from '../../../workers/greetName.js'
 const OPP_TYPES = {
   insurance: { icon: '🛡', label: 'ต่อ/ทำประกันภัย', priority: 'high' },
   service:   { icon: '🔧', label: 'นัดตรวจเช็คระยะ', priority: 'med' },
-  upgrade:   { icon: '🚗', label: 'พิจารณา Trade-in/อัปเกรดรุ่นใหม่', priority: 'low' },
+  upgrade:   { icon: '🚗', label: 'ชวนเทิร์นคันเก่าเป็นรุ่นใหม่', priority: 'low' },
 }
 const PRIORITY = { high:{ label:'สูง', color:'var(--danger)' }, med:{ label:'กลาง', color:'var(--warning)' }, low:{ label:'ต่ำ', color:'var(--text-muted)' } }
 
@@ -89,7 +89,7 @@ export default async function UpsellAdvisorPage(container) {
           price: null })
       }
       if (s.date && new Date(s.date) < twoYearsAgo) {
-        opportunities.push({ type: 'upgrade', reason: `ซื้อรถมาแล้ว ${formatDate(s.date)} (เกิน 2 ปี) อาจสนใจดูรุ่นใหม่/Trade-in`, price: null })
+        opportunities.push({ type: 'upgrade', reason: `ซื้อรถมาแล้ว ${formatDate(s.date)} (เกิน 2 ปี) อาจสนใจดูรุ่นใหม่หรือเทิร์นคันเดิม`, price: null })
       }
 
       return { ...cust, mileage: latestJob?.mileage || null, lastService: latestJob?.createdAt || null, opportunities }
@@ -118,14 +118,14 @@ export default async function UpsellAdvisorPage(container) {
             <div class="page-subtitle">วิเคราะห์โอกาส Upsell จากข้อมูลจริง · ${customers.length} คน · ${allOpps.length} โอกาส</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="campaign-btn" ${highCount ? '' : 'disabled'}>📤 ส่ง SMS Priority สูงทั้งหมด</button>
+            <button class="btn btn-primary" id="campaign-btn" ${highCount ? '' : 'disabled'}>📤 ส่ง SMS หาคนที่ควรติดต่อก่อน</button>
           </div>
         </div>
         </section>
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('💰 มูลค่าที่ทราบราคา', formatCurrency(totalOpportunity), 'var(--success)')}
-          ${sc('🔴 Priority สูง', highCount+' รายการ', 'var(--danger)')}
+          ${sc('🔴 ควรติดต่อก่อน', highCount+' รายการ', 'var(--danger)')}
           ${sc('👥 ลูกค้าที่มีโอกาส', customers.length+' คน', 'var(--primary)')}
           ${sc('📋 โอกาสทั้งหมด', allOpps.length+' รายการ', 'var(--text)')}
         </div>
@@ -163,9 +163,9 @@ export default async function UpsellAdvisorPage(container) {
         seenPhone.add(key); targets.push({ c, o, i })
       }))
       openModal({
-        title:'📤 ส่งข้อความ Priority สูงทั้งหมด', size:'sm',
+        title:'📤 ส่งข้อความหาคนที่ควรติดต่อก่อน', size:'sm',
         body:`<div style="font-size:0.8rem">
-          <p style="color:var(--text-muted);margin-bottom:10px">ส่งข้อความแจ้งโอกาส Priority สูงทั้งหมด ${targets.length} รายการ (ต้องมีเบอร์โทรจริง) · ${viaSummary(targets.filter(t => t.c.phone && !blocked.has(phoneKey(t.c.phone))), prefs, t => t.c.phone) || '-'} — ผูก LINE แล้วส่งทาง LINE</p>
+          <p style="color:var(--text-muted);margin-bottom:10px">ส่งข้อความถึงคนที่ควรติดต่อก่อนทั้งหมด ${targets.length} รายการ (ต้องมีเบอร์โทรจริง) · ${viaSummary(targets.filter(t => t.c.phone && !blocked.has(phoneKey(t.c.phone))), prefs, t => t.c.phone) || '-'} — ผูก LINE แล้วส่งทาง LINE</p>
           ${targets.map(({c,o})=>`
             <div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:0.76rem">
               <b>${esc(c.name)}</b> — ${(OPP_TYPES[o.type] || UNKNOWN_STATUS).label} ${!c.phone ? '<span style="color:var(--danger)">(ไม่มีเบอร์โทร)</span>' : blocked.has(phoneKey(c.phone)) ? '<span style="color:var(--warning)">(ไม่ยินยอมรับข่าวสาร — ข้าม)</span>' : ''}

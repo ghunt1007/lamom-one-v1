@@ -260,7 +260,6 @@ export default async function DailyReportPage(container) {
         `Daily_Report_${viewDate}.xlsx`,
         'Daily'
       )
-      showToast(`📥 ส่งออกรายงาน ${viewDate} แล้ว`, 'success')
     })
     document.getElementById('prev-day-btn')?.addEventListener('click', () => { viewDate = addDays(viewDate, -1); renderPage() })
     document.getElementById('today-btn')?.addEventListener('click', () => { viewDate = todayStr(); renderPage() })

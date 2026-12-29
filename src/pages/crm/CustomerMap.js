@@ -74,7 +74,7 @@ export default async function CustomerMapPage(container) {
           ${kpi('👥 ลูกค้าที่จองรถ', `${people.toLocaleString()} ราย`, 'primary')}
           ${kpi(`💰 มูลค่ารวม ${totalBookings.toLocaleString()} ใบจอง`, formatCurrency(totalRevenue), 'success')}
           ${kpi('🗺 พื้นที่หลัก', escHtml(sorted[0]?.name || '—'), 'secondary')}
-          ${kpi('🚀 โตเร็วสุด (YoY)', fastest && fastest.growth > 0 ? escHtml(fastest.name) + ' +' + fastest.growth + '%' : fastest ? '— ยังไม่มีจังหวัดที่โตกว่าช่วงเดียวกันปีก่อน' : '— ยังไม่มีข้อมูลเทียบปีก่อน', 'warning')}
+          ${kpi('🚀 โตเร็วสุดเทียบปีก่อน', fastest && fastest.growth > 0 ? escHtml(fastest.name) + ' +' + fastest.growth + '%' : fastest ? '— ยังไม่มีจังหวัดที่โตกว่าช่วงเดียวกันปีก่อน' : '— ยังไม่มีข้อมูลเทียบปีก่อน', 'warning')}
         </div>
 
         <!-- Sort -->
@@ -124,7 +124,6 @@ export default async function CustomerMapPage(container) {
         'แผนที่ลูกค้า.xlsx',
         'แผนที่ลูกค้า'
       )
-      showToast('📥 ส่งออกแล้ว', 'success')
     })
   }
 

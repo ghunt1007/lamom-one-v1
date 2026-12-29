@@ -119,7 +119,7 @@ export default async function AuditLogPage(container) {
                   <td style="font-family:monospace;font-size:0.75rem;color:var(--text-muted)">${escHtml(l.ip) || '-'}</td>
                 </tr>`
               }).join('')}
-              ${!list.length ? `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-muted)">ไม่พบ Log</td></tr>` : ''}
+              ${!list.length ? `<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--text-muted)">ไม่พบรายการ</td></tr>` : ''}
             </tbody>
           </table></div>
         </div>
@@ -132,7 +132,6 @@ export default async function AuditLogPage(container) {
     document.getElementById('module-sel')?.addEventListener('change', e => { moduleFilter = e.target.value; renderPage() })
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(list.map(l => ({ เวลา: l.ts || '-', ผู้ใช้: l.user || '-', Role: l.role || '-', Action: l.action || '-', Module: l.module || '-', Resource: l.resource || '-', รายละเอียด: l.detail || '-', IP: l.ip || '-' })), 'audit_log')
-      showToast('📥 Export Audit Log แล้ว!', 'success')
     })
   }
 

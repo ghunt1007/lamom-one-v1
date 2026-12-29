@@ -101,7 +101,6 @@ export default async function ErrorLogPage(container) {
     document.getElementById('search-inp')?.addEventListener('input', e => { search = e.target.value; renderPage() })
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(list.map(l => ({ เวลา: l.createdAt ? formatDateTime(l.createdAt) : '-', ผู้ใช้: l.userName || '-', ข้อความ: l.message || '-', หน้า: l.url || '-', บรรทัด: l.line || '-' })), 'error_log')
-      showToast('📥 Export Error Log แล้ว!', 'success')
     })
     document.getElementById('clear-btn')?.addEventListener('click', async () => {
       if (!await confirmDialog({ title: 'ล้าง Error Log ทั้งหมด', message: `ลบรายการ error ทั้งหมด ${logs.length} รายการ? การกระทำนี้ย้อนกลับไม่ได้`, confirmText: 'ลบทั้งหมด', danger: true })) return

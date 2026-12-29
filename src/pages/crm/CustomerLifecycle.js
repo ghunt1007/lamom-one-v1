@@ -25,7 +25,7 @@ const LIFECYCLE_STAGES = {
   first_buyer: { label: 'ลูกค้าใหม่', color: 'primary', icon: '🌟', desc: 'ซื้อครั้งแรก' },
   repeat:      { label: 'ลูกค้าประจำ', color: 'success', icon: '💚', desc: 'ซื้อซ้ำ 2+ ครั้ง' },
   champion:    { label: 'Champion', color: 'warning', icon: '👑', desc: 'ยอดสูง + แนะนำ' },
-  at_risk:     { label: 'At Risk', color: 'danger', icon: '⚠️', desc: 'ไม่ได้ติดต่อ 6+ เดือน' },
+  at_risk:     { label: 'เสี่ยงหาย', color: 'danger', icon: '⚠️', desc: 'ไม่ได้ติดต่อ 6+ เดือน' },
   churned:     { label: 'หลุดแล้ว', color: 'secondary', icon: '💔', desc: 'ไม่กลับมา' },
 }
 
@@ -110,10 +110,10 @@ export default async function CustomerLifecyclePage(container) {
         purchases = stats.purchases; totalValue = stats.totalValue
         lastContact = stats.lastDate || lastContact; model = stats.model || model
         stage = classifyPurchaseStage(purchases, stats.lastDate)
-        nextAction = realSignalAction(name, stage === 'at_risk' ? 'โทรหาด่วน!' : stage === 'champion' ? 'เสนอรุ่นใหม่ / ขอ referral' : 'เช็คความพอใจ')
+        nextAction = realSignalAction(name, stage === 'at_risk' ? 'โทรหาด่วน!' : stage === 'champion' ? 'เสนอรุ่นใหม่ / ขอให้แนะนำเพื่อน' : 'เช็คความพอใจ')
       } else if (c.isLost) {
         stage = 'churned'
-        nextAction = realSignalAction(name, 'Win-back campaign')
+        nextAction = realSignalAction(name, 'ชวนกลับมา')
       } else {
         stage = 'prospect'
         nextAction = realSignalAction(name, c.stage === 'booking' ? 'ติดตามจนส่งมอบ' : c.stage === 'lead' ? 'ขอเบอร์ติดต่อ/LINE' : 'ติดตาม / เสนอใบเสนอราคา')
@@ -203,7 +203,7 @@ export default async function CustomerLifecyclePage(container) {
                 <th style="padding:8px 10px;text-align:right">ซื้อ</th>
                 <th style="padding:8px 10px;text-align:right">มูลค่า</th>
                 <th style="padding:8px 10px">ติดต่อล่าสุด</th>
-                <th style="padding:8px 14px">Action ต่อไป</th>
+                <th style="padding:8px 14px">สิ่งที่ต้องทำต่อ</th>
                 <th style="padding:8px 14px"></th>
               </tr>
             </thead>
@@ -240,7 +240,7 @@ export default async function CustomerLifecyclePage(container) {
   function openAddActionModal() {
     const today = addDays(0)
     openModal({
-      title: '+ สร้าง Action Plan',
+      title: '+ สร้างแผนติดตาม',
       size: 'md',
       body: `
         <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
@@ -249,7 +249,7 @@ export default async function CustomerLifecyclePage(container) {
               ${customers.map(c=>`<option value="${escHtml(c.id)}">${escHtml(c.name)} — ${LIFECYCLE_STAGES[c.stage]?.icon ?? ''} ${LIFECYCLE_STAGES[c.stage]?.label ?? '-'}</option>`).join('')}
             </select>
           </div>
-          <div><label style="font-size:0.74rem;color:var(--text-muted)">Action ที่จะทำ *</label>
+          <div><label style="font-size:0.74rem;color:var(--text-muted)">สิ่งที่จะทำ *</label>
             <input id="ap-action" class="input" placeholder="โทรหา / ส่งใบเสนอราคา / นัดทดลองขับ..."></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div><label style="font-size:0.74rem;color:var(--text-muted)">Stage ใหม่</label>
@@ -270,14 +270,14 @@ export default async function CustomerLifecyclePage(container) {
         <span></span>
         <div style="display:flex;gap:8px">
           <button class="btn btn-secondary btn-sm" onclick="this.closest('.modal-overlay').remove()">ยกเลิก</button>
-          <button class="btn btn-primary btn-sm" id="ap-save">✅ บันทึก Action Plan</button>
+          <button class="btn btn-primary btn-sm" id="ap-save">✅ บันทึกแผนติดตาม</button>
         </div>
       `
     })
     document.getElementById('ap-save')?.addEventListener('click', async () => {
       const custId = document.getElementById('ap-cust')?.value
       const action = document.getElementById('ap-action')?.value.trim()
-      if (!action) { showToast('⚠️ กรุณากรอก Action', 'warning'); return }
+      if (!action) { showToast('⚠️ กรอกสิ่งที่จะทำก่อน', 'warning'); return }
       const cust = customers.find(c => c.id === custId)
       const newStage = document.getElementById('ap-stage')?.value || cust?.stage
       const dueDate = document.getElementById('ap-date')?.value || addDays(0)
@@ -302,7 +302,7 @@ export default async function CustomerLifecyclePage(container) {
           cust.lastContact = dueDate
         }
         document.querySelector('.modal-overlay')?.remove()
-        showToast('✅ บันทึก Action Plan สำหรับ ' + (cust?.name || '') + ' แล้ว', 'success')
+        showToast('✅ บันทึกแผนติดตาม สำหรับ ' + (cust?.name || '') + ' แล้ว', 'success')
         renderPage()
       } catch (e) {
         showToast('บันทึกไม่สำเร็จ: ' + e.message, 'error')
@@ -322,7 +322,7 @@ export default async function CustomerLifecyclePage(container) {
             ${keepOpt(customer.stage, Object.keys(LIFECYCLE_STAGES))}${Object.entries(LIFECYCLE_STAGES).map(([k,v]) => `<option value="${__escA(k)}" ${customer.stage===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
           </select>
         </div>
-        <div class="input-group"><label class="input-label">Action ต่อไป</label><input class="input" id="new-action" value="${escHtml(customer.nextAction)}"></div>
+        <div class="input-group"><label class="input-label">สิ่งที่ต้องทำต่อ</label><input class="input" id="new-action" value="${escHtml(customer.nextAction)}"></div>
       </div>`,
       async onConfirm() {
         const newStage = document.getElementById('new-stage')?.value || customer.stage

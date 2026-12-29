@@ -114,7 +114,6 @@ export default async function VehicleReceivingPage(container) {
     bindEdit(container, RECV_FORM, vehicles, loadData)
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(vehicles.map(v => ({ ID: v.id, รุ่น: carOf(v), สี: v.color, VIN: v.vin, ต้นทุน: v.cost, สถานะ: RECV_STATUS[v.status]?.label, ETA: v.eta, รับเข้า: v.stockedDate||'-' })), 'vehicle_receiving')
-      showToast('📥 Export แล้ว!', 'success')
     })
     container.querySelectorAll('.open-rv-btn').forEach(b => b.addEventListener('click', () => {
       const v = vehicles.find(x => x.id === b.dataset.id); if (v) openVehicleDetail(v)

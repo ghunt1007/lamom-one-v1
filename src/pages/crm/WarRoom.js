@@ -299,7 +299,7 @@ export default async function WarRoomPage(container) {
         </div>
       </div>
       <div style="text-align:right">
-        <button class="btn btn-secondary btn-sm" id="wr-open-journey">↗ เปิดหน้า Customer Journey เต็มรูปแบบ</button>
+        <button class="btn btn-secondary btn-sm" id="wr-open-journey">↗ เปิดหน้าเส้นทางลูกค้า</button>
       </div>
     `
   }
@@ -349,7 +349,7 @@ export default async function WarRoomPage(container) {
         </div>
       </div>
       <div style="text-align:right;margin-top:10px">
-        <button class="btn btn-secondary btn-sm" id="wr-open-lostdeal">↗ เปิดหน้า Win/Loss Analysis เต็มรูปแบบ</button>
+        <button class="btn btn-secondary btn-sm" id="wr-open-lostdeal">↗ เปิดหน้าดีลที่เสียไป</button>
       </div>
     `
   }
@@ -368,7 +368,7 @@ export default async function WarRoomPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🎯 ห้องบัญชาการขาย</div>
-            <div class="page-subtitle">ศูนย์บัญชาการขาย — Pipeline, Funnel, Win/Loss, Journey ในหน้าเดียว</div>
+            <div class="page-subtitle">ศูนย์บัญชาการขาย — ลูกค้าแต่ละขั้น ดีลที่ได้และเสีย อยู่หน้าเดียว</div>
           </div>
         </div>
         </section>

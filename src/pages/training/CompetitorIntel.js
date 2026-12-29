@@ -55,7 +55,6 @@ export default async function CompetitorIntelPage(container) {
       const head = ['หัวข้อ', vName(a), ...rivals.map(vName)], per = rivals.map(r => compareCars(a, r).rows)
       const keys = [...new Map(per.flat().map(r => [r.key, r.label]))]
       exportToExcel(keys.map(([k, l]) => Object.fromEntries(head.map((h, i) => [h, i === 0 ? l : i === 1 ? per.map(p => p.find(r => r.key === k)?.a).find(Boolean) || '—' : per[i - 2].find(r => r.key === k)?.b || '—']))), 'Competitor_Intel.xlsx', 'Competitor')
-      showToast('📥 ส่งออกแล้ว', 'success')
     })
   }
   render()

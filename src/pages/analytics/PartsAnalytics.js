@@ -85,7 +85,6 @@ export default async function PartsAnalyticsPage(container) {
     container.querySelectorAll('.sort-btn').forEach(b => b.addEventListener('click', () => { sortBy = b.dataset.s; renderPage() }))
     container.querySelector('#export-btn')?.addEventListener('click', () => {
       exportToExcel(sorted.map(p => ({ 'อะไหล่': p.name, 'รหัส': p.sku, 'สถานะ': CLASS_INFO[p.cls].label, 'ใช้ 90 วัน': p.used, 'คงเหลือ': p.stock, 'ราคาทุน': p.cost || '', 'ราคาขาย': p.price || '', 'กำไร %': p.margin ?? '', 'หมุน/เดือน': p.turn ?? '', 'ใช้ล่าสุด': p.lastUsed ? formatDate(p.lastUsed) : '' })), 'Parts_Analytics.xlsx', 'Parts')
-      showToast('📥 ส่งออกแล้ว', 'success')
     })
   }
 

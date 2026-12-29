@@ -225,7 +225,7 @@ export default async function BankReconciliationPage(container) {
           if (!rows.length) { showToast('❗ ไม่พบแถวข้อมูลที่ถูกต้องในไฟล์ (ต้องเป็น CSV คอลัมน์ Date, Description, Amount)', 'error'); return false }
           try {
             for (const r of rows) await createDoc('bank_transactions', r)
-            showToast(`📥 Import ${file.name} สำเร็จ — เพิ่ม ${rows.length} รายการ`, 'success')
+            showToast(`📥 นำเข้าแล้ว เพิ่ม ${rows.length} รายการ`, 'success')
             await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
         }

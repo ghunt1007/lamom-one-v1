@@ -3,9 +3,18 @@
 import { openModal } from './modal.js'
 import { escHtml as esc } from './escape.js'
 
-export const WHATS_NEW_ID = '2026-12-22-docs'
+export const WHATS_NEW_ID = '2026-12-29-onestop'
 // roles: ถ้าใส่ไว้ = โชว์เฉพาะตำแหน่งนั้น (เจ้าของ/แอดมินเห็นทุกข้อ) · ไม่ใส่ = โชว์ทุกคน
+// ก้อนแรก (NEWEST ข้อ) = รอบล่าสุด โชว์ทันที · ที่เหลือพับไว้ใต้ปุ่ม "ดูของรอบก่อน" (เดิมไล่ 50 ข้อรวดเดียว ไม่มีใครอ่านจบ)
 export const HIGHLIGHTS = [
+  // (v1.0.3248–3321) รอบ 28–29/12/2569 — ครบจบที่เดียว ตัวเลขจริง
+  { icon: '💬', title: 'ถาม LAMI เรื่องร้านได้เกือบทุกอย่าง', desc: 'เช่น "ช่องซ่อมไหนว่าง" "รุ่นไหนขายดีสุดปีนี้" "ยอดขายแยกตามเซลส์ปีนี้" ตอบจากข้อมูลจริง พิมพ์ถามใน LINE ก็ได้', path: '/ai/ask' },
+  { icon: '📋', title: 'สร้างรายงานเองได้ มีกราฟให้เลย', desc: 'เลือกว่าอยากดูอะไร แยกตามอะไร ช่วงไหน แล้วส่งออก Excel ได้', path: '/analytics/report-builder' },
+  { icon: '💵', title: 'รับเงินทุกเรื่องที่โต๊ะแคชเชียร์', desc: 'บิล ใบแจ้งหนี้ งานซ่อม ค่าเช่ารายเดือน และยอดค้าง อยู่หน้าเดียว แบ่งจ่ายได้', path: '/finance/cashier', roles: ['finance', 'manager'] },
+  { icon: '🏷️', title: 'ราคารถเหลือชุดเดียว', desc: 'แก้ในตารางราคา ใบเสนอราคาใช้ราคาใหม่ทันที', path: '/dms/pricelist' },
+  { icon: '⚙️', title: 'ดูว่าร้านยังไม่ได้ตั้งค่าอะไร', desc: 'ระบบไม่เดาตัวเลขแทนร้านแล้ว ช่องที่ยังไม่ได้ตั้งจะเว้นว่าง และบอกว่าไปตั้งที่ไหน', path: '/settings/health', roles: ['manager'] },
+  { icon: '📖', title: 'คู่มือค้นหาได้', desc: 'พิมพ์สิ่งที่อยากทำ เช่น "ออกใบเสนอราคา" จะบอกขั้นตอนพร้อมปุ่มพาไปหน้านั้น', path: '/help' },
+  { icon: '🔕', title: 'เลือกได้ว่าจะรับแจ้งเตือนเรื่องไหน', desc: 'ปิดเรื่องที่ไม่เกี่ยวกับงานของตัวเองได้ มีผลเฉพาะบัญชีของคุณ', path: '/settings/notifications' },
   // (v1.0.2626–2641) รอบ 21–22/12/2569 — โยนเอกสารให้ AI ครบขึ้น
   { icon: '📷', title: 'ถ่ายเอกสารหลายหน้า ให้ AI อ่านรวมเป็นชุดเดียว', desc: 'หน้าโยนเอกสารให้ AI กด 📷 ถ่ายทีละหน้าแล้วกด ✨ อ่านรวม (หรือเลือกหลายรูปพร้อมกัน) · ส่งหลายรูปในแชต LINE ทีเดียวก็อ่านรวมให้ · ไฟล์ Excel/Word แบบเก่า (.xls .doc) และ PDF ไฟล์ใหญ่ก็อ่านได้แล้ว · ค้นเอกสารเก่าได้ในช่องค้นหา', path: '/ai/doc-reader' },
   { icon: '🧾', title: 'โยนใบเสร็จ → ขอเบิกได้แตะเดียว', desc: 'AI อ่านร้าน ยอด วันที่ แล้วกด 🧾 ส่งเบิก (ใน LINE กด 🧾 ขอเบิก) · บัตรประชาชน: เก็บวันเกิดลงแฟ้มลูกค้า วันเกิดขึ้นในงานของฉันวันนี้และ LINE 09:00 · ใบรายการรถเข้า: จับคู่ลูกค้าที่จองรอแล้วแจ้งเซลส์ · แคปแชตลูกค้า: สร้างงานตอบแชตวันนี้ · เอกสารไฟแนนซ์ครบแล้ว เตือนให้ส่งธนาคาร', path: '/ai/doc-reader' },
@@ -69,6 +78,7 @@ export const HIGHLIGHTS = [
   { icon: '🧹', title: 'ใบจองที่ต้องแก้ใน Sheet', desc: 'ปุ่ม 🧹 ในหน้าใบจองชี้ใบที่ข้อมูลขาดจนรายงานนับพลาด เช่น ส่งมอบแล้วไม่มีวันที่ หรือชื่อเซลส์ไม่ตรงกับพนักงาน บอกคอลัมน์ที่ต้องแก้ให้เลย', path: '/crm/bookings', roles: [] },
   { icon: '🚦', title: 'เช็กความพร้อมระบบในหน้าเดียว', desc: 'ดูว่ากุญแจ LINE/Meta/AI ใส่ครบไหม รายงาน LINE ส่งออกจริงไหม โควตา LINE เหลือเท่าไร และสำรองข้อมูลล่าสุดเมื่อไร — ถ้ามีปัญหาจะขึ้นแถบเตือนที่หน้าแรกเอง', path: '/settings/health', roles: [] },
 ]
+export const NEWEST = 7
 const ALL_ROLES = ['owner', 'admin']
 export function highlightsFor(role, owner = false) {
   if (owner || ALL_ROLES.includes(role)) return HIGHLIGHTS
@@ -87,12 +97,12 @@ export function maybeShowWhatsNew({ navigate, openQuickLead, role, owner } = {})
   try { localStorage.setItem(KEY, WHATS_NEW_ID) } catch { return }
   const { el, close } = openModal({
     title: '✨ มีอะไรใหม่ใน LAMOM ONE', size: 'md',
-    body: `<div style="display:flex;flex-direction:column;gap:8px">${items.map((h, i) => `
+    body: `<div style="display:flex;flex-direction:column;gap:8px">${items.map((h, i) => `${HIGHLIGHTS.indexOf(h) >= NEWEST && !(i && HIGHLIGHTS.indexOf(items[i - 1]) >= NEWEST) ? '<details><summary class="btn btn-secondary btn-sm" style="width:100%;list-style:none;margin-bottom:8px">ดูของรอบก่อน</summary><div style="display:flex;flex-direction:column;gap:8px">' : ''}
       <div class="card" style="padding:10px 12px;display:flex;gap:10px;align-items:flex-start">
         <div style="font-size:1.5rem;line-height:1">${h.icon}</div>
         <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:0.88rem">${esc(h.title)}</div><div style="font-size:0.78rem;color:var(--text-muted);line-height:1.55">${esc(h.desc)}</div>
           <button class="btn btn-secondary btn-xs wn-go" data-i="${i}" style="margin-top:6px">ลองเลย →</button></div>
-      </div>`).join('')}</div>`,
+      </div>`).join('')}${items.some(h => HIGHLIGHTS.indexOf(h) >= NEWEST) ? '</div></details>' : ''}</div>`,
     footer: `<button class="btn btn-primary" id="wn-ok">เข้าใจแล้ว 👍</button>`,
   })
   el.querySelector('#wn-ok').addEventListener('click', close)

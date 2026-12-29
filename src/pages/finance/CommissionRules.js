@@ -414,8 +414,8 @@ export default async function CommissionRulesPage(container) {
       try {
         await Promise.all(rules.map(r => softDelete('commission_rules', r.id)))
         rules = await seedBaseRules()
-      } catch { showToast('Reset ไม่สำเร็จ', 'error'); return }
-      showToast('↩ Reset แล้ว', 'warning')
+      } catch { showToast('คืนค่าเดิมไม่สำเร็จ', 'error'); return }
+      showToast('↩ คืนค่าเดิมแล้ว', 'warning')
       renderPage()
     })
   }

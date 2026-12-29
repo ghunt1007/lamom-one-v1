@@ -254,7 +254,6 @@ export default async function CommissionPage(container) {
       const comm = calcComm(c)
       return { เดือน:c.month, เซลส์:c.salesName, รถที่ขาย:c.carsSold, ยอดขายรถ:c.salePriceTotal, ยอดจัดไฟแนนซ์:c.financeTotal, ยอดขายประกัน:c.insuranceTotal, ยอดขายอุปกรณ์:c.accessoryTotal, ค่าคอมรวมสุทธิ:comm.total, สถานะ:c.status === 'paid' ? 'จ่ายแล้ว' : 'รอจ่าย', วันที่จ่าย:formatDate(c.paidAt) }
     }), `commission-${todayBangkok()}.xlsx`, 'Commission')
-    showToast('Export แล้ว', 'success')
   })
   document.getElementById('comm-goto-rules')?.addEventListener('click', () => navigate('/finance/commission-rules'))
 

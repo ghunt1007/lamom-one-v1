@@ -207,7 +207,6 @@ export default async function DeliveryNotePage(container) {
     document.getElementById('add-dn-btn')?.addEventListener('click', () => openDNForm())
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(list.map(n => ({ ID:n.id, ลูกค้า:n.customerName, รถ:carOf(n), สี:n.color, VIN:n.vin, ทะเบียน:n.plate, ราคา:n.price, วันส่งมอบ:n.deliveryDate, สถานะ:DN_STATUS[n.status]?.label })), 'delivery_notes')
-      showToast('📥 Export แล้ว!', 'success')
     })
     document.querySelectorAll('.open-dn-btn').forEach(b => b.addEventListener('click', () => { const n = notes.find(x => x.id === b.dataset.id); if (n) openDNDetail(n) }))
     document.querySelectorAll('.schedule-dn-btn').forEach(b => b.addEventListener('click', () => { const n = notes.find(x => x.id === b.dataset.id); if (n) openScheduleForm(n) }))

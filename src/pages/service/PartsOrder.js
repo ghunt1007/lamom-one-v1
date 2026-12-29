@@ -132,7 +132,6 @@ export default async function PartsOrderPage(container) {
     document.getElementById('add-po-btn')?.addEventListener('click', () => openPOForm())
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(orders.map(o => ({ PO: poNo(o), ซัพพลายเออร์: o.supplier, สถานะ: PO_STATUS[o.status]?.label, มูลค่า: o.total, วันที่: o.createdDate })), 'parts_orders')
-      showToast('📥 Export แล้ว!', 'success')
     })
     bindDel(container, { col: 'parts_orders', nameOf: r => `${r.poNo} ${r.supplier || ''}`.trim() }, orders, loadData)
     container.querySelectorAll('.open-po-btn').forEach(b => b.addEventListener('click', () => {

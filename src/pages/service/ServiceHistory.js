@@ -144,7 +144,6 @@ export default async function ServiceHistoryPage(container) {
     document.getElementById('add-sh-btn')?.addEventListener('click', () => navigate('/service/jobs'))
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(records.map(r => ({ ID: r.no, ลูกค้า: r.customerName, รถ: `${r.brand} ${r.model}`, ทะเบียน: r.plate, ประเภท: SERVICE_TYPES[r.type]||r.type, ช่าง: r.technicianName, วันที่: r.date, สถานะ: JOB_STATUS[r.status]?.label, ค่าใช้จ่าย: r.totalCost })), 'service_history')
-      showToast('📥 Export แล้ว!', 'success')
     })
     container.querySelectorAll('.open-sh-btn').forEach(b => b.addEventListener('click', () => {
       const r = records.find(x => x.id === b.dataset.id); if (r) openDetail(r)

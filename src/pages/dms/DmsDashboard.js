@@ -124,7 +124,7 @@ export default async function DmsDashboard(container) {
     const alerts = []
     if (aging.length) alerts.push({ type: 'danger', icon: '🔴', nav: '/dms/aging', msg: `รถ ${aging.length} คันอยู่นาน > 6 เดือน (Vehicle Aging) ควรทำโปร` })
     if (pendingPdi) alerts.push({ type: 'warning', icon: '⚠️', nav: '/dms/pdi', msg: `PDI รอดำเนินการ ${pendingPdi} คัน ก่อนส่งมอบลูกค้า` })
-    if (pendingAppraisal.length) alerts.push({ type: 'success', icon: '✅', nav: '/dms/tradein', msg: `Trade-In รอประเมินราคา ${pendingAppraisal.length} คัน` })
+    if (pendingAppraisal.length) alerts.push({ type: 'success', icon: '✅', nav: '/dms/tradein', msg: `รถเทิร์นรอประเมินราคา ${pendingAppraisal.length} คัน` })
     alertsEl.innerHTML = alerts.length
       ? alerts.map(a => `<div data-nav="${a.nav}" style="padding:9px 13px;background:var(--surface-2);--tone:var(--${a.type});border-radius:var(--radius-sm);font-size:0.8rem;cursor:pointer">${a.icon} ${a.msg}</div>`).join('')
       : `<div style="padding:9px 13px;background:var(--surface-2);--tone:var(--success);border-radius:var(--radius-sm);font-size:0.8rem">✅ ไม่มีเรื่องด่วนตอนนี้</div>`

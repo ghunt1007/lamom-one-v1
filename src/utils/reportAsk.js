@@ -9,6 +9,9 @@ const MONEY = new Set(['profit', 'com'])
 
 export function reportAsk(q) {
   const s = String(q || '').trim().replace(/[?？]+$/, '').replace(/\s*(?:ครับ|ค่ะ|คะ|คับ|หน่อย)$/, '').trim(), m = /แยก(?:ตาม|เป็น|ราย)?\s*(.+)$|(?<!ผ่อน)(?<!เงิน)ราย((?:เดือน|จังหวัด|สี|สถานะ|ประเภทงาน).*)$/.exec(s)
+  // "รุ่นไหนขายดีสุดปีนี้" เดิมได้สรุปทั้งปี อันดับรุ่นไปอยู่ท้ายสุด (เดือนนี้/ไม่บอกช่วง สรุปยอดตอบอยู่แล้ว)
+  const top = /^(?:รถ)?(รุ่น|ยี่ห้อ|แบรนด์)(?:ไหน|อะไร).{0,3}ขายดี(?:ที่)?(?:สุด)?.{0,3}(ปีนี้|3 ?เดือน)/.exec(s)
+  if (top) return { kind: 'report', subject: 'sold', by: top[1] === 'รุ่น' ? 'car' : 'brand', nums: ['n', 'sale'], span: top[2] === 'ปีนี้' ? 'year' : 'q' }
   if (!m || s.length > 60 || m.index === 0) return null
   const dim = DIMS.find(([re]) => re.test(m[1] || m[2]))?.[1], head = s.slice(0, m.index)
   const subject = /ลูกค้า|ลีด|lead/i.test(head) ? 'lead' : /จอง/.test(head) ? 'booking' : /ซ่อม|ศูนย์|งานบริการ/.test(head) ? 'service' : /ขาย|ส่งมอบ|กำไร|คอม/.test(head) && !/เป้า/.test(head) ? 'sold' : null

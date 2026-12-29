@@ -836,7 +836,6 @@ export default async function StockPage(container) {
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
     // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
     exportToExcel(stock.map(v => ({ ยี่ห้อ:v.brand, รุ่น:v.model, Variant:v.variant, ปี:v.year, สี:v.color, VIN:v.vin, ราคา:v.price, ต้นทุน:v.cost, กำไร:v.price && v.cost ? v.price - v.cost : '', สถานะ:STATUS[v.status]?.label||v.status, ที่ตั้ง:v.location, สั่งซื้อ:v.orderDate?formatDate(v.orderDate):'-', ตัดฟอร์แพลน:v.floorPlanCutDate?formatDate(v.floorPlanCutDate):'-', รับมา:formatDate(v.arrivedAt), คีย์ขาย:v.saleDate?formatDate(v.saleDate):'-', ส่งมอบ:v.deliveryDate?formatDate(v.deliveryDate):'-' })), `stock-${todayBangkok()}.xlsx`, 'สต็อกรถ')
-    showToast('Export แล้ว', 'success')
   })
   document.querySelectorAll('.sf-card[data-sf]').forEach(card => card.addEventListener('click', () => {
     // กดการ์ดที่เลือกอยู่ซ้ำ = กลับไปดูทั้งหมด

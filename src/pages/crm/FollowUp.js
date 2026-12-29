@@ -179,7 +179,7 @@ export default async function FollowUpPage(container) {
     document.querySelectorAll('.type-btn').forEach(b => b.addEventListener('click', () => { typeFilter = b.dataset.t; renderPage() }))
     document.getElementById('sales-filter')?.addEventListener('change', e => { salespersonFilter = e.target.value; renderPage() })
     document.getElementById('add-fu-btn')?.addEventListener('click', () => openFUForm(null))
-    document.getElementById('export-btn')?.addEventListener('click', () => { exportToExcel(subset.map(f => ({ ID: f.id, ลูกค้า: f.customerName, รถ: f.vehicleModel, เซลส์: f.salesperson, ประเภท: FOLLOWUP_TYPES[f.type]?.label, วัตถุประสงค์: f.purpose, กำหนด: f.dueDate, สถานะ: FU_STATUS[f.status]?.label, ผลลัพธ์: f.result })), 'followup'); showToast('📥 Export แล้ว!', 'success') })
+    document.getElementById('export-btn')?.addEventListener('click', () => { exportToExcel(subset.map(f => ({ ID: f.id, ลูกค้า: f.customerName, รถ: f.vehicleModel, เซลส์: f.salesperson, ประเภท: FOLLOWUP_TYPES[f.type]?.label, วัตถุประสงค์: f.purpose, กำหนด: f.dueDate, สถานะ: FU_STATUS[f.status]?.label, ผลลัพธ์: f.result })), 'followup') })
     // (v1.0.2198) 📞 โทรไล่ทีละคน — นัดวันนี้ + เลยกำหนด (ตามลำดับในหน้า) โทร → วางสาย → ฟอร์มบันทึกผลนัดนี้ → คนถัดไป
     document.getElementById('fu-callq')?.addEventListener('click', () => {
       const fs = fuQueue(subset)

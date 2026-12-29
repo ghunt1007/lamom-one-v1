@@ -19,7 +19,7 @@ const INSIGHT_CATS = {
   risk:     { label: 'ความเสี่ยง', icon: '⚠️', color: 'danger' },
   opportunity: { label: 'โอกาส', icon: '🚀', color: 'primary' },
   customer: { label: 'ลูกค้า', icon: '👥', color: 'warning' },
-  ops:      { label: 'Operations', icon: '⚙️', color: 'secondary' },
+  ops:      { label: 'งานหลังบ้าน', icon: '⚙️', color: 'secondary' },
 }
 
 const PRIORITY = {
@@ -41,17 +41,19 @@ export default async function AiInsightsPage(container) {
     loading = true
     const f = companyScopeFilters()
     try {
-      const [bookings, customers, followups, vehicles, actions, { QUICK_SOURCES }] = await Promise.all([
+      const [bookings, customers, followups, vehicles, actions, { QUICK_SOURCES }, jobs, complaints] = await Promise.all([
         mineRows(listAllDocs('bookings', f, 'createdAt', 'desc'), 'salesName'),
         mineRows(listAllDocs('customers', f, 'createdAt', 'desc'), 'assignedTo'),
         listDocs('followups', f, 'dueDate', 'desc', 3000).catch(() => []),
         listAllDocs('vehicles', f, 'arrivedAt', 'desc').catch(() => []),
         listDocs('ai_insight_actions', [], 'createdAt', 'desc', 500).catch(() => []),
         import('../../utils/quickLead.js').catch(() => ({ QUICK_SOURCES: [] })),
+        listDocs('job_cards', f, 'createdAt', 'desc', 1000).catch(() => []),
+        mineRows(listDocs('complaints', f, 'createdAt', 'desc', 500).catch(() => []), 'assignedTo'),
       ])
       const dismissed = new Set(actions.filter(a => a.type === 'dismiss').map(a => a.insightId))
       const done = new Set(actions.filter(a => a.type === 'action').map(a => a.insightId))
-      insights = buildInsights({ bookings, customers, followups, vehicles, today: todayBangkok(), sourceLabel: { event: '🎪 ออกบูธ/อีเวนต์', ...Object.fromEntries(QUICK_SOURCES || []) } })
+      insights = buildInsights({ bookings, customers, followups, vehicles, jobs, complaints, today: todayBangkok(), sourceLabel: { event: '🎪 ออกบูธ/อีเวนต์', ...Object.fromEntries(QUICK_SOURCES || []) } })
         .filter(i => !dismissed.has(i.id)).map(i => done.has(i.id) ? { ...i, actionTaken: true } : i)
       failed = false
     } catch { failed = true; insights = [] }

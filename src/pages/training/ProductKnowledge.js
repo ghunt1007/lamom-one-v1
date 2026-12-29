@@ -43,7 +43,7 @@ export default async function ProductKnowledgePage(container) {
           '<div style="font-size:0.68rem;color:var(--text-muted);margin-bottom:8px">ปี ' + p.year + ' · ฿' + p.specs?.price + '</div>' +
           '<div style="margin-bottom:4px">' +
             '<div style="display:flex;justify-content:space-between;font-size:0.68rem;margin-bottom:3px">' +
-              '<span style="color:var(--text-muted)">Mastered by Staff</span>' +
+              '<span style="color:var(--text-muted)">ทีมจำสเปกได้</span>' +
               '<span style="color:' + pctColor + ';font-weight:700">' + p.mastered + '%</span>' +
             '</div>' +
             '<div style="height:6px;background:var(--surface-2);border-radius:3px;overflow:hidden">' +
@@ -126,8 +126,8 @@ export default async function ProductKnowledgePage(container) {
 
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
           ${sc('📚 รุ่นรถทั้งหมด', PRODUCTS.length+' รุ่น', 'var(--primary)')}
-          ${sc('🏆 Avg Mastered', avgMastered+'%', masteredColor(avgMastered))}
-          ${sc('✅ Mastered ≥80%', highCount+' รุ่น', 'var(--success)')}
+          ${sc('🏆 ทีมจำสเปกได้เฉลี่ย', avgMastered+'%', masteredColor(avgMastered))}
+          ${sc('✅ รุ่นที่จำได้เกิน 80%', highCount+' รุ่น', 'var(--success)')}
           ${sc('⚠️ ต้องฝึกเพิ่ม', lowCount+' รุ่น', 'var(--danger)')}
         </div>
 

@@ -15,7 +15,7 @@ import { qrSvg, qrDownloadLink } from '../../utils/qr.js'
 
 const TEMPLATES =[
   { id:'t1', name:'Test Drive Form',    icon:'🚗' },
-  { id:'t2', name:'Promotion Landing',  icon:'🎯' },
+  { id:'t2', name:'หน้าโปรโมชัน',  icon:'🎯' },
   { id:'t3', name:'Event Registration', icon:'🎪' },
   { id:'t4', name:'Lead Capture Basic', icon:'📋' },
 ]
@@ -84,8 +84,8 @@ export default async function LandingPagesPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">🌐 Landing Pages</div>
-            <div class="page-subtitle">สร้างหน้า Campaign / Lead Form ไม่ต้องพึ่ง Dev · ${PAGES.length} หน้า</div>
+            <div class="page-title">🌐 หน้าเว็บแคมเปญ</div>
+            <div class="page-subtitle">ทำหน้าเว็บโปรโมชันพร้อมฟอร์มรับลูกค้าได้เอง · ${PAGES.length} หน้า</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-primary" id="new-page-btn">+ สร้างหน้าใหม่</button>
@@ -105,7 +105,7 @@ export default async function LandingPagesPage(container) {
 
         <div style="display:flex;flex-direction:column;gap:8px">
           ${rows.map(p=>pageRow(p)).join('')}
-          ${rows.length===0?'<div style="text-align:center;padding:30px;color:var(--text-muted)">ไม่พบหน้า Landing</div>':''}
+          ${rows.length===0?'<div style="text-align:center;padding:30px;color:var(--text-muted)">ยังไม่มีหน้าเว็บแคมเปญ</div>':''}
         </div>
       </div>`
 
@@ -159,7 +159,7 @@ export default async function LandingPagesPage(container) {
 
   function openEditModal(p) {
     openModal({
-      title: '✏️ แก้ไข Landing Page',
+      title: '✏️ แก้ไขหน้าเว็บแคมเปญ',
       size: 'sm',
       body: `
         <div style="display:flex;flex-direction:column;gap:12px;font-size:0.82rem">
@@ -191,7 +191,7 @@ export default async function LandingPagesPage(container) {
       try {
         await updateDocData('landing_pages', p.id, { title, campaign, status })
         document.querySelector('.modal-overlay')?.remove()
-        showToast('✅ อัปเดต Landing Page: ' + title, 'success')
+        showToast('✅ อัปเดตหน้าเว็บแคมเปญ: ' + title, 'success')
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     })
@@ -200,7 +200,7 @@ export default async function LandingPagesPage(container) {
   function openNewModal() {
     const tmplOpts = TEMPLATES.map(t=>'<label style="display:flex;align-items:center;gap:6px;padding:8px;border:1px solid var(--border);border-radius:6px;cursor:pointer"><input type="radio" name="tmpl" value="' + t.id + '"> ' + t.icon + ' ' + t.name + '</label>').join('')
     openModal({
-      title:'🌐 สร้าง Landing Page ใหม่', size:'sm',
+      title:'🌐 สร้างหน้าเว็บแคมเปญ ใหม่', size:'sm',
       body:`<div style="font-size:0.8rem;display:flex;flex-direction:column;gap:10px">
         <div><label style="font-size:0.72rem;color:var(--text-muted)">ชื่อหน้า</label><input class="input" id="lp-title" style="width:100%;margin-top:3px" placeholder="เช่น DEEPAL S07 โปรพิเศษ"></div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">Campaign</label><input class="input" id="lp-camp" style="width:100%;margin-top:3px" placeholder="ชื่อ Campaign..."></div>
@@ -215,7 +215,7 @@ export default async function LandingPagesPage(container) {
         if(!title||!camp){showToast('ใส่ชื่อหน้าและ Campaign','warning');return false}
         try {
           await createDoc('landing_pages', { title, campaign:camp, leads:0, status:'active', created:todayBangkok() })
-          showToast('🌐 สร้าง Landing Page: '+title,'success')
+          showToast('🌐 สร้างหน้าเว็บแคมเปญ: '+title,'success')
           await loadData()
         } catch (e) { showToast('สร้างไม่สำเร็จ', 'error') }
       }

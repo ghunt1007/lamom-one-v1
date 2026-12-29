@@ -95,7 +95,7 @@ export default async function DataExportPage(container) {
         <section class="fx-hero fx-compact">
         <div class="page-header">
           <div>
-            <div class="page-title">📤 Data Export</div>
+            <div class="page-title">📤 ส่งออกข้อมูล</div>
             <div class="page-subtitle">ส่งออกข้อมูลจริงจากระบบ — จำนวนเรคคอร์ดคือของจริง ไม่ใช่ตัวเลขจำลอง</div>
           </div>
         </div>
@@ -124,7 +124,7 @@ export default async function DataExportPage(container) {
               </label>
             `).join('')}
           </div>
-          <button class="btn btn-primary" id="export-btn" style="width:100%" ${selected.size===0?'disabled':''}>📥 Export (${[...selected].reduce((a,id)=>a+(counts[id]||0),0).toLocaleString()} รายการ)</button>
+          <button class="btn btn-primary" id="export-btn" style="width:100%" ${selected.size===0?'disabled':''}>📥 ส่งออก (${[...selected].reduce((a,id)=>a+(counts[id]||0),0).toLocaleString()} รายการ)</button>
         </div>
       </div>
     `
@@ -157,18 +157,16 @@ export default async function DataExportPage(container) {
       const filename = `LAMOM_Export_${todayBangkok()}`
       if (format === 'excel') {
         exportToExcel(allRows, filename + '.xlsx', 'Export')
-        showToast(`📥 Export ${mods} → Excel สำเร็จ (${allRows.length.toLocaleString()} รายการ)`, 'success')
       } else if (format === 'csv') {
         exportToCSV(allRows, filename + '.csv')
-        showToast(`📥 Export ${mods} → CSV สำเร็จ (${allRows.length.toLocaleString()} รายการ)`, 'success')
       } else {
         const blob = new Blob([JSON.stringify(allRows, null, 2)], { type: 'application/json' })
         const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename + '.json'; a.click()
         URL.revokeObjectURL(a.href)
-        showToast(`📥 Export ${mods} → JSON สำเร็จ (${allRows.length.toLocaleString()} รายการ)`, 'success')
+        showToast(`📥 ส่งออก ${mods} แล้ว (${allRows.length.toLocaleString()} รายการ)`, 'success')
       }
     } catch (e) {
-      showToast('Export ไม่สำเร็จ: ' + (e.message || ''), 'error')
+      showToast('ส่งออกไม่สำเร็จ: ' + (e.message || ''), 'error')
     }
     if (btn) { btn.disabled = false }
     renderPage()

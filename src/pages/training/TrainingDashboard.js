@@ -8,10 +8,10 @@ import { kpi } from '../../utils/kpiCard.js'
 
 const LINKS = [
   { icon: '📚', title: 'หลักสูตรอบรม', path: '/training/courses', desc: 'คอร์สเรียน ลงทะเบียน ติดตามความคืบหน้า' },
-  { icon: '🧠', title: 'Quiz & ประวัติทำแบบทดสอบ', path: '/training/quiz', desc: 'ทำแบบทดสอบ ดูคะแนนย้อนหลัง' },
+  { icon: '🧠', title: 'แบบทดสอบและผลสอบ', path: '/training/quiz', desc: 'ทำแบบทดสอบ ดูคะแนนย้อนหลัง' },
   { icon: '📖', title: 'คลังความรู้', path: '/training/knowledge', desc: 'บทความ/คู่มือความรู้ทั่วไป' },
   { icon: '🚗', title: 'ความรู้ผลิตภัณฑ์', path: '/training/product-knowledge', desc: 'สเปครถ จุดขาย เปรียบเทียบรุ่น' },
-  { icon: '🏆', title: 'ใบรับรอง (Certification)', path: '/training/certification', desc: 'ใบรับรองพนักงาน วันหมดอายุ' },
+  { icon: '🏆', title: 'ใบรับรอง', path: '/training/certification', desc: 'ใบรับรองพนักงาน วันหมดอายุ' },
   { icon: '📋', title: 'SOP มาตรฐานการทำงาน', path: '/quality/sop', desc: 'ขั้นตอนมาตรฐานทุกแผนก' },
   { icon: '🔍', title: 'เทียบคู่แข่ง', path: '/training/competitor', desc: 'วิเคราะห์คู่แข่งสำหรับทีมขาย' },
   { icon: '🎓', title: 'ถามตอบฝึกงานขาย', path: '/training/bot', desc: 'คำตอบเรื่องรถจากรุ่นที่ร้านขายจริง ถาม LAMI ต่อได้' },
@@ -50,7 +50,7 @@ export default async function TrainingDashboard(container) {
 
         <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
           ${kpi('📚 หลักสูตรทั้งหมด', courses.length, 'primary')}
-          ${kpi('🧠 อัตราผ่าน Quiz', passRate + '%', passRate >= 70 ? 'success' : 'warning')}
+          ${kpi('🧠 สอบผ่าน', passRate + '%', passRate >= 70 ? 'success' : 'warning')}
           ${kpi('📋 เอกสาร SOP', sops.length, 'accent')}
           ${kpi('⚠️ ใบรับรองใกล้หมดอายุ', expiringCerts, expiringCerts > 0 ? 'danger' : 'secondary')}
         </div>

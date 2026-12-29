@@ -3,18 +3,18 @@ import { npsType, starStr } from './Csat.js'
 
 describe('npsType', () => {
   it('classifies 9-10 as Promoter', () => {
-    expect(npsType(9).label).toBe('Promoter')
-    expect(npsType(10).label).toBe('Promoter')
+    expect(npsType(9).label).toBe('อยากแนะนำ')
+    expect(npsType(10).label).toBe('อยากแนะนำ')
   })
 
   it('classifies 7-8 as Passive', () => {
-    expect(npsType(7).label).toBe('Passive')
-    expect(npsType(8).label).toBe('Passive')
+    expect(npsType(7).label).toBe('เฉยๆ')
+    expect(npsType(8).label).toBe('เฉยๆ')
   })
 
   it('classifies 0-6 as Detractor', () => {
-    expect(npsType(6).label).toBe('Detractor')
-    expect(npsType(0).label).toBe('Detractor')
+    expect(npsType(6).label).toBe('ไม่พอใจ')
+    expect(npsType(0).label).toBe('ไม่พอใจ')
   })
 })
 

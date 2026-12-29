@@ -155,7 +155,7 @@ export default async function ReportCenterPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">📊 ศูนย์รายงาน</div>
-            <div class="page-subtitle">สร้างและ Export รายงาน</div>
+            <div class="page-subtitle">สร้างและส่งออกรายงาน</div>
           </div>
           <div class="page-actions">
             ${activeReport ? `<button class="btn btn-secondary" id="back-btn">← กลับ</button><button class="btn btn-primary" id="export-report-btn">📥 ส่งออก Excel</button>` : ''}
@@ -176,7 +176,6 @@ export default async function ReportCenterPage(container) {
       const data = reportData[activeReport.id] || []
       if (!data.length) return showToast('❗ ไม่มีข้อมูล', 'warning')
       exportToExcel(data, activeReport.name)
-      showToast('📥 Export แล้ว!', 'success')
     })
     document.getElementById('date-from')?.addEventListener('change', e => { dateFrom = e.target.value; rebuildR001(); rebuildR002(); renderPage() })
     document.getElementById('date-to')?.addEventListener('change', e => { dateTo = e.target.value; rebuildR001(); rebuildR002(); renderPage() })

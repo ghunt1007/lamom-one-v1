@@ -164,7 +164,6 @@ export default async function StockValuationPage(container) {
         ต้นทุน: s.cost, ราคาขาย: s.listPrice, Margin: hasBoth(s) ? s.listPrice - s.cost : '', 'Margin%': s.cost > 0 && s.listPrice > 0 ? (((s.listPrice - s.cost) / s.cost) * 100).toFixed(1) + '%' : '-',
         วันที่รับ: s.stockDate, วันในสต็อก: ageOf(s) ?? '', สาขา: s.branch, สถานะ: STATUS_MAP[s.status]?.label
       })), 'stock_valuation')
-      showToast('📥 Export แล้ว!', 'success')
     })
   }
 

@@ -20,7 +20,7 @@ const withdrawn = b => /ถอน|ยกเลิก/.test(b.status || '')
 const FIN = ['รอผลไฟแนนซ์', 'จัดไฟแนนซ์ก่อนจอง']
 const names = (arr, n = 3) => arr.slice(0, n).join(', ') + (arr.length > n ? ` และอีก ${arr.length - n}` : '')
 
-export function buildInsights({ bookings = [], customers = [], followups = [], vehicles = [], today, sourceLabel = {} } = {}) {
+export function buildInsights({ bookings = [], customers = [], followups = [], vehicles = [], jobs = [], complaints = [], today, sourceLabel = {} } = {}) {
   const month = today.slice(0, 7)
   const prevMonth = (() => { const y = +today.slice(0, 4), m = +today.slice(5, 7); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}` })()
   const t0 = dnum(today)
@@ -98,6 +98,34 @@ export function buildInsights({ bookings = [], customers = [], followups = [], v
       recommendation: unknown > fresh.length / 3 ? `ลูกค้า ${unknown} คนไม่ได้ระบุที่มา — กรอก "มาจาก" ทุกครั้ง จะรู้ว่าช่องทางไหนคุ้ม` : `เพิ่มงบ/เวลาให้ช่องทาง "${src}"`,
       link: { path: '/crm/customers', label: '👥 เปิดหน้าลูกค้า' } })
   }
+
+  // 8) (v1.0.3321 ย้ายมาจากหน้าสมอง LAMI) รุ่นที่มีคนสนใจแต่ไม่มีรถพร้อมขาย
+  const low = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim()
+  const want = {}
+  cs.filter(c => !c.isLost && !c.bookingId && ['lead', 'pp'].includes(c.stage) && low(c.interestedModel)).forEach(c => { const k = low(c.interestedModel); (want[k] ||= { name: String(c.interestedModel).trim(), n: 0 }).n++ })
+  const free = alive(vehicles).filter(v => v.status === 'available').map(v => low(`${v.brand || ''} ${v.model || ''}`))
+  const none = Object.entries(want).filter(([k]) => !free.some(f => f.includes(k) || k.includes(f))).map(([, v]) => v).sort((a, b) => b.n - a.n)
+  if (vehicles.length && none.length) add('wantnostock', { cat: 'opportunity', priority: none[0].n >= 3 ? 'high' : 'medium', n: none.reduce((a, x) => a + x.n, 0),
+    title: `มีคนสนใจ ${none[0].name} ${none[0].n} คน แต่ไม่มีรถพร้อมขาย`,
+    detail: none.slice(0, 4).map(x => `${x.name} ${x.n} คน`).join(' · '),
+    recommendation: 'เช็กรถที่กำลังเข้า หรือสั่งเพิ่ม แล้วบอกลูกค้าว่าต้องรอนานแค่ไหน',
+    link: { path: '/dms/orders', label: '🚢 เปิดหน้าสั่งรถ' } })
+
+  // 9) ใบสั่งซ่อมค้างเกิน 5 วัน
+  const stuck = alive(jobs).filter(j => !['done', 'delivered', 'cancelled'].includes(j.status)).map(j => ({ j, d: dnum(ymd(j.createdAt)) })).filter(x => x.d != null && t0 - x.d > 5).sort((a, b) => a.d - b.d)
+  if (stuck.length) add('jobstuck', { cat: 'ops', priority: stuck.length >= 5 ? 'high' : 'medium', n: stuck.length,
+    title: `ใบสั่งซ่อมค้างเกิน 5 วัน ${stuck.length} ใบ`,
+    detail: stuck.slice(0, 4).map(({ j, d }) => `${j.jobNo || j.plate || 'ใบสั่งซ่อม'}${j.customerName ? ' ' + j.customerName : ''} ${t0 - d} วัน`).join(' · '),
+    recommendation: 'ดูว่าติดอะไหล่หรือรอลูกค้าตอบ แล้วโทรแจ้งลูกค้าว่าจะเสร็จเมื่อไหร่',
+    link: { path: '/service/jobs', label: '🔧 เปิดใบสั่งซ่อม' } })
+
+  // 10) เรื่องร้องเรียนด่วนที่ยังไม่จบ
+  const urgent = alive(complaints).filter(c => ['open', 'investigating', 'escalated'].includes(c.status) && ['critical', 'high'].includes(c.priority)).sort((a, b) => String(a.openDate || '').localeCompare(String(b.openDate || '')))
+  if (urgent.length) add('complaint', { cat: 'customer', priority: 'high', n: urgent.length,
+    title: `เรื่องร้องเรียนด่วน ${urgent.length} เรื่องยังไม่จบ`,
+    detail: urgent.slice(0, 3).map(c => `${nm(c)} ${c.subject || ''}`.trim()).join(' · '),
+    recommendation: 'โทรหาลูกค้าวันนี้ และจดว่าใครรับผิดชอบ',
+    link: { path: '/crm/complaints', label: '😤 เปิดเรื่องร้องเรียน' } })
 
   const rank = { high: 0, medium: 1, low: 2 }
   return out.sort((a, b) => rank[a.priority] - rank[b.priority])

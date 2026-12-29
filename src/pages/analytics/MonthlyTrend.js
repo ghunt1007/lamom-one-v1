@@ -205,7 +205,6 @@ export default async function MonthlyTrendPage(container) {
         `แนวโน้มรายเดือน_${year + 543}.xlsx`,
         `ปี ${year + 543}`
       )
-      showToast(`📥 ส่งออกแนวโน้มรายเดือน ปี ${year + 543} แล้ว`, 'success')
     })
   }
 

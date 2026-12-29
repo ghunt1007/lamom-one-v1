@@ -170,7 +170,6 @@ export default async function FinanceTrackerPage(container) {
     document.getElementById('migrate-legacy-btn')?.addEventListener('click', runMigration)
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(apps.map(a => ({ ID: a.id, ลูกค้า: a.customerName, รถ: a.vehicleModel, ธนาคาร: a.bank, สินเชื่อ: a.loanAmount, ดอกเบี้ย: a.interestRate, สถานะ: APP_STATUS[a.status]?.label })), 'finance_applications')
-      showToast('📥 Export แล้ว!', 'success')
     })
     container.querySelectorAll('.open-app-btn').forEach(b => b.addEventListener('click', () => {
       const a = apps.find(x => x.id === b.dataset.id); if (a) openAppDetail(a)

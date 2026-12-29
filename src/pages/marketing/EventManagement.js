@@ -397,7 +397,6 @@ export default async function EventManagementPage(container) {
         งบ: e.budget || 0, ใช้จริง: e.spent || 0, ผู้เข้าชม: m.attendees, Lead: m.leads, เป้าLead: e.targetLeads || 0, ทดลองขับ: m.testDrives, ใบจอง: m.bookings, เป้าใบจอง: e.targetBookings || 0,
         ส่งมอบ: m.delivered, ต้นทุนต่อLead: m.costPerLead || '', ต้นทุนต่อใบจอง: m.costPerBooking || '' }
     }), 'events')
-    showToast('📥 ส่งออกแล้ว', 'success')
   })
 
   render()

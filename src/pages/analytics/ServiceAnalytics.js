@@ -167,7 +167,6 @@ export default async function ServiceAnalyticsPage(container) {
         `Service_Analytics_${nowYm}.xlsx`,
         'Service'
       )
-      showToast('📥 ส่งออกแล้ว', 'success')
     })
   }
 

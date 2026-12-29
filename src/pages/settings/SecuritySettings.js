@@ -121,7 +121,7 @@ export default async function SecuritySettingsPage(container) {
               <span>${escHtml(w.label)} — <code>${escHtml(w.ip)}</code></span>
               ${amOwner ? `<button class="btn btn-xs btn-ghost del-ip-btn" data-id="${w.id}" style="color:var(--danger)">✕</button>` : ''}
             </div>
-          `).join('') : `<p style="font-size:0.76rem;color:var(--text-muted)">ยังไม่มี IP ใน Whitelist — ยังไม่มีการเตือนใดๆจนกว่าจะเพิ่มรายการแรก</p>`}
+          `).join('') : `<p style="font-size:0.76rem;color:var(--text-muted)">ยังไม่มีเครื่องที่อนุญาต — ยังไม่มีการเตือนใดๆจนกว่าจะเพิ่มรายการแรก</p>`}
         </div>
 
         <!-- Alerts -->

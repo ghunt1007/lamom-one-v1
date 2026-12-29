@@ -82,7 +82,7 @@ export default async function PriceNegotiationPage(container) {
           '<div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px">เซลส์: ' + escHtml(n.sales) + (n.via === 'line' ? ' · <span style="color:#06c755;font-weight:600">📱LINE</span>' : '') + ' · ' + formatDate(n.date) + approverLine + '</div>' +
           '<div style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:0.74rem">' +
             // (v1.0.1973) คำขอจาก LINE/LAMI ที่ไม่รู้ราคา List → ไม่โชว์ "฿0" ให้งง แสดงแค่ยอดส่วนลด
-            (Number(n.listPrice) > 0 ? '<span>💰 ราคา List ฿' + Number(n.listPrice).toLocaleString('en-US') + '</span>' : '') +
+            (Number(n.listPrice) > 0 ? '<span>💰 ราคาป้าย ฿' + Number(n.listPrice).toLocaleString('en-US') + '</span>' : '') +
             (Number(n.offerPrice) > 0 ? '<span style="color:var(--warning)">🤝 เสนอ ฿' + Number(n.offerPrice).toLocaleString('en-US') + '</span>' : '') +
             '<span style="color:var(--danger);font-weight:700">💸 ส่วนลด ฿' + (Number(n.discount) || 0).toLocaleString('en-US') + (Number(n.discPct) > 0 ? ' (' + n.discPct + '%)' : '') + '</span>' +
           '</div>' +
@@ -183,7 +183,7 @@ export default async function PriceNegotiationPage(container) {
             ${[...new Set(getVehicles().map(v => `${v.brand} ${v.model}${v.variant ? ' ' + v.variant : ''}`.trim()))].map(m => `<option>${escHtml(m)}</option>`).join('')}
           </select></div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-          <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคา List (บ.)</label><input class="input" id="pn-list" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
+          <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาป้าย (บ.)</label><input class="input" id="pn-list" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
           <div><label style="font-size:0.72rem;color:var(--text-muted)">ราคาที่เสนอ (บ.)</label><input class="input" id="pn-offer" type="number" style="width:100%;margin-top:3px" placeholder="0"></div>
         </div>
         <div><label style="font-size:0.72rem;color:var(--text-muted)">เหตุผล (ผู้จัดการเห็นตอนอนุมัติ)</label><input class="input" id="pn-why" maxlength="200" style="width:100%;margin-top:3px" placeholder="เช่น ลูกค้าเทียบราคาอีกร้าน" value="${escHtml(pre?.reason || '')}"></div>
@@ -213,7 +213,7 @@ export default async function PriceNegotiationPage(container) {
     if (pBox) picker = attachCustomerPicker({ nameEl: document.getElementById('pn-cust'), box: pBox,
       load: () => mineRows(listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000), 'assignedTo'),
       onPick: c => { const s2 = document.getElementById('pn-model'); const k = x => String(x || '').replace(/\s+/g, '').toLowerCase(); const o = c.interestedModel && s2 && [...s2.options].find(x => k(x.value).includes(k(c.interestedModel)) || k(c.interestedModel).includes(k(x.value))); if (o) { s2.value = o.value; s2.dispatchEvent(new Event('change')) } } })
-    // (v1.0.1965) เลือกรุ่นแล้วเติมราคา List ให้ · เปิดจาก LAMI "ขอส่วนลด <ชื่อ> <รุ่น> <ยอด>" เติมทุกช่องให้
+    // (v1.0.1965) เลือกรุ่นแล้วเติมราคาป้าย ให้ · เปิดจาก LAMI "ขอส่วนลด <ชื่อ> <รุ่น> <ยอด>" เติมทุกช่องให้
     const sel = document.getElementById('pn-model'), list = document.getElementById('pn-list'), offer = document.getElementById('pn-offer')
     if (!sel || !list) return
     const lbl = v => `${v.brand} ${v.model}${v.variant ? ' ' + v.variant : ''}`.trim()

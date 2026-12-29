@@ -92,7 +92,7 @@ export default async function DisciplinaryRecordsPage(container) {
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px">
           ${stat('📋 บันทึกทั้งหมด', records.length, 'var(--primary)')}
           ${stat('✍️ รอลงนามรับทราบ', pendingAck, pendingAck>0?'var(--warning)':'var(--success)')}
-          ${stat('🚩 Watchlist', watchlist.length + ' คน', watchlist.length>0?'var(--danger)':'var(--success)')}
+          ${stat('🚩 ต้องดูแลใกล้ชิด', watchlist.length + ' คน', watchlist.length>0?'var(--danger)':'var(--success)')}
         </div>
 
         ${watchlist.length ? `
