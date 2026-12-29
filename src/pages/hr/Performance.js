@@ -3,6 +3,7 @@
  * Route: /hr/performance
  * (v1.0.3284) หน้าเดียวแทน "KPI" "ผลงานพนักงาน" กับ "ประเมินผลงาน" · ขึ้นพนักงานทุกคนพร้อมตัวเลขจริงของแต่ละคนในงวดนั้น · ไม่ขึ้นเปอร์เซ็นต์ปรับเงินเดือนที่ระบบคิดเอง
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { formatDate, todayBangkok, beYears } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -96,7 +97,7 @@ export default async function PerformancePage(container) {
       if (!await confirmDialog({ title: '🗑 ลบผลประเมิน', message: `ลบผลประเมินของ ${escHtml(r.name)} ${beYears(v.period)}?`, confirmText: 'ลบ', danger: true })) return
       try { await softDelete('performance_scorecards', v.id) } catch { return showToast('ลบไม่สำเร็จ', 'error') }
       document.getElementById('pf-del')?.closest('.modal-overlay')?.remove()
-      showToast('🗑 ลบแล้ว', 'warning'); await refresh()
+      deletedToast('performance_scorecards', v.id, refresh); await refresh()
     })
   }
 

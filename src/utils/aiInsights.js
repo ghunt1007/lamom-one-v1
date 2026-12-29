@@ -1,6 +1,7 @@
 // (v1.0.1106) "ข้อสังเกตจาก AI" สร้างจากข้อมูลจริงทั้งหมด (ใบจอง ลูกค้า นัดติดตาม สต็อก) — ไม่มีข้อความสมมติ
 // แต่ละข้อมี id ตามเรื่อง + เดือน (กด "ไม่สนใจ" แล้วซ่อนเฉพาะเดือนนั้น เดือนหน้าถ้ายังเป็นอยู่จะขึ้นใหม่)
 // ฟังก์ชันล้วน ทดสอบได้
+import { normSource, sourceName } from './sourcePerformance.js'
 import { carOf } from './carLabel.js'
 import { isOpenBooking } from './bookingStatus.js'
 import { stockAgeDays } from './stockAge.js'
@@ -89,7 +90,7 @@ export function buildInsights({ bookings = [], customers = [], followups = [], v
   const fresh = cs.filter(c => ymd(c.createdAt).slice(0, 7) === month)
   if (fresh.length >= 3) {
     const by = {}
-    fresh.forEach(c => { const raw = String(c.source || '').trim(); const k = raw ? (sourceLabel[raw] || raw) : 'ไม่ระบุ'; by[k] = (by[k] || 0) + 1 })
+    fresh.forEach(c => { const k = sourceLabel[normSource(c.source)] || sourceName(c.source); by[k] = (by[k] || 0) + 1 })
     const [src, n] = Object.entries(by).filter(([k]) => k !== 'ไม่ระบุ').sort((a, b) => b[1] - a[1])[0] || []
     const unknown = by['ไม่ระบุ'] || 0
     if (src) add('topsource', { cat: 'customer', priority: 'low', n: fresh.length,

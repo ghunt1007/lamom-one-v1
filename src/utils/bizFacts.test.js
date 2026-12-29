@@ -141,7 +141,7 @@ describe('businessFacts booking sources', () => {
       { bookingDate: '2026-10-05', source: 'บูธ', status: 'ถอนจอง' },
       { bookingDate: '2026-01-05', source: 'LINE', status: 'รอรถ' },
     ] }, '2026-10-26')
-    expect(f['ใบจอง 90 วันล่าสุดแยกช่องทางที่ลูกค้ามา']).toBe('Facebook 2 · บูธ 1')
+    expect(f['ใบจอง 90 วันล่าสุดแยกช่องทางที่ลูกค้ามา']).toBe('Facebook 2 · บูธ/อีเวนต์ 1')
   })
 })
 

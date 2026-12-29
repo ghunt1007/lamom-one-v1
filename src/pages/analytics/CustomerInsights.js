@@ -1,4 +1,5 @@
 import { formatCurrency, formatDate } from '../../utils/format.js'
+import { sourceName } from '../../utils/sourcePerformance.js'
 import { mineRows } from '../../utils/sellerView.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { showToast } from '../../core/store.js'
@@ -31,7 +32,7 @@ export default async function CustomerInsightsPage(container) {
 
       const bySource = {}
       sales.forEach(s => {
-        const src = String(s.source || '').trim() || 'ไม่ระบุช่องทาง'
+        const src = sourceName(s.source, 'ไม่ระบุช่องทาง')
         if (!bySource[src]) bySource[src] = { label: src, count: 0, revenue: 0 }
         bySource[src].count++
         bySource[src].revenue += s.salePrice || 0

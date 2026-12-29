@@ -2,6 +2,7 @@
  * Conversion Funnel — กรวยการขาย
  * Route: /analytics/funnel
  */
+import { sourceName } from '../../utils/sourcePerformance.js'
 import { formatCurrency } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { getSalesData, listDocs, listAllDocs } from '../../core/db.js'
@@ -34,7 +35,7 @@ export default async function ConversionFunnelPage(container) {
     // แยกตามที่มา: ลูกค้าแต่ละแหล่ง → จองกี่ราย
     const src = {}
     customers.filter(c => !c.deleted).forEach(c => {
-      const k = c.source || 'ไม่ระบุ'
+      const k = sourceName(c.source)
       src[k] = src[k] || { source: k, leads: 0, closed: 0 }
       src[k].leads++
       if (c.bookingId || c.stage === 'booking' || c.stage === 'delivered') src[k].closed++

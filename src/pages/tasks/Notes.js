@@ -1,5 +1,6 @@
 // Notes — บันทึกช่วยจำทั่วไป (ไม่ผูกกับลูกค้าโดยเฉพาะ — ต่างจาก CustomerNotes)
 // Route: /notes
+import { deletedToast } from '../../utils/undoDelete.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { showToast, getState } from '../../core/store.js'
 import { timeAgo, toDate } from '../../utils/format.js'
@@ -99,8 +100,9 @@ export default async function NotesPage(container) {
       if (!await confirmDialog({ title: 'ลบบันทึก', message: `ลบ "${escHtml(n?.title || '(ไม่มีหัวข้อ)')}"?`, confirmText: 'ลบ', danger: true })) return
       try {
         await softDelete('notes', btn.dataset.id)
+        const was = notes.find(x => x.id === btn.dataset.id)
         notes = notes.filter(x => x.id !== btn.dataset.id)
-        showToast('ลบแล้ว', 'success'); renderBoard()
+        deletedToast('notes', btn.dataset.id, () => { if (was && !notes.some(x => x.id === was.id)) notes.unshift(was); renderBoard() }); renderBoard()
       } catch { showToast('เกิดข้อผิดพลาด', 'error') }
     }))
     wrap.querySelectorAll('.note-edit').forEach(btn => btn.addEventListener('click', e => {

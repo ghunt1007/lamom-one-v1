@@ -1,4 +1,5 @@
 import { createDoc, updateDocData, softDelete, seedDemoData, listLive } from '../../core/db.js'
+import { deletedToast } from '../../utils/undoDelete.js'
 import { showToast } from '../../core/store.js'
 
 // เดิม doc.content (เนื้อหา rich text จาก contenteditable editor) ถูกใส่ตรงเข้า innerHTML โดยไม่กรองเลย
@@ -125,7 +126,7 @@ export default async function DocumentStudioPage(container) {
         if (!ok) return
         try {
           await softDelete('documents', btn.dataset.id)
-          showToast('ลบเอกสารแล้ว','success')
+          deletedToast('documents', btn.dataset.id, loadData, 'ลบเอกสารแล้ว')
           await loadData()
         } catch { showToast('เกิดข้อผิดพลาด','error') }
       })

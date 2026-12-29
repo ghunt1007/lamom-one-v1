@@ -4,6 +4,7 @@
  * (v1.0.3284) เดิมหน้านี้ตั้งเวลาส่งและตั้งคำตอบอัตโนมัติได้ แต่ไม่มีส่วนไหนของระบบเอาไปส่งจริง
  * ตอนนี้เป็นหน้ารวม: ตัวเลขจริงจาก LINE · ข้อความที่ส่งจริง · ทางไปหน้าส่งกลุ่มและ AI ตอบแชตที่ทำงานจริง · ของเก่าที่ค้างย้ายไปใช้ต่อได้
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { formatDateTime } from '../../utils/format.js'
 import { confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -64,7 +65,7 @@ export default async function LineOaManagerPage(container) {
     }))
     container.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => {
       if (!await confirmDialog({ title: 'ลบข้อความนี้', message: 'ข้อความนี้ยังไม่เคยถูกส่ง ลบออกเลยไหม', confirmText: 'ลบ', danger: true })) return
-      try { await softDelete('line_oa_broadcasts', b.dataset.del); await load() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+      try { await softDelete('line_oa_broadcasts', b.dataset.del); deletedToast('line_oa_broadcasts', b.dataset.del, load); await load() } catch { showToast('ลบไม่สำเร็จ', 'error') }
     }))
   }
 

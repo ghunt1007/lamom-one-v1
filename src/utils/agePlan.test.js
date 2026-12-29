@@ -29,3 +29,9 @@ it('ชื่อไฟแนนซ์ที่เขียนต่างกั�
   expect(['BAY', 'ธนาคารกรุงศรี (Krungsri Auto)', 'BAY Auto'].map(finName)).toEqual(['กรุงศรี', 'กรุงศรี', 'กรุงศรี'])
   expect(['KBANK', 'KBank Leasing', 'TTB', 'ttb (ธนชาต)', 'ORIX', '', 'ซื้อสด'].map(finName)).toEqual(['กสิกร', 'กสิกร', 'ทีทีบี', 'ทีทีบี', 'ORIX', '', 'ซื้อสด'])
 })
+import { normSource, sourceName } from './sourcePerformance.js'
+it('ช่องทางเดียวกันที่พิมพ์ต่างกันนับรวมกัน คำที่ไม่รู้จักคงไว้', () => {
+  expect(['Facebook', 'เพจ', 'fb'].map(sourceName)).toEqual(['Facebook', 'Facebook', 'Facebook'])
+  expect(['Walk In', 'walkin', 'หน้าร้าน', 'LINE OA', 'Sale Team', ''].map(normSource)).toEqual(['walk-in', 'walk-in', 'walk-in', 'line', 'sale team', 'other'])
+  expect(sourceName('Sale Team')).toBe('Sale Team'); expect(sourceName('')).toBe('ไม่ระบุ')
+})

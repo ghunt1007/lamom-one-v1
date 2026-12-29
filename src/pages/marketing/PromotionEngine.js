@@ -1,4 +1,5 @@
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
+import { deletedToast } from '../../utils/undoDelete.js'
 import { movedBannerHtml, bindMovedBanner } from '../../utils/movedBanner.js'
 /**
  * Promotion Engine — กิจกรรมส่งเสริมการขาย
@@ -213,7 +214,7 @@ export default async function PromotionEnginePage(container) {
         try { await softDelete('promotions', p.id) } catch { showToast('ลบไม่สำเร็จ', 'error'); return }
       }
       promos = promos.filter(x => x.id !== p.id)
-      showToast('🗑 ลบโปรโมชั่นแล้ว', 'success'); renderPage()
+      deletedToast('promotions', p.id, () => { if (!promos.includes(p)) promos.push(p); renderPage() }, '🗑 ลบโปรโมชั่นแล้ว'); renderPage()
     }))
   }
 

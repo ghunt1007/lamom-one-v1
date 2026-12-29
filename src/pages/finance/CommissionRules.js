@@ -2,6 +2,7 @@
  * Commission Rules — ตั้งค่ากติกาคอมมิชชั่น
  * Route: /finance/commission-rules
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -288,7 +289,7 @@ export default async function CommissionRulesPage(container) {
       if (!await confirmDialog({ title: 'ลบกติกาคอมมิชชั่น', message: `ลบกติกา "${escHtml(r.name)}"? การลบนี้ไม่สามารถย้อนกลับได้`, confirmText: 'ลบ', danger: true })) return
       try { await softDelete('commission_rules', r.id) } catch { showToast('ลบไม่สำเร็จ', 'error'); return }
       rules = rules.filter(x => x.id !== r.id)
-      showToast('🗑 ลบกติกาแล้ว', 'success')
+      deletedToast('commission_rules', r.id, () => { if (!rules.includes(r)) rules.push(r); renderPage() }, '🗑 ลบกติกาแล้ว')
       renderPage()
     }))
 

@@ -2,6 +2,7 @@
  * Chat Templates — ข้อความตอบกลับสำเร็จรูป
  * Route: /comms/templates
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
@@ -115,6 +116,7 @@ export default async function ChatTemplatesPage(container) {
     container.querySelectorAll('.del-btn').forEach(b => b.addEventListener('click', async () => {
       if (!await confirmDialog({ title: 'ลบข้อความ', message: 'ลบข้อความสำเร็จรูปนี้?', confirmText: 'ลบ', danger: true })) return
       try { await softDelete('chat_templates', b.dataset.id) } catch { return showToast('ลบไม่สำเร็จ', 'error') }
+      deletedToast('chat_templates', b.dataset.id, loadData)
       await loadData()
     }))
     document.getElementById('add-tpl-btn')?.addEventListener('click', () => openEditForm())

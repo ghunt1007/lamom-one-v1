@@ -5,6 +5,7 @@
  * รุ่นรถ: ดึงจากแคตตาล็อกรถจริงของระบบ (vehicleDatabase.js) — ไม่ใช่ "รถของบริษัท" ที่ระบุทะเบียนจริง
  * จุดชาร์จ: เก็บใน Firestore (ev_trip_charging_points) แก้ไข/เพิ่มได้โดยทีมงาน — ไม่ใช่ข้อมูล real-time
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState } from '../../core/store.js'
 import { formatCurrency, timeAgo } from '../../utils/format.js'
@@ -302,7 +303,7 @@ export default async function EvRangePlannerPage(container) {
         try {
           await softDelete('ev_trip_charging_points', existing.id)
           document.querySelector('.modal-overlay')?.remove()
-          showToast('🗑 ลบจุดชาร์จแล้ว', 'warning')
+          deletedToast('ev_trip_charging_points', existing.id, async () => { await loadPoints(); if (container.__routerGen === myGen) render() }, '🗑 ลบจุดชาร์จแล้ว')
           await loadPoints()
           if (container.__routerGen === myGen) render()
         } catch (e) { showToast('ลบไม่สำเร็จ', 'error') }

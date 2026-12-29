@@ -1,4 +1,5 @@
 import { listInsurance, updateInsurance } from '../../utils/insuranceLoad.js'
+import { deletedToast } from '../../utils/undoDelete.js'
 import { insuranceWrite, unifyRow } from '../../utils/insuranceAll.js'
 import { attachCustomerPicker } from '../../utils/customerPickUi.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
@@ -172,7 +173,7 @@ export default async function InsurancePage(container) {
       if (!await confirmDialog({ title: '🗑 ลบกรมธรรม์', message: `ลบกรมธรรม์ของ "${escHtml(p.custName)}"${p.plate ? ` ทะเบียน ${escHtml(p.plate)}` : ''}?`, confirmText: 'ลบ', danger: true })) return
       try { await softDelete(p._col, p.id) } catch { showToast('ลบไม่สำเร็จ', 'error'); return }
       document.querySelector('.modal-overlay')?.remove()
-      policies = policies.filter(x => x !== p); updateStats(); applyFilter(); showToast('🗑 ลบแล้ว', 'success')
+      policies = policies.filter(x => x !== p); updateStats(); applyFilter(); deletedToast(p._col, p.id, () => { policies.push(p); updateStats(); applyFilter() })
     })
     document.getElementById('ins-edit')?.addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); openForm(p) })
   }

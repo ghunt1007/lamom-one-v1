@@ -3,6 +3,7 @@
 // · มาร์จิ้นโชว์รูม · ค่าบริหารผู้จัดการทีม/ฝ่ายขาย · เงินรางวัลพิเศษ — 1 เดือนมีได้หลายแคมเปญ (แต่ละอันมีช่วงวันที่เอง)
 // "ขายรุ่นไหน?" ด้านบนบอกทันทีว่ารถรุ่นนั้นวันนี้ได้อะไรบ้าง + ข้อความพร้อมส่งลูกค้า
 // มาร์จิ้น/ค่าบริหาร เห็นเฉพาะผู้จัดการขึ้นไป (ซ่อนจากเซลส์) · ข้อมูลอยู่ใน sales_programs
+import { deletedToast } from '../../utils/undoDelete.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import './salesPrograms.css'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
@@ -347,7 +348,7 @@ export default async function SalesProgramsPage(container) {
     if (del) {
       const p = programs.find(x => x.id === del.dataset.del); if (!p) return
       if (!(await confirmDialog({ title: 'ลบแคมเปญนี้?', message: `“${p.title}” จะหายจากรายการ`, confirmText: '🗑 ลบ', danger: true }))) return
-      try { await softDelete(COL, p.id); showToast('ลบแล้ว', 'success') } catch { showToast('ลบไม่สำเร็จ', 'error') }
+      try { await softDelete(COL, p.id); deletedToast(COL, p.id) } catch { showToast('ลบไม่สำเร็จ', 'error') }
     }
   })
 

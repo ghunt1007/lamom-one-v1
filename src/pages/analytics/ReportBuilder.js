@@ -2,6 +2,7 @@
  * สร้างรายงานเอง — /analytics/report-builder
  * (v1.0.3319) เลือกแล้วเห็นกราฟกับตารางทันที ไม่ต้องกดรัน (utils/reportMaker.js)
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { showToast, getState } from '../../core/store.js'
 import { listLive, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { loadSubject } from '../../utils/reportLoad.js'
@@ -96,7 +97,7 @@ export default async function ReportBuilderPage(container) {
   async function remove() {
     const r = saved.find(x => x.id === openId)
     if (!r || !await confirmDialog({ title: 'ลบรายงาน', message: `ลบ "${escHtml(r.name)}"? ข้อมูลจริงในระบบไม่หายไป`, confirmText: 'ลบ', danger: true })) return
-    try { await softDelete('custom_reports', r.id); openId = ''; showToast('ลบแล้ว', 'success'); await loadSaved(); show() } catch { showToast('ลบไม่สำเร็จ', 'error') }
+    try { await softDelete('custom_reports', r.id); openId = ''; deletedToast('custom_reports', r.id, async () => { await loadSaved(); show() }); await loadSaved(); show() } catch { showToast('ลบไม่สำเร็จ', 'error') }
   }
   const loadSaved = async () => { saved = (await listLive('custom_reports', [], 'savedAt', 'desc', 200).catch(() => [])).filter(isUsable) }
 

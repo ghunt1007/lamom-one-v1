@@ -1,5 +1,6 @@
 // คะแนนโอกาสปิดการขายเบื้องต้น (0-100) จากข้อมูลจริงในระบบ ไม่เรียก AI — ใช้ร่วมกันทุกหน้า (Lead Scoring, LAMI, Lead Generation)
 // เดิมดูแค่ช่อง c.status (vip/hot/...) ซึ่งเอกสารลูกค้าไม่มี (ใช้ c.temperature) ทุกคนจึงได้ 45 และ "Hot Lead" นับได้ 0 เสมอ
+import { normSource as sameSource } from './sourcePerformance.js'
 import { toDate } from './format.js'
 import { salesSignals } from './salesBoost.js'
 
@@ -47,7 +48,7 @@ export function heuristicScore(c, now = Date.now(), { conv = null, sales = null,
 // (v1.0.1417) เรียนรู้จากประวัติจริง: ลีดจากแต่ละช่องทาง (c.source) ปิดเป็นใบจองได้จริงกี่ %
 // นับเฉพาะลูกค้าที่เข้ามา 30–365 วันก่อน (มีเวลาพอจะตัดสินใจแล้ว) · จองแล้ว/ส่งมอบแล้ว = ปิดได้
 // ช่องทางละอย่างน้อย 15 ราย และรวมอย่างน้อย 30 ราย ไม่งั้นคืน null (ไม่ปรับคะแนน — ไม่เดา)
-export const normSource = s => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+const normSource = s => String(s ?? '').trim() ? sameSource(s) : ''
 export function sourceConversion(customers = [], now = Date.now(), { minPerSource = 15, minTotal = 30 } = {}) {
   const rows = new Map(); let n = 0, won = 0
   for (const c of customers || []) {

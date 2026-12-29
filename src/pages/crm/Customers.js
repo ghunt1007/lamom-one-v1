@@ -1,4 +1,5 @@
 import { mountViews } from '../../utils/savedViews.js'
+import { normSource } from '../../utils/sourcePerformance.js'
 import { pickShopRate, rateVal } from '../../utils/shopRate.js'
 import { loadShopRates } from '../../utils/shopRateLoad.js'
 import { programRates, bestProgramRate } from '../../utils/liveRates.js'
@@ -389,7 +390,7 @@ export default async function CustomersPage(container) {
       // '__none' = ลูกค้าที่ยังไม่มีผู้ดูแล (เช่น ทัก LINE OA เข้ามาเอง) — มอบให้เซลส์ได้ที่หน้า "งานของฉันวันนี้"
       const matchSales = !salesFilter || (salesFilter === '__none' ? !String(c.assignedTo || '').trim() : c.assignedTo === salesFilter)
       // (v1.0.1205) 'qr:*' / 'qr:booth' … = ลีดจากลิงก์/QR ของเราเอง (ดู utils/entryPoints.js)
-      const matchSource = !sourceFilter || (sourceFilter === 'back' ? (() => { const t = toDate(c.reEnquiredAt); return !!t && Date.now() - t.getTime() <= 7 * 86400000 })() : sourceFilter.startsWith('qr:') ? (sourceFilter === 'qr:*' ? !!entryPointOf(c) : entryPointOf(c) === sourceFilter.slice(3)) : sourceFilter === 'other' ? !SOURCE[c.source] || c.source === 'other' : c.source === sourceFilter)
+      const matchSource = !sourceFilter || (sourceFilter === 'back' ? (() => { const t = toDate(c.reEnquiredAt); return !!t && Date.now() - t.getTime() <= 7 * 86400000 })() : sourceFilter.startsWith('qr:') ? (sourceFilter === 'qr:*' ? !!entryPointOf(c) : entryPointOf(c) === sourceFilter.slice(3)) : sourceFilter === 'other' ? !SOURCE[normSource(c.source)] || normSource(c.source) === 'other' : normSource(c.source) === sourceFilter)
       const matchOwn = inBase(c)
       const matchFu = matchFollowupFilter(c, fuFilter, fuStatus, today)
       return matchSearch && matchStage && matchLost && matchSales && matchSource && matchOwn && matchFu
@@ -480,7 +481,7 @@ export default async function CustomersPage(container) {
         <td class="cc-temp${c.temperature || scoreBar(c) ? '' : ' cc-blank'}">${c.temperature ? `<span class="badge badge-${TEMP[c.temperature]?.badge}" style="font-size:0.68rem">${TEMP[c.temperature]?.label ?? '-'}</span>` : scoreBar(c) ? '' : '<span style="color:var(--text-muted)">-</span>'}${scoreBar(c)}</td>
         <td class="cc-model${c.interestedModel ? '' : ' cc-blank'}" style="color:var(--text-2)">${escHtml(c.interestedModel || '-')}${c.interestedModel && c.interestedColor ? `<span style="color:var(--text-muted);font-size:0.72rem"> · ${escHtml(String(c.interestedColor).replace(/^สี/, ''))}</span>` : ''}${(() => { const n = c.interestedModel && !c.isLost && ['lead', 'pp'].includes(c.stage) ? readyByModel.get(modelKey({ model: c.interestedModel })) || 0 : 0
           return n ? `<div class="cc-ready" title="มีรถรุ่นนี้พร้อมขายในสต็อก — โทรปิดการขายได้เลย" style="font-size:0.66rem;color:var(--success);font-weight:700;white-space:nowrap">🚗 พร้อมขาย ${n} คัน</div>` : '' })()}</td>
-        <td class="cc-src${c.source ? '' : ' cc-blank'}" style="color:var(--text-3);font-size:0.8rem">${SOURCE[c.source] || escHtml(c.source) || '-'}</td>
+        <td class="cc-src${c.source ? '' : ' cc-blank'}" style="color:var(--text-3);font-size:0.8rem">${c.source && SOURCE[normSource(c.source)] || escHtml(c.source) || '-'}</td>
         <td class="cc-urg">${!c.isLost ? `<span class="badge badge-${urgency.badge}" style="font-size:0.65rem">${urgency.label}</span>` : ''}</td>
         <td class="cc-age" style="color:var(--text-muted);font-size:0.8rem">${timeAgo(c.createdAt)}${quietBadge(c)}</td>
         <td class="cc-act">
@@ -698,7 +699,7 @@ export default async function CustomersPage(container) {
                 ${c.occupation ? detail('💼 อาชีพ', escHtml(c.occupation)) : ''}
                 ${c.monthlyIncome ? detail('💵 รายได้ต่อเดือน', formatCurrency(c.monthlyIncome)) : ''}
                 ${c.monthlyDebt ? detail('➖ ผ่อนอยู่เดิมต่อเดือน', formatCurrency(c.monthlyDebt)) : ''}
-                ${detail('📌 ที่มา', (SOURCE[c.source] || escHtml(c.source) || '-') + (c.sourceAccountName ? ` · ${escHtml(c.sourceAccountName)}` : '') + (c.eventName ? ` · ${escHtml(c.eventName)}` : '') + (c.referralCode ? ` · รหัสผู้แนะนำ ${escHtml(c.referralCode)}` : '') + (c.utmCampaign && !c.eventName ? ` · ${c.utmMedium === 'qr' ? 'QR' : 'แคมเปญ'} ${escHtml(c.utmCampaign)}` : ''))}
+                ${detail('📌 ที่มา', (c.source && SOURCE[normSource(c.source)] || escHtml(c.source) || '-') + (c.sourceAccountName ? ` · ${escHtml(c.sourceAccountName)}` : '') + (c.eventName ? ` · ${escHtml(c.eventName)}` : '') + (c.referralCode ? ` · รหัสผู้แนะนำ ${escHtml(c.referralCode)}` : '') + (c.utmCampaign && !c.eventName ? ` · ${c.utmMedium === 'qr' ? 'QR' : 'แคมเปญ'} ${escHtml(c.utmCampaign)}` : ''))}
                 ${detail('👤 ผู้ดูแล', escHtml(c.assignedTo || '-'))}
                 ${detail('📅 เพิ่มเมื่อ', formatDate(c.createdAt))}
                 ${detail('📞 ติดต่อล่าสุด', `<span id="wk-last-contact">${c.lastContactAt ? timeAgo(c.lastContactAt) : 'ยังไม่มีบันทึก'}</span> <button class="btn btn-ghost btn-xs" id="wk-touch-btn" title="โทร/ทักลูกค้าแล้ว กดบันทึกไว้">✅ ติดต่อแล้ว</button>`)}

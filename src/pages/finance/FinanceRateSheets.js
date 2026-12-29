@@ -4,6 +4,7 @@ import { movedBannerHtml, bindMovedBanner } from '../../utils/movedBanner.js'
  * อัปโหลดรูปตารางดอกเบี้ย/โปรโมชั่นไฟแนนซ์ → AI วิเคราะห์ดึงข้อมูล → ผู้ใช้ตรวจสอบ/แก้ไข/ยืนยันก่อนบันทึก
  * Route: /finance/rate-sheets
  */
+import { deletedToast } from '../../utils/undoDelete.js'
 import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
 import { showToast, getState, setState } from '../../core/store.js'
 import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
@@ -169,7 +170,7 @@ export default async function FinanceRateSheetsPage(container) {
       e.stopPropagation()
       const ok = await confirmDialog({ title: 'ลบรายการ', message: 'ต้องการลบตารางดอกเบี้ยรายการนี้?', danger: true })
       if (!ok) return
-      try { await softDelete('finance_rate_sheets', btn.dataset.id); sheets = sheets.filter(s => s.id !== btn.dataset.id); showToast('🗑 ลบแล้ว', 'success'); render() }
+      try { await softDelete('finance_rate_sheets', btn.dataset.id); const was = sheets.find(s => s.id === btn.dataset.id); sheets = sheets.filter(s => s.id !== btn.dataset.id); deletedToast('finance_rate_sheets', btn.dataset.id, () => { if (was && !sheets.includes(was)) sheets.unshift(was); render() }); render() }
       catch { showToast('ลบไม่สำเร็จ', 'error') }
     }))
   }

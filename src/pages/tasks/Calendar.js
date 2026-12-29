@@ -2,6 +2,7 @@
 // รวมทุกอย่างที่มี "วันที่ต้องทำ" ในแอปไว้ในปฏิทินเดียว: นัดลูกค้า · ทดลองขับ · ตามลูกค้า · ส่งมอบรถ · ตรวจรถก่อนส่งมอบ ·
 // ไฟแนนซ์ (ส่งเคส/ตามผล/เซ็นสัญญา/หาใหม่) · นัดเข้าศูนย์ · งาน · นัดหมายอื่นๆ — กดรายการเพื่อจดโน้ต/บันทึกการติดตาม/นัดต่อ
 // ข้อมูลอ่านสด (watchDocs) ไม่สร้างข้อมูลซ้ำ ยกเว้น "นัดหมายอื่นๆ" ที่เพิ่มเองในหน้านี้ (calendar_events)
+import { deletedToast } from '../../utils/undoDelete.js'
 import { leaveOverlap, overlapText } from '../../utils/leaveOverlap.js'
 import './calendar.css'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
@@ -632,7 +633,7 @@ export default async function CalendarPage(container) {
       try {
         await softDelete('calendar_events', existing.id)
         data.events = data.events.filter(x => x.id !== existing.id)
-        showToast('ลบแล้ว', 'success'); close(); rebuild()
+        deletedToast('calendar_events', existing.id, () => { if (!data.events.some(x => x.id === existing.id)) data.events.push(existing); rebuild() }); close(); rebuild()
       } catch { showToast('ลบไม่สำเร็จ', 'error') }
     })
     el.querySelector('#efs').addEventListener('click', async () => {

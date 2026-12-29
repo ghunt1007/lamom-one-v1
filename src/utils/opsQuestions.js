@@ -2,6 +2,7 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { normSource, sourceName } from './sourcePerformance.js'
 import { finName } from './bookingQuestions.js'
 import { modelOf } from './carLabel.js'
 import { isClosedJob, closedDay } from './serviceRev.js'
@@ -1654,7 +1655,7 @@ export function closeRateAnswer(customers, bookings, { today, prev = false, bySe
   if (bySource && !conv) {
     const from = addDays(today, -180), by = {}
     const wonC = cs.filter(c => created(c) >= from && created(c) <= today && (bookedIds.has(c.id) || ['booking', 'booked', 'delivered'].includes(c.stage)))
-    wonC.forEach(c => { const raw = String(c.source || '').trim(); const k = sourceLabel[raw] || raw || 'ไม่ระบุช่องทาง'; by[k] = (by[k] || 0) + 1 })
+    wonC.forEach(c => { const k = sourceLabel[normSource(c.source)] || sourceName(c.source, 'ไม่ระบุช่องทาง'); by[k] = (by[k] || 0) + 1 })
     const rows = Object.entries(by).sort((a, b) => b[1] - a[1])
     if (rows.length) lines.push('', `📣 ลูกค้าที่จองแล้ว แยกตามช่องทาง (เข้ามาใน 180 วัน · ${wonC.length} คน)`, ...rows.slice(0, 6).map(([k, v]) => `• ${k} ${v} คน (${Math.round(v / wonC.length * 100)}%)`))
     else lines.push('', '📣 ยังไม่มีลูกค้าที่จองแล้วใน 180 วัน จึงยังแยกตามช่องทางไม่ได้')
@@ -2492,7 +2493,7 @@ export function campaignBestAnswer(bookings, { today, months = 6 }) {
 function srcNorm(v) { return String(v || '').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase() }
 export function sourceIs(c, source, sourceLabel = {}) {
   const v = srcNorm(c && c.source)
-  return !!v && (v === srcNorm(source) || v === srcNorm(sourceLabel[source]))
+  return !!v && (v === srcNorm(source) || normSource(c.source) === source || v === srcNorm(sourceLabel[source]))
 }
 
 export function newCustomerAnswer(customers, { today, period = 'month', sourceLabel = {}, source = '', nofollow = false, compare = false }) {
