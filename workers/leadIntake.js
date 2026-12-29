@@ -492,6 +492,8 @@ export async function readReferrer(env, token, code, fetchImpl) {
   const rows = await r.json().catch(() => [])
   const f = (Array.isArray(rows) ? rows : []).find(x => x.document)?.document?.fields
   if (!f || f.deleted?.booleanValue) return null
+  // (v1.0.3415) ใบสมัครฟรีแลนซ์ที่ร้านยังไม่อนุมัติ/ไม่รับ — ยังไม่นับเป็นผู้แนะนำ
+  if (['pending', 'rejected'].includes(f.status?.stringValue)) return null
   return { name: clip(String(f.name?.stringValue || '').replace(/[<>\u0000-\u001f]/g, ' ').trim(), 60), companyId: f.companyId?.stringValue || '', freelance: f.kind?.stringValue === 'freelance' }
 }
 
