@@ -7,13 +7,13 @@ import { loadPurchases } from '../../utils/billLoad.js'
 import { formatCurrency, formatDate, monthBangkok, todayBangkok, toDateStr } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
-import { listAllDocs, listLive, listDocs, createDoc, softDelete, readDoc, setDocData } from '../../core/db.js'
+import { listAllDocs, listLive, listDocs, createDoc, softDelete, readDoc, setDocData, updateDocData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { myName } from '../../utils/myName.js'
 import { monFull } from '../../utils/monthShort.js'
-import { dealJackets } from '../../utils/dealJacket.js'
+import { dealJackets, pickFiles } from '../../utils/dealJacket.js'
 import { monthCloseChecks } from '../../utils/monthCloseChecks.js'
 import { profitOf } from '../../utils/moneyBook.js'
 import { loadMoney } from '../../utils/moneyLoad.js'
@@ -52,7 +52,7 @@ export default async function MonthlyClosePage(container) {
     render()
   }
 
-  const line = (label, v, x = {}) => `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:${x.big ? '0.95' : '0.85'}rem;${x.big ? 'font-weight:700' : ''}"><span style="min-width:0">${label}${x.sub ? `<br><span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">${x.sub}</span>` : ''}</span><span style="white-space:nowrap;${x.color ? `color:var(--${x.color});` : ''}">${v}</span></div>`
+  const line = (label, v, x = {}) => `<div style="display:flex;justify-content:space-between;overflow-x:visible;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:${x.big ? '0.95' : '0.85'}rem;${x.big ? 'font-weight:700' : ''}"><span style="flex:1 1 0;min-width:0">${label}${x.sub ? `<br><span style="font-size:0.72rem;font-weight:400;color:var(--text-muted)">${x.sub}</span>` : ''}</span><span style="white-space:nowrap;${x.color ? `color:var(--${x.color});` : ''}">${v}</span></div>`
 
   // (v1.0.3330) ระบบตรวจให้ก่อนปิดงบ: อาจจ่ายซ้ำ · ค่าใช้จ่ายประจำที่ยังไม่ลง · อะไรทำให้ยอดต่างจากเดิม
   const CASH_CAT = { rent: 'rent', marketing: 'marketing', utility: 'utilities' }
@@ -101,6 +101,16 @@ export default async function MonthlyClosePage(container) {
   }
 
   // (v1.0.3338) รถที่ส่งมอบเดือนนี้ คันไหนยังขาดข้อมูลหรือเงินอะไร
+  // (v1.0.3398) สุ่มเปิดแฟ้มกระดาษเทียบกับในระบบ
+  function filesHtml() {
+    const l = cars ? pickFiles(cars, month) : [], done = l.filter(b => b.fileCheck?.at).length
+    if (!l.length) return ''
+    return `<div class="card" style="padding:14px 16px"><b>🎲 สุ่มตรวจแฟ้มจริง ${done}/${l.length} คัน</b>
+      <div style="font-size:0.78rem;color:var(--text-muted);margin-top:4px">เปิดแฟ้มเอกสารเทียบชื่อ ราคา ส่วนลด ยอดจัด และเงินที่รับ กับในใบจอง</div>
+      ${l.map(b => { const f = b.fileCheck; return `<div style="padding:10px 0;border-bottom:1px solid var(--border);font-size:0.85rem;display:flex;flex-wrap:wrap;gap:8px;align-items:center"><a href="/crm/bookings?id=${encodeURIComponent(b.id)}" style="flex:1 1 150px;min-width:0;color:inherit;overflow-wrap:anywhere">${escHtml(b.custName || b.bookingNo || '-')} <span style="color:var(--text-muted)">${escHtml(b.model || '')}${b.salesName ? ` · ขายโดย ${escHtml(b.salesName)}` : ''}</span></a>${f?.at
+        ? `<span class="badge badge-${f.ok ? 'success' : 'danger'}">${f.ok ? 'ตรงแล้ว' : 'ไม่ตรง'}</span><small style="flex-basis:100%;color:var(--text-muted)">${f.note ? `${escHtml(f.note)} · ` : ''}${escHtml(f.by || '')} ${formatDate(f.at)}</small>`
+        : `<button class="btn btn-sm btn-secondary" data-fileok="${escHtml(b.id)}">✓ ตรง</button><button class="btn btn-sm btn-ghost" data-filebad="${escHtml(b.id)}">ไม่ตรง</button>`}</div>` }).join('')}</div>`
+  }
   let allCars = false
   function jacketHtml() {
     const j = cars && dealJackets(cars, month, floor)
@@ -177,7 +187,7 @@ export default async function MonthlyClosePage(container) {
             <b>✅ ก่อนปิดงบ ทำแล้ว ${checks.length - left.length}/${checks.length}</b>
             ${checks.map(checkRow).join('')}
           </div>${yearHtml()}</div>
-          <div style="display:grid;gap:14px;align-content:start">${reviewHtml(!!closed)}${jacketHtml()}</div>
+          <div style="display:grid;gap:14px;align-content:start">${reviewHtml(!!closed)}${jacketHtml()}${filesHtml()}</div>
         </div>
       </div>`
 
@@ -185,6 +195,15 @@ export default async function MonthlyClosePage(container) {
     const on = (id, fn) => container.querySelector(id)?.addEventListener('click', fn)
     on('#mc-prev', () => go(-1)); on('#mc-next', () => go(1))
     on('#mc-pack', openPack)
+    container.querySelectorAll('[data-fileok]').forEach(b => b.addEventListener('click', async () => {
+      const car = cars.find(x => x.id === b.dataset.fileok), fileCheck = { ok: true, by: myName(), at: new Date().toISOString() }
+      b.disabled = true
+      try { await updateDocData('bookings', car.id, { fileCheck }); car.fileCheck = fileCheck; showToast('✅ บันทึกว่าแฟ้มตรงแล้ว', 'success'); render() } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
+    container.querySelectorAll('[data-filebad]').forEach(b => b.addEventListener('click', () => openRecord({
+      icon: '🎲', editText: 'แฟ้มไม่ตรงกับในระบบ', col: 'bookings', step: true, nameOf: r => r.custName, fields: [{ key: 'note', label: 'ตรงไหนไม่ตรง', type: 'textarea', required: true }],
+      formValue: () => ({}), toSave: r => ({ fileCheck: { ok: false, note: r.note, by: myName(), at: new Date().toISOString() } }),
+    }, cars.find(x => x.id === b.dataset.filebad), { reload: load })))
     on('#mc-cars', () => { allCars = true; render() })
     on('#mc-add', () => openRecord(addForm(), null, { reload: load }))
     container.querySelectorAll('[data-item]').forEach(b => b.addEventListener('click', () => openRecord(oldForm, items.find(x => x.id === b.dataset.item), { reload: load })))
