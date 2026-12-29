@@ -10,6 +10,8 @@ import { escHtml as esc } from '../../utils/escape.js'
 import { nextDocNo } from '../../utils/nextDocNo.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { partsPlan } from '../../utils/partsPlan.js'
+import { myName } from '../../utils/myName.js'
 import { delBtn, bindDel } from '../../utils/recordForm.js'
 
 // ป้องกัน XSS — หมายเหตุ (notes) เป็นข้อความที่ผู้ใช้พิมพ์เอง ต้อง escape ก่อนแสดงผลเสมอ
@@ -60,7 +62,7 @@ export default async function PartsOrderPage(container) {
     const list = filtered()
     const pending = orders.filter(o => o.status === 'pending').length
     const ordered = orders.filter(o => o.status === 'ordered' || o.status === 'partial').length
-    const totalValue = orders.reduce((a, o) => a + o.total, 0)
+    const totalValue = orders.filter(o => o.status !== 'cancelled').reduce((a, o) => a + (Number(o.total) || 0), 0)
     const overdue = orders.filter(o => ['ordered','partial'].includes(o.status) && o.expectedDate < today).length
 
     container.innerHTML = `
@@ -69,7 +71,7 @@ export default async function PartsOrderPage(container) {
         <div class="page-header">
           <div>
             <div class="page-title">🔩 สั่งอะไหล่</div>
-            <div class="page-subtitle">Parts Order — สั่งซื้ออะไหล่จากซัพพลายเออร์</div>
+            <div class="page-subtitle">สั่ง รับของ แล้วสต็อกเพิ่มให้เอง</div>
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="export-btn">📥 ส่งออก</button>
@@ -127,7 +129,7 @@ export default async function PartsOrderPage(container) {
     `
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
-    document.getElementById('add-po-btn')?.addEventListener('click', openPOForm)
+    document.getElementById('add-po-btn')?.addEventListener('click', () => openPOForm())
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(orders.map(o => ({ PO: poNo(o), ซัพพลายเออร์: o.supplier, สถานะ: PO_STATUS[o.status]?.label, มูลค่า: o.total, วันที่: o.createdDate })), 'parts_orders')
       showToast('📥 Export แล้ว!', 'success')
@@ -260,10 +262,16 @@ export default async function PartsOrderPage(container) {
     })
   }
 
-  function openPOForm() {
-    let lineCount = 1
+  // บรรทัดอะไหล่ในใบสั่งซื้อ · เลือกของในคลัง = เติมราคาทุนล่าสุดให้
+  const poLine = (x = {}) => `<div class="po-line" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">
+            <input class="input po-name" style="flex:2 1 220px;min-width:0" list="po-part-list" autocomplete="off" placeholder="ชื่ออะไหล่ *" value="${esc(x.name || '')}">
+            <select class="input po-cat" aria-label="หมวด" style="flex:1 1 100px;min-width:0">${Object.entries(PARTS_CATEGORIES).map(([k,v]) => `<option value="${__escA(k)}">${v}</option>`).join('')}</select>
+            <input type="number" class="input po-qty" style="flex:0 1 80px;min-width:0" placeholder="จำนวน" min="1" value="${x.order || 1}">
+            <input type="number" class="input po-price" style="flex:1 1 100px;min-width:0" placeholder="ราคา/หน่วย" value="${Number(x.unitCost) || ''}">
+          </div>`
+  function openPOForm(lines = []) {
     openModal({
-      title: '+ สร้าง Purchase Order ใหม่',
+      title: '🛒 สั่งอะไหล่',
       size: 'lg',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
@@ -278,12 +286,7 @@ export default async function PartsOrderPage(container) {
         </div>
         <div style="font-size:0.8rem;font-weight:700;margin-bottom:8px">รายการอะไหล่</div>
         <div id="po-lines">
-          <div style="display:grid;grid-template-columns:2fr 1fr 80px 100px;gap:6px;margin-bottom:6px">
-            <input class="input po-name" list="po-part-list" autocomplete="off" placeholder="ชื่ออะไหล่ *">
-            <select class="input po-cat">${Object.entries(PARTS_CATEGORIES).map(([k,v]) => `<option value="${__escA(k)}">${v}</option>`).join('')}</select>
-            <input type="number" class="input po-qty" placeholder="จำนวน" min="1" value="1">
-            <input type="number" class="input po-price" placeholder="ราคา/หน่วย">
-          </div>
+          ${(lines.length ? lines : [{}]).map(poLine).join('')}
         </div>
         <button class="btn btn-sm btn-secondary" id="add-line-btn" style="margin-top:6px">+ เพิ่มรายการ</button>
       `,
@@ -305,24 +308,31 @@ export default async function PartsOrderPage(container) {
             status: 'pending', createdDate: today, orderDate: null,
             expectedDate: document.getElementById('pof-expected')?.value || addDays(7),
             receivedDate: null, total, notes: document.getElementById('pof-notes')?.value || '',
-            createdBy: 'พนักงาน', items
+            createdBy: myName() || 'พนักงาน', items
           })
           showToast('✅ สร้าง PO แล้ว!', 'success')
           await loadData()
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
     })
-    setTimeout(() => {
-      document.getElementById('add-line-btn')?.addEventListener('click', () => {
-        const line = document.createElement('div')
-        line.style.cssText = 'display:grid;grid-template-columns:2fr 1fr 80px 100px;gap:6px;margin-bottom:6px'
-        line.innerHTML = `<input class="input po-name" list="po-part-list" autocomplete="off" placeholder="ชื่ออะไหล่ *"><select class="input po-cat">${Object.entries(PARTS_CATEGORIES).map(([k,v]) => `<option value="${__escA(k)}">${v}</option>`).join('')}</select><input type="number" class="input po-qty" placeholder="จำนวน" min="1" value="1"><input type="number" class="input po-price" placeholder="ราคา/หน่วย">`
-        document.getElementById('po-lines')?.appendChild(line)
-      })
-    }, 50)
+    const box = document.getElementById('po-lines')
+    document.getElementById('add-line-btn')?.addEventListener('click', () => box?.insertAdjacentHTML('beforeend', poLine()))
+    box?.addEventListener('change', e => {
+      if (!e.target.classList.contains('po-name')) return
+      const part = matchPart({ name: e.target.value }, stock), price = e.target.closest('.po-line').querySelector('.po-price')
+      if (part && !price.value && Number(part.unitCost) > 0) price.value = part.unitCost
+    })
   }
 
   await loadData()
+  // มาจากปุ่ม "เปิดใบสั่งซื้อ" ในคลังอะไหล่ = ใส่ของที่ควรสั่งไว้ให้ครบ
+  if (new URLSearchParams(location.search).get('low') && container.__routerGen === myGen) {
+    window.history.replaceState(window.history.state, '', location.pathname)
+    const jobs = await listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => [])
+    const need = partsPlan(stock, jobs, orders, todayBangkok()).filter(x => x.order > 0)
+    if (container.__routerGen !== myGen) return
+    need.length ? openPOForm(need) : showToast('ไม่มีอะไหล่ที่ต้องสั่งตอนนี้', 'info')
+  }
 }
 
 function row(l, v) { return `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:0.82rem"><span style="color:var(--text-muted)">${l}</span><span>${v}</span></div>` }

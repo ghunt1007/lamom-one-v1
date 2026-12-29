@@ -1,321 +1,117 @@
-import { keepOpt } from '../../utils/keepOpt.js'
-import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+/**
+ * คลังอะไหล่ — เหลือเท่าไหร่ พออีกกี่วัน ต้องสั่งอะไร
+ * Route: /service/parts-inventory
+ */
+import { watchDocs, listLive, updateDocData, incrementField } from '../../core/db.js'
 import { showToast, on } from '../../core/store.js'
-import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
-
-import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
-import { openModal, confirmDialog } from '../../utils/modal.js'
+import { companyScopeFilters } from '../../core/companyScope.js'
+import { navigate } from '../../core/router.js'
+import { formatCurrency, formatDate, todayBangkok, dmy } from '../../utils/format.js'
+import { openModal } from '../../utils/modal.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { kpi } from '../../utils/kpiCard.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { renderKeepFocus } from '../../utils/keepFocus.js'
+import { partsPlan, stockLog } from '../../utils/partsPlan.js'
+import { jobParts } from '../../utils/partsFlow.js'
+import { myName } from '../../utils/myName.js'
 
-const PART_CATEGORIES = ['น้ำมันและของเหลว','ระบบเบรก','ระบบกันสะเทือน','ระบบไฟฟ้า','แบตเตอรี่ EV','ยางและล้อ','ตัวถัง','ฟิลเตอร์','อุปกรณ์เสริม','อื่นๆ']
+const CATS = ['น้ำมันและของเหลว','ระบบเบรก','ระบบกันสะเทือน','ระบบไฟฟ้า','แบตเตอรี่ EV','ยางและล้อ','ตัวถัง','ฟิลเตอร์','อุปกรณ์เสริม','อื่นๆ']
+const ST = { out: ['หมด', 'danger'], low: ['ถึงจุดสั่ง', 'danger'], soon: ['ใกล้หมด', 'warning'], ok: ['พอใช้', 'success'] }
+const WHY = ['นับสต็อกจริง', 'รับของเข้า', 'ใช้ในงานซ่อม', 'ส่งคืนผู้ขาย', 'ชำรุดหรือสูญหาย']
+const RULE = [
+  { key: 'name', label: 'ชื่ออะไหล่', required: true, wide: true }, { key: 'sku', label: 'รหัส', required: true }, { key: 'category', label: 'หมวด', suggest: CATS }, { key: 'brand', label: 'ยี่ห้อ' }, { key: 'unit', label: 'หน่วยนับ' },
+  { key: 'minQty', label: 'เหลือเท่าไหร่ให้เตือน', type: 'number' }, { key: 'unitCost', label: 'ราคาทุน (บาท)', type: 'number' }, { key: 'unitPrice', label: 'ราคาขาย (บาท)', type: 'number' }, { key: 'location', label: 'เก็บไว้ที่' },
+]
 
 export default async function PartsPage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
-
-  let parts = []
-  let filtered = []
-  let catFilter = 'all'
-  let search = ''
-  let lowStockOnly = false
-
-  // Real-time: อัปเดตสดเมื่อมีคนแก้ไขคลังอะไหล่จากเครื่องอื่น — renderTable() แก้แค่ #parts-content
-  // และ #parts-total/#parts-low/#parts-value เท่านั้น ไม่แตะช่องค้นหาเลย จึงปลอดภัย
-  let unsubParts = () => {}
-  function startWatchParts() {
-    unsubParts()
-    unsubParts = watchDocs('parts', companyScopeFilters(), 'name', 'asc', 1000, rows => {
-      if (container.__routerGen !== myGen) { unsubParts(); return }
-      parts = rows.filter(p => !p.deleted)
-      updateStats(); applyFilter()
-    })
-  }
-  startWatchParts()
-  const offCompanyFilter = on('activeCompanyFilter', startWatchParts)
-
-  function updateStats() {
-    const total = parts.length
-    const low = parts.filter(p => (p.qty || 0) <= (p.minQty || 0)).length
-    const value = parts.reduce((s, p) => s + (p.qty || 0) * (p.unitCost || 0), 0)
-    const totalEl = document.getElementById('parts-total')
-    if (totalEl) totalEl.textContent = `${total} รายการ`
-    const lowEl = document.getElementById('parts-low')
-    if (lowEl) { lowEl.textContent = `⚠️ ใกล้หมด ${low} รายการ`; lowEl.style.color = low > 0 ? 'var(--danger)' : 'var(--text-muted)' }
-    const valEl = document.getElementById('parts-value')
-    if (valEl) valEl.textContent = `มูลค่าคลัง: ${formatCurrency(value)}`
-  }
-
-  function applyFilter() {
-    filtered = parts.filter(p => {
-      const cs = catFilter === 'all' || p.category === catFilter
-      const qs = !search || `${p.sku} ${p.name} ${p.brand}`.toLowerCase().includes(search)
-      const ls = !lowStockOnly || (p.qty || 0) <= (p.minQty || 0)
-      return cs && qs && ls
-    })
-    renderTable()
-  }
-
-  function renderTable() {
-    const wrap = document.getElementById('parts-content')
-    if (!wrap) return
-    const cEl = document.getElementById('parts-filtered')
-    if (cEl) cEl.textContent = `แสดง ${filtered.length} รายการ`
-
-    if (!filtered.length) {
-      wrap.innerHTML = !parts.length
-        ? `<div class="empty-state" style="padding:48px"><div class="empty-icon">🔩</div><div class="empty-title">ยังไม่มีอะไหล่ในคลังเลย</div><div class="empty-desc">กด "➕ เพิ่มอะไหล่" เพื่อเริ่มบันทึก</div></div>`
-        : `<div class="empty-state" style="padding:48px"><div class="empty-icon">🔩</div><div class="empty-title">ไม่พบอะไหล่</div></div>`
-      return
-    }
-
-    wrap.innerHTML = `<div class="table-wrap">
-      <table>
-        <thead><tr>
-          <th>SKU</th><th>ชื่ออะไหล่</th><th>หมวดหมู่</th><th>ยี่ห้อ</th>
-          <th>คงเหลือ</th><th>ขั้นต่ำ</th><th>ราคาทุน</th><th>ราคาขาย</th><th>ที่เก็บ</th><th></th>
-        </tr></thead>
-        <tbody>${filtered.map(p => tableRow(p)).join('')}</tbody>
-      </table>
-    </div>`
-
-    document.querySelectorAll('.part-row').forEach(row => {
-      row.addEventListener('click', e => { if (e.target.closest('.edit-p,.adj-p,.del-p')) return; openDetail(parts.find(x => x.id === row.dataset.id)) })
-    })
-    document.querySelectorAll('.edit-p').forEach(btn => btn.addEventListener('click', e => {
-      e.stopPropagation(); openForm(parts.find(x => x.id === btn.dataset.id))
-    }))
-    document.querySelectorAll('.adj-p').forEach(btn => btn.addEventListener('click', e => {
-      e.stopPropagation(); openAdjust(parts.find(x => x.id === btn.dataset.id))
-    }))
-    document.querySelectorAll('.del-p').forEach(btn => btn.addEventListener('click', e => {
-      e.stopPropagation(); const p = parts.find(x => x.id === btn.dataset.id); if (p) deletePart(p)
-    }))
-  }
-
-  async function deletePart(p) {
-    const ok = await confirmDialog({ title: '🗑️ ลบอะไหล่', message: `ยืนยันลบ "${escHtml(p.name)}" (${escHtml(p.sku)}) ออกจากคลัง? การลบนี้ไม่สามารถย้อนกลับได้`, confirmText: 'ลบถาวร', danger: true })
-    if (!ok) return
-    await softDelete('parts', p.id)
-    parts = parts.filter(x => x.id !== p.id)
-    showToast('🗑️ ลบอะไหล่แล้ว', 'success')
-    document.querySelectorAll('.modal-overlay').forEach(m => m.remove())
-    updateStats(); applyFilter()
-  }
-
-  function tableRow(p) {
-    const isLow = (p.qty || 0) <= (p.minQty || 0)
-    const isOut = (p.qty || 0) === 0
-    return `
-      <tr class="part-row" data-id="${p.id}" style="cursor:pointer;${isOut ? 'opacity:0.6' : ''}">
-        <td style="font-size:0.75rem;font-family:monospace;color:var(--text-muted)">${escHtml(p.sku)}</td>
-        <td>
-          <div style="font-weight:600">${escHtml(p.name)}</div>
-          ${isLow ? `<div style="font-size:0.72rem;color:var(--danger);font-weight:600">⚠️ ใกล้หมด</div>` : ''}
-        </td>
-        <td style="font-size:0.78rem"><span class="badge badge-primary">${escHtml(p.category||'-')}</span></td>
-        <td style="font-size:0.82rem;color:var(--text-2)">${escHtml(p.brand||'-')}</td>
-        <td style="text-align:center;font-weight:700;color:${isOut?'var(--danger)':isLow?'var(--warning)':'var(--success)'}">
-          ${p.qty||0} <span style="font-size:0.7rem;color:var(--text-muted)">${escHtml(p.unit||'')}</span>
-        </td>
-        <td style="text-align:center;font-size:0.82rem;color:var(--text-muted)">${p.minQty||0}</td>
-        <td style="color:var(--text-2);font-size:0.85rem">${formatCurrency(p.unitCost)}</td>
-        <td style="color:var(--accent);font-weight:600;font-size:0.85rem">${formatCurrency(p.unitPrice)}</td>
-        <td style="font-size:0.78rem;color:var(--text-muted)">${escHtml(p.location||'-')}</td>
-        <td>
-          <div style="display:flex;gap:3px">
-            <button class="btn btn-ghost btn-sm adj-p" data-id="${p.id}" title="ปรับสต็อก">📦</button>
-            <button class="btn btn-ghost btn-sm edit-p" data-id="${p.id}" title="แก้ไข">✏️</button>
-            <button class="btn btn-ghost btn-sm del-p" data-id="${p.id}" title="ลบ">🗑️</button>
-          </div>
-        </td>
-      </tr>`
-  }
-
-  function openDetail(p) {
-    if (!p) return
-    const isLow = (p.qty || 0) <= (p.minQty || 0)
-    const margin = (p.unitPrice || 0) - (p.unitCost || 0)
-    openModal({
-      title: '🔩 ' + escHtml(p.name), size: 'md',
-      body: `
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <span class="badge badge-primary">${escHtml(p.category||'-')}</span>
-            ${isLow ? `<span style="color:var(--danger);font-weight:600;font-size:0.85rem">⚠️ ใกล้หมด!</span>` : ''}
-          </div>
-          ${dRow('🏷','SKU',escHtml(p.sku||'-'))}
-          ${dRow('🚗','ยี่ห้อ',escHtml(p.brand||'-'))}
-          ${dRow('📦','คงเหลือ',`${p.qty||0} ${escHtml(p.unit||'')}`)}
-          ${dRow('⚠️','ขั้นต่ำ',`${p.minQty||0} ${escHtml(p.unit||'')}`)}
-          ${dRow('💰','ราคาทุน',formatCurrency(p.unitCost))}
-          ${dRow('💵','ราคาขาย',formatCurrency(p.unitPrice))}
-          ${dRow('📊','กำไร/หน่วย',`<span style="color:${margin>0?'var(--success)':'var(--danger)'}">${margin>0?'+':''}${formatCurrency(margin)}</span>`)}
-          ${dRow('📍','ที่เก็บ',escHtml(p.location||'-'))}
-        </div>
-      `,
-      footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button>
-               <button class="btn btn-primary" id="p-adj">📦 ปรับสต็อก</button>
-               <button class="btn btn-danger" id="p-del">🗑️ ลบ</button>`
-    })
-    document.getElementById('p-adj')?.addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); openAdjust(p) })
-    document.getElementById('p-del')?.addEventListener('click', () => deletePart(p))
-  }
-
-  function openAdjust(p) {
-    if (!p) return
-    const { el, close } = openModal({
-      title: '📦 ปรับสต็อก — ' + escHtml(p.name), size: 'sm',
-      body: `
-        <div style="display:flex;flex-direction:column;gap:12px">
-          <div style="text-align:center;font-size:2rem;font-weight:800;color:var(--primary)">${p.qty||0} ${escHtml(p.unit||'')}</div>
-          <div style="display:flex;gap:8px;align-items:center">
-            <button class="btn btn-danger btn-sm" id="adj-minus" style="width:40px;font-size:1.2rem">−</button>
-            <input class="input" type="number" id="adj-qty" value="${__escA(p.qty||0)}" style="text-align:center;font-size:1.1rem;font-weight:700">
-            <button class="btn btn-success btn-sm" id="adj-plus" style="width:40px;font-size:1.2rem">+</button>
-          </div>
-          <div class="input-group"><label class="input-label">เหตุผล</label>
-            <select class="input" id="adj-reason">
-              <option>รับสินค้าเข้า</option><option>ตัดจ่าย Job Card</option><option>ตรวจนับสต็อก</option><option>ส่งคืน</option><option>สูญหาย</option>
-            </select>
-          </div>
-        </div>
-      `,
-      footer: `<button class="btn btn-secondary" id="adj-c">ยกเลิก</button><button class="btn btn-primary" id="adj-s">💾 บันทึก</button>`
-    })
-    el.querySelector('#adj-c').addEventListener('click', close)
-    el.querySelector('#adj-minus').addEventListener('click', () => {
-      const inp = el.querySelector('#adj-qty'); inp.value = Math.max(0, Number(inp.value) - 1)
-    })
-    el.querySelector('#adj-plus').addEventListener('click', () => {
-      const inp = el.querySelector('#adj-qty'); inp.value = Number(inp.value) + 1
-    })
-    el.querySelector('#adj-s').addEventListener('click', async () => {
-      const newQty = Number(el.querySelector('#adj-qty').value)
-      const lastAdjustReason = el.querySelector('#adj-reason').value
-      try {
-        await updateDocData('parts', p.id, { qty: newQty, lastAdjustReason })
-        p.qty = newQty; showToast(`✅ ปรับสต็อกเป็น ${newQty} ${p.unit}`, 'success')
-        close(); updateStats(); applyFilter()
-      } catch { showToast('บันทึกไม่สำเร็จ','error') }
-    })
-  }
-
-  function openForm(existing = null) {
-    const isEdit = !!existing
-    const { el, close } = openModal({
-      title: isEdit ? '✏️ แก้ไขอะไหล่' : '➕ เพิ่มอะไหล่', size: 'lg',
-      body: `
-        <div style="display:flex;flex-direction:column;gap:12px">
-          <div class="grid-2">
-            <div class="input-group"><label class="input-label">SKU *</label><input class="input" id="pf-sku" value="${escHtml(existing?.sku||'')}"><span class="input-error" id="pf-sku-e"></span></div>
-            <div class="input-group"><label class="input-label">ชื่ออะไหล่ *</label><input class="input" id="pf-name" value="${escHtml(existing?.name||'')}"><span class="input-error" id="pf-name-e"></span></div>
-          </div>
-          <div class="grid-2">
-            <div class="input-group"><label class="input-label">หมวดหมู่</label>
-              <select class="input" id="pf-cat">
-                ${keepOpt(existing?.category, PART_CATEGORIES, existing)}${PART_CATEGORIES.map(c => `<option value="${__escA(c)}" ${existing?.category===c?'selected':''}>${c}</option>`).join('')}
-              </select>
-            </div>
-            <div class="input-group"><label class="input-label">ยี่ห้อ</label><input class="input" id="pf-brand" value="${escHtml(existing?.brand||'')}"></div>
-          </div>
-          <div class="grid-2">
-            <div class="input-group"><label class="input-label">จำนวนคงเหลือ</label><input class="input" type="number" id="pf-qty" value="${__escA(existing?.qty||0)}"></div>
-            <div class="input-group"><label class="input-label">ขั้นต่ำ (แจ้งเตือน)</label><input class="input" type="number" id="pf-min" value="${__escA(existing?.minQty||0)}"></div>
-          </div>
-          <div class="grid-2">
-            <div class="input-group"><label class="input-label">ราคาทุน (บาท)</label><input class="input" type="number" id="pf-cost" value="${__escA(existing?.unitCost||'')}"></div>
-            <div class="input-group"><label class="input-label">ราคาขาย (บาท)</label><input class="input" type="number" id="pf-price" value="${__escA(existing?.unitPrice||'')}"></div>
-          </div>
-          <div class="grid-2">
-            <div class="input-group"><label class="input-label">หน่วย</label><input class="input" id="pf-unit" value="${escHtml(existing?.unit||'ชิ้น')}"></div>
-            <div class="input-group"><label class="input-label">ที่เก็บ</label><input class="input" id="pf-loc" value="${escHtml(existing?.location||'')}"></div>
-          </div>
-        </div>
-      `,
-      footer: `<button class="btn btn-secondary" id="pfc">ยกเลิก</button><button class="btn btn-primary" id="pfs">💾 บันทึก</button>`
-    })
-    el.querySelector('#pfc').addEventListener('click', close)
-    el.querySelector('#pfs').addEventListener('click', async () => {
-      const sku = el.querySelector('#pf-sku').value.trim()
-      const name = el.querySelector('#pf-name').value.trim()
-      if (!sku) { el.querySelector('#pf-sku-e').textContent = 'กรุณาระบุ'; return }
-      if (!name) { el.querySelector('#pf-name-e').textContent = 'กรุณาระบุ'; return }
-      const btn = el.querySelector('#pfs'); btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
-      const data = {
-        sku, name, category: el.querySelector('#pf-cat').value, brand: el.querySelector('#pf-brand').value.trim(),
-        qty: Number(el.querySelector('#pf-qty').value)||0, minQty: Number(el.querySelector('#pf-min').value)||0,
-        unitCost: Number(el.querySelector('#pf-cost').value)||0, unitPrice: Number(el.querySelector('#pf-price').value)||0,
-        unit: el.querySelector('#pf-unit').value||'ชิ้น', location: el.querySelector('#pf-loc').value.trim(),
-        createdAt: existing?.createdAt || todayBangkok(),
-      }
-      try {
-        if (isEdit) { await updateDocData('parts', existing.id, data); Object.assign(existing, data) }
-        else { const id = await createDoc('parts', { ...data, companyId: myEffectiveCompanyId() }); parts.unshift({ ...data, id }) }
-        showToast(isEdit ? 'แก้ไขแล้ว' : '✅ เพิ่มอะไหล่แล้ว', 'success')
-        close(); updateStats(); applyFilter()
-      } catch { showToast('บันทึกไม่สำเร็จ','error') }
-    })
-  }
-
-  // ── Page HTML ─────────────────────
-  container.innerHTML = `
-    <div class="page-content animate-slide fx-page">
-      <section class="fx-hero fx-compact">
-      <div class="page-header">
-        <div>
-          <div class="page-title">🔩 คลังอะไหล่</div>
-          <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
-            <span class="page-subtitle" id="parts-total">กำลังโหลด...</span>
-            <span style="font-size:0.8rem" id="parts-low"></span>
-            <span style="font-size:0.8rem;color:var(--accent)" id="parts-value"></span>
-          </div>
-        </div>
-        <div class="page-actions">
-          <button class="btn btn-ghost btn-sm" id="low-toggle">⚠️ ใกล้หมด</button>
-          <button class="btn btn-secondary btn-sm" id="parts-export">📥 ส่งออก</button>
-          <button class="btn btn-primary" id="add-part-btn">+ เพิ่มอะไหล่</button>
-        </div>
-      </div>
-      </section>
-
-      <!-- Category filter + Search -->
-      <div class="card mb-4" style="padding:12px 16px">
-        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-          <div style="position:relative;flex:1;min-width:200px">
-            <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted)">🔍</span>
-            <input class="input" id="parts-search" placeholder="ค้นหา SKU ชื่ออะไหล่ ยี่ห้อ..." style="padding-left:32px">
-          </div>
-          <select class="input" id="cat-filter" style="width:180px">
-            <option value="all">ทุกหมวดหมู่</option>
-            ${PART_CATEGORIES.map(c => `<option value="${__escA(c)}">${c}</option>`).join('')}
-          </select>
-        </div>
-      </div>
-      <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px" id="parts-filtered"></div>
-      <div id="parts-content">
-        ${[...Array(5)].map(() => `<div class="skeleton" style="height:40px;border-radius:6px;margin-bottom:8px"></div>`).join('')}
-      </div>
-    </div>
-  `
-
-  document.getElementById('add-part-btn').addEventListener('click', () => openForm())
-  document.getElementById('parts-search').addEventListener('input', e => { search = e.target.value.toLowerCase(); applyFilter() })
-  document.getElementById('cat-filter').addEventListener('change', e => { catFilter = e.target.value; applyFilter() })
-  document.getElementById('low-toggle').addEventListener('click', () => {
-    lowStockOnly = !lowStockOnly
-    document.getElementById('low-toggle').className = `btn btn-sm ${lowStockOnly ? 'btn-danger' : 'btn-ghost'}`
-    applyFilter()
+  let parts = [], jobs = [], orders = [], rows = [], view = 'all', cat = '', q = '', shown = 60, loaded = false
+  const alive = () => container.__routerGen === myGen, FORM = r => ({
+    icon: '🔩', addText: 'เพิ่มอะไหล่', editText: 'แก้ไขอะไหล่', col: 'parts', scoped: true, nameOf: p => p.name || 'อะไหล่',
+    fields: r ? RULE : [...RULE.slice(0, 5), { key: 'qty', label: 'มีอยู่กี่ชิ้น', type: 'number' }, ...RULE.slice(5)],
+    defaults: () => ({ unit: 'ชิ้น' }),
+    check: row => { const same = parts.find(p => p.id !== r?.id && String(p.sku || '').trim().toLowerCase() === row.sku.toLowerCase()); return same ? `รหัสนี้มีแล้ว คือ ${same.name}` : '' },
+    toSave: row => ({ ...row, minQty: row.minQty || 0, unitCost: row.unitCost || 0, unitPrice: row.unitPrice || 0, unit: row.unit || 'ชิ้น', ...(r ? {} : { qty: row.qty || 0 }) }),
   })
-  document.getElementById('parts-export').addEventListener('click', () => {
-    exportToExcel(parts.map(p => ({ SKU:p.sku, ชื่ออะไหล่:p.name, หมวดหมู่:p.category, ยี่ห้อ:p.brand, คงเหลือ:p.qty, หน่วย:p.unit, ขั้นต่ำ:p.minQty, ราคาทุน:p.unitCost, ราคาขาย:p.unitPrice, ที่เก็บ:p.location })), `parts-${todayBangkok()}.xlsx`, 'คลังอะไหล่')
-    showToast('Export แล้ว', 'success')
-  })
+  const plan = () => { rows = partsPlan(parts, jobs, orders, todayBangkok()) }
 
-  return function cleanupParts() { unsubParts(); offCompanyFilter() }
-}
+  // มีคนแก้คลังจากเครื่องอื่น หน้านี้เปลี่ยนตามทันที
+  let unsub = () => {}
+  const watch = () => { unsub(); unsub = watchDocs('parts', companyScopeFilters(), 'name', 'asc', 3000, list => { if (!alive()) return unsub(); parts = list.filter(p => !p.deleted); loaded = true; plan(); render() }) }
+  const history = async () => { [jobs, orders] = await Promise.all([listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => []), listLive('parts_orders', [], 'createdDate', 'desc', 500).catch(() => [])]); if (alive() && loaded) { plan(); render() } }
+  const offCompany = on('activeCompanyFilter', () => { watch(); history() })
 
-function dRow(icon, label, value) {
-  return `<div style="font-size:0.83rem;display:flex;gap:6px"><span>${icon}</span><span style="color:var(--text-muted);min-width:80px;flex-shrink:0">${label}</span><span style="color:var(--text-2)">${value}</span></div>`
+  const facts = p => [p.month ? `ใช้เดือนละ ${p.month}` : p.lastUsed ? '' : 'ยังไม่เคยใช้ในใบงาน', p.days != null && p.qty > 0 && `พออีกประมาณ ${p.days} วัน`, p.coming && `สั่งแล้ว ${p.coming}`].filter(Boolean).join(' · ')
+
+  function openPart(p) {
+    const used = jobs.flatMap(j => jobParts(j).filter(x => x.partId === p.id).map(x => ({ at: j.doneAt || j.createdAt, text: `ใช้ ${x.qty} ในงาน ${[j.plate, j.customer || j.custName].filter(Boolean).join(' ')}` })))
+    const log = [...(p.log || []).map(x => ({ at: x.at, text: `${x.why} ${x.from} เป็น ${x.to}${x.by ? ` · ${x.by}` : ''}` })), ...used].map(x => ({ ...x, k: typeof x.at?.toDate === 'function' ? x.at.toDate().toISOString() : String(x.at || '') })).sort((a, b) => b.k.localeCompare(a.k)).slice(0, 8)
+    const gain = p.unitPrice && p.unitCost ? p.unitPrice - p.unitCost : null, line = (l, v) => v ? `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--border);font-size:0.86rem"><span style="color:var(--text-muted)">${l}</span><span style="text-align:right">${v}</span></div>` : ''
+    const { el, close } = openModal({
+      title: `🔩 ${escHtml(p.name)}`, size: 'md',
+      body: `<div style="text-align:center;margin-bottom:12px"><div style="font-size:2rem;font-weight:800">${p.qty} <span style="font-size:0.9rem;font-weight:400">${escHtml(p.unit || 'ชิ้น')}</span></div><span class="badge badge-${ST[p.st][1]}">${ST[p.st][0]}</span><div style="font-size:0.84rem;color:var(--text-muted);margin-top:6px">${facts(p)}</div></div>
+        ${line('รหัส', escHtml(p.sku || ''))}${line('ยี่ห้อ', escHtml(p.brand || ''))}${line('หมวด', escHtml(p.category || ''))}${line('เก็บไว้ที่', escHtml(p.location || ''))}${line('เตือนเมื่อเหลือ', p.min ? `${p.min}` : 'ยังไม่ตั้ง')}
+        ${line('ราคาทุน', p.unitCost ? formatCurrency(p.unitCost) : 'ยังไม่ใส่')}${line('ราคาขาย', p.unitPrice ? formatCurrency(p.unitPrice) : 'ยังไม่ใส่')}${line('กำไรต่อหน่วย', gain != null && `<b style="color:var(--${gain >= 0 ? 'success' : 'danger'})">${formatCurrency(gain)}</b>`)}
+        <div style="font-weight:700;margin:14px 0 4px">ความเคลื่อนไหว</div>${log.map(x => `<div style="font-size:0.82rem;color:var(--text-muted);padding:3px 0">${formatDate(x.k)} · ${escHtml(x.text)}</div>`).join('') || '<div style="font-size:0.82rem;color:var(--text-muted)">ยังไม่มี</div>'}`,
+      footer: '<button class="btn btn-secondary" id="pt-e">✏️ แก้ไข</button><button class="btn btn-primary" id="pt-a">📦 ปรับจำนวน</button>',
+    })
+    el.querySelector('#pt-e').addEventListener('click', () => { close(); openRecord(FORM(p), p) })
+    el.querySelector('#pt-a').addEventListener('click', () => { close(); adjust(p) })
+  }
+
+  function adjust(p) {
+    const { el, close } = openModal({
+      title: `📦 ปรับจำนวน ${escHtml(p.name)}`, size: 'sm',
+      body: `<div style="text-align:center;color:var(--text-muted);margin-bottom:10px">ในระบบมี ${p.qty} ${escHtml(p.unit || 'ชิ้น')}</div>
+        <div style="display:flex;gap:10px;align-items:center;justify-content:center;margin-bottom:14px"><button type="button" class="btn btn-secondary" data-d="-1" aria-label="ลด">−</button><input class="input" id="pa-q" type="number" inputmode="numeric" min="0" value="${p.qty}" aria-label="จำนวนจริง" style="width:110px;text-align:center;font-size:1.3rem;font-weight:700"><button type="button" class="btn btn-secondary" data-d="1" aria-label="เพิ่ม">+</button></div>
+        <label class="input-label" for="pa-w">เพราะอะไร</label><select class="input" id="pa-w">${WHY.map(w => `<option>${w}</option>`).join('')}</select>`,
+      footer: '<button class="btn btn-secondary" id="pa-x">ยกเลิก</button><button class="btn btn-primary" id="pa-ok">💾 บันทึก</button>',
+    })
+    const inp = el.querySelector('#pa-q')
+    el.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', () => { inp.value = Math.max(0, (Number(inp.value) || 0) + Number(b.dataset.d)) }))
+    el.querySelector('#pa-x').addEventListener('click', close)
+    el.querySelector('#pa-ok').addEventListener('click', async e => {
+      const to = Number(inp.value), btn = e.currentTarget
+      if (inp.value === '' || !(to >= 0)) return showToast('ใส่จำนวนที่ถูกต้อง', 'warning')
+      if (to === p.qty) return close()
+      btn.disabled = true
+      try {
+        // บวกลบจากยอดล่าสุดในฐานข้อมูล ใบงานที่เบิกพร้อมกันจึงไม่ถูกทับ
+        await incrementField('parts', p.id, 'qty', to - p.qty)
+        await updateDocData('parts', p.id, { log: stockLog(p, { at: new Date().toISOString(), by: myName() || '', from: p.qty, to, why: el.querySelector('#pa-w').value }) }).catch(() => {})
+        showToast('✅ ปรับจำนวนแล้ว', 'success'); close()
+      } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    })
+  }
+
+  function render() {
+    const n = k => rows.filter(p => k.includes(p.st)).length, need = rows.filter(p => p.st !== 'ok'), toBuy = rows.filter(p => p.order > 0), s = q.trim().toLowerCase(), noCost = rows.filter(p => !p.unitCost).length
+    const list = rows.filter(p => (view === 'all' || p.st !== 'ok') && (!cat || p.category === cat) && (!s || [p.sku, p.name, p.brand, p.location].join(' ').toLowerCase().includes(s))), cats = [...new Set(rows.map(p => p.category).filter(Boolean))]
+    renderKeepFocus(container, `
+      <div class="page-content animate-slide fx-page">
+        <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">🔩 คลังอะไหล่</div><div class="page-subtitle">เหลือเท่าไหร่ พออีกกี่วัน ต้องสั่งอะไร</div></div>
+          <div class="page-actions">${rows.length ? '<button class="btn btn-secondary" id="pt-x">📥 ส่งออก</button>' : ''}<button class="btn btn-primary" id="pt-n">+ เพิ่มอะไหล่</button></div></div></section>
+        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">${kpi('🔩 อะไหล่', rows.length + ' รายการ', 'primary')}${kpi('⛔ หมด', n(['out']), n(['out']) ? 'danger' : 'success')}${kpi('⚠️ ใกล้หมด', n(['low', 'soon']), n(['low', 'soon']) ? 'warning' : 'success')}${kpi('💰 มูลค่าทุน', formatCurrency(rows.reduce((a, p) => a + Math.max(0, p.qty) * (Number(p.unitCost) || 0), 0)), 'primary')}</div>
+        ${toBuy.length ? `<div class="card" style="padding:14px;margin-bottom:14px;--tone:var(--warning)"><b>ควรสั่ง ${toBuy.length} รายการ</b><div style="font-size:0.84rem;color:var(--text-muted);margin:4px 0 10px">${toBuy.slice(0, 4).map(p => `${escHtml(p.name)} ${p.order} ${escHtml(p.unit || 'ชิ้น')}`).join(', ')}${toBuy.length > 4 ? ` และอีก ${toBuy.length - 4} รายการ` : ''}</div><button class="btn btn-primary btn-sm" id="pt-buy">🛒 เปิดใบสั่งซื้อให้เลย</button></div>` : ''}
+        ${noCost ? `<div style="font-size:0.82rem;color:var(--warning);margin-bottom:10px">ยังไม่ใส่ราคาทุน ${noCost} รายการ มูลค่าคลังจึงยังไม่ครบ</div>` : ''}
+        ${rows.length ? `<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px"><input class="input" id="pt-q" type="search" placeholder="ค้นหาชื่อ รหัส ยี่ห้อ ที่เก็บ" value="${escHtml(q)}" style="flex:1 1 200px;min-width:0">
+          ${cats.length > 1 ? `<select class="input" id="pt-c" aria-label="หมวด" style="flex:0 1 170px;min-width:0"><option value="">ทุกหมวด</option>${cats.map(c => `<option ${c === cat ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}</select>` : ''}
+          ${[['all', `ทั้งหมด ${rows.length}`], ['need', `ใกล้หมด ${need.length}`]].map(([k, l]) => `<button class="btn btn-sm ${view === k ? 'btn-primary' : 'btn-secondary'} pt-v" data-v="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}</div>` : ''}
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px">${list.slice(0, shown).map(p => `<button type="button" class="card pt-o" data-id="${escHtml(p.id)}" style="padding:13px 14px;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%;display:flex;gap:12px;align-items:flex-start">
+          <span style="flex:1;min-width:0"><b style="display:block;overflow-wrap:anywhere">${escHtml(p.name)}</b><span style="display:block;font-size:0.8rem;color:var(--text-muted);margin-top:3px;overflow-wrap:anywhere">${[p.sku, p.brand, p.location].filter(Boolean).map(escHtml).join(' · ')}</span><span style="display:block;font-size:0.8rem;color:var(--text-muted);margin-top:3px">${facts(p)}</span></span>
+          <span style="flex:none;text-align:right"><b style="font-size:1.3rem;color:var(--${ST[p.st][1] === 'success' ? 'text' : ST[p.st][1]})">${p.qty}</b><span style="display:block;font-size:0.72rem;color:var(--text-muted)">${escHtml(p.unit || 'ชิ้น')}</span>${p.st !== 'ok' ? `<span class="badge badge-${ST[p.st][1]}" style="margin-top:4px">${ST[p.st][0]}</span>` : ''}</span></button>`).join('')}</div>
+        ${list.length > shown ? '<button class="btn btn-secondary" id="pt-m" style="display:block;margin:14px auto 0">ดูเพิ่ม</button>' : ''}
+        ${!list.length ? `<div class="card empty-state" style="padding:30px"><div class="empty-title">${rows.length ? 'ไม่พบอะไหล่ที่ค้นหา' : 'ยังไม่มีอะไหล่ในคลัง'}</div></div>` : ''}
+      </div>`)
+    const at = (s, fn) => container.querySelectorAll(s).forEach(b => b.addEventListener('click', () => fn(b.dataset)))
+    at('#pt-n', () => openRecord(FORM(null), null)); at('.pt-v', d => { view = d.v; shown = 60; render() }); at('#pt-m', () => { shown += 60; render() }); at('.pt-o', d => openPart(rows.find(p => p.id === d.id))); at('#pt-buy', () => navigate('/service/parts-order?low=1'))
+    at('#pt-x', () => exportToExcel(list.map(p => ({ รหัส: p.sku, ชื่อ: p.name, หมวด: p.category, ยี่ห้อ: p.brand, คงเหลือ: p.qty, หน่วย: p.unit, เตือนเมื่อเหลือ: p.min, ใช้เดือนละ: p.month, พออีกวัน: p.days ?? '', สั่งแล้ว: p.coming, ควรสั่ง: p.order, ราคาทุน: p.unitCost, ราคาขาย: p.unitPrice, ที่เก็บ: p.location })), `คลังอะไหล่-${dmy(todayBangkok()).replace(/\//g, '-')}`))
+    container.querySelector('#pt-q')?.addEventListener('input', e => { q = e.target.value; shown = 60; render() })
+    container.querySelector('#pt-c')?.addEventListener('change', e => { cat = e.target.value; render() })
+  }
+  container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
+  watch(); history()
+  return () => { unsub(); offCompany() }
 }

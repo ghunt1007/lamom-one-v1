@@ -209,7 +209,9 @@ export const PAGE_COLLECTIONS = {
   "service_reminders"
  ],
  "/service/parts": [
-  "parts"
+  "job_cards",
+  "parts",
+  "parts_orders"
  ],
  "/marketing": [
   "bookings",
@@ -485,8 +487,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/settings/branches": [
   "branches",
-  "companies",
-  "company_profile"
+  "vehicles"
  ],
  "/settings/org-companies": [
   "companies",
@@ -620,6 +621,7 @@ export const PAGE_COLLECTIONS = {
   "invoices"
  ],
  "/service/parts-order": [
+  "job_cards",
   "parts",
   "parts_orders"
  ],
@@ -982,7 +984,9 @@ export const PAGE_COLLECTIONS = {
   "sms_campaigns"
  ],
  "/service/parts-inventory": [
-  "parts"
+  "job_cards",
+  "parts",
+  "parts_orders"
  ],
  "/insurance/claims": [
   "insurance_claims"
@@ -1475,7 +1479,6 @@ export const PAGE_COLLECTIONS = {
   "bookings"
  ],
  "/dms/qr-vehicle": [
-  "stock",
   "vehicles"
  ],
  "/dms/homologation": [
