@@ -31,3 +31,16 @@ export function dealJackets(bookings = [], ym, floor = []) {
   for (const r of open) for (const g of r.gaps) by[g] = (by[g] || 0) + 1
   return { cars: rows.length, ok: rows.length - open.length, open, by: Object.entries(by).sort((a, b) => b[1] - a[1]) }
 }
+
+/** (v1.0.3398) สุ่มแฟ้มมาเปิดเทียบเอกสารจริง ตามที่ผู้จัดการดีลเลอร์ต่างประเทศทำประจำ · คนขายเดาไม่ได้ว่าคันไหน
+ *  ทั้งเดือนได้ชุดเดิม คันที่ตรวจแล้วอยู่ก่อน และพยายามไม่ให้ซ้ำคนขาย */
+export function pickFiles(bookings = [], ym, count = 3) {
+  const hash = t => { let h = 2166136261; for (const c of String(t)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0 }
+  const cars = bookings.filter(b => b && !b.deleted && !b.rightsOnly && isDelivered(b) && dealDay(b).startsWith(ym)).sort((a, b) => hash(ym + a.id) - hash(ym + b.id))
+  const out = cars.filter(b => b.fileCheck?.at), left = cars.filter(b => !b.fileCheck?.at)
+  while (out.length < count && left.length) {
+    const i = Math.max(0, left.findIndex(b => !out.some(o => o.salesName === b.salesName)))
+    out.push(...left.splice(i, 1))
+  }
+  return out
+}

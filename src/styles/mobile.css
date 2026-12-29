@@ -401,3 +401,6 @@ html[data-device="mobile"] .md-fx-hero .page-header > .page-actions { position: 
 html[data-device="mobile"] .md-fx-hero .page-header > .page-actions:has(> #md-seller) { position: static; width: 100%; flex: 1 1 100%; flex-wrap: nowrap; margin-top: 8px; }
 html[data-device="mobile"] .md-fx-hero .page-actions > #md-seller { flex: 1 1 0; min-width: 0; }
 html[data-device="mobile"] .md-fx-hero .fx-kicker { padding-right: 52px; }
+
+/* (v1.0.3398) แถว "ชื่อ ... ตัวเลข" ที่ชื่อยาวจนตัวเลขตกบรรทัด ให้ตัวเลขยังชิดขวาอยู่ในแนวเดียวกับแถวอื่น */
+html[data-device="mobile"] .page-content div[style*="space-between"] > :is(span, b, strong):nth-child(2):last-child { margin-left: auto; }
