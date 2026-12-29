@@ -84,6 +84,8 @@ export function initSmartForm() {
     // ทะเบียน/เบอร์: ขึ้นเฉพาะฟอร์มที่มีช่องชื่อลูกค้า และยังไม่ได้ใส่ชื่อ
     if (kind === 'plate' || kind === 'phone') { const name = [...formOf(el).querySelectorAll('input')].find(x => kindOf(x) === 'cust'); if (!name || name.dataset.cp || name.value.trim()) return }
     else if (kind !== 'cust') return
+    // พิมพ์ชื่อใหม่เอง = ไม่ใช่คนที่เลือกไว้แล้ว
+    if (kind === 'cust') formOf(el).querySelectorAll('[data-cp-done]').forEach(x => { delete x.dataset.cpDone })
     clearTimeout(tm); tm = setTimeout(() => suggest(el).catch(() => {}), 220)
   })
   document.addEventListener('focusin', e => {
