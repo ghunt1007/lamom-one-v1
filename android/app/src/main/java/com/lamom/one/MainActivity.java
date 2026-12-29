@@ -28,10 +28,10 @@ public class MainActivity extends BridgeActivity {
         if (route == null || !route.startsWith("/")) return;
         if (getBridge() != null && getBridge().getWebView() != null) {
             String safeRoute = route.replace("\\", "").replace("'", "");
-            getBridge().getWebView().post(() ->
+            getBridge().getWebView().postDelayed(() ->
                 getBridge().getWebView().evaluateJavascript(
                     "window.location.assign('" + safeRoute + "')", null
-                )
+                ), 900
             );
         }
         intent.removeExtra(EXTRA_WIDGET_ROUTE);
