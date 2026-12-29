@@ -2,6 +2,8 @@
 //   "นัดทดลองขับวันนี้มีใครบ้าง" · "พรุ่งนี้มีใครเข้าโชว์รูม" · "มีลูกค้าทัก LINE รอตอบไหม"
 //   "เรื่องร้องเรียนค้างอยู่ไหม" · "ลูกค้าใหม่เดือนนี้กี่คน" · "ใครเกิดวันนี้ / ครบรอบซื้อรถสัปดาห์นี้"
 // ฟังก์ชันล้วน ทดสอบได้ · ตัวโหลดข้อมูลอยู่ใน lamiCommandCard.js (loadOpsAnswer)
+import { finName } from './bookingQuestions.js'
+import { modelOf } from './carLabel.js'
 import { isClosedJob, closedDay } from './serviceRev.js'
 import { knowsCost, costGapText } from './saleCost.js'
 import { DEBT_STATUS, debtDays, debtRows, openDebts, toChase } from './debtRows.js'
@@ -1017,7 +1019,7 @@ export function withdrawnByModelAnswer(bookings, { today, days = 90 }) {
   const rows = alive(bookings).filter(b => { const d = String(b.bookingDate || '').slice(0, 10); return d >= from && d <= today })
   if (!rows.length) return { n: 0, text: `📝 ${days} วันล่าสุดยังไม่มีใบจอง` }
   const g = {}
-  rows.forEach(b => { const k = carOf(b) || String(b.model || '').trim() || '(ไม่ระบุรุ่น)'; const x = g[k] || (g[k] = { all: 0, wd: 0 }); x.all++; if (CANCEL.test(b.status || '')) x.wd++ })
+  rows.forEach(b => { const k = modelOf(b) || '(ไม่ระบุรุ่น)'; const x = g[k] || (g[k] = { all: 0, wd: 0 }); x.all++; if (CANCEL.test(b.status || '')) x.wd++ })
   const list = Object.entries(g).filter(([, x]) => x.wd).sort((a, b) => b[1].wd - a[1].wd || b[1].wd / b[1].all - a[1].wd / a[1].all)
   if (!list.length) return { n: 0, text: `✅ ${days} วันล่าสุดไม่มีใบจองถูกถอน (ใบจอง ${rows.length} ใบ)` }
   const tot = list.reduce((t, [, x]) => t + x.wd, 0)
@@ -1115,7 +1117,7 @@ export function finBankAnswer(bookings, { today, months = 6, speed = false }) {
   const from = addDays(today, -Math.round(months * 30.5))
   const m = new Map()
   alive(bookings).forEach(b => {
-    const co = String(b.financeCo || '').trim(), d = String(b.bookingDate || '').slice(0, 10)
+    const co = finName(b.financeCo), d = String(b.bookingDate || '').slice(0, 10)
     if (!co || /^(?:ซื้อ)?(?:เงิน)?สด$/.test(co.replace(/\s/g, '')) || b.finStatus === 'ซื้อสด' || d < from || d > today) return
     const r = m.get(co) || { name: co, n: 0, pass: 0, fail: 0, wait: 0, gaps: [] }
     r.n++
@@ -1268,7 +1270,7 @@ export function topModelAnswer(bookings, { today, period = '90d' }) {
     return { n: 0, text: `ยังไม่มีใบจอง ${label.trim()}` }
   }
   const g = {}
-  rows.forEach(b => { const k = carOf(b) || String(b.model || '').trim() || '(ไม่ระบุรุ่น)'; g[k] = (g[k] || 0) + 1 })
+  rows.forEach(b => { const k = modelOf(b) || '(ไม่ระบุรุ่น)'; g[k] = (g[k] || 0) + 1 })
   const list = Object.entries(g).sort((a, b) => b[1] - a[1])
   const medal = ['🥇', '🥈', '🥉']
   return { n: rows.length, text: [`🚗 รุ่นที่จองมากสุด ${label} (รวม ${rows.length} คัน)`, ...list.slice(0, 10).map(([k, n], i) => `${medal[i] || '•'} ${k}: ${n} คัน (${Math.round(n / rows.length * 100)}%)`), list.length > 10 ? `… อีก ${list.length - 10} รุ่น` : ''].filter(Boolean).join('\n') }

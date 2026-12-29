@@ -2,6 +2,7 @@
  * Profit Analysis — วิเคราะห์กำไรเชิงลึก
  * Route: /analytics/profit
  */
+import { modelOf } from '../../utils/carLabel.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { getSalesData } from '../../core/db.js'
 import { knownGross, costEstimateNote } from '../../utils/saleCost.js'
@@ -30,7 +31,7 @@ export default async function ProfitAnalysisPage(container) {
     const groupBy = key => { const m = new Map(); for (const x of sales) { const k = key(x); if (k) m.set(k, [...(m.get(k) || []), x]) } return [...m] }
     total = sum(sales)
     months = groupBy(x => String(x.date || '').slice(5, 7)).sort((a, b) => a[0].localeCompare(b[0])).map(([k, rows]) => ({ month: TH_M[Number(k) - 1] || k, ...sum(rows) }))
-    products = groupBy(x => `${x.brand || '-'}|${String(x.model || '-').trim()}`).map(([, rows]) => ({ name: String(rows[0].model || '-').trim(), brand: rows[0].brand || '-', ...sum(rows) })).sort((a, b) => b.revenue - a.revenue)
+    products = groupBy(x => modelOf(x) || '-').map(([name, rows]) => ({ name, brand: rows[0].brand || '-', ...sum(rows) })).sort((a, b) => b.revenue - a.revenue)
   } catch {}
 
   function renderPage() {

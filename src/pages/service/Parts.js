@@ -13,7 +13,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
-import { partsPlan, stockLog, countDue, COUNT_WHY } from '../../utils/partsPlan.js'
+import { partsPlan, stockLog, countDue, idleParts, COUNT_WHY } from '../../utils/partsPlan.js'
 import { jobParts } from '../../utils/partsFlow.js'
 import { myName } from '../../utils/myName.js'
 
@@ -91,9 +91,10 @@ export default async function PartsPage(container) {
 
   function render() {
     const n = k => rows.filter(p => k.includes(p.st)).length, need = rows.filter(p => p.st !== 'ok'), toBuy = rows.filter(p => p.order > 0), s = q.trim().toLowerCase(), noCost = rows.filter(p => !p.unitCost).length
-    const due = countDue(rows, todayBangkok()), dueIds = new Map(due.map((p, i) => [p.id, i]))
-    const list = rows.filter(p => (view === 'all' || (view === 'count' ? dueIds.has(p.id) : p.st !== 'ok')) && (!cat || p.category === cat) && (!s || [p.sku, p.name, p.brand, p.location].join(' ').toLowerCase().includes(s))), cats = [...new Set(rows.map(p => p.category).filter(Boolean))]
+    const due = countDue(rows, todayBangkok()), dueIds = new Map(due.map((p, i) => [p.id, i])), idle = idleParts(rows, todayBangkok()), idleBy = new Map(idle.map((p, i) => [p.id, { ...p, i }]))
+    const list = rows.filter(p => (view === 'all' || (view === 'count' ? dueIds.has(p.id) : view === 'idle' ? idleBy.has(p.id) : p.st !== 'ok')) && (!cat || p.category === cat) && (!s || [p.sku, p.name, p.brand, p.location].join(' ').toLowerCase().includes(s))), cats = [...new Set(rows.map(p => p.category).filter(Boolean))]
     if (view === 'count') list.sort((a, b) => dueIds.get(a.id) - dueIds.get(b.id))
+    if (view === 'idle') list.sort((a, b) => idleBy.get(a.id).i - idleBy.get(b.id).i)
     renderKeepFocus(container, `
       <div class="page-content animate-slide fx-page">
         <section class="fx-hero fx-compact"><div class="page-header"><div><div class="page-title">🔩 คลังอะไหล่</div><div class="page-subtitle">เหลือเท่าไหร่ พออีกกี่วัน ต้องสั่งอะไร</div></div>
@@ -103,17 +104,18 @@ export default async function PartsPage(container) {
         ${noCost ? `<div style="font-size:0.82rem;color:var(--warning);margin-bottom:10px">ยังไม่ใส่ราคาทุน ${noCost} รายการ มูลค่าคลังจึงยังไม่ครบ</div>` : ''}
         ${rows.length ? `<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:12px"><input class="input" id="pt-q" type="search" placeholder="ค้นหาชื่อ รหัส ยี่ห้อ ที่เก็บ" value="${escHtml(q)}" style="flex:1 1 200px;min-width:0">
           ${cats.length > 1 ? `<select class="input" id="pt-c" aria-label="หมวด" style="flex:0 1 170px;min-width:0"><option value="">ทุกหมวด</option>${cats.map(c => `<option ${c === cat ? 'selected' : ''}>${escHtml(c)}</option>`).join('')}</select>` : ''}
-          ${[['all', `ทั้งหมด ${rows.length}`], ['need', `ใกล้หมด ${need.length}`], ['count', `ถึงรอบนับ ${due.length}`]].map(([k, l]) => `<button class="btn btn-sm ${view === k ? 'btn-primary' : 'btn-secondary'} pt-v" data-v="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}</div>` : ''}
+          ${[['all', `ทั้งหมด ${rows.length}`], ['need', `ใกล้หมด ${need.length}`], ['count', `ถึงรอบนับ ${due.length}`], ['idle', `ไม่เคลื่อนไหว ${idle.length}`]].map(([k, l]) => `<button class="btn btn-sm ${view === k ? 'btn-primary' : 'btn-secondary'} pt-v" data-v="${k}" aria-pressed="${view === k}">${l}</button>`).join('')}</div>` : ''}
+        ${view === 'idle' ? `<div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:10px">${idle.length ? `ไม่ถูกใช้หรือรับเข้าเกิน 180 วัน เงินจม ${formatCurrency(idle.reduce((a, p) => a + p.tied, 0))} ลองคืนผู้ขาย จัดชุดขาย หรือลดราคา` : 'ไม่มีอะไหล่ที่นิ่งเกิน 180 วัน'}</div>` : ''}
         ${view === 'count' ? `<div style="font-size:0.84rem;color:var(--text-muted);margin-bottom:10px">${due.length ? 'นับวันละไม่กี่ตัวก็ครบ ตัวที่ใช้เงินหมุนมากขึ้นก่อน กดแล้วเลือกปรับจำนวน ถ้าตรงกดบันทึกได้เลย' : 'นับครบตามรอบแล้ว'}</div>` : ''}
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:10px">${list.slice(0, shown).map(p => `<button type="button" class="card pt-o" data-id="${escHtml(p.id)}" style="padding:13px 14px;text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%;display:flex;gap:12px;align-items:flex-start">
-          <span style="flex:1;min-width:0"><b style="display:block;overflow-wrap:anywhere">${escHtml(p.name)}</b><span style="display:block;font-size:0.8rem;color:var(--text-muted);margin-top:3px;overflow-wrap:anywhere">${[p.sku, p.brand, p.location].filter(Boolean).map(escHtml).join(' · ')}</span><span style="display:block;font-size:0.8rem;color:var(--text-muted);margin-top:3px">${facts(p)}</span></span>
+          <span style="flex:1;min-width:0"><b style="display:block;overflow-wrap:anywhere">${escHtml(p.name)}</b><span style="display:block;font-size:0.8rem;color:var(--text-muted);margin-top:3px;overflow-wrap:anywhere">${[p.sku, p.brand, p.location].filter(Boolean).map(escHtml).join(' · ')}</span><span style="display:block;font-size:0.8rem;color:var(--text-muted);margin-top:3px">${view === 'idle' ? `นิ่งมา ${idleBy.get(p.id).idle} วัน · เงินจม ${p.unitCost ? formatCurrency(idleBy.get(p.id).tied) : 'ยังไม่ใส่ราคาทุน'}` : facts(p)}</span></span>
           <span style="flex:none;text-align:right"><b style="font-size:1.3rem;color:var(--${ST[p.st][1] === 'success' ? 'text' : ST[p.st][1]})">${p.qty}</b><span style="display:block;font-size:0.72rem;color:var(--text-muted)">${escHtml(p.unit || 'ชิ้น')}</span>${p.st !== 'ok' ? `<span class="badge badge-${ST[p.st][1]}" style="margin-top:4px">${ST[p.st][0]}</span>` : ''}</span></button>`).join('')}</div>
         ${list.length > shown ? '<button class="btn btn-secondary" id="pt-m" style="display:block;margin:14px auto 0">ดูเพิ่ม</button>' : ''}
         ${!list.length ? `<div class="card empty-state" style="padding:30px"><div class="empty-title">${rows.length ? 'ไม่พบอะไหล่ที่ค้นหา' : 'ยังไม่มีอะไหล่ในคลัง'}</div></div>` : ''}
       </div>`)
     const at = (s, fn) => container.querySelectorAll(s).forEach(b => b.addEventListener('click', () => fn(b.dataset)))
     at('#pt-n', () => openRecord(FORM(null), null)); at('.pt-v', d => { view = d.v; shown = 60; render() }); at('#pt-m', () => { shown += 60; render() }); at('.pt-o', d => openPart(rows.find(p => p.id === d.id))); at('#pt-buy', () => navigate('/service/parts-order?low=1'))
-    at('#pt-x', () => exportToExcel(list.map(p => ({ รหัส: p.sku, ชื่อ: p.name, หมวด: p.category, ยี่ห้อ: p.brand, คงเหลือ: p.qty, หน่วย: p.unit, เตือนเมื่อเหลือ: p.min, ใช้เดือนละ: p.month, พออีกวัน: p.days ?? '', สั่งแล้ว: p.coming, ควรสั่ง: p.order, ราคาทุน: p.unitCost, ราคาขาย: p.unitPrice, ที่เก็บ: p.location })), `คลังอะไหล่-${dmy(todayBangkok()).replace(/\//g, '-')}`))
+    at('#pt-x', () => exportToExcel(list.map(p => ({ รหัส: p.sku, ชื่อ: p.name, หมวด: p.category, ยี่ห้อ: p.brand, คงเหลือ: p.qty, หน่วย: p.unit, เตือนเมื่อเหลือ: p.min, ใช้เดือนละ: p.month, พออีกวัน: p.days ?? '', สั่งแล้ว: p.coming, นิ่งมากี่วัน: idleBy.get(p.id)?.idle ?? '', ควรสั่ง: p.order, ราคาทุน: p.unitCost, ราคาขาย: p.unitPrice, ที่เก็บ: p.location })), `คลังอะไหล่-${dmy(todayBangkok()).replace(/\//g, '-')}`))
     container.querySelector('#pt-q')?.addEventListener('input', e => { q = e.target.value; shown = 60; render() })
     container.querySelector('#pt-c')?.addEventListener('change', e => { cat = e.target.value; render() })
   }

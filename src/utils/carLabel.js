@@ -22,3 +22,6 @@ export function colorLabel(c) {
   const s = String(c ?? '').trim().replace(/^สี\s*/, '')
   return s && s !== '-' ? 'สี' + s : ''
 }
+
+// (v1.0.3345) ชื่อรุ่นสำหรับรวมยอด: "Deepal S07 (2026)" จากฐานข้อมูลรุ่น กับ "DEEPAL S07" จาก Sheet คือแถวเดียวกัน
+export const modelOf = r => carOf(r).replace(/\s*\(?\b(MY)?20[23]\d\b\)?/gi, '').replace(/\s+/g, ' ').trim().toUpperCase()

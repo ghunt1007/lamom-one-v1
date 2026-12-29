@@ -5,6 +5,7 @@ import { isCancelled, isDelivered } from './bookingStatus.js'
 import { refundStatusOf, refundDue } from './financeQueue.js'
 import { FIN_PAY_SINCE } from './finPayDoc.js'
 import { isCashBooking } from './finance.js'
+import { finName } from './bookingQuestions.js'
 import { hasBill } from './payables.js'
 import { carOf } from './carLabel.js'
 
@@ -19,7 +20,7 @@ export function openBalances({ bookings = [], orders = [], claims = [], payroll 
     if (!b || b.deleted) continue
     const sold = isDelivered(b) ? day(b.cutDate || b.actualDeliveryDate) : '', booked = day(b.bookingDate), no = b.bookingNo || ''
     if (sold && by(sold, D) && sold >= FIN_PAY_SINCE && !b.rightsOnly && !isCashBooking(b) && n(b.financeAmount) && !(n(b.finPaidAmount) && by(day(b.finPaidDate) || D, D)))
-      add('ลูกหนี้ไฟแนนซ์', b.financeCo || 'ไฟแนนซ์', `ค่ารถ ${carOf(b)} ${b.custName || ''} ${no}`.trim(), sold, b.financeAmount)
+      add('ลูกหนี้ไฟแนนซ์', finName(b.financeCo) || 'ไฟแนนซ์', `ค่ารถ ${carOf(b)} ${b.custName || ''} ${no}`.trim(), sold, b.financeAmount)
     if (!by(booked, D)) continue
     const off = isCancelled(b) ? day(b.cancelDate) : ''
     if (isCancelled(b) && (!off || by(off, D))) {
