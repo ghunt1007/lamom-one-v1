@@ -197,3 +197,10 @@ button.ch-acc-res { cursor: pointer; color: var(--primary); } button.ch-acc-res:
 .ch-sp-main { min-width:0; flex:1 1 auto; overflow-wrap:anywhere; font-size:0.86rem; }
 .ch-sp-msg { color:var(--text-2); font-size:0.82rem; margin-top:2px; }
 .ch-sp-st { color:var(--text-3); }
+/* (v1.0.3336) ข้อมูลลูกค้าในแชต */
+.ch-brief { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 12px; font-size: 0.8rem; }
+.ch-brief summary { cursor: pointer; font-weight: 700; min-height: 28px; display: flex; align-items: center; }
+.ch-brief > div { white-space: pre-line; line-height: 1.6; max-height: 180px; overflow-y: auto; color: var(--text-2); }
+.ch-th-head { flex-wrap: wrap; }
+.ch-th-name { min-width: 140px; }
+.ch-reply-bar > span { flex-wrap: wrap; justify-content: flex-end; }

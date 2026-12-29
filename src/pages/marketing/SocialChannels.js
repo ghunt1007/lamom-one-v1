@@ -59,6 +59,7 @@ export default async function SocialChannelsPage(container) {
   if (filter === 'reply') tab = 'inbox'
   let openKey = '', lineMsgs = [], stopMsgs = null, replyDraft = ''
   // (v1.0.1024) ห้องแชต LINE ↔ ลูกค้าในระบบ (จับจาก lineUserId) — มีแล้วขึ้น "ดูลูกค้า" แทน "เป็น Lead" กันลูกค้าซ้ำ
+  const briefs = new Map() // threadId → สรุปลูกค้า (v1.0.3336)
   const linked = new Map() // threadId → customer | null
   // ?open=<threadId> (จากหน้าลูกค้า) → เปิดห้องแชตนั้นเลยเมื่อโหลดรายการเสร็จ
   let pendingOpen = new URLSearchParams(location.search || '').get('open') || ''
@@ -176,13 +177,14 @@ export default async function SocialChannelsPage(container) {
 
   // ── แชตรวม ──
   function items() {
-    const line = lineThreads.map(t => ({ key: `line:${t.id}`, kind: 'line', id: t.id, name: t.name || 'ลูกค้า LINE', snippet: t.lastText || '', at: ms(t.lastAt), unread: !!t.unread, needsReply: t.lastDirection === 'in' || !!t.needsHuman, human: !!t.needsHuman, ai: !!t.lastByAi, sub: t.channelName || 'LINE OA', chan: t.channel || 'main' }))
+    const line = lineThreads.map(t => ({ key: `line:${t.id}`, kind: 'line', id: t.id, name: t.name || 'ลูกค้า LINE', snippet: t.lastText || '', at: ms(t.lastAt), unread: !!t.unread, needsReply: t.lastDirection === 'in' || !!t.needsHuman, human: !!t.needsHuman, owner: t.owner || '', ai: !!t.lastByAi, sub: t.channelName || 'LINE OA', chan: t.channel || 'main' }))
     const meta = metaConvs.map(c => {
       const last = c.messages[c.messages.length - 1]
       return { key: `${c.kind}:${c.id}`, kind: c.kind, id: c.id, name: c.withName, snippet: last?.text || '', at: ms(c.at), unread: c.unread > 0, needsReply: last ? !last.mine : false, sub: c.pageName, conv: c }
     })
     let all = [...line, ...meta].sort((a, b) => b.at - a.at)
     if (filter === 'reply') all = all.filter(i => i.needsReply).sort((a, b) => a.at - b.at) // รอนานสุดขึ้นก่อน
+    else if (filter === 'mine') all = all.filter(i => i.owner && i.owner === myName())
     else if (filter.startsWith('oa:')) all = all.filter(i => i.kind === 'line' && i.chan === filter.slice(3))
     else if (filter !== 'all') all = all.filter(i => i.kind === filter)
     const qq = q.trim().toLowerCase()
@@ -196,7 +198,7 @@ export default async function SocialChannelsPage(container) {
     const cur = list.find(i => i.key === openKey) || (openKey ? findItem(openKey) : null)
     const counts = { all: lineThreads.length + metaConvs.length, reply: [...lineThreads.filter(t => t.lastDirection === 'in'), ...metaConvs.filter(c => { const l = c.messages[c.messages.length - 1]; return l && !l.mine })].length }
     const extraOA = status?.line?.extra || []
-    const chips = [['all', `ทั้งหมด ${counts.all}`], ['reply', `🔴 รอตอบ ${counts.reply}`], ['line', '💚 LINE'],
+    const chips = [['all', `ทั้งหมด ${counts.all}`], ['reply', `🔴 รอตอบ ${counts.reply}`], ...(lineThreads.some(t => t.owner && t.owner === myName()) ? [['mine', '👤 ของฉัน']] : []), ['line', '💚 LINE'],
       ...(extraOA.length ? [['oa:main', '💚 OA หลัก'], ...extraOA.map(c => ['oa:' + c.id, '💚 ' + c.name])] : []),
       ['messenger', '📘 Messenger'], ['instagram', '📸 IG']]
     const metaOk = status?.meta?.pages?.length
@@ -212,7 +214,7 @@ export default async function SocialChannelsPage(container) {
           ${list.length ? list.map(i => `
             <button type="button" class="ch-item ${i.key === openKey ? 'on' : ''}" data-open="${esc(i.key)}">
               <span class="ch-av">${KIND[i.kind].icon}</span>
-              <span class="ch-item-main"><b>${i.human ? '🙋 ' : ''}${esc(i.name)}${i.ai && !i.human ? ' <span class="ch-ai-tag">🤖</span>' : ''}</b><small>${esc(i.snippet.slice(0, 70)) || '—'}</small><em>${esc(i.sub)} · ${i.at ? esc(timeAgo(new Date(i.at).toISOString())) : ''}</em></span>
+              <span class="ch-item-main"><b>${i.human ? '🙋 ' : ''}${esc(i.name)}${i.ai && !i.human ? ' <span class="ch-ai-tag">🤖</span>' : ''}</b><small>${esc(i.snippet.slice(0, 70)) || '—'}</small><em>${esc(i.sub)}${i.owner ? ` · 👤 ${esc(i.owner)}` : ''} · ${i.at ? esc(timeAgo(new Date(i.at).toISOString())) : ''}</em></span>
               ${i.needsReply ? waitTag(i.at) : ''}
             </button>`).join('') : `<div class="ch-empty">${counts.all ? 'ไม่พบแชตที่ตรงกับตัวกรอง' : 'ยังไม่มีแชตเข้ามา<br><small>ข้อความลูกค้าที่ทัก LINE OA จะเข้ามาที่นี่อัตโนมัติ</small>'}</div>`}
         </div>
@@ -221,7 +223,7 @@ export default async function SocialChannelsPage(container) {
   }
   function findItem(key) {
     const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)]
-    if (kind === 'line') { const t = lineThreads.find(x => x.id === id); return t ? { key, kind, id, name: t.name || 'ลูกค้า LINE', sub: t.channelName || 'LINE OA' } : null }
+    if (kind === 'line') { const t = lineThreads.find(x => x.id === id); return t ? { key, kind, id, name: t.name || 'ลูกค้า LINE', sub: t.channelName || 'LINE OA', owner: t.owner || '' } : null }
     const c = metaConvs.find(x => x.id === id && x.kind === kind)
     return c ? { key, kind, id, name: c.withName, sub: c.pageName, conv: c } : null
   }
@@ -233,10 +235,11 @@ export default async function SocialChannelsPage(container) {
     return `
       <div class="ch-th-head">
         <button type="button" class="btn btn-ghost btn-sm ch-back" id="ch-back">‹ กลับ</button>
-        <div class="ch-th-name"><b>${KIND[i.kind].icon} ${esc(i.name)}</b><small>${esc(i.sub)}</small></div>
-        ${i.kind === 'line' ? aiPauseBtn(i.id) : ''}
+        <div class="ch-th-name"><b>${KIND[i.kind].icon} ${esc(i.name)}</b><small>${esc(i.sub)}${i.owner ? ` · ${esc(i.owner)} ดูแล` : ''}</small></div>
+        ${i.kind === 'line' ? ownerBtn(i.id) + aiPauseBtn(i.id) : ''}
         ${i.kind === 'line' && linked.get(i.id) ? `<button type="button" class="btn btn-secondary btn-sm" id="ch-cust">👤 ดูลูกค้า</button>` : `<button type="button" class="btn btn-secondary btn-sm" id="ch-lead">+ เป็น Lead</button>`}
       </div>
+      <div id="ch-brief">${i.kind === 'line' ? briefHtml(i.id) : ''}</div>
       <div class="ch-msgs">${msgs.length ? msgs.map(m => `<div class="ch-msg ${m.mine ? 'mine' : ''}"><div>${esc(m.text)}</div><small>${m.at ? esc(timeAgo(m.at)) : ''}${m.by && m.mine ? ` · ${esc(m.by)}` : ''}</small></div>`).join('') : '<div class="ch-empty">ยังไม่มีข้อความ</div>'}</div>
       <div class="ch-reply">
         <textarea class="input" id="ch-text" rows="2" placeholder="พิมพ์ตอบลูกค้า…">${esc(replyDraft)}</textarea>
@@ -277,7 +280,7 @@ export default async function SocialChannelsPage(container) {
       if (t?.unread) updateDocData('social_threads', i.id, { unread: false }).catch(() => {})
       if (t?.userId && !linked.has(i.id)) {
         listDocs('customers', [...companyScopeFilters(), ['lineUserId', '==', t.userId]], 'createdAt', 'desc', 5)
-          .then(r => { linked.set(i.id, r.find(c => !c.deleted) || null); if (alive() && openKey === key && linked.get(i.id)) render() })
+          .then(r => { linked.set(i.id, r.find(c => !c.deleted) || null); if (alive() && openKey === key && linked.get(i.id)) { render(); loadBrief(i.id) } })
           .catch(() => {})
       }
     }
@@ -299,7 +302,11 @@ export default async function SocialChannelsPage(container) {
     if (blank.length) { showToast(`❗ เติม ${blank.join(' ')} ก่อนส่ง`, 'error'); ta.focus(); return }
     btn.disabled = true; btn.textContent = '⏳ กำลังส่ง…'
     try {
-      if (i.kind === 'line') await lineReply(i.id, text)
+      if (i.kind === 'line') {
+        const t = lineThreads.find(x => x.id === i.id), me = myName()
+        await lineReply(i.id, text)
+        if (t && !t.owner && me) claim(i.id, me).catch(() => {})
+      }
       else {
         await metaReply(i.conv.pageId, i.conv.withId, text)
         i.conv.messages.push({ text, mine: true, at: new Date().toISOString() })
@@ -326,6 +333,23 @@ export default async function SocialChannelsPage(container) {
     } catch (e) { showToast(aiErrorText(e), 'error') }
     finally { const b = $('#ch-ai'); if (b) { b.disabled = false; b.textContent = '✨ AI ร่างคำตอบ' } }
   }
+  // (v1.0.3336) รู้จักลูกค้าก่อนตอบ: ใบจอง ใบเสนอราคา นัด อยู่ในแชตเลย ไม่ต้องเปิดอีกหน้า
+  async function loadBrief(id) {
+    const c = linked.get(id); if (!c || briefs.has(id)) return
+    const m = await import('../../utils/lamiCommandCard.js')
+    const b = await m.loadCustomerBrief(c).catch(() => null)
+    if (!b?.text) return
+    briefs.set(id, b.text)
+    const box = container.querySelector('#ch-brief'); if (alive() && box && findItem(openKey)?.id === id) box.innerHTML = briefHtml(id)
+  }
+  const briefHtml = id => briefs.has(id) ? `<details class="ch-brief" ${innerWidth > 900 ? 'open' : ''}><summary>👤 ข้อมูลลูกค้าคนนี้</summary><div>${esc(briefs.get(id).split('\n').slice(1).join('\n'))}</div></details>` : ''
+  // (v1.0.3336) ใครดูแลแชตนี้ กันตอบซ้อนหรือไม่มีใครตอบ ตอบคนแรก = เป็นคนดูแลเอง
+  async function claim(id, name) {
+    const t = lineThreads.find(x => x.id === id); if (!t) return
+    await updateDocData('social_threads', id, { owner: name }); t.owner = name
+    if (alive()) render()
+  }
+  const ownerBtn = id => { const t = lineThreads.find(x => x.id === id), me = myName(); return !t || !me ? '' : t.owner === me ? '<button type="button" class="btn btn-ghost btn-sm" id="ch-own" data-n="" title="แตะเพื่อปล่อยแชตนี้">✓ ฉันดูแล</button>' : `<button type="button" class="btn btn-ghost btn-sm" id="ch-own" data-n="${esc(me)}" title="รับแชตนี้มาดูแล">🙋 ${t.owner ? 'รับต่อ' : 'ฉันดูแล'}</button>` }
   function toLead() {
     const i = findItem(openKey); if (!i) return
     const msgs = i.kind === 'line' ? lineMsgs.filter(m => m.direction !== 'out').map(m => m.text) : (i.conv?.messages || []).filter(m => !m.mine).map(m => m.text)
@@ -696,6 +720,7 @@ export default async function SocialChannelsPage(container) {
       return
     }
     if (t.closest('#ch-lead')) { toLead(); return }
+    { const o = t.closest('#ch-own'); if (o) { claim(findItem(openKey)?.id, o.dataset.n).catch(e => showToast(e.message, 'error')); return } }
     if (t.closest('#ch-cust')) { const c = linked.get(findItem(openKey)?.id); if (c) navigate(`/crm/customers?id=${encodeURIComponent(c.id)}`); return }
     if (t.closest('#ch-reload-meta')) { metaLoaded = false; loadMeta(); return }
     if (t.closest('#ps-pick')) { pickPhoto(); return }

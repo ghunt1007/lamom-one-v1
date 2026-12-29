@@ -187,8 +187,9 @@ async function recentBookings500(listDocs, companyScopeFilters) {
 // (v1.0.1048) ถามถึงลูกค้าคนเดียว "สมชายถึงไหนแล้ว / สรุปมานี" → null ถ้าไม่ใช่ · คืน { text, cmds, customer, chips }
 export async function loadCustomerBrief(q, customersPromise) {
   const cb = await import('./customerBrief.js')
-  const customers = await (customersPromise || visibleCustomersForCommands())
-  let c = cb.briefTarget(q, customers)
+  // (v1.0.3336) ส่งลูกค้ามาทั้งคนได้ (หน้าแชต) ไม่ต้องหาจากชื่อ
+  const given = q?.id ? q : null, customers = given ? [given] : await (customersPromise || visibleCustomersForCommands())
+  let c = given || cb.briefTarget(q, customers)
   // (v1.0.1616) ถามด้วยเลขใบจอง "BK-1028 ถึงไหนแล้ว" → หาใบจองจากเลข แล้วสรุปลูกค้าเจ้าของใบ (เฉพาะลูกค้าที่ผู้ถามมองเห็น)
   if (!c && String(q || '').length <= 50) {
     const no = cb.bookingNoIn(q)
