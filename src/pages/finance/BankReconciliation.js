@@ -16,23 +16,28 @@ import { parseCSV, excelTables } from '../../utils/importExport.js'
 import { decodeText } from '../../utils/textDecode.js'
 import { bankRows } from '../../utils/bankCsv.js'
 import { newBankRows, suggestMatches } from '../../utils/bankMatch.js'
+import { bankBooks, finArrived } from '../../utils/bankBooks.js'
+import { loadMoney } from '../../utils/moneyLoad.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { bankSlipMatch, bankSlipLines } from '../../utils/bankSlipMatch.js'
 import { confirmBankSlips } from '../../utils/bankSlipConfirm.js'
 
 const OTHER = 'MISC'
 const gapText = g => `${g.from === g.to ? `วันที่ ${formatDate(g.from)}` : `ระหว่าง ${formatDate(g.from)} ถึง ${formatDate(g.to)}`} ขาดไปสุทธิ ${g.diff > 0 ? '+' : '-'}${formatCurrency(Math.abs(g.diff))}`
-const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', po: '📦 ใบสั่งซื้อ', drop: '🏦 นำเงินสดฝาก' }
+const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', po: '📦 ใบสั่งซื้อ', drop: '🏦 นำเงินสดฝาก', fin: '🚗 ค่ารถจากไฟแนนซ์', finwait: '🚗 ค่ารถที่รอไฟแนนซ์โอน', refund: '↩️ คืนเงินจอง', wage: '👥 เงินเดือน', comm: '🤝 ค่าคอมที่รับ', brand: '🏭 เงินจากค่าย', dep: '💵 มัดจำ', depout: '↩️ คืนมัดจำ', manual: '✍️ กรอกเอง' }
 
 // สิ่งที่ควรเห็นในบัญชีธนาคาร: เงินโอนที่จุดรับเงิน ใบแจ้งหนี้ค้าง ใบเบิกที่จ่ายแล้ว ใบสั่งซื้อที่รับของแล้ว
 async function loadBooks() {
   const f = companyScopeFilters(), missing = []
   const get = (name, ...a) => listLive(...a).catch(() => { missing.push(name); return [] })
-  const [pays, invoices, claims, pos, drops] = await Promise.all([
+  const [pays, invoices, claims, pos, drops, bookings, more] = await Promise.all([
     get('จุดรับเงิน', 'cashier_payments', f, 'time', 'desc', 2000), get('ใบแจ้งหนี้', 'invoices', f, 'date', 'desc', 1000),
     get('ใบเบิก', 'expense_claims', f, 'date', 'desc', 1000), loadPurchases().catch(() => { missing.push('ใบสั่งซื้อ'); return [] }), get('นำเงินสดฝาก', 'cash_deposits', f, 'savedAt', 'desc', 1000),
+    get('ใบจอง', 'bookings', f, 'createdAt', 'desc', 5000), loadMoney(['policies', 'programs', 'warranty', 'payroll', 'deposits', 'manual']),
   ])
+  missing.push(...more.missing)
   return { missing, books: [
+    ...bankBooks({ ...more, bookings }, todayBangkok()),
     ...pays.filter(p => p.method === 'transfer').map(p => ({ id: p.id, kind: 'pay', amount: Number(p.amount) || 0, date: ymdBangkok(p.time), name: p.customer, no: p.ref === 'MISC' ? '' : p.ref, desc: [p.customer, p.desc !== '—' && p.desc].filter(Boolean).join(' · ') || 'รับโอน' })),
     ...drops.map(d => ({ id: d.id, kind: 'drop', amount: Number(d.amount) || 0, date: d.date, name: '', desc: `นำเงินสดฝาก โดย ${d.by || '-'}` })),
     ...invoices.filter(isOpenInvoice).map(i => ({ id: i.id, kind: 'invoice', amount: invoiceLeft(i), date: String(i.date || '').slice(0, 10), name: i.custName, no: i.no, desc: [i.no, i.custName].filter(Boolean).join(' · ') || 'ใบแจ้งหนี้' })),
@@ -69,13 +74,17 @@ export default async function BankReconciliationPage(container) {
   const small = t => `<div style="font-size:0.75rem;color:var(--text-muted);margin-top:2px">${t}</div>`
   const head = (t, sub = '') => `<div style="font-weight:700;margin:4px 0 8px">${t}${sub ? `<div style="font-size:0.75rem;font-weight:400;color:var(--text-muted)">${sub}</div>` : ''}</div>`
   const labelOf = t => t.matched === OTHER ? 'รายการอื่น' : t.matchedLabel || (b => b ? `${KIND[b.kind]} ${b.desc}` : t.matched)(books.find(b => b.id === t.matched))
-  const save = (t, b) => updateDocData('bank_transactions', t.id, { matched: b ? b.id : OTHER, matchedLabel: b ? `${KIND[b.kind]} ${b.desc}` : 'รายการอื่น' })
+  // จับคู่กับค่ารถที่รออยู่ = เงินเข้าแล้ว ลงในใบจองก่อน ถ้าลงไม่ได้จะไม่จับคู่ จะได้กดใหม่ได้
+  const save = async (t, b) => {
+    if (b?.kind === 'finwait') await updateDocData('bookings', b.bookingId, { ...finArrived(t), __fromSheet: true })
+    await updateDocData('bank_transactions', t.id, { matched: b ? b.id : OTHER, matchedLabel: b ? `${KIND[b.kind === 'finwait' ? 'fin' : b.kind]} ${b.desc}` : 'รายการอื่น' })
+  }
 
   function planHtml() {
     const { sure, unsure } = plan
     if (!sure.length && !unsure.length) return ''
     return `<section class="card" style="padding:14px;margin-bottom:16px">
-      ${head(`🤖 เจอคู่ที่น่าจะใช่ ${sure.length + unsure.length} รายการ`, 'ยังไม่บันทึกจนกว่าจะกดยืนยัน')}
+      ${head(`🤖 เจอคู่ที่น่าจะใช่ ${sure.length + unsure.length} รายการ`, sure.some(s => s.b.kind === 'finwait') ? 'ค่ารถที่รอไฟแนนซ์โอน กดยืนยันแล้วลงในใบจองว่ารับเงินแล้วให้เลย' : 'ยังไม่บันทึกจนกว่าจะกดยืนยัน')}
       <div style="display:grid;gap:8px">
       ${sure.map((s, i) => `<label style="display:flex;gap:10px;align-items:flex-start;padding:10px;border-radius:10px;background:var(--surface-2);cursor:pointer">
         <input type="checkbox" data-sure="${i}" checked style="margin-top:3px;flex:none;width:18px;height:18px">
@@ -95,7 +104,7 @@ export default async function BankReconciliationPage(container) {
     const open = txns.filter(t => !t.matched), used = new Set(txns.map(t => t.matched)), days = txns.map(t => String(t.date).slice(0, 10)).sort()
     // บอกว่าเงินหายได้เฉพาะช่วงวันที่มี Statement แล้วเท่านั้น
     const maybe = new Set([...plan.sure.map(s => s.b), ...plan.unsure.flatMap(u => u.options.map(o => o.b))])
-    const lost = books.filter(b => b.kind === 'pay' && !used.has(b.id) && days.length && b.date >= days[0] && b.date < days.at(-1) && !maybe.has(b))
+    const lost = books.filter(b => ['pay', 'fin', 'dep'].includes(b.kind) && !used.has(b.id) && days.length && b.date >= days[0] && b.date < days.at(-1) && !maybe.has(b))
     const invoices = books.filter(b => b.kind === 'invoice' && !used.has(b.id))
     const list = show === 'open' ? open : show === 'done' ? txns.filter(t => t.matched) : txns
     const chip = (k, t) => `<button class="btn btn-sm ${show === k ? 'btn-primary' : 'btn-secondary'}" data-show="${k}" aria-pressed="${show === k}">${t}</button>`
@@ -130,7 +139,7 @@ export default async function BankReconciliationPage(container) {
                 `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${!t.matched ? `<button class="btn btn-sm btn-secondary" data-match="${escHtml(t.id)}">🔗 เลือกคู่</button>` : `${b?.kind === 'invoice' ? `<a class="btn btn-sm btn-primary" href="/finance/cashier?pay=invoice:${encodeURIComponent(b.id)}">💵 บันทึกรับเงินใบนี้</a>` : ''}${String(t.matched).startsWith('ใบจอง') ? '' : `<button class="btn btn-sm btn-ghost" data-unmatch="${escHtml(t.id)}">ยกเลิกคู่</button>`}`}</div>`)
             }).join('') || `<div class="empty-state" style="padding:24px"><div class="empty-icon">✅</div><div class="empty-title">${show === 'open' ? 'รู้ที่มาครบทุกรายการแล้ว' : 'ไม่มีรายการ'}</div></div>`}${list.length > 200 ? small(`แสดง 200 จาก ${list.length} รายการ`) : ''}</div></div>
           ${lost.length || invoices.length ? `<div>
-            ${lost.length ? head('🚨 รับโอนแล้วแต่ไม่เห็นในธนาคาร', 'บันทึกว่ารับโอนที่จุดรับเงิน แต่ไม่มีเงินเข้ายอดนี้ในช่วงใกล้กัน ตรวจสลิปอีกครั้ง') + `<div style="display:grid;gap:8px;margin-bottom:16px">${lost.slice(0, 50).map(b => row(`<div style="font-weight:600;font-size:0.88rem">${escHtml(b.desc)}</div>${small(formatDate(b.date))}`, amt(b.amount), 'danger')).join('')}</div>` : ''}
+            ${lost.length ? head('🚨 รับโอนแล้วแต่ไม่เห็นในธนาคาร', 'บันทึกว่าได้รับเงินแล้ว แต่ไม่มีเงินเข้ายอดนี้ในช่วงใกล้กัน ตรวจสลิปหรือใบโอนอีกครั้ง') + `<div style="display:grid;gap:8px;margin-bottom:16px">${lost.slice(0, 50).map(b => row(`<div style="font-weight:600;font-size:0.88rem">${escHtml(b.desc)}</div>${small(formatDate(b.date))}`, amt(b.amount), 'danger')).join('')}</div>` : ''}
             ${invoices.length ? `<details ${lost.length ? '' : 'open'}><summary style="cursor:pointer;font-weight:700;margin-bottom:8px">📄 ใบแจ้งหนี้ที่ยังรอเงิน (${invoices.length})</summary><div style="display:grid;gap:8px">${invoices.slice(0, 50).map(b => row(`<div style="font-weight:600;font-size:0.88rem">${escHtml(b.desc)}</div>${small(formatDate(b.date))}`, amt(b.amount), 'primary')).join('')}</div></details>` : ''}
           </div>` : ''}
         </div>`}
@@ -159,8 +168,10 @@ export default async function BankReconciliationPage(container) {
       await loadData()
     })
     all('[data-unmatch]', b => b.addEventListener('click', async () => {
+      const m = String(txns.find(t => t.id === b.dataset.unmatch)?.matched || '')
+      const undoFin = m.startsWith('fin:') && await confirmDialog({ title: 'ค่ารถคันนี้ยังไม่ได้รับเงินใช่ไหม', message: 'ถ้าใช่ ระบบจะลงในใบจองว่ายังรอไฟแนนซ์โอนเหมือนเดิม', confirmText: 'ใช่ ยังไม่ได้รับ', cancelText: 'ได้รับแล้ว แค่จับคู่ผิด' })
       b.disabled = true
-      try { await updateDocData('bank_transactions', b.dataset.unmatch, { matched: null, matchedLabel: null }); showToast('ยกเลิกคู่แล้ว', 'success'); await loadData() } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+      try { if (undoFin) await updateDocData('bookings', m.slice(4), { finPaidAmount: 0, finPaidDate: '', finPaidRef: '', __fromSheet: true }); await updateDocData('bank_transactions', b.dataset.unmatch, { matched: null, matchedLabel: null }); showToast('ยกเลิกคู่แล้ว', 'success'); await loadData() } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     all('[data-match]', b => b.addEventListener('click', () => pick(txns.find(t => t.id === b.dataset.match))))
     $('#import-btn').addEventListener('click', importFile)

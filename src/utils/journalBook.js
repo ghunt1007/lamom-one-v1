@@ -68,6 +68,12 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
   for (const p of desk) doc('RV', day(p.time), `${p.desc && p.desc !== '—' ? p.desc : 'รับเงิน'} ${p.customer || ''}`, [[p.method === 'cash' ? 'cash' : 'bank', p.amount], ...income(INC[deskCat(p)] || 'other', p.amount, deskCat(p) === 'service' || deskCat(p) === 'parts' ? 'service' : '')])
   // (v1.0.3381) เงินสดย้ายเข้าธนาคาร · ส่วนที่เป็นค่ารถลงบัญชีธนาคารตั้งแต่ตอนรับแล้ว ไม่ลงซ้ำ
   for (const d of raw.drops || []) if (d && !d.deleted && n(d.amount) - n(d.car) > 0) doc('JV', day(d.date), `นำเงินสดฝากธนาคาร ${d.by || ''}`, [['bank', r2(n(d.amount) - n(d.car))], ['cash', -r2(n(d.amount) - n(d.car))]])
+  // (v1.0.3385) มัดจำนอกใบจอง = เงินรับล่วงหน้า ยังไม่ใช่รายได้
+  const held = (raw.deposits || []).filter(d => d && !d.deleted && n(d.amount) > 0)
+  for (const d of held) {
+    doc('RV', day(d.date), `รับมัดจำ ${d.model || ''} ${d.customer || ''}`, [[d.method === 'เงินสด' ? 'cash' : 'bank', n(d.amount)], ['adv', -n(d.amount)]])
+    if (d.status === 'refunded') doc('PV', day(d.refundDate), `คืนมัดจำ ${d.customer || ''}`, [['adv', n(d.amount)], ['bank', -n(d.amount)]])
+  }
   for (const e of consignIncome(raw.consign)) doc('RV', e.date, e.desc, [['bank', e.amt], ['comm', -e.amt]])
   for (const e of usedCash(raw.used)) doc(e.type === 'income' ? 'SV' : 'JV', e.date, e.desc, e.type === 'income' ? [['bank', e.amt], ...income('usedcar', e.amt, 'used')] : [['cogs', e.amt], ['stock', -e.amt]])
   const comms = commIncome(raw.sales, raw.policies)
@@ -122,6 +128,7 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
   notes.push('การซื้อรถเข้าสต็อกไม่อยู่ในไฟล์นี้ ให้ลงจากใบกำกับของค่าย')
   if (noCost) notes.push(`รถที่ขาย ${noCost} คันยังไม่ใส่ต้นทุน จึงไม่มีรายการต้นทุนขายของคันนั้น`)
   if (desk.length && vat?.service !== 'no') notes.push(vat?.service === 'in' ? 'เงินที่จุดรับเงินแยกภาษีขายเฉพาะงานซ่อมและอะไหล่' : 'เงินที่จุดรับเงินยังไม่แยกภาษีขาย ให้แยกเองถ้าราคารวมภาษีแล้ว')
+  if (held.some(d => d.status === 'applied')) notes.push('มัดจำที่ตัดเข้าค่าใช้จ่ายแล้วยังอยู่ในบัญชีเงินรับล่วงหน้า ให้โอนไปบัญชีรายได้ที่ถูก')
   if (has('usedcar') && !['in', 'no'].includes(vat?.used)) notes.push('รายได้รถมือสองยังไม่แยกภาษีขาย')
   if (has('comm') && !['in', 'no'].includes(vat?.comm)) notes.push('ค่าคอมยังไม่แยกภาษีขาย')
   if (skip.length) notes.push(`ไม่ได้ใส่รายการกรอกเอง ${skip.length} รายการที่น่าจะซ้ำกับที่ระบบดึงมา`)
