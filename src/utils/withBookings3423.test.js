@@ -29,3 +29,8 @@ describe('v1.0.3423 ใบจองจริงยืนยันขั้นข
     expect(referralOwedLine([fl], withBookings(cs, bk))).toContain('฿3,000')
   })
 })
+describe('v1.0.3424 ทีมออนไลน์ใช้ใบจองจริงด้วย', () => {
+  it('all: true ใช้กับลูกค้าที่ไม่มีรหัสผู้แนะนำ', () => {
+    expect(withBookings(cs, bk, { all: true })[3].stage).toBe('delivered')
+  })
+})

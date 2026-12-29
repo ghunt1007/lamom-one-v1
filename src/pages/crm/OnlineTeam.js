@@ -15,6 +15,7 @@ import { navigate } from '../../core/router.js'
 import { staffChoices, assignCustomer } from '../../utils/leadAssign.js'
 import { getSalesChannel, setSalesChannel } from '../../data/masterData.js'
 import { sourceName } from '../../utils/sourcePerformance.js'
+import { withBookings } from '../../utils/freelance.js'
 import { unassignedOnline, planDistribute, waitingFirstContact, waitText, memberStats, bySource, onlineSummary, normName, chatWaiting } from '../../utils/onlineTeam.js'
 
 const MANAGER_ROLES = ['manager', 'owner', 'admin']
@@ -33,20 +34,22 @@ export default async function OnlineTeamPage(container) {
 
   async function loadData() {
     loading = true
-    const [c, s, f, a, ap, th] = await Promise.allSettled([
+    const [c, s, f, a, ap, th, bk] = await Promise.allSettled([
       listLive('customers', companyScopeFilters(), 'createdAt', 'desc', 3000),
       listLive('staff', companyScopeFilters(), 'firstName', 'asc', 1000),
       listLive('followups', [...companyScopeFilters(), ['status', '==', 'pending']], 'dueDate', 'asc', 2000),
       readDoc('system_integrations', 'inbox_auto'),
       listLive('appointments', companyScopeFilters(), 'date', 'desc', 2000),
       listLive('social_threads', [], 'lastAt', 'desc', 300),
+      listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000),
     ])
     threads = th.status === 'fulfilled' ? th.value : null
     appts = ap.status === 'fulfilled' ? ap.value : null
     autoOn = a.status === 'fulfilled' ? a.value?.onlineAssign === true : null
     moveOn = a.status === 'fulfilled' && a.value?.onlineReassign === true
     custOk = c.status === 'fulfilled'
-    customers = custOk ? c.value : []
+    // (v1.0.3424) ใบจองจริงยืนยันว่าจอง/ส่งมอบแล้ว (ใบจองจาก Sheet มักไม่ได้ผูกแฟ้มลูกค้า)
+    customers = custOk ? withBookings(c.value, bk.status === 'fulfilled' ? bk.value : [], { all: true }) : []
     staff = s.status === 'fulfilled' ? staffChoices(s.value) : []
     followups = f.status === 'fulfilled' ? f.value : []
     loading = false
