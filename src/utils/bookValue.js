@@ -18,6 +18,22 @@ export function depreciationOf(assets = [], ym) {
     .filter(x => x.amt > 0)
 }
 
+/** (v1.0.3396) ชิ้นที่เคยลงเป็นค่าใช้จ่ายเต็มจำนวนไปแล้ว ไม่คิดค่าเสื่อมเข้ากำไรซ้ำ */
+export const inProfit = a => !!a && !a.deleted && a.expensed !== 'yes'
+export const ASSET_LABEL = '🏢 ค่าเสื่อมสินทรัพย์'
+/** ค่าเสื่อมรายเดือนย้อนหลังไม่เกิน 5 ปี ถึงเดือนนี้ รูปแบบเดียวกับ opexEntries */
+export function assetCosts(assets = [], today = new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10)) {
+  const list = (assets || []).filter(inProfit), first = list.map(a => ymd(a.purchaseDate).slice(0, 7)).filter(Boolean).sort()[0], out = []
+  for (let i = 0, y = +today.slice(0, 4), m = +today.slice(5, 7); first && i < 60; i++, m--) {
+    if (!m) { m = 12; y-- }
+    const ym = `${y}-${String(m).padStart(2, '0')}`
+    if (ym < first) break
+    const amt = depreciationOf(list, ym).reduce((a, x) => a + x.amt, 0)
+    if (amt) out.push({ month: ym, date: ym === today.slice(0, 7) ? today : new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10), cat: 'dep', label: ASSET_LABEL, amt, who: '' })
+  }
+  return out
+}
+
 /** พ.ร.ฎ. ฉบับที่ 145: อาคารไม่เกิน 5% ต่อปี คอมพิวเตอร์ 3 ปี อย่างอื่นไม่เกิน 20% · รถยนต์นั่งไม่เกิน 10 ที่นั่ง คิดจากทุนไม่เกิน 1 ล้านบาท */
 export const CAR_TAX_CAP = 1e6
 export const minLife = a => a?.cat === 'building' ? 20 : a?.cat === 'it' ? 3 : 5
@@ -33,3 +49,6 @@ export const taxNote = a => [
 export const isGone = a => !!ymd(a?.disposeDate)
 /** กำไร (ขาดทุนติดลบ) จากการขายหรือเลิกใช้ = เงินที่ได้ ลบ มูลค่าคงเหลือวันนั้น */
 export const disposeGain = a => (Number(a?.disposePrice) || 0) - bookValue(a, ymd(a?.disposeDate))
+
+/** ขายหรือเลิกใช้แล้ว: ส่วนต่างจากมูลค่าคงเหลือเข้ากำไรเดือนนั้น (ชิ้นที่ลงค่าใช้จ่ายเต็มไปแล้ว นับทั้งราคาขาย) */
+export const assetGains = (assets = []) => (assets || []).filter(a => a && !a.deleted && isGone(a)).map(a => ({ id: a.id, date: ymd(a.disposeDate), month: ymd(a.disposeDate).slice(0, 7), amt: inProfit(a) ? disposeGain(a) : Number(a.disposePrice) || 0, desc: `${a.disposeHow === 'sold' ? 'ขาย' : 'เลิกใช้'}สินทรัพย์ ${a.name || ''}`.trim(), kind: 'asset' })).filter(e => e.amt)

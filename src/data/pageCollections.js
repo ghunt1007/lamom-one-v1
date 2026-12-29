@@ -125,6 +125,7 @@ export const PAGE_COLLECTIONS = {
  "/crm/command": [
   "accessory_sales",
   "appointments",
+  "assets",
   "bookings",
   "cash_deposits",
   "cash_flow",
@@ -369,6 +370,7 @@ export const PAGE_COLLECTIONS = {
   "payroll_records",
   "petty_cash",
   "policy_renewals",
+  "refund_requests",
   "service_rights",
   "staff_loans",
   "trade_ins",
@@ -458,6 +460,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/cashflow": [
   "accessory_sales",
+  "assets",
   "bookings",
   "cash_deposits",
   "cash_flow",
@@ -617,6 +620,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/budget": [
   "accessory_sales",
+  "assets",
   "bookings",
   "budget_planning",
   "cash_deposits",
@@ -1352,6 +1356,7 @@ export const PAGE_COLLECTIONS = {
  ],
  "/finance/bank-recon": [
   "accessory_sales",
+  "assets",
   "bank_transactions",
   "bookings",
   "cash_deposits",

@@ -31,6 +31,12 @@ const OUT = {
   check: (row, r) => row.disposeDate > todayBangkok() ? 'วันที่ต้องไม่เกินวันนี้' : r.purchaseDate && row.disposeDate < r.purchaseDate ? 'วันที่ต้องไม่ก่อนวันที่ซื้อ' : row.disposeHow === 'sold' && !(row.disposePrice > 0) ? 'ใส่ราคาที่ขายได้' : '',
   ask: (row, r) => confirmDialog({ title: 'ตรวจก่อนบันทึก', message: `${escHtml(r.name)}<br>มูลค่าคงเหลือวันนั้น ${formatCurrency(bookValue(r, row.disposeDate))}<br><b>${gainText({ ...r, ...row, disposePrice: row.disposeHow === 'sold' ? row.disposePrice : 0 })}</b>`, confirmText: 'บันทึก' }),
   toSave: row => ({ ...row, disposePrice: row.disposeHow === 'sold' ? row.disposePrice : 0, status: 'disposed' }),
+  // (v1.0.3396) ขายได้เงินแล้ว ลงเงินเข้าให้ต่อเลย · กำไรนับแค่ส่วนที่เกินมูลค่าคงเหลือ
+  after: async (r, d) => {
+    if (d.disposeHow !== 'sold' || !(d.disposePrice > 0) || r?.disposeDate) return
+    if (!await confirmDialog({ title: '💰 ได้รับเงินแล้วใช่ไหม', message: `${escHtml(r?.name || '')} <b>${formatCurrency(d.disposePrice)}</b><br>ถ้าลงรับเงินที่จุดรับเงินไว้แล้ว ให้กดไม่ต้อง`, confirmText: 'ลงเงินเข้า', cancelText: 'ไม่ต้อง' })) return
+    try { await createDoc('cash_flow', { type: 'income', cat: 'asset_sale', date: d.disposeDate, desc: `ขาย ${r?.name || 'สินทรัพย์'}`, amount: d.disposePrice, companyId: r?.companyId || myEffectiveCompanyId() }) } catch { showToast('⚠️ บันทึกการขายแล้ว แต่ลงเงินเข้าไม่สำเร็จ', 'warning') }
+  },
 }
 
 export default container => {
@@ -41,7 +47,7 @@ export default container => {
       { key: 'name', label: 'ชื่อสินทรัพย์', required: true, wide: true }, { key: 'cat', label: 'ประเภท', type: 'select', options: CATS, required: true },
       { key: 'cost', label: 'ราคาทุน (บาท)', type: 'number', required: true }, { key: 'purchaseDate', label: 'วันที่ซื้อ', type: 'date', required: true },
       { key: 'usefulLife', label: 'อายุใช้งาน (ปี)', type: 'number', required: true }, { key: 'depMethod', label: 'วิธีคิดค่าเสื่อม', type: 'select', options: { sl: 'เท่ากันทุกปี', db: 'ปีแรก ๆ มากกว่า' }, required: true },
-      { key: 'holder', label: 'คนที่ถืออยู่ (ชื่อพนักงาน)' }, { key: 'location', label: 'อยู่ที่ไหน' }, { key: 'serial', label: 'เลขเครื่องหรือทะเบียน' },
+      { key: 'expensed', label: 'เคยลงเป็นค่าใช้จ่ายเต็มจำนวนแล้วไหม', type: 'select', options: { no: 'ยัง ให้คิดค่าเสื่อมเข้ากำไร', yes: 'ลงแล้ว ไม่ต้องคิดซ้ำ' } }, { key: 'holder', label: 'คนที่ถืออยู่ (ชื่อพนักงาน)' }, { key: 'location', label: 'อยู่ที่ไหน' }, { key: 'serial', label: 'เลขเครื่องหรือทะเบียน' },
       { key: 'warrantyUntil', label: 'รับประกันถึง', type: 'date' }, { key: 'condition', label: 'สภาพ', type: 'select', options: COND, required: true }, { key: 'lastMaint', label: 'ซ่อมบำรุงล่าสุด', type: 'date' },
     ],
     // (v1.0.3394) ซื้อของชิ้นใหญ่: เงินออกทันที แต่กำไรลดทีละเดือนตามค่าเสื่อม จึงลงคนละหมวดกับรายจ่ายทั่วไป

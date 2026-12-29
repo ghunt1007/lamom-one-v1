@@ -13,7 +13,7 @@ import { extractVat, carBuyer } from './taxFigures.js'
 import { paidNet } from './vendorCredit.js'
 import { hasBill } from './payables.js'
 import { normPayroll, netOf } from './payrollRecord.js'
-import { depreciationOf } from './bookValue.js'
+import { depreciationOf, inProfit, isGone, bookValue } from './bookValue.js'
 
 const n = v => Number(v) || 0
 const r2 = v => Math.round((v + Number.EPSILON) * 100) / 100
@@ -117,7 +117,7 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
   const twice = new Set(likelyDoubles(moneyRows(raw, today)).map(m => m.id)), skip = manual.filter(m => twice.has(m.id) || (m.type === 'income' && sameAsComm({ desc: m.desc, amt: m.amount, date: m.date }, comms)) || (m.cat === 'utilities' && m.type === 'expense' && billed.has(ym)))
   for (const m of manual) if (!skip.includes(m)) {
     const amt = n(m.amount), at = String(m.date).slice(0, 10)
-    if (m.type === 'income') doc('RV', at, m.desc || 'รับเงิน', [['bank', amt], [m.cat === 'vehicle_sale' ? 'wait' : INC[m.cat] || 'other', -amt]])
+    if (m.type === 'income') doc('RV', at, m.desc || 'รับเงิน', [['bank', amt], [m.cat === 'vehicle_sale' || m.cat === 'asset_sale' ? 'wait' : INC[m.cat] || 'other', -amt]])
     else doc('PV', at, m.desc || 'จ่ายเงิน', [[spreadOf(m) ? 'prepay' : /ดอกเบี้ย/.test(m.desc || '') ? 'interest' : MAN[m.cat] || 'misc', amt], ['bank', -amt]])
   }
 
@@ -138,8 +138,13 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
 
   // จ่ายผู้รับเงินหลังหักภาษีไว้: ค่าใช้จ่ายข้างบนลงเต็มยอด เงินที่ออกจริงจึงน้อยกว่าเท่าภาษีที่หัก
   for (const c of certs) if (c && !c.deleted && c.incomeType !== 'salary' && n(c.taxWithheld) > 0) doc('JV', day(c.paymentDate), `หักภาษี ณ ที่จ่าย ${c.payeeName || ''}`, [['bank', c.taxWithheld], ['whtout', -n(c.taxWithheld)]])
-  const dep = r2(depreciationOf(assets, ym).reduce((a, x) => a + x.amt, 0))
+  const dep = r2(depreciationOf(assets.filter(inProfit), ym).reduce((a, x) => a + x.amt, 0))
   if (dep) doc('JV', lastDay(ym), 'ค่าเสื่อมราคาประจำเดือน', [['dep', dep], ['accdep', -dep]])
+  // (v1.0.3396) ขายหรือเลิกใช้: ตัดทุนกับค่าเสื่อมสะสมออก เงินที่ขายได้รออยู่ในบัญชีพักจนลงรับเงิน
+  for (const a of assets) if (a && !a.deleted && isGone(a)) {
+    const got = n(a.disposePrice), cost = inProfit(a) ? n(a.cost) : 0, left = cost ? bookValue(a, day(a.disposeDate)) : 0, gain = got - left
+    doc('JV', day(a.disposeDate), `${a.disposeHow === 'sold' ? 'ขาย' : 'เลิกใช้'}สินทรัพย์ ${a.name || ''}`, [['wait', got], ['accdep', cost - left], ['fixed', -cost], [gain < 0 ? 'misc' : 'other', -gain]].filter(x => x[1]))
+  }
 
   docs.sort((a, b) => a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind))
   for (const d of docs) d.ref = `${d.kind}-${ym.replace('-', '')}-${String(seq[d.kind] = (seq[d.kind] || 0) + 1).padStart(3, '0')}`
