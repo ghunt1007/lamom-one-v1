@@ -25,7 +25,7 @@ export default async function OnlineTeamPage(container) {
   const role = getState('role') || (getState('user') || {}).role || 'staff'
   const isMgr = MANAGER_ROLES.includes(role)
   const month = monthBangkok()
-  let customers = [], staff = [], followups = [], loading = true, custOk = true, autoOn = null // null = อ่านค่าไม่ได้
+  let customers = [], staff = [], followups = [], loading = true, custOk = true, autoOn = null, moveOn = false // null = อ่านค่าไม่ได้
   const isOwner = ['owner', 'admin'].includes(role)
 
   const isOnline = s => getSalesChannel(s.name) === 'online' || (s.nickname && getSalesChannel(s.nickname) === 'online')
@@ -40,6 +40,7 @@ export default async function OnlineTeamPage(container) {
       readDoc('system_integrations', 'inbox_auto'),
     ])
     autoOn = a.status === 'fulfilled' ? a.value?.onlineAssign === true : null
+    moveOn = a.status === 'fulfilled' && a.value?.onlineReassign === true
     custOk = c.status === 'fulfilled'
     customers = custOk ? c.value : []
     staff = s.status === 'fulfilled' ? staffChoices(s.value) : []
@@ -73,6 +74,11 @@ export default async function OnlineTeamPage(container) {
           <div style="flex:1 1 240px"><b>⚡ แจกลีดใหม่ให้ทีมออนไลน์อัตโนมัติ: ${autoOn === true ? '<span style="color:var(--success)">เปิดอยู่</span>' : autoOn === false ? '<span style="color:var(--text-muted)">ปิดอยู่</span>' : '-'}</b>
             <div style="font-size:0.75rem;color:var(--text-muted)">ลีดใหม่จากฟอร์ม เพจ IG TikTok LINE ที่ยังไม่มีเจ้าของ ส่งให้สมาชิกทีมคนถัดไปทันที พร้อมแจ้งเตือน${isOwner ? '' : ' (เจ้าของโปรแกรมเป็นคนเปิด/ปิด)'}</div></div>
           ${isOwner && autoOn !== null ? `<button class="btn btn-sm ${autoOn ? 'btn-secondary' : 'btn-primary'}" id="ot-switch" ${!names.length && !autoOn ? 'disabled title="เลือกสมาชิกทีมก่อน"' : ''}>${autoOn ? 'ปิด' : 'เปิด'}</button>` : ''}
+          ${autoOn ? `<div style="flex:1 1 100%;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:8px">
+            <div style="flex:1 1 240px"><b>🔁 ไม่ติดต่อใน 30 นาที ส่งต่อคนถัดไป: ${moveOn ? '<span style="color:var(--success)">เปิดอยู่</span>' : '<span style="color:var(--text-muted)">ปิดอยู่</span>'}</b>
+              <div style="font-size:0.75rem;color:var(--text-muted)">เฉพาะลีดที่ระบบแจกให้ ถ้าคนแรกยังไม่ได้โทรหรือบันทึกการติดต่อใน 30 นาที (เวลาทำงาน) ส่งต่อให้คนถัดไปครั้งเดียว แจ้งทั้งสองคน</div></div>
+            ${isOwner ? `<button class="btn btn-sm ${moveOn ? 'btn-secondary' : 'btn-primary'}" id="ot-move" ${names.length < 2 && !moveOn ? 'disabled title="ต้องมีสมาชิกทีมอย่างน้อย 2 คน"' : ''}>${moveOn ? 'ปิด' : 'เปิด'}</button>` : ''}
+          </div>` : ''}
         </div>
         <div class="kpi-grid" style="margin-bottom:14px">
           ${kpi('🧲 ลีดออนไลน์เดือนนี้', sum.leads, 'primary')}
@@ -115,6 +121,11 @@ export default async function OnlineTeamPage(container) {
     container.querySelector('#ot-switch')?.addEventListener('click', async e => {
       e.currentTarget.disabled = true
       try { await setDocData('system_integrations', 'inbox_auto', { onlineAssign: !autoOn }); autoOn = !autoOn; showToast(autoOn ? '✅ เปิดแจกอัตโนมัติแล้ว ลีดใหม่จะเริ่มแจกภายใน 1 นาที' : 'ปิดแจกอัตโนมัติแล้ว', 'success'); render() }
+      catch { e.currentTarget.disabled = false; showToast('บันทึกไม่สำเร็จ (เฉพาะเจ้าของโปรแกรม)', 'error') }
+    })
+    container.querySelector('#ot-move')?.addEventListener('click', async e => {
+      e.currentTarget.disabled = true
+      try { await setDocData('system_integrations', 'inbox_auto', { onlineReassign: !moveOn }); moveOn = !moveOn; showToast(moveOn ? '✅ เปิดส่งต่อแล้ว' : 'ปิดส่งต่อแล้ว', 'success'); render() }
       catch { e.currentTarget.disabled = false; showToast('บันทึกไม่สำเร็จ (เฉพาะเจ้าของโปรแกรม)', 'error') }
     })
     container.querySelector('#ot-auto')?.addEventListener('click', () => autoAssign(free, names))

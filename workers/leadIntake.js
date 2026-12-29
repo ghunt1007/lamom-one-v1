@@ -83,6 +83,7 @@ export function buildLeadFields(lead, { now, tags = [], companyId = null, extra 
   }
   if (lead.account) f.sourceAccountId = str(lead.account)
   for (const [k, v] of Object.entries(extra)) f[k] = str(v)
+  if (lead.autoOnline) f.autoOnline = { booleanValue: true } // (v1.0.3418) แจกจากคิวทีมออนไลน์ — ส่งต่อคนถัดไปได้ถ้าไม่ติดต่อ
   return f
 }
 
