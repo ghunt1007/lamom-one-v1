@@ -30,4 +30,9 @@ describe('จุดเสี่ยงก่อนปิดเดือน', () =
     })).toEqual(['po:1', 'refund:1', 'jobs:1'])
   })
   it('รถที่ส่งคืนลูกค้าแล้วไม่ใช่งานค้าง', () => { expect(openJob({ status: 'delivered' })).toBe(false) })
+  it('เคลมค่าย: ลืมเปิด และค้างนาน · อ่านเคลมไม่ได้ไม่เดา', () => {
+    const jobs = [{ id: 1, jobNo: 'J1', plate: 'ก 1', type: 'warranty', status: 'delivered', doneAt: '2026-12-01', createdAt: '2026-12-01' }], warranty = [{ plate: 'ข 2', status: 'submitted', submitted: '2026-11-01' }]
+    expect(controlPoints({ jobs, warranty }, '2026-12', '2026-12-29').map(x => x.key)).toEqual(['noclaim', 'claimlate'])
+    expect(controlPoints({ jobs }, '2026-12', '2026-12-29')).toEqual([])
+  })
 })
