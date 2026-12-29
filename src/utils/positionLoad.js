@@ -18,7 +18,7 @@ export async function loadPosition() {
   const f = companyScopeFilters(), today = todayBangkok(), missing = []
   const get = (name, p) => p.catch(() => { missing.push(name); return null })
   const [raw, set, vehicles, bookings, used, orders, owed, debts, parts, loans, assets, floor, trades, rights, more] = await Promise.all([
-    loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used']), get('ยอดยกมา', readDoc('finance_settings', 'cash_flow')),
+    loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used', 'policies', 'programs', 'warranty']), get('ยอดยกมา', readDoc('finance_settings', 'cash_flow')),
     get('สต็อกรถ', listAllDocs('vehicles', f, 'arrivedAt', 'desc')), get('ใบจอง', listAllDocs('bookings', f, 'createdAt', 'desc')), get('รถมือสอง', listLive('used_cars', [], 'date', 'desc', 2000)), get('ใบสั่งซื้อ', loadPurchases()),
     get('เงินที่คนอื่นค้างร้าน', loadOwed()), get('ลูกหนี้', loadDebts()), get('อะไหล่', listLive('parts', f, 'name', 'asc', 3000)), get('เงินกู้พนักงาน', listLive('staff_loans', f, 'date', 'desc', 2000)),
     get('ทรัพย์สิน', listLive('assets', f, 'purchaseDate', 'desc', 2000)), get('วงเงินซื้อรถ', listLive('floor_plan', f, 'drawDate', 'desc', 2000)), get('รถเทิร์น', listLive('trade_ins', f, 'date', 'desc', 2000)), get('สิทธิ์บริการ', listLive('service_rights', [], 'createdAt', 'desc', 2000)), get('รายการที่กรอกเอง', listLive('monthly_close_items', [['period', '==', 'position'], ...f], 'createdAt', 'asc', 200)),

@@ -28,7 +28,7 @@ export default async function BudgetPlanningPage(container) {
   container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'
   let failed = false
   const [doc, last, sb, d] = await Promise.all([read(year).catch(() => { failed = true; return null }), read(year - 1).catch(() => null), loadSalesBudget(year),
-    loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used'])])
+    loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used', 'policies'])])
   if (container.__routerGen !== myGen) return
   docId = doc?.id || null; prev = last; missing = failed ? ['งบที่ตั้งไว้', ...d.missing] : d.missing
   rows = budgetRows(doc, sb.targets); act = budgetActuals(d, year)

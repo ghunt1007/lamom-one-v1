@@ -35,7 +35,7 @@ export default async function CashFlowPage(container) {
   let period = '', type = 'all', limit = PAGE, ahead = 30, payDay = 'last', invoices = [], owe = [], bank = []
 
   async function load() {
-    const [d, s, pr, inv, po, bk, tr] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []), loadPurchases().catch(() => []), listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []), listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 2000).catch(() => [])])
+    const [d, s, pr, inv, po, bk, tr] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used', 'policies', 'programs', 'warranty']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []), loadPurchases().catch(() => []), listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []), listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 2000).catch(() => [])])
     if (container.__routerGen !== myGen) return
     payDay = pr?.payDay || 'last'; invoices = inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) }))
     bank = finPayWaiting(bk, todayBangkok())
