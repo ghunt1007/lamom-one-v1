@@ -21,7 +21,7 @@ import { nextDocNo } from '../../utils/nextDocNo.js'
 import { printWithholdingTaxCert } from '../../utils/taxDocs.js'
 
 const PAY_ROLES = ['finance', 'manager', 'owner', 'admin']
-const STATUS = { active: 'ทำงานอยู่', paused: 'พักไว้' }
+const STATUS = { active: 'ทำงานอยู่', paused: 'พักไว้ (ลูกค้าใหม่จากลิงก์ไม่นับค่าตอบแทน)' }
 
 const FL_FORM = {
   icon: '🧑‍💼', addText: 'เพิ่มฟรีแลนซ์', editText: 'แก้ข้อมูลฟรีแลนซ์', col: 'referrers', nameOf: r => r.name,
