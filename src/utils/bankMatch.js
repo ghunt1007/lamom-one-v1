@@ -7,7 +7,7 @@ const cents = v => Math.round((Number(v) || 0) * 100)
 const flat = v => String(v || '').toLowerCase().replace(/[^0-9a-z\u0E00-\u0E7F]/g, '')
 const TITLE = /^(?:นางสาว|นาย|นาง|น\.ส\.|คุณ|บริษัท|บจก\.?|หจก\.?|mr\.?|mrs\.?|ms\.?|miss)\s*/i
 // ช่วงวันที่ยอมรับ [ก่อน, หลัง] วันที่ในระบบ
-const WINDOW = { pay: [3, 3], claim: [3, 7], invoice: [1, 365], drop: [0, 5], fin: [3, 3], finwait: [3, 120], refund: [3, 7], wage: [5, 5], loan: [3, 3], comm: [3, 3], brand: [3, 3], dep: [3, 3], depout: [3, 5], manual: [3, 3], po: [365, 365] }
+const WINDOW = { pay: [3, 3], claim: [3, 7], invoice: [1, 365], drop: [0, 5], fin: [3, 3], finwait: [3, 120], refund: [3, 7], wage: [5, 5], loan: [3, 3], comm: [3, 3], brand: [3, 3], dep: [3, 3], depout: [3, 5], manual: [3, 3], po: [365, 365], bill: [3, 180], claimwait: [3, 60] }
 
 const rowKey = r => `${String(r.date).slice(0, 10)}|${cents(r.amount)}|${flat(r.desc)}`
 

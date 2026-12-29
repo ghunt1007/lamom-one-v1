@@ -50,6 +50,13 @@ async function payTo(po, orders) {
   return { v, ...accWarnings(v, { vendors: rows, staff: pii.map(p => ({ name: name.get(p.id) || 'ในร้าน', bankAccount: p.bankAccount })) }) }
 }
 
+/** ลงว่าจ่ายบิลแล้ว พร้อมรายการกระแสเงินสด · ใช้ทั้งปุ่มจ่ายและตอนจับคู่กับเงินออกในธนาคาร */
+export async function markPaid(po, { date, cash = po.cat !== 'vehicle', acc = '', extra = {} }) {
+  const desc = `${po.supplier} บิล ${po.billNo} ${po.title}`.trim(), amount = Number(po.billAmount)
+  const cashId = cash ? await createDoc('cash_flow', { type: 'expense', cat: po.cat === 'parts' ? 'parts_purch' : 'other_exp', date, desc, amount, poId: po.id, companyId: myEffectiveCompanyId() }) : ''
+  try { await updateDocData(po._col || 'purchase_orders', po.id, { paidDate: date, paidBy: myName(), paidCashId: cashId || '', paidAcc: acc, ...extra }) } catch (e) { if (cashId) await softDelete('cash_flow', cashId).catch(() => {}); throw e }
+}
+
 export async function openPay(po, { orders = [], reload } = {}) {
   const bad = billIssues(po, po, orders), parts = po.cat === 'parts', to = await payTo(po, orders)
   openModal({
@@ -67,8 +74,7 @@ export async function openPay(po, { orders = [], reload } = {}) {
       if (!date || date > todayBangkok()) { showToast('❗ ใส่วันที่จ่าย', 'error'); return false }
       if (cash && !await okToSpend({ id: '', col: 'cash_flow', date, who: '', text: desc, amt: amount, cat: '' })) return false
       try {
-        const cashId = cash ? await createDoc('cash_flow', { type: 'expense', cat: parts ? 'parts_purch' : 'other_exp', date, desc, amount, poId: po.id, companyId: myEffectiveCompanyId() }) : ''
-        try { await updateDocData(po._col || 'purchase_orders', po.id, { paidDate: date, paidBy: myName(), paidCashId: cashId || '', paidAcc: last4(to.v?.payAccNo), ...(to.stop.length ? { paidAccOk: `${myName()} ยืนยันเลขบัญชีกับผู้ขายแล้ว` } : {}) }) } catch (e) { if (cashId) await softDelete('cash_flow', cashId).catch(() => {}); throw e }
+        await markPaid(po, { date, cash, acc: last4(to.v?.payAccNo), extra: to.stop.length ? { paidAccOk: `${myName()} ยืนยันเลขบัญชีกับผู้ขายแล้ว` } : {} })
         showToast('💸 บันทึกว่าจ่ายแล้ว', 'success'); await reload?.()
       } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
     },
