@@ -4,7 +4,7 @@ import { companyScopeFilters } from '../../core/companyScope.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { saleCost, knowsCost, costEstimateNote } from '../../utils/saleCost.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { closedIn, serviceSplit } from '../../utils/serviceRev.js'
+import { closedIn, serviceSplit, serviceCover } from '../../utils/serviceRev.js'
 import { escHtml } from '../../utils/escape.js'
 import { navigate } from '../../core/router.js'
 import { opexEntries, payrollOpexEntries, otherIncome } from '../../utils/opex.js'
@@ -94,6 +94,7 @@ export default async function PLPage(container) {
         return `<div style="padding:9px 0;border-top:1px solid var(--border)"><div style="display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:space-between;font-size:0.88rem"><span><b>${name}</b> <small style="color:var(--text-muted)">${count}</small></span><b style="color:var(--${gross == null ? 'text-muted' : gross >= 0 ? 'success' : 'danger'})">${gross == null ? 'รอต้นทุน' : formatCurrency(gross)}</b></div>
           ${pct ? `<div style="background:var(--surface-3);border-radius:99px;height:6px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${pct}%;background:var(--success);border-radius:99px"></div></div>` : ''}
           <div style="font-size:0.75rem;color:var(--text-muted)">รายได้ ${formatCurrency(rev)}${pct ? ` · ${pct}% ของกำไรขั้นต้นทุกแผนก` : ''}${note ? ` · ${note}` : ''}</div></div>` }).join('')}
+      ${(c => c ? `<div style="padding:12px 0;border-top:1px solid var(--border);font-size:0.88rem"><div style="display:flex;justify-content:space-between;gap:12px"><b>🛡 งานซ่อมจ่ายค่าใช้จ่ายร้านได้</b><b style="white-space:nowrap">${c.atLeast ? 'อย่างน้อย ' : ''}${c.pct}%</b></div><div style="background:var(--surface-3);border-radius:99px;height:6px;overflow:hidden;margin:6px 0"><div style="height:100%;width:${Math.min(100, c.pct)}%;background:var(--primary);border-radius:99px"></div></div><div style="font-size:0.75rem;color:var(--text-muted)">${formatCurrency(c.got)} จากค่าใช้จ่าย ${formatCurrency(c.opex)} · ยิ่งใกล้ 100% ร้านยิ่งอยู่ได้แม้เดือนที่ขายรถได้น้อย</div></div>` : '')(serviceCover(svc, totals.opex))}
       <div style="font-size:0.75rem;color:var(--text-muted);margin-top:8px">งานซ่อมยังไม่รวมในกำไรสุทธิด้านบน จนกว่าอะไหล่จะมีต้นทุนครบ</div></div>`
   }
 

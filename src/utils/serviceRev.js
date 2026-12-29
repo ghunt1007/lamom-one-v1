@@ -19,6 +19,12 @@ export function closedDay(j) {
 export const closedIn = (jobs, prefix) => (jobs || []).filter(j => isClosedJob(j) && closedDay(j).startsWith(prefix))
 export const serviceRevenue = jobs => (jobs || []).reduce((a, j) => a + jobTotal(j), 0)
 
+/** (v1.0.3368) งานซ่อมกับอะไหล่จ่ายค่าใช้จ่ายของร้านได้กี่ % (ศูนย์บริการทั่วโลกใช้ดูว่าร้านอยู่ได้แค่ไหนในเดือนที่ขายรถได้น้อย)
+ *  atLeast = ยังมีอะไหล่ที่ไม่รู้ต้นทุน ตัวเลขจริงสูงกว่านี้ · ไม่มีค่าใช้จ่ายหรือไม่มีงาน = null */
+export function serviceCover(split, opex) {
+  const got = split ? split.labor + split.partsGross : 0
+  return got > 0 && opex > 0 ? { got, opex, pct: Math.round(got / opex * 100), atLeast: split.blind > 0 } : null
+}
 /** (v1.0.3340) แยกค่าแรงกับอะไหล่ · partsGross คิดเฉพาะอะไหล่ที่รู้ต้นทุน · blind = ยอดขายอะไหล่ที่ยังไม่มีต้นทุน */
 export function serviceSplit(jobs = []) {
   const r = { jobs: jobs.length, labor: 0, parts: 0, partsGross: 0, blind: 0 }

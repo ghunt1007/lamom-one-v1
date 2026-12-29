@@ -22,3 +22,11 @@ it('แยกค่าแรง กำไรอะไหล่ และอะ�
   expect(serviceSplit([{ labor: 1000, parts: [{ name: 'กรอง', qty: 2, price: 300, cost: 200 }, { name: 'น้ำยา', qty: 1, price: 150 }] }, { labor: 500, partsCost: 400 }]))
     .toEqual({ jobs: 2, labor: 1500, parts: 1150, partsGross: 200, blind: 550 })
 })
+
+import { serviceCover } from './serviceRev.js'
+describe('v1.0.3368 งานซ่อมจ่ายค่าใช้จ่ายร้านได้กี่ %', () => {
+  it('คิดจากค่าแรงและกำไรอะไหล่ที่รู้ต้นทุน', () => {
+    expect(serviceCover({ labor: 300, partsGross: 100, blind: 50 }, 1000)).toEqual({ got: 400, opex: 1000, pct: 40, atLeast: true })
+    expect(serviceCover({ labor: 300, partsGross: 0, blind: 0 }, 0)).toBeNull(); expect(serviceCover(null, 9)).toBeNull()
+  })
+})

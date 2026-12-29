@@ -18,6 +18,7 @@ import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { nextDocNo } from '../../utils/nextDocNo.js'
 import { toMoney } from '../../utils/money.js'
+import { myName } from '../../utils/myName.js'
 import { calcDoc, printFinanceDoc } from '../../utils/financeDocs.js'
 import { priceItems } from '../../utils/invoiceTotal.js'
 import { invoiceStatus, invoiceLeft } from '../../utils/cashierFlow.js'
@@ -175,7 +176,7 @@ export default async function InvoicePage(container) {
     el.querySelector('#dt-edit')?.addEventListener('click', () => { close(); setTimeout(() => form(d), 60) })
     el.querySelector('#dt-cancel')?.addEventListener('click', async () => {
       if (!await confirmDialog({ title: 'ยกเลิกเอกสาร', message: `ยกเลิก ${escHtml(d.no)} ของ ${escHtml(d.custName)}? เลขที่จะไม่ถูกใช้ซ้ำ`, confirmText: 'ยกเลิกเอกสาร', cancelText: 'ไม่ยกเลิก', danger: true })) return
-      try { await updateDocData('invoices', d.id, { status: 'cancelled' }) } catch { return showToast('บันทึกไม่สำเร็จ', 'error') }
+      try { await updateDocData('invoices', d.id, { status: 'cancelled', cancelledBy: myName(), cancelledAt: new Date().toISOString() }) } catch { return showToast('บันทึกไม่สำเร็จ', 'error') }
       close(); showToast('ยกเลิกเอกสารแล้ว', 'success'); await load()
     })
   }

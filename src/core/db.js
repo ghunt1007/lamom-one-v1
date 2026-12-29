@@ -406,7 +406,8 @@ export async function updateDocData(colName, id, data, actorOverride) {
 }
 
 export async function softDelete(colName, id) {
-  return updateDocData(colName, id, { deleted: true, deletedAt: new Date().toISOString() })
+  const u = getState('user') || {}
+  return updateDocData(colName, id, { deleted: true, deletedAt: new Date().toISOString(), deletedBy: u.displayName || u.email || '' })
 }
 
 // (v1.0.351) Data Retention Policy ต้อง "ลบจริง" ถาวร (ไม่ใช่ soft-delete — soft-delete ยังกินพื้นที่/แถว
