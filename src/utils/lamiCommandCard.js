@@ -1872,8 +1872,8 @@ export async function loadShopAsk(q, raw = q) {
     if (m.kind === 'dup') return { text: ma.dupText(await (await import('./moneyLoad.js')).loadMoney(['claims', 'petty', 'approvals', 'manual']), ym), next: ['เงินที่ต้องจ่ายข้างหน้า'], go: go('/finance/monthly-close', '📅 เปิดหน้าปิดงบ') }
     if (m.kind === 'vatcheck') {
       const [{ getSalesData }, { vatChecks }] = await Promise.all([import('../core/db.js'), import('./taxFigures.js')])
-      const [sales, pos] = await Promise.all([getSalesData(), import('./billLoad.js').then(m => m.loadPurchases())])
-      return { text: ma.vatCheckText(vatChecks({ sales: sales.filter(x => x.delivered), pos }, ym), ym), next: ['ภาษีขายเดือนก่อน'], go: go('/finance/vat', '🧾 เปิดหน้าภาษีมูลค่าเพิ่ม') }
+      const [sales, pos, used] = await Promise.all([getSalesData(), import('./billLoad.js').then(m => m.loadPurchases()), listLive('used_cars', [], 'date', 'desc', 2000).catch(() => [])])
+      return { text: ma.vatCheckText(vatChecks({ sales: sales.filter(x => x.delivered), pos, all: sales, used }, ym), ym), next: ['ภาษีขายเดือนก่อน'], go: go('/finance/vat', '🧾 เปิดหน้าภาษีมูลค่าเพิ่ม') }
     }
     const [{ loadMoney }, mb] = await Promise.all([import('./moneyLoad.js'), import('./moneyBook.js')]), d = await loadMoney()
     if (m.kind === 'ahead') {

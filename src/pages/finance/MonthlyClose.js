@@ -20,12 +20,13 @@ import { loadMoney } from '../../utils/moneyLoad.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { spendItems, doublesIn, missingRegular, monthDrivers, closeLines, closeDiff } from '../../utils/moneyReview.js'
 import { REMOVED_SETS, removedMoney } from '../../utils/removedMoney.js'
+import { monthInterest, splitFloorPlanDocs } from '../../utils/floorPlan.js'
 import { controlPoints } from '../../utils/controlPoints.js'
 import { CASH_FORM, CASH_LABEL } from '../../utils/cashForm.js'
 
 export default async function MonthlyClosePage(container) {
   const myGen = container.__routerGen
-  let raw = null, cars = null, floor = [], gone = {}, items = [], closings = [], events = [], refunds = [], pos = [], warranty = null, trades = []
+  let raw = null, cars = null, floor = [], gone = {}, items = [], closings = [], events = [], refunds = [], pos = [], warranty = null, trades = [], bank = null
   // ต้นเดือน งานที่ทำอยู่คือปิดเดือนก่อน
   let month = monthBangkok(Number(todayBangkok().slice(8)) <= 10 ? -1 : 0)
 
@@ -40,10 +41,10 @@ export default async function MonthlyClosePage(container) {
 
   async function load() {
     const f = companyScopeFilters(), get = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
-    const [cr, d, i, c, e, rf, po, wc, tr] = await Promise.all([listLive('bookings', f, 'createdAt', 'desc', 3000).catch(() => null), loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used', 'policies', 'programs', 'warranty', 'cancelled']), get('monthly_close_items', 'createdAt', 1000), get('financial_closings', 'period', 200), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => []), get('refund_requests', 'date', 1000), get('purchase_orders', 'requestDate', 1000), listLive('warranty_claims', [], 'submitted', 'desc', 500).catch(() => null), get('trade_ins', 'date', 2000)])
+    const [cr, d, i, c, e, rf, po, wc, tr] = await Promise.all([listLive('bookings', f, 'createdAt', 'desc', 3000).catch(() => null), loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign', 'used', 'policies', 'programs', 'warranty', 'cancelled']), get('monthly_close_items', 'createdAt', 1000), get('financial_closings', 'period', 200), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => []), get('refund_requests', 'date', 1000), listLive('purchase_orders', f, 'requestDate', 'desc', 1000).catch(() => null), listLive('warranty_claims', [], 'submitted', 'desc', 500).catch(() => null), get('trade_ins', 'date', 2000)])
     const off = (c, field, val, by) => listDocs(c, [...f, [field, '==', val]], by, 'desc', 500).catch(() => [])
-    const [fl, ...rm] = await Promise.all([get('floor_plan', 'drawDate', 2000), ...REMOVED_SETS.map(([c, , , , st]) => Promise.all([off(c, 'deleted', true, 'deletedAt'), st ? off(c, 'status', st, 'cancelledAt') : c === 'accessory_sales' ? off(c, 'cancelled', true, 'cancelledAt') : []]))])
-    floor = fl; gone = Object.fromEntries(REMOVED_SETS.map(([c], k) => [c, [...new Map(rm[k].flat().map(r => [r.id, r])).values()]]))
+    const [fl, bt, ...rm] = await Promise.all([get('floor_plan', 'drawDate', 2000), listLive('bank_transactions', f, 'date', 'desc', 5000).catch(() => null), ...REMOVED_SETS.map(([c, , , , st]) => Promise.all([off(c, 'deleted', true, 'deletedAt'), st ? off(c, 'status', st, 'cancelledAt') : c === 'accessory_sales' ? off(c, 'cancelled', true, 'cancelledAt') : []]))])
+    floor = fl; bank = bt; gone = Object.fromEntries(REMOVED_SETS.map(([c], k) => [c, [...new Map(rm[k].flat().map(r => [r.id, r])).values()]]))
     if (container.__routerGen !== myGen) return
     raw = d; cars = cr; items = i; closings = c; events = e; refunds = rf; pos = po; warranty = wc; trades = tr
     render()
@@ -59,8 +60,10 @@ export default async function MonthlyClosePage(container) {
     regular = missingRegular(raw, month, today)
     const r = (icon, text, btn = '') => `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.85rem"><span>${icon}</span><span style="flex:1;min-width:0;overflow-wrap:anywhere">${text}</span>${btn}</div>`
     const sub = t => `<br><span style="font-size:0.75rem;color:var(--text-muted)">${t}</span>`, one = x => `${escHtml(x.from)}${x.who ? ` ${escHtml(x.who)}` : ''} ${formatDate(x.date)}`
-    const risk = controlPoints({ ...raw, bookings: cars || [], refunds, pos, warranty, trades, removed: removedMoney(gone, month) }, month, today)
+    const risk = controlPoints({ ...raw, bookings: cars || [], refunds, pos: pos || [], warranty, trades, removed: removedMoney(gone, month) }, month, today)
+    const { cfg, units } = splitFloorPlanDocs(floor), int = monthInterest(units, cfg, month, today) || 0, intIn = Math.round((raw.manual || []).filter(m => m && !m.deleted && m.type === 'expense' && /ดอกเบี้ย/.test(m.desc || '') && String(m.date || '').startsWith(month)).reduce((a, m) => a + (Number(m.amount) || 0), 0))
     const rows = [
+      ...(int > intIn ? [r('🏦', `<a href="/dms/floorplan" style="color:inherit">ดอกเบี้ยรถในสต็อกเดือนนี้ราว <b>${formatCurrency(int)}</b></a>${sub(`${intIn ? `ลงรายจ่ายแล้ว ${formatCurrency(intIn)}` : 'ยังไม่อยู่ในรายจ่าย'} กำไรจริงจึงน้อยกว่าที่เห็นราว ${formatCurrency(int - intIn)}`)}`)] : []),
       ...risk.map(x => r(x.icon, `<a href="${x.link}" style="color:inherit">${escHtml(x.text)}</a>${sub(escHtml(x.sub))}`)),
       ...dbl.slice(0, 8).map(({ a, b }) => r('⚠️', `อาจจ่ายซ้ำ <b>${formatCurrency(a.amt)}</b> ${escHtml(a.text || b.text)}${sub(`${one(a)} กับ ${one(b)}`)}`)),
       ...regular.map((m, i) => r('🔁', `ยังไม่มี<b>${escHtml(m.label.replace(/^\S+\s/, ''))}</b> ทั้งที่ลงทุกเดือน${sub(`ปกติราว ${formatCurrency(m.usual)}`)}`, locked || !CASH_CAT[m.cat] ? '' : `<button class="btn btn-sm btn-secondary" data-regular="${i}" style="flex:none">ลงรายการ</button>`)),
@@ -106,7 +109,7 @@ export default async function MonthlyClosePage(container) {
     const margin = net == null || !revenue ? null : Math.round(net / revenue * 1000) / 10
     // รายการเก่าที่เคยพิมพ์ยอดขายรถเอง จะซ้ำกับที่ระบบดึงมาตอนนี้
     const twice = p.revenue > 0 ? mine.filter(i => i.amount > 0 && /ขายรถ|ยอดขาย|รถใหม่/.test(`${i.name} ${i.category}`)) : []
-    const checks = monthCloseChecks({ month, payroll: raw.payroll, claims: raw.claims, done: events.filter(e => !e.deleted && e.status === 'done' && e.key).map(e => e.key) }).items
+    const checks = monthCloseChecks({ month, payroll: raw.payroll, claims: raw.claims, pos, bank, jobs: raw.missing.includes('งานซ่อม') ? null : raw.jobs, done: events.filter(e => !e.deleted && e.status === 'done' && e.key).map(e => e.key) }).items
     const left = checks.filter(c => !c.ok), drift = closed && net != null && Math.abs(net - (Number(closed.netProfit) || 0)) >= 1 ? net - (Number(closed.netProfit) || 0) : 0
     const lines = closeLines(p, plus - minus), moved = closed ? closeDiff(closed.lines, lines) : [] // ดูทีละบรรทัด เพราะบวกกับลบอาจหักกันจนกำไรเท่าเดิม
     const any = p.cars || p.opex || p.wages || mine.length, now = monthBangkok(), money = v => v == null ? 'รอต้นทุน' : formatCurrency(v)

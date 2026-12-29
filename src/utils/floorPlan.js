@@ -22,6 +22,13 @@ export function floorInterest(u, cfg, to, from = '') {
   return a ? num(u.principal) * rate / 100 * gap(a, to) / 365 : 0
 }
 
+/** (v1.0.3373) ดอกเบี้ยที่เดินในเดือน ym ของทุกคัน ถึงวันนี้หรือสิ้นเดือน คันที่ปิดแล้วนับถึงวันปิด · ยังไม่ตั้งอัตรา = null */
+export function monthInterest(units, cfg, ym, today) {
+  if (floorRate(cfg) == null) return null
+  const from = ym + '-01', next = plus(from, 31).slice(0, 8) + '01', end = today < next ? today : next
+  return Math.round(live(units).filter(u => u.kind !== 'settings' && ymd(u.drawDate)).reduce((a, u) => a + floorInterest(u, cfg, u.status === 'active' || !ymd(u.paidDate) || ymd(u.paidDate) > end ? end : ymd(u.paidDate), from), 0))
+}
+
 /** วันที่ขายของรถแต่ละคัน จากใบจองที่ส่งมอบหรือตัดตัวเลขแล้ว จับด้วยเลขตัวถังเท่านั้น */
 export function soldDates(bookings = []) {
   const out = new Map()

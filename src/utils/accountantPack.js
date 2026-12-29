@@ -35,7 +35,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
 
   const todo = [
     ...(missing.length ? [`อ่านข้อมูลไม่ได้: ${missing.join(', ')} ตัวเลขในไฟล์จึงไม่ครบ`] : []),
-    ...vatChecks({ sales: (raw.sales || []).filter(s => s.delivered), pos }, ym).map(x => x.text),
+    ...vatChecks({ sales: (raw.sales || []).filter(s => s.delivered), pos, all: raw.sales || [], used: raw.used || [] }, ym).map(x => x.text),
     ...(noReceipt.length ? [`รายจ่ายที่ไม่มีใบเสร็จ ${noReceipt.length} รายการ`] : []),
     ...(pay.length > paid.length ? [`เงินเดือนที่ยังไม่กดจ่าย ${pay.length - paid.length} คน`] : !pay.length ? ['ยังไม่มีรายการเงินเดือนของเดือนนี้'] : []),
     ...(wht.missingId.length ? [`หนังสือรับรองหัก ณ ที่จ่ายไม่มีเลขผู้เสียภาษี ${wht.missingId.length} ใบ`] : []),
