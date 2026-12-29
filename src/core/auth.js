@@ -11,7 +11,8 @@ import {
   verifyBeforeUpdateEmail,
   EmailAuthProvider,
 } from 'firebase/auth'
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp, onSnapshot } from 'firebase/firestore'
+import { accountStop } from '../utils/accountGuard.js'
 import { identityPatch } from '../utils/identitySync.js'
 import { setUser, setCompany, setCompanies, setActiveCompanyFilter, setState, showToast, getState } from './store.js'
 import { navigate } from './router.js'
@@ -70,6 +71,23 @@ async function registerSecuritySession(profile) {
   }
 }
 
+// เฝ้าเอกสารของตัวเอง: ถูกระงับหรือถูกสั่งออกจากเครื่องนี้ = ออกทันที ไม่ต้องรอเข้าระบบครั้งหน้า
+let stopWatch = null
+const endWatch = () => { stopWatch?.(); stopWatch = null }
+function watchAccount(uid) {
+  endWatch()
+  stopWatch = onSnapshot(doc(db, 'users', uid), async snap => {
+    const why = snap.exists() ? accountStop(snap.data(), localStorage.getItem('lamom_session_id')) : ''
+    if (!why || !stopWatch) return
+    endWatch()
+    localStorage.removeItem('lamom_session_id')
+    await signOut(auth).catch(() => {})
+    setUser(null)
+    showToast(why, 'error', 8000)
+    navigate('/login')
+  }, () => {})
+}
+
 export async function register(email, password) {
   try {
     setState('loading', true)
@@ -89,6 +107,7 @@ export async function register(email, password) {
 
 export async function login(email, password) {
   markPostLogin()
+  localStorage.removeItem('lamom_session_id') // รหัสเครื่องของรอบก่อนต้องไม่ทำให้รอบใหม่ถูกสั่งออก
   try {
     setState('loading', true)
     const cred = await signInWithEmailAndPassword(auth, email, password)
@@ -108,6 +127,10 @@ export async function login(email, password) {
 
 export async function logout() {
   await logAudit('logout', 'ออกจากระบบ')
+  endWatch()
+  const sid = localStorage.getItem('lamom_session_id'), me = getState('user')?.uid
+  if (sid && me) await updateDoc(doc(db, 'security_sessions', sid), { uid: me, endedAt: new Date().toISOString() }).catch(() => {})
+  localStorage.removeItem('lamom_session_id')
   await signOut(auth)
   setUser(null)
   setCompany(null)
@@ -130,6 +153,7 @@ export function initAuth(onReady) {
     if (firebaseUser) {
       await loadUserProfile(firebaseUser)
     } else {
+      endWatch()
       setUser(null)
     }
     if (!initialized) {
@@ -148,24 +172,16 @@ async function loadUserProfile(firebaseUser) {
       const stored = snap.data()
       const profile = { ...stored, uid: firebaseUser.uid, email: firebaseUser.email || stored.email || '' }
       await syncProfileIdentity(firebaseUser, stored, profile)
-      if (profile.active === false) {
+      const why = accountStop(profile, localStorage.getItem('lamom_session_id'))
+      if (why) {
+        localStorage.removeItem('lamom_session_id')
         await signOut(auth)
         setUser(null)
-        showToast('บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ', 'error', 8000)
+        showToast(why, 'error', 8000)
         navigate('/login')
         return
       }
-      // สิทธิ์แบบจำกัดเวลา — เช็คตอน login เท่านั้น (เหมือน active===false ด้านบน) ไม่ได้เช็คระหว่างใช้งาน
-      // อยู่กลางหน้า ถ้าหมดอายุตอนกำลังใช้งาน จะบล็อกจริงตอน login ครั้งถัดไป (Firestore rules บังคับจริงเสมอ
-      // ไม่ว่า client จะเช็คตรงนี้ทันเวลาหรือไม่)
-      const expiresAt = profile.accessExpiresAt?.toDate ? profile.accessExpiresAt.toDate() : (profile.accessExpiresAt ? new Date(profile.accessExpiresAt) : null)
-      if (expiresAt && expiresAt.getTime() < Date.now()) {
-        await signOut(auth)
-        setUser(null)
-        showToast('สิทธิ์การใช้งานของคุณหมดอายุแล้ว กรุณาติดต่อผู้ดูแลระบบเพื่อขอต่ออายุ', 'error', 8000)
-        navigate('/login')
-        return
-      }
+      watchAccount(firebaseUser.uid)
       setUser(profile)
       setState('role', profile.role || 'staff')
       setState('permissions', profile.permissions || [])

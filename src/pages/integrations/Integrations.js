@@ -1,60 +1,53 @@
-// ภาพรวมการเชื่อมต่อระบบภายนอกจากข้อมูลจริง + ทางลัดไปหน้าที่ใช้งานจริง
-import { listDocs } from '../../core/db.js'
+/**
+ * เชื่อมต่อระบบอื่น · Route: /integrations
+ * (v1.0.3312) เดิมนับจากรายการที่กดบันทึกคีย์ไว้เฉย ๆ (ไม่มีส่วนไหนนำคีย์ไปใช้) — ตอนนี้ถามสถานะจริงจากระบบเบื้องหลัง
+ */
 import { navigate } from '../../core/router.js'
-import { kpi } from '../../utils/kpiCard.js'
+import { readDoc } from '../../core/db.js'
+import { isProgramOwner } from '../../core/hierarchy.js'
+import { socialStatus } from '../../utils/socialApi.js'
+import { readinessItems } from '../settings/readiness.js'
 
 const LINKS = [
-  { icon: '⚙️', title: 'ตั้งค่าการเชื่อมต่อ', path: '/integrations/settings', desc: 'เชื่อมต่อ/ตัดการเชื่อม Payment, Messaging, CRM, Accounting, AI, Logistics' },
-  { icon: '🔵', title: 'เว็บดีลเลอร์ DEEPAL', path: '/crm/deepal-portal', desc: 'ซิงก์ใบจองกับ dealer.infinite-automobile.com · คัดลอกข้อมูลไปคีย์ใบจองในเว็บ' },
+  { ids: ['line'], icon: '💬', title: 'LINE OA', path: '/marketing/channels', desc: 'แชตลูกค้า แจ้งเตือนทีม และรายงานประจำวัน' },
+  { ids: ['meta'], icon: '📘', title: 'Facebook / Instagram', path: '/marketing/channels', desc: 'แชต โพสต์ ลีด และผลโฆษณา' },
+  { ids: ['leadhook'], icon: '🧲', title: 'ลีดจาก TikTok / อีเมล', path: '/marketing/channels', desc: 'ลีดเข้าหน้าลูกค้าเอง ไม่ต้องคีย์ซ้ำ' },
+  { ids: ['ai'], icon: '🤖', title: 'AI (Gemini)', path: '/marketing/channels', desc: 'LAMI ตอบคำถาม อ่านเอกสาร และช่วยเขียนข้อความ' },
+  { ids: ['sheet'], icon: '📗', title: 'Google Sheet ใบจอง', path: '/crm/bookings', desc: 'ดึงใบจองจาก Sheet มาตรงกับแอป' },
+  { ids: ['report_morning', 'report_evening'], icon: '📨', title: 'รายงานส่ง LINE', path: '/settings/daily-report', desc: 'สรุปเช้าและเย็นส่งให้ทีมเอง' },
+  { ids: [], icon: '🔵', title: 'เว็บดีลเลอร์ DEEPAL', path: '/crm/deepal-portal', desc: 'คัดลอกข้อมูลใบจองไปคีย์ในเว็บดีลเลอร์ได้เร็วขึ้น' },
 ]
+const CHIP = { ok: ['success', '✅ ใช้ได้'], todo: ['warning', '⚠️ ต้องตั้งค่า'], unknown: ['secondary', 'ตรวจไม่ได้ตอนนี้'] }
 
 export default async function IntegrationsPage(container) {
-  let integrations = []
-  try {
-    integrations = await listDocs('system_integrations', [], 'name', 'asc', 200)
-  } catch (e) {}
-
-  const connected = integrations.filter(i => i.status === 'connected').length
-  const errors = integrations.filter(i => i.status === 'error').length
-  const disconnected = integrations.filter(i => i.status === 'disconnected').length
-
-  function renderPage() {
+  const gen = container.__routerGen
+  const owner = isProgramOwner()
+  let items = null
+  const draw = () => {
+    const stateOf = l => { const s = (items || []).filter(i => l.ids.includes(i.id)).map(i => i.state); return s.includes('todo') ? 'todo' : s.includes('unknown') ? 'unknown' : s.length ? 'ok' : '' }
     container.innerHTML = `
       <div class="page-content animate-slide fx-page">
-        <section class="fx-hero fx-compact">
-        <div class="page-header">
-          <div>
-            <div class="page-title">🔗 Integrations & Hooks</div>
-            <div class="page-subtitle">ภาพรวมการเชื่อมต่อระบบภายนอกจากข้อมูลจริง — เลือกไปยังหน้าที่ต้องการด้านล่าง</div>
-          </div>
+        <section class="fx-hero fx-compact"><div class="page-header"><div>
+          <div class="page-title">🔗 เชื่อมต่อระบบอื่น</div>
+          <div class="page-subtitle">${owner ? 'สถานะจริงของแต่ละช่องทาง แตะเพื่อไปตั้งค่า' : 'แตะเพื่อเปิดหน้าใช้งาน'}</div>
+        </div>${owner ? '<div class="page-actions"><button class="btn btn-secondary btn-sm hub-go" data-path="/settings/health">🩺 สถานะทั้งหมด</button></div>' : ''}</div></section>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px">
+          ${LINKS.map(l => { const c = CHIP[stateOf(l)]; return `<button type="button" class="card hub-go" data-path="${l.path}" style="padding:16px;cursor:pointer;text-align:left;font:inherit;color:inherit">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:1.5rem">${l.icon}</span>${c ? `<span class="badge badge-${c[0]}">${c[1]}</span>` : owner && l.ids.length && !items ? '<span class="badge badge-secondary">กำลังตรวจ…</span>' : ''}</div>
+            <div style="font-weight:700;margin-bottom:4px">${l.title}</div>
+            <div style="font-size:.8rem;color:var(--text-muted)">${l.desc}</div></button>` }).join('')}
         </div>
-        </section>
-
-        <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:20px">
-          ${kpi('🔗 ทั้งหมด', integrations.length, 'primary')}
-          ${kpi('✅ เชื่อมต่อแล้ว', connected, 'success')}
-          ${kpi('⭕ ยังไม่เชื่อม', disconnected, 'secondary')}
-          ${kpi('⚠️ มีปัญหา', errors, errors > 0 ? 'danger' : 'secondary')}
-        </div>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px">
-          ${LINKS.map(l => `
-            <div class="card hub-link-card" data-path="${l.path}" style="padding:18px;cursor:pointer;transition:transform .15s">
-              <div style="font-size:1.8rem;margin-bottom:8px">${l.icon}</div>
-              <div style="font-weight:700;margin-bottom:4px">${l.title}</div>
-              <div style="font-size:0.78rem;color:var(--text-muted)">${l.desc}</div>
-            </div>
-          `).join('')}
-        </div>
-      </div>
-    `
-    container.querySelectorAll('.hub-link-card').forEach(card => {
-      card.addEventListener('click', () => navigate(card.dataset.path))
-      card.addEventListener('mouseenter', () => { card.style.transform = 'translateY(-2px)' })
-      card.addEventListener('mouseleave', () => { card.style.transform = '' })
-    })
+      </div>`
+    container.querySelectorAll('.hub-go').forEach(b => b.addEventListener('click', () => navigate(b.dataset.path)))
   }
-
-  renderPage()
+  draw()
+  if (!owner) return
+  const [status, reports, sheet] = await Promise.all([
+    socialStatus().catch(() => null),
+    readDoc('system_integrations', 'report_status').catch(() => null),
+    import('../../utils/dailyReport.js').then(m => m.getSheetStatus()).then(r => r?.modifiedTime ? { ok: true } : null).catch(e => e?.code === 'not_shared' ? { code: 'not_shared', shareWith: e.shareWith || '' } : null),
+  ])
+  if (container.__routerGen !== gen) return
+  items = readinessItems({ status, reports, sheet })
+  draw()
 }
-

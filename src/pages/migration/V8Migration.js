@@ -1,4 +1,5 @@
-import { createDoc, seedDemoData } from '../../core/db.js'
+import { createDoc, listLive } from '../../core/db.js'
+import { renameFields } from '../../utils/fieldMap.js'
 import { showToast } from '../../core/store.js'
 import { confirmDialog } from '../../utils/modal.js'
 import { dmy as fmtDMY, hm as fmtHM } from '../../utils/format.js'
@@ -40,7 +41,6 @@ const STEPS = [
 
 export default async function V8MigrationPage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
 
   let currentStep = 0
   let parsedCollections = {} // { [collectionId]: { meta, records: [...] } } — จากไฟล์ที่อัปโหลดจริงเท่านั้น
@@ -349,6 +349,9 @@ export default async function V8MigrationPage(container) {
   async function startMigration() {
     const selected = Object.keys(parsedCollections).filter(id => selectedCols.has(id))
     addLog('เริ่มนำเข้าข้อมูล...', 'var(--primary)')
+    // ชื่อช่องที่จับคู่ไว้ที่ /migration/mapping (เดิมบันทึกไว้แต่ตอนนำเข้าไม่เคยใช้)
+    let maps
+    try { maps = new Map((await listLive('v8_field_mappings', [], 'updatedAt', 'desc', 100)).map(d => [d.id, d.pairs || []])) } catch { addLog('❌ อ่านการจับคู่ช่องไม่ได้ ยังไม่ได้นำเข้าอะไร ลองใหม่อีกครั้ง', 'var(--danger)'); return }
 
     for (const id of selected) {
       if (container.__routerGen !== myGen) return
@@ -361,7 +364,7 @@ export default async function V8MigrationPage(container) {
       for (let i = 0; i < records.length; i++) {
         if (container.__routerGen !== myGen) return
         try {
-          await createDoc(id, records[i])
+          await createDoc(id, renameFields(records[i], maps.get(id)))
           ok++
         } catch (e) {
           failed++

@@ -13,5 +13,26 @@ export function notifFilters(user = getState('user'), role = getState('role')) {
 // (utils/teamNotify.js) ให้แสดงเฉพาะฉบับรวม (ไม่มี userId) + ของตัวเอง ไม่งั้นกระดิ่งเจ้าของเห็นเรื่องเดียวซ้ำหลายฉบับ
 export function mineOrGeneral(rows = [], user = getState('user')) {
   const uid = user?.uid
-  return rows.filter(n => !n.userId || n.userId === uid)
+  return dropMuted(rows.filter(n => !n.userId || n.userId === uid), mutedKeys(user))
+}
+
+// (v1.0.3312) ปิดเรื่องที่ไม่อยากเห็นบนกระดิ่งได้จริง รายคน (เดิมหน้าตั้งค่ามีสวิตช์ 52 ตัวที่ไม่มีผลอะไรเลย)
+// เรื่องที่ต้องรู้เสมอ เช่น ขออนุมัติ ประสานงาน งานที่มอบให้ ประกาศ คำเตือน ปิดไม่ได้
+export const MUTE_GROUPS = {
+  lead: ['🧲 ลูกค้าใหม่', ['lead']], booking: ['📝 จองรถและยอดขาย', ['booking', 'sale']], finance: ['💳 การเงินและไฟแนนซ์', ['finance', 'expense']], service: ['🔧 งานซ่อมและบริการ', ['service']],
+  insurance: ['🛡 ประกัน', ['insurance']], stock: ['📦 สต็อกรถ', ['stock']], hr: ['👤 ลาและงานบุคคล', ['hr']], marketing: ['🎪 แคมเปญและโปรโมชั่น', ['marketing']], reminder: ['⏰ เตือนความจำ', ['reminder']],
+}
+let muted = { uid: '', keys: [] }
+export const mutedKeys = (user = getState('user')) => muted.uid && muted.uid === user?.uid ? muted.keys : []
+export const setMuted = (uid, keys = []) => { muted = { uid: uid || '', keys: keys.filter(k => MUTE_GROUPS[k]) } }
+/** ขออนุมัติที่รอเราตอบ (apprRef) ขึ้นเสมอ แม้ปิดหมวดนั้นไว้ */
+export function dropMuted(rows, keys) {
+  if (!keys.length) return rows
+  const off = new Set(keys.flatMap(k => MUTE_GROUPS[k]?.[1] || []))
+  return rows.filter(n => !off.has(n.type) || n.apprRef)
+}
+/** โหลดค่าของคนนี้ครั้งเดียว · โหลดไม่ได้ = เห็นทุกเรื่อง */
+export async function loadMuted(user = getState('user')) {
+  if (!user?.uid || muted.uid === user.uid) return
+  try { const { listDocs } = await import('../core/db.js'), rows = await listDocs('user_settings', [['uid', '==', user.uid]], 'updatedAt', 'desc', 1); setMuted(user.uid, rows[0]?.mutedNotifs || []) } catch { /* เห็นทุกเรื่อง */ }
 }

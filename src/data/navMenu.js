@@ -396,7 +396,6 @@ export const NAV = [
       { icon: 'ℹ️', label: 'เกี่ยวกับระบบ', labelEn: 'About', path: '/settings/about' },
       { icon: '📖', label: 'คู่มือการใช้งาน', labelEn: 'User Manual', labelZh: '使用手册', path: '/help' },
       { icon: '🔗', label: 'เชื่อมต่อระบบอื่น', labelEn: 'Integrations', path: '/integrations' },
-      { icon: '⚙️', label: 'ตั้งค่าการเชื่อมต่อ', labelEn: 'Integration Config', path: '/integrations/settings', programOwnerOnly: true },
       { icon: '📺', label: 'จอโชว์รูม (ป้ายหมุน)', labelEn: 'Digital Signage', path: '/settings/digital-signage' },
       { icon: '📡', label: 'จอยอดขายทีม (TV)', labelEn: 'TV Mode (Showroom Display)', labelZh: '电视模式（展厅显示）', path: '/tv' },
       { icon: '🔄', label: 'ย้ายข้อมูล (V8)', labelEn: 'V8 Migration', path: '/migration' },

@@ -22,3 +22,10 @@ describe('mineOrGeneral', () => {
     expect(mineOrGeneral(rows, { uid: 'me' }).map(r => r.id)).toEqual([1, 2, 4])
   })
 })
+
+import { dropMuted, setMuted } from './notifScope.js'
+describe('ปิดเรื่องที่ไม่อยากเห็น (v1.0.3312)', () => {
+  const rows = [{ id: 1, type: 'lead' }, { id: 2, type: 'finance' }, { id: 3, type: 'finance', apprRef: 'x/1' }, { id: 4, type: 'handoff' }]
+  it('คำขออนุมัติยังขึ้นเสมอ', () => expect(dropMuted(rows, ['finance']).map(r => r.id)).toEqual([1, 3, 4]))
+  it('มีผลเฉพาะเจ้าของบัญชี', () => { setMuted('me', ['lead', 'xx']); expect(mineOrGeneral(rows, { uid: 'me' }).map(r => r.id)).toEqual([2, 3, 4]); expect(mineOrGeneral(rows, { uid: 'you' })).toHaveLength(4); setMuted('') })
+})
