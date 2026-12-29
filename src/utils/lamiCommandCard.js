@@ -1864,6 +1864,7 @@ export async function loadShopAsk(q, raw = q) {
     if (m.kind === 'washq') return { text: ma.washText(await listLive('wash_queue', [], 'startTime', 'desc', 500), (await import('./washPrices.js')).WASH_SERVICES, todayBangkok()), next: [], go: go('/service/wash', '🚿 เปิดคิวล้างรถ') }
     if (m.kind === 'paytype') return { text: ma.payTypeText(await listLive('bookings', f, 'createdAt', 'desc', 5000), todayBangkok().slice(0, 4)), next: ['ไฟแนนซ์เจ้าไหนอนุมัติเยอะสุด'], go: go('/crm/bookings', '📝 เปิดใบจอง') }
     if (m.kind === 'partner') return { text: ma.partnerText(await listLive('partner_commissions', f, 'date', 'desc', 1000)), next: [], go: go('/b2b/partner-commission', '🤝 เปิดค่าแนะนำพาร์ทเนอร์') }
+    if (m.kind === 'position') return { text: (await import('./shopPosition.js')).positionText(await (await import('./positionLoad.js')).loadPosition()), next: ['ใครค้างเงินร้านบ้าง', 'เงินที่ต้องจ่ายข้างหน้า'], go: go('/finance/pl?view=position', '🏦 เปิดฐานะร้านวันนี้') }
     if (m.kind === 'owed') {
       const [o, dl, { debtSummary }] = await Promise.all([import('./owedLoad.js').then(x => x.loadOwed()), import('./debtLoad.js').then(x => x.loadDebts()), import('./debtRows.js')]), s = debtSummary(dl, todayBangkok())
       return { text: ma.owedText(o, { n: s.n, sum: s.total }), next: ['เงินที่ต้องจ่ายข้างหน้า'], go: go('/finance/debt', '💳 เปิดหน้าลูกหนี้') }

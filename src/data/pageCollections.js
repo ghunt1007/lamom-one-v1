@@ -340,16 +340,26 @@ export const PAGE_COLLECTIONS = {
   "notes"
  ],
  "/finance/pl": [
+  "assets",
+  "bookings",
   "cash_flow",
   "consignments",
   "energy_readings",
   "expense_approvals",
   "expense_claims",
+  "finance_settings",
+  "floor_plan",
   "job_cards",
+  "monthly_close_items",
   "partner_commissions",
+  "parts",
   "payroll_records",
   "petty_cash",
-  "used_cars"
+  "service_rights",
+  "staff_loans",
+  "trade_ins",
+  "used_cars",
+  "vehicles"
  ],
  "/finance/payroll": [
   "bonus_pool_staff",
