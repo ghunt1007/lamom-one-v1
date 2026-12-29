@@ -33,3 +33,14 @@ describe('officeAsk (v1.0.2904)', () => {
     for (const k of Object.keys(OFFICE_TOPICS)) if (OFFICE_TOPICS[k].gate) expect(officeDeny(k)).toMatch(/ผู้จัดการ$/)
   })
 })
+
+describe('ถามเรื่องเช็ค', () => {
+  it('รู้จักคำถาม และไม่แย่งเรื่องเช็กระยะ', () => {
+    for (const q of ['เช็คที่ยังไม่เข้าบัญชีมีใบไหน', 'มีเช็คค้างไหม', 'เช็คล่วงหน้าที่ออกให้ผู้ขาย']) expect(officeAsk(q), q).toBe('cheques')
+    for (const q of ['เช็คระยะพรุ่งนี้กี่คัน', 'เช็คสต็อก S07 กี่คัน', 'เช็คยอดจองกี่ใบ', 'เช็คว่าใครยังไม่เข้างาน']) expect(officeAsk(q), q).not.toBe('cheques')
+  })
+  it('รวมที่รับและที่ออก', () => {
+    const t = officeAnswer('cheques', { cashier_payments: [{ method: 'cheque', customer: 'เอ', amount: 5000, cheque: { no: '1', date: '2026-01-01' } }], purchase_orders: [{ supplier: 'บี', billAmount: 900, paidCut: 100, paidCheque: { no: '2' }, paidDate: '2099-01-01' }] }, { today: '2026-12-29', q: '' })
+    expect(t).toContain('5,000 บาท เลขที่ 1'); expect(t).toContain('บี 800 บาท')
+  })
+})

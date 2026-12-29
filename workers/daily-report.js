@@ -1810,7 +1810,7 @@ async function handleLineWebhook(request, env, cors) {
         try {
           const [ap, jobs] = await Promise.all([
             cmd.parts ? Promise.resolve([]) : runQuery(env, accessToken, 'service_appointments', null, null, 3000, ['date', 'time', 'status', 'custName', 'model', 'plate', 'type', 'tech', 'deleted']),
-            runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'custName', 'plate', 'model', 'createdAt', 'techName', 'deleted']),
+            runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'custName', 'plate', 'model', 'createdAt', 'techName', 'waitSince', 'waitParts', 'deleted']),
           ])
           reply = clipLine(serviceAnswer(ap, jobs, { today: todayBangkok(), day: cmd.day, parts: !!cmd.parts }).text)
         } catch { reply = '⚠️ ดึงนัดเข้าศูนย์ไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
@@ -4198,7 +4198,7 @@ async function buildMorningData(env, accessToken) {
   // (v1.0.3334) บิลผู้ขายที่เลยกำหนดหรือครบใน 3 วัน
   let billLine = ''
   try {
-    const cols = ['supplier', 'status', 'billNo', 'billAmount', 'billDate', 'dueDate', 'paidDate', 'requestDate', 'cat', 'deleted', 'credits', 'paidCredits']
+    const cols = ['supplier', 'status', 'billNo', 'billAmount', 'billDate', 'dueDate', 'paidDate', 'requestDate', 'cat', 'deleted', 'credits', 'paidCredits', 'paidCheque', 'paidCut']
     const [po, parts] = await Promise.all([runQuery(env, accessToken, 'purchase_orders', null, null, 2000, cols), runQuery(env, accessToken, 'parts_orders', null, null, 2000, [...cols, 'createdDate', 'total', 'poNo']).catch(() => [])])
     billLine = billsMorningLine([...po, ...partsBills(parts)], today)
   } catch {}

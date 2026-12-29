@@ -1,6 +1,7 @@
 // (v1.0.2904) 🗂 ถามงานออฟฟิศที่มาจากเอกสาร (โยนให้ AI อ่านแล้วเก็บเข้าหน้า) — LAMI + LINE ใช้ร่วมกัน
 // บิลรอจ่าย · สัญญา/ใบอนุญาตใกล้หมด · ดีลองค์กร · รีวิวรอตอบ · ประชุมล่าสุด · Recall · ผลโฆษณา · ผู้สมัครงาน
 // ฟังก์ชันล้วน ทดสอบได้ · gate = เรื่องที่เฉพาะผู้จัดการ/ฝ่ายนั้นดูได้
+import { chequesWaiting } from './chequeIn.js'
 import { contractDecide } from './contractDates.js'
 import { payables, dueText, hasBill, partsBills } from './payables.js'
 import { formatDate, ymdBangkok } from './format.js'
@@ -14,6 +15,16 @@ const inDays = n => n < 0 ? `เลยมา ${-n} วัน` : n === 0 ? 'ว�
 const more = (list, n) => list.length > n ? [`…และอีก ${list.length - n} รายการ`] : []
 
 export const OFFICE_TOPICS = {
+  // (v1.0.3407) เช็คที่รับไว้รอเข้าบัญชี และเช็คที่ออกให้ผู้ขายแล้วเงินยังไม่ออก
+  cheques: {
+    re: /เช็[คก].*(?:เข้าบัญชี|ยังไม่เข้า|รอเข้า|ล่วงหน้า|ออกให้|จะออก|ใบไหน|กี่ใบ|รับไว้|รับมา)|(?:มี|ดู)เช็[คก](?:ไหม|ค้าง|รอ)/, not: /ระยะ|สต็?[อ๊]*ก|เช็[คก](?:ยอด|ว่า|ดู|ให้)/, cols: ['cashier_payments', 'purchase_orders', 'parts_orders'], gate: 'finance', page: '/finance/cashier', label: '💵 เปิดจุดรับเงิน',
+    answer({ cashier_payments, purchase_orders, parts_orders = [] }, { today }) {
+      const got = chequesWaiting(cashier_payments, today), out = [...alive(purchase_orders), ...partsBills(parts_orders)].filter(p => p.paidCheque && p.paidDate > today).map(p => ({ ...p, net: (Number(p.billAmount) || 0) - (Number(p.paidCut) || 0) })).sort((a, b) => a.paidDate.localeCompare(b.paidDate))
+      if (!got.length && !out.length) return '🧾 ไม่มีเช็คที่รอเข้าหรือรอออก'
+      return [...(got.length ? [`🧾 เช็คที่รับไว้รอเข้าบัญชี ${got.length} ใบ รวม ${thb(got.reduce((a, c) => a + (Number(c.p.amount) || 0), 0))}`, ...got.slice(0, 8).map(c => `• ${c.p.customer || '-'} ${thb(c.p.amount)} เลขที่ ${c.p.cheque.no} ${c.ready ? `นำเข้าได้ตั้งแต่ ${formatDate(c.date)}${c.late ? ' ควรถามธนาคาร' : ''}` : `ลงวันที่ ${formatDate(c.date)}`}`), ...more(got, 8)] : []),
+        ...(out.length ? [`💸 เช็คที่ออกไปแล้ว เงินยังไม่ออก ${out.length} ใบ รวม ${thb(out.reduce((a, p) => a + p.net, 0))}`, ...out.slice(0, 8).map(p => `• ${p.supplier || '-'} ${thb(p.net)} เงินจะออก ${formatDate(p.paidDate)}`), ...more(out, 8)] : [])].join('\n')
+    },
+  },
   bills: {
     re: /(?:บิล|ใบแจ้งหนี้|ใบวางบิล|เจ้าหนี้|ซัพพลายเออร์).*(?:จ่าย|ค้าง|ครบกำหนด|อะไรบ้าง|กี่ใบ|เท่าไ)|(?:ต้อง|รอ|ค้าง)จ่าย(?:บิล|ค่าอะไร|ใคร|เจ้าไหน)|(?:po|พีโอ|ใบสั่งซื้อ)\s*(?:ที่)?(?:รอ|ค้าง)/i,
     not: /ลูกค้า|ลูกหนี้|ค่าคอม|ไฟแนนซ์|รอเก็บ|ใบแจ้งหนี้.*(?:ยังไม่|ค้าง|เกินกำหนด|เลยกำหนด)/, cols: ['purchase_orders', 'parts_orders'], gate: 'finance', page: '/finance/po', label: '🧮 เปิดหน้าใบสั่งซื้อ',

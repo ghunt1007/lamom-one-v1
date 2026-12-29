@@ -45,3 +45,10 @@ describe('เช็คที่ออกให้ผู้ขาย', () => {
     expect(paidText(o, '2026-12-29')).toBe('เช็ค 55 เงินจะออก 2027-01-15'); expect(paidText(o, '2027-01-15')).toContain('ลงวันที่'); expect(paidText({ paidDate: '2026-12-01' }, '2026-12-29')).toBe('จ่ายแล้ว 2026-12-01')
   })
 })
+
+it('ข้อความเช้า: เช็คที่ออกไว้ เงินจะออกใน 3 วัน', () => {
+  const po = d => [{ supplier: 'บี', status: 'paid', billNo: '1', billAmount: 900, paidCut: 100, paidCheque: { no: '2' }, paidDate: d }]
+  expect(billsMorningLine(po('2026-12-31'), '2026-12-29')).toContain('1 ใบ 800 บาท')
+  expect(billsMorningLine(po('2027-01-15'), '2026-12-29')).toBe('')
+  expect(billsMorningLine(po('2026-12-20'), '2026-12-29')).toBe('')
+})
