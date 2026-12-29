@@ -31,6 +31,13 @@ describe('บัญชีเงินเข้าออก', () => {
   it('จับรายการที่กรอกเองซ้ำกับที่ระบบดึงมา', () => {
     expect(likelyDoubles(rows).map(r => r.id)).toEqual(['m2'])
   })
+  it('(v1.0.3387) เงินกู้พนักงานและมัดจำเข้าบัญชีเงิน แต่ไม่แตะกำไร', () => {
+    const X = { payroll: [{ id: 'p', status: 'paid', month: '2027-01', paidAt: '2027-01-31', base: 20000, loan: 5000, staffName: 'เอ' }], loans: [{ id: 'l', staff: 'เอ', amount: 5000, paidOutAt: '2026-12-30' }, { id: 'w', amount: 9, status: 'approved' }], deposits: [{ id: 'd', date: '2026-12-01', amount: 3000, status: 'refunded', refundDate: '2026-12-09' }] }
+    const net = moneyRows(X, '2027-02-01').reduce((a, r) => a + (r.type === 'income' ? r.amount : -r.amount), 0)
+    expect(net).toBe(-20000)
+    expect(moneyRows(X, '2027-02-01').find(r => r.cat === 'staff_loan')).toMatchObject({ date: '2026-12-30', amount: 5000 })
+    expect(profitOf(X, '2026-12').opex).toBe(0)
+  })
   it('แยกเงินค่ารถออกจากเงินอื่น', () => {
     expect(isCarMoney({ desc: 'เงินจอง S07' })).toBe(true)
     expect(isCarMoney({ desc: 'ค่าเช่า รถยนต์ 3 คัน' })).toBe(false)

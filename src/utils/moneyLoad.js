@@ -9,6 +9,7 @@ const SETS = {
   payments: ['จุดรับเงิน', f => listLive('cashier_payments', f, 'time', 'desc', 5000)],
   drops: ['นำเงินสดฝาก', f => listLive('cash_deposits', f, 'savedAt', 'desc', 1000)],
   deposits: ['มัดจำ', f => listLive('deposits', f, 'date', 'desc', 1000)],
+  loans: ['เงินกู้พนักงาน', f => listLive('staff_loans', f, 'date', 'desc', 1000)],
   jobs: ['งานซ่อม', f => listLive('job_cards', f, 'createdAt', 'desc', 3000)],
   shop: ['ขายของแต่ง', f => listLive('accessory_sales', f, 'createdAt', 'desc', 3000)],
   claims: ['ใบเบิก', f => listLive('expense_claims', f, 'date', 'desc', 2000)],

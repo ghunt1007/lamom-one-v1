@@ -16,7 +16,8 @@ import { kpi } from '../../utils/kpiCard.js'
 import { notifyTeam } from '../../utils/teamNotify.js'
 import { requestNotice } from '../../utils/leaveNotice.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
-import { loanInstallment } from '../../utils/payrollAuto.js'
+import { openRecord } from '../../utils/recordForm.js'
+import { loanInstallment, loanWaits } from '../../utils/payrollAuto.js'
 
 // (v1.0.537) เดิม dropdown "พนักงาน" ตอนยื่นขอกู้/เบิกล่วงหน้า hardcode รายชื่อ+เงินเดือนปลอม 4 คนเสมอ
 // (ไม่ตรงกับพนักงานจริงคนไหนเลย) ทำให้วงเงินกู้สูงสุดที่คำนวณ (% ของเงินเดือน) อิงจากเงินเดือนปลอมเสมอ — เป็น
@@ -76,7 +77,7 @@ export default async function StaffLoanPage(container) {
       return
     }
     const pending = loans.filter(l => l.status === 'pending')
-    const activeLoans = loans.filter(l => l.status === 'approved')
+    const waiting = loans.filter(loanWaits), activeLoans = loans.filter(l => l.status === 'approved' && !loanWaits(l))
     const outstanding = activeLoans.reduce((a, l) => a + l.amount * (1 - l.paidInstallments / l.installments), 0)
 
     container.innerHTML = `
@@ -93,14 +94,15 @@ export default async function StaffLoanPage(container) {
         </div>
         </section>
 
-        <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
+        <div class="kpi-grid" style="margin-bottom:16px">
           ${kpi('⏳ รออนุมัติ', pending.length, pending.length > 0 ? 'warning' : 'success')}
-          ${kpi('💸 ยอดค้างชำระรวม', formatCurrency(Math.round(outstanding)), 'primary')}
-          ${kpi('📋 สัญญา active', activeLoans.length, 'secondary')}
+          ${kpi('💸 รอโอนเงิน', waiting.length ? formatCurrency(waiting.reduce((a, l) => a + (Number(l.amount) || 0), 0)) : '0', waiting.length ? 'warning' : 'success')}
+          ${kpi('🧾 ยอดค้างชำระรวม', formatCurrency(Math.round(outstanding)), 'primary')}
+          ${kpi('📋 กำลังผ่อน', activeLoans.length, 'secondary')}
         </div>
 
         <!-- Loan types -->
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px;margin-bottom:14px">
           ${Object.values(LOAN_TYPES).map(t => `
             <div class="card" style="padding:12px">
               <div style="font-weight:700;font-size:0.82rem;margin-bottom:4px">${t.icon} ${t.label}</div>
@@ -112,21 +114,22 @@ export default async function StaffLoanPage(container) {
         <div style="display:flex;flex-direction:column;gap:10px">
           ${loans.map(l => {
             const lt = LOAN_TYPES[l.type]
-            const ls = LOAN_STATUS[l.status]
+            const wait = loanWaits(l), ls = wait ? { label: 'อนุมัติแล้ว รอโอนเงิน', color: 'warning', icon: '💸' } : LOAN_STATUS[l.status]
             const remaining = l.amount * (1 - l.paidInstallments / l.installments)
             const perInstallment = Math.round(l.amount / l.installments)
             return `<div class="card" style="padding:13px 14px;--tone:var(--${ls?.color ?? 'secondary'})">
               <div style="display:flex;justify-content:space-between;align-items:start;margin-bottom:6px">
                 <div>
                   <div style="font-weight:700;font-size:0.86rem">${escHtml(l.staff)} <span style="font-size:0.7rem;color:var(--text-muted)">(เงินเดือน ${formatCurrency(l.salary)})</span></div>
-                  <div style="font-size:0.72rem;color:var(--text-muted)">${lt?.icon ?? ''} ${lt?.label ?? '-'} · ${formatDate(l.date)} · 📌 ${escHtml(l.reason)}</div>${deciderLine(l)}
+                  <div style="font-size:0.72rem;color:var(--text-muted)">${lt?.icon ?? ''} ${lt?.label ?? '-'} · ${formatDate(l.date)} · 📌 ${escHtml(l.reason)}</div>${l.paidOutAt ? `<div style="font-size:0.72rem;color:var(--text-muted)">💸 จ่ายเงินแล้ว ${formatDate(l.paidOutAt)}${l.paidOutBy === 'cash' ? ' เงินสด' : ''}</div>` : ''}${deciderLine(l)}
                 </div>
-                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px">
                   <span class="badge badge-${ls?.color ?? 'secondary'}" style="font-size:0.62rem">${ls?.icon ?? ''} ${ls?.label ?? '-'}</span>
                   <div style="font-size:0.88rem;font-weight:700">${formatCurrency(l.amount)}</div>
                 </div>
               </div>
-              ${l.status === 'approved' ? `
+              ${wait ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">ยังไม่หักเงินเดือนจนกว่าจะบันทึกว่าโอนแล้ว</div><button class="btn btn-sm btn-primary out-btn" data-id="${l.id}">💸 โอนเงินแล้ว</button>` : ''}
+              ${l.status === 'approved' && !wait ? `
                 <div style="margin-bottom:8px">
                   <div style="display:flex;justify-content:space-between;font-size:0.7rem;margin-bottom:3px">
                     <span style="color:var(--text-muted)">ผ่อนแล้ว ${l.paidInstallments}/${l.installments} งวด (${formatCurrency(perInstallment)}/งวด หักจากเงินเดือน)</span>
@@ -157,8 +160,8 @@ export default async function StaffLoanPage(container) {
       if (!l || !await okToDecide(l.staff)) return
       try {
         await updateDocData('staff_loans', l.id, { status: 'approved', approvedBy: myName() })
-        notifyTeam(requestNotice({ what: `เบิกเงิน ${formatCurrency(l.amount)}`, staff: l.staff, status: 'approved', link: '', detail: 'โอนพร้อมรอบเงินเดือน', byUid: l.byUid })).catch(() => {})
-        showToast(`✅ อนุมัติ ${formatCurrency(l.amount)} — โอนพร้อมรอบเงินเดือน`, 'success'); await loadData()
+        notifyTeam(requestNotice({ what: `เบิกเงิน ${formatCurrency(l.amount)}`, staff: l.staff, status: 'approved', link: '', detail: 'รอโอนเงิน', byUid: l.byUid })).catch(() => {})
+        showToast(`✅ อนุมัติ ${formatCurrency(l.amount)} แล้ว โอนเงินเสร็จให้กด “โอนเงินแล้ว”`, 'success'); await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
     }))
     container.querySelectorAll('.reject-btn').forEach(b => b.addEventListener('click', async () => {
@@ -169,6 +172,13 @@ export default async function StaffLoanPage(container) {
         notifyTeam(requestNotice({ what: `เบิกเงิน ${formatCurrency(l.amount)}`, staff: l.staff, status: 'rejected', link: '', byUid: l.byUid })).catch(() => {})
         await loadData()
       } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
+    container.querySelectorAll('.out-btn').forEach(b => b.addEventListener('click', () => {
+      const l = loans.find(x => x.id === b.dataset.id); if (!l) return
+      openRecord({ icon: '💸', editText: 'โอนเงินให้พนักงานแล้ว', col: 'staff_loans', step: true, nameOf: r => r.staff, formValue: () => ({ paidOutAt: todayBangkok(), paidOutBy: 'transfer' }),
+        detail: () => `<div style="font-size:0.88rem;margin-bottom:12px;overflow-wrap:anywhere"><b>${escHtml(l.staff)}</b> ${formatCurrency(l.amount)}<br><span style="color:var(--text-muted)">เริ่มหักเงินเดือนรอบเดือนถัดจากวันที่โอน งวดละ ${formatCurrency(loanInstallment(l))} ${Number(l.installments) || 1} งวด</span></div>`,
+        fields: [{ key: 'paidOutAt', label: 'วันที่จ่าย', type: 'date', required: true }, { key: 'paidOutBy', label: 'จ่ายทาง', type: 'select', required: true, options: { transfer: 'โอน', cash: 'เงินสด' } }],
+        check: r => r.paidOutAt > todayBangkok() ? 'วันที่จ่ายยังไม่ถึง' : r.paidOutAt < String(l.date || '').slice(0, 10) ? 'วันที่จ่ายก่อนวันที่ขอ' : '' }, l, { reload: loadData })
     }))
     container.querySelectorAll('.pay-btn').forEach(b => b.addEventListener('click', async () => {
       const l = loans.find(x => x.id === b.dataset.id)

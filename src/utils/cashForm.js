@@ -3,8 +3,8 @@ import { todayBangkok } from './format.js'
 import { okToSpend } from './moneyGuard.js'
 
 export const CASH_INCOME = { vehicle_sale: '🚗 ขายรถ', service: '🔧 งานซ่อม', parts: '🔩 อะไหล่', insurance: '🛡 ประกัน', finance_comm: '💳 ค่าคอมไฟแนนซ์', other_income: '💰 รายรับอื่น' }
-export const CASH_EXPENSE = { cogs: '📦 ต้นทุนรถ', salary: '👤 เงินเดือน', rent: '🏢 ค่าเช่า', marketing: '📣 การตลาด', parts_purch: '🔩 ซื้ออะไหล่', utilities: '💡 ค่าน้ำค่าไฟ', other_exp: '📋 รายจ่ายอื่น' }
-export const CASH_LABEL = { ...CASH_INCOME, ...CASH_EXPENSE }
+export const CASH_EXPENSE = { cogs: '📦 ต้นทุนรถ', salary: '👤 เงินเดือน', rent: '🏢 ค่าเช่า', marketing: '📣 การตลาด', parts_purch: '🔩 ซื้ออะไหล่', utilities: '💡 ค่าน้ำค่าไฟ', staff_loan: '💸 ให้พนักงานเบิก', other_exp: '📋 รายจ่ายอื่น' }
+export const CASH_LABEL = { ...CASH_INCOME, ...CASH_EXPENSE, staff_back: '💸 หักคืนเงินกู้พนักงาน' }
 
 export const CASH_FORM = {
   icon: '💸', addText: 'เพิ่มรายการเงิน', editText: 'แก้รายการเงิน', col: 'cash_flow', scoped: true, nameOf: r => r.desc,

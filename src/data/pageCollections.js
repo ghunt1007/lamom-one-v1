@@ -141,6 +141,7 @@ export const PAGE_COLLECTIONS = {
   "petty_cash",
   "sales_programs",
   "service_appointments",
+  "staff_loans",
   "stock",
   "test_drives",
   "used_cars",
@@ -351,6 +352,7 @@ export const PAGE_COLLECTIONS = {
   "bookings",
   "cash_flow",
   "consignments",
+  "deposits",
   "energy_readings",
   "expense_approvals",
   "expense_claims",
@@ -474,6 +476,7 @@ export const PAGE_COLLECTIONS = {
   "sales_programs",
   "settings",
   "staff",
+  "staff_loans",
   "trade_ins",
   "used_cars",
   "warranty_claims"
@@ -626,6 +629,7 @@ export const PAGE_COLLECTIONS = {
   "petty_cash",
   "sales_programs",
   "staff",
+  "staff_loans",
   "used_cars",
   "warranty_claims"
  ],
@@ -1013,6 +1017,7 @@ export const PAGE_COLLECTIONS = {
   "refund_requests",
   "sales_programs",
   "staff",
+  "staff_loans",
   "staff_pii",
   "stock_audits",
   "trade_ins",
@@ -1357,6 +1362,7 @@ export const PAGE_COLLECTIONS = {
   "petty_cash",
   "purchase_orders",
   "sales_programs",
+  "staff_loans",
   "used_cars",
   "warranty_claims"
  ],

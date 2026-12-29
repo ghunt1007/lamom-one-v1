@@ -8,7 +8,7 @@ import { probationList } from './probation.js'
 import { payDueText } from './payDue.js'
 import { contractsDue, contractDueText } from './contractDue.js'
 import { warningUntil } from './warningLetter.js'
-import { loanInstallment } from './payrollAuto.js'
+import { loanInstallment, loanWaits } from './payrollAuto.js'
 import { EXIT_TYPES } from './severance.js'
 
 const z = t => String(t || '').replace(/\s+/g, '').replace(/(?:ครับ|ค่ะ|คะ|จ้า|นะ)+$/, '')
@@ -123,16 +123,18 @@ export function isLoanAsk(t = '') {
 export function loansText(loans = []) {
   const live = loans.filter(l => l && !l.deleted)
   const fmt = n => Math.round(n).toLocaleString('en-US')
-  const open = live.filter(l => l.status === 'approved').map(l => {
+  const open = live.filter(l => l.status === 'approved' && !loanWaits(l)).map(l => {
     const n = Math.max(1, Math.round(Number(l.installments)) || 1), done = Math.max(0, Math.round(Number(l.paidInstallments) || 0))
     let left = 0
     for (let i = done; i < n; i++) left += loanInstallment({ ...l, paidInstallments: i })
     return { l, n, done, left }
   }).filter(x => x.left > 0)
   const pend = live.filter(l => l.status === 'pending')
-  if (!open.length && !pend.length) return '✅ ไม่มีพนักงานค้างเงินกู้/เงินเบิกล่วงหน้า'
+  const wait = live.filter(loanWaits)
+  if (!open.length && !pend.length && !wait.length) return '✅ ไม่มีพนักงานค้างเงินกู้/เงินเบิกล่วงหน้า'
   const out = []
   if (open.length) out.push(`💸 ค้างชำระ ${open.length} รายการ รวม ฿${fmt(open.reduce((a, x) => a + x.left, 0))}`, ...open.sort((a, b) => b.left - a.left).map(x => `• ${x.l.staff || '-'} — เหลือ ฿${fmt(x.left)} (งวด ${x.done}/${x.n} · หักงวดละ ฿${fmt(loanInstallment(x.l))})`))
+  if (wait.length) out.push(`💸 อนุมัติแล้วรอโอน ${wait.length} รายการ`, ...wait.map(l => `• ${l.staff || '-'} ฿${fmt(Number(l.amount) || 0)}`))
   if (pend.length) out.push(`⏳ รออนุมัติ ${pend.length} รายการ`, ...pend.map(l => `• ${l.staff || '-'} ขอ ฿${fmt(Number(l.amount) || 0)}`))
   return out.join('\n')
 }

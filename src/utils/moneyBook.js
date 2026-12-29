@@ -26,7 +26,7 @@ export const deskCat = p => {
 const OPEX_CAT = { marketing: 'marketing', utility: 'utilities', payroll: 'salary' }
 
 /** ทุกแถวเงินเข้า-ออก · auto = ระบบดึงมา · est = ต้นทุนประมาณ */
-export function moneyRows({ sales = [], payments = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [], programs = [], warranty = [], cancelled = [] } = {}, today = todayBangkok()) {
+export function moneyRows({ sales = [], payments = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [], programs = [], warranty = [], cancelled = [], loans = [], deposits = [] } = {}, today = todayBangkok()) {
   const out = []
   // บิลที่รู้แค่เดือน ลงวันสิ้นเดือน ถ้ายังไม่ถึงให้นับวันนี้
   const add = (id, day, type, cat, desc, amount, from, x = {}) => { const date = day > today ? today : day; if (/^\d{4}-\d{2}-\d{2}$/.test(date) && n(amount) > 0) out.push({ id, date, type, cat, desc, amount: n(amount), from, auto: true, ...x }) }
@@ -47,6 +47,13 @@ export function moneyRows({ sales = [], payments = [], claims = [], petty = [], 
   const pay = {}
   for (const e of payrollOpexEntries(payroll)) { const p = pay[e.date] ||= { amt: 0, k: 0, month: e.month }; p.amt += e.amt; p.k++ }
   for (const [date, p] of Object.entries(pay)) add('CF-S-' + date, date, 'expense', 'salary', `เงินเดือนเดือน ${p.month.slice(5)}/${+p.month.slice(0, 4) + 543} (${p.k} คน รวมประกันสังคมบริษัท)`, p.amt, 'เงินเดือน')
+  // (v1.0.3387) เงินกู้พนักงาน: โอนออกวันที่กดโอนแล้ว หักคืนทุกรอบเงินเดือน (ค่าจ้างข้างบนเป็นยอดเต็ม) ไม่ใช่ค่าใช้จ่ายและไม่ใช่รายได้
+  for (const l of loans) if (!l.deleted && l.paidOutAt) add('CF-L-' + l.id, l.paidOutAt, 'expense', 'staff_loan', `ให้พนักงานเบิก ${l.staff || ''}`, l.amount, 'เงินกู้พนักงาน')
+  for (const r of payroll) if (!r.deleted && r.status === 'paid' && n(r.loan) > 0) add('CF-LB-' + r.id, ymdBangkok(r.paidAt), 'income', 'staff_back', `หักคืนเงินกู้ ${r.staffName || r.name || ''}`, r.loan, 'เงินเดือน')
+  for (const d of deposits) if (!d.deleted) {
+    add('CF-D-' + d.id, String(d.date || '').slice(0, 10), 'income', 'other_income', `มัดจำ ${d.model || ''} ${d.customer || ''}`.replace(/\s+/g, ' ').trim(), d.amount, 'มัดจำ')
+    if (d.status === 'refunded') add('CF-DR-' + d.id, String(d.refundDate || '').slice(0, 10), 'expense', 'other_exp', `คืนมัดจำ ${d.customer || ''}`, d.amount, 'มัดจำ')
+  }
   for (const m of manual) if (!m.deleted) out.push({ ...m, date: String(m.date || '').slice(0, 10), amount: n(m.amount), from: 'กรอกเอง', manual: true })
   return out.sort((a, b) => a.date.localeCompare(b.date))
 }

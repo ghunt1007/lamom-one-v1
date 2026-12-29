@@ -11,7 +11,7 @@ const n = v => Number(v) || 0
 const day = v => (/^\d{4}-\d{2}-\d{2}/.test(String(v || '')) ? String(v).slice(0, 10) : '')
 const car = b => [b.custName || b.customerName, b.model, b.bookingNo].filter(Boolean).join(' · ')
 
-export function bankBooks({ bookings = [], policies = [], programs = [], warranty = [], payroll = [], deposits = [], manual = [] } = {}, today) {
+export function bankBooks({ bookings = [], policies = [], programs = [], warranty = [], payroll = [], deposits = [], loans = [], manual = [] } = {}, today) {
   const out = [], live = l => (l || []).filter(x => x && !x.deleted)
   const add = (kind, id, amount, date, name, desc, x = {}) => { if (amount && date) out.push({ id, kind, amount: Math.round(amount * 100) / 100, date, name: name || '', no: '', desc, ...x }) }
   for (const b of live(bookings)) if (n(b.finPaidAmount) > 0) add('fin', 'fin:' + b.id, n(b.finPaidAmount), day(b.finPaidDate), b.custName, `${b.financeCo || 'ไฟแนนซ์'} ${car(b)}`, { no: b.finPaidRef || '' })
@@ -20,6 +20,7 @@ export function bankBooks({ bookings = [], policies = [], programs = [], warrant
   for (const c of commIncome(bookings, policies)) add('comm', 'comm:' + c.id, c.net, c.date, c.who, c.desc + (c.tax ? ' หลังหักภาษี' : ''))
   for (const c of brandCash(warranty, programs)) add('brand', 'brand:' + c.id, c.amt, c.date, '', c.desc)
   for (const r of live(payroll).filter(r => r.status === 'paid')) { const p = normPayroll(r); add('wage', 'wage:' + r.id, -netOf(p), day(r.paidAt), r.staffName || r.name, `เงินเดือน ${r.staffName || r.name || ''}`) }
+  for (const l of live(loans)) if (l.paidOutAt && l.paidOutBy !== 'cash') add('loan', 'loan:' + l.id, -n(l.amount), day(l.paidOutAt), l.staff, `ให้พนักงานเบิก ${l.staff || ''}`)
   for (const d of live(deposits)) {
     if (d.method === 'โอน') add('dep', 'dep:' + d.id, n(d.amount), day(d.date), d.customer, `มัดจำ ${d.model || ''} ${d.customer || ''}`)
     if (d.status === 'refunded') add('depout', 'depout:' + d.id, -n(d.amount), day(d.refundDate), d.customer, `คืนมัดจำ ${d.customer || ''}`)

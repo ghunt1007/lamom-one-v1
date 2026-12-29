@@ -143,6 +143,9 @@ export function loanInstallment(l) {
   const per = Math.round(amt / n), done = Math.max(0, Math.round(num(l?.paidInstallments)))
   return done >= n - 1 ? Math.max(0, amt - per * (n - 1)) : per
 }
+// (v1.0.3387) อนุมัติแล้วยังไม่ได้โอน = ยังไม่เป็นหนี้ ห้ามหักเงินเดือน · ใบก่อนวันนี้ไม่เคยมีปุ่มโอน ถือว่าโอนแล้วตามเดิม
+export const LOAN_PAYOUT_FROM = '2026-12-29'
+export const loanWaits = l => l?.status === 'approved' && !l.paidOutAt && !num(l.paidInstallments) && String(l.date || '').slice(0, 10) >= LOAN_PAYOUT_FROM
 export function loansForMonth({ name = '', month = '', loans = [] } = {}) {
   const key = nk(name)
   const items = []
@@ -150,7 +153,7 @@ export function loansForMonth({ name = '', month = '', loans = [] } = {}) {
     const n = Math.max(1, Math.round(num(l.installments)) || 1), done = Math.round(num(l.paidInstallments))
     const already = l.lastDeductMonth === month
     if (already) items.push({ id: l.id, amount: num(l.lastDeductAmount) || loanInstallment({ ...l, paidInstallments: done - 1 }), no: done, of: n, already: true })
-    else if (l.status === 'approved' && done < n) items.push({ id: l.id, amount: loanInstallment(l), no: done + 1, of: n, already: false })
+    else if (l.status === 'approved' && done < n && !loanWaits(l) && !(l.paidOutAt && String(l.paidOutAt).slice(0, 7) >= month)) items.push({ id: l.id, amount: loanInstallment(l), no: done + 1, of: n, already: false })
   })
   return { deduct: items.reduce((a, x) => a + x.amount, 0), items }
 }
