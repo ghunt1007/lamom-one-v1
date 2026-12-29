@@ -1391,6 +1391,7 @@ export const PAGE_COLLECTIONS = {
   "custom_orders",
   "debt_settlements",
   "debts",
+  "deposits",
   "installment_plans",
   "invoices",
   "job_cards",

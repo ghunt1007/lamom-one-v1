@@ -18,7 +18,7 @@ import { copyText } from '../../utils/copyText.js'
 import { printDocument, docHeader, docFooter, esc } from '../../utils/print.js'
 import { statementOf, statementHtml, writeOffCheck, writeOffPatch, undoWriteOff } from '../../utils/debtPaper.js'
 import { loadDebts } from '../../utils/debtLoad.js'
-import { DEBT_STATUS, debtSummary, toChase, payPatch, editPatch, debtMessage } from '../../utils/debtRows.js'
+import { DEBT_STATUS, debtSummary, toChase, editPatch, debtMessage } from '../../utils/debtRows.js'
 
 const RESULTS = ['สัญญาจะจ่าย', 'ขอเลื่อน', 'ไม่รับสาย', 'ติดต่อไม่ได้', 'ส่งข้อความแล้ว']
 const TYPES = ['ค่าซ่อม', 'ค่าอะไหล่', 'ค่ารถ', 'รายย่อย', 'บริษัท', 'ราชการ', 'อื่นๆ']
@@ -151,21 +151,8 @@ export default async function DebtCollectionPage(container) {
     })
   }
 
-  function askPay(d) {
-    openModal({
-      title: '✅ รับชำระ: ' + escHtml(d.customer), size: 'sm', confirmText: 'บันทึกรับเงิน',
-      body: `<div style="font-size:0.85rem;margin-bottom:10px">ค้างอยู่ <b>${formatCurrency(d.amount)}</b></div>
-        ${field('รับเงินมา (บาท)', `<input class="input" type="number" inputmode="decimal" id="pay-amt" min="0" step="any" value="${d.amount}">`)}
-        <div id="pay-left" style="font-size:0.8rem;color:var(--text-muted);margin-top:8px">รับครบ ปิดยอดนี้</div>`,
-      async onConfirm() {
-        const amt = toMoney(document.getElementById('pay-amt').value)
-        if (!(amt > 0 && amt <= d.amount)) { showToast(`❗ ใส่ยอดมากกว่า 0 และไม่เกิน ${formatCurrency(d.amount)}`, 'error'); return false }
-        return save(d, payPatch(d, amt, today, getState('user')?.displayName || ''), amt === d.amount ? '✅ รับครบแล้ว' : `✅ รับ ${formatCurrency(amt)} เหลือ ${formatCurrency(d.amount - amt)}`)
-      },
-    })
-    const inp = document.getElementById('pay-amt')
-    inp.addEventListener('input', () => { const a = toMoney(inp.value); document.getElementById('pay-left').textContent = a > d.amount ? 'เกินยอดที่ค้าง' : a === d.amount ? 'รับครบ ปิดยอดนี้' : `เหลือค้าง ${formatCurrency(d.amount - a)}` })
-  }
+  // (v1.0.3384) รับเงินที่จุดรับเงินที่เดียว: ได้ใบเสร็จ เข้ายอดปิดกะและบัญชีเงินเข้า เดิมกดรับตรงนี้แล้วเงินหายจากสองที่นั้น
+  const askPay = d => navigate('/finance/cashier?pay=debt:' + encodeURIComponent(d.id))
 
   function askLog(d) {
     const log = (d.contactLog || []).slice(-5).reverse()

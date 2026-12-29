@@ -1,4 +1,5 @@
 // (v1.0.3294) เงินจองที่ร้านถืออยู่ มาจากใบจองจริง (เดิมหน้ามัดจำอ่านเฉพาะรายการที่พิมพ์เอง ยอดจึงไม่ตรงกับใบจองและที่ LAMI ตอบ)
+import { ymdBangkok } from './format.js'
 import { isDelivered } from './bookingStatus.js'
 import { refundStatusOf, refundDue } from './financeQueue.js'
 
@@ -14,3 +15,10 @@ export function bookingDeposits(bookings = []) {
   })
 }
 export const sumState = (rows, ...st) => rows.filter(r => st.includes(r.state)).reduce((s, r) => s + (Number(r.amount) || 0), 0)
+
+/** (v1.0.3384) มัดจำที่จดในหน้ามัดจำก็เป็นเงินที่รับเข้าลิ้นชักวันนั้น ให้ยอดปิดกะและเงินสดรอฝากครบ · old = ดูอย่างเดียว แก้ที่หน้ามัดจำ */
+const WAY = { โอน: 'transfer', เงินสด: 'cash', บัตรเครดิต: 'card' }
+export const depositPayments = (rows = []) => rows.filter(d => d && !d.deleted && Number(d.amount) > 0 && /^\d{4}-\d{2}-\d{2}/.test(d.date || '')).map(d => {
+  const day = d.date.slice(0, 10), made = String(d.createdAt || '')
+  return { id: 'dep:' + d.id, src: 'dep:' + d.id, old: true, page: 'จากหน้ามัดจำ', customer: d.customer || '', phone: d.phone || '', desc: `มัดจำ ${d.model || ''}`.trim(), amount: Number(d.amount), method: WAY[d.method] || 'transfer', time: ymdBangkok(made) === day ? made : `${day}T05:00:00.000Z` }
+})
