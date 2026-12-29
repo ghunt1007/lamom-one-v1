@@ -24,7 +24,7 @@ import { CASH_FORM, CASH_LABEL } from '../../utils/cashForm.js'
 
 export default async function MonthlyClosePage(container) {
   const myGen = container.__routerGen
-  let raw = null, cars = null, items = [], closings = [], events = [], refunds = [], pos = [], warranty = null
+  let raw = null, cars = null, items = [], closings = [], events = [], refunds = [], pos = [], warranty = null, trades = []
   // ต้นเดือน งานที่ทำอยู่คือปิดเดือนก่อน
   let month = monthBangkok(Number(todayBangkok().slice(8)) <= 10 ? -1 : 0)
 
@@ -39,9 +39,9 @@ export default async function MonthlyClosePage(container) {
 
   async function load() {
     const f = companyScopeFilters(), get = (c, by, n) => listLive(c, f, by, 'desc', n).catch(() => [])
-    const [cr, d, i, c, e, rf, po, wc] = await Promise.all([listLive('bookings', f, 'createdAt', 'desc', 3000).catch(() => null), loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), get('monthly_close_items', 'createdAt', 1000), get('financial_closings', 'period', 200), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => []), get('refund_requests', 'date', 1000), get('purchase_orders', 'requestDate', 1000), listLive('warranty_claims', [], 'submitted', 'desc', 500).catch(() => null)])
+    const [cr, d, i, c, e, rf, po, wc, tr] = await Promise.all([listLive('bookings', f, 'createdAt', 'desc', 3000).catch(() => null), loadMoney(['sales', 'jobs', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), get('monthly_close_items', 'createdAt', 1000), get('financial_closings', 'period', 200), listDocs('compliance_events', f, 'dueDate', 'asc', 500).catch(() => []), get('refund_requests', 'date', 1000), get('purchase_orders', 'requestDate', 1000), listLive('warranty_claims', [], 'submitted', 'desc', 500).catch(() => null), get('trade_ins', 'date', 2000)])
     if (container.__routerGen !== myGen) return
-    raw = d; cars = cr; items = i; closings = c; events = e; refunds = rf; pos = po; warranty = wc
+    raw = d; cars = cr; items = i; closings = c; events = e; refunds = rf; pos = po; warranty = wc; trades = tr
     render()
   }
 
@@ -55,7 +55,7 @@ export default async function MonthlyClosePage(container) {
     regular = missingRegular(raw, month, today)
     const r = (icon, text, btn = '') => `<div style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border);font-size:0.85rem"><span>${icon}</span><span style="flex:1;min-width:0;overflow-wrap:anywhere">${text}</span>${btn}</div>`
     const sub = t => `<br><span style="font-size:0.75rem;color:var(--text-muted)">${t}</span>`, one = x => `${escHtml(x.from)}${x.who ? ` ${escHtml(x.who)}` : ''} ${formatDate(x.date)}`
-    const risk = controlPoints({ ...raw, bookings: cars || [], refunds, pos, warranty }, month, today)
+    const risk = controlPoints({ ...raw, bookings: cars || [], refunds, pos, warranty, trades }, month, today)
     const rows = [
       ...risk.map(x => r(x.icon, `<a href="${x.link}" style="color:inherit">${escHtml(x.text)}</a>${sub(escHtml(x.sub))}`)),
       ...dbl.slice(0, 8).map(({ a, b }) => r('⚠️', `อาจจ่ายซ้ำ <b>${formatCurrency(a.amt)}</b> ${escHtml(a.text || b.text)}${sub(`${one(a)} กับ ${one(b)}`)}`)),

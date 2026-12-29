@@ -5,6 +5,7 @@ import { loadPurchases } from '../../utils/billLoad.js'
  * (v1.0.3300) เดิมดึงมาแค่ค่ารถ ที่เหลือต้องกรอกเอง ตอนนี้ดึงจากจุดรับเงิน ใบเบิก เงินสดย่อย ค่าน้ำค่าไฟ พาร์ทเนอร์ และเงินเดือนให้เอง (utils/moneyBook.js)
  */
 import { navigate } from '../../core/router.js'
+import { payoffBills } from '../../utils/tradeClear.js'
 import { payables } from '../../utils/payables.js'
 import { formatCurrency, formatDate, todayBangkok, monthBangkok } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -34,11 +35,11 @@ export default async function CashFlowPage(container) {
   let period = '', type = 'all', limit = PAGE, ahead = 30, payDay = 'last', invoices = [], owe = [], bank = []
 
   async function load() {
-    const [d, s, pr, inv, po, bk] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []), loadPurchases().catch(() => []), listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => [])])
+    const [d, s, pr, inv, po, bk, tr] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []), loadPurchases().catch(() => []), listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000).catch(() => []), listLive('trade_ins', companyScopeFilters(), 'date', 'desc', 2000).catch(() => [])])
     if (container.__routerGen !== myGen) return
     payDay = pr?.payDay || 'last'; invoices = inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) }))
     bank = finPayWaiting(bk, todayBangkok())
-    owe = payables(po, todayBangkok()).rows; raw = d; rows = moneyRows(d); loading = false
+    owe = [...payables(po, todayBangkok()).rows, ...payoffBills(tr, todayBangkok())]; raw = d; rows = moneyRows(d); loading = false
     start = typeof s?.startBalance === 'number' ? { amount: s.startBalance, date: s.startDate || '' } : null
     const months = [...new Set(rows.map(r => r.date.slice(0, 7)))], now = monthBangkok()
     if (!period) period = months.includes(now) || !months.length ? now : months.filter(m => m <= now).pop() || months[0]

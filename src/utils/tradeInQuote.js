@@ -36,7 +36,7 @@ export function tradeInsWaiting(rows = [], today = '', minDays = 2) {
 // (v1.0.2873) ใบแจ้งยอดปิดบัญชีรถเก่าใกล้หมดอายุ (เหลือ ≤3 วัน หรือหมดไปแล้วไม่เกิน 14 วัน) และยังไม่รับรถ → ขอยอดใหม่จากไฟแนนซ์เดิม
 export function payoffExpiring(rows = [], today = '', ahead = 3) {
   const n0 = Date.parse(String(today).slice(0, 10))
-  return (rows || []).filter(t => t && !t.deleted && ['appraisal', 'offered', 'accepted'].includes(t.status) && Number(t.outstandingLoan) > 0 && /^\d{4}-\d{2}-\d{2}/.test(String(t.payoffUntil || '')))
+  return (rows || []).filter(t => t && !t.deleted && (['appraisal', 'offered', 'accepted'].includes(t.status) || (t.status === 'received' && t.receivedDate && !t.payoffPaidDate)) && Number(t.outstandingLoan) > 0 && /^\d{4}-\d{2}-\d{2}/.test(String(t.payoffUntil || '')))
     .map(t => ({ t, left: Math.round((Date.parse(String(t.payoffUntil).slice(0, 10)) - n0) / 86400000) }))
     .filter(x => x.left <= ahead && x.left >= -14).sort((a, b) => a.left - b.left)
 }
