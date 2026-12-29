@@ -983,6 +983,7 @@ export const PAGE_COLLECTIONS = {
   "energy_readings",
   "expense_approvals",
   "expense_claims",
+  "finance_settings",
   "financial_closings",
   "floor_plan",
   "job_cards",

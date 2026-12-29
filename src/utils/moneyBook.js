@@ -17,7 +17,7 @@ const CAR_MONEY = /จอง|มัดจำ|ดาวน์|ค่ารถ|ร
 const NOT_CAR = /ค่าเช่า|แต่งรถ|ล้างรถ|ซ่อม/
 export const isCarMoney = p => { const t = [p.desc, p.ref, p.type].filter(Boolean).join(' '); return CAR_MONEY.test(t) && !NOT_CAR.test(t) }
 
-const deskCat = p => {
+export const deskCat = p => {
   const src = String(p.src || '').split(':')[0], t = `${p.desc || ''} ${p.ref || ''}`
   if (src === 'job' || /^JC/i.test(p.ref || '') || /ซ่อม|เช็คระยะ|ค่าแรง|ล้างรถ/.test(t)) return 'service'
   if (/อะไหล่/.test(t)) return 'parts'
