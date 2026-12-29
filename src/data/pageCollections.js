@@ -53,6 +53,7 @@ export const PAGE_COLLECTIONS = {
   "quotations",
   "sales_programs",
   "service_reminders",
+  "service_rights",
   "test_drives",
   "trade_ins",
   "vehicles"
@@ -97,6 +98,7 @@ export const PAGE_COLLECTIONS = {
   "quotations",
   "sales_programs",
   "service_reminders",
+  "service_rights",
   "test_drives",
   "trade_ins",
   "vehicles"

@@ -68,7 +68,7 @@ export default async function CertificationPage(container) {
     loading = true
     try {
       const [certs, staff] = await Promise.all([
-        listDocs('staff_certifications', [], 'expDate', 'asc', 300),
+        listDocs('staff_certifications', [], 'expDate', 'asc', 2000),
         listDocs('staff', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []),
       ])
       // (v1.0.3294) หมดอายุคิดจากวันนี้ (เดิมสถานะค้างว่าใช้งาน แม้เลยวันหมดอายุแล้ว)

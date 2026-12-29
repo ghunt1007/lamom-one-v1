@@ -63,7 +63,7 @@ export default async function CustomerLifecyclePage(container) {
       mineRows(listDocs('customers', companyScopeFilters(), 'createdAt', 'desc', 500).catch(() => []), 'assignedTo'),
       mineRows(getSoldData().catch(() => []), 'salesName'),
       listDocs('vehicle_warranties', companyScopeFilters(), 'endDate', 'asc', 500).catch(() => []),
-      listDocs('complaints', companyScopeFilters(), 'openDate', 'desc', 300).catch(() => []),
+      listDocs('complaints', companyScopeFilters(), 'openDate', 'desc', 2000).catch(() => []),
     ])
     if (container.__routerGen !== myGen) return
     const realCustomers = realCustomersRaw.filter(c => !c.deleted)

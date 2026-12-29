@@ -103,7 +103,7 @@ export default async function PayrollPage(container) {
         loadLeavePolicy().catch(() => ({})),
         listDocs('staff_loans', companyScopeFilters(), 'date', 'desc', 500).catch(miss('งวดเงินกู้พนักงาน')),
         // (v1.0.3012) วันสุดท้ายของคนที่ออก (อ่านได้ HR/ผู้จัดการ)
-        listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 300).catch(miss('วันทำงานวันสุดท้ายของคนลาออก')),
+        listDocs('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 2000).catch(miss('วันทำงานวันสุดท้ายของคนลาออก')),
         // (v1.0.3019) ใบเบิกค่าใช้จ่ายที่อนุมัติแล้ว → คืนพร้อมเงินเดือน
         listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 1000).catch(miss('ใบเบิกค่าใช้จ่าย')),
         // (v1.0.3030) โบนัสที่กด "จ่ายพร้อมเงินเดือน" ในหน้า Bonus Pool

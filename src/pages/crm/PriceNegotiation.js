@@ -59,7 +59,7 @@ export default async function PriceNegotiationPage(container) {
 
   async function loadData() {
     loading = true
-    try { NEGOTIATIONS = await listLive('price_negotiations', companyScopeFilters(), 'date', 'desc', 200) } catch (e) { NEGOTIATIONS = [] }
+    try { NEGOTIATIONS = await listLive('price_negotiations', companyScopeFilters(), 'date', 'desc', 2000) } catch (e) { NEGOTIATIONS = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }

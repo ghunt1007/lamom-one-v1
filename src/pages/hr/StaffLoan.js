@@ -52,7 +52,7 @@ export default async function StaffLoanPage(container) {
 
   async function loadData() {
     loading = true
-    try { loans = (await listDocs('staff_loans', companyScopeFilters(), 'date', 'desc', 300)).filter(l => !l.deleted) } catch (e) { loans = [] }
+    try { loans = (await listDocs('staff_loans', companyScopeFilters(), 'date', 'desc', 2000)).filter(l => !l.deleted) } catch (e) { loans = [] }
     if (canViewSalary) {
       try {
         const [staffDocs, salaryDocs] = await Promise.all([

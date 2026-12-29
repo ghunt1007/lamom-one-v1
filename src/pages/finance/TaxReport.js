@@ -91,7 +91,7 @@ export default async function TaxReportPage(container) {
   } catch {}
 
   try {
-    const filingDocs = await listDocs('tax_filings', companyScopeFilters(), 'createdAt', 'desc', 300)
+    const filingDocs = await listDocs('tax_filings', companyScopeFilters(), 'createdAt', 'desc', 2000)
     if (container.__routerGen !== myGen) return
     filingDocs.slice().reverse().forEach(fd => {
       if (fd.baseId) {

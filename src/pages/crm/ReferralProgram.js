@@ -55,7 +55,7 @@ export default async function ReferralProgramPage(container) {
   async function loadData() {
     loading = true
     tiers = await loadRefTiers()
-    try { referrals = await listLive('referrals', companyScopeFilters(), 'submitDate', 'desc', 200) } catch (e) { referrals = [] }
+    try { referrals = await listLive('referrals', companyScopeFilters(), 'submitDate', 'desc', 2000) } catch (e) { referrals = [] }
     referrals = referrals.filter(r => r && !r.deleted)
     // (v1.0.2958) เพื่อนจอง/รับรถแล้วหรือยัง
     try { bookings = referrals.some(r => ['pending', 'qualified'].includes(r.status)) ? await listAllDocs('bookings', companyScopeFilters(), 'createdAt', 'desc') : [] } catch { bookings = [] }

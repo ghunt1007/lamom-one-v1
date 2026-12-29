@@ -74,7 +74,7 @@ export default async function FinanceApplicationPage(container) {
 
   async function loadData() {
     loading = true
-    try { apps = (await mineRows(listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 300), 'salesperson')).filter(a => !a.deleted) } catch (e) { apps = [] }
+    try { apps = (await mineRows(listDocs('finance_applications', companyScopeFilters(), 'submittedDate', 'desc', 2000), 'salesperson')).filter(a => !a.deleted) } catch (e) { apps = [] }
     try { __recalcOk() } catch {}
     loading = false
     if (container.__routerGen === myGen) renderPage()

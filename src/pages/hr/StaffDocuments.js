@@ -36,7 +36,7 @@ export default async function StaffDocumentsPage(container) {
   let typeFilter = 'all'
   let search = ''
 
-  try { docs = (await listDocs('staff_documents', companyScopeFilters(), 'uploaded', 'desc', 200)).filter(d => !d.deleted) } catch { docs = [] }
+  try { docs = (await listDocs('staff_documents', companyScopeFilters(), 'uploaded', 'desc', 2000)).filter(d => !d.deleted) } catch { docs = [] }
   // (v1.0.537) เดิม dropdown "พนักงาน" ตอนอัปโหลดเอกสาร hardcode รายชื่อปลอม 5 คนเสมอ — เอกสารพนักงานจริง
   // (สัญญาจ้าง/บัตรประชาชน/ใบขับขี่ ฯลฯ) ที่เคยอัปโหลดผ่านฟอร์มนี้จะถูกผูกกับชื่อปลอมเสมอ ไม่ตรงกับใครจริง
   try { staffNames = (await listDocs('staff', companyScopeFilters(), 'createdAt', 'desc', 500)).filter(s => !s.deleted).map(s => ((s.firstName || '') + ' ' + (s.lastName || '')).trim() || s.name || 'พนักงาน') } catch { staffNames = [] }

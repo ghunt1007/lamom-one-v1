@@ -72,7 +72,7 @@ export default async function OvertimeTrackingPage(container) {
 
   async function loadData() {
     loading = true
-    try { records = await listLive('overtime_records', companyScopeFilters(), 'date', 'desc', 300) } catch (e) { records = [] }
+    try { records = await listLive('overtime_records', companyScopeFilters(), 'date', 'desc', 2000) } catch (e) { records = [] }
     try {
       const [staffDocs, hol, salaryDocs] = await Promise.all([
         listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500).catch(() => []),

@@ -131,7 +131,7 @@ export default async function QuotationBuilderPage(container) {
     const bksP = listDocs('bookings', companyScopeFilters(), 'createdAt', 'desc', 2000)
     const fusP = listDocs('followups', [...companyScopeFilters(), ['status', '==', 'pending']], 'dueDate', 'asc', 2000).catch(() => null)
     bksP.catch(() => {}) // กัน unhandled rejection ถ้ารายการใบเสนอพลาดก่อนถึงบรรทัดที่รอ
-    try { quotes = (await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 200)).filter(q => !q.deleted && scopeIncludesRecord(visScope, q.salesperson, q)) } catch (e) { quotes = [] }
+    try { quotes = (await listDocs('quotations', companyScopeFilters(), 'createdDate', 'desc', 2000)).filter(q => !q.deleted && scopeIncludesRecord(visScope, q.salesperson, q)) } catch (e) { quotes = [] }
     // (v1.0.1913) ลูกค้าจองแล้วใน Sheet (ใบจองไม่ได้ผูกใบเสนอ) → ป้าย "ลูกค้าจองแล้ว" ไม่ต้องตามต่อ
     try {
       const bks = await bksP

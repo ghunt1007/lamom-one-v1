@@ -101,12 +101,12 @@ export default async function HrDashboard(container) {
     let pii = null
     ;[staff, leaves, payrollRecs, payCfg, staffDocs, pii, offboard] = await Promise.all([
       listLive('staff', companyScopeFilters(), 'startDate', 'asc', 500).catch(() => []),
-      listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
+      listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => []),
       listLive('payroll_records', [['month', 'in', [lastMonth, thisMonth]]], 'createdAt', 'asc', 1000).catch(() => null),
       readDoc('settings', 'payroll').catch(() => null),
-      listLive('staff_documents', companyScopeFilters(), 'uploaded', 'desc', 300).catch(() => []),
+      listLive('staff_documents', companyScopeFilters(), 'uploaded', 'desc', 2000).catch(() => []),
       listLive('staff_pii', companyScopeFilters(), 'updatedAt', 'desc', 500).catch(() => null), // null = ไม่มีสิทธิ์อ่าน
-      listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200).catch(() => []),
+      listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 2000).catch(() => []),
     ])
     if (pii) {
       const pm = piiMap = Object.fromEntries(pii.map(d => [d.id, d]))

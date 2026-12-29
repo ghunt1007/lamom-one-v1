@@ -1440,7 +1440,7 @@ export default async function DashboardPage(container) {
           getVisibilityScope().catch(() => null),
           listDocs('quotations', f, 'createdDate', 'desc', 1500).catch(() => []),
           listDocs('test_drives', f, 'date', 'desc', 500).catch(() => []),
-          listDocs('price_negotiations', f, 'date', 'desc', 300).catch(() => []),
+          listDocs('price_negotiations', f, 'date', 'desc', 2000).catch(() => []),
           listDocs('finance_applications', f, 'submittedDate', 'desc', 1000).catch(() => null),
         ])
         dashSalesAlerts = crmSalesAlerts({

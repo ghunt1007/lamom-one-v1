@@ -171,7 +171,7 @@ export const LINE_OPS = {
   insoffer: { cols: { insurance_proposals: null }, run: (d, o, today) => insOfferAnswer(o, d.insurance_proposals, today) }, // (v1.0.2938)
   carqueue: { cols: { ...C, bookings: null, vehicles: null, vehicle_orders: null }, run: (d, o, today, ctx) => carQueueAnswer(o, { customers: d.customers, bookings: d.bookings, vehicles: d.vehicles, orders: d.vehicle_orders }, { today, mine: b => ctx.mine(b, 'salesName') }) }, // (v1.0.2937)
   reviewask: { cols: { ...C, ...B, complaints: null, company_profile: null }, run: (d, o) => reviewAskAnswer(o, d) }, // (v1.0.2936)
-  custwork: { cols: { ...C, ...B, insurance_claims: null, complaints: null, service_appointments: null, job_cards: null, pdi: null, vehicle_warranties: null }, run: (d, o, today) => custWorkAnswer(o, d, today) }, // (v1.0.2932)
+  custwork: { cols: { ...C, ...B, insurance_claims: null, complaints: null, service_appointments: null, job_cards: null, pdi: null, vehicle_warranties: null, service_rights: null }, run: (d, o, today) => custWorkAnswer(o, d, today) }, // (v1.0.2932)
   democar: { cols: { vehicles: null }, run: d => demoCarAnswer(d.vehicles) },
   demofleet: { cols: { demo_fleet: null }, run: (d, o, today) => demoFleetAnswer(d.demo_fleet, { today }) }, // (v1.0.3117)
   stockcount: { cols: { stock_audits: null }, limit: { stock_audits: 200 }, run: (d, o, today) => stockCountAnswer(d.stock_audits, today) },

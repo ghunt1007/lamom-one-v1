@@ -69,7 +69,7 @@ export default async function OffboardingPage(container) {
   async function loadData() {
     held = null
     loading = true
-    try { list = await listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 200) } catch (e) { list = [] }
+    try { list = await listLive('offboarding_staff', companyScopeFilters(), 'lastDay', 'desc', 2000) } catch (e) { list = [] }
     // (v1.0.3008) ข้อมูลคิดเงินตอนออก (อ่านไม่ได้ตามสิทธิ์ = ไม่โชว์ยอดเงิน)
     const [st, sal, lv, pol] = await Promise.all([
       listDocs('staff', companyScopeFilters(), 'firstName', 'asc', 500).catch(() => []),

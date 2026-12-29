@@ -68,7 +68,7 @@ export default async function InstallmentPage(container) {
   async function loadData() {
     loading = true
     if (container.__routerGen === myGen) renderLoading()
-    try { plans = await listLive('installment_plans', companyScopeFilters(), 'createdAt', 'desc', 200) } catch (e) { plans = [] }
+    try { plans = await listLive('installment_plans', companyScopeFilters(), 'createdAt', 'desc', 2000) } catch (e) { plans = [] }
     loading = false
     if (container.__routerGen === myGen) render()
   }
