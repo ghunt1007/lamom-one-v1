@@ -99,3 +99,21 @@ export function onlineSummary(customers = [], team = [], month = '', now = Date.
     unassigned: unassignedOnline(customers).length, waiting: waitingFirstContact(customers, team, now).length, members: st,
   }
 }
+
+/** (v1.0.3413) บรรทัดรายงาน 18:00: ลีดออนไลน์วันนี้ + ลูกค้าจากฟรีแลนซ์วันนี้ ('' = ไม่มีอะไรบอก) */
+export function onlineDayLines(customers = [], team = [], today = '', now = Date.now(), freelanceCodes = []) {
+  const todayRows = (customers || []).filter(c => alive(c) && ymdBangkok(c.createdAt) === today)
+  const on = todayRows.filter(isOnlineLead)
+  const out = []
+  if (on.length) {
+    const owned = on.filter(c => owner(c)).length, called = on.filter(c => firstMs(c)).length
+    const fast = on.filter(c => firstMs(c) && createdMs(c) && firstMs(c) - createdMs(c) <= 3600e3).length
+    const wait = waitingFirstContact(customers, team, now, 1).filter(w => ymdBangkok(w.c.createdAt) === today)
+    out.push(`  • 💻 ลีดออนไลน์วันนี้ ${on.length} ราย · มีคนดูแล ${owned} · โทรแล้ว ${called}${called ? ` (ใน 1 ชม. ${fast})` : ''}${owned < on.length ? ` · ⚠️ ยังไม่มีคนดูแล ${on.length - owned}` : ''}`)
+    if (wait.length) out.push(`    ⏰ ยังไม่โทร: ${wait.slice(0, 5).map(w => `${String(w.c.firstName || 'ลูกค้า').trim()} (${String(w.c.assignedTo || '').trim()})`).join(', ')}${wait.length > 5 ? ' …' : ''}`)
+  }
+  const codes = new Set((freelanceCodes || []).map(c => String(c || '').toUpperCase()).filter(Boolean))
+  const fl = codes.size ? todayRows.filter(c => codes.has(String(c.referralCode || '').toUpperCase())) : []
+  if (fl.length) out.push(`  • 🧑‍💼 ลูกค้าจากฟรีแลนซ์วันนี้ ${fl.length} ราย`)
+  return out
+}

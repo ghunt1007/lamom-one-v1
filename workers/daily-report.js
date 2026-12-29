@@ -62,6 +62,7 @@ import { bookingDataIssues } from '../src/utils/bookingDataCheck.js'
 import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { handleAgentView } from './agentPortal.js'
 import { pickOnlineSeller } from './onlineAssign.js'
+import { onlineDayLines } from '../src/utils/onlineTeam.js'
 import { referralOwed, referralUrl, newReferralCode } from '../src/utils/publicLinks.js'
 import { insMorningLine } from '../src/utils/insuranceRenewal.js'
 import { taxDueLine } from '../src/utils/taxDeadlines.js'
@@ -3546,13 +3547,16 @@ async function buildReportText(env, accessToken) {
     runQuery(env, accessToken, 'test_drives', null, null, 3000, ['date', 'deleted', 'via', 'createdAt', 'status', 'result', 'resultVia', 'resultAt', 'startedVia', 'startedAt', 'customerName', 'customerId', 'phone', 'model', 'staff', 'time', 'shareToken', 'custConfirmedAt', 'moveWish', 'tdCallAt']),
     runQuery(env, accessToken, 'team_targets', null, null, 500, ['period', 'metric', 'target', 'deleted']),
   ])
-  const [events, socialAccounts, appointments, referrers, jobCards] = await Promise.all([
+  const [events, socialAccounts, appointments, referrers, jobCards, masterData] = await Promise.all([
     runQuery(env, accessToken, 'marketing_events', null, null, 300, ['title', 'venue', 'startDate', 'endDate', 'status', 'targetLeads', 'budget', 'spent', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'social_channels', null, null, 300, ['spend', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt', 'arrivedVia', 'arrivedAt', 'noshowVia', 'noshowAt', 'custName', 'phone', 'customerId', 'salesperson', 'time', 'shareToken', 'custConfirmedAt', 'moveWish', 'tdCallAt']).catch(() => []),
     runQuery(env, accessToken, 'referrers', null, null, 500, ['name', 'code', 'sales', 'commission', 'paid', 'deleted', 'kind', 'rate']).catch(() => []),
     runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'createdAt', 'updatedAt', 'doneAt', 'deleted']).catch(() => []),
+    runQuery(env, accessToken, 'master_data', null, null, 1, ['salesStaffChannel']).catch(() => []),
   ])
+  // (v1.0.3413) ทีมขายออนไลน์ = ชื่อที่ตั้งช่องทาง 'online'
+  const onlineTeam = Object.entries(masterData?.[0]?.salesStaffChannel || {}).filter(([, v]) => v === 'online').map(([k]) => k)
   // (v1.0.1897) ใบเสนอราคาวันนี้ (ออกใหม่/ตกลง/ไม่เอา) — อ่านไม่ได้ = ไม่ใส่บรรทัด
   const quotes = await runQuery(env, accessToken, 'quotations', 'createdDate', 'DESCENDING', 800, ['status', 'createdDate', 'acceptedAt', 'rejectedAt', 'rejectReason', 'customerName', 'customerId', 'phone', 'deleted', 'shareLastViewAt', 'shareFirstViewAt', 'shareReply', 'bookingId']).catch(() => [])
   // (v1.0.2127) ไฟแนนซ์วันนี้ (ใบยื่นในแอป) — อ่านไม่ได้ = ไม่ใส่บรรทัด
@@ -3581,7 +3585,7 @@ async function buildReportText(env, accessToken) {
     // (v1.0.1842) 📱 วันนี้ทีมทำงานผ่าน LINE (ลีด/นัด/คำขอ ที่บันทึกด้วยคำสั่ง LINE)
     lineUsage = lineUsageCounts({ leads: customers, testDrives, appointments, requests: got.flat() }, todayBangkok())
   } catch {}
-  return buildReport({ holidays, budgets, stockAudits, bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes, finApps, aiDocs }, {
+  return buildReport({ holidays, budgets, stockAudits, bookings, customers, followups, testDrives, teamTargets, events, socialAccounts, appointments, referrers, jobCards, onlineTeam, metaAds: metaAdsData, lineQuota, forecastLogs, approvals, lineUsage, quotes, finApps, aiDocs }, {
     today: todayBangkok(),
     time: new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()),
     defaultTarget: parseInt(env.MONTHLY_DELIVERY_TARGET) || 0,
@@ -4019,6 +4023,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     })(),
     `  • Lead ที่ดูแลอยู่: ${leads.length} ราย`,
     unassigned ? `  • ⚠️ ยังไม่มีผู้ดูแล: ${unassigned} ราย (มอบให้เซลส์ได้ที่หน้า "งานของฉันวันนี้")` : null,
+    ...onlineDayLines(customers, data.onlineTeam || [], today, Date.now(), (data.referrers || []).filter(r => r && r.kind === 'freelance' && !r.deleted).map(r => r.code)),
     `  • ติดต่อลูกค้าวันนี้: ${contactedAll.length} ราย${contactLine ? ` (${contactLine})` : ''}`,
     hotList.length ? `  • 🔴 ลูกค้า Hot: ${hotList.length} ราย${hotNoPlan ? ` · ⚠️ ยังไม่มีนัดติดตาม ${hotNoPlan} ราย` : ''}` : null,
     lostToday.length ? `  • 💔 เสียดีลวันนี้: ${lostToday.length} ราย (${lostLine})` : null,
@@ -4094,7 +4099,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
 
 // ── เตือนงานค้างตอนเช้า (09:00) — แยกรายเซลส์ ─────────────────────────────────
 // ช่องของลูกค้าที่รายงาน 18:00 อ่าน (รวมที่ entryPointOf ใช้แยกลิงก์/QR: autoLead/utm*/tags — v1.0.1211 เดิมขาด ลีดจากลิงก์แคมเปญ/ติดรถไม่ถูกนับ)
-export const EVENING_CUSTOMER_FIELDS = ['via', 'stage', 'createdAt', 'source', 'assignedTo', 'temperature', 'isLost', 'lostAt', 'lostReason', 'lastContactAt', 'eventId', 'referralCode', 'deleted', 'autoLead', 'utmMedium', 'utmSource', 'utmCampaign', 'tags', 'reEnquiredAt', 'firstContactAt']
+export const EVENING_CUSTOMER_FIELDS = ['via', 'stage', 'createdAt', 'source', 'assignedTo', 'firstName', 'sourceAccountId', 'fbAdName', 'temperature', 'isLost', 'lostAt', 'lostReason', 'lastContactAt', 'eventId', 'referralCode', 'deleted', 'autoLead', 'utmMedium', 'utmSource', 'utmCampaign', 'tags', 'reEnquiredAt', 'firstContactAt']
 // ช่องของลูกค้าที่ buildMorningSections อ่าน — ขาดช่องไหน หัวข้อนั้นจะเงียบหายในรายงานจริง (เทสต์เช็กไว้)
 // (v1.0.1211) เดิมไม่มี autoLead → หัวข้อ "🆕 Lead ใหม่ที่ยังไม่มีใครโทร" ไม่เคยขึ้นในรายงานจริง
 export const MORNING_CUSTOMER_FIELDS = ['birthDate', 'idExpiry', 'stage', 'firstName', 'lastName', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostAt', 'lostReason', 'createdAt', 'updatedAt', 'stageChangedAt', 'lastContactAt', 'source', 'bookingId', 'deleted', 'lineUserId', 'autoLead', 'reEnquiredAt', 'reEnquiredModel', 'phone', 'wakeSentAt', 'lineOptOut', 'lineBlockedAt', 'marketingConsent', 'firstContactAt', 'interestedColor', 'occupation', 'deliveryDate', 'budget', 'monthlyIncome', 'nickname']

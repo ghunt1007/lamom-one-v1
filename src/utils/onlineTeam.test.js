@@ -44,3 +44,22 @@ describe('online team', () => {
     expect(sum).toMatchObject({ leads: 7, booked: 2, sold: 1, unassigned: 3, waiting: 1 })
   })
 })
+
+import { onlineDayLines } from './onlineTeam.js'
+describe('18:00 lines', () => {
+  it('online + freelance today', () => {
+    const now = Date.parse('2026-12-29T11:00:00Z')
+    const rows = [
+      { firstName: 'ก', source: 'facebook', createdAt: '2026-12-29T09:00:00Z' },
+      { firstName: 'ข', source: 'line', assignedTo: 'แอน', createdAt: '2026-12-29T08:00:00Z' },
+      { firstName: 'ค', source: 'tiktok', assignedTo: 'บี', createdAt: '2026-12-29T07:00:00Z', firstContactAt: '2026-12-29T07:30:00Z' },
+      { firstName: 'ง', source: 'referral', referralCode: 'F1', createdAt: '2026-12-29T07:00:00Z' },
+    ]
+    expect(onlineDayLines(rows, ['แอน', 'บี'], '2026-12-29', now, ['f1'])).toEqual([
+      '  • 💻 ลีดออนไลน์วันนี้ 3 ราย · มีคนดูแล 2 · โทรแล้ว 1 (ใน 1 ชม. 1) · ⚠️ ยังไม่มีคนดูแล 1',
+      '    ⏰ ยังไม่โทร: ข (แอน)',
+      '  • 🧑‍💼 ลูกค้าจากฟรีแลนซ์วันนี้ 1 ราย',
+    ])
+    expect(onlineDayLines([], [], '2026-12-29', now, [])).toEqual([])
+  })
+})
