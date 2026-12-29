@@ -7,7 +7,7 @@ const cents = v => Math.round((Number(v) || 0) * 100)
 const flat = v => String(v || '').toLowerCase().replace(/[^0-9a-z\u0E00-\u0E7F]/g, '')
 const TITLE = /^(?:นางสาว|นาย|นาง|น\.ส\.|คุณ|บริษัท|บจก\.?|หจก\.?|mr\.?|mrs\.?|ms\.?|miss)\s*/i
 // ช่วงวันที่ยอมรับ [ก่อน, หลัง] วันที่ในระบบ
-const WINDOW = { pay: [3, 3], claim: [3, 7], invoice: [1, 365], drop: [0, 5], po: [365, 365] }
+const WINDOW = { pay: [3, 3], claim: [3, 7], invoice: [1, 365], drop: [0, 5], fin: [3, 3], finwait: [3, 120], refund: [3, 7], wage: [5, 5], comm: [3, 3], brand: [3, 3], dep: [3, 3], depout: [3, 5], manual: [3, 3], po: [365, 365] }
 
 const rowKey = r => `${String(r.date).slice(0, 10)}|${cents(r.amount)}|${flat(r.desc)}`
 
@@ -37,7 +37,7 @@ export function suggestMatches(txns = [], books = []) {
     if (Number.isFinite(gap) && (gap < -before || gap > after)) continue
     const d = flat(t.desc), name = whoIn(d, b.name), no = noIn(d, b.no)
     const near = Number.isFinite(gap) && Math.abs(gap) <= 3
-    pairs.push({ t, b, score: (no ? 4 : 0) + (name ? 3 : 0) + (b.kind === 'pay' || b.kind === 'claim' ? 1 : 0) + (near ? 1 - Math.abs(gap) / 10 : 0),
+    pairs.push({ t, b, score: (no ? 4 : 0) + (name ? 3 : 0) + (b.kind === 'pay' || b.kind === 'claim' || b.kind === 'fin' ? 1 : 0) + (near ? 1 - Math.abs(gap) / 10 : 0),
       hit: no || name, why: ['ยอดตรง', no && 'เลขที่ตรง', name && 'ชื่อตรง', Number.isFinite(gap) && (gap === 0 ? 'วันเดียวกัน' : near && `ห่าง ${Math.abs(gap)} วัน`)].filter(Boolean) })
   }
   const sure = [], doneT = new Set(), doneB = new Set()
@@ -53,7 +53,7 @@ export function suggestMatches(txns = [], books = []) {
     more = false
     for (const p of live()) {
       const rest = live()
-      if (doneT.has(p.t) || doneB.has(p.b) || !p.why.some(w => w === 'วันเดียวกัน' || w.startsWith('ห่าง'))) continue
+      if (doneT.has(p.t) || doneB.has(p.b) || !(p.b.kind === 'finwait' && p.b.amount >= 1e5) && !p.why.some(w => w === 'วันเดียวกัน' || w.startsWith('ห่าง'))) continue
       if (rest.some(o => o !== p && (o.t === p.t || o.b === p.b))) continue
       take(p); more = true
     }

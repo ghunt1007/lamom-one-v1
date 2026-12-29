@@ -43,3 +43,10 @@ describe('สมุดรายวัน', () => {
     const refs = s.slice(0, -1).map(p => new Set(p.data.map(r => r['เลขที่อ้างอิง']))); expect([...refs[0]].some(r => refs[1].has(r))).toBe(false); expect(journalSheets({ docs: [] })).toEqual([])
   })
 })
+
+describe('มัดจำนอกใบจองในสมุดรายวัน', () => {
+  it('รับเข้าเงินรับล่วงหน้า คืนแล้วหักออก', () => {
+    const j = journalOf({ deposits: [{ id: 'd', amount: 3000, method: 'เงินสด', date: '2026-12-05', status: 'refunded', refundDate: '2026-12-09' }] }, { ym: '2026-12', today: T })
+    expect(j.docs.map(d => d.lines.map(l => [l.acc, l.dr, l.cr]))).toEqual([[['cash', 3000, 0], ['adv', 0, 3000]], [['adv', 3000, 0], ['bank', 0, 3000]]])
+  })
+})
