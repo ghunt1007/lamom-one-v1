@@ -9,6 +9,8 @@ import { getSalesData, listDocs, listAllDocs, createDoc, updateDocData } from '.
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
+import { openFiled } from '../../utils/taxFiledForm.js'
+import { keyOfFiling } from '../../utils/taxPaid.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { vatRows, pp30Figures, pnd1Figures, whtFigures } from '../../utils/taxFigures.js'
 
@@ -105,6 +107,20 @@ export default async function TaxReportPage(container) {
       }
     })
   } catch {}
+
+  // (v1.0.3391) กดยื่นแล้วจากปฏิทินภาษี เห็นที่หน้านี้ด้วย
+  let events = []
+  try {
+    events = await listDocs('compliance_events', companyScopeFilters(), 'dueDate', 'desc', 1000)
+    if (container.__routerGen !== myGen) return
+    for (const e of events.filter(e => e.key && !e.deleted && e.status === 'done')) for (const f of filings) if (f.status === 'pending' && keyOfFiling(f) === e.key) { f.status = 'filed'; f.filedDate = e.paidDate || '' }
+  } catch {}
+  const markFiled = f => {
+    const key = keyOfFiling(f), same = filings.filter(x => key && keyOfFiling(x) === key && x.status === 'pending')
+    if (f._custom || !key) return null
+    return openFiled({ key, title: `${key.startsWith('pnd3') ? 'ภ.ง.ด.3/53 หัก ณ ที่จ่าย' : TAX_TYPES[f.type].label} ${/^\d{4}$/.test(f.period) ? 'ปี ' + (+f.period + 543) : monShort(f.period)}`, category: 'ภาษี', date: f.dueDate },
+      { old: events.find(e => e.key === key && !e.deleted) || null, suggest: same.reduce((a, x) => a + Math.max(0, Number(x.vatAmount) || 0), 0), reload: () => TaxReportPage(container) }), true
+  }
 
   // (v1.0.321) เดิม KPI "WHT สะสม" และแท็บ "ใบกำกับภาษี" ทั้งแท็บใช้ DEMO_INVOICES 4 รายการตายตัวเสมอ
   // ไม่มีทางเป็นข้อมูลจริงได้เลย ทั้งที่ระบบมีข้อมูลจริงพร้อมใช้อยู่แล้ว: ภาษีขายจากยอดขายรถจริง
@@ -220,6 +236,7 @@ export default async function TaxReportPage(container) {
     container.querySelectorAll('.file-now-btn').forEach(b => b.addEventListener('click', async () => {
       const f = filings.find(x => x.id === b.dataset.id)
       if (!f) return
+      if (markFiled(f)) return
       const newStatus = isOverdue(f) ? 'late' : 'filed'
       try {
         if (f._custom) await updateDocData('tax_filings', f.id, { status: newStatus, filedDate: today })
@@ -336,12 +353,12 @@ export default async function TaxReportPage(container) {
     const tt = TAX_TYPES[f.type]
     const st = FILING_STATUS[f.status]
     openModal({
-      title: `🧾 ${tt?.label ?? '-'} · งวด ${f.period}`,
+      title: `🧾 ${tt?.label ?? '-'} · งวด ${/^\d{4}$/.test(String(f.period)) ? 'ปี ' + (+f.period + 543) : monShort(f.period)}`,
       size: 'md',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
           <div>
-            ${row('งวด', f.period)}${row('ครบกำหนด', formatDate(f.dueDate))}${row('ยื่นวันที่', f.filedDate ? formatDate(f.filedDate) : '-')}
+            ${row('งวด', /^\d{4}$/.test(String(f.period)) ? 'ปี ' + (+f.period + 543) : monShort(f.period))}${row('ครบกำหนด', formatDate(f.dueDate))}${row('ยื่นวันที่', f.filedDate ? formatDate(f.filedDate) : '-')}
             ${row('ผู้รับผิดชอบ', f.officer)}${row('สถานะ', `<span class="badge badge-${st?.color ?? 'secondary'}">${st?.label ?? '-'}</span>`)}
           </div>
           <div>
@@ -357,6 +374,7 @@ export default async function TaxReportPage(container) {
       document.querySelector('.modal .mark-filed-btn')?.addEventListener('click', async () => {
         const filing = filings.find(x => x.id === f.id)
         if (!filing) return
+        if (keyOfFiling(filing) && !filing._custom) { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); return markFiled(filing) }
         const newStatus = isOverdue(filing) ? 'late' : 'filed'
         try {
           if (filing._custom) await updateDocData('tax_filings', filing.id, { status: newStatus, filedDate: today })
