@@ -70,7 +70,7 @@ export const ALL_COLLECTIONS = [
   'reschedule_appointments', 'reservations', 'reward_redemptions', 'roadside_cases', 'roles',
   'salary_scale_staff', 'sales_budgets', 'sales_programs', 'social_channels', 'social_threads', 'social_messages', 'security_policies', 'service_appointments',
   'service_bay_queue', 'service_bays', 'service_history_records', 'service_packages',
-  'service_parts_inventory', 'service_reminders', 'service_rights', 'shift_schedules', 'signage_screens',
+  'service_parts_inventory', 'service_reminders', 'service_rights', 'demo_trips', 'shift_schedules', 'signage_screens',
   'signage_slides', 'skill_definitions', 'sms_campaigns', 'sms_otp_settings', 'social_posts',
   'sop_documents', 'special_editions', 'staff', 'staff_certifications', 'staff_documents',
   'staff_grievances', 'staff_loans', 'staff_points', 'staff_profile_salaries', 'staff_profiles',

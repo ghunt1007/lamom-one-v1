@@ -9,8 +9,12 @@ import { showToast } from '../../core/store.js'
 import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
+import { drivesToday, whoDrove, tripKm, tripMins } from '../../utils/demoTrips.js'
+import { formatDateTime } from '../../utils/format.js'
+import { callLink } from '../../utils/callLink.js'
+import { myName } from '../../utils/myName.js'
 import { kpi } from '../../utils/kpiCard.js'
-import { addDaysBangkok as addDays } from '../../utils/format.js'
+import { nowBangkokTime, addDaysBangkok as addDays } from '../../utils/format.js'
 
 const DEMO_STATUS = {
   available: { label: 'พร้อมใช้', color: 'success', icon: '✅' },
@@ -69,6 +73,7 @@ export default async function DemoFleetPage(container) {
             <div class="page-subtitle">จัดการรถทดลองขับ — ${cars.length} คัน</div>
           </div>
           <div class="page-actions">
+            <button class="btn btn-secondary" id="who-btn">🔎 วันนั้นใครขับ</button>
             <button class="btn btn-primary" id="add-car-btn">+ เพิ่มรถทดลองขับ</button>
           </div>
         </div>
@@ -122,6 +127,7 @@ export default async function DemoFleetPage(container) {
                 ${c.status === 'charging' ? `<button class="btn btn-xs btn-success ready-btn" data-id="${c.id}">✅ พร้อมใช้</button>` : ''}
                 ${c.status === 'available' && c.soc < 60 ? `<button class="btn btn-xs btn-primary charge-btn" data-id="${c.id}">⚡ ชาร์จ</button>` : ''}
                 ${c.status === 'maintenance' ? `<button class="btn btn-xs btn-success fixed-btn" data-id="${c.id}">🔧 ซ่อมเสร็จ</button>` : ''}
+                <button class="btn btn-xs btn-secondary trip-btn" data-id="${c.id}">🕒 ประวัติ</button>
                 ${editBtn(c.id)}
               </div>
             </div>`
@@ -131,28 +137,45 @@ export default async function DemoFleetPage(container) {
     `
 
     bindEdit(container, FORM, cars, loadData)
-    container.querySelectorAll('.checkout-btn').forEach(b => b.addEventListener('click', () => {
+    document.getElementById('who-btn')?.addEventListener('click', openWho)
+    container.querySelectorAll('.trip-btn').forEach(b => b.addEventListener('click', () => { const c = cars.find(x => x.id === b.dataset.id); if (c) openTrips(c) }))
+    container.querySelectorAll('.checkout-btn').forEach(b => b.addEventListener('click', async () => {
       const c = cars.find(x => x.id === b.dataset.id)
-      if (c) openModal({
+      if (!c) return
+      b.disabled = true
+      const booked = drivesToday(await listDocs('test_drives', [...companyScopeFilters(), ['date', '==', todayBangkok()]], 'date', 'desc', 200).catch(() => []), c, todayBangkok())
+      b.disabled = false
+      const me = myName(''), { el } = openModal({
         title: '🚗 ออกทดลองขับ: ' + escHtml(c.model),
         size: 'sm',
         body: `<div style="display:grid;gap:10px">
+          ${booked.length ? `<div class="input-group"><label class="input-label" for="td-pick">นัดทดลองขับวันนี้</label><select class="input" id="td-pick"><option value="">ลูกค้าที่ไม่ได้นัด</option>${booked.map(d => `<option value="${escHtml(d.id)}">${escHtml([d.time, d.customerName, d.model].filter(Boolean).join(' · '))}</option>`).join('')}</select></div>` : ''}
           <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="td-customer"></div>
+          <div class="input-group"><label class="input-label">เบอร์โทร</label><input class="input" id="td-phone" type="tel" inputmode="tel"></div>
           <div class="input-group"><label class="input-label">เซลส์ที่ไปด้วย</label>
-            <select class="input" id="td-staff">${staffNames.length ? staffNames.map(n => `<option>${escHtml(n)}</option>`).join('') : '<option value="">ไม่มีข้อมูลพนักงาน</option>'}</select>
+            <select class="input" id="td-staff">${staffNames.length ? [...new Set([...(me ? [me] : []), ...staffNames])].map(n => `<option>${escHtml(n)}</option>`).join('') : '<option value="">ไม่มีข้อมูลพนักงาน</option>'}</select>
           </div>
           <div style="font-size:0.72rem;color:var(--text-muted)">📋 เช็คก่อนออก: ใบขับขี่ลูกค้า + ถ่ายรูปรอบคัน</div>
         </div>`,
         async onConfirm() {
           const name = document.getElementById('td-customer')?.value?.trim()
           if (!name) { showToast('❗ กรอกชื่อลูกค้า', 'error'); return false }
-          const note = `ลูกค้า: ${name} · เซลส์: ${document.getElementById('td-staff')?.value} · ออก ${new Date().toTimeString().slice(0,5)}`
+          const staff = document.getElementById('td-staff')?.value || '', outAt = new Date().toISOString(), pick = booked.find(d => d.id === document.getElementById('td-pick')?.value)
+          const note = `ลูกค้า: ${name} · เซลส์: ${staff} · ออก ${nowBangkokTime()}`
           try {
-            await updateDocData('demo_fleet', c.id, { status: 'in_use', note })
+            // (v1.0.3363) เก็บประวัติทุกครั้งที่ออก (เดิมชื่อคนขับอยู่ในหมายเหตุ รับคืนแล้วหายไป)
+            const tripId = await createDoc('demo_trips', { carId: c.id, plate: c.plate || '', model: c.model || '', customer: name, phone: document.getElementById('td-phone').value.trim(), staff, outAt, inAt: '', kmOut: Number(c.mileage) || 0, socOut: c.soc ?? null, testDriveId: pick?.id || '' })
+            await updateDocData('demo_fleet', c.id, { status: 'in_use', note, tripId })
+            if (pick) await updateDocData('test_drives', pick.id, { status: 'in_progress' }).catch(() => {})
             showToast('🚗 บันทึกออก Test Drive แล้ว', 'warning')
             await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
         }
+      })
+      el.querySelector('#td-pick')?.addEventListener('change', e => {
+        const d = booked.find(x => x.id === e.target.value) || {}, sel = el.querySelector('#td-staff')
+        el.querySelector('#td-customer').value = d.customerName || ''; el.querySelector('#td-phone').value = d.phone || ''
+        if (d.staff) { if (![...sel.options].some(o => o.value === d.staff)) sel.add(new Option(d.staff)); sel.value = d.staff }
       })
     }))
     // (v1.0.3119) รับรถคืน: กรอกเลขไมล์/แบตจริง (เดิมบวกไมล์ 15 กม. และลดแบต 8% เองทุกครั้ง = ตัวเลขปลอม)
@@ -165,6 +188,7 @@ export default async function DemoFleetPage(container) {
         body: `<div style="display:grid;gap:10px">
           <div class="input-group"><label class="input-label">เลขไมล์ตอนรับคืน (กม.)</label><input class="input" id="rt-mile" type="number" inputmode="numeric" min="0" value="${Number(c.mileage) || ''}"></div>
           <div class="input-group"><label class="input-label">แบตเหลือ (%)</label><input class="input" id="rt-soc" type="number" inputmode="numeric" min="0" max="100" value="${c.soc ?? ''}"></div>
+          <div class="input-group"><label class="input-label">รอยหรือความเสียหายใหม่</label><input class="input" id="rt-dmg" placeholder="ไม่มีให้เว้นว่าง"></div>
           <div style="font-size:0.72rem;color:var(--text-muted)">ดูจากหน้าปัดรถ · แบตต่ำกว่า 30% ระบบตั้งเป็น "ชาร์จอยู่" ให้</div>
         </div>`,
         async onConfirm() {
@@ -173,8 +197,10 @@ export default async function DemoFleetPage(container) {
           const soc = socRaw === '' ? c.soc : Math.min(100, Math.max(0, Math.round(Number(socRaw))))
           if (Number(c.mileage) > 0 && mileage < Number(c.mileage)) { showToast(`❗ เลขไมล์น้อยกว่าเดิม (${Number(c.mileage).toLocaleString('en-US')} กม.)`, 'error'); return false }
           const status = Number(soc) < 30 ? 'charging' : 'available'
+          const damage = document.getElementById('rt-dmg')?.value.trim() || ''
           try {
-            await updateDocData('demo_fleet', c.id, { tdCount30: (Number(c.tdCount30) || 0) + 1, tdDates: [...(Array.isArray(c.tdDates) ? c.tdDates : []), todayBangkok()].slice(-200), soc, mileage, note: '', status })
+            if (c.tripId) await updateDocData('demo_trips', c.tripId, { inAt: new Date().toISOString(), kmIn: mileage, socIn: soc ?? null, damage })
+            await updateDocData('demo_fleet', c.id, { tripId: '', tdCount30: (Number(c.tdCount30) || 0) + 1, tdDates: [...(Array.isArray(c.tdDates) ? c.tdDates : []), todayBangkok()].slice(-200), soc, mileage, note: damage ? `รอยใหม่: ${damage}` : '', status })
             showToast('✅ รับรถคืนแล้ว' + (status === 'charging' ? ' — แบตต่ำ ตั้งเป็นชาร์จอยู่' : ''), 'success')
             await loadData()
           } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
@@ -231,6 +257,25 @@ export default async function DemoFleetPage(container) {
         }
       })
     })
+  }
+
+  // (v1.0.3363) ประวัติออกรถของคันนี้ และค้นว่าวันนั้นใครขับ (ใบสั่งจราจรหรือรอยที่เพิ่งเจอ)
+  const line = (a, b, c = '') => `<div style="padding:10px 0;border-top:1px solid var(--border);font-size:0.85rem"><b>${a}</b><div style="color:var(--text-muted);font-size:0.78rem">${b}</div>${c}</div>`
+  async function openTrips(c) {
+    const rows = await listDocs('demo_trips', [['carId', '==', c.id]], 'outAt', 'desc', 100).catch(() => null)
+    openModal({ title: `🕒 ประวัติทดลองขับ ${escHtml(c.plate || c.model || '')}`, size: 'sm', body: !rows ? 'อ่านประวัติไม่ได้ ลองใหม่อีกครั้ง' : rows.length ? rows.map(t => line(escHtml(t.customer || '-'), [formatDateTime(t.outAt), t.inAt ? `${tripMins(t) ?? 0} นาที` : 'ยังไม่คืนรถ', tripKm(t) != null ? `${tripKm(t)} กม.` : '', escHtml(t.staff || '')].filter(Boolean).join(' · '), t.damage ? `<div style="color:var(--danger);font-size:0.78rem">รอยใหม่: ${escHtml(t.damage)}</div>` : '')).join('') : 'ยังไม่มีประวัติ ระบบเริ่มเก็บทุกครั้งที่กดออกทดลองขับ' })
+  }
+  function openWho() {
+    const { el } = openModal({ title: '🔎 วันนั้นใครขับ', size: 'sm', body: `<div style="display:grid;gap:10px"><div style="font-size:0.8rem;color:var(--text-muted)">ได้ใบสั่งจราจรหรือเจอรอยที่รถ ใส่ทะเบียนกับวันเวลา ระบบหาให้ทั้งรถทดลองขับและรถสำรอง</div>
+      <div class="input-group"><label class="input-label" for="wd-plate">ทะเบียน (ว่างไว้ = ทุกคัน)</label><input class="input" id="wd-plate" list="wd-l"><datalist id="wd-l">${cars.map(c => `<option value="${escHtml(c.plate || '')}">`).join('')}</datalist></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="input-group"><label class="input-label" for="wd-date">วันที่</label><input class="input" type="date" id="wd-date"></div><div class="input-group"><label class="input-label" for="wd-time">เวลา (ถ้ารู้)</label><input class="input" type="time" id="wd-time"></div></div><div id="wd-out"></div></div>` })
+    const data = Promise.all([listDocs('demo_trips', [], 'outAt', 'desc', 3000).catch(() => []), listDocs('loaner_loans', [], 'loanDate', 'desc', 2000).catch(() => [])])
+    const v = id => el.querySelector(id).value.trim(), find = async () => {
+      if (!v('#wd-date')) return
+      const [trips, loans] = await data, rows = whoDrove({ plate: v('#wd-plate'), date: v('#wd-date'), time: v('#wd-time') }, { trips, loans })
+      el.querySelector('#wd-out').innerHTML = rows.length ? rows.map(r => line(`${r.kind === 'loan' ? '🚙' : '🚗'} ${escHtml(r.who || '-')}`, [escHtml(r.plate), r.kind === 'loan' ? `ยืมรถสำรอง ${formatDate(r.from)} ถึง ${r.to ? formatDate(r.to) : 'ยังไม่คืน'}` : `${formatDateTime(r.from)} ถึง ${r.to ? formatDateTime(r.to) : 'ยังไม่คืน'}`, r.staff ? 'เซลส์ ' + escHtml(r.staff) : ''].filter(Boolean).join(' · '), r.phone ? callLink(r.phone, r.who) : '')).join('') : '<div style="padding:10px 0;color:var(--text-muted);font-size:0.85rem">ไม่พบการใช้รถช่วงนั้น อาจเป็นพนักงานใช้รถเอง หรือเกิดก่อนเริ่มเก็บประวัติ</div>'
+    }
+    ;['#wd-plate', '#wd-date', '#wd-time'].forEach(i => el.querySelector(i).addEventListener('change', find))
   }
 
   await loadData()
