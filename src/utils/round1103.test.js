@@ -52,7 +52,7 @@ describe('v1.0.1103 plate + call list', () => {
       { custName: 'ค', status: 'ส่งมอบแล้ว', deliveryDate: '2026-11-05' },
     ], { today: T })
     expect(r.n).toBe(2)
-    expect(r.text).toContain('เกิน 45 วัน 1 คัน')
+    expect(r.text).toContain('เกิน 30 วัน 1 คัน')
     expect(r.text.indexOf('ก ·')).toBeLessThan(r.text.indexOf('ค ·'))
   })
   it('"ใครควรได้โทรตามวันนี้"', () => {

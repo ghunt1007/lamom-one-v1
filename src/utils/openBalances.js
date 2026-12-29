@@ -7,6 +7,7 @@ import { FIN_PAY_SINCE } from './finPayDoc.js'
 import { isCashBooking } from './finance.js'
 import { finName } from './bookingQuestions.js'
 import { hasBill } from './payables.js'
+import { plateDeposit } from './plateList.js'
 import { carOf } from './carLabel.js'
 
 const n = v => Number(v) || 0
@@ -21,6 +22,7 @@ export function openBalances({ bookings = [], orders = [], claims = [], payroll 
     const sold = isDelivered(b) ? day(b.cutDate || b.actualDeliveryDate) : '', booked = day(b.bookingDate), no = b.bookingNo || ''
     if (sold && by(sold, D) && sold >= FIN_PAY_SINCE && !b.rightsOnly && !isCashBooking(b) && n(b.financeAmount) && !(n(b.finPaidAmount) && by(day(b.finPaidDate) || D, D)))
       add('ลูกหนี้ไฟแนนซ์', finName(b.financeCo) || 'ไฟแนนซ์', `ค่ารถ ${carOf(b)} ${b.custName || ''} ${no}`.trim(), sold, b.financeAmount)
+    if (sold && by(sold, D) && plateDeposit(b) && !(day(b.redDepositBackDate) && by(day(b.redDepositBackDate), D))) add('มัดจำป้ายแดงที่ต้องคืนลูกค้า', b.custName || '', `ป้าย ${b.redPlate || '-'} ${carOf(b)} ${no}`.trim(), sold, plateDeposit(b), 'ยังไม่ได้บันทึกว่าคืน')
     if (!by(booked, D)) continue
     const off = isCancelled(b) ? day(b.cancelDate) : ''
     if (isCancelled(b) && (!off || by(off, D))) {
