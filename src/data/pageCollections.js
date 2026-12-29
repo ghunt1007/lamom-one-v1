@@ -740,7 +740,8 @@ export const PAGE_COLLECTIONS = {
  ],
  "/quality/compliance": [
   "compliance_checklist",
-  "notes"
+  "notes",
+  "tasks"
  ],
  "/quality/legal-reference": [
   "legal_references"
@@ -1724,7 +1725,9 @@ export const PAGE_COLLECTIONS = {
  "/settings/whitelabel": [
   "whitelabel_settings"
  ],
- "/settings/daily-report": [],
+ "/settings/daily-report": [
+  "system_integrations"
+ ],
  "/settings": [
   "exchange_rates",
   "finance_settings",

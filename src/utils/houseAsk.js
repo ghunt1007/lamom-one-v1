@@ -20,7 +20,7 @@ export function houseAsk(q) {
   if (/^โบนัส(?:พนักงาน|ทีม)?\s*(?:ปีนี้|เดือนนี้)\s*(?:จ่าย|รวม)?(?:ไป)?(?:แล้ว)?\s*(?:เท่าไหร่|เท่าไร|กี่บาท|ใครบ้าง)|^จ่ายโบนัส(?:ไป)?(?:แล้ว)?เท่าไหร่/.test(s)) return { kind: 'bonus', month: /เดือนนี้/.test(s) }
   return planAsk(s)
 }
-export const MANAGER_KINDS = new Set(['leftlogin', 'noconsent', 'branch', 'budget', 'partsvalue', 'partnertop', 'lease', 'kpi', 'bonus'])
+export const MANAGER_KINDS = new Set(['leftlogin', 'accexp', 'reportok', 'noconsent', 'branch', 'budget', 'partsvalue', 'partnertop', 'lease', 'kpi', 'bonus'])
 
 export function partsValueText(parts) {
   const has = alive(parts).filter(p => num(p.qty) > 0), known = has.filter(p => num(p.unitCost) > 0), sum = known.reduce((a, p) => a + p.qty * p.unitCost, 0), no = has.length - known.length
