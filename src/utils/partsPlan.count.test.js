@@ -26,3 +26,8 @@ describe('งานที่ลูกค้ายังไม่ทำ', () => {
   })
   it('ไม่กันการตั้งเตือนเช็กระยะรอบถัดไป', () => expect(nextServiceReminder({ type: 'service', plate: '1กก1', mileage: 10000 }, '2026-12-29', [r])).toBeTruthy())
 })
+it('ของที่ลูกค้าถามหาแต่ไม่มี นับเป็นความต้องการ', async () => {
+  const { partsPlan } = await import('./partsPlan.js')
+  const [p] = partsPlan([{ id: 'a', qty: 0, minQty: 0, asks: [{ at: '2026-12-20', qty: 6 }, { at: '2026-12-10', qty: 3 }, { at: '2026-01-01', qty: 50 }] }], [], [], '2026-12-29')
+  expect(p.lost).toEqual({ times: 2, qty: 9 }); expect(p.order).toBe(6); expect(p.used).toBe(0)
+})

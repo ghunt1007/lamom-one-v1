@@ -43,3 +43,20 @@ export function bankFlags(rows = [], prev = [], pii = {}) {
   }
   return out
 }
+
+/** (v1.0.3352) เรื่องที่การเทียบกับเดือนก่อนมองไม่เห็น: ยังไม่มีเลขบัญชี · เข้ารอบจ่ายครั้งแรก · เงินเดือนฐานถูกแก้แม้นิดเดียว
+ *  pii = null แปลว่าอ่านเลขบัญชีไม่ได้ ไม่เดาว่าไม่มี · ไม่มีรอบที่จ่ายไว้เลย = ไม่บอกว่าใครใหม่ */
+export function runNotes(rows = [], prev = [], pii = null) {
+  const last = {}, out = [], baht = v => Math.round(n(v)).toLocaleString('en-US')
+  for (const r of prev || []) if (r && !r.deleted && r.staffId && r.status === 'paid') last[r.staffId] = r
+  const any = Object.keys(last).length > 0, banked = pii && Object.values(pii).some(x => digits(x?.bankAccount).length >= 8) // ไม่มีใครกรอกเลย = ร้านไม่ได้ใช้ช่องนี้
+  for (const s of rows) {
+    if (!s || s.status === 'paid' || n(s.base) <= 0) continue
+    const p = last[s.id], why = []
+    if (banked && digits(pii[s.id]?.bankAccount).length < 8) why.push('ยังไม่มีเลขบัญชี')
+    if (any && !p) why.push(`จ่ายครั้งแรก เงินเดือน ${baht(s.base)} ตรวจให้ตรงสัญญาจ้าง`)
+    else if (p && n(p.base) > 0 && Math.abs(n(p.base) - n(s.base)) >= 1) why.push(`เงินเดือนเปลี่ยนจาก ${baht(p.base)} เป็น ${baht(s.base)}`)
+    if (why.length) out.push({ id: s.id, name: s.name, why: why.join(' · ') })
+  }
+  return out
+}

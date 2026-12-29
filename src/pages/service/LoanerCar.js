@@ -11,6 +11,7 @@ import { kpi } from '../../utils/kpiCard.js'
 import { needNum } from '../../utils/numInput.js'
 import { callLink } from '../../utils/callLink.js'
 import { printLoanerAgreement } from '../../utils/loanerDoc.js'
+import { openRecord, editBtn, bindEdit } from '../../utils/recordForm.js'
 import { openLoanOf, openLoanOfJob, jobsInShop, loanError, returnError, returnNotes, samePlate } from '../../utils/loanerFlow.js'
 
 const CAR_STATUS = {
@@ -18,6 +19,19 @@ const CAR_STATUS = {
   loaned:    { label: 'ปล่อยยืม', color: 'warning' },
   service:   { label: 'เข้าซ่อม', color: 'danger' },
   cleaning:  { label: 'ทำความสะอาด', color: 'primary' },
+}
+
+const CAR_FORM = cars => ({
+  icon: '🚙', editText: 'แก้ข้อมูลรถสำรอง', col: 'loaner_cars', step: true, nameOf: r => r.model,
+  fields: [{ key: 'model', label: 'รุ่นรถ', required: true }, { key: 'plate', label: 'ทะเบียน', required: true }, { key: 'color', label: 'สี' }, { key: 'fuel', label: 'เชื้อเพลิง' }, { key: 'km', label: 'เลขไมล์ (กม.)', type: 'number' }, { key: 'fuelLevel', label: 'แบตหรือเชื้อเพลิง (%)', type: 'number' }, { key: 'insuranceExp', label: 'ประกันหมดวันที่', type: 'date' }, { key: 'taxExp', label: 'ภาษีรถหมดวันที่', type: 'date' }],
+  check: (row, r) => row.fuelLevel > 100 ? 'แบตหรือเชื้อเพลิงไม่เกิน 100' : cars.some(c => c.id !== r.id && samePlate(c.plate, row.plate)) ? 'มีรถทะเบียนนี้อยู่แล้ว' : '',
+  toSave: (row, r) => ({ ...row, km: row.km ?? r.km ?? 0, fuelLevel: row.fuelLevel ?? r.fuelLevel ?? 0 }),
+})
+// เลยวันแล้วไม่ควรให้ลูกค้าเอาไปขับ
+export const carPapers = (c, today) => [['insuranceExp', 'ประกัน'], ['taxExp', 'ภาษีรถ']].filter(([k]) => c[k] && c[k] < today).map(([, l]) => `${l}หมดแล้ว`)
+const EXTEND = {
+  icon: '📅', editText: 'เลื่อนวันคืนรถ', col: 'loaner_loans', step: true, nameOf: r => r.custName,
+  fields: [{ key: 'returnDate', label: 'กำหนดคืนใหม่', type: 'date', required: true }], check: (row, r) => row.returnDate < r.loanDate ? 'วันคืนต้องไม่ก่อนวันยืม' : '',
 }
 
 export default async function LoanerCarPage(container) {
@@ -131,6 +145,8 @@ export default async function LoanerCarPage(container) {
         showToast('✅ อัปเดตแล้ว', 'success')
       })
     })
+    bindEdit(container, CAR_FORM(cars), cars, loadData)
+    document.querySelectorAll('.extend-btn').forEach(b => b.addEventListener('click', () => { const l = loans.find(x => x.id === b.dataset.id); if (l) openRecord(EXTEND, l, { reload: loadData }) }))
     document.querySelectorAll('.loan-print-btn').forEach(btn => btn.addEventListener('click', () => {
       const l = loans.find(x => x.id === btn.dataset.id)
       if (l) printLoanerAgreement(l)
@@ -168,7 +184,9 @@ export default async function LoanerCarPage(container) {
             </div>
           </div>
           ${c.loanedTo ? `<div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:8px">👤 ยืมโดย: ${escHtml(c.loanedTo)}</div>` : ''}
+          ${carPapers(c, todayBangkok()).map(t => `<div style="font-size:0.78rem;color:var(--danger);margin-bottom:6px">⚠️ ${t}</div>`).join('')}
           <div style="display:flex;gap:4px;flex-wrap:wrap">
+            ${editBtn(c.id)}
             ${c.status === 'loaned' ? `<button class="btn btn-xs btn-success car-status-btn" data-id="${c.id}" data-s="available">คืนรถ</button>` : ''}
             ${c.status === 'available' ? `<button class="btn btn-xs btn-warning car-status-btn" data-id="${c.id}" data-s="service">ส่งซ่อม</button>` : ''}
             ${c.status === 'service' ? `<button class="btn btn-xs btn-success car-status-btn" data-id="${c.id}" data-s="available">ซ่อมเสร็จ</button>` : ''}
@@ -181,7 +199,8 @@ export default async function LoanerCarPage(container) {
 
   function renderLoans() {
     if (!loans.length) return '<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-title">ยังไม่มีใครยืมรถสำรอง</div><div class="empty-desc"></div></div>'
-    const sorted = [...loans].sort((a, b) => String(b.loanDate || '').localeCompare(String(a.loanDate || '')))
+    const act = l => l.status === 'active' ? 0 : 1
+    const sorted = [...loans].sort((a, b) => act(a) - act(b) || (act(a) ? 0 : String(a.returnDate || '').localeCompare(String(b.returnDate || ''))) || String(b.loanDate || '').localeCompare(String(a.loanDate || '')))
     return `<div class="card" style="padding:0;overflow:hidden">
       <div class="table-wrap"><table class="table">
         <thead><tr><th>ลูกค้า</th><th>รถสำรอง</th><th>ใบงาน</th><th>วันยืม</th><th>กำหนดคืน</th><th>สถานะ</th><th></th></tr></thead>
@@ -198,7 +217,7 @@ export default async function LoanerCarPage(container) {
               <td style="font-size:0.8rem">${escHtml(formatDate(l.loanDate))}</td>
               <td style="font-size:0.8rem;color:${isOverdue?'var(--danger)':'inherit'}">${escHtml(formatDate(l.returnDate))} ${isOverdue?'⚠️':''}</td>
               <td><span class="badge badge-${l.status==='returned'?'success':'warning'}">${l.status==='returned'?'คืนแล้ว':'กำลังยืม'}</span></td>
-              <td style="white-space:nowrap"><button class="btn btn-xs btn-secondary loan-print-btn" data-id="${l.id}" title="พิมพ์ใบยืมรถ">🖨</button> ${l.status === 'active' ? `<button class="btn btn-xs btn-success return-btn" data-id="${l.id}">รับคืน</button>` : ''}</td>
+              <td style="white-space:nowrap"><button class="btn btn-xs btn-secondary loan-print-btn" data-id="${l.id}" title="พิมพ์ใบยืมรถ">🖨</button> ${l.status === 'active' ? `<button class="btn btn-xs btn-secondary extend-btn" data-id="${l.id}">📅 เลื่อนคืน</button> <button class="btn btn-xs btn-success return-btn" data-id="${l.id}">รับคืน</button>` : ''}</td>
             </tr>`
           }).join('')}
         </tbody>
@@ -258,6 +277,8 @@ export default async function LoanerCarPage(container) {
       const bad = loanError({ custName, carId, loanDate, returnDate }); if (bad) return showToast('❗ ' + bad, 'error')
       const car = cars.find(c => c.id === carId)
       if (!car) return
+      const old = carPapers(car, returnDate)
+      if (old.length && !await confirmDialog({ title: '⚠️ เอกสารรถไม่ครบช่วงที่ยืม', message: `${old.map(t => t.replace('หมดแล้ว', 'หมดก่อนวันคืน')).join(' และ')} ถ้าเกิดอุบัติเหตุอาจไม่คุ้มครอง ให้ยืมต่อไหม`, confirmText: 'ให้ยืม' })) return
       const fuelOut = needNum('#ll-fuel', 'แบต/เชื้อเพลิงตอนออก', { max: 100, root: el }); if (fuelOut === null) return
       const kmOut = needNum('#ll-km', 'เลขไมล์ตอนออก', { root: el }); if (kmOut === null) return
       const save = el.querySelector('#ll-s'); save.disabled = true

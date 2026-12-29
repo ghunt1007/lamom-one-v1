@@ -17,11 +17,16 @@ export function onOrder(orders = [], stock = []) {
 export function partsPlan(stock = [], jobs = [], orders = [], today = '') {
   const use = new Map(partsAnalysis(stock, jobs, { today }).map(r => [r.id, r])), coming = onOrder(orders, stock)
   return stock.filter(p => p && !p.deleted).map(p => {
-    const u = use.get(p.id) || { used: 0 }, qty = num(p.qty), min = num(p.minQty), perDay = u.used / 90, days = perDay > 0 ? Math.floor(Math.max(0, qty) / perDay) : null, inc = coming.get(p.id) || 0
+    const u = use.get(p.id) || { used: 0 }, qty = num(p.qty), min = num(p.minQty), miss = lostSales(p, today), perDay = (u.used + miss.qty) / 90, days = perDay > 0 ? Math.floor(Math.max(0, qty) / perDay) : null, inc = coming.get(p.id) || 0
     const st = qty <= 0 ? 'out' : qty <= min ? 'low' : days != null && days <= SOON_DAYS ? 'soon' : 'ok'
     const want = Math.max(min + 1, Math.ceil(perDay * COVER_DAYS))
-    return { ...p, qty, min, used: u.used, month: Math.round(u.used / 3 * 10) / 10, days, coming: inc, lastUsed: u.lastUsed || '', st, order: st === 'ok' ? 0 : Math.max(0, want - Math.max(0, qty) - inc) }
+    return { ...p, qty, min, used: u.used, month: Math.round(u.used / 3 * 10) / 10, days, coming: inc, lost: miss, lastUsed: u.lastUsed || '', st, order: st === 'ok' ? 0 : Math.max(0, want - Math.max(0, qty) - inc) }
   }).sort((a, b) => RANK[a.st] - RANK[b.st] || String(a.name || '').localeCompare(String(b.name || ''), 'th'))
+}
+/** (v1.0.3352) ลูกค้าถามหาแต่ของไม่มี ใน 90 วัน (lost sales) นับเป็นความต้องการจริงด้วย ไม่งั้นของที่หมดบ่อยจะดูเหมือนขายไม่ได้ */
+export function lostSales(p, today = '') {
+  const from = today ? Date.parse(today) - 90 * 864e5 : 0, l = (p?.asks || []).filter(a => Date.parse(a?.at) >= from)
+  return { times: l.length, qty: l.reduce((a, x) => a + (num(x.qty) || 1), 0) }
 }
 /** ประวัติปรับยอด เก็บล่าสุด 30 ครั้ง */
 export const stockLog = (p, e) => [e, ...(p.log || [])].slice(0, 30)

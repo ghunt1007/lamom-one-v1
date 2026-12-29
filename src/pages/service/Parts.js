@@ -7,7 +7,7 @@ import { showToast, on } from '../../core/store.js'
 import { companyScopeFilters } from '../../core/companyScope.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency, formatDate, todayBangkok, dmy } from '../../utils/format.js'
-import { openModal } from '../../utils/modal.js'
+import { openModal, promptDialog } from '../../utils/modal.js'
 import { exportToExcel } from '../../utils/importExport.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
@@ -43,7 +43,7 @@ export default async function PartsPage(container) {
   const history = async () => { [jobs, orders] = await Promise.all([listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 2000).catch(() => []), listLive('parts_orders', [], 'createdDate', 'desc', 500).catch(() => [])]); if (alive() && loaded) { plan(); render() } }
   const offCompany = on('activeCompanyFilter', () => { watch(); history() })
 
-  const facts = p => [p.month ? `ใช้เดือนละ ${p.month}` : p.lastUsed ? '' : 'ยังไม่เคยใช้ในใบงาน', p.days != null && p.qty > 0 && `พออีกประมาณ ${p.days} วัน`, p.coming && `สั่งแล้ว ${p.coming}`].filter(Boolean).join(' · ')
+  const facts = p => [p.month ? `ใช้เดือนละ ${p.month}` : p.lastUsed ? '' : 'ยังไม่เคยใช้ในใบงาน', p.days != null && p.qty > 0 && `พออีกประมาณ ${p.days} วัน`, p.coming && `สั่งแล้ว ${p.coming}`, p.lost?.times && `ลูกค้าถามหาแต่ไม่มีของ ${p.lost.times} ครั้ง`].filter(Boolean).join(' · ')
 
   function openPart(p) {
     const used = jobs.flatMap(j => jobParts(j).filter(x => x.partId === p.id).map(x => ({ at: j.doneAt || j.createdAt, text: `ใช้ ${x.qty} ในงาน ${[j.plate, j.customer || j.custName].filter(Boolean).join(' ')}` })))
@@ -55,7 +55,14 @@ export default async function PartsPage(container) {
         ${line('รหัส', escHtml(p.sku || ''))}${line('ยี่ห้อ', escHtml(p.brand || ''))}${line('หมวด', escHtml(p.category || ''))}${line('เก็บไว้ที่', escHtml(p.location || ''))}${line('เตือนเมื่อเหลือ', p.min ? `${p.min}` : 'ยังไม่ตั้ง')}
         ${line('ราคาทุน', p.unitCost ? formatCurrency(p.unitCost) : 'ยังไม่ใส่')}${line('ราคาขาย', p.unitPrice ? formatCurrency(p.unitPrice) : 'ยังไม่ใส่')}${line('กำไรต่อหน่วย', gain != null && `<b style="color:var(--${gain >= 0 ? 'success' : 'danger'})">${formatCurrency(gain)}</b>`)}
         <div style="font-weight:700;margin:14px 0 4px">ความเคลื่อนไหว</div>${log.map(x => `<div style="font-size:0.82rem;color:var(--text-muted);padding:3px 0">${formatDate(x.k)} · ${escHtml(x.text)}</div>`).join('') || '<div style="font-size:0.82rem;color:var(--text-muted)">ยังไม่มี</div>'}`,
-      footer: '<button class="btn btn-secondary" id="pt-e">✏️ แก้ไข</button><button class="btn btn-primary" id="pt-a">📦 ปรับจำนวน</button>',
+      footer: `<button class="btn btn-ghost" id="pt-ask" style="margin-right:auto">🙋 ถามหาแต่ไม่มีของ</button><button class="btn btn-secondary" id="pt-e">✏️ แก้ไข</button><button class="btn btn-primary" id="pt-a">📦 ปรับจำนวน</button>`,
+    })
+    // ขายไม่ได้เพราะของไม่มี: จดครั้งละแตะเดียว แล้วยอดที่ควรสั่งจะคิดรวมให้
+    el.querySelector('#pt-ask').addEventListener('click', async e => {
+      const qty = Number(await promptDialog({ title: '🙋 ลูกค้าถามหาแต่ไม่มีของ', label: `ต้องการกี่${p.unit || 'ชิ้น'}`, value: '1', type: 'number' })), btn = e.target
+      if (!(qty > 0)) return
+      btn.disabled = true
+      try { await updateDocData('parts', p.id, { asks: [{ at: new Date().toISOString(), qty, by: myName() || '' }, ...(p.asks || [])].slice(0, 60) }); showToast('จดแล้ว จำนวนที่ควรสั่งคิดรวมให้แล้ว', 'success'); close() } catch { btn.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     el.querySelector('#pt-e').addEventListener('click', () => { close(); openRecord(FORM(p), p) })
     el.querySelector('#pt-a').addEventListener('click', () => { close(); adjust(p) })

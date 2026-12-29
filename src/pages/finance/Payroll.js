@@ -1,7 +1,7 @@
 import { navigate } from '../../core/router.js'
 import { payId } from '../../utils/commissionPay.js'
 import { monthlyWithholding, withholdingWithBonus } from '../../utils/withholdingTax.js'
-import { payrollVariance, varianceWhy, bankFlags, bankTail } from '../../utils/payrollVariance.js'
+import { payrollVariance, varianceWhy, bankFlags, bankTail, runNotes } from '../../utils/payrollVariance.js'
 import { ssoEmployee, ssoMax } from '../../utils/socialSecurity.js'
 import { ewfOn, ewfEmployee, ewfRate, ewfPct, EWF_MIN_STAFF } from '../../utils/welfareFund.js'
 import { listDocs, listLive, createDoc, updateDocData, setDocData, seedDemoData, getCommissionData, incrementField, readDoc } from '../../core/db.js'
@@ -216,6 +216,7 @@ export default async function PayrollPage(container) {
 
   // (v1.0.3002) แถวที่บันทึกไว้แล้วแต่ยังไม่จ่าย และ OT/วันลาเปลี่ยนไปหลังบันทึก (อนุมัติ OT/ใบลาเพิ่มทีหลัง)
   const bankBad = () => bankFlags(staffList, prevRecords, piiMap)
+  const notes = () => usingDemoStaff ? [] : runNotes(staffList, prevRecords, piiMap)
   function variance() { return payrollVariance(staffList, prevRecords, netPay) }
   function autoStale() {
     if (unread.length) return [] // (v1.0.3322) อ่าน OT/เงินกู้ไม่ได้ → ห้ามชวนดึงยอดใหม่ ไม่งั้น OT ที่ผู้จัดการบันทึกไว้จะถูกล้างเป็น 0
@@ -312,6 +313,7 @@ export default async function PayrollPage(container) {
           <span style="flex:1;min-width:200px;font-size:0.85rem">💼 ${z.length} คนยังไม่มีเงินเดือนในระบบ (${z.slice(0, 3).map(x => escHtml(x.name)).join(', ')}${z.length > 3 ? ' …' : ''}) — กด ✏️ ใส่รายคน หรือกรอกทีเดียวทุกคนที่หน้าพนักงาน › 📥 กรอกจาก Excel</span>
           <button class="btn btn-sm btn-secondary" id="pay-nosal-go">ไปหน้าพนักงาน</button></div>` : '')(staffList.filter(x => x.status !== 'paid' && !(Number(x.base) > 0)))}
         ${(b => !usingDemoStaff && b.length ? `<div class="card" id="pay-bank-banner" style="padding:10px 14px;margin-bottom:12px;font-size:0.85rem;border:1px solid color-mix(in srgb,var(--danger) 45%,transparent)">🏦 <b>ถามเจ้าตัวก่อนโอน ${b.length} คน</b>${b.slice(0, 5).map(x => `<div style="margin-top:4px;overflow-wrap:anywhere">${escHtml(x.name)} ${escHtml(x.why)}</div>`).join('')}${b.length > 5 ? `<div style="margin-top:4px">อีก ${b.length - 5} คน</div>` : ''}</div>` : '')(bankBad())}
+        ${(b => b.length ? `<div class="card" id="pay-notes" style="padding:10px 14px;margin-bottom:12px;font-size:0.85rem">📝 <b>ดูอีกนิดก่อนจ่าย ${b.length} คน</b>${b.slice(0, 6).map(x => `<div style="margin-top:4px;overflow-wrap:anywhere">${escHtml(x.name)} <span style="color:var(--text-muted)">${escHtml(x.why)}</span></div>`).join('')}${b.length > 6 ? `<div style="margin-top:4px">อีก ${b.length - 6} คน</div>` : ''}</div>` : '')(notes())}
         ${!usingDemoStaff && variance().length ? `<div class="card" id="pay-var-banner" style="padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid color-mix(in srgb,var(--info, var(--primary)) 45%,transparent)">
           <span style="flex:1;min-width:200px;font-size:0.85rem">🔍 ตรวจก่อนจ่าย: ${variance().length} คนยอดสุทธิต่างจากเดือนก่อนเกิน 20% (${variance().map(v => escHtml(v.name)).slice(0, 3).join(', ')}${variance().length > 3 ? ' …' : ''})</span>
           <button class="btn btn-sm btn-secondary" id="pay-var-open">ดูว่าต่างเพราะอะไร</button></div>` : ''}

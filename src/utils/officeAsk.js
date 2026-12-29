@@ -1,6 +1,7 @@
 // (v1.0.2904) 🗂 ถามงานออฟฟิศที่มาจากเอกสาร (โยนให้ AI อ่านแล้วเก็บเข้าหน้า) — LAMI + LINE ใช้ร่วมกัน
 // บิลรอจ่าย · สัญญา/ใบอนุญาตใกล้หมด · ดีลองค์กร · รีวิวรอตอบ · ประชุมล่าสุด · Recall · ผลโฆษณา · ผู้สมัครงาน
 // ฟังก์ชันล้วน ทดสอบได้ · gate = เรื่องที่เฉพาะผู้จัดการ/ฝ่ายนั้นดูได้
+import { contractDecide } from './contractDates.js'
 import { payables, dueText, hasBill, partsBills } from './payables.js'
 import { formatDate, ymdBangkok } from './format.js'
 
@@ -32,7 +33,7 @@ export const OFFICE_TOPICS = {
     not: /ลูกค้า|จอง|เช่าซื้อ|ไฟแนนซ์|รับประกัน|ประกันรถ|ซื้อขาย/, cols: ['contracts', 'licenses'], gate: 'manager', page: '/documents/contracts', label: '📜 เปิดหน้าสัญญา',
     answer({ contracts, licenses }, { today, q }) {
       const lic = /ใบอนุญาต|ไลเซนส์/.test(q) && !/สัญญา/.test(q)
-      const rows = [...(lic ? [] : alive(contracts).filter(c => c.endDate && !['terminated', 'cancelled'].includes(c.status)).map(c => ({ icon: '📜', name: `${c.title || 'สัญญา'}${c.party ? ` (${c.party})` : ''}`, end: day(c.endDate) }))),
+      const rows = [...(lic ? [] : alive(contracts).filter(c => c.endDate && !['terminated', 'cancelled', 'ended'].includes(c.status)).map(c => ({ icon: '📜', name: `${c.title || 'สัญญา'}${c.party ? ` (${c.party})` : ''}${Number(c.noticeDays) > 0 ? ' วันสุดท้ายที่แจ้งไม่ต่อ' : ''}`, end: contractDecide(c, today) }))),
         ...alive(licenses).filter(l => l.expiry).map(l => ({ icon: '🎫', name: l.name, end: day(l.expiry) }))].filter(x => x.end >= plus(today, -60)).sort((a, b) => a.end.localeCompare(b.end))
       const near = rows.filter(x => x.end <= plus(today, 90))
       const what = lic ? 'ใบอนุญาต' : 'สัญญา/ใบอนุญาต'
