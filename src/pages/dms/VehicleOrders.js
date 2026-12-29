@@ -1,3 +1,4 @@
+import { seesCost, costRows } from '../../utils/costView.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { watchDocs, createDoc, updateDocData, softDelete, seedDemoData, listDocs, listAllDocs } from '../../core/db.js'
 import { ORDER_IMPORT_COLS, planOrderImport } from '../../utils/orderImport.js'
@@ -64,7 +65,7 @@ export default async function VehicleOrdersPage(container) {
     })
     const totalCost = orders.filter(o => ORDER_LIVE.includes(o.status)).reduce((s, o) => s + (o.unitCost || 0) * remainQty(o), 0)
     const el = document.getElementById('order-value')
-    if (el) el.textContent = totalCost ? `มูลค่ารถที่สั่งแล้วยังไม่ถึง ${formatCurrency(totalCost)}` : ''
+    if (el) el.textContent = totalCost && seesCost() ? `มูลค่ารถที่สั่งแล้วยังไม่ถึง ${formatCurrency(totalCost)}` : ''
     const totEl = document.getElementById('order-total')
     if (totEl) totEl.textContent = `${orders.length} รายการ`
   }
@@ -98,7 +99,7 @@ export default async function VehicleOrdersPage(container) {
       <table class="tbl-cards">
         <thead><tr>
           <th>เลขที่คำสั่ง</th><th>ยี่ห้อ/รุ่น</th><th>สี</th><th>จำนวน</th>
-          <th>ต้นทุน/คัน</th><th>มูลค่ารวม</th><th>สถานะ</th><th>วันรับคาด</th><th>ผู้ขาย</th><th></th>
+          <th class="cost-only">ต้นทุน/คัน</th><th class="cost-only">มูลค่ารวม</th><th>สถานะ</th><th>วันรับคาด</th><th>ผู้ขาย</th><th></th>
         </tr></thead>
         <tbody>${filtered.map(o => tableRow(o)).join('')}</tbody>
       </table>
@@ -119,8 +120,8 @@ export default async function VehicleOrdersPage(container) {
         </td>
         <td>${o.color ? escHtml(o.color) : '<span class="tbl-empty">-</span>'}</td>
         <td style="text-align:center;font-weight:700">${orderedQty(o)} คัน${o.receivedQty && o.status !== 'arrived' ? `<div style="font-size:0.75rem;font-weight:400;color:var(--text-muted)">รับแล้ว ${receivedQty(o)}</div>` : ''}</td>
-        <td style="color:var(--text-2)" data-l="ต้นทุน/คัน">${formatCurrency(o.unitCost)}</td>
-        <td style="font-weight:600;color:var(--accent)" data-l="รวม">${formatCurrency(total)}</td>
+        <td class="cost-only" style="color:var(--text-2)" data-l="ต้นทุน/คัน">${formatCurrency(o.unitCost)}</td>
+        <td class="cost-only" style="font-weight:600;color:var(--accent)" data-l="รวม">${formatCurrency(total)}</td>
         <td><span class="badge badge-${st.badge}">${st.label}</span></td>
         <td style="font-size:0.8rem;${isLate ? 'color:var(--danger);font-weight:600' : 'color:var(--text-2)'}" data-l="รับคาด">
           ${formatDate(o.expectedDate)}${isLate ? ' ⚠️' : ''}
@@ -175,7 +176,7 @@ export default async function VehicleOrdersPage(container) {
             ${dRow('🚗','ยี่ห้อ/รุ่น', escHtml(o.brand)+' '+escHtml(o.model)+' '+escHtml(o.variant||''))}
             ${dRow('🎨','สี', escHtml(o.color||'-'))}
             ${dRow('🔢','จำนวน',`${orderedQty(o)} คัน${o.receivedQty && o.status !== 'arrived' ? ` · รับแล้ว ${receivedQty(o)} · ค้างรับ ${remainQty(o)}` : ''}`)}
-            ${dRow('💰','ต้นทุน/คัน',formatCurrency(o.unitCost))}
+            ${!seesCost() ? '' : dRow('💰','ต้นทุน/คัน',formatCurrency(o.unitCost))}
             ${dRow('🏭','ผู้ขาย', escHtml(o.supplier||'-'))}
             ${dRow('📅','วันรับคาด',formatDate(o.expectedDate))}
             ${dRow('🗓','วันที่สั่ง',formatDate(o.createdAt))}
@@ -298,7 +299,7 @@ export default async function VehicleOrdersPage(container) {
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">${existing?.receivedQty && existing.status !== 'arrived' ? `ค้างรับ (คัน) · รับแล้ว ${existing.receivedQty}` : 'จำนวน (คัน)'}</label><input class="input" type="number" id="of-qty" value="${__escA(existing?.qty||1)}" min="1"></div>
-            <div class="input-group"><label class="input-label">ต้นทุน/คัน (บาท)</label><input class="input" type="number" id="of-cost" value="${__escA(existing?.unitCost||'')}"></div>
+            <div class="input-group cost-only"><label class="input-label">ต้นทุน/คัน (บาท)</label><input class="input" type="number" id="of-cost" value="${__escA(existing?.unitCost||'')}"></div>
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">ผู้ขาย</label><input class="input" id="of-sup" value="${escHtml(existing?.supplier||'')}"></div>
@@ -422,7 +423,7 @@ export default async function VehicleOrdersPage(container) {
   document.getElementById('order-export-btn').addEventListener('click', () => {
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
     // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-    exportToExcel(orders.map(o => ({ เลขที่:o.orderNo, ยี่ห้อ:o.brand, รุ่น:o.model, รุ่นย่อย:o.variant||"", สี:o.color, จำนวน:orderedQty(o), รับแล้ว:receivedQty(o), ต้นทุน:o.unitCost, มูลค่ารวม:(o.unitCost||0)*orderedQty(o), สถานะ:STATUS[o.status]?.label||o.status, วันรับคาด:formatDate(o.expectedDate), Supplier:o.supplier, หมายเหตุ:o.notes||"" })), `orders-${todayBangkok()}.xlsx`, 'คำสั่งซื้อ')
+    exportToExcel(costRows(orders.map(o => ({ เลขที่:o.orderNo, ยี่ห้อ:o.brand, รุ่น:o.model, รุ่นย่อย:o.variant||"", สี:o.color, จำนวน:orderedQty(o), รับแล้ว:receivedQty(o), ต้นทุน:o.unitCost, มูลค่ารวม:(o.unitCost||0)*orderedQty(o), สถานะ:STATUS[o.status]?.label||o.status, วันรับคาด:formatDate(o.expectedDate), Supplier:o.supplier, หมายเหตุ:o.notes||"" }))), `orders-${todayBangkok()}.xlsx`, 'คำสั่งซื้อ')
   })
   document.querySelectorAll('.sf-ord').forEach(btn => btn.addEventListener('click', () => {
     statusFilter = btn.dataset.sf

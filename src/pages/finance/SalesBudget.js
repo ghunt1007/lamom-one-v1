@@ -73,9 +73,9 @@ export default async function SalesBudgetPage(container) {
         <input id="sb-uplift" class="input" inputmode="decimal" style="width:76px;text-align:right" value="${uplift}"> <span style="font-size:0.84rem">%</span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${fromCopy ? `<button class="btn btn-primary" id="sb-copy">📋 ใช้เป้าปี ${be(year - 1)} +${uplift}%</button>` : ''}
-        ${fromActual ? `<button class="btn ${fromCopy ? 'btn-secondary' : 'btn-primary'}" id="sb-fromactual">✨ ตั้งจากยอดส่งมอบจริงปี ${be(year - 1)} +${uplift}%</button>` : ''}
-        <button class="btn btn-secondary" id="sb-manual">✏️ กรอกเอง</button>
+        ${fromCopy ? `<button class="btn btn-primary mgr-only" id="sb-copy">📋 ใช้เป้าปี ${be(year - 1)} +${uplift}%</button>` : ''}
+        ${fromActual ? `<button class="btn ${fromCopy ? 'btn-secondary' : 'btn-primary'} mgr-only" id="sb-fromactual">✨ ตั้งจากยอดส่งมอบจริงปี ${be(year - 1)} +${uplift}%</button>` : ''}
+        <button class="btn btn-secondary mgr-only" id="sb-manual">✏️ กรอกเอง</button>
       </div>
       ${!fromCopy && !fromActual ? `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:8px">ปี ${be(year - 1)} ยังไม่มีเป้าหรือยอดส่งมอบในระบบ จึงร่างให้ไม่ได้ — กรอกเองได้เลย</div>` : ''}
     </div>`
@@ -193,7 +193,7 @@ export default async function SalesBudgetPage(container) {
       <div style="font-weight:700;margin-bottom:4px">📋 แบ่งเป้าปี ${be(year)} ให้เซลส์รายเดือนในคลิกเดียว</div>
       <div style="font-size:0.8rem;color:var(--text-2);margin-bottom:8px">ตามสัดส่วนส่งมอบ 12 เดือนล่าสุด · ${esc(sp.months[0].ym.slice(5))}–12/${be(year)} · เดือนที่ตั้งเป้ารายคนไว้แล้วจะไม่ทับ</div>
       ${Object.entries(sp.perYear).sort((a, b) => b[1] - a[1]).map(([n, u]) => `<div style="display:flex;justify-content:space-between;font-size:0.84rem;padding:4px 0;border-bottom:1px solid var(--border-subtle)"><span>${esc(n)}</span><b>${u} คัน</b></div>`).join('')}
-      <button class="btn btn-primary" id="sb-split" style="margin-top:10px">📋 ตั้งเป้ารายเดือนให้ทุกคน</button>
+      <button class="btn btn-primary mgr-only" id="sb-split" style="margin-top:10px">📋 ตั้งเป้ารายเดือนให้ทุกคน</button>
     </div>`
   }
 
@@ -203,8 +203,8 @@ export default async function SalesBudgetPage(container) {
         <div class="page-title">🎯 เป้าทั้งปี & งบแถม</div>
         <div class="page-subtitle">เป้าส่งมอบ (คัน) + ยอดเงิน รายเดือน เทียบของจริง · งบแถม FOC</div>
       </div><div class="page-actions">
-        ${editMode ? '<button class="btn btn-success" id="sb-save">✅ บันทึกเป้า</button><button class="btn btn-secondary" id="sb-cancel">ยกเลิก</button>'
-          : `${isSet() ? '<button class="btn btn-secondary" id="sb-edit">✏️ แก้ไขเป้า</button>' : ''}<button class="btn btn-secondary" id="sb-export">📥 ส่งออก</button>`}
+        ${editMode ? '<button class="btn btn-success mgr-only" id="sb-save">✅ บันทึกเป้า</button><button class="btn btn-secondary" id="sb-cancel">ยกเลิก</button>'
+          : `${isSet() ? '<button class="btn btn-secondary mgr-only" id="sb-edit">✏️ แก้ไขเป้า</button>' : ''}<button class="btn btn-secondary" id="sb-export">📥 ส่งออก</button>`}
       </div></div></section>
       <div role="group" aria-label="เลือกปี" style="display:flex;gap:6px;margin-bottom:12px;overflow-x:auto">
         ${years.map(y => `<button class="btn btn-sm ${y === year ? 'btn-primary on' : 'btn-secondary'} sb-year" data-y="${y}">ปี ${be(y)}${y === thisYear ? ' (ปีนี้)' : y > thisYear ? ' (ปีหน้า)' : ''}</button>`).join('')}
@@ -219,7 +219,7 @@ export default async function SalesBudgetPage(container) {
       </div>
       ${tab === 'sales' ? salesTab() : tab === 'foc' ? focTab() : personTab()}
       ${editMode ? `<div class="card" style="position:sticky;bottom:calc(var(--bottom-nav-h, 0px) + 8px);margin-top:12px;padding:10px;display:flex;gap:8px;z-index:5">
-        <button class="btn btn-success" id="sb-save2" style="flex:1">✅ บันทึกเป้าปี ${be(year)}</button><button class="btn btn-secondary" id="sb-cancel2">ยกเลิก</button></div>` : ''}
+        <button class="btn btn-success mgr-only mgr-only" id="sb-save2" style="flex:1">✅ บันทึกเป้าปี ${be(year)}</button><button class="btn btn-secondary" id="sb-cancel2">ยกเลิก</button></div>` : ''}
     </div>`
     bind()
   }

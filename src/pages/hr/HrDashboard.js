@@ -102,7 +102,7 @@ export default async function HrDashboard(container) {
     ;[staff, leaves, payrollRecs, payCfg, staffDocs, pii, offboard] = await Promise.all([
       listLive('staff', companyScopeFilters(), 'startDate', 'asc', 500).catch(() => []),
       listLive('leave_requests', companyScopeFilters(), 'createdAt', 'desc', 200).catch(() => []),
-      listLive('payroll_records', [['month', 'in', [lastMonth, thisMonth]]], 'createdAt', 'asc', 1000).catch(() => []),
+      listLive('payroll_records', [['month', 'in', [lastMonth, thisMonth]]], 'createdAt', 'asc', 1000).catch(() => null),
       readDoc('settings', 'payroll').catch(() => null),
       listLive('staff_documents', companyScopeFilters(), 'uploaded', 'desc', 300).catch(() => []),
       listLive('staff_pii', companyScopeFilters(), 'updatedAt', 'desc', 500).catch(() => null), // null = ไม่มีสิทธิ์อ่าน
@@ -133,7 +133,7 @@ export default async function HrDashboard(container) {
     })
     const activeStaffCount = staff.filter(s => s.status !== 'inactive').length
     const activeIds = new Set(staff.filter(s => s.status !== 'inactive').map(s => s.id))
-    const paidThisMonth = new Set(payrollRecs.filter(r => r.status === 'paid' && r.month === thisMonth && activeIds.has(r.staffId)).map(r => r.staffId)).size // (v1.0.3008) นับคนไม่ซ้ำ เฉพาะพนักงานที่ยังทำงาน
+    const paidThisMonth = new Set((payrollRecs || []).filter(r => r.status === 'paid' && r.month === thisMonth && activeIds.has(r.staffId)).map(r => r.staffId)).size // (v1.0.3008) นับคนไม่ซ้ำ เฉพาะพนักงานที่ยังทำงาน
     const alerts = []
     if (pendingLeaves.length) {
       const names = escHtml(pendingLeaves.slice(0, 3).map(l => l.staff).join(', '))
@@ -146,7 +146,8 @@ export default async function HrDashboard(container) {
       ? { type: 'warning', icon: '⏳', nav: '/hr/staff', msg: `${escHtml(x.name)} ทำงานครบ 120 วันแล้ว (${dmy(x.day120)}) แต่ยังเป็น "ทดลองงาน" — บรรจุ/อัปเดตสถานะ · ถ้าเลิกจ้างตอนนี้ต้องจ่ายค่าชดเชย 30 วัน` }
       : { type: x.leftDecide < 0 ? 'danger' : 'warning', icon: '⏳', nav: '/hr/staff', msg: `${escHtml(x.name)} ทดลองงานครบ 120 วัน ${dmy(x.day120)} (อีก ${x.left120} วัน) — ${x.leftDecide < 0 ? 'เลยเวลาบอกล่วงหน้า 1 รอบจ่ายแล้ว' : `ควรตัดสินใจภายใน ${dmy(x.decideBy)}`} · ไม่ผ่านต้องแจ้งก่อนครบ 120 วัน ไม่งั้นต้องจ่ายค่าชดเชย` }))
     // (v1.0.3025) ใกล้/เลยวันจ่ายเงินเดือน แต่ยังไม่กดจ่ายครบ
-    const due = payrollDue({ staff, records: payrollRecs, today: todayBangkok(), payDay: payCfg?.payDay || 'last' })
+    // (v1.0.3322) HR อ่านรายการจ่ายไม่ได้ตามกฎ → ไม่เตือน (เดิมขึ้นว่ายังไม่จ่ายทุกคน แม้จ่ายครบแล้ว)
+    const due = payrollRecs && payrollDue({ staff, records: payrollRecs, today: todayBangkok(), payDay: payCfg?.payDay || 'last' })
     if (due) alerts.unshift({ type: due.daysLeft < 0 ? 'danger' : 'warning', icon: '💰', nav: '/finance/payroll', msg: escHtml(payDueText(due).replace(/^💰 /, '')) + (due.unpaid.length <= 4 ? ` — ${escHtml(due.unpaid.join(', '))}` : '') })
     // (v1.0.3035) เอกสารพนักงานหมดอายุ/ใกล้หมด (30 วัน) — ใบอนุญาตทำงาน ใบขับขี่ สัญญา ฯลฯ
     { const r = staffDocsDue(staffDocs, staff, todayBangkok(), 30)

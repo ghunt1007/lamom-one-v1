@@ -17,3 +17,11 @@ export async function mineRows(rows, key) {
   const [list, see] = await Promise.all([rows, sellerView()])
   return (list || []).filter(r => r && see(r[key], r))
 }
+
+/** (v1.0.3322) ใบลา/ใบเบิก: HR ผู้จัดการ (และตำแหน่งใน also) เห็นทั้งร้าน คนอื่นเห็นของตัวเองกับลูกทีม — มีเหตุผลการลาและค่าใช้จ่ายส่วนตัวอยู่ในนั้น */
+export async function ownOrTeam(rows, key, also = []) {
+  const u = getState('user')
+  if (['owner', 'admin', 'manager', 'hr', ...also].includes(getState('role') || u?.role) || (u?.extraGrants || []).some(g => g === 'hr' || also.includes(g))) return rows
+  const scope = await getVisibilityScope()
+  return rows.filter(r => scopeIncludesRecord(scope, r[key], r))
+}

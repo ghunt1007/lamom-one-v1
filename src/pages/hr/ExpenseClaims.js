@@ -1,4 +1,5 @@
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+import { ownOrTeam } from '../../utils/sellerView.js'
 import { navigate } from '../../core/router.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast, getState, setState } from '../../core/store.js'
@@ -49,9 +50,9 @@ export default async function ExpenseClaimsPage(container) {
 
   async function loadData() {
     loading = true
-    try { claims = (await listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 500)).filter(c => !c.deleted) } catch (e) { claims = [] }
+    try { claims = (await listDocs('expense_claims', companyScopeFilters(), 'date', 'desc', 500)).filter(c => !c.deleted); claims = await ownOrTeam(claims, 'staffName', ['finance']) } catch (e) { claims = [] }
     // (v1.0.3287) ใบเสร็จจากหน้าสแกนเดิมเก็บแยก ไม่เคยเข้ารายจ่ายของร้าน
-    scanned = oldReceipts(await listLive('expense_receipts', companyScopeFilters(), 'date', 'desc', 300).catch(() => []))
+    scanned = !APPROVER_ROLES.concat('finance').includes(getState('role') || getState('user')?.role || '') ? [] : oldReceipts(await listLive('expense_receipts', companyScopeFilters(), 'date', 'desc', 300).catch(() => []))
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }

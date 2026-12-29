@@ -308,8 +308,8 @@ export default async function WarrantyManagementPage(container) {
                 <td>
                   ${c.status === 'pending' ? `
                     <div style="display:flex;gap:4px">
-                      <button class="btn btn-xs btn-success claim-action-btn" data-id="${c.id}" data-action="approved">✓ อนุมัติ</button>
-                      <button class="btn btn-xs btn-danger claim-action-btn" data-id="${c.id}" data-action="rejected">✗ ปฏิเสธ</button>
+                      <button class="btn btn-xs btn-success claim-action-btn mgr-only" data-id="${c.id}" data-action="approved">✓ อนุมัติ</button>
+                      <button class="btn btn-xs btn-danger claim-action-btn mgr-only" data-id="${c.id}" data-action="rejected">✗ ปฏิเสธ</button>
                     </div>` : '<span style="font-size:0.75rem;color:var(--text-muted)">ดำเนินการแล้ว</span>'}
                 </td>
               </tr>`

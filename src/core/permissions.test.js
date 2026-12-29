@@ -17,8 +17,14 @@ describe('getModuleForPath', () => {
   })
 
   it('matches whichever module lists the prefix, across multiple prefixes for one module', () => {
-    expect(getModuleForPath('/training/courses')?.key).toBe('hr')
-    expect(getModuleForPath('/gamification/leaderboard')?.key).toBe('hr')
+    expect(getModuleForPath('/analytics/funnel')?.key).toBe('hr')
+    expect(getModuleForPath('/integrations')?.key).toBe('settings')
+  })
+
+  it('หน้าของตัวเองเปิดได้ทุกตำแหน่ง หน้าร่วมสองฝ่ายใช้กลุ่มใดกลุ่มหนึ่ง (v1.0.3322)', () => {
+    for (const p of ['/hr/leave', '/hr/attendance', '/settings/my-account', '/training/courses']) expect(getModuleForPath(p)).toBeNull()
+    expect(getModuleForPath('/hr/staff')?.key).toBe('hr')
+    expect(getModuleForPath('/finance/application')?.key).toBe('finance|sales')
   })
 
   it('does not match a path that merely starts with the prefix string without a slash boundary', () => {

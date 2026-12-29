@@ -2,6 +2,7 @@
  * Staff Bonus Pool — คำนวณ Bonus รายปีตาม KPI
  * Route: /hr/bonus-pool
  */
+import { isFinanceRole } from '../../utils/managerRole.js'
 import { numVal } from '../../utils/numInput.js'
 import { formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -30,6 +31,10 @@ export function kpiGrade(kpi) {
 
 export default async function BonusPoolPage(container) {
   const myGen = container.__routerGen
+  if (!isFinanceRole()) { // (v1.0.3322) กฎให้อ่านได้เฉพาะการเงิน/ผู้จัดการ — เดิมคนอื่นเปิดแล้วเห็นว่ากองโบนัสว่าง
+    container.innerHTML = '<div class="page-content"><div class="empty-state" style="padding:60px 20px"><div class="empty-icon">🔒</div><div class="empty-title">กองโบนัสดูได้เฉพาะผู้จัดการและการเงิน</div></div></div>'
+    return
+  }
   seedDemoData()
 
   let staff = []

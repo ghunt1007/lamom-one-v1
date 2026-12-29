@@ -2,6 +2,7 @@
  * สัญญาเช่ารถ
  * Route: /b2b/leasing
  */
+import { isFinanceRole } from '../../utils/managerRole.js'
 import { recordBook } from '../../utils/recordBook.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { leaseLeft, leaseEnded, monthlyRent, rentDue } from '../../utils/lease.js'
@@ -32,7 +33,7 @@ export default container => recordBook(container, {
     rows.forEach(r => { r._due = rentDue(r, rents, today); r._left = leaseLeft(r, today); r._st = r._due.some(d => d.late) ? 'late' : leaseEnded(r, today) ? 'ended' : r._left <= 6 ? 'ending' : 'active' })
   },
   groups: { key: '_st', labels: Object.fromEntries(Object.entries(ST).map(([k, v]) => [k, v[0]])) },
-  actions: (r, reload) => [...(r._due.length ? [{ label: `💵 รับค่าเช่า ${formatCurrency(r._due[0].amount)}`, run: () => navigate(`/finance/cashier?pay=rent:${r.id}_${r._due[0].month}`) }] : []), ...(r.endDate ? [{ label: '🔄 ต่อสัญญา', run: () => openRecord(RENEW, r, { reload }) }] : [])],
+  actions: (r, reload) => [...(r._due.length && isFinanceRole() ? [{ label: `💵 รับค่าเช่า ${formatCurrency(r._due[0].amount)}`, run: () => navigate(`/finance/cashier?pay=rent:${r.id}_${r._due[0].month}`) }] : []), ...(r.endDate ? [{ label: '🔄 ต่อสัญญา', run: () => openRecord(RENEW, r, { reload }) }] : [])],
   kpis: rows => { const on = rows.filter(r => r._st !== 'ended'), late = rows.flatMap(r => r._due.filter(d => d.late)).reduce((a, d) => a + d.amount, 0); return [['สัญญาที่ยังเช่าอยู่', on.length + ' สัญญา', 'primary'], ['รถที่ให้เช่า', on.reduce((a, r) => a + (Number(r.qty) || 0), 0) + ' คัน', 'primary'], ['ค่าเช่าต่อเดือน', formatCurrency(on.reduce((a, r) => a + monthlyRent(r), 0)), 'success'], ['ค่าเช่าที่ค้าง', formatCurrency(late), late ? 'danger' : 'success']] },
   card: r => ({ title: r.company || '-', badge: ST[r._st], lines: [`${escHtml(r.model || '')} ${r.qty} คัน · <b>${formatCurrency(monthlyRent(r))}</b> ต่อเดือน`, `${dmy(r.startDate)} ถึง ${dmy(r.endDate)}${r._st === 'ended' ? '' : ` · เหลือ ${r._left} เดือน`}`, r._due.length ? `รอเก็บค่าเช่า ${r._due.length} เดือน <b style="color:var(--${r._due.some(d => d.late) ? 'danger' : 'warning'})">${formatCurrency(r._due.reduce((a, d) => a + d.amount, 0))}</b>` : '', [show(r.contact), show(r.phone)].filter(Boolean).join(' · '), show(r.note)] }),
 })

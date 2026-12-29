@@ -79,8 +79,8 @@ export default async function ProductKnowledgePage(container) {
         '<div class="dash-h" style="font-weight:700;font-size:0.9rem"><span class="fx-chip fx-chip-sm">📋</span> ' + p.brand + ' ' + p.model + '</div>' +
         '<div style="display:flex;gap:6px">' +
           '<button class="btn btn-xs btn-primary" id="quiz-btn-' + p.id + '" style="font-size:0.7rem">🎯 ทำ Quiz</button>' +
-          '<button class="btn btn-xs btn-secondary" id="edit-btn-' + p.id + '" style="font-size:0.7rem">✏️ แก้ไข</button>' +
-          '<button class="btn btn-xs btn-danger" id="del-btn-' + p.id + '" style="font-size:0.7rem">🗑 ลบ</button>' +
+          '<button class="btn btn-xs btn-secondary mgr-only" id="edit-btn-' + p.id + '" style="font-size:0.7rem">✏️ แก้ไข</button>' +
+          '<button class="btn btn-xs btn-danger mgr-only" id="del-btn-' + p.id + '" style="font-size:0.7rem">🗑 ลบ</button>' +
         '</div>' +
       '</div>' +
       '<div style="font-size:0.76rem;font-weight:700;margin-bottom:6px;color:var(--text-muted)">SPEC</div>' +
@@ -119,7 +119,7 @@ export default async function ProductKnowledgePage(container) {
             <div class="page-subtitle">ฐานข้อมูลความรู้รถ · ${PRODUCTS.length} รุ่น</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-prod-btn">+ เพิ่มรุ่น</button>
+            <button class="btn btn-primary mgr-only" id="add-prod-btn">+ เพิ่มรุ่น</button>
           </div>
         </div>
         </section>

@@ -85,7 +85,7 @@ export default async function SopManagementPage(container) {
             <div class="page-subtitle">คู่มือขั้นตอนการปฏิบัติงาน — มาตรฐานองค์กร</div>
           </div>
           <div class="page-actions">
-            <button class="btn btn-primary" id="add-sop-btn">+ เพิ่มคู่มือ</button>
+            <button class="btn btn-primary mgr-only" id="add-sop-btn">+ เพิ่มคู่มือ</button>
           </div>
         </div>
         </section>
@@ -131,7 +131,7 @@ export default async function SopManagementPage(container) {
               <div style="display:flex;gap:6px">
                 <button class="btn btn-xs btn-secondary view-sop-btn" data-id="${s.id}" style="flex:1">📖 เปิดอ่าน</button>
                 ${editBtn(s.id)}
-                ${s.status === 'review' ? `<button class="btn btn-xs btn-success approve-sop-btn" data-id="${s.id}">✓ อนุมัติ</button>` : ''}
+                ${s.status === 'review' ? `<button class="btn btn-xs btn-success approve-sop-btn mgr-only" data-id="${s.id}">✓ อนุมัติ</button>` : ''}
               </div>
             </div>`
           }).join('')}

@@ -31,10 +31,12 @@ export function runState(run, invoices, today) {
   return { docs, open, left: done ? 0 : left, status: done ? 'collected' : run.dueDate && run.dueDate < today ? 'overdue' : 'submitted' }
 }
 
-export function waitingRows({ bills = [], invoices = [], debts = [], txns = [], jobs = [], runs = [], custom = [], plans = [], leases = [], rents = [], want = '', today }) {
+export function waitingRows({ bills = [], invoices = [], debts = [], txns = [], jobs = [], runs = [], custom = [], plans = [], leases = [], rents = [], sales = [], want = '', today }) {
   const out = [], billed = new Set()
   const add = (src, doc, x) => { if (x.amount > 0) out.push({ key: `${src}:${doc.id}`, src, id: doc.id, doc, due: '', late: false, phone: '', desc: '', count: true, ...x }) }
   for (const b of bills) if (!b.deleted) { if (b.invoiceId) billed.add(b.invoiceId); add('bill', b, { customer: b.customer, phone: b.phone || '', desc: b.desc && b.desc !== '—' ? b.desc : '', amount: r2(b.amount) }) }
+  // (v1.0.3322) ของแต่งที่เซลส์ขาย — เปิดบิลเองไม่ได้ตามกฎ จึงรอเก็บจากรายการขายโดยตรง
+  for (const s of sales) if (s.awaitPay && !s.deleted && !s.cancelled && !s.paidAt) add('acc', s, { customer: s.customerName || 'ลูกค้าหน้าร้าน', phone: s.phone || '', desc: ['ของแต่ง', (s.items || []).map(i => `${i.name} ×${i.qty}`).join(', '), s.soldBy].filter(Boolean).join(' · '), amount: r2((Number(s.total) || 0) - (Number(s.paidSoFar) || 0)) })
   for (const r of runs) if (!r.deleted) {
     const st = runState(r, invoices, today)
     if (!(st.left > 0)) continue
@@ -73,6 +75,7 @@ export function payWrites(row, amt, today, by = '') {
     const paid = (Number(d.paid) || 0) + 1, end = paid >= (Number(d.totalInst) || 1)
     return [{ col: 'installment_plans', id: d.id, patch: { paid, paidSoFar: 0, status: end ? 'completed' : 'current', overdue: 0, nextDate: end ? '' : addMonthsYmd(d.nextDate || today, 1), paidHistory: [...(Array.isArray(d.paidHistory) ? d.paidHistory : []), { date: today, amount: Number(d.monthly) || 0 }] } }]
   }
+  if (row.src === 'acc') return [{ col: 'accessory_sales', id: d.id, patch: { paidSoFar: soFar, ...(done ? { paidAt: today } : {}) } }]
   if (row.src === 'job') return [{ col: 'job_cards', id: d.id, patch: { paidSoFar: soFar, ...(done ? { paidAt: today } : {}) } }]
   return [done ? { col: 'cashier_pending_bills', id: d.id, remove: true } : { col: 'cashier_pending_bills', id: d.id, patch: { amount: left, paidSoFar: soFar } },
     ...(d.invoiceId ? [{ col: 'invoices', id: d.invoiceId, patch: done ? { status: 'paid', paidDate: today } : { paidSoFar: soFar } }] : [])]

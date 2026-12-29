@@ -65,7 +65,8 @@ export default async function CustomOrderPage(container) {
     loading = true
     try {
       orders = await listLive('custom_orders', [], 'createdAt', 'desc', 500)
-      const allDocs = await listDocs('custom_order_docs', [], 'issuedAt', 'desc', 500)
+      // (v1.0.3322) เอกสารอ่านได้เฉพาะการเงิน/ผู้จัดการ — เดิมเซลส์อ่านไม่ได้แล้วพาให้รายการสั่งทั้งหน้าว่างเปล่าไปด้วย
+      const allDocs = await listDocs('custom_order_docs', [], 'issuedAt', 'desc', 500).catch(() => [])
       docsByOrder = {}
       allDocs.forEach(d => { (docsByOrder[d.orderId] ||= []).push(d) })
     } catch (e) { orders = []; docsByOrder = {} }

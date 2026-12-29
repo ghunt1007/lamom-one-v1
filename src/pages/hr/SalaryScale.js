@@ -18,7 +18,7 @@ import { kpi } from '../../utils/kpiCard.js'
 // SALARY_VIEW_ROLES ใน Staff.js/StaffProfile.js — หน้านี้ทั้งหน้ามีไว้เพื่อดูโครงสร้าง/ปรับเงินเดือนเท่านั้น
 // ไม่มีประโยชน์อื่นให้พนักงานทั่วไปเข้าถึง จึงบล็อกทั้งหน้าเหมือนแบบที่ Payroll.js (finance) ทำไว้แล้ว แทนที่
 // จะซ่อนแค่บางส่วน (การป้องกันจริงต้องทำที่ Firestore Rules ด้วยเช่นกัน)
-const SALARY_SCALE_VIEW_ROLES = ['owner', 'admin', 'manager', 'hr']
+const SALARY_SCALE_VIEW_ROLES = ['owner', 'admin', 'manager', 'finance'] // (v1.0.3322) ตรงกับกฎความปลอดภัย — เดิม HR เปิดได้แต่ข้อมูลว่าง ขึ้นว่าพนักงาน 0 คน
 
 export const SALARY_GRADES = [
   { grade: 'G1', title: 'พนักงานใหม่', min: 15000, max: 20000, midpoint: 17500 },
@@ -47,7 +47,7 @@ export default async function SalaryScalePage(container) {
         <div class="empty-state" style="padding:60px 20px">
           <div class="empty-icon">🔒</div>
           <div class="empty-title">ไม่มีสิทธิ์เข้าถึงหน้านี้</div>
-          <div class="empty-desc">โครงสร้างเงินเดือนเปิดให้เฉพาะผู้บริหาร/ผู้จัดการ/HR — ติดต่อผู้ดูแลระบบหากต้องการสิทธิ์เข้าถึง</div>
+          <div class="empty-desc">โครงสร้างเงินเดือนเปิดให้เฉพาะผู้จัดการขึ้นไปและการเงิน — ติดต่อผู้ดูแลระบบหากต้องการสิทธิ์เข้าถึง</div>
         </div>
       </div>`
     return

@@ -2,6 +2,7 @@
  * Announcements — ประกาศภายในบริษัท
  * Route: /hr/announcements
  */
+import { loadPeople } from '../../utils/shopPeople.js'
 import { formatDate, timeAgo } from '../../utils/format.js'
 import { editBtn, bindEdit } from '../../utils/recordForm.js'
 import { openModal } from '../../utils/modal.js'
@@ -58,7 +59,7 @@ export default async function AnnouncementsPage(container) {
   async function loadData() {
     loading = true
     try { anns = await listLive('announcements_hr', [], 'time', 'desc', 200) } catch (e) { anns = [] }
-    try { allUsers = await listDocs('users', [], 'createdAt', 'desc', 500) } catch (e) { allUsers = [] }
+    allUsers = await loadPeople()
     try { companiesList = await listLive('org_companies', [], 'name', 'asc', 50) } catch (e) { companiesList = [] }
     anns = anns.filter(isInScope)
     // readBy เดิมตั้ง 0 ไว้ตอนสร้างแล้วไม่มีจุดไหนเพิ่มค่าเลยตลอดกาล ("อ่านแล้ว 0/X" ค้างตลอดไป) —

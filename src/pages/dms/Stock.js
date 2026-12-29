@@ -1,3 +1,4 @@
+import { seesCost, costRows } from '../../utils/costView.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { carOf } from '../../utils/carLabel.js'
 import { listDocs, listAllDocs, watchDocs, createDoc, updateDocData, softDelete, seedDemoData, getSalesData } from '../../core/db.js'
@@ -249,7 +250,7 @@ export default async function StockPage(container) {
         <table>
           <thead><tr>
             <th>ยี่ห้อ/รุ่น</th><th>สี</th><th>VIN</th><th>ปี</th>
-            <th>ราคา</th><th>กำไร</th><th>สถานะ</th><th>ที่ตั้ง</th><th>รับมา</th><th></th>
+            <th>ราคา</th><th class="cost-only">กำไร</th><th>สถานะ</th><th>ที่ตั้ง</th><th>รับมา</th><th></th>
           </tr></thead>
           <tbody>${filtered.map(v => tableRow(v)).join('')}</tbody>
         </table>
@@ -274,7 +275,7 @@ export default async function StockPage(container) {
         <td style="font-size:0.75rem;color:var(--text-muted);font-family:monospace">${escHtml(v.vin || '-')}</td>
         <td style="text-align:center">${v.year || '-'}</td>
         <td style="color:var(--accent);font-weight:600">${formatCurrency(v.price)}</td>
-        <td style="color:${!v.price || !v.cost ? 'var(--text-muted)' : margin > 0 ? 'var(--success)' : 'var(--danger)'};font-size:0.85rem">${v.price && v.cost ? `${margin > 0 ? '+' : ''}${formatCurrency(margin)}` : '-'}</td>
+        <td class="cost-only" style="color:${!v.price || !v.cost ? 'var(--text-muted)' : margin > 0 ? 'var(--success)' : 'var(--danger)'};font-size:0.85rem">${v.price && v.cost ? `${margin > 0 ? '+' : ''}${formatCurrency(margin)}` : '-'}</td>
         <td><span class="badge badge-${st.badge}">${st.label}</span>${(v.vin && bookingByVin[v.vin]) ? `<div style="font-size:0.66rem;color:var(--warning);margin-top:2px" title="${escHtml(bookingByVin[v.vin].custName)}">🔗 จอง: ${escHtml(bookingByVin[v.vin].status)}</div>` : v.hold?.customer ? `<div style="font-size:0.66rem;color:var(--warning);margin-top:2px">${escHtml(holdText(v.hold))}</div>` : ''}</td>
         <td style="font-size:0.8rem;color:var(--text-2)">${escHtml(v.location || '-')}</td>
         <td style="font-size:0.78rem;color:var(--text-muted)">${formatDate(v.arrivedAt)}</td>
@@ -315,7 +316,7 @@ export default async function StockPage(container) {
         <div style="display:flex;justify-content:space-between;align-items:center">
           <div>
             ${v.price ? `<div style="font-size:1.1rem;font-weight:700;color:var(--accent)">${formatCurrency(v.price)}</div>` : '<div style="font-size:0.8rem;color:var(--text-muted)">ยังไม่ใส่ราคา</div>'}
-            ${v.price && v.cost ? `<div style="font-size:0.75rem;color:${margin > 0 ? 'var(--success)' : 'var(--danger)'}">กำไร ${margin > 0 ? '+' : ''}${formatCurrency(margin)}</div>` : ''}
+            ${v.price && v.cost ? `<div class="cost-only" style="font-size:0.75rem;color:${margin > 0 ? 'var(--success)' : 'var(--danger)'}">กำไร ${margin > 0 ? '+' : ''}${formatCurrency(margin)}</div>` : ''}
           </div>
           <div style="display:flex;gap:4px">
             <button class="btn btn-ghost btn-sm edit-v" data-id="${v.id}">✏️</button>
@@ -386,8 +387,8 @@ export default async function StockPage(container) {
             ${dRow('🔢','VIN', escHtml(v.vin||'-'))}
             ${dRow('📅','ปีรถ',v.year||'-')}
             ${dRow('💰','ราคาขาย',formatCurrency(v.price))}
-            ${dRow('📦','ต้นทุน',v.cost ? formatCurrency(v.cost) : 'ยังไม่ได้กรอก')}
-            ${dRow('📊','กำไร',!v.price || !v.cost ? '-' : `<span style="color:${margin>0?'var(--success)':'var(--danger)'}">${margin>0?'+':''}${formatCurrency(margin)}</span>`)}
+            ${!seesCost() ? '' : dRow('📦','ต้นทุน',v.cost ? formatCurrency(v.cost) : 'ยังไม่ได้กรอก')}
+            ${!seesCost() ? '' : dRow('📊','กำไร',!v.price || !v.cost ? '-' : `<span style="color:${margin>0?'var(--success)':'var(--danger)'}">${margin>0?'+':''}${formatCurrency(margin)}</span>`)}
             ${dRow('📍','ที่ตั้ง', escHtml(v.location||'-'))}
             ${v.mileage ? dRow('🛣','เลขไมล์',`${v.mileage.toLocaleString()} km`) : ''}
           </div>
@@ -625,7 +626,7 @@ export default async function StockPage(container) {
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">ราคาขาย (บาท)</label><input class="input" type="number" id="vf-price" value="${__escA(existing?.price||'')}"></div>
-            <div class="input-group"><label class="input-label">ต้นทุน (บาท)</label><input class="input" type="number" id="vf-cost" value="${__escA(existing?.cost||'')}"></div>
+            <div class="input-group cost-only"><label class="input-label">ต้นทุน (บาท)</label><input class="input" type="number" id="vf-cost" value="${__escA(existing?.cost||'')}"></div>
           </div>
           <div class="grid-2">
             <div class="input-group"><label class="input-label">สถานะ</label>
@@ -835,7 +836,7 @@ export default async function StockPage(container) {
     if (!stock.length) return
     // เดิม new Date().toISOString().slice(0,10) คืนวันที่ตาม UTC เสมอ ทำให้ "วันนี้" ผิดไป 1 วันทุกครั้งที่
     // เวลาไทยยังไม่ถึง 07:00 น. (เที่ยงคืน UTC ตรงกับเวลาไทย 07:00 น.) — แก้ให้ยึดวันที่ไทยจริงจาก todayBangkok()
-    exportToExcel(stock.map(v => ({ ยี่ห้อ:v.brand, รุ่น:v.model, Variant:v.variant, ปี:v.year, สี:v.color, VIN:v.vin, ราคา:v.price, ต้นทุน:v.cost, กำไร:v.price && v.cost ? v.price - v.cost : '', สถานะ:STATUS[v.status]?.label||v.status, ที่ตั้ง:v.location, สั่งซื้อ:v.orderDate?formatDate(v.orderDate):'-', ตัดฟอร์แพลน:v.floorPlanCutDate?formatDate(v.floorPlanCutDate):'-', รับมา:formatDate(v.arrivedAt), คีย์ขาย:v.saleDate?formatDate(v.saleDate):'-', ส่งมอบ:v.deliveryDate?formatDate(v.deliveryDate):'-' })), `stock-${todayBangkok()}.xlsx`, 'สต็อกรถ')
+    exportToExcel(costRows(stock.map(v => ({ ยี่ห้อ:v.brand, รุ่น:v.model, Variant:v.variant, ปี:v.year, สี:v.color, VIN:v.vin, ราคา:v.price, ต้นทุน:v.cost, กำไร:v.price && v.cost ? v.price - v.cost : '', สถานะ:STATUS[v.status]?.label||v.status, ที่ตั้ง:v.location, สั่งซื้อ:v.orderDate?formatDate(v.orderDate):'-', ตัดฟอร์แพลน:v.floorPlanCutDate?formatDate(v.floorPlanCutDate):'-', รับมา:formatDate(v.arrivedAt), คีย์ขาย:v.saleDate?formatDate(v.saleDate):'-', ส่งมอบ:v.deliveryDate?formatDate(v.deliveryDate):'-' }))), `stock-${todayBangkok()}.xlsx`, 'สต็อกรถ')
   })
   document.querySelectorAll('.sf-card[data-sf]').forEach(card => card.addEventListener('click', () => {
     // กดการ์ดที่เลือกอยู่ซ้ำ = กลับไปดูทั้งหมด
@@ -864,7 +865,7 @@ function colorDot(color = '') {
 export function stockValueText(avail) {
   if (!avail.length) return 'ยังไม่มีรถพร้อมขาย'
   const noCost = avail.filter(v => !(Number(v.cost) > 0)).length
-  if (!noCost) return `มูลค่าสต็อก (ทุน): ${formatCurrency(avail.reduce((s, v) => s + Number(v.cost), 0))}`
+  if (!noCost && seesCost()) return `มูลค่าสต็อก (ทุน): ${formatCurrency(avail.reduce((s, v) => s + Number(v.cost), 0))}`
   const price = avail.reduce((s, v) => s + (Number(v.price) || 0), 0)
   if (!price) return `พร้อมขาย ${avail.length} คัน · ยังไม่ใส่ราคา`
   return `มูลค่าพร้อมขาย (ราคาขาย): ${formatCurrency(price)}` + (noCost < avail.length ? ` · ยังไม่ใส่ทุน ${noCost} คัน` : '')

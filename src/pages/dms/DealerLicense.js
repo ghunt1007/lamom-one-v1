@@ -7,11 +7,10 @@ import { recordBook } from '../../utils/recordBook.js'
 import { openRecord, setTo } from '../../utils/recordForm.js'
 import { formatDate, todayBangkok, daysFromToday } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
-import { listDocs, createDoc } from '../../core/db.js'
+import { notifyTeam } from '../../utils/teamNotify.js'
 import { escHtml } from '../../utils/escape.js'
 import { dueText } from '../../utils/officeDates.js'
 
-const NOTIFY_ROLES = ['manager', 'owner', 'admin']
 const SOON = 60
 const ST = { expired: ['หมดอายุแล้ว', 'danger'], expiring: ['ใกล้หมดอายุ', 'warning'], ok: ['ใช้ได้', 'success'], none: ['ไม่มีวันหมดอายุ', 'secondary'], stopped: ['เลิกใช้แล้ว', 'secondary'] }
 
@@ -25,9 +24,8 @@ export function licenseState(l) {
 
 async function remind(l) {
   try {
-    const to = (await listDocs('users', [], 'createdAt', 'desc', 500)).filter(u => u.uid && NOTIFY_ROLES.includes(u.role))
-    await Promise.all(to.map(u => createDoc('notifications', { type: 'system', title: `⚠️ ใบอนุญาต: ${l.name}`, body: `${l.no ? `เลขที่ ${l.no} · ` : ''}หมดอายุ ${formatDate(l.expiry)} (${dueText(l.expiry)})`, userId: u.uid, read: false, link: '/dms/licenses' })))
-    showToast(`🔔 แจ้งผู้บริหาร ${to.length} คนแล้ว`, 'success')
+    await notifyTeam({ roles: ['manager'], link: '/dms/licenses', title: `⚠️ ใบอนุญาต: ${l.name}`, body: `${l.no ? `เลขที่ ${l.no} · ` : ''}หมดอายุ ${formatDate(l.expiry)} (${dueText(l.expiry)})` })
+    showToast('🔔 แจ้งเจ้าของและผู้จัดการแล้ว', 'success')
   } catch { showToast('ส่งการแจ้งเตือนไม่สำเร็จ', 'error') }
 }
 

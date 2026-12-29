@@ -1,3 +1,4 @@
+import { seesCost } from '../../utils/costView.js'
 import { hasCost } from '../../utils/saleCost.js'
 import { formatCurrency, formatDate } from '../../utils/format.js'
 import { exportToExcel } from '../../utils/importExport.js'
@@ -82,6 +83,10 @@ export default async function StockValuationPage(container) {
   }
 
   function renderPage() {
+    if (!seesCost()) {
+      container.innerHTML = '<div class="page-content fx-page"><div class="empty-state" style="padding:60px 20px"><div class="empty-icon">🔒</div><div class="empty-title">หน้านี้เป็นต้นทุนรถของร้าน</div><div class="empty-desc">ตำแหน่งของคุณดูรถและราคาขายได้ที่หน้าสต็อก</div><a href="/dms/stock" data-link class="btn btn-primary" style="margin-top:14px">🚙 ไปหน้าสต็อก</a></div></div>'
+      return
+    }
     const list = filtered()
     const totalCost = list.reduce((a, s) => a + s.cost, 0)
     const totalList = list.reduce((a, s) => a + s.listPrice, 0)
