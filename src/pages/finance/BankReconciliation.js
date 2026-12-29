@@ -28,7 +28,7 @@ import { confirmBankSlips } from '../../utils/bankSlipConfirm.js'
 
 const OTHER = 'MISC'
 const gapText = g => `${g.from === g.to ? `วันที่ ${formatDate(g.from)}` : `ระหว่าง ${formatDate(g.from)} ถึง ${formatDate(g.to)}`} ขาดไปสุทธิ ${g.diff > 0 ? '+' : '-'}${formatCurrency(Math.abs(g.diff))}`
-const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', po: '📦 ใบสั่งซื้อ', drop: '🏦 นำเงินสดฝาก', fin: '🚗 ค่ารถจากไฟแนนซ์', finwait: '🚗 ค่ารถที่รอไฟแนนซ์โอน', refund: '↩️ คืนเงินลูกค้า', wage: '👥 เงินเดือน', loan: '💸 พนักงานเบิก', comm: '🤝 ค่าคอมที่รับ', brand: '🏭 เงินจากค่าย', dep: '💵 มัดจำ', depout: '↩️ คืนมัดจำ', manual: '✍️ กรอกเอง', bill: '📦 บิลที่ค้างจ่าย', claimwait: '🧾 ใบเบิกที่รอจ่าย', other: '🏦' }
+const KIND = { pay: '💵 รับเงินแล้ว', invoice: '📄 ใบแจ้งหนี้', claim: '🧾 ใบเบิก', po: '📦 ใบสั่งซื้อ', drop: '🏦 นำเงินสดฝาก', fin: '🚗 ค่ารถจากไฟแนนซ์', finwait: '🚗 ค่ารถที่รอไฟแนนซ์โอน', refund: '↩️ คืนเงินลูกค้า', wage: '👥 เงินเดือน', tax: '🏛 นำส่งภาษี', loan: '💸 พนักงานเบิก', comm: '🤝 ค่าคอมที่รับ', brand: '🏭 เงินจากค่าย', dep: '💵 มัดจำ', depout: '↩️ คืนมัดจำ', manual: '✍️ กรอกเอง', bill: '📦 บิลที่ค้างจ่าย', claimwait: '🧾 ใบเบิกที่รอจ่าย', other: '🏦' }
 // (v1.0.3389) ยืนยันคู่แล้วลงให้ที่ใบนั้นด้วย ไม่ต้องไปกดซ้ำอีกหน้า
 const WRITES = { finwait: 'ค่ารถที่รอไฟแนนซ์โอน', bill: 'บิลผู้ขายที่ค้างจ่าย', claimwait: 'ใบเบิกที่รอจ่าย', other: 'ค่าธรรมเนียมและดอกเบี้ย' }, DONE = { finwait: 'fin', bill: 'po', claimwait: 'claim' }
 
@@ -39,7 +39,7 @@ async function loadBooks() {
   const [pays, invoices, claims, pos, drops, bookings, more] = await Promise.all([
     get('จุดรับเงิน', 'cashier_payments', f, 'time', 'desc', 2000), get('ใบแจ้งหนี้', 'invoices', f, 'date', 'desc', 1000),
     get('ใบเบิก', 'expense_claims', f, 'date', 'desc', 1000), loadPurchases().catch(() => { missing.push('ใบสั่งซื้อ'); return [] }), get('นำเงินสดฝาก', 'cash_deposits', f, 'savedAt', 'desc', 1000),
-    get('ใบจอง', 'bookings', f, 'createdAt', 'desc', 5000), loadMoney(['policies', 'programs', 'warranty', 'payroll', 'deposits', 'loans', 'refunds', 'manual']),
+    get('ใบจอง', 'bookings', f, 'createdAt', 'desc', 5000), loadMoney(['policies', 'programs', 'warranty', 'payroll', 'deposits', 'loans', 'refunds', 'taxes', 'manual']),
   ])
   missing.push(...more.missing)
   return { missing, manual: more.manual, pos, books: [

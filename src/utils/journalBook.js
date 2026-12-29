@@ -2,6 +2,7 @@
 // หัวคอลัมน์ตรงกับช่องที่ FlowAccount ให้จับคู่ตอนนำเข้าสมุดรายวัน · รหัสบัญชีใส่เองครั้งเดียว · ไฟล์ล้วน ห้าม import ฐานข้อมูล
 import { ymdBangkok } from './format.js'
 import { carOf } from './carLabel.js'
+import { taxCash } from './taxPaid.js'
 import { plateCash, refundCash } from './customerBack.js'
 import { carCash, cancelledCash } from './carCash.js'
 import { isCarMoney, deskCat, likelyDoubles, moneyRows } from './moneyBook.js'
@@ -22,12 +23,12 @@ export const ACCOUNTS = {
   cash: 'เงินสด', bank: 'เงินฝากธนาคาร', ar: 'ลูกหนี้ไฟแนนซ์', loan: 'เงินให้กู้ยืมพนักงาน', stock: 'สินค้าคงเหลือ รถยนต์', vatin: 'ภาษีซื้อ', vatwait: 'ภาษีซื้อรอใช้สิทธิ์', whtin: 'ภาษีเงินได้ถูกหัก ณ ที่จ่าย', accdep: 'ค่าเสื่อมราคาสะสม',
   ap: 'เจ้าหนี้การค้า', apemp: 'ค่าใช้จ่ายค้างจ่ายพนักงาน', adv: 'เงินมัดจำและเงินรับล่วงหน้า', vatout: 'ภาษีขาย', whtout: 'ภาษีหัก ณ ที่จ่ายค้างนำส่ง', ssopay: 'ประกันสังคมและกองทุนค้างนำส่ง', paywage: 'เงินเดือนค้างจ่าย', brand: 'เงินรับจากค่ายรอจัดประเภท',
   car: 'รายได้ขายรถยนต์', usedcar: 'รายได้ขายรถมือสอง', service: 'รายได้บริการและอะไหล่', comm: 'รายได้ค่าคอมมิชชัน', other: 'รายได้อื่น',
-  cogs: 'ต้นทุนขายรถยนต์', parts: 'ซื้ออะไหล่', goods: 'ค่าของใช้และบริการ', wage: 'เงินเดือนและค่าจ้าง', sso: 'ประกันสังคมและกองทุนส่วนนายจ้าง', interest: 'ดอกเบี้ยจ่าย', dep: 'ค่าเสื่อมราคา',
+  cogs: 'ต้นทุนขายรถยนต์', parts: 'ซื้ออะไหล่', goods: 'ค่าของใช้และบริการ', wage: 'เงินเดือนและค่าจ้าง', sso: 'ประกันสังคมและกองทุนส่วนนายจ้าง', interest: 'ดอกเบี้ยจ่าย', cit: 'ภาษีเงินได้นิติบุคคล', dep: 'ค่าเสื่อมราคา',
   fuel: 'ค่าน้ำมัน', travel: 'ค่าเดินทางและที่พัก', phone: 'ค่าโทรศัพท์', marketing: 'ค่าโฆษณาและส่งเสริมการขาย', office: 'ค่าใช้จ่ายสำนักงาน', guest: 'ค่ารับรอง', repair: 'ค่าซ่อมแซม', utility: 'ค่าสาธารณูปโภค', refer: 'ค่านายหน้าและค่าแนะนำ', rent: 'ค่าเช่า', misc: 'ค่าใช้จ่ายเบ็ดเตล็ด',
   wait: 'พักรอตรวจ',
 }
 const EXP = { fuel: 'fuel', transport: 'travel', accom: 'travel', phone: 'phone', marketing: 'marketing', office: 'office', supplies: 'office', postage: 'office', meals: 'guest', refresh: 'guest', repair: 'repair', utility: 'utility', partner: 'refer', rent: 'rent' }
-const MAN = { cogs: 'cogs', salary: 'wage', rent: 'rent', marketing: 'marketing', parts_purch: 'parts', utilities: 'utility', staff_loan: 'loan' }
+const MAN = { cogs: 'cogs', salary: 'wage', rent: 'rent', marketing: 'marketing', parts_purch: 'parts', utilities: 'utility', staff_loan: 'loan', tax: 'wait' }
 const INC = { service: 'service', parts: 'service', insurance: 'comm', finance_comm: 'comm' }
 
 /** raw = loadMoney ทุกชุด · → { docs: [{ ref, date, desc, lines: [{ acc, dr, cr }] }], notes: ['...'], used: [acc] } */
@@ -78,6 +79,7 @@ export function journalOf(raw = {}, { ym, today, pos = [], assets = [], certs = 
   // (v1.0.3388) มัดจำป้ายแดงและเงินที่คืนลูกค้า
   for (const e of plateCash(raw.sales)) doc(e.type === 'income' ? 'RV' : 'PV', e.date, `${e.type === 'income' ? 'รับ' : 'คืน'}มัดจำป้ายแดง ${e.who}`, [['bank', e.type === 'income' ? e.amt : -e.amt], ['adv', e.type === 'income' ? -e.amt : e.amt]])
   for (const e of refundCash(raw.refunds, { rows: raw.sales, cancelled: raw.cancelled, deposits: raw.deposits })) doc('PV', e.date, `${e.type} ${e.who}`, [...(e.type === 'คืนค่าบริการ' ? income('service', -e.amt, 'service') : [[/มัดจำ/.test(e.type) ? 'adv' : 'other', e.amt]]), ['bank', -e.amt]])
+  for (const t of taxCash(raw.taxes)) doc('PV', t.date, `นำส่ง ${t.title}`, [[t.acc, t.amt], ['bank', -t.amt]])
   for (const l of raw.loans || []) if (l && !l.deleted && l.paidOutAt) doc('PV', day(l.paidOutAt), `ให้พนักงานเบิก ${l.staff || ''}`, [['loan', n(l.amount)], [l.paidOutBy === 'cash' ? 'cash' : 'bank', -n(l.amount)]])
   for (const e of consignIncome(raw.consign)) doc('RV', e.date, e.desc, [['bank', e.amt], ['comm', -e.amt]])
   for (const e of usedCash(raw.used)) doc(e.type === 'income' ? 'SV' : 'JV', e.date, e.desc, e.type === 'income' ? [['bank', e.amt], ...income('usedcar', e.amt, 'used')] : [['cogs', e.amt], ['stock', -e.amt]])

@@ -11,6 +11,7 @@ const SETS = {
   deposits: ['มัดจำ', f => listLive('deposits', f, 'date', 'desc', 1000)],
   loans: ['เงินกู้พนักงาน', f => listLive('staff_loans', f, 'date', 'desc', 1000)],
   refunds: ['คำขอคืนเงิน', f => listLive('refund_requests', f, 'date', 'desc', 2000)],
+  taxes: ['ปฏิทินภาษี', f => listLive('compliance_events', f, 'dueDate', 'desc', 1000)],
   jobs: ['งานซ่อม', f => listLive('job_cards', f, 'createdAt', 'desc', 3000)],
   shop: ['ขายของแต่ง', f => listLive('accessory_sales', f, 'createdAt', 'desc', 3000)],
   claims: ['ใบเบิก', f => listLive('expense_claims', f, 'date', 'desc', 2000)],

@@ -5,10 +5,11 @@
 import { todayBangkok } from '../../utils/format.js'
 import { showToast } from '../../core/store.js'
 import { openRecord, setTo } from '../../utils/recordForm.js'
-import { listDocs, createDoc, updateDocData, seedDemoData } from '../../core/db.js'
+import { listDocs, updateDocData, seedDemoData } from '../../core/db.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { escHtml } from '../../utils/escape.js'
 import { upcomingDeadlines, dmyTh } from '../../utils/taxDeadlines.js'
+import { openFiled, undoFiled } from '../../utils/taxFiledForm.js'
 import { navigate } from '../../core/router.js'
 import { ssoRegList } from '../../utils/ssoReg.js'
 
@@ -25,7 +26,7 @@ const FORM = {
     { key: 'responsible', label: 'ผู้รับผิดชอบ' }, { key: 'desc', label: 'รายละเอียด', type: 'textarea' },
   ],
   defaults: () => ({ dueDate: todayBangkok(), category: CATEGORIES[0] }), formValue: e => ({ ...e, responsible: e.responsible === '-' ? '' : e.responsible }),
-  actions: (e, reload) => [setTo('compliance_events', e, e.status === 'done' ? '↩️ ยังไม่เสร็จ' : '✅ ทำเสร็จแล้ว', { status: e.status === 'done' ? 'pending' : 'done' }, reload)],
+  actions: (e, reload) => e.key ? [e.status === 'done' ? { label: '↩️ ยังไม่ได้ยื่น', run: async () => { try { await undoFiled(e); showToast('กลับเป็นยังไม่ยื่นแล้ว', 'success'); await reload() } catch { showToast('บันทึกไม่สำเร็จ', 'error') } } } : { label: '✅ ยื่นแล้ว', run: () => openFiled({ key: e.key, title: e.title, category: e.category, date: e.dueDate }, { old: e, reload }) }] : [setTo('compliance_events', e, e.status === 'done' ? '↩️ ยังไม่เสร็จ' : '✅ ทำเสร็จแล้ว', { status: e.status === 'done' ? 'pending' : 'done' }, reload)],
 }
 
 export default async function ComplianceCalendarPage(container) {
@@ -89,7 +90,7 @@ export default async function ComplianceCalendarPage(container) {
 
   // (v1.0.3006) กำหนดยื่นภาษี/ประกันสังคมประจำ 45 วันข้างหน้า (คิดให้เอง) · กด ✓ ยื่นแล้ว = เก็บเป็นรายการเสร็จ ไม่เตือนซ้ำ
   function autoCard() {
-    const done = new Set(EVENTS.filter(e => e.key && !e.deleted).map(e => e.key))
+    const done = new Set(EVENTS.filter(e => e.key && !e.deleted && e.status === 'done').map(e => e.key))
     const list = upcomingDeadlines(todayBangkok(), 45, done)
     if (!list.length && !SSO.length) return ''
     return `<div class="card" id="cc-auto" style="padding:12px 14px;margin-bottom:14px">
@@ -167,19 +168,16 @@ export default async function ComplianceCalendarPage(container) {
       </div>`
 
     container.querySelectorAll('.cc-go').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); navigate(a.dataset.go) }))
-    container.querySelectorAll('.auto-done').forEach(b => b.addEventListener('click', async () => {
+    container.querySelectorAll('.auto-done').forEach(b => b.addEventListener('click', () => {
       const x = upcomingDeadlines(todayBangkok(), 60).find(i => i.key === b.dataset.k)
       if (!x) return
-      b.disabled = true
-      try {
-        await createDoc('compliance_events', { title: x.title, category: x.category, dueDate: x.date, responsible: 'ฝ่ายบัญชี', status: 'done', key: x.key, auto: true, desc: 'ยื่นแล้ว (จากกำหนดยื่นประจำ)', companyId: myEffectiveCompanyId() })
-        showToast('✅ บันทึกว่ายื่นแล้ว: ' + x.title, 'success'); await loadData()
-      } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+      openFiled(x, { old: EVENTS.find(e => e.key === x.key && !e.deleted) || null, reload: loadData })
     }))
     container.querySelectorAll('.cat-btn').forEach(b=>b.addEventListener('click',()=>{filterCat=b.dataset.c;render()}))
     container.querySelectorAll('.done-btn').forEach(b=>b.addEventListener('click', async ()=>{
       const e = EVENTS.find(x=>x.id===b.dataset.id)
       if(!e) return
+      if (e.key) return openFiled({ key: e.key, title: e.title, category: e.category, date: e.dueDate }, { old: e, reload: loadData })
       try {
         await updateDocData('compliance_events', e.id, { status: 'done' })
         showToast('✅ บันทึกเสร็จสิ้น: '+e.title,'success')
