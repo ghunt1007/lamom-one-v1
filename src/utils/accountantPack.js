@@ -23,7 +23,7 @@ const withTotal = (rows, nameKey, sums) => rows.length ? [...rows, { ...Object.f
 
 /** raw = ผลจาก loadMoney ทุกชุด · → { sheets: [{ name, data }], todo: ['...'] } */
 export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank = [], items = [], missing = [], labels = {}, assets = [], stock = null, debts = [], open: left = null, codes = {}, more = null } = {}) {
-  const inMonth = d => String(d || '').startsWith(ym), p = profitOf(raw, ym), mine = items.filter(i => i && !i.deleted && i.period === ym)
+  const inMonth = d => String(d || '').startsWith(ym), p = profitOf({ ...raw, assets }, ym), mine = items.filter(i => i && !i.deleted && i.period === ym)
   const extra = mine.reduce((a, i) => a + n(i.amount), 0), net = p.net == null ? null : p.net + extra
   const dep = depreciationOf(assets, ym), depSum = dep.reduce((a, x) => a + x.amt, 0)
   const gone = assets.filter(a => a && !a.deleted && isGone(a) && inMonth(a.disposeDate))
@@ -60,8 +60,7 @@ export function accountantPack(raw = {}, { ym, today, pos = [], certs = [], bank
       row(`ข้อมูลเดือน${monFull(ym)}`), row(`ขายรถ ${p.cars} คัน`, p.revenue, 'ราคารวมภาษีมูลค่าเพิ่ม นับเมื่อส่งมอบ'),
       row('ต้นทุนรถ', p.blind ? '' : p.cogs, p.gap ? `ยังไม่ใส่ต้นทุนจริง ${p.gap} คัน${p.blind ? '' : ' ใช้ค่าประมาณไว้ก่อน'}` : ''),
       row('รายได้อื่น', p.other), ...(p.service ? [row('กำไรงานซ่อม', p.svc, `รายได้ ${p.service.toLocaleString('en-US')} บาท${p.svcBlind ? ` อะไหล่ ${p.svcBlind.toLocaleString('en-US')} บาทยังไม่ใส่ต้นทุน จึงไม่นับกำไร` : ''}`)] : []), ...p.opexBy.map(([k, v]) => row(clean(k), v)), row('เงินเดือนและประกันสังคมส่วนบริษัท', p.wages, 'เฉพาะที่กดจ่ายแล้ว'),
-      ...mine.map(i => row(i.name, n(i.amount), 'กรอกเองในหน้าปิดงบ')), row('กำไรสุทธิโดยประมาณ', net ?? '', net == null ? 'ยังบอกไม่ได้เพราะยังไม่ใส่ต้นทุนรถ' : depSum ? 'ก่อนหักค่าเสื่อม' : 'ยังไม่รวมค่าเสื่อม'),
-      ...(depSum ? [row('ค่าเสื่อมของเดือน', depSum, `คิดจากสินทรัพย์ ${dep.length} รายการในหน้าสินทรัพย์`), ...(net == null ? [] : [row('กำไรหลังหักค่าเสื่อม', net - depSum)])] : []),
+      ...mine.map(i => row(i.name, n(i.amount), 'กรอกเองในหน้าปิดงบ')), row('กำไรสุทธิโดยประมาณ', net ?? '', net == null ? 'ยังบอกไม่ได้เพราะยังไม่ใส่ต้นทุนรถ' : depSum ? 'หักค่าเสื่อมแล้ว' : 'ยังไม่มีค่าเสื่อม เพราะยังไม่ได้ลงสินทรัพย์'),
       row(''), row(todo.length ? 'เรื่องที่ยังขาดหรือควรตรวจ' : 'ไม่พบเรื่องที่ขาด'), ...todo.map(t => row(t)), row(''), row('ตัวเลขจากโปรแกรม ให้เทียบกับเอกสารจริงก่อนยื่น'),
     ] },
     { name: 'เงินเข้าออก', data: money.map(r => ({ 'วันที่': dmy(r.date), 'หมวด': clean(labels[r.cat] || r.cat), 'รายการ': r.desc || '', 'เข้า': r.type === 'income' ? r.amount : '', 'ออก': r.type === 'expense' ? r.amount : '', 'มาจาก': r.from, 'หมายเหตุ': r.est ? 'ต้นทุนประมาณ' : '' })) },

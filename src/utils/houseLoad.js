@@ -17,7 +17,7 @@ export async function houseAnswer(m) {
   }
   if (m.kind === 'budget') {
     const [bb, { loadMoney }, docs] = await Promise.all([import('./budgetBook.js'), import('./moneyLoad.js'), listDocs('budget_planning', [['year', '==', +year], ...f], 'createdAt', 'asc', 1)])
-    const v = bb.budgetView(bb.budgetRows(docs[0]), bb.budgetActuals(await loadMoney(['claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual']), +year), 1, 12, +today.slice(5, 7))
+    const v = bb.budgetView(bb.budgetRows(docs[0]), bb.budgetActuals(await loadMoney(['claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'assets']), +year), 1, 12, +today.slice(5, 7))
     return { text: bb.budgetText(v, +year), next: ['ค่าใช้จ่ายเดือนนี้เท่าไหร่'], go: go('/finance/budget', '🧮 เปิดงบประมาณ') }
   }
   if (m.kind === 'partsvalue') return { text: ha.partsValueText(await listLive('parts', f, 'name', 'asc', 2000)), next: ['อะไหล่ตัวไหนใกล้หมด'], go: go('/service/parts', '📦 เปิดคลังอะไหล่') }

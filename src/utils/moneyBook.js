@@ -8,6 +8,7 @@ import { opexEntries, payrollOpexEntries, otherIncome, consignIncome } from './o
 import { carCash, cancelledCash } from './carCash.js'
 import { commIncome, brandCash } from './partnerIncome.js'
 import { plateCash, refundCash } from './customerBack.js'
+import { assetCosts, assetGains } from './bookValue.js'
 import { taxCash } from './taxPaid.js'
 import { usedCash } from './usedCost.js'
 import { closedIn, serviceRevenue, serviceSplit } from './serviceRev.js'
@@ -74,13 +75,13 @@ export function likelyDoubles(rows) {
 }
 
 /** ผลของเดือน (หรือปี) แบบเดียวกับหน้ากำไรขาดทุน · gross/net = null เมื่อยังไม่รู้ต้นทุนรถสักคัน */
-export function profitOf({ sales = [], jobs = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [], shop = [] } = {}, ym) {
+export function profitOf({ sales = [], jobs = [], claims = [], petty = [], partners = [], bills = [], approvals = [], payroll = [], manual = [], consign = [], used = [], policies = [], shop = [], refunds = [], assets = [] } = {}, ym) {
   const cars = sales.filter(s => s.delivered && String(s.date || '').startsWith(ym))
   const revenue = sum(cars, s => s.salePrice), cogs = sum(cars, saleCost), gap = cars.filter(s => !knowsCost(s)).length
-  const spent = opexEntries(claims, petty, partners, bills, approvals, manual).filter(e => e.month.startsWith(ym)), opex = sum(spent, e => e.amt), by = {}
+  const spent = [...opexEntries(claims, petty, partners, bills, approvals, manual), ...assetCosts(assets)].filter(e => e.month.startsWith(ym)), opex = sum(spent, e => e.amt), by = {}
   for (const e of spent) by[e.label] = (by[e.label] || 0) + e.amt
-  const inc = otherIncome(manual, consign, used, commIncome(sales, policies), jobs, shop).filter(e => e.month.startsWith(ym))
-  const svc = sum(inc.filter(e => e.kind === 'service'), e => e.amt), other = sum(inc.filter(e => e.kind !== 'service'), e => e.amt), done = closedIn(jobs, ym)
+  const inc = [...otherIncome(manual, consign, used, commIncome(sales, policies), jobs, shop, refunds), ...assetGains(assets)].filter(e => e.month.startsWith(ym)), isSvc = e => e.kind === 'service' || e.kind === 'svcback'
+  const svc = sum(inc.filter(isSvc), e => e.amt), other = sum(inc.filter(e => !isSvc(e)), e => e.amt), done = closedIn(jobs, ym)
   const wages = sum(payrollOpexEntries(payroll).filter(e => e.month.startsWith(ym)), e => e.amt)
   const blind = cars.length > 0 && gap >= cars.length
   return { cars: cars.length, revenue, cogs, gap, blind, opex, opexBy: Object.entries(by).sort((a, b) => b[1] - a[1]), other, wages, service: serviceRevenue(done), svc, svcBlind: serviceSplit(done).blind, gross: blind ? null : revenue - cogs, net: blind ? null : revenue - cogs + other + svc - opex - wages }

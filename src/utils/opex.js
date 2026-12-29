@@ -43,7 +43,7 @@ export function opexEntries(claims = [], petty = [], partners = [], bills = [], 
   return out
 }
 
-const manualIncome = manual => (manual || []).filter(m => m && !m.deleted && m.type === 'income' && m.cat !== 'vehicle_sale' && /^\d{4}-\d{2}/.test(String(m.date || ''))).map(m => ({ month: String(m.date).slice(0, 7), date: String(m.date).slice(0, 10), amt: Number(m.amount) || 0, desc: m.desc || '', cat: m.cat || '' }))
+const manualIncome = manual => (manual || []).filter(m => m && !m.deleted && m.type === 'income' && m.cat !== 'vehicle_sale' && m.cat !== 'asset_sale' && /^\d{4}-\d{2}/.test(String(m.date || ''))).map(m => ({ month: String(m.date).slice(0, 7), date: String(m.date).slice(0, 10), amt: Number(m.amount) || 0, desc: m.desc || '', cat: m.cat || '' }))
 
 /** (v1.0.3302) ค่าคอมที่ร้านได้จากรถฝากขายที่ขายแล้ว (ราคาเต็มเป็นเงินของเจ้าของรถ ไม่ใช่รายได้ร้าน) */
 export const consignIncome = (consign = []) => (consign || []).filter(r => r && !r.deleted && r.status === 'sold' && /^\d{4}-\d{2}-\d{2}/.test(String(r.soldDate || '')) && consignMoney(r).comm > 0)
@@ -52,13 +52,16 @@ export const consignIncome = (consign = []) => (consign || []).filter(r => r && 
 /** (v1.0.3377) กำไรของแต่งที่ขายแยก นับเฉพาะชิ้นที่จำราคาทุนไว้ตอนขาย */
 export const shopIncome = (shop = []) => (shop || []).filter(s => s && !s.deleted && !s.cancelled).map(s => { const date = ymdBangkok(s.date || s.createdAt)
   return { id: s.id, date, month: String(date).slice(0, 7), amt: (s.items || []).reduce((a, i) => a + (Number(i.cost) > 0 ? ((Number(i.price) || 0) - Number(i.cost)) * (Number(i.qty) || 1) : 0), 0), desc: `กำไรของแต่ง ${s.customerName || ''}`.trim() } }).filter(e => e.amt && /^\d{4}-\d{2}/.test(e.month))
+/** (v1.0.3396) คืนค่าบริการให้ลูกค้าแล้ว = รายได้ศูนย์ลดลงในเดือนที่โอน · คืนมัดจำ คืนเงินส่วนเกิน ไม่ใช่รายได้อยู่แล้วจึงไม่นับ */
+export const serviceBack = (refunds = []) => (refunds || []).filter(r => r && !r.deleted && r.status === 'transferred' && r.type === 'คืนค่าบริการ' && Number(r.amount) > 0 && /^\d{4}-\d{2}-\d{2}/.test(String(r.txDate || '')))
+  .map(r => ({ id: r.id, date: r.txDate.slice(0, 10), month: r.txDate.slice(0, 7), amt: -Number(r.amount), desc: `คืนค่าบริการ ${r.customer || ''}`.trim(), kind: 'svcback' }))
 /** รายได้อื่น: ที่กรอกเองในหน้ากระแสเงินสด + ค่าคอมรถฝากขาย + กำไรรถมือสอง (กรอกเองซ้ำเดือนเดียวกันไม่นับ) · [{ month, amt }] */
-export function otherIncome(manual = [], consign = [], used = [], comms = [], jobs = [], shop = []) {
+export function otherIncome(manual = [], consign = [], used = [], comms = [], jobs = [], shop = [], refunds = []) {
   const auto = consignIncome(consign), cars = usedIncome(used), has = new Set(auto.map(e => e.month)), hasCar = new Set(cars.map(e => e.month))
   // (v1.0.3377) jobs = งานซ่อมที่ปิดแล้ว · เดือนที่มีใบงานในระบบ ไม่นับรายรับงานซ่อมที่กรอกเองซ้ำ
   const svc = serviceIncome(jobs), hasSvc = new Set(svc.map(e => e.month)), typedSvc = e => e.cat === 'service' || e.cat === 'parts' || /งานซ่อม|ศูนย์บริการ/.test(e.desc)
   // comms = ค่าคอมไฟแนนซ์และประกันที่กดรับแล้ว (partnerIncome.js) นับยอดก่อนหักภาษี
-  return [...auto, ...cars, ...(comms || []), ...svc, ...shopIncome(shop), ...manualIncome(manual).filter(e => !(typedSvc(e) && hasSvc.has(e.month)) && !sameAsComm(e, comms) && !(/ฝากขาย/.test(e.desc) && has.has(e.month)) && !(/มือสอง/.test(e.desc) && hasCar.has(e.month)))]
+  return [...auto, ...cars, ...(comms || []), ...svc, ...shopIncome(shop), ...serviceBack(refunds), ...manualIncome(manual).filter(e => !(typedSvc(e) && hasSvc.has(e.month)) && !sameAsComm(e, comms) && !(/ฝากขาย/.test(e.desc) && has.has(e.month)) && !(/มือสอง/.test(e.desc) && hasCar.has(e.month)))]
 }
 
 // (v1.0.3060) เงินเดือนที่กดจ่ายแล้ว (ค่าจ้าง + ประกันสังคมส่วนบริษัท) เป็นค่าใช้จ่ายรายเดือน — รูปแบบเดียวกับ opexEntries

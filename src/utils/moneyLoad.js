@@ -24,6 +24,7 @@ const SETS = {
   policies: ['ค่าคอมประกัน', () => listInsurance({ withOld: true })],
   programs: ['เงินคืนแคมเปญ', () => listLive('sales_programs', [], 'dateFrom', 'desc', 1000)],
   warranty: ['เคลมรับประกัน', () => listLive('warranty_claims', [], 'submitted', 'desc', 3000)],
+  assets: ['สินทรัพย์', f => listLive('assets', f, 'purchaseDate', 'desc', 1000)],
   payroll: ['เงินเดือน', () => listDocs('payroll_records', [], 'month', 'desc', 3000)],
   manual: ['รายการที่กรอกเอง', f => listLive('cash_flow', f, 'date', 'desc', 2000)],
 }
