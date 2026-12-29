@@ -552,6 +552,7 @@ export const PAGE_COLLECTIONS = {
   "sales_programs"
  ],
  "/hr/recruitment": [
+  "calendar_events",
   "recruitment_applicants",
   "recruitment_jobs"
  ],

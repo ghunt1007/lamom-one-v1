@@ -353,7 +353,7 @@ export default async function WarrantyManagementPage(container) {
     const days = daysLeft(w.endDate)
     const wClaims = claims.filter(c => c.warrantyId === w.id)
     openModal({
-      title: '🛡 ' + escHtml(w.id) + ' — รายละเอียดรับประกัน',
+      title: '🛡 รับประกัน ' + escHtml(w.vehiclePlate || w.customerName || ''),
       size: 'lg',
       body: `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
@@ -369,9 +369,10 @@ export default async function WarrantyManagementPage(container) {
         <div style="margin-top:12px;padding:10px;background:var(--surface-2);border-radius:var(--radius-sm);font-size:0.82rem;color:var(--text-muted)">${escHtml(w.notes)}</div>
         ${wClaims.length ? `<div style="margin-top:14px"><div style="font-size:0.78rem;font-weight:700;margin-bottom:8px">ประวัติการเคลม (${wClaims.length})</div>${wClaims.map(c => `<div style="padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:6px;font-size:0.8rem"><div style="font-weight:600">${escHtml(c.issue)}</div><div style="color:var(--text-muted);margin-top:2px">${formatDate(c.date)} · ${c.techNote ? escHtml(c.techNote) : 'รอดำเนินการ'}</div></div>`).join('')}</div>` : ''}
       `,
-      footer: s !== 'expired' ? `<button class="btn btn-primary claim-btn" data-id="${w.id}">📋 ยื่นเคลม</button>` : ''
+      footer: `<button class="btn btn-secondary edit-w-btn">✏️ แก้ไข</button>${s !== 'expired' ? `<button class="btn btn-primary claim-btn" data-id="${w.id}">📋 ยื่นเคลม</button>` : ''}`
     })
     setTimeout(() => {
+      document.querySelector('.modal .edit-w-btn')?.addEventListener('click', () => { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); openWarrantyForm(w) })
       document.querySelector('.modal .claim-btn')?.addEventListener('click', () => { Array.from(document.querySelectorAll('.modal-close-btn')).pop()?.click(); openClaimForm(w) })
     }, 50)
   }
@@ -405,7 +406,7 @@ export default async function WarrantyManagementPage(container) {
 
   function openWarrantyForm(w) {
     openModal({
-      title: w ? `✏️ แก้ไขรับประกัน ${w.id}` : '+ เพิ่มรับประกันใหม่',
+      title: w ? '✏️ แก้ไขรับประกัน' : '+ เพิ่มรับประกันใหม่',
       size: 'lg',
       body: `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="input-group"><label class="input-label">ชื่อลูกค้า *</label><input class="input" id="wf-name" value="${escHtml(w?.customerName||'')}"></div>
