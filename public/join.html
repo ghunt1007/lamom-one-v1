@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>สมัครฟรีแลนซ์หาลูกค้า</title>
+<link rel="icon" href="/favicon.svg">
+<meta property="og:title" content="🧑‍💼 รับสมัครฟรีแลนซ์ช่วยหาลูกค้าซื้อรถ">
+<meta property="og:description" content="แนะนำลูกค้าได้ค่าตอบแทนเมื่อลูกค้ารับรถ ไม่มีค่าสมัคร">
+<style>
+  :root { --bg:#f4f6fb; --card:#fff; --text:#16202e; --muted:#5b6778; --line:#d6dce6; --pri:#2563eb; --pri-text:#fff; --ok:#15803d; --bad:#b91c1c; --warn:#b45309; --soft:#eef3ff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0e1420; --card:#172033; --text:#eef2f8; --muted:#a3afc2; --line:#2c3a52; --pri:#4f8cff; --pri-text:#07101f; --ok:#4ade80; --bad:#fca5a5; --warn:#fbbf24; --soft:#1d2a44; } }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,"Segoe UI","Noto Sans Thai","Leelawadee UI",sans-serif; font-size:16px; line-height:1.5; display:flex; justify-content:center; padding:12px; }
+  main { width:100%; max-width:480px; background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px 18px; margin-top:2vh; }
+  .shop { margin:0 0 4px; font-weight:700; color:var(--pri); font-size:0.9rem; overflow-wrap:anywhere; }
+  h1 { font-size:1.3rem; line-height:1.35; margin:0 0 2px; overflow-wrap:anywhere; }
+  .sub { margin:0 0 14px; color:var(--muted); font-size:0.9rem; overflow-wrap:anywhere; }
+  .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:12px 0; }
+  .box { background:var(--soft); border-radius:12px; padding:10px 12px; }
+  .box b { display:block; font-size:1.35rem; line-height:1.2; }
+  .box span { color:var(--muted); font-size:0.85rem; }
+  .money { border:1.5px solid var(--pri); border-radius:12px; padding:12px 14px; margin:12px 0; }
+  .money .row { display:flex; justify-content:space-between; gap:8px; padding:3px 0; }
+  .money .owed { font-weight:800; color:var(--pri); }
+  h2 { font-size:1rem; margin:18px 0 8px; }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:flex; justify-content:space-between; gap:8px; padding:9px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+  li small { display:block; color:var(--muted); font-size:0.82rem; }
+  .tag { flex-shrink:0; align-self:center; font-size:0.82rem; font-weight:700; border-radius:999px; padding:3px 10px; background:var(--soft); }
+  .tag.sold { color:var(--ok); } .tag.lost { color:var(--bad); } .tag.open { color:var(--warn); } .tag.booked { color:var(--pri); }
+  .acts { margin-top:14px; display:grid; gap:10px; }
+  .acts a, .acts button { display:block; width:100%; font:inherit; font-weight:700; font-size:1rem; border-radius:12px; padding:12px; text-align:center; text-decoration:none; min-height:48px; cursor:pointer; }
+  .pri { color:var(--pri-text); background:var(--pri); border:0; }
+  .sec { color:var(--pri); background:transparent; border:2px solid var(--pri); }
+  .fine { color:var(--muted); font-size:0.8rem; margin-top:16px; }
+  .err { text-align:center; padding:30px 0; }
+  .err .big { font-size:3rem; }
+  [hidden] { display:none !important; }
+  .msg { min-height:1.4em; color:var(--ok); font-weight:600; text-align:center; margin-top:8px; }
+  label { display:block; font-weight:600; font-size:0.92rem; margin:12px 0 4px; }
+  input, textarea { width:100%; font:inherit; color:var(--text); background:var(--bg); border:1.5px solid var(--line); border-radius:10px; padding:11px 12px; min-height:46px; }
+  textarea { min-height:80px; resize:vertical; }
+  .chk { display:flex; gap:10px; align-items:flex-start; font-weight:400; font-size:0.86rem; color:var(--muted); }
+  .chk input { width:22px; min-height:22px; height:22px; flex-shrink:0; margin-top:2px; }
+  .hp { position:absolute; left:-9999px; width:1px; height:1px; overflow:hidden; }
+  .bad { color:var(--bad); }
+  ol { margin:6px 0 0; padding-left:20px; color:var(--muted); font-size:0.88rem; }
+  ol li { display:list-item; border:0; padding:2px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div id="form-wrap">
+    <h1>🧑‍💼 สมัครเป็นฟรีแลนซ์ช่วยหาลูกค้า</h1>
+    <p class="sub">ไม่มีค่าสมัคร ทำได้จากมือถือ แนะนำคนที่สนใจรถมาที่ร้าน เมื่อลูกค้ารับรถ คุณได้ค่าตอบแทนตามที่ร้านตกลงกับคุณ</p>
+    <ol><li>กรอกใบสมัคร</li><li>ร้านโทรหรือทัก LINE กลับเพื่อคุยรายละเอียด</li><li>ได้ลิงก์และรหัสของตัวเอง ส่งให้ลูกค้าฝากชื่อ ดูผลงานได้ตลอด</li></ol>
+    <form id="f" novalidate>
+      <label for="name">ชื่อ-นามสกุล *</label><input id="name" autocomplete="name" maxlength="60" required>
+      <label for="phone">เบอร์โทร *</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="15" placeholder="0812345678" required>
+      <label for="line">LINE ID</label><input id="line" maxlength="60">
+      <label for="area">พื้นที่ หรือกลุ่มคนที่คุณรู้จัก</label><input id="area" maxlength="80" placeholder="เช่น บางบัวทอง กลุ่มโรงงาน เพื่อนที่ทำงาน">
+      <label for="how">เล่าสั้นๆ ว่าจะหาลูกค้าแบบไหน</label><textarea id="how" maxlength="300" placeholder="เช่น มีเพจขายของ มีกลุ่ม LINE ชุมชน รู้จักคนในโรงงาน"></textarea>
+      <div class="hp" aria-hidden="true"><label for="hp">อย่ากรอก</label><input id="hp" tabindex="-1" autocomplete="off"></div>
+      <label class="chk"><input type="checkbox" id="consent"><span>ยินยอมให้ร้านเก็บชื่อ เบอร์ และข้อมูลนี้ไว้เพื่อติดต่อกลับเรื่องการสมัคร (<a href="/privacy.html" target="_blank" rel="noopener" style="color:inherit">นโยบายความเป็นส่วนตัว</a>)</span></label>
+      <div class="acts"><button type="submit" class="pri" id="send">📝 ส่งใบสมัคร</button></div>
+      <div id="msg" class="msg bad" role="alert"></div>
+    </form>
+  </div>
+  <div id="done" class="err" hidden>
+    <div class="big">✅</div>
+    <p id="done-text"><b>ส่งใบสมัครแล้ว</b><br>ร้านจะติดต่อกลับทางโทรศัพท์หรือ LINE เร็วๆ นี้</p>
+  </div>
+</main>
+<script>
+(function () {
+  var qs = new URLSearchParams(location.search)
+  var API = (location.hostname === 'localhost' && qs.get('api')) || 'https://lamom-daily-report.ghunt1007.workers.dev'
+  var $ = function (id) { return document.getElementById(id) }
+  $('f').onsubmit = function (e) {
+    e.preventDefault()
+    var phone = $('phone').value.replace(/\D/g, '')
+    var err = !$('name').value.trim() ? 'กรอกชื่อ-นามสกุล' : !/^0\d{8,9}$/.test(phone) ? 'เบอร์โทรไม่ถูกต้อง (เช่น 0812345678)' : !$('consent').checked ? 'กรุณากดยินยอมให้ร้านเก็บข้อมูลเพื่อติดต่อกลับ' : ''
+    if (err) { $('msg').textContent = err; return }
+    $('msg').textContent = ''; $('send').disabled = true; $('send').textContent = 'กำลังส่ง…'
+    fetch(API + '/agent/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('name').value, phone: phone, line: $('line').value, area: $('area').value, how: $('how').value, hp: $('hp').value, consent: true, c: qs.get('c') || '' }) })
+      .then(function (r) { return r.json() }).then(function (d) {
+        if (!d || !d.ok) throw new Error((d && d.error) || 'ส่งไม่สำเร็จ ลองใหม่อีกครั้ง')
+        if (d.dup) $('done-text').innerHTML = '<b>ร้านได้รับใบสมัครของเบอร์นี้แล้ว</b><br>รอร้านติดต่อกลับได้เลย'
+        $('form-wrap').hidden = true; $('done').hidden = false
+      }).catch(function (x) { $('msg').textContent = (x && x.message && !/fetch/i.test(x.message)) ? x.message : 'ส่งไม่สำเร็จ ตรวจสัญญาณแล้วลองใหม่'; $('send').disabled = false; $('send').textContent = '📝 ส่งใบสมัคร' })
+  }
+})()
+</script>
+</body>
+</html>

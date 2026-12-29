@@ -34,7 +34,7 @@ export async function handleAgentView(url, deps = {}, ip = '') {
   if (!rateOk('ag:' + ip, nowMs)) return { status: 429, body: { ok: false, error: 'เปิดถี่เกินไป ลองใหม่อีกสักครู่' } }
   const fl = await deps.findAgent(t).catch(() => null)
   const shop = await (deps.shop ? deps.shop().catch(() => ({})) : {})
-  if (!fl || fl.portalToken !== t || fl.deleted || fl.kind !== 'freelance') return { status: 404, body: { ok: false, error: 'ไม่พบข้อมูล หรือลิงก์ถูกเปลี่ยนแล้ว — ขอลิงก์ใหม่จากร้าน', ...(shop?.phone ? { tel: shop.phone } : {}) } }
+  if (!fl || fl.portalToken !== t || fl.deleted || fl.kind !== 'freelance' || fl.status === 'pending' || fl.status === 'rejected') return { status: 404, body: { ok: false, error: 'ไม่พบข้อมูล หรือลิงก์ถูกเปลี่ยนแล้ว — ขอลิงก์ใหม่จากร้าน', ...(shop?.phone ? { tel: shop.phone } : {}) } }
   const rows = await (deps.customersOf ? deps.customersOf(fl.code).catch(() => []) : [])
   return { status: 200, body: { ok: true, a: publicAgent(fl, rows || [], { today: deps.today || '', shop }) } }
 }

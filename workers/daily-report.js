@@ -61,6 +61,7 @@ import { fetchLineQuota, lineQuotaLine, quotaReserved } from './lineQuota.js'
 import { bookingDataIssues } from '../src/utils/bookingDataCheck.js'
 import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { handleAgentView } from './agentPortal.js'
+import { handleAgentJoin } from './agentJoin.js'
 import { pickOnlineSeller } from './onlineAssign.js'
 import { onlineDayLines } from '../src/utils/onlineTeam.js'
 import { referralOwed, referralUrl, newReferralCode } from '../src/utils/publicLinks.js'
@@ -296,6 +297,7 @@ export default {
       if (request.method === 'GET' && url.pathname === '/quote/view') { const r = await handleQuoteView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       // (v1.0.2551) ลิงก์ติดตามรถของลูกค้า (public/track.html)
       // (v1.0.3409) หน้าดูผลงานของฟรีแลนซ์ (public/agent.html)
+      if (request.method === 'POST' && url.pathname === '/agent/join') { const r = await handleAgentJoin(request, agentJoinDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'GET' && url.pathname === '/agent/view') { const r = await handleAgentView(url, agentDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'GET' && url.pathname === '/track/view') { const r = await handleTrackView(url, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
       if (request.method === 'POST' && url.pathname === '/track/reply') { const r = await handleTrackReply(request, quoteShareDeps(env), request.headers.get('CF-Connecting-IP') || ''); return json(r.body, r.status, cors) }
@@ -444,6 +446,15 @@ async function shopRatingFor(env, tok) {
   if (!rows) return null
   shopRatingCache = { at: Date.now(), v: shopRating(rows, todayBangkok()) }
   return shopRatingCache.v
+}
+function agentJoinDeps(env) {
+  const tok = () => getFirestoreAccessToken(env)
+  return {
+    today: todayBangkok(),
+    findByPhone: async ph => { const token = await tok(); return (await runQuery(env, token, 'referrers', null, null, 3, ['phone', 'deleted'], ['phone', ph])) || [] },
+    codeTaken: async c => { const token = await tok(); return ((await runQuery(env, token, 'referrers', null, null, 1, ['code'], ['code', c])) || []).length > 0 },
+    create: async data => fsCreate(env, await tok(), 'referrers', data, new Date().toISOString()),
+  }
 }
 function agentDeps(env) {
   const tok = () => getFirestoreAccessToken(env)
@@ -3551,7 +3562,7 @@ async function buildReportText(env, accessToken) {
     runQuery(env, accessToken, 'marketing_events', null, null, 300, ['title', 'venue', 'startDate', 'endDate', 'status', 'targetLeads', 'budget', 'spent', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'social_channels', null, null, 300, ['spend', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'appointments', 'date', 'DESCENDING', 500, ['date', 'status', 'deleted', 'via', 'createdAt', 'arrivedVia', 'arrivedAt', 'noshowVia', 'noshowAt', 'custName', 'phone', 'customerId', 'salesperson', 'time', 'shareToken', 'custConfirmedAt', 'moveWish', 'tdCallAt']).catch(() => []),
-    runQuery(env, accessToken, 'referrers', null, null, 500, ['name', 'code', 'sales', 'commission', 'paid', 'deleted', 'kind', 'rate']).catch(() => []),
+    runQuery(env, accessToken, 'referrers', null, null, 500, ['name', 'code', 'sales', 'commission', 'paid', 'deleted', 'kind', 'rate', 'status']).catch(() => []),
     runQuery(env, accessToken, 'job_cards', null, null, 3000, ['status', 'createdAt', 'updatedAt', 'doneAt', 'deleted']).catch(() => []),
     runQuery(env, accessToken, 'master_data', null, null, 1, ['salesStaffChannel']).catch(() => []),
   ])
@@ -3658,6 +3669,11 @@ export function dataCheckLine(bookings, today) {
 
 // (v1.0.1182) ค่าแนะนำเพื่อนที่ถึงเวลาจ่าย (เพื่อนที่แนะนำมาส่งมอบแล้ว แต่ยังไม่กด "จ่าย" ในหน้าลิงก์แนะนำเพื่อน)
 // จ่ายช้า = ลูกค้าเก่าไม่แนะนำต่อ · ไม่มียอดค้าง = ไม่แสดง
+// (v1.0.3415) ใบสมัครฟรีแลนซ์ที่รอร้านอนุมัติ
+export function joinPendingLine(referrers) {
+  const n = (referrers || []).filter(r => r && !r.deleted && r.kind === 'freelance' && r.status === 'pending')
+  return n.length ? `📝 มีคนสมัครเป็นฟรีแลนซ์รออนุมัติ ${n.length} คน (${n.slice(0, 3).map(r => r.name || '-').join(', ')}${n.length > 3 ? ' …' : ''}) — กดอนุมัติที่หน้า 🧑‍💼 ฟรีแลนซ์` : ''
+}
 export function referralOwedLine(referrers, customers) {
   // (v1.0.3408) ฟรีแลนซ์แยกบรรทัด จ่ายที่หน้า 🧑‍💼 ฟรีแลนซ์
   const fl = (referrers || []).filter(r => r && r.kind === 'freelance'), cr = (referrers || []).filter(r => r && r.kind !== 'freelance')
@@ -4092,6 +4108,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
     ...(cancelTodayList.length ? [`  วันนี้ ${cancelTodayList.length} คัน:`, ...cancelTodayList.slice(0, 5).map(b => `  • ${b.custName || 'ลูกค้า'}${b.model ? ` (${b.model})` : ''} · ${(b.salesName || '').trim() || '(ไม่ระบุ)'}${b.cancelReason ? ` — ${String(b.cancelReason).trim().slice(0, 60)}` : ''}`)] : []),
     ...(dataCheckLine(bookings, today) ? ['', dataCheckLine(bookings, today)] : []),
     ...(referralOwedLine(data.referrers, customers) ? ['', referralOwedLine(data.referrers, customers)] : []),
+    ...(joinPendingLine(data.referrers) ? ['', joinPendingLine(data.referrers)] : []),
     ...(lineQuotaLine(data.lineQuota) ? ['', lineQuotaLine(data.lineQuota)] : []),
     '', '─────────────────────', '🤖 LAMOM ONE Auto Report')
   return lines.filter(l => l !== null).join('\n')

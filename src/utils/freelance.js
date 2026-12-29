@@ -4,7 +4,7 @@
 // อัตราค่าตอบแทน: ร้านตั้งเองต่อคน (rate บาท/คัน) — ยังไม่ตั้ง = ไม่คิดเงินให้ ไม่เดาตัวเลข
 import { ymdBangkok } from './format.js'
 import { phoneKey } from './phoneKey.js'
-import { PUBLIC_ORIGIN } from './publicLinks.js'
+import { PUBLIC_ORIGIN, referralUrl } from './publicLinks.js'
 
 // (v1.0.3409) ลิงก์ให้ฟรีแลนซ์เปิดดูผลงานตัวเอง (public/agent.html) — รหัสสุ่มเก็บใน referrers.portalToken
 export const agentUrl = token => `${PUBLIC_ORIGIN}/agent.html?t=${encodeURIComponent(token)}`
@@ -12,6 +12,11 @@ export const agentInviteText = (fl, token) => `สวัสดีคุณ ${Str
 
 export const FREELANCE = 'freelance'
 export const isFreelancer = r => !!r && !r.deleted && r.kind === FREELANCE
+/** (v1.0.3415) ใบสมัครที่ฟรีแลนซ์สมัครเองผ่านลิงก์ รอร้านอนุมัติ */
+export const isPendingJoin = r => isFreelancer(r) && r.status === 'pending'
+export const joinUrl = companyId => `${PUBLIC_ORIGIN}/join.html${companyId ? '?c=' + encodeURIComponent(companyId) : ''}`
+export const joinInviteText = (shop, url) => `🧑‍💼 รับสมัครฟรีแลนซ์ช่วยหาลูกค้าซื้อรถ${shop ? ' ' + shop : ''}\nแนะนำลูกค้าได้ค่าตอบแทนเมื่อลูกค้ารับรถ ไม่มีค่าสมัคร สมัครได้ที่ลิงก์นี้ ร้านจะติดต่อกลับ\n${url}`
+export const joinWelcomeText = fl => `ยินดีต้อนรับคุณ ${String(fl?.name || '').trim()} สู่ทีมฟรีแลนซ์ 🙏\nรหัสของคุณ ${fl?.code || ''}${Number(fl?.rate) > 0 ? `\nค่าตอบแทน ${Math.round(Number(fl.rate)).toLocaleString('th-TH')} บาท ต่อคันที่ลูกค้ารับรถ` : ''}\n\n📤 ลิงก์ส่งให้ลูกค้าฝากชื่อ:\n${referralUrl(fl?.code || '')}\n\n📱 ลิงก์ดูลูกค้าและค่าตอบแทนของคุณ (เก็บไว้ อย่าส่งต่อ):\n${agentUrl(fl?.portalToken || '')}`
 export const isCustomerReferrer = r => !!r && !r.deleted && r.kind !== FREELANCE
 
 export function newFreelanceCode(rand = Math.random, taken = []) {
@@ -70,7 +75,7 @@ export function freelanceStats(fl, customers = [], month = '') {
 
 /** ภาพรวมทีมฟรีแลนซ์ — เรียงคนขายได้มากก่อน */
 export function freelanceBoard(freelancers = [], customers = [], month = '') {
-  const rows = (freelancers || []).filter(isFreelancer).map(fl => ({ fl, st: freelanceStats(fl, customers, month) }))
+  const rows = (freelancers || []).filter(f => isFreelancer(f) && f.status !== 'pending' && f.status !== 'rejected').map(fl => ({ fl, st: freelanceStats(fl, customers, month) }))
     .sort((a, b) => b.st.soldMonth - a.st.soldMonth || b.st.sold - a.st.sold || b.st.leads - a.st.leads || String(a.fl.name || '').localeCompare(String(b.fl.name || ''), 'th'))
   const sum = k => rows.reduce((s, r) => s + (r.st[k] || 0), 0)
   return {

@@ -16,7 +16,7 @@ import { callLink } from '../../utils/callLink.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { navigate } from '../../core/router.js'
 import { newShareToken } from '../../utils/quoteShare.js'
-import { FREELANCE, isFreelancer, agentInviteText, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError } from '../../utils/freelance.js'
+import { FREELANCE, isFreelancer, agentInviteText, isPendingJoin, joinUrl, joinInviteText, joinWelcomeText, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError } from '../../utils/freelance.js'
 
 const PAY_ROLES = ['finance', 'manager', 'owner', 'admin']
 const STATUS = { active: 'ทำงานอยู่', paused: 'พักไว้' }
@@ -47,7 +47,7 @@ export default async function FreelancePage(container) {
 
   async function loadData() {
     loading = true
-    try { all = (await listLive('referrers', companyScopeFilters(), 'createdAt', 'desc', 500)).filter(isFreelancer) } catch { all = [] }
+    try { all = (await listLive('referrers', companyScopeFilters(), 'createdAt', 'desc', 500)).filter(f => isFreelancer(f) && f.status !== 'rejected') } catch { all = [] }
     // ลูกค้าที่ติดรหัสของฟรีแลนซ์ (อ่านทีละ 30 รหัส ตามข้อจำกัดของฐานข้อมูล)
     custOk = true; customers = []
     const codes = [...new Set(all.map(f => String(f.code || '').toUpperCase()).filter(Boolean))]
@@ -64,6 +64,7 @@ export default async function FreelancePage(container) {
   function render() {
     if (loading) { container.innerHTML = '<div class="page-content"><div class="empty-state"><div class="empty-icon">⏳</div><div class="empty-title">กำลังโหลด...</div></div></div>'; return }
     const board = freelanceBoard(all, customers, month)
+    const pending = all.filter(isPendingJoin)
     const s = q.trim().toLowerCase()
     const rows = board.rows.filter(({ fl }) => !s || `${fl.name || ''} ${fl.phone || ''} ${fl.code || ''} ${fl.area || ''}`.toLowerCase().includes(s))
     container.innerHTML = `
@@ -72,6 +73,7 @@ export default async function FreelancePage(container) {
           <div><div class="page-title">🧑‍💼 ฟรีแลนซ์ / ตัวแทนหาลูกค้า</div>
             <div class="page-subtitle">คนนอกช่วยหาลูกค้า ได้ลิงก์และ QR ของตัวเอง ลูกค้าที่ฝากชื่อผ่านลิงก์เข้าระบบพร้อมชื่อฟรีแลนซ์ นับยอดและค่าตอบแทนให้เอง</div></div>
           <div class="page-actions">
+            <button class="btn btn-secondary" id="fl-join" title="ส่งให้คนที่อยากเป็นฟรีแลนซ์ กรอกสมัครเอง ร้านอนุมัติก่อนใช้งาน">📝 ลิงก์รับสมัคร</button>
             <button class="btn btn-secondary" id="fl-link">🔗 ผูกลูกค้าที่พามาเอง</button>
             <button class="btn btn-primary" id="fl-add">+ เพิ่มฟรีแลนซ์</button>
           </div>
@@ -84,6 +86,13 @@ export default async function FreelancePage(container) {
         </div>
         ${!custOk ? '<div class="alert alert-warning" style="margin-bottom:12px">อ่านข้อมูลลูกค้าไม่ได้ในสิทธิ์นี้ ตัวเลขลูกค้า/ยอดขายจึงยังไม่แสดง</div>' : ''}
         ${board.noRate ? `<div class="alert alert-warning" style="margin-bottom:12px">⚠️ ${board.noRate} คนขายได้แล้วแต่ยังไม่ได้ตั้งค่าตอบแทนต่อคัน ระบบจึงยังไม่คิดเงินให้ กด ✏️ แก้ไข แล้วใส่ "ค่าตอบแทนต่อคัน"</div>` : ''}
+        ${pending.length ? `<div class="card" style="padding:12px;margin-bottom:14px;border:1.5px solid var(--warning)">
+          <div style="font-weight:800;margin-bottom:8px">📝 สมัครเข้ามาเอง รออนุมัติ ${pending.length} คน</div>
+          <div style="display:flex;flex-direction:column;gap:8px">${pending.map(f => `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);padding-top:8px">
+            <div style="min-width:0;flex:1 1 200px;font-size:0.78rem"><b style="font-size:0.88rem">${escHtml(f.name || '-')}</b> ${f.phone ? callLink(f.phone, '', { icon: '' }) : ''}${f.lineId ? ' · LINE ' + escHtml(f.lineId) : ''}${f.area ? ' · ' + escHtml(f.area) : ''}
+              <div style="color:var(--text-muted);overflow-wrap:anywhere">${escHtml(f.note || '')}${f.joinedAt ? ' · สมัคร ' + dmy(f.joinedAt) : ''}</div></div>
+            ${canPay ? `<div style="display:flex;gap:6px"><button class="btn btn-xs btn-primary" data-join="ok" data-id="${escHtml(f.id)}">✅ อนุมัติ</button><button class="btn btn-xs btn-ghost" data-join="no" data-id="${escHtml(f.id)}">✗ ไม่รับ</button></div>` : '<span style="font-size:0.72rem;color:var(--text-muted)">ผู้จัดการหรือการเงินเป็นคนอนุมัติ</span>'}
+          </div>`).join('')}</div></div>` : ''}
         <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
           <input class="input" id="fl-q" placeholder="🔍 ค้นชื่อ เบอร์ รหัส พื้นที่" value="${escHtml(q)}" style="flex:1;min-width:200px">
         </div>
@@ -99,6 +108,11 @@ export default async function FreelancePage(container) {
       after: (_r, d) => showToast(`✅ เพิ่ม ${d.name} แล้ว · รหัส ${d.code} ส่งลิงก์ให้ได้เลย`, 'success'),
     }, null, { rows: all, reload }))
     container.querySelector('#fl-link')?.addEventListener('click', () => linkCustomer())
+    container.querySelector('#fl-join')?.addEventListener('click', () => copy(joinInviteText('', joinUrl(myEffectiveCompanyId())), 'ข้อความรับสมัครพร้อมลิงก์'))
+    container.querySelectorAll('[data-join]').forEach(b => b.addEventListener('click', () => {
+      const f = pending.find(x => x.id === b.dataset.id)
+      if (f) b.dataset.join === 'ok' ? approve(f) : reject(f)
+    }))
     const qi = container.querySelector('#fl-q')
     qi?.addEventListener('input', () => { q = qi.value; const pos = qi.selectionStart; render(); const n = container.querySelector('#fl-q'); n?.focus(); try { n?.setSelectionRange(pos, pos) } catch {} })
     container.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', e => {
@@ -209,8 +223,42 @@ export default async function FreelancePage(container) {
     })
   }
 
+  // (v1.0.3415) อนุมัติใบสมัคร — ตั้งค่าตอบแทน/บัญชีได้ในขั้นเดียว แล้วคัดลอกข้อความพร้อมลิงก์ส่งให้เขา
+  function approve(f) {
+    const { el, close } = openModal({
+      title: `✅ อนุมัติ ${escHtml(f.name || '')}`, size: 'sm',
+      body: `<div style="display:flex;flex-direction:column;gap:10px;font-size:0.8rem">
+        <label>ค่าตอบแทนต่อคันที่ส่งมอบ (บาท)<input class="input" id="ap-rate" type="number" inputmode="numeric" min="0" placeholder="ยังไม่ตั้ง = ยังไม่คิดเงิน" style="width:100%;margin-top:4px"></label>
+        <label>ธนาคาร<input class="input" id="ap-bank" style="width:100%;margin-top:4px"></label>
+        <label>เลขบัญชี / พร้อมเพย์<input class="input" id="ap-acc" style="width:100%;margin-top:4px"></label>
+        <div style="color:var(--text-muted)">กดแล้วจะได้รหัส ${escHtml(f.code || '')} ใช้งานทันที และคัดลอกข้อความพร้อมลิงก์ส่งให้เขาทาง LINE</div></div>`,
+      footer: '<button class="btn btn-secondary" id="ap-x">ยกเลิก</button><button class="btn btn-primary" id="ap-ok">✅ อนุมัติ</button>',
+    })
+    el.querySelector('#ap-x').addEventListener('click', close)
+    el.querySelector('#ap-ok').addEventListener('click', async e => {
+      const rate = Math.max(0, Math.round(Number(el.querySelector('#ap-rate').value) || 0))
+      const patch = { status: 'active', approvedAt: todayBangkok(), approvedBy: me.displayName || me.email || '', ...(rate ? { rate } : {}) }
+      const bank = el.querySelector('#ap-bank').value.trim().slice(0, 40), acc = el.querySelector('#ap-acc').value.trim().slice(0, 40)
+      if (bank) patch.bankName = bank
+      if (acc) patch.bankAccount = acc
+      if (!f.portalToken) patch.portalToken = newShareToken()
+      e.currentTarget.disabled = true
+      try {
+        await updateDocData('referrers', f.id, patch)
+        const fl = { ...f, ...patch }
+        copy(joinWelcomeText({ ...fl, qrUrl: referralUrl(fl.code) }), 'ข้อความต้อนรับพร้อมลิงก์')
+        close(); showToast(`✅ อนุมัติ ${f.name} แล้ว · รหัส ${f.code}`, 'success'); await reload()
+      } catch { e.currentTarget.disabled = false; showToast('บันทึกไม่สำเร็จ (ต้องเป็นการเงินหรือผู้จัดการ)', 'error') }
+    })
+  }
+
+  async function reject(f) {
+    if (!await confirmDialog({ title: 'ไม่รับใบสมัคร?', message: `ไม่รับ ${escHtml(f.name || '')} ใบสมัครจะหายจากรายการ` })) return
+    try { await updateDocData('referrers', f.id, { status: 'rejected', deleted: true }); showToast('ไม่รับใบสมัครแล้ว', 'success'); await reload() } catch { showToast('บันทึกไม่สำเร็จ (ต้องเป็นการเงินหรือผู้จัดการ)', 'error') }
+  }
+
   function linkCustomer() {
-    const live = all.filter(f => f.status !== 'paused')
+    const live = all.filter(f => f.status !== 'paused' && f.status !== 'pending')
     if (!live.length) return showToast('เพิ่มฟรีแลนซ์ก่อน แล้วค่อยผูกลูกค้า', 'warning')
     let pool = null, pick = null
     const { el, close } = openModal({
