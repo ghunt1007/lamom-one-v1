@@ -25,7 +25,7 @@ export function cashAhead(raw = {}, { today, days = 30, payDay = 'last', balance
     if (date <= end) rows.push({ date: date < today ? today : date, label: c.label.replace(/^\S+\s/, ''), amt: c.usual, guess: 'เฉลี่ย 3 เดือนก่อน' })
   }
   // (v1.0.3334) บิลผู้ขายที่ยังไม่จ่าย · เลยกำหนดแล้ว = ต้องจ่ายวันนี้
-  for (const b of bills) if (b.due <= end) rows.push({ date: b.due < today ? today : b.due, label: `บิล ${b.who}${b.no ? ` ${b.no}` : ''}`, amt: b.amt, guess: b.due < today ? 'เลยกำหนดแล้ว' : 'ตามบิลที่ลงไว้' })
+  for (const b of bills) if (b.due <= end) rows.push({ date: b.due < today ? today : b.due, label: `${b.plain ? '' : 'บิล '}${b.who}${b.no ? ` ${b.no}` : ''}`, amt: b.amt, guess: b.due < today ? 'เลยกำหนดแล้ว' : b.plain ? 'ตามยอดหนี้ที่ลงไว้' : 'ตามบิลที่ลงไว้' })
   // ที่อนุมัติแล้วหักจากยอดคงเหลือไปแล้ว จึงนับเฉพาะที่ยังรอ
   const wait = spendItems({ claims: (raw.claims || []).filter(r => r.status === 'pending'), petty: (raw.petty || []).filter(r => r.status === 'pending'), approvals: (raw.approvals || []).filter(r => r.status === 'pending') })
   if (wait.length) rows.push({ date: today, label: `คำขอเบิกที่รออนุมัติ ${wait.length} รายการ`, amt: sum(wait, w => w.amt), guess: 'ถ้าอนุมัติทั้งหมด' })

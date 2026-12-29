@@ -1876,9 +1876,9 @@ export async function loadShopAsk(q, raw = q) {
     }
     const [{ loadMoney }, mb] = await Promise.all([import('./moneyLoad.js'), import('./moneyBook.js')]), d = await loadMoney()
     if (m.kind === 'ahead') {
-      const [{ payables }, po, { cashAhead }, { isOpenInvoice, invoiceLeft }, set, pr, inv] = await Promise.all([import('./payables.js'), import('./billLoad.js').then(m => m.loadPurchases()).catch(() => []), import('./cashAhead.js'), import('./cashierFlow.js'), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', f, 'date', 'desc', 1000).catch(() => [])])
+      const [tr, { payoffBills }, { payables }, po, { cashAhead }, { isOpenInvoice, invoiceLeft }, set, pr, inv] = await Promise.all([listLive('trade_ins', f, 'date', 'desc', 2000).catch(() => []), import('./tradeClear.js'), import('./payables.js'), import('./billLoad.js').then(m => m.loadPurchases()).catch(() => []), import('./cashAhead.js'), import('./cashierFlow.js'), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', f, 'date', 'desc', 1000).catch(() => [])])
       const today = todayBangkok(), days = +(/(60|90)\s*วัน/.exec(q)?.[1] || (/เดือนหน้า/.test(q) ? 60 : 30))
-      const a = cashAhead(d, { today, days, payDay: pr?.payDay || 'last', balance: mb.balanceAt(mb.moneyRows(d), set, today), invoices: inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) })), bills: payables(po, today).rows })
+      const a = cashAhead(d, { today, days, payDay: pr?.payDay || 'last', balance: mb.balanceAt(mb.moneyRows(d), set, today), invoices: inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) })), bills: [...payables(po, today).rows, ...payoffBills(tr, today)] })
       return { text: ma.aheadText(a, days, d.missing), next: ['มีจ่ายซ้ำไหม', 'เงินเข้าเงินออกเดือนนี้เท่าไหร่'], go: go('/finance/cashflow', '💸 เปิดกระแสเงินสด') }
     }
     if (m.kind === 'cash') {

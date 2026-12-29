@@ -4,11 +4,12 @@
  */
 import { seesCost } from '../../utils/costView.js'
 import { UNKNOWN_STATUS } from '../../utils/unknownStatus.js'
-import { formatDate, todayBangkok } from '../../utils/format.js'
+import { formatDate, formatCurrency, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { openRecord } from '../../utils/recordForm.js'
-import { createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
+import { tradeTodo, TRADE_STEPS } from '../../utils/tradeClear.js'
+import { readDoc, createDoc, updateDocData, seedDemoData, listLive } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { carOf } from '../../utils/carLabel.js'
@@ -165,6 +166,13 @@ export default async function UsedCarPage(container) {
     document.getElementById('add-car-btn')?.addEventListener('click',()=>openAddModal())
   }
 
+  // (v1.0.3356) รถเทิร์นที่ยังไม่ปิดหนี้หรือยังไม่ได้เล่ม ขายได้แต่ต้องรู้ก่อน
+  async function sellWarning(c) {
+    if (!c.tradeInId) return ''
+    const t = await readDoc('trade_ins', c.tradeInId).catch(() => null), todo = tradeTodo(t)
+    return todo.length ? `<div style="font-size:0.8rem;color:var(--danger);line-height:1.6">⚠️ รถคันนี้ยังไม่ได้บันทึกว่า ${todo.map(k => TRADE_STEPS[k]).join(' · ')}${todo.includes('payoff') ? ` (หนี้ ${formatCurrency(t.outstandingLoan)})` : ''}<br>ถ้าทำแล้วไปบันทึกที่หน้ารถเทิร์น ปุ่มเคลียร์รถ</div>` : ''
+  }
+
   function openSellModal(c) {
     // เดิมกดปุ่ม "บันทึกขาย" แล้ว hardcode ชื่อผู้ซื้อเป็น "ลูกค้าใหม่" เสมอ และราคาขายจริงเท่ากับราคาตั้งขาย
     // เป๊ะๆทุกครั้ง (ไม่มีช่องกรอกราคาต่อรองจริง) แก้ให้ถามชื่อผู้ซื้อ+ราคาขายจริงก่อนบันทึก
@@ -173,6 +181,7 @@ export default async function UsedCarPage(container) {
       size: 'sm',
       body: `
         <div style="display:flex;flex-direction:column;gap:10px;font-size:0.82rem">
+          <div id="sl-warn"></div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">ชื่อผู้ซื้อ *</label>
             <input id="sl-buyer" class="input" value="${escHtml(c.buyer||'')}" placeholder="ชื่อ-นามสกุล"></div>
           <div><label style="font-size:0.74rem;color:var(--text-muted)">ราคาขายจริง (บาท) *</label>
@@ -193,6 +202,7 @@ export default async function UsedCarPage(container) {
         } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
       }
     })
+    sellWarning(c).then(h => { const w = document.getElementById('sl-warn'); if (w) w.innerHTML = h })
   }
 
   function openReserveModal(c) {

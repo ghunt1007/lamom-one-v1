@@ -447,7 +447,7 @@ export const DOC_LINKS = {
     data: (x, c) => ({ plate: x.plate || '-', brand: x.brand, model: x.model, year: x.year || 0, km: x.km, appraisal: x.price, asking: x.asking, sold: 0, status: x.asking > x.price ? 'for_sale' : 'inspection', date: x.date || c.today, buyer: '', ...(o => o ? { tradeInId: o.id } : {})(openTradeOf(x, c.existing?.trade_ins)), ...(x.vin ? { vin: x.vin } : {}), ...(x.color ? { color: x.color } : {}), ...(x.seller ? { seller: x.seller } : {}), ...(x.note ? { note: x.note } : {}) }),
     same: (x, o) => o.status !== 'sold' && ((x.vin && o.vin && sameVin(x.vin, o.vin)) || (!!plateNo(x.plate) && plateNo(x.plate) === plateNo(o.plate))),
     cols: ['trade_ins'],
-    also: (x, c) => { const o = openTradeOf(x, c.existing.trade_ins); return o ? [{ col: 'trade_ins', id: o.id, patch: { status: 'received' }, before: { status: o.status } }] : [] },
+    also: (x, c) => { const o = openTradeOf(x, c.existing.trade_ins); return o ? [{ col: 'trade_ins', id: o.id, patch: { status: 'received', receivedDate: c.today || '' }, before: { status: o.status } }] : [] },
     more: (x, c, rows, i) => i ? [] : [...rows.filter(r => openTradeOf(r, c.existing?.trade_ins)).map(r => `🔄 รถเทิร์นทะเบียน ${r.plate} เปลี่ยนเป็น "รับรถแล้ว" ให้แล้ว`), rows.some(r => !(r.asking > r.price)) ? '💡 ตั้งราคาขายที่หน้ารถมือสอง แล้วกดอนุมัติ รถจะขึ้นขายทันที' : '✅ มีราคาตั้งขายแล้ว ขึ้นขายได้เลย', ...(rows.some(r => /ติดไฟแนนซ์|ยอดปิด/.test(r.note)) ? ['⚠️ ในใบเขียนว่ารถยังติดไฟแนนซ์ — ปิดบัญชีและรับเล่มก่อนตั้งขาย'] : [])],
   },
   commission_rule: { // (v1.0.2957) ประกาศอัตราค่าคอมของร้าน → กติกาที่ใช้คำนวณค่าคอมจริง

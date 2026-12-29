@@ -442,7 +442,8 @@ export const PAGE_COLLECTIONS = {
   "petty_cash",
   "purchase_orders",
   "settings",
-  "staff"
+  "staff",
+  "trade_ins"
  ],
  "/finance/invoice": [
   "bookings",
@@ -953,6 +954,7 @@ export const PAGE_COLLECTIONS = {
   "petty_cash",
   "purchase_orders",
   "refund_requests",
+  "trade_ins",
   "used_cars",
   "vehicles",
   "warranty_claims",

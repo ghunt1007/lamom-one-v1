@@ -2,7 +2,8 @@
  * Trade-In — รับเทิร์นรถเก่า
  * Route: /dms/tradein
  */
-import { editBtn, bindEdit } from '../../utils/recordForm.js'
+import { editBtn, bindEdit, openRecord } from '../../utils/recordForm.js'
+import { tradeHeld, tradeTodo, heldDays, TRADE_STEPS } from '../../utils/tradeClear.js'
 import { pastOffers } from '../../utils/oldCarAsk.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { saveOrAsk, ASKED_TEXT } from '../../utils/askManager.js'
@@ -62,6 +63,25 @@ const TRADE_FORM = {
   fields: [{ key: 'customer', label: 'ลูกค้า', required: true }, { key: 'oldCar', label: 'รถที่นำมาเทิร์น', required: true }, { key: 'plate', label: 'ทะเบียน' }, { key: 'mileage', label: 'เลขไมล์', type: 'number' }, { key: 'newCar', label: 'ซื้อรถรุ่น' }, { key: 'outstandingLoan', label: 'หนี้ค้างไฟแนนซ์ (บาท)', type: 'number' }],
 }
 
+// (v1.0.3356) หลังรับรถ: ปิดหนี้ เล่มทะเบียน ชุดโอน บันทึกที่เดียว
+const CLEAR_FORM = {
+  icon: '📋', editText: 'เคลียร์รถเทิร์น', col: 'trade_ins', step: true, nameOf: t => t.oldCar,
+  detail: t => `<div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:12px">${escHtml([t.oldCar, t.plate, t.customer].filter(x => x && x !== '—').join(' · '))}<br>ใส่เฉพาะเรื่องที่ทำแล้ว ที่เหลือเว้นว่างไว้</div>`,
+  fields: [
+    { key: 'receivedDate', label: 'วันที่รับรถ', type: 'date' }, { key: 'payoffPaidDate', label: 'วันที่ปิดหนี้กับไฟแนนซ์เดิม', type: 'date' }, { key: 'payoffPaid', label: 'โอนปิดหนี้จริง (บาท)', type: 'number' },
+    { key: 'payoffRef', label: 'เลขที่โอนหรือเลขที่ใบเสร็จ' }, { key: 'bookDate', label: 'วันที่ได้เล่มทะเบียน', type: 'date' }, { key: 'transferDate', label: 'วันที่ได้ชุดโอนหรือโอนชื่อ', type: 'date' },
+  ],
+  formValue: t => ({ receivedDate: t.receivedDate, payoffPaidDate: t.payoffPaidDate, payoffPaid: t.payoffPaid ?? (t.outstandingLoan || ''), payoffRef: t.payoffRef, bookDate: t.bookDate, transferDate: t.transferDate }),
+  check: row => ['receivedDate', 'payoffPaidDate', 'bookDate', 'transferDate'].some(k => row[k] > todayBangkok()) ? 'วันที่ต้องไม่เกินวันนี้' : row.payoffPaidDate && !(row.payoffPaid > 0) ? 'ใส่ยอดที่โอนปิดหนี้จริง' : '',
+  toSave: row => ({ ...row, payoffPaid: row.payoffPaidDate ? row.payoffPaid : null }),
+}
+const clearHtml = t => {
+  if (!tradeHeld(t)) return ''
+  const todo = tradeTodo(t), d = heldDays(t, todayBangkok()), risk = t.status === 'sold' && todo.length
+  if (!todo.length) return t.receivedDate ? '<div style="font-size:0.72rem;color:var(--success);margin-bottom:6px">✅ เอกสารและหนี้เรียบร้อย พร้อมขายต่อ</div>' : ''
+  return `<div style="font-size:0.75rem;color:var(--${risk || todo.includes('payoff') ? 'danger' : 'warning'});margin-bottom:6px">${risk ? '🚨 ขายต่อไปแล้ว แต่' : '⏳ '}ยังไม่ได้บันทึก: ${todo.map(k => TRADE_STEPS[k]).join(' · ')}${d != null ? ` (รับรถมา ${d} วัน)` : ''}</div>`
+}
+
 export default async function TradeInPage(container) {
   const myGen = container.__routerGen
   seedDemoData()
@@ -108,7 +128,7 @@ export default async function TradeInPage(container) {
     // (v1.0.522) เดิมรวมยอด "มูลค่ารับเทิร์น" จากราคาเสนอเต็ม (offerPrice) ไม่หักหนี้ค้างชำระ ทำให้ตัวเลขไม่ใช่
     // เงินสดที่ร้านต้องจ่ายจริง — เปลี่ยนเป็นยอดสุทธิ (netPayout = offerPrice - outstandingLoan) แทน
     const totalOffered = items.filter(t => ['accepted','received','sold'].includes(t.status)).reduce((a, t) => a + netPayout(t), 0)
-    const totalLoans = items.filter(t => !['sold','declined'].includes(t.status)).reduce((a, t) => a + (t.outstandingLoan || 0), 0)
+    const totalLoans = items.filter(t => t.status !== 'declined' && !t.payoffPaidDate && (t.status !== 'sold' || t.receivedDate)).reduce((a, t) => a + (t.outstandingLoan || 0), 0)
     const conversionRate = Math.round(items.filter(t => ['accepted','received','sold'].includes(t.status)).length / items.filter(t => t.status !== 'appraisal').length * 100) || 0
 
     container.innerHTML = `
@@ -157,10 +177,12 @@ export default async function TradeInPage(container) {
                   <span class="badge badge-${ts?.color ?? 'secondary'}" style="font-size:0.63rem">${ts?.icon ?? ''} ${ts?.label ?? '-'}</span>
                   ${Number(t.marketPrice) > 0 ? `<div style="font-size:0.7rem;color:var(--text-muted)">ตลาด ${formatCurrency(t.marketPrice)}</div>` : ''}
                   <div style="font-size:0.85rem;font-weight:700;color:var(--success)">${Number(t.offerPrice) > 0 ? `เสนอ ${formatCurrency(t.offerPrice)}` : "ยังไม่ให้ราคา"}</div>
-                  ${t.outstandingLoan > 0 ? `<div style="font-size:0.68rem;color:var(--danger)">🏦 หนี้ค้าง ${formatCurrency(t.outstandingLoan)}${t.payoffUntil ? ` <span style="white-space:nowrap;${t.payoffUntil < todayBangkok() ? 'font-weight:700' : ''}">${t.payoffUntil < todayBangkok() ? '⚠️ ยอดปิดหมดอายุ' : 'ใช้ได้ถึง'} ${formatDate(t.payoffUntil)}</span>` : ''}</div><div style="font-size:0.78rem;font-weight:800;color:var(--accent)">สุทธิ ${formatCurrency(netPayout(t))}</div>` : ''}
+                  ${t.payoffPaidDate ? `<div style="font-size:0.68rem;color:var(--success)">✅ ปิดหนี้แล้ว ${formatDate(t.payoffPaidDate)}</div>` : ''}${t.outstandingLoan > 0 && !t.payoffPaidDate ? `<div style="font-size:0.68rem;color:var(--danger)">🏦 หนี้ค้าง ${formatCurrency(t.outstandingLoan)}${t.payoffUntil ? ` <span style="white-space:nowrap;${t.payoffUntil < todayBangkok() ? 'font-weight:700' : ''}">${t.payoffUntil < todayBangkok() ? '⚠️ ยอดปิดหมดอายุ' : 'ใช้ได้ถึง'} ${formatDate(t.payoffUntil)}</span>` : ''}</div><div style="font-size:0.78rem;font-weight:800;color:var(--accent)">สุทธิ ${formatCurrency(netPayout(t))}</div>` : ''}
                 </div>
               </div>
-              <div style="display:flex;gap:6px">
+              ${clearHtml(t)}
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                ${tradeHeld(t) ? `<button class="btn btn-xs btn-${tradeTodo(t).length ? 'primary' : 'secondary'} clear-btn mgr-only" data-id="${t.id}">📋 เคลียร์รถ</button>` : ''}
                 ${next ? `<button class="btn btn-xs btn-${TRADEIN_STATUS[next]?.color ?? 'secondary'} next-btn mgr-only" data-id="${t.id}">${TRADEIN_STATUS[next]?.icon ?? ''} → ${TRADEIN_STATUS[next]?.label ?? '-'}</button>` : ''}
                 ${t.status === 'offered' ? `<button class="btn btn-xs btn-danger decline-btn mgr-only" data-id="${t.id}">❌ ปฏิเสธ</button>` : ''}
                 ${['appraisal', 'offered'].includes(t.status) ? `<button class="btn btn-xs btn-secondary regrade-btn mgr-only" data-id="${t.id}">🔍 ประเมินใหม่</button>` : ''}<span class="mgr-only">${editBtn(t.id)}</span>
@@ -173,13 +195,14 @@ export default async function TradeInPage(container) {
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
     bindEdit(container, TRADE_FORM, items, loadData)
+    container.querySelectorAll('.clear-btn').forEach(b => b.addEventListener('click', () => { const t = items.find(x => x.id === b.dataset.id); if (t) openRecord(CLEAR_FORM, t, { reload: loadData }) }))
     container.querySelectorAll('.next-btn').forEach(b => b.addEventListener('click', async () => {
       const t = items.find(x => x.id === b.dataset.id)
       if (!t) return
       if (t.status === 'appraisal' && !(Number(t.offerPrice) > 0)) return openAppraisalModal(t) // ยังไม่มีราคา = เปิดให้ใส่ก่อน
       const newStatus = NEXT[t.status]
       try {
-        const how = await saveOrAsk('trade_ins', t.id, { status: newStatus }, { label: `รถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} → ${TRADEIN_STATUS[newStatus]?.label ?? newStatus}`, before: { status: t.status || '' } })
+        const how = await saveOrAsk('trade_ins', t.id, { status: newStatus, ...(newStatus === 'received' ? { receivedDate: todayBangkok() } : {}) }, { label: `รถเทิร์น ${t.oldCar || ''} ของ ${t.customer || '-'} → ${TRADEIN_STATUS[newStatus]?.label ?? newStatus}`, before: { status: t.status || '' } })
         const used = newStatus === 'received' && how !== 'asked' ? await addUsedCar(t) : ''
         showToast(how === 'asked' ? ASKED_TEXT : `${TRADEIN_STATUS[newStatus]?.icon ?? ''} ${TRADEIN_STATUS[newStatus]?.label ?? '-'}${used}`, 'success')
         await loadData()
