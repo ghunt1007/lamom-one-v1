@@ -6,7 +6,9 @@ import { colorLabel } from '../../utils/carLabel.js'
  * Route: /dms/aging
  */
 import { stockAgeDays } from '../../utils/stockAge.js'
-import { formatCurrency, todayBangkok } from '../../utils/format.js'
+import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
+import { AGE_ACTS, planState } from '../../utils/agePlan.js'
+import { myName } from '../../utils/myName.js'
 import { openModal } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { listDocs, updateDocData, seedDemoData } from '../../core/db.js'
@@ -45,7 +47,7 @@ export default async function VehicleAgingPage(container) {
         cost: d.cost || 0,
         arrived: d.arrivedAt || '', // ไม่มีวันรับรถ = ไม่ทราบอายุ (เดิมถือว่าเพิ่งรับวันนี้ จึงไม่เคยถูกเตือน)
         promoDisc: d.promoDisc || 0,
-        campaign: d.campaign || '',
+        agePlan: d.agePlan || null, plan: planState(d, todayBangkok()),
         pushed: d.pushed || false,
       }))
     } catch (e) { stock = [] }
@@ -65,7 +67,7 @@ export default async function VehicleAgingPage(container) {
     const noDate = rows.filter(r => r.days == null).length
 
     const totalCarry = rows.reduce((s, r) => s + (r.carry || 0), 0)
-    const aged = rows.filter(r => r.days > 90)
+    const aged = rows.filter(r => r.days > 90), noPlan = rows.filter(r => r.plan === 'none').length, due = rows.filter(r => r.plan === 'due').length
     const buckets = ['fresh', 'ok', 'warn', 'aged'].map(k => ({
       k, items: rows.filter(r => r.b.key === k), color: rows.find(r => r.b.key === k)?.b.color || 'var(--border)',
       label: { fresh: '0-30 วัน', ok: '31-60 วัน', warn: '61-90 วัน', aged: '90+ วัน' }[k]
@@ -95,7 +97,8 @@ export default async function VehicleAgingPage(container) {
       <div class="card" style="padding:12px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
         <div class="cost-only"><span style="font-size:0.78rem;color:var(--text-muted)">💸 ${rate == null ? 'ต้นทุนเงินจม: ตั้งดอกเบี้ยที่หน้า <a href="/dms/floorplan" data-link>สินเชื่อสต็อก</a> ก่อน' : `ต้นทุนเงินจมสะสม (ดอกเบี้ย ${rate}% ต่อปี)`}</span>
           <span style="font-size:1.2rem;font-weight:900;color:var(--danger);margin-left:8px">${rate == null ? '' : formatCurrency(totalCarry)}</span></div>
-        ${aged.length ? `<span style="font-size:0.76rem;color:var(--danger);font-weight:700">⚠️ ${aged.length} คันค้างเกิน 90 วัน — ควรจัดโปรเร่งระบาย</span>` : ''}
+        ${aged.length ? `<span style="font-size:0.76rem;color:var(--danger);font-weight:700">⚠️ ${aged.length} คันค้างเกิน 90 วัน</span>` : ''}
+        ${noPlan || due ? `<span style="font-size:0.8rem;font-weight:700">📝 ${[noPlan && `ยังไม่มีแผน ${noPlan} คัน`, due && `ถึงวันกลับมาดู ${due} คัน`].filter(Boolean).join(' · ')}</span>` : ''}
       </div>
 
       <div class="card tbl-cards-wrap" style="overflow-x:auto">
@@ -114,38 +117,43 @@ export default async function VehicleAgingPage(container) {
                 <td style="text-align:center;font-weight:700;color:${r.b.color}">${r.days == null ? '—' : `${r.days} วัน`}</td>
                 <td style="text-align:center"><span style="font-size:0.66rem;background:color-mix(in srgb, ${r.b.color} var(--solid-mix), #000);color:#fff;padding:2px 8px;border-radius:10px">${r.b.label}</span></td>
                 <td class="cost-only" style="text-align:right;color:var(--danger)">${r.carry == null ? '-' : formatCurrency(r.carry)}</td>
-                <td style="text-align:right;padding-right:12px">${r.days>60?`<button class="btn btn-xs btn-secondary promo-btn" data-id="${escHtml(r.id)}" data-vin="${escHtml(r.vin)}" data-model="${escHtml(r.model)}">🎁 จัดโปร</button>`:''}</td>
+                <td style="text-align:right;padding-right:12px">${r.plan ? `<button class="btn btn-xs ${r.plan === 'ok' ? 'btn-secondary' : 'btn-primary'} plan-btn" data-id="${escHtml(r.id)}">${r.plan === 'none' ? '📝 วางแผน' : AGE_ACTS[r.agePlan.act] || '📝 แก้แผน'}</button>${r.plan === 'none' ? '' : `<div style="font-size:0.7rem;color:var(--${r.plan === 'due' ? 'danger' : 'text-muted'});margin-top:3px">${r.plan === 'due' ? '⏰ ถึงวันกลับมาดู' : 'กลับมาดู'} ${formatDate(r.agePlan.review)}</div>`}` : ''}</td>
               </tr>`).join('')}
           </tbody>
         </table>
       </div>
     `
 
-    container.querySelectorAll('.promo-btn').forEach(b => b.addEventListener('click', () => {
-      const r = rows.find(x => x.id === b.dataset.id)
-      openModal({
-        title: '🎁 จัดโปรเร่งระบาย ' + escHtml(b.dataset.model) + ' (' + escHtml(b.dataset.vin) + ')',
+    container.querySelectorAll('.plan-btn').forEach(b => b.addEventListener('click', () => {
+      const r = rows.find(x => x.id === b.dataset.id), p = r?.agePlan || {}
+      if (!r) return
+      const { el } = openModal({
+        title: `📝 แผนรถค้างสต็อก ${escHtml(r.model)}`,
         size: 'sm',
-        body: `<div style="font-size:0.82rem;display:flex;flex-direction:column;gap:10px">
-          <div>ค้างสต็อก <strong>${r?.days || 0} วัน</strong>${r?.carry == null || !seesCost() ? '' : ` · ต้นทุนจม <strong style="color:var(--danger)">${formatCurrency(r.carry)}</strong>`}</div>
-          <div class="input-group"><label class="input-label">ส่วนลดโปรโมชั่น (บาท)</label>
-            <input class="input" type="number" id="promo-disc" min="1" inputmode="numeric"></div>
-          <div class="input-group"><label class="input-label">ชื่อแคมเปญ</label>
-            <input class="input" id="promo-camp" value="Flash Deal — ${escHtml(b.dataset.model)}"></div>
+        body: `<div style="font-size:0.85rem;display:flex;flex-direction:column;gap:10px">
+          <div>ค้างมาแล้ว <strong>${r.days} วัน</strong>${r.carry == null || !seesCost() ? '' : ` · ต้นทุนจม <strong style="color:var(--danger)">${formatCurrency(r.carry)}</strong>`}</div>
+          <div class="input-group"><label class="input-label">จะทำอะไรกับคันนี้</label>
+            <select class="input" id="ap-act">${Object.entries(AGE_ACTS).map(([k, l]) => `<option value="${k}" ${p.act === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+          <div class="input-group" id="ap-cut"><label class="input-label">ลดเพิ่ม (บาท) เซลส์เห็นในสต็อกและใบเสนอราคา</label>
+            <input class="input" type="number" id="ap-disc" min="0" inputmode="numeric" value="${r.promoDisc || ''}"></div>
+          <div class="input-group"><label class="input-label">กลับมาดูอีกครั้ง</label><input class="input" type="date" id="ap-rev" value="${p.review && p.review > todayBangkok() ? p.review : new Date(Date.parse(todayBangkok()) + 14 * 86400000).toISOString().slice(0, 10)}"></div>
+          <div class="input-group"><label class="input-label">หมายเหตุ</label><textarea class="input" id="ap-note" rows="2">${escHtml(p.note || '')}</textarea></div>
         </div>`,
-        confirmText: '🎁 สร้างโปร',
+        confirmText: '💾 บันทึก',
         async onConfirm() {
-          const disc = parseInt(document.getElementById('promo-disc')?.value) || 0
-          const camp = document.getElementById('promo-camp')?.value.trim() || `Flash Deal — ${b.dataset.model}`
-          if (!r) return
-          if (!(disc > 0)) { showToast('ใส่ส่วนลดก่อน', 'error'); return false }
+          const v = id => el.querySelector(id).value.trim(), act = v('#ap-act'), disc = act === 'cut' ? Number(v('#ap-disc')) || 0 : 0
+          if (act === 'cut' && !(disc > 0)) { showToast('ใส่จำนวนที่ลดก่อน', 'error'); return false }
+          if (!(v('#ap-rev') > todayBangkok())) { showToast('เลือกวันกลับมาดูเป็นวันข้างหน้า', 'error'); return false }
+          if (act === 'hold' && !v('#ap-note')) { showToast('บอกเหตุผลที่ถือต่อ', 'error'); return false }
           try {
-            await updateDocData('vehicles', r.id, { promoDisc: disc, campaign: camp })
-            showToast(`🎁 สร้างโปร "${camp}" ลด ${formatCurrency(disc)} สำหรับ ${b.dataset.model} แล้ว`, 'success')
+            await updateDocData('vehicles', r.id, { promoDisc: disc, agePlan: { act, review: v('#ap-rev'), note: v('#ap-note'), by: myName(), on: todayBangkok() } })
+            showToast('บันทึกแผนแล้ว', 'success')
             await loadData()
-          } catch (e) { showToast('บันทึกไม่สำเร็จ', 'error') }
+          } catch { showToast('บันทึกไม่สำเร็จ', 'error'); return false }
         }
       })
+      const sync = () => { el.querySelector('#ap-cut').style.display = el.querySelector('#ap-act').value === 'cut' ? '' : 'none' }
+      el.querySelector('#ap-act').addEventListener('change', sync); sync()
     }))
     document.getElementById('push-btn')?.addEventListener('click', async e => {
       const targets = rows.filter(r => r.days > 60)

@@ -6,6 +6,7 @@ import { showToast, getState, setState, on } from '../../core/store.js'
 import { companyScopeFilters, myEffectiveCompanyId } from '../../core/companyScope.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
+import { REPEATS, parseSteps, loadByPerson } from '../../utils/repeatTask.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { escHtml } from '../../utils/escape.js'
 import { notifyTeam, deptRoles } from '../../utils/teamNotify.js'
@@ -45,6 +46,7 @@ export default async function TasksPage(container) {
   let viewFilter = 'active' // active | all | done | mine
   let priorityFilter = 'all'
   let deptFilter = 'all'
+  let who = null // null = ทุกคน · '' = ยังไม่มอบหมาย
   const currentUser = getState('user')
   const myName = currentUser?.displayName || currentUser?.email || currentUser?.uid || ''
 
@@ -80,6 +82,7 @@ export default async function TasksPage(container) {
     })
     if (priorityFilter !== 'all') t = t.filter(x => x.priority === priorityFilter)
     if (deptFilter !== 'all') t = t.filter(x => (x.department || 'general') === deptFilter)
+    if (who !== null) t = t.filter(x => String(x.assignedTo || '').trim() === who)
     return t.sort((a, b) => (PRIORITY[a.priority]?.order ?? 9) - (PRIORITY[b.priority]?.order ?? 9))
   }
 
@@ -102,6 +105,15 @@ export default async function TasksPage(container) {
           return `<button class="btn btn-sm df-btn ${deptFilter===k?'btn-primary':'btn-secondary'}" data-df="${k}">${v.icon} ${v.label} (${n})</button>`
         }).join('')
       deptRow.querySelectorAll('.df-btn').forEach(b => b.addEventListener('click', () => { deptFilter = b.dataset.df; renderBoard() }))
+    }
+
+    // (v1.0.3344) งานค้างรายคน: เห็นว่าใครงานเยอะก่อนมอบหมายเพิ่ม แตะเพื่อดูเฉพาะคนนั้น
+    const whoRow = document.getElementById('who-row'), load = loadByPerson(tasks, todayBangkok())
+    if (whoRow) {
+      if (who !== null && !load.some(p => p.name === who)) who = null
+      whoRow.style.display = load.length > 1 ? 'flex' : 'none'
+      whoRow.innerHTML = load.map((p, i) => `<button class="btn btn-sm ${who === p.name ? 'btn-primary' : 'btn-secondary'}" data-i="${i}">👤 ${escHtml(p.name || 'ยังไม่มอบหมาย')} ${p.n}${p.late ? ` · เลย ${p.late}` : ''}</button>`).join('')
+      whoRow.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const n = load[b.dataset.i].name; who = who === n ? null : n; renderBoard() }
     }
 
     // Stats
@@ -184,6 +196,8 @@ export default async function TasksPage(container) {
               <span class="badge badge-${pr.badge}" style="font-size:0.68rem">${pr.label}</span>
               <span class="badge badge-${st.badge}" style="font-size:0.68rem">${st.label}</span>
               <span class="badge badge-secondary" style="font-size:0.68rem">${dept.icon} ${dept.label}</span>
+              ${REPEATS[t.repeat] ? `<span class="badge badge-secondary" style="font-size:0.68rem">🔁 ${REPEATS[t.repeat]}</span>` : ''}
+              ${t.steps?.length ? `<span class="badge badge-${t.steps.every(s => s.done) ? 'success' : 'secondary'}" style="font-size:0.68rem">☑ ${t.steps.filter(s => s.done).length}/${t.steps.length}</span>` : ''}
               ${wasRouted ? `<span class="badge badge-accent" style="font-size:0.68rem">🔀 ส่งต่อจาก ${DEPARTMENTS[t.originDept]?.icon || ''} ${DEPARTMENTS[t.originDept]?.label || t.originDept}</span>` : ''}
             </div>
             <div style="display:flex;gap:12px;margin-top:6px;font-size:0.75rem;color:var(--text-muted);flex-wrap:wrap">
@@ -215,6 +229,8 @@ export default async function TasksPage(container) {
             <span class="badge badge-${st.badge}">${st.label}</span>
           </div>
           ${t.desc ? `<div style="background:var(--surface-2);padding:10px;border-radius:var(--radius-md);font-size:0.85rem">${escHtml(t.desc)}</div>` : ''}
+          ${t.steps?.length ? `<div id="t-steps">${t.steps.map((s, i) => `<label style="display:flex;gap:10px;align-items:center;min-height:40px;border-bottom:1px solid var(--border);cursor:pointer"><input type="checkbox" data-i="${i}" ${s.done ? 'checked' : ''} style="width:20px;height:20px;flex:none"><span style="overflow-wrap:anywhere;min-width:0">${escHtml(s.t)}</span></label>`).join('')}</div>` : ''}
+          ${REPEATS[t.repeat] ? dRow('🔁', 'ทำซ้ำ', `${REPEATS[t.repeat]} รอบถัดไปขึ้นเองเมื่อปิดงานนี้`) : ''}
           ${dRow('📅','กำหนด',formatDate(t.dueDate) + (t.dueDate && t.time ? ` ${escHtml(t.time)} น.` : ''))}
           ${dRow('👤','มอบหมาย',t.assignedTo||'-')}
           ${dRow('🕐','สร้างเมื่อ',timeAgo(t.createdAt))}
@@ -222,6 +238,10 @@ export default async function TasksPage(container) {
       `,
       footer: `<button class="btn btn-secondary" onclick="this.closest('.modal-overlay').remove()">ปิด</button>
                <button class="btn btn-primary" id="t-edit">✏️ แก้ไข</button>`
+    })
+    document.getElementById('t-steps')?.addEventListener('change', async e => {
+      const i = Number(e.target.dataset.i), steps = t.steps.map((s, j) => j === i ? { ...s, done: e.target.checked } : s)
+      try { await updateDocData('tasks', t.id, { steps }); t.steps = steps; renderBoard() } catch { e.target.checked = !e.target.checked; showToast('บันทึกไม่สำเร็จ', 'error') }
     })
     document.getElementById('t-edit')?.addEventListener('click', () => { document.querySelector('.modal-overlay')?.remove(); openForm(t) })
   }
@@ -282,6 +302,7 @@ export default async function TasksPage(container) {
         <div style="display:flex;flex-direction:column;gap:12px">
           <div class="input-group"><label class="input-label">ชื่องาน *</label><input class="input" id="tf-title" value="${escHtml(existing?.title||'')}"><span class="input-error" id="tf-title-e"></span></div>
           <div class="input-group"><label class="input-label">รายละเอียด</label><textarea class="input" id="tf-desc" rows="2">${escHtml(existing?.desc||'')}</textarea></div>
+          <div class="input-group"><label class="input-label">รายการย่อย (บรรทัดละข้อ)</label><textarea class="input" id="tf-steps" rows="3">${escHtml((existing?.steps || []).map(s => s.t).join('\n'))}</textarea></div>
           <div class="input-group"><label class="input-label">แผนกที่รับผิดชอบ</label>
             <select class="input" id="tf-dept">
               ${keepOpt(existing?.department, Object.keys(DEPARTMENTS))}${Object.entries(DEPARTMENTS).map(([k,v]) => `<option value="${__escA(k)}" ${(existing?.department||'general')===k?'selected':''}>${v.icon} ${v.label}</option>`).join('')}
@@ -303,6 +324,9 @@ export default async function TasksPage(container) {
             <div class="input-group"><label class="input-label">กำหนดส่ง</label><input class="input" type="date" id="tf-due" value="${__escA(existing?.dueDate||tomorrow)}"></div>
             <div class="input-group"><label class="input-label">มอบหมายให้</label><input class="input" id="tf-assign" value="${escHtml(existing?.assignedTo||'')}" list="task-people" placeholder="พิมพ์หรือเลือกชื่อ">${peopleList()}</div>
           </div>
+          <div class="input-group"><label class="input-label">ทำซ้ำ</label>
+            <select class="input" id="tf-repeat"><option value="">ไม่ซ้ำ</option>${Object.entries(REPEATS).map(([k, v]) => `<option value="${k}" ${existing?.repeat === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+          </div>
         </div>
       `,
       footer: `<button class="btn btn-secondary" id="tfc">ยกเลิก</button><button class="btn btn-primary" id="tfs">💾 บันทึก</button>`
@@ -311,6 +335,8 @@ export default async function TasksPage(container) {
     el.querySelector('#tfs').addEventListener('click', async () => {
       const title = el.querySelector('#tf-title').value.trim()
       if (!title) { el.querySelector('#tf-title-e').textContent = 'กรุณาระบุ'; return }
+      const repeat = el.querySelector('#tf-repeat').value, dueDate = el.querySelector('#tf-due').value
+      if (repeat && !dueDate) { showToast('งานที่ทำซ้ำต้องมีกำหนดส่ง', 'error'); return }
       const btn = el.querySelector('#tfs'); btn.disabled = true; btn.innerHTML = '<span class="spinner spinner-sm"></span>'
       const dept = el.querySelector('#tf-dept').value
       const data = {
@@ -318,7 +344,8 @@ export default async function TasksPage(container) {
         department: dept, originDept: existing?.originDept || dept,
         priority: el.querySelector('#tf-prio').value,
         status: el.querySelector('#tf-status').value,
-        dueDate: el.querySelector('#tf-due').value,
+        dueDate, repeat, repeatDay: repeat ? (repeat === existing?.repeat && dueDate === existing?.dueDate && existing?.repeatDay) || Number(dueDate.slice(8, 10)) : 0,
+        steps: parseSteps(el.querySelector('#tf-steps').value, existing?.steps),
         assignedTo: el.querySelector('#tf-assign').value.trim(),
         createdAt: existing?.createdAt || new Date().toISOString(),
       }
@@ -363,6 +390,7 @@ export default async function TasksPage(container) {
           ${Object.entries(PRIORITY).map(([k,v]) => `<button class="btn btn-sm pf-btn btn-secondary" data-pf="${k}">${v.label}</button>`).join('')}
         </div>
         <div class="chip-scroll" style="overflow-x:auto;display:flex;gap:4px;flex-wrap:wrap" id="dept-filter-row"></div>
+        <div class="chip-scroll" style="overflow-x:auto;display:flex;gap:4px" id="who-row"></div>
       </div>
 
       <div id="tasks-board">

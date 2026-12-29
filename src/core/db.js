@@ -2,6 +2,7 @@
 import { healStage } from '../utils/customerStage.js'
 import { tagWrite } from './writeError.js'
 import { guardCreate } from './tapGuard.js'
+import { todayBangkok } from '../utils/format.js'
 import { db } from './firebase.js'
 import { makeChangeFilter, deliverWhenIdle, cancelPending } from './snapshotGate.js'
 import { trackPageWatcher } from './pageWatchers.js'
@@ -169,6 +170,9 @@ async function awardGamePoints(action, colName, id, data) {
     // 4) งาน (task) เสร็จสิ้นครั้งแรก — +5
     if (action === 'update' && colName === 'tasks' && data && data.status === 'done') {
       const cur = await getCurrentDocSnapshot('tasks', id)
+      // (v1.0.3344) งานประจำ: ปิดจากหน้าไหนก็ขึ้นรอบถัดไปให้ครั้งเดียว
+      const next = cur?.repeat && (await import('../utils/repeatTask.js')).nextTask(cur, todayBangkok())
+      if (next) { await createDoc('tasks', next); setFlagQuiet('tasks', id, '_nextMade') }
       if (cur && !cur._taskPointsAwarded) {
         setFlagQuiet('tasks', id, '_taskPointsAwarded')
         await grantPoints(cur.assignedTo || currentName, 5, '✅ ทำงานเสร็จสิ้น', 'tasks', id)
