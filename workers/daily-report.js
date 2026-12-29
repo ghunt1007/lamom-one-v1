@@ -62,6 +62,7 @@ import { bookingDataIssues } from '../src/utils/bookingDataCheck.js'
 import { isDelivered, isCancelled } from '../src/utils/bookingStatus.js'
 import { handleAgentView } from './agentPortal.js'
 import { handleAgentJoin } from './agentJoin.js'
+import { withBookings } from '../src/utils/freelance.js'
 import { pickOnlineSeller } from './onlineAssign.js'
 import { onlineDayLines } from '../src/utils/onlineTeam.js'
 import { referralOwed, referralUrl, newReferralCode } from '../src/utils/publicLinks.js'
@@ -461,7 +462,8 @@ function agentDeps(env) {
   return {
     today: todayBangkok(),
     findAgent: async t => { const token = await tok(); const rows = await runQuery(env, token, 'referrers', null, null, 3, null, ['portalToken', t]); return (rows || []).find(r => r && r.portalToken === t) || null },
-    customersOf: async code => { const token = await tok(); return (await runQuery(env, token, 'customers', null, null, 500, ['firstName', 'lastName', 'stage', 'createdAt', 'deliveredAt', 'stageChangedAt', 'updatedAt', 'interestedModel', 'isLost', 'referralCode', 'deleted'], ['referralCode', String(code || '')]).catch(() => [])) || [] },
+    bookingsFor: async () => { const token = await tok(); return (await runQuery(env, token, 'bookings', null, null, 5000, ['customerId', 'phone', 'status', 'cutDate', 'actualDeliveryDate', 'bookingNo', 'rightsOnly', 'deleted']).catch(() => [])) || [] },
+    customersOf: async code => { const token = await tok(); return (await runQuery(env, token, 'customers', null, null, 500, ['firstName', 'lastName', 'phone', 'stage', 'createdAt', 'deliveredAt', 'stageChangedAt', 'updatedAt', 'interestedModel', 'isLost', 'referralCode', 'deleted'], ['referralCode', String(code || '')]).catch(() => [])) || [] },
     shop: async () => shopInfo(env, await tok(), fetch),
   }
 }
@@ -3559,7 +3561,7 @@ async function buildReportText(env, accessToken) {
   // select เฉพาะ field ที่รายงานใช้ — ใบจองหลายพันใบทั้งเอกสารใหญ่เกินจน parse JSON เกินโควตา CPU ของ cron
   const fuFields = ['dueDate', 'status', 'customerId', 'updatedAt', 'deleted']
   const [bookings, customers, fuPending, fuDone, testDrives, teamTargets] = await Promise.all([
-    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', 'vin', 'allocateDate', 'finStatus', 'financeCo', 'submitDate', 'approveDate', 'signDate', 'stepDates', 'phone', 'price', 'brand', 'campaign', 'createdAt', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'lastHandoff', 'handoffLog', ...PREP_FIELDS, 'rated']),
+    runQuery(env, accessToken, 'bookings', null, null, 5000, ['bookingDate', 'customerId', 'rightsOnly', 'status', 'cutDate', 'actualDeliveryDate', 'cancelDate', 'salesName', 'totalIncome', 'com70', 'comFinance', 'deliveryDate', 'deliveryTime', 'custName', 'model', 'cancelReason', 'deleted', 'bookingNo', 'deliveryPlace', 'vin', 'allocateDate', 'finStatus', 'financeCo', 'submitDate', 'approveDate', 'signDate', 'stepDates', 'phone', 'price', 'brand', 'campaign', 'createdAt', 'dmsBooked', 'dealerPortalId', 'dealerPortalStatus', 'lastHandoff', 'handoffLog', ...PREP_FIELDS, 'rated']),
     runQuery(env, accessToken, 'customers', null, null, 5000, EVENING_CUSTOMER_FIELDS),
     // แยกดึงนัดค้าง/นัดที่ทำแล้ว — ถ้าดึงรวมแบบจำกัดจำนวน พอนัดอัตโนมัติสะสมเยอะจะตกหล่นนัดของวันนี้
     runQuery(env, accessToken, 'followups', null, null, 5000, fuFields, ['status', 'pending']),
@@ -4116,7 +4118,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
   lines.push('', `❌ ถอนจองเดือนนี้: ${cancelMonth} คัน | ปีนี้: ${cancelYear} คัน`,
     ...(cancelTodayList.length ? [`  วันนี้ ${cancelTodayList.length} คัน:`, ...cancelTodayList.slice(0, 5).map(b => `  • ${b.custName || 'ลูกค้า'}${b.model ? ` (${b.model})` : ''} · ${(b.salesName || '').trim() || '(ไม่ระบุ)'}${b.cancelReason ? ` — ${String(b.cancelReason).trim().slice(0, 60)}` : ''}`)] : []),
     ...(dataCheckLine(bookings, today) ? ['', dataCheckLine(bookings, today)] : []),
-    ...(referralOwedLine(data.referrers, customers) ? ['', referralOwedLine(data.referrers, customers)] : []),
+    ...(referralOwedLine(data.referrers, withBookings(customers, bookings)) ? ['', referralOwedLine(data.referrers, withBookings(customers, bookings))] : []),
     ...(joinPendingLine(data.referrers) ? ['', joinPendingLine(data.referrers)] : []),
     ...(lineQuotaLine(data.lineQuota) ? ['', lineQuotaLine(data.lineQuota)] : []),
     '', '─────────────────────', '🤖 LAMOM ONE Auto Report')
@@ -4125,7 +4127,7 @@ export function buildReport(data, { today, time, defaultTarget = 0 }) {
 
 // ── เตือนงานค้างตอนเช้า (09:00) — แยกรายเซลส์ ─────────────────────────────────
 // ช่องของลูกค้าที่รายงาน 18:00 อ่าน (รวมที่ entryPointOf ใช้แยกลิงก์/QR: autoLead/utm*/tags — v1.0.1211 เดิมขาด ลีดจากลิงก์แคมเปญ/ติดรถไม่ถูกนับ)
-export const EVENING_CUSTOMER_FIELDS = ['via', 'stage', 'createdAt', 'source', 'assignedTo', 'firstName', 'sourceAccountId', 'fbAdName', 'temperature', 'isLost', 'lostAt', 'lostReason', 'lastContactAt', 'eventId', 'referralCode', 'deleted', 'autoLead', 'utmMedium', 'utmSource', 'utmCampaign', 'tags', 'reEnquiredAt', 'firstContactAt']
+export const EVENING_CUSTOMER_FIELDS = ['via', 'phone', 'stage', 'createdAt', 'source', 'assignedTo', 'firstName', 'sourceAccountId', 'fbAdName', 'temperature', 'isLost', 'lostAt', 'lostReason', 'lastContactAt', 'eventId', 'referralCode', 'deleted', 'autoLead', 'utmMedium', 'utmSource', 'utmCampaign', 'tags', 'reEnquiredAt', 'firstContactAt']
 // ช่องของลูกค้าที่ buildMorningSections อ่าน — ขาดช่องไหน หัวข้อนั้นจะเงียบหายในรายงานจริง (เทสต์เช็กไว้)
 // (v1.0.1211) เดิมไม่มี autoLead → หัวข้อ "🆕 Lead ใหม่ที่ยังไม่มีใครโทร" ไม่เคยขึ้นในรายงานจริง
 export const MORNING_CUSTOMER_FIELDS = ['birthDate', 'idExpiry', 'stage', 'firstName', 'lastName', 'assignedTo', 'interestedModel', 'temperature', 'isLost', 'lostAt', 'lostReason', 'createdAt', 'updatedAt', 'stageChangedAt', 'lastContactAt', 'source', 'bookingId', 'deleted', 'lineUserId', 'autoLead', 'reEnquiredAt', 'reEnquiredModel', 'phone', 'wakeSentAt', 'lineOptOut', 'lineBlockedAt', 'marketingConsent', 'firstContactAt', 'interestedColor', 'occupation', 'deliveryDate', 'budget', 'monthlyIncome', 'nickname']

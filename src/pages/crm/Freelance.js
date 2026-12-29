@@ -16,7 +16,7 @@ import { callLink } from '../../utils/callLink.js'
 import { openRecord } from '../../utils/recordForm.js'
 import { navigate } from '../../core/router.js'
 import { newShareToken } from '../../utils/quoteShare.js'
-import { FREELANCE, isFreelancer, agentInviteText, isPendingJoin, openClaims, joinUrl, joinInviteText, joinWelcomeText, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError, whtSplit } from '../../utils/freelance.js'
+import { FREELANCE, isFreelancer, agentInviteText, isPendingJoin, openClaims, joinUrl, joinInviteText, joinWelcomeText, newFreelanceCode, freelanceBoard, leadsOf, LEAD_STEP, findCustomersFor, maskAccount, freelanceShareText, payHistoryOf, payError, whtSplit, withBookings } from '../../utils/freelance.js'
 import { nextDocNo } from '../../utils/nextDocNo.js'
 import { printWithholdingTaxCert } from '../../utils/taxDocs.js'
 
@@ -58,6 +58,8 @@ export default async function FreelancePage(container) {
     try {
       for (let i = 0; i < codes.length; i += 30) customers.push(...await listLive('customers', [...companyScopeFilters(), ['referralCode', 'in', codes.slice(i, i + 30)]], 'createdAt', 'desc', 2000))
     } catch { custOk = false; customers = [] }
+    // (v1.0.3423) ใบจองจริงยืนยันว่าจอง/ส่งมอบแล้ว (ใบจองจาก Sheet มักไม่ได้ผูกแฟ้มลูกค้า)
+    if (customers.length) { try { customers = withBookings(customers, await listLive('bookings', companyScopeFilters(), 'createdAt', 'desc', 3000)) } catch { /* ใช้ขั้นในแฟ้มลูกค้า */ } }
     claims = []
     try {
       for (let i = 0; i < codes.length; i += 30) claims.push(...await listLive('customers', [...companyScopeFilters(), ['referralClaimCode', 'in', codes.slice(i, i + 30)]], 'createdAt', 'desc', 200))

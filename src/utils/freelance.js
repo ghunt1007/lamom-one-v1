@@ -41,6 +41,30 @@ export function newFreelanceCode(rand = Math.random, taken = []) {
 /** อัตราต่อคัน (บาท) ของคนนี้ — 0 = ยังไม่ได้ตั้ง */
 export const freelanceRate = r => { const n = Number(r?.rate); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0 }
 
+/**
+ * (v1.0.3423) ใบจองจริงยืนยันขั้นของลูกค้าที่มีรหัสผู้แนะนำ — ใบจองจาก Sheet มักไม่ได้ผูกแฟ้มลูกค้า (stage ไม่ขยับ)
+ * จับคู่ด้วย customerId หรือเบอร์ 9 ตัวท้าย · ส่งมอบ/ตัดตัวเลขแล้ว > ยังจองอยู่ · ถอนจอง/ยกเลิกไม่นับ
+ */
+const ph9 = p => String(p || '').replace(/\D/g, '').slice(-9)
+const DONE = ['ส่งมอบแล้ว', 'ตัดตัวเลขรอส่งมอบ'], VOID = ['ถอนจอง', 'ยกเลิก']
+export function withBookings(customers = [], bookings = []) {
+  if (!bookings?.length) return customers || []
+  const best = new Map()
+  const put = (k, b) => { const o = best.get(k); if (!o || (DONE.includes(b.status) && !DONE.includes(o.status))) best.set(k, b) }
+  for (const b of bookings) {
+    if (!b || b.deleted || b.rightsOnly || VOID.includes(b.status)) continue
+    if (b.customerId) put('id:' + b.customerId, b)
+    if (ph9(b.phone).length === 9) put('ph:' + ph9(b.phone), b)
+  }
+  return (customers || []).map(c => {
+    if (!c || !String(c.referralCode || '').trim() || c.stage === 'delivered') return c
+    const b = [best.get('id:' + c.id), ph9(c.phone).length === 9 ? best.get('ph:' + ph9(c.phone)) : null].filter(Boolean).sort((x, y) => DONE.includes(y.status) - DONE.includes(x.status))[0]
+    if (!b) return c
+    if (DONE.includes(b.status)) return { ...c, stage: 'delivered', isLost: false, deliveredAt: c.deliveredAt || b.cutDate || b.actualDeliveryDate || '', viaBooking: b.bookingNo || b.id || true }
+    return c.stage === 'booking' ? c : { ...c, stage: 'booking', isLost: false, viaBooking: b.bookingNo || b.id || true }
+  })
+}
+
 const codeOf = c => String(c?.referralCode || '').trim().toUpperCase()
 const doneDate = c => ymdBangkok(c?.deliveredAt || (c?.stage === 'delivered' ? c?.stageChangedAt || c?.updatedAt : '') || '')
 

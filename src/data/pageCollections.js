@@ -1845,11 +1845,13 @@ export const PAGE_COLLECTIONS = {
   "price_history"
  ],
  "/crm/referral-qr": [
+  "bookings",
   "customers",
   "referrers",
   "staff"
  ],
  "/crm/freelance": [
+  "bookings",
   "customers",
   "referrers",
   "staff",
