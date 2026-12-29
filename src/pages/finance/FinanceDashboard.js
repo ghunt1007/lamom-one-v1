@@ -1,3 +1,4 @@
+import { openModal } from '../../utils/modal.js'
 import { claimBook } from '../../utils/claimBook.js'
 import { isManagerRole } from '../../utils/managerRole.js'
 import { seedDemoData, getSalesData, updateDocData, listLive } from '../../core/db.js'
@@ -7,7 +8,7 @@ import { financeQueue } from '../../utils/financeQueue.js'
 import { navigate } from '../../core/router.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { mountCommOwed } from '../../utils/commOwedUi.js'
-import { finPayWaiting } from '../../utils/finPayDoc.js'
+import { finPayWaiting, payoutSpeed, payoutLate, waitText, WAIT_WHY } from '../../utils/finPayDoc.js'
 import { showToast, getState } from '../../core/store.js'
 
 const QUICK_LINKS = [
@@ -113,15 +114,17 @@ export default async function FinanceDashboard(container) {
   const drawPay = () => {
     const el = document.getElementById('fin-pay')
     if (!el) return
-    const w = finPayWaiting(bookings, todayBangkok())
+    const today = todayBangkok(), speed = payoutSpeed(bookings), w = finPayWaiting(bookings, today), late = w.filter(x => payoutLate(x, speed)).length
     const undo = lastPaid ? `<div class="card" style="padding:10px 16px;margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:0.84rem"><span style="flex:1 1 200px;min-width:0">✅ ลงแล้ว: ${escHtml(lastPaid.custName || lastPaid.bookingNo || '')} ${formatCurrency(lastPaid.finPaidAmount)}</span><button class="btn btn-ghost btn-sm" data-finpaid-undo>↩️ ยกเลิก</button></div>` : ''
     el.innerHTML = undo + (!w.length ? '' : `<div class="card" style="padding:14px 16px;margin-bottom:16px">
-      <div style="font-weight:800">💸 ส่งมอบแล้ว รอไฟแนนซ์โอนค่ารถ ${w.length} คัน · ${formatCurrency(w.reduce((t, x) => t + Number(x.b.financeAmount), 0))}</div>
+      <div style="font-weight:800">💸 ส่งมอบแล้ว รอไฟแนนซ์โอนค่ารถ ${w.length} คัน · ${formatCurrency(w.reduce((t, x) => t + Number(x.b.financeAmount), 0))}${late ? ` · <span style="color:var(--danger)">ช้ากว่าปกติ ${late} คัน</span>` : ''}</div>
       <div style="font-size:0.78rem;color:var(--text-muted);margin:2px 0 8px;line-height:1.6">โยนใบแจ้งโอนของไฟแนนซ์ใน <a data-nav="/ai/doc-reader" style="cursor:pointer;color:var(--primary-light)">📥 โยนเอกสารให้ AI</a> ระบบลงให้ทุกคัน หรือกดเองทีละคัน</div>
       <div style="display:flex;flex-direction:column;gap:8px">${w.slice(0, 20).map(x => `
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <div style="flex:1 1 200px;min-width:0;overflow-wrap:anywhere"><b>${escHtml(x.b.custName || x.b.bookingNo || '-')}</b> · ${formatCurrency(x.b.financeAmount)}
-            <div style="font-size:0.76rem;color:var(--${x.days >= 7 ? 'danger' : 'text-muted'})">${escHtml([x.b.financeCo, x.b.model].filter(Boolean).join(' · '))} · ส่งมอบ ${formatDate(x.at)} (${x.days} วัน)</div></div>
+            <div style="font-size:0.76rem;color:var(--${payoutLate(x, speed) ? 'danger' : 'text-muted'})">${escHtml([x.b.financeCo, x.b.model].filter(Boolean).join(' · '))} · ส่งมอบ ${formatDate(x.at)} (${x.days} วัน${speed[x.b.financeCo] == null ? '' : ` ธนาคารนี้ปกติ ${speed[x.b.financeCo]} วัน`})</div>
+            ${x.b.finWaitWhy ? `<div style="font-size:0.76rem;color:var(--${x.b.finWaitNext && x.b.finWaitNext <= today ? 'warning' : 'text-muted'})">📌 ${escHtml(waitText(x.b, today))}</div>` : ''}</div>
+          <button class="btn btn-ghost btn-sm" data-finwhy="${escHtml(x.b.id)}">📌 ${x.b.finWaitWhy ? 'แก้เหตุผล' : 'ติดอะไร'}</button>
           <button class="btn btn-secondary btn-sm" data-finpaid="${escHtml(x.b.id)}">✅ เงินเข้าแล้ว</button>
         </div>`).join('')}${w.length > 20 ? `<div style="font-size:0.78rem;color:var(--text-muted)">…อีก ${w.length - 20} คัน</div>` : ''}</div>
     </div>`)
@@ -135,6 +138,19 @@ export default async function FinanceDashboard(container) {
       try { await updateDocData('bookings', u.id, { ...back, __fromSheet: true }); Object.assign(u, back); lastPaid = null; drawPay() } catch { showToast('❌ ยกเลิกไม่สำเร็จ ลองใหม่', 'error') }
       return
     }
+    const why = e.target.closest('[data-finwhy]'), wb = why && bookings.find(x => x.id === why.dataset.finwhy)
+    if (wb) return openModal({
+      title: '📌 เงินค่ารถติดเพราะอะไร', size: 'sm',
+      body: `<div style="display:grid;gap:12px"><div style="font-size:0.85rem;overflow-wrap:anywhere"><b>${escHtml(wb.custName || '')}</b> · ${escHtml(wb.financeCo || '')} · ${formatCurrency(wb.financeAmount)}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">${WAIT_WHY.map(t => `<button type="button" class="btn btn-sm btn-secondary" data-w="${t}">${t}</button>`).join('')}</div>
+        <div class="input-group" style="margin:0"><label class="input-label">เหตุผล</label><input class="input" id="fw-why" maxlength="120" value="${escHtml(wb.finWaitWhy || '')}"></div>
+        <div class="input-group" style="margin:0"><label class="input-label">ตามอีกทีวันที่</label><input class="input" type="date" id="fw-next" min="${todayBangkok()}" value="${escHtml(wb.finWaitNext || '')}"></div></div>`,
+      async onConfirm() {
+        const v = id => document.getElementById(id).value.trim(), patch = { finWaitWhy: v('fw-why'), finWaitNext: v('fw-why') ? v('fw-next') : '' }
+        try { await updateDocData('bookings', wb.id, { ...patch, __fromSheet: true }) } catch { showToast('❌ บันทึกไม่สำเร็จ ลองใหม่', 'error'); return false }
+        Object.assign(wb, patch); drawPay(); showToast('📌 บันทึกแล้ว', 'success')
+      },
+    }), document.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { document.getElementById('fw-why').value = b.dataset.w }))
     const btn = e.target.closest('[data-finpaid]')
     const b = btn && bookings.find(x => x.id === btn.dataset.finpaid)
     if (!b) return

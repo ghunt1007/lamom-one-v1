@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { cleanFinPayRows, finPayPlan, finPayLines, finPayPatch, finPayWaiting, isFinPayQuestion, finPayAnswer, finPayMorningLine, bankFinRows } from './finPayDoc.js'
+import { cleanFinPayRows, finPayPlan, finPayLines, finPayPatch, finPayWaiting, isFinPayQuestion, finPayAnswer, finPayMorningLine, bankFinRows, payoutSpeed, payoutLate, waitText } from './finPayDoc.js'
 import { parseDocReply, defaultSavePlan } from './docReader.js'
 
 const bks = [
@@ -56,5 +56,18 @@ describe('ถาม/รายงาน/Statement (v1.0.2909)', () => {
     expect(finPayPlan(bankFinRows(t, [w], '2026-12-30'), [w]).ok).toHaveLength(1)
     expect(bankFinRows([...t, t[0]], [w], '2026-12-30')).toHaveLength(0)
     expect(bankFinRows(t, [w, { ...w, id: 'z' }], '2026-12-30')).toHaveLength(0)
+  })
+})
+describe('ตามเงินค่ารถ', () => {
+  const p = (d, x = {}) => ({ financeCo: 'ทีทีบี', actualDeliveryDate: '2026-12-01', finPaidAmount: 1, finPaidDate: d, ...x })
+  it('จังหวะโอนของแต่ละธนาคาร ต้องมี 3 คันขึ้นไป', () => {
+    expect(payoutSpeed([p('2026-12-03'), p('2026-12-04'), p('2026-12-20'), p('2026-12-02', { financeCo: 'กรุงศรี' })])).toEqual({ 'ทีทีบี': 3 })
+    const x = days => ({ days, b: { financeCo: 'ทีทีบี' } })
+    expect([payoutLate(x(5), { 'ทีทีบี': 3 }), payoutLate(x(6), { 'ทีทีบี': 3 }), payoutLate(x(6)), payoutLate(x(7))]).toEqual([false, true, false, true])
+  })
+  it('ถึงวันตามแล้วขึ้นรายงานเช้าแม้ยังไม่ครบ 7 วัน', () => {
+    const b = { status: 'ส่งมอบแล้ว', custName: 'เอ', financeAmount: 5, actualDeliveryDate: '2026-12-26', finWaitWhy: 'รอธนาคารตรวจ', finWaitNext: '2026-12-29' }
+    expect(finPayMorningLine([b], '2026-12-28')).toBe(''); expect(finPayMorningLine([b], '2026-12-29')).toContain('เอ (3 วัน รอธนาคารตรวจ)')
+    expect(waitText(b, '2026-12-30')).toContain('เลยแล้ว'); expect(waitText({})).toBe('')
   })
 })
