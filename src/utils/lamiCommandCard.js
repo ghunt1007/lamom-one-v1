@@ -1789,7 +1789,7 @@ export async function loadOfficeAnswer(q) {
   const [{ listLive }, { companyScopeFilters }, { getState }, { todayBangkok }] = await Promise.all([import('../core/db.js'), import('../core/companyScope.js'), import('../core/store.js'), import('./format.js')])
   const u = getState('user') || {}, T = o.OFFICE_TOPICS[topic]
   if (!o.officeAllowed(topic, getState('role') || u.role || '', u.extraGrants)) return { text: o.officeDeny(topic) }
-  const SCOPED = ['cashier_payments', 'purchase_orders', 'recall_campaigns', 'recall_campaign_vehicles', 'recruitment_applicants']
+  const SCOPED = ['customers', 'referrers', 'cashier_payments', 'purchase_orders', 'recall_campaigns', 'recall_campaign_vehicles', 'recruitment_applicants']
   const rows = await Promise.all(T.cols.map(c => listLive(c, SCOPED.includes(c) ? companyScopeFilters() : [], 'createdAt', 'desc', 1000).catch(() => null)))
   if (rows.every(r => r === null)) return { text: '⚠️ ดึงข้อมูลไม่สำเร็จ ลองใหม่อีกครั้งครับ' }
   return { text: o.officeAnswer(topic, Object.fromEntries(T.cols.map((c, i) => [c, rows[i] || []])), { today: todayBangkok(), q }), go: { path: T.page, label: T.label } }
