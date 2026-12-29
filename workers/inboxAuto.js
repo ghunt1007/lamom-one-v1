@@ -23,6 +23,7 @@ export const HANDOFF_TAG = '[ส่งต่อพนักงาน]'
 export const INBOX_DEFAULTS = {
   autoLead: false, // ลูกค้าใหม่ที่ทักมา → สร้างเป็นลูกค้า (ที่มา LINE/Facebook) ให้อัตโนมัติ
   autoAssign: false, // แจกลีดใหม่ให้เซลส์ที่ลงทะเบียน LINE แบบวนคิว
+  onlineAssign: false, // (v1.0.3411) แจกลีดออนไลน์ใหม่ (ฟอร์ม/webhook/เพจ/IG/LINE) ให้ทีมขายออนไลน์แบบวนคิว — workers/onlineAssign.js
   aiReply: false, // AI ตอบลูกค้าอัตโนมัติ
   aiMode: 'always', // always = ตอบทุกเวลา · offhours = ตอบเฉพาะนอกเวลาทำการ
   aiStart: '08:30',
@@ -49,6 +50,7 @@ export function normalizeInboxAuto(raw = {}, env = {}) {
   return {
     autoLead: bool(r.autoLead, env.AUTO_LEAD_FROM_LINE === '1'),
     autoAssign: bool(r.autoAssign, env.AUTO_ASSIGN_LINE_LEADS === '1'),
+    onlineAssign: bool(r.onlineAssign, false),
     aiReply: bool(r.aiReply, false),
     aiMode: r.aiMode === 'offhours' ? 'offhours' : 'always',
     aiStart: hhmm(r.aiStart, INBOX_DEFAULTS.aiStart),

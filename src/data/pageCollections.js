@@ -1864,7 +1864,8 @@ export const PAGE_COLLECTIONS = {
  "/crm/online-team": [
   "customers",
   "followups",
-  "staff"
+  "staff",
+  "system_integrations"
  ],
  "/hr/mood-survey": [
   "mood_responses",
