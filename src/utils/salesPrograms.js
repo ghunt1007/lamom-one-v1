@@ -85,6 +85,7 @@ export function normalizeProgram(raw = {}) {
     p.targetUnits = Math.round(num(raw.targetUnits))
     p.sponsor = str(raw.sponsor)
   }
+  if (['brand', 'finance', 'margin'].includes(type)) p.claimPer = num(raw.claimPer) // (v1.0.3337) ค่าย/ไฟแนนซ์คืนร้านคันละ
   if (['bonus', 'margin', 'mgmtfee'].includes(type)) p.countBy = raw.countBy === 'booked' ? 'booked' : 'delivered'
   return p
 }

@@ -1,3 +1,4 @@
+import { loadPurchases } from '../../utils/billLoad.js'
 import { monShort } from '../../utils/monthShort.js'
 import { formatCurrency, formatDate, todayBangkok } from '../../utils/format.js'
 import { openModal } from '../../utils/modal.js'
@@ -113,7 +114,7 @@ export default async function TaxReportPage(container) {
   let liveTotalWH = 0
   try {
     let pos = []
-    try { pos = await listAllDocs('purchase_orders', companyScopeFilters(), 'requestDate', 'desc') } catch { missing.push('ใบสั่งซื้อ') }
+    try { pos = await loadPurchases() } catch { missing.push('ใบสั่งซื้อ') }
     const vr = vatRows(sales, pos)
     const inv = (r, type, pre) => ({ id: r.id, vendor: r.who, date: r.date, amount: r.amount, vat: r.vat, withheld: 0, type, taxInvNo: r.id.replace(/^(INV|PO)-/, pre) })
     const out = vr.out.map(r => inv(r, 'sale', 'TSV-')), inp = vr.inp.map(r => inv(r, 'purchase', 'TIV-'))

@@ -1,3 +1,4 @@
+import { loadPurchases } from '../../utils/billLoad.js'
 /**
  * กระแสเงินสด — เงินเข้า-ออกจากทั้งโปรแกรมในหน้าเดียว
  * Route: /finance/cashflow
@@ -31,7 +32,7 @@ export default async function CashFlowPage(container) {
   let period = '', type = 'all', limit = PAGE, ahead = 30, payDay = 'last', invoices = [], owe = []
 
   async function load() {
-    const [d, s, pr, inv, po] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []), listLive('purchase_orders', companyScopeFilters(), 'requestDate', 'desc', 1000).catch(() => [])])
+    const [d, s, pr, inv, po] = await Promise.all([loadMoney(['sales', 'payments', 'claims', 'petty', 'partners', 'approvals', 'bills', 'payroll', 'manual', 'consign']), readDoc('finance_settings', 'cash_flow').catch(() => null), readDoc('settings', 'payroll').catch(() => null), listLive('invoices', companyScopeFilters(), 'date', 'desc', 1000).catch(() => []), loadPurchases().catch(() => [])])
     if (container.__routerGen !== myGen) return
     payDay = pr?.payDay || 'last'; invoices = inv.filter(isOpenInvoice).map(i => ({ due: i.dueDate || '', left: invoiceLeft(i) }))
     owe = payables(po, todayBangkok()).rows; raw = d; rows = moneyRows(d); loading = false

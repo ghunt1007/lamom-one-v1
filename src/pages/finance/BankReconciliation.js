@@ -1,3 +1,4 @@
+import { loadPurchases } from '../../utils/billLoad.js'
 /**
  * กระทบยอดธนาคาร
  * Route: /finance/bank-recon
@@ -27,7 +28,7 @@ async function loadBooks() {
   const get = (name, ...a) => listLive(...a).catch(() => { missing.push(name); return [] })
   const [pays, invoices, claims, pos] = await Promise.all([
     get('จุดรับเงิน', 'cashier_payments', f, 'time', 'desc', 2000), get('ใบแจ้งหนี้', 'invoices', f, 'date', 'desc', 1000),
-    get('ใบเบิก', 'expense_claims', f, 'date', 'desc', 1000), get('ใบสั่งซื้อ', 'purchase_orders', f, 'requestDate', 'desc', 500),
+    get('ใบเบิก', 'expense_claims', f, 'date', 'desc', 1000), loadPurchases().catch(() => { missing.push('ใบสั่งซื้อ'); return [] }),
   ])
   return { missing, books: [
     ...pays.filter(p => p.method === 'transfer').map(p => ({ id: p.id, kind: 'pay', amount: Number(p.amount) || 0, date: ymdBangkok(p.time), name: p.customer, no: p.ref === 'MISC' ? '' : p.ref, desc: [p.customer, p.desc !== '—' && p.desc].filter(Boolean).join(' · ') || 'รับโอน' })),

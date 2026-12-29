@@ -10,6 +10,11 @@ const plus = (d, k) => new Date(Date.parse(d + 'T00:00:00Z') + k * 864e5).toISOS
 export const hasBill = p => n(p?.billAmount) > 0
 export const billNoKey = v => String(v || '').replace(/[\s\-/.]/g, '').toLowerCase()
 
+/** (v1.0.3337) ใบสั่งอะไหล่ในรูปเดียวกับใบสั่งซื้อ ลงบิลและจ่ายได้เหมือนกัน */
+export const partsBill = o => ({ ...o, _col: 'parts_orders', title: `อะไหล่ ${o.poNo || ''}`.trim(), amount: n(o.total), cat: 'parts', requestDate: o.requestDate || o.createdDate || '' })
+/** เฉพาะใบอะไหล่ที่ลงบิลแล้ว ไว้รวมกับใบสั่งซื้ออื่นตอนคิดเจ้าหนี้และภาษี */
+export const partsBills = (rows = []) => live(rows).filter(hasBill).map(partsBill)
+
 /** วันครบกำหนดจากเครดิตของผู้ขาย ("30 วัน") · ไม่มีเครดิต = จ่ายวันวางบิล */
 export const dueFrom = (billDate, terms) => billDate ? plus(billDate, +(/\d+/.exec(String(terms || ''))?.[0] || 0)) : ''
 
@@ -17,7 +22,8 @@ export const dueFrom = (billDate, terms) => billDate ? plus(billDate, +(/\d+/.ex
 export function billIssues(po, bill, orders = []) {
   const out = [], baht = v => Math.abs(v).toLocaleString('en-US', { maximumFractionDigits: 2 }), diff = Math.round((n(bill.billAmount) - n(po.amount)) * 100) / 100
   // เศษสตางค์จากการปัดภาษีไม่ถือว่าต่าง
-  if (n(po.amount) && Math.abs(diff) > 1) out.push(`ยอดบิล${diff > 0 ? 'มากกว่า' : 'น้อยกว่า'}ที่สั่งซื้อไว้ ${baht(diff)} บาท`)
+  // สั่งไว้เป็นราคาก่อนภาษี บิลบวก 7% พอดี = ตรงกัน
+  if (n(po.amount) && Math.abs(diff) > 1 && Math.abs(n(bill.billAmount) - n(po.amount) * 1.07) > 1) out.push(`ยอดบิล${diff > 0 ? 'มากกว่า' : 'น้อยกว่า'}ที่สั่งซื้อไว้ ${baht(diff)} บาท`)
   if (po.status !== 'received') out.push('ยังไม่ได้กดรับของ')
   const no = billNoKey(bill.billNo), twin = no && live(orders).find(o => o.id !== po.id && hasBill(o) && billNoKey(o.billNo) === no && vendorKey(o.supplier) === vendorKey(po.supplier))
   if (twin) out.push(`เลขบิลนี้เคยลงแล้วในใบ "${twin.title || twin.supplier}"`)
