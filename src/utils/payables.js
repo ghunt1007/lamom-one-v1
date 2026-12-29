@@ -49,5 +49,7 @@ export const dueText = days => days < 0 ? `เลยกำหนด ${-days} ว
 /** บรรทัดเดียวในสรุป 09:00 ของเจ้าของ: เฉพาะบิลที่เลยกำหนดหรือครบภายใน 3 วัน */
 export function billsMorningLine(orders = [], today) {
   const hot = payables(orders, today).rows.filter(r => r.days <= 3)
-  return hot.length ? `🧾 บิลผู้ขายต้องจ่าย ${hot.length} ใบ ${Math.round(hot.reduce((a, r) => a + r.amt, 0)).toLocaleString('en-US')} บาท: ${hot.slice(0, 3).map(r => `${r.who} (${dueText(r.days)})`).join(', ')}${hot.length > 3 ? ` …อีก ${hot.length - 3}` : ''}` : ''
+  // (v1.0.3407) เช็คที่ออกไว้ เงินจะออกใน 3 วัน ต้องมีเงินรอในบัญชี
+  const chq = live(orders).filter(p => p.paidCheque && p.paidDate >= today && (Date.parse(p.paidDate) - Date.parse(today)) / 864e5 <= 3), out = chq.length ? `💸 เช็คที่ออกไว้ เงินจะออกใน 3 วัน ${chq.length} ใบ ${Math.round(chq.reduce((a, p) => a + n(p.billAmount) - n(p.paidCut), 0)).toLocaleString('en-US')} บาท เตรียมเงินในบัญชี` : ''
+  return [hot.length ? `🧾 บิลผู้ขายต้องจ่าย ${hot.length} ใบ ${Math.round(hot.reduce((a, r) => a + r.amt, 0)).toLocaleString('en-US')} บาท: ${hot.slice(0, 3).map(r => `${r.who} (${dueText(r.days)})`).join(', ')}${hot.length > 3 ? ` …อีก ${hot.length - 3}` : ''}` : '', out].filter(Boolean).join('\n')
 }

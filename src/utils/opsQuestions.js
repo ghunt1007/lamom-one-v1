@@ -2729,9 +2729,9 @@ export function serviceAnswer(appts, jobs, { today, day = 'today', parts = false
   // (v1.0.1602) "รถรออะไหล่มีคันไหน" / "อะไหล่ที่สั่งยังไม่มา" → เฉพาะงานซ่อมสถานะรออะไหล่ (ชื่อ · ทะเบียน · รอมากี่วัน)
   if (parts) {
     const wp = alive(jobs).filter(j => j.status === 'waiting_parts')
-      .map(j => ({ j, n: ymd(j.createdAt) ? Math.round((Date.parse(today) - Date.parse(ymd(j.createdAt))) / 86400000) : null })).sort((a, b) => (b.n ?? -1) - (a.n ?? -1))
+      .map(j => { const from = ymd(j.waitSince || j.createdAt); return { j, n: from ? Math.round((Date.parse(today) - Date.parse(from)) / 86400000) : null } }).sort((a, b) => (b.n ?? -1) - (a.n ?? -1))
     if (!wp.length) return { n: 0, text: '📦 ไม่มีงานซ่อมที่รออะไหล่ตอนนี้ 👍' }
-    return { n: wp.length, text: [`📦 งานซ่อมที่รออะไหล่ ${wp.length} งาน`, ...wp.slice(0, MAX).map(({ j, n }) => `• ${nm(j)}${j.plate ? ' · ' + j.plate : ''}${j.model ? ' · ' + j.model : ''}${n != null ? ` — เปิดงานมา ${n} วัน` : ''}${j.techName ? ' · ช่าง ' + j.techName : ''}`), wp.length > MAX ? `…อีก ${wp.length - MAX} งาน` : ''].filter(Boolean).join('\n') }
+    return { n: wp.length, text: [`📦 งานซ่อมที่รออะไหล่ ${wp.length} งาน`, ...wp.slice(0, MAX).map(({ j, n }) => `• ${nm(j)}${j.plate ? ' · ' + j.plate : ''}${j.model ? ' · ' + j.model : ''}${n != null ? ` — ${j.waitSince ? 'รอ' : 'เปิดงาน'}มา ${n} วัน` : ''}${j.techName ? ' · ช่าง ' + j.techName : ''}${j.waitParts?.length ? `\n   รอ ${j.waitParts.map(w => w.name + (w.qty > 1 ? ` ${w.qty} ชิ้น` : '')).join(', ')}` : ''}`), wp.length > MAX ? `…อีก ${wp.length - MAX} งาน` : ''].filter(Boolean).join('\n') }
   }
   // (v1.0.1110) "เดือนนี้ลูกค้าเข้าศูนย์กี่คัน" / "สัปดาห์นี้มีรถเข้าศูนย์กี่คัน" → นับนัดทั้งช่วง (ไม่นับยกเลิก/ไม่มา)
   if (day === 'month' || day === 'week') {
