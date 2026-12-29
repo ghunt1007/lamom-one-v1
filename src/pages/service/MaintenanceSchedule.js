@@ -7,14 +7,21 @@ import { formatCurrency } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
 import { showToast } from '../../core/store.js'
 import { exportToExcel } from '../../utils/importExport.js'
-import { listDocs, createDoc, updateDocData, softDelete, seedDemoData } from '../../core/db.js'
+import { listDocs, createDoc, updateDocData, softDelete } from '../../core/db.js'
 import { escHtml as __escA } from '../../utils/escape.js'
 import { renderKeepFocus } from '../../utils/keepFocus.js'
 import { escHtml } from '../../utils/escape.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { carOf } from '../../utils/carLabel.js'
+import { getVehicles, getBrands, dealerRank, DEALER_BRANDS } from '../../data/vehicleDatabase.js'
+import { planPrompt, parsePlan, mergePlan } from '../../utils/planImport.js'
+import { shrinkImage } from '../../utils/shrinkImage.js'
 
-const BRANDS = ['DEEPAL', 'AION', 'OMODA & JAECOO', 'SUZUKI', 'NISSAN']
+// ยี่ห้อที่ร้านขาย (จากฐานข้อมูลรถ) + ยี่ห้อที่เคยตั้งตารางไว้
+const sameBrand = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase()
+const brandsOf = rows => { const out = getBrands().filter(b => dealerRank(b) < DEALER_BRANDS.length); for (const s of rows) if (s.brand && !out.some(b => sameBrand(b, s.brand))) out.push(s.brand); return out }
+const modelsOf = brand => [...new Set(getVehicles().filter(v => sameBrand(v.brand, brand)).map(v => v.model))]
+const toB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(new Error('อ่านไฟล์ไม่ได้')); r.readAsDataURL(f) })
 const BRAND_ICONS = { DEEPAL: '🔵', AION: '🟢', 'OMODA & JAECOO': '🟡', SUZUKI: '🔴', NISSAN: '🟣' }
 
 // รองรับข้อมูลเก่าที่ items ยังเป็น string[] (ก่อนแยกราคาอะไหล่/ค่าแรงต่อรายการ)
@@ -27,23 +34,24 @@ function itemsTotal(items) {
 
 export default async function MaintenanceSchedulePage(container) {
   const myGen = container.__routerGen
-  seedDemoData()
 
   let schedules = []
   let brandFilter = 'all'
   let search = ''
   let loading = true
+  let BRANDS = []
 
   async function loadData() {
     loading = true
     try { schedules = (await listDocs('maintenance_schedules', [], 'intervalKm', 'asc', 300)).filter(s => !s.deleted) } catch (e) { schedules = [] }
+    BRANDS = brandsOf(schedules)
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
 
   function getFiltered() {
     let list = schedules
-    if (brandFilter !== 'all') list = list.filter(s => s.brand === brandFilter)
+    if (brandFilter !== 'all') list = list.filter(s => sameBrand(s.brand, brandFilter))
     if (search) {
       const q = search.toLowerCase()
       list = list.filter(s => `${s.brand} ${s.model}`.toLowerCase().includes(q) || normalizeItems(s.items).some(it => it.name.toLowerCase().includes(q)))
@@ -84,6 +92,7 @@ export default async function MaintenanceSchedulePage(container) {
           </div>
           <div class="page-actions">
             <button class="btn btn-secondary" id="ms-export">📥 ส่งออก</button>
+            <button class="btn btn-secondary" id="ms-ai">📸 ให้ AI อ่านจากคู่มือ</button>
             <button class="btn btn-primary" id="ms-add-btn">+ เพิ่มระยะเช็ค</button>
           </div>
         </div>
@@ -105,7 +114,7 @@ export default async function MaintenanceSchedulePage(container) {
         </div>
 
         <div style="display:flex;flex-direction:column;gap:16px">
-          ${groups.map(g => renderGroup(g)).join('')}
+          ${groups.map((g, i) => renderGroup(g, i)).join('')}
           ${!groups.length ? `<div class="empty-state"><div class="empty-icon">🗓️</div><div class="empty-title">ยังไม่มีตารางบำรุงรักษา</div><div class="empty-desc">กด "➕ เพิ่มระยะเช็ค" เพื่อเริ่มสร้างตารางสำหรับรุ่นรถ</div></div>` : ''}
         </div>
       </div>
@@ -114,6 +123,8 @@ export default async function MaintenanceSchedulePage(container) {
     document.getElementById('ms-search')?.addEventListener('input', e => { search = e.target.value; renderPage() })
     document.querySelectorAll('.bf-btn').forEach(b => b.addEventListener('click', () => { brandFilter = b.dataset.b; renderPage() }))
     document.getElementById('ms-add-btn')?.addEventListener('click', () => openEntryForm())
+    document.getElementById('ms-ai')?.addEventListener('click', openAiRead)
+    container.querySelectorAll('.ms-copy').forEach(b => b.addEventListener('click', () => openCopy(groups[+b.dataset.g])))
     document.getElementById('ms-export')?.addEventListener('click', () => exportToExcel(filtered.flatMap(s => {
       const items = normalizeItems(s.items)
       if (!items.length) return [{ ยี่ห้อ:s.brand, รุ่น:s.model, ระยะ:intervalLabel(s), รายการ:'', 'ราคาอะไหล่':0, 'ค่าแรง':0, รวม:0, หมายเหตุ:s.notes||'' }]
@@ -140,14 +151,15 @@ export default async function MaintenanceSchedulePage(container) {
     return parts.length ? parts.join(' / ') : '—'
   }
 
-  function renderGroup(g) {
+  function renderGroup(g, gi) {
     return `<div class="card" style="padding:16px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
         <span style="font-size:1.1rem">${BRAND_ICONS[g.brand]||'🏷️'}</span>
         <span style="font-weight:700;font-size:0.95rem">${escHtml(carOf(g))}</span>
         <span class="badge badge-secondary" style="font-size:0.65rem">${g.entries.length} ระยะ</span>
+        <button class="btn btn-ghost btn-xs ms-copy" data-g="${gi}" style="margin-left:auto">📋 ใช้กับรุ่นอื่น</button>
       </div>
-      <div class="table-wrap"><table>
+      <div class="table-wrap"><table class="tbl-cards">
         <thead><tr><th>ระยะ</th><th>รายการเช็ค/เปลี่ยน (อะไหล่ + ค่าแรง)</th><th>รวม</th><th></th></tr></thead>
         <tbody>
           ${g.entries.map(s => {
@@ -172,6 +184,95 @@ export default async function MaintenanceSchedulePage(container) {
     </div>`
   }
 
+  function bindModels(el, brandId, listId) {
+    const fill = () => { el.querySelector('#' + listId).innerHTML = modelsOf(el.querySelector('#' + brandId).value).map(m => `<option value="${escHtml(m)}"></option>`).join('') }
+    el.querySelector('#' + brandId).addEventListener('change', fill); fill()
+  }
+  const carFields = `<div class="grid-2">
+      <div class="input-group"><label class="input-label">ยี่ห้อ *</label><select class="input" id="ma-brand">BRANDS</select></div>
+      <div class="input-group"><label class="input-label">รุ่น *</label><input class="input" id="ma-model" list="ma-models" placeholder="เช่น S07"><datalist id="ma-models"></datalist></div>
+    </div>`
+  const carHtml = () => carFields.replace('BRANDS', BRANDS.map(b => `<option>${escHtml(b)}</option>`).join(''))
+  const ownOf = (brand, model) => schedules.filter(s => sameBrand(s.brand, brand) && sameBrand(s.model, model))
+
+  async function savePlan(brand, model, steps) {
+    let ok = 0
+    for (const s of steps) {
+      const data = { brand, model, intervalKm: s.intervalKm || 0, intervalMonths: s.intervalMonths || 0, items: s.items }
+      try { if (s.id) await updateDocData('maintenance_schedules', s.id, data); else await createDoc('maintenance_schedules', { ...data, notes: '' }); ok++ } catch { /* นับด้านล่าง */ }
+    }
+    showToast(ok === steps.length ? `✅ บันทึก ${ok} ระยะแล้ว` : `บันทึกได้ ${ok} จาก ${steps.length} ระยะ ลองใหม่อีกครั้ง`, ok === steps.length ? 'success' : 'warning')
+    await loadData()
+    return ok === steps.length
+  }
+
+  // คัดลอกตารางทั้งชุดไปอีกรุ่น (เช่น รุ่นย่อยที่ใช้ตารางเดียวกัน)
+  function openCopy(g) {
+    if (!g) return
+    const { el, close } = openModal({
+      title: `📋 ใช้ตารางของ ${carOf(g)} กับรุ่นอื่น`, size: 'sm',
+      body: carHtml() + `<p style="font-size:.8rem;color:var(--text-muted);margin-top:10px">คัดลอก ${g.entries.length} ระยะ ระยะที่รุ่นปลายทางมีอยู่แล้วจะเพิ่มเฉพาะรายการที่ยังไม่มี</p>`,
+      footer: '<button class="btn btn-secondary" id="mc-c">ยกเลิก</button><button class="btn btn-primary" id="mc-s">คัดลอก</button>',
+    })
+    bindModels(el, 'ma-brand', 'ma-models')
+    el.querySelector('#mc-c').addEventListener('click', close)
+    el.querySelector('#mc-s').addEventListener('click', async e => {
+      const brand = el.querySelector('#ma-brand').value, model = el.querySelector('#ma-model').value.trim()
+      if (!model) return showToast('เลือกรุ่นปลายทางก่อน', 'warning')
+      if (sameBrand(brand, g.brand) && sameBrand(model, g.model)) return showToast('เป็นรุ่นเดียวกับต้นทาง', 'warning')
+      e.target.disabled = true
+      const steps = g.entries.map(s => ({ intervalKm: Number(s.intervalKm) || 0, intervalMonths: Number(s.intervalMonths) || 0, items: normalizeItems(s.items) }))
+      if (await savePlan(brand, model, mergePlan(steps, ownOf(brand, model)))) close(); else e.target.disabled = false
+    })
+  }
+
+  function openAiRead() {
+    let plan = []
+    const { el, close } = openModal({
+      title: '📸 ให้ AI อ่านตารางเช็กระยะ', size: 'lg',
+      body: `<div style="display:flex;flex-direction:column;gap:12px">
+        ${carHtml()}
+        <div class="input-group"><label class="input-label">รูปถ่ายหรือ PDF หน้าตารางในคู่มือ (เลือกได้หลายไฟล์)</label><input class="input" type="file" id="ma-files" accept="image/*,application/pdf" multiple></div>
+        <div class="input-group"><label class="input-label">หรือวางข้อความจากตาราง</label><textarea class="input" id="ma-text" rows="3" placeholder="คัดลอกจาก Excel หรือเว็บมาวางได้เลย"></textarea></div>
+        <div id="ma-out"></div>
+      </div>`,
+      footer: '<button class="btn btn-secondary" id="ma-c">ยกเลิก</button><button class="btn btn-secondary" id="ma-read">✨ อ่าน</button><button class="btn btn-primary" id="ma-save" disabled>💾 บันทึกที่เลือก</button>',
+    })
+    const $ = id => el.querySelector('#' + id)
+    bindModels(el, 'ma-brand', 'ma-models')
+    $('ma-c').addEventListener('click', close)
+    $('ma-read').addEventListener('click', async () => {
+      const files = [...$('ma-files').files], text = $('ma-text').value.trim()
+      const brand = $('ma-brand').value, model = $('ma-model').value.trim()
+      if (!model) return showToast('เลือกรุ่นรถก่อน', 'warning')
+      if (!files.length && !text) return showToast('เลือกรูปหรือวางข้อความก่อน', 'warning')
+      if (files.length > 6 || files.some(f => f.size > 15e6)) return showToast('ครั้งละไม่เกิน 6 ไฟล์ ไฟล์ละไม่เกิน 15 MB', 'warning')
+      $('ma-read').disabled = true; $('ma-out').textContent = '⏳ กำลังอ่าน…'
+      try {
+        const { readDocumentAi } = await import('../../utils/ai.js')
+        const parts = await Promise.all(files.map(async f => { const x = await shrinkImage(f); return { mimeType: x.type || 'image/jpeg', data: await toB64(x) } }))
+        plan = mergePlan(parsePlan(await readDocumentAi({ files: parts, text, prompt: planPrompt(`${brand} ${model}`) })), ownOf(brand, model))
+      } catch (e) {
+        const { aiErrorText } = await import('../../utils/ai.js')
+        plan = []; $('ma-out').textContent = aiErrorText(e); $('ma-read').disabled = false; $('ma-save').disabled = true; return
+      }
+      $('ma-read').disabled = false; $('ma-save').disabled = !plan.length
+      $('ma-out').innerHTML = plan.length ? `<div class="card" style="padding:10px 12px;border:1px solid var(--warning);font-size:.8rem;margin-bottom:8px">AI อ่านผิดได้ เทียบกับคู่มือก่อนบันทึก เอาเครื่องหมายออกจากระยะหรือรายการที่ไม่ใช่</div>
+        ${plan.map((s, i) => `<details class="card" style="padding:8px 12px;margin-bottom:6px" ${i ? '' : 'open'}><summary style="cursor:pointer;min-height:32px"><label onclick="event.stopPropagation()" style="display:inline-flex;gap:8px;align-items:center"><input type="checkbox" class="ma-step" data-i="${i}" checked><b>${escHtml(s.label)}</b></label> <span style="font-size:.78rem;color:var(--text-muted)">${s.items.length} รายการ${s.id ? (s.added ? ` · มีอยู่แล้ว เพิ่มใหม่ ${s.added}` : ' · เหมือนที่มีอยู่') : ''}</span></summary>
+          ${s.items.map((it, k) => `<label style="display:flex;gap:8px;align-items:center;padding:4px 0;font-size:.82rem"><input type="checkbox" class="ma-item" data-i="${i}" data-k="${k}" checked><span style="flex:1;overflow-wrap:anywhere">${escHtml(it.name)}</span>${it.partPrice || it.laborPrice ? `<span style="color:var(--text-muted);white-space:nowrap">${formatCurrency(it.partPrice + it.laborPrice)}</span>` : ''}</label>`).join('')}</details>`).join('')}` : 'ไม่พบตารางเช็กระยะ ลองถ่ายให้ตรงและชัดขึ้น หรือวางเป็นข้อความ'
+    })
+    $('ma-save').addEventListener('click', async () => {
+      const brand = $('ma-brand').value, model = $('ma-model').value.trim()
+      const on = (cls, i, k) => el.querySelector(`.${cls}[data-i="${i}"]${k === undefined ? '' : `[data-k="${k}"]`}`)?.checked
+      const steps = plan.map((s, i) => ({ ...s, keep: on('ma-step', i), items: s.items.filter((_, k) => on('ma-item', i, k)) })).filter(s => s.keep && s.items.length)
+      if (!model || !steps.length) return showToast('เลือกอย่างน้อย 1 ระยะ', 'warning')
+      $('ma-save').disabled = true
+      if (await savePlan(brand, model, steps)) close(); else $('ma-save').disabled = false
+    })
+    // เปลี่ยนรุ่นหลังอ่านแล้ว ต้องอ่านใหม่ เพราะเทียบกับตารางเดิมของรุ่นนั้น
+    for (const id of ['ma-brand', 'ma-model']) $(id).addEventListener('change', () => { if (plan.length) { plan = []; $('ma-out').textContent = 'เปลี่ยนรุ่นแล้ว กดอ่านอีกครั้ง'; $('ma-save').disabled = true } })
+  }
+
   function openEntryForm(existing = null) {
     const isEdit = !!existing
     let itemRows = normalizeItems(existing?.items).map(it => ({ ...it }))
@@ -184,7 +285,7 @@ export default async function MaintenanceSchedulePage(container) {
           <div class="input-group"><label class="input-label">ยี่ห้อ *</label>
             <select class="input" id="ms-brand">${keepOpt(existing?.brand, BRANDS, existing)}${BRANDS.map(b => `<option ${existing?.brand===b?'selected':''}>${escHtml(b)}</option>`).join('')}</select>
           </div>
-          <div class="input-group"><label class="input-label">รุ่น *</label><input class="input" id="ms-model" value="${escHtml(existing?.model||'')}" placeholder="เช่น S07, Y Plus"></div>
+          <div class="input-group"><label class="input-label">รุ่น *</label><input class="input" id="ms-model" list="ms-models" value="${escHtml(existing?.model||'')}" placeholder="เช่น S07"><datalist id="ms-models"></datalist></div>
         </div>
         <div class="grid-2">
           <div class="input-group"><label class="input-label">ระยะทาง (กม.)</label><input class="input" type="number" id="ms-km" value="${__escA(existing?.intervalKm||'')}" placeholder="10000"></div>
@@ -204,6 +305,8 @@ export default async function MaintenanceSchedulePage(container) {
       </div>`,
       footer: `<button class="btn btn-secondary" id="ms-c">ยกเลิก</button><button class="btn btn-primary" id="ms-s">💾 บันทึก</button>`
     })
+
+    bindModels(el, 'ms-brand', 'ms-models')
 
     function renderItemRows() {
       const wrap = el.querySelector('#ms-items-wrap')
@@ -245,8 +348,10 @@ export default async function MaintenanceSchedulePage(container) {
       if (!items.length) return showToast('❗ กรุณาระบุรายการเช็ค/เปลี่ยนอย่างน้อย 1 รายการ', 'warning')
       if (!intervalKm && !intervalMonths) return showToast('❗ กรุณาระบุระยะทางหรือระยะเวลาอย่างน้อย 1 อย่าง', 'warning')
       const data = { brand, model, intervalKm, intervalMonths, items, notes: el.querySelector('#ms-notes').value.trim() }
-      if (isEdit) await updateDocData('maintenance_schedules', existing.id, data)
-      else await createDoc('maintenance_schedules', data)
+      try {
+        if (isEdit) await updateDocData('maintenance_schedules', existing.id, data)
+        else await createDoc('maintenance_schedules', data)
+      } catch { return showToast('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง', 'error') }
       showToast(isEdit ? '✅ แก้ไขแล้ว' : '✅ เพิ่มระยะเช็คแล้ว', 'success'); close(); await loadData()
     })
   }

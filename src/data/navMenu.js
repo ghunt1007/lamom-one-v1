@@ -335,7 +335,7 @@ export const NAV = [
   {
     group: 'สื่อสาร', groupEn: 'Communications', groupZh: '沟通',
     items: [
-      { icon: '💬', label: 'ภาพรวมการสื่อสาร', labelEn: 'Comm Hub', path: '/comms' },
+      { icon: '💬', label: 'แชตในทีม', labelEn: 'Team Chat', path: '/comms' },
       { icon: '📢', label: 'ส่งข้อความ', labelEn: 'Messaging', path: '/comms/broadcast' },
       { icon: '📱', label: 'SMS การตลาด', labelEn: 'SMS Marketing', path: '/comms/sms' },
       { icon: '💬', label: 'ข้อความสำเร็จรูป', labelEn: 'Chat Templates', path: '/comms/templates' },
