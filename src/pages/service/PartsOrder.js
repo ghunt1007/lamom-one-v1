@@ -12,6 +12,8 @@ import { nextDocNo } from '../../utils/nextDocNo.js'
 import { kpi } from '../../utils/kpiCard.js'
 import { addDaysBangkok as addDays } from '../../utils/format.js'
 import { partsPlan } from '../../utils/partsPlan.js'
+import { waitRows, waitText, toOrder } from '../../utils/partsWait.js'
+import { normJobStatus } from '../../utils/jobStatus.js'
 import { myName } from '../../utils/myName.js'
 import { payables, hasBill, dueText, partsBill } from '../../utils/payables.js'
 import { openBill, openPay, undoPay } from '../../utils/payForm.js'
@@ -40,14 +42,14 @@ export default async function PartsOrderPage(container) {
   seedDemoData()
 
   let statusFilter = new URLSearchParams(location.search).get('show') === 'due' ? 'due' : 'all'
-  let orders = [], stock = []
+  let orders = [], stock = [], jobs = []
   // (v1.0.3265) ชื่อตรงกับอะไหล่ในคลัง → ผูกไว้เลย ตอนรับของจะเพิ่มสต็อกตัวนั้น
   const linkPart = name => { const p = matchPart({ name }, stock); return p ? { partId: p.id, partNo: p.sku || '', unit: p.unit || 'ชิ้น' } : { unit: 'ชิ้น' } }
   let loading = true
 
   async function loadData() {
     loading = true
-    try { [orders, stock] = await Promise.all([listLive('parts_orders', [], 'createdDate', 'desc', 500), listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).then(r => r.filter(p => !p.deleted)).catch(() => [])]) } catch (e) { orders = [] }
+    try { [orders, stock, jobs] = await Promise.all([listLive('parts_orders', [], 'createdDate', 'desc', 500), listDocs('parts', companyScopeFilters(), 'name', 'asc', 1000).then(r => r.filter(p => !p.deleted)).catch(() => []), listLive('job_cards', companyScopeFilters(), 'createdAt', 'desc', 1000).then(r => r.map(j => ({ ...j, status: normJobStatus(j.status) }))).catch(() => [])]) } catch (e) { orders = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -59,6 +61,15 @@ export default async function PartsOrderPage(container) {
   }
 
   const today = addDays(0)
+
+  // (v1.0.3403) งานซ่อมที่รออะไหล่ ขึ้นก่อนเสมอ เพราะรถลูกค้าจอดรออยู่
+  function waitHtml() {
+    const rows = waitRows(jobs, stock, orders, today), need = toOrder(rows, stock)
+    return !rows.length ? '' : `<div class="card" style="padding:14px 16px;margin-bottom:14px;--tone:var(--${rows.some(r => r.ready) ? 'success' : 'warning'})"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:4px"><b style="flex:1 1 180px">🔧 รถจอดรออะไหล่ ${rows.length} คัน</b>${need.length ? `<button class="btn btn-sm btn-primary" id="wait-order">สั่งชิ้นที่ขาด ${need.length} รายการ</button>` : ''}</div>
+      ${rows.map(({ job: j, days, ready, items }) => `<div style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--border);font-size:0.85rem"><div style="flex:1 1 200px;min-width:0;overflow-wrap:anywhere"><b>${esc(j.plate || j.jobNo || '')}</b> ${esc(j.custName || '')} <span style="color:var(--text-muted)">รอมา ${days ?? '-'} วัน</span>
+        ${items.map(i => `<div style="font-size:0.8rem;color:var(--${{ here: 'success', coming: 'text-muted', late: 'danger', none: 'warning' }[i.st]})">${esc(i.name)}${i.qty > 1 ? ` ${i.qty} ชิ้น` : ''} ${waitText(i, formatDate)}</div>`).join('') || '<div style="font-size:0.8rem;color:var(--text-muted)">ยังไม่ได้จดว่ารอชิ้นไหน เปิดใบงานแล้วกด “แก้ชิ้นที่รอ”</div>'}</div>
+        ${ready ? `<button class="btn btn-sm btn-success" data-go="${esc(j.id)}">ซ่อมต่อ</button>` : ''}</div>`).join('')}</div>`
+  }
 
   function renderPage() {
     if (loading) {
@@ -93,6 +104,7 @@ export default async function PartsOrderPage(container) {
           ${kpi('💰 มูลค่ารวม', formatCurrency(totalValue), 'success')}
         </div>
 
+        ${waitHtml()}
         <div style="display:flex;gap:4px;margin-bottom:12px;flex-wrap:wrap">
           <button class="btn btn-sm ${statusFilter==='all'?'btn-primary':'btn-secondary'} sf-btn" data-s="all">ทั้งหมด</button>
           <button class="btn btn-sm ${statusFilter==='due'?'btn-primary':'btn-secondary'} sf-btn" data-s="due">💸 ต้องจ่าย ${pay.rows.length + pay.noBill.length || ''}</button>
@@ -138,6 +150,11 @@ export default async function PartsOrderPage(container) {
     `
 
     container.querySelectorAll('.sf-btn').forEach(b => b.addEventListener('click', () => { statusFilter = b.dataset.s; renderPage() }))
+    document.getElementById('wait-order')?.addEventListener('click', () => openPOForm(toOrder(waitRows(jobs, stock, orders, today), stock)))
+    container.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', async () => {
+      b.disabled = true
+      try { await updateDocData('job_cards', b.dataset.go, { status: 'inprogress' }); showToast('🔧 กลับไปซ่อมต่อแล้ว อย่าลืมใส่อะไหล่ในใบงาน', 'success'); await loadData() } catch { b.disabled = false; showToast('บันทึกไม่สำเร็จ', 'error') }
+    }))
     document.getElementById('add-po-btn')?.addEventListener('click', () => openPOForm())
     document.getElementById('export-btn')?.addEventListener('click', () => {
       exportToExcel(orders.map(o => ({ PO: poNo(o), ซัพพลายเออร์: o.supplier, สถานะ: PO_STATUS[o.status]?.label, มูลค่า: o.total, วันที่: o.createdDate })), 'parts_orders')
