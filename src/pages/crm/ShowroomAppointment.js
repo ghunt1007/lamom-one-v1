@@ -1,3 +1,5 @@
+import { showStats } from '../../utils/visitFacts.js'
+import { monFull } from '../../utils/monthShort.js'
 import { keepOpt } from '../../utils/keepOpt.js'
 import { formatDate, timeAgo, todayBangkok } from '../../utils/format.js'
 import { openModal, confirmDialog } from '../../utils/modal.js'
@@ -85,7 +87,7 @@ export default async function ShowroomAppointmentPage(container) {
 
   async function loadData() {
     loading = true
-    try { appts = await listLive('appointments', companyScopeFilters(), 'date', 'desc', 300) } catch (e) { appts = [] }
+    try { appts = await listLive('appointments', companyScopeFilters(), 'date', 'desc', 2000) } catch (e) { appts = [] }
     loading = false
     if (container.__routerGen === myGen) renderPage()
   }
@@ -111,6 +113,14 @@ export default async function ShowroomAppointmentPage(container) {
       done: todayList.filter(a => a.status === 'done').length,
       upcoming: appts.filter(a => a.date > today && !['cancelled','noshow'].includes(a.status)).length,
     }
+  }
+
+  // (v1.0.3359) มาตามนัดกี่เปอร์เซ็นต์ แยกตามเซลส์ และนัดที่เลยวันแล้วไม่ได้ลงผล
+  function showHtml() {
+    const today = todayBangkok(), s = showStats(appts, today.slice(0, 7), today)
+    if (s.rate == null && !s.open) return ''
+    return `<details class="card" style="padding:12px 14px;margin-bottom:16px;font-size:0.82rem"><summary style="cursor:pointer;line-height:1.6"><b>${s.rate == null ? 'ยังไม่มีนัดที่ลงผล' : `มาตามนัด ${s.rate}%`}</b> <span style="color:var(--text-muted)">${monFull(today.slice(0, 7))} มา ${s.came} ไม่มา ${s.miss}</span>${s.open ? `<br><span style="color:var(--warning)">⚠️ เลยวันนัดแล้วยังไม่ลงผล ${s.open} นัด</span>` : ''}</summary>
+      ${s.staff.map(x => `<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--border)"><span>${escHtml(x.name)}</span><span>${x.rate}% <small style="color:var(--text-muted)">มา ${x.came} ไม่มา ${x.miss}</small></span></div>`).join('')}</details>`
   }
 
   function renderPage() {
@@ -145,6 +155,7 @@ export default async function ShowroomAppointmentPage(container) {
           ${kpi('📆 รออยู่', s.upcoming, 'primary')}
         </div>
 
+        ${showHtml()}
         <!-- Tabs + Filters -->
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap">
           <div style="display:flex;gap:4px">

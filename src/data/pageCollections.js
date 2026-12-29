@@ -909,6 +909,7 @@ export const PAGE_COLLECTIONS = {
   "staff"
  ],
  "/crm/walkin": [
+  "bookings",
   "customers",
   "notes",
   "staff",
