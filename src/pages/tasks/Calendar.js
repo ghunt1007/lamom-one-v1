@@ -27,6 +27,7 @@ import { loadContactPrefs } from '../../utils/marketingOptOut.js'
 import { openHolidayForm } from '../../utils/holidayForm.js'
 import { openLeaveRequestForm, canApproveLeave, decideLeave } from '../../utils/leaveForm.js'
 import { holidayDepts } from '../../utils/leavePolicy.js'
+import { syncHomeWidget } from '../../core/homeWidget.js'
 
 const EVENT_TYPES = {
   customer: '🤝 นัดลูกค้า',
@@ -164,6 +165,26 @@ export default async function CalendarPage(container) {
 
   function rebuild() {
     items = buildWorkItems(data, today).filter(it => it.shared || scopeIncludesRecord(scope, it.owner, it.rec))
+    // Native widget mirrors this live calendar; only aggregate counts and short titles are copied.
+    const pending = items.filter(it => !it.done && it.kind !== 'leave')
+    const prep = pending.filter(it => ['prep', 'pdi', 'office'].includes(it.kind))
+    const matches = (it, re) => re.test([it.title, it.sub].join(' '))
+    const upcoming = pending.filter(it => it.date >= today).slice(0, 2)
+    const upcomingLabel = it => [it.date === today ? 'วันนี้' : it.date.slice(8, 10) + '/' + it.date.slice(5, 7), it.time, it.title].filter(Boolean).join(' · ')
+    const nextHoliday = (data.holidays || []).filter(h => !h.deleted && String(h.date || '') >= today).sort((a, b) => String(a.date).localeCompare(String(b.date)))[0]
+    syncHomeWidget({
+      today: pending.filter(it => it.date === today).length,
+      deliveries: pending.filter(it => it.kind === 'delivery').length,
+      documents: prep.length,
+      finance: pending.filter(it => it.kind === 'finance').length,
+      insurance: prep.filter(it => matches(it, /ประกัน|insurance/i)).length,
+      custom: prep.filter(it => matches(it, /แต่ง|อุปกรณ์|accessor|ชุดแต่ง/i)).length,
+      other: pending.filter(it => it.kind === 'task' || it.kind === 'event').length,
+      next1: upcoming[0] ? upcomingLabel(upcoming[0]) : 'ยังไม่มีงานถัดไป',
+      next2: upcoming[1] ? upcomingLabel(upcoming[1]) : '',
+      holiday: nextHoliday ? '🎌 ' + nextHoliday.name + ' · ' + nextHoliday.date.slice(8, 10) + '/' + nextHoliday.date.slice(5, 7) : 'ไม่มีวันหยุดที่บันทึกไว้',
+      dateLabel: formatDate(today),
+    })
     render()
   }
 
