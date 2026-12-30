@@ -20,7 +20,9 @@ export function buildPageCollections() {
     // หน้าที่โหลดข้อมูลผ่านตัวรวม (utils/xxxLoad.js) ใช้แหล่งข้อมูลของตัวรวมนั้นด้วย (v1.0.3272)
     const loads = [...src.matchAll(/utils\/([A-Za-z]+Load)\.js/g)].map(m => readFileSync(resolve(root, 'src/utils', m[1] + '.js'), 'utf8'))
     const extra = src.includes('insuranceLoad.js') ? ['insurance_policies', 'insurance_renewals', 'policy_renewals'] : []
-    out[path] = [...new Set([...find(src), ...loads.flatMap(find), ...extra])].sort()
+    // Calendar uses the literal kind "pdi" for a work-item type; it does not read the Firestore pdi collection.
+    const direct = find(src).filter(name => !(path === '/calendar' && name === 'pdi'))
+    out[path] = [...new Set([...direct, ...loads.flatMap(find), ...extra])].sort()
   }
   return out
 }

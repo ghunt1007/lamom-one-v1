@@ -10,6 +10,14 @@ name: Android Build Check
 # ไม่ต้องใช้ keystore จริงเลย (Android สร้าง debug key ให้อัตโนมัติ) พอสำหรับตรวจว่า build ผ่านจริงหรือไม่
 
 on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'src/**'
   push:
     branches: [master]
     paths:
