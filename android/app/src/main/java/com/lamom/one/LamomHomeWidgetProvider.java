@@ -40,7 +40,7 @@ public class LamomHomeWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_holiday, prefs.getString("holiday", ""));
 
         Intent open = new Intent(context, MainActivity.class);
-        open.putExtra(MainActivity.EXTRA_WIDGET_ROUTE, "/crm/my-day");
+        open.putExtra(MainActivity.EXTRA_WIDGET_ROUTE, "/calendar");
         open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pending = PendingIntent.getActivity(
             context, 4101, open,
