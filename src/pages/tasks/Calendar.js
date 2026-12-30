@@ -169,13 +169,13 @@ export default async function CalendarPage(container) {
     const pending = items.filter(it => !it.done && it.kind !== 'leave')
     const prep = pending.filter(it => ['prep', 'pdi', 'office'].includes(it.kind))
     const matches = (it, re) => re.test([it.title, it.sub].join(' '))
-    const upcoming = pending.filter(it => it.date >= today).slice(0, 2)
+    const upcoming = pending.filter(it => it.date >= today).sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || ''))).slice(0, 2)
     const upcomingLabel = it => [it.date === today ? 'วันนี้' : it.date.slice(8, 10) + '/' + it.date.slice(5, 7), it.time, it.title].filter(Boolean).join(' · ')
     const nextHoliday = (data.holidays || []).filter(h => !h.deleted && String(h.date || '') >= today).sort((a, b) => String(a.date).localeCompare(String(b.date)))[0]
     syncHomeWidget({
       today: pending.filter(it => it.date === today).length,
       deliveries: pending.filter(it => it.kind === 'delivery').length,
-      documents: prep.length,
+      documents: prep.length + pending.filter(it => it.kind === 'pdi').length,
       finance: pending.filter(it => it.kind === 'finance').length,
       insurance: prep.filter(it => matches(it, /ประกัน|insurance/i)).length,
       custom: prep.filter(it => matches(it, /แต่ง|อุปกรณ์|accessor|ชุดแต่ง/i)).length,
