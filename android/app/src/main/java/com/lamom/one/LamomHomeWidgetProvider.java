@@ -27,11 +27,17 @@ public class LamomHomeWidgetProvider extends AppWidgetProvider {
     private static void updateOne(Context context, AppWidgetManager manager, int id) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_executive);
-        views.setTextViewText(R.id.widget_date, prefs.getString("dateLabel", "เปิดแอปเพื่ออัปเดต"));
-        views.setTextViewText(R.id.widget_leads, String.valueOf(prefs.getInt("leads", 0)));
-        views.setTextViewText(R.id.widget_followups, String.valueOf(prefs.getInt("followups", 0)));
+        views.setTextViewText(R.id.widget_date, prefs.getString("dateLabel", "เปิด LAMOM ONE เพื่ออัปเดต"));
+        views.setTextViewText(R.id.widget_today, String.valueOf(prefs.getInt("today", 0)));
         views.setTextViewText(R.id.widget_deliveries, String.valueOf(prefs.getInt("deliveries", 0)));
-        views.setTextViewText(R.id.widget_income, String.valueOf(prefs.getInt("income", 0)));
+        views.setTextViewText(R.id.widget_documents, String.valueOf(prefs.getInt("documents", 0)));
+        views.setTextViewText(R.id.widget_finance, String.valueOf(prefs.getInt("finance", 0)));
+        views.setTextViewText(R.id.widget_insurance, String.valueOf(prefs.getInt("insurance", 0)));
+        views.setTextViewText(R.id.widget_custom, String.valueOf(prefs.getInt("custom", 0)));
+        views.setTextViewText(R.id.widget_other, String.valueOf(prefs.getInt("other", 0)));
+        views.setTextViewText(R.id.widget_next1, prefs.getString("next1", "ยังไม่มีงานถัดไป"));
+        views.setTextViewText(R.id.widget_next2, prefs.getString("next2", ""));
+        views.setTextViewText(R.id.widget_holiday, prefs.getString("holiday", ""));
 
         Intent open = new Intent(context, MainActivity.class);
         open.putExtra(MainActivity.EXTRA_WIDGET_ROUTE, "/crm/my-day");
