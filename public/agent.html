@@ -55,6 +55,8 @@
       <a class="sec" id="open" target="_blank" rel="noopener">➕ กรอกชื่อลูกค้าให้เอง</a>
     </div>
     <div id="msg" class="msg" role="status"></div>
+    <div id="promoBox" hidden><h2>📣 โปรตอนนี้</h2><div class="money" id="promo" style="white-space:pre-line;overflow-wrap:anywhere"></div>
+      <div class="acts" style="margin-top:0"><button type="button" class="sec" id="sharePromo">📤 ส่งโปรนี้ให้ลูกค้า (แนบลิงก์ของคุณ)</button></div></div>
     <h2>👥 ลูกค้าที่คุณพามา</h2>
     <ul id="leads"></ul>
     <div id="paysBox" hidden><h2>🧾 ร้านจ่ายแล้ว</h2><ul id="pays"></ul></div>
@@ -101,10 +103,15 @@
     }).join('') : '<li><span>ยังไม่มีลูกค้า — ส่งลิงก์ให้คนที่สนใจรถ กรอกชื่อเบอร์ไว้ ร้านจะโทรกลับเอง</span></li>'
     if (a.pays && a.pays.length) { $('pays').innerHTML = a.pays.map(function (p) { return '<li><span>' + dmy(p.date) + (p.wht ? '<small>หักภาษี ณ ที่จ่าย ' + baht(p.wht) + ' · โอน ' + baht(p.amount - p.wht) + '</small>' : '') + '</span><b>' + baht(p.amount) + '</b></li>' }).join(''); $('paysBox').hidden = false }
     $('open').href = a.link
-    $('share').onclick = function () {
-      var text = '🚗 สนใจรถ' + (a.shop && a.shop.name ? ' ' + a.shop.name : '') + ' ฝากชื่อ-เบอร์ไว้ได้เลย เซลส์จะโทรกลับพร้อมโปรล่าสุด\n' + a.link
+    function send(text) {
       if (navigator.share) { navigator.share({ text: text }).catch(function () {}); return }
       (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { $('msg').textContent = '📋 คัดลอกข้อความแล้ว วางในแชตได้เลย' }, function () { $('msg').textContent = a.link })
+    }
+    $('share').onclick = function () { send('🚗 สนใจรถ' + (a.shop && a.shop.name ? ' ' + a.shop.name : '') + ' ฝากชื่อ-เบอร์ไว้ได้เลย เซลส์จะโทรกลับพร้อมโปรล่าสุด\n' + a.link) }
+    if (a.promo) {
+      $('promo').textContent = a.promo.split('\n').filter(function (l) { return l && !/^สวัสดี|^สนใจดูรถ/.test(l) }).join('\n')
+      $('sharePromo').onclick = function () { send(a.promo + '\n👉 ฝากชื่อ-เบอร์ไว้ได้ที่ ' + a.link) }
+      $('promoBox').hidden = false
     }
     if (a.shop && a.shop.tel) { $('call').href = 'tel:' + a.shop.tel; $('call').hidden = false }
     $('err').hidden = true; $('wrap').hidden = false
