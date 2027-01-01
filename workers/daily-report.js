@@ -191,7 +191,7 @@ import { bookingJourneyLine, JOURNEY_STEPS, journeyStuck, journeyStuckText } fro
 import { DEPTS as CC_DEPTS, parseAnnounceCommand, announceMessage, ccDayText, ccUrgentText, mySentText, ccGuideText, agendaText, todayAgenda, mySentPendingLine, handoffMessage, bookingMessage, morningHuddleText, deliveryRisks, deliveryRiskText, ackSpeedText, stageDurationText, commandRows, commandMorningLine, deptBriefText, deptFromText, sellerWaitingLines, pendingHandoffLine, deptMorningLines, commandSnapshot, applyCommandSla, ackRemindHours, ackReminderRows, ackReminderMessages, stageTransitions, autoHandoffMessages, sellerProgressMessages, autoHandoffHour, handoffTarget } from '../src/utils/commandCenter.js'
 import { collectText } from '../src/utils/saleDoc.js'
 import { payAskName } from '../src/utils/payAsk.js'
-import { ourBrandsFrom } from '../src/utils/docReader.js'
+import { ourBrandsFrom, customerPromoText } from '../src/utils/docReader.js'
 import { lineKbAnswer, isKbQuestion } from './lineKb.js'
 import { lineFaq, faqKind, faqHint, faqForDraft } from './lineFaq.js'
 import { custWant, maybeCarPick, parseCarPick, carPick, parseRankPick, rankPick } from '../src/utils/carPick.js'
@@ -462,6 +462,8 @@ function agentDeps(env) {
   return {
     today: todayBangkok(),
     findAgent: async t => { const token = await tok(); const rows = await runQuery(env, token, 'referrers', null, null, 3, null, ['portalToken', t]); return (rows || []).find(r => r && r.portalToken === t) || null },
+    // (v1.0.3427) โปรที่บอกลูกค้าได้ ให้ฟรีแลนซ์ส่งต่อ
+    promos: async () => { const token = await tok(); const rows = await runQuery(env, token, 'sales_programs', null, null, 1000).catch(() => []); return customerPromoText((rows || []).filter(r => r && !r.deleted).map(r => ({ ...normalizeProgram(r), id: r.id })), { today: todayBangkok() }) },
     bookingsFor: async () => { const token = await tok(); return (await runQuery(env, token, 'bookings', null, null, 5000, ['customerId', 'phone', 'status', 'cutDate', 'actualDeliveryDate', 'bookingNo', 'rightsOnly', 'deleted']).catch(() => [])) || [] },
     customersOf: async code => { const token = await tok(); return (await runQuery(env, token, 'customers', null, null, 500, ['firstName', 'lastName', 'phone', 'stage', 'createdAt', 'deliveredAt', 'stageChangedAt', 'updatedAt', 'interestedModel', 'isLost', 'referralCode', 'deleted'], ['referralCode', String(code || '')]).catch(() => [])) || [] },
     shop: async () => shopInfo(env, await tok(), fetch),

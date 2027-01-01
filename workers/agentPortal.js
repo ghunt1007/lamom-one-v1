@@ -38,5 +38,8 @@ export async function handleAgentView(url, deps = {}, ip = '') {
   let rows = await (deps.customersOf ? deps.customersOf(fl.code).catch(() => []) : [])
   // (v1.0.3423) ใบจองจริงยืนยันขั้น (ใบจองจาก Sheet มักไม่ได้ผูกแฟ้มลูกค้า)
   if (rows?.length && deps.bookingsFor) rows = withBookings(rows, await deps.bookingsFor(rows).catch(() => []))
-  return { status: 200, body: { ok: true, a: publicAgent(fl, rows || [], { today: deps.today || '', shop }) } }
+  const a = publicAgent(fl, rows || [], { today: deps.today || '', shop })
+  // (v1.0.3427) โปรตอนนี้ (ข้อความแบบที่บอกลูกค้าได้ — ไม่มีงบเซลส์/ค่าคอม) · รหัสที่พักไว้ไม่ต้องเห็น
+  if (!a.paused && deps.promos) { const p = await deps.promos().catch(() => ''); if (p) a.promo = String(p).slice(0, 1500) }
+  return { status: 200, body: { ok: true, a } }
 }
